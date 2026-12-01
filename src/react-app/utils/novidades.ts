@@ -17,11 +17,53 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
-    id: "2026-11-24-casamento-artes",
-    data: "2026-11-24",
+    id: "2026-12-01-casamento-artes",
+    data: "2026-12-01",
     titulo: "Casamento: aba Artes",
     texto: "Nova aba Artes no Casamento para guardar o convite, o save the date, o cardápio e toda a papelaria em PDF ou imagem. Cada arte aparece com a miniatura, abre em tela cheia sem baixar e fica organizada por categoria.",
     onde: { rotulo: "Gestão Individual → Casamento → Artes", caminho: "/gestao/casamento" },
+  },
+  {
+    id: "2026-11-28-apartamentos-importacao",
+    data: "2026-11-28",
+    titulo: "Apartamentos: aviso claro na importação",
+    texto: "Ao importar um arquivo que não é planilha, o NordTool agora avisa para enviar uma planilha .xlsx válida, em vez de mostrar um erro. O botão Atualizar agenda, que não funcionava, saiu da tela.",
+    onde: { rotulo: "Entrega → Apartamentos", caminho: "/apartamentos" },
+  },
+  {
+    id: "2026-11-27-bolinhas-braco",
+    data: "2026-11-27",
+    titulo: "Bolinhas de referência no braço",
+    texto: "No Instrumento online, o braço do baixo e do violão agora tem as bolinhas de referência das casas 3, 5, 7 e 9 e as duas da casa 12, como no instrumento de verdade, e os números dessas casas aparecem destacados.",
+    onde: { rotulo: "Gestão Individual → Estúdio → Instrumento online", caminho: "/gestao/repertorio" },
+  },
+  {
+    id: "2026-11-27-reconhecer-nota-baixo",
+    data: "2026-11-27",
+    titulo: "Reconhecer nota no baixo",
+    texto: "No player, com o baixo escolhido (ou no Instrumento online, no Baixo), o botão \"Reconhecer nota\" ouve pelo microfone e mostra a nota bem grande, se está afinada e onde ela fica no braço. Funciona tocando direto ou numa caixinha de som perto do celular.",
+    onde: { rotulo: "Gestão Individual → Estúdio", caminho: "/gestao/repertorio" },
+  },
+  {
+    id: "2026-11-25-bombas-taticas-acabamento",
+    data: "2026-11-25",
+    titulo: "Bombas Táticas: campanha, revanche e coop local",
+    texto: "Bombas Táticas ganhou menu próprio, campanha A Última Centelha com 9 fases e 3 chefes, entrada com Start e revanche nas bordas. O joystick aceita diagonais, e quem entra durante a fase pode continuar a partida.",
+    onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
+  },
+  {
+    id: "2026-11-24-editor-de-video",
+    data: "2026-11-24",
+    titulo: "Editor de vídeo na Galeria, com várias câmeras",
+    texto: "Clicar num vídeo da Galeria abre o editor: corte, transições, legendas e textos. Dá também para refazer o layout das câmeras por trecho, destacar o áudio do solo e voltar para a bateria no fim, limpar o som e importar o áudio da mesa, que se encaixa sozinho no vídeo. As cifras compartilhadas com você agora aparecem direto em Músicas.",
+    onde: { rotulo: "Estúdio → Gravação → Galeria", caminho: "/gestao/repertorio?aba=gravacao" },
+  },
+  {
+    id: "2026-11-24-camera-nao-cai",
+    data: "2026-11-24",
+    titulo: "Câmera ao vivo não cai mais com atualização",
+    texto: "A câmera ao vivo volta sozinha quando o NordTool é atualizado no servidor, mesmo horas depois de ligada. E no app Android 12.0 (se atualiza sozinho), quando o próprio app se atualiza ou o celular reinicia, a câmera religa sozinha.",
+    onde: { rotulo: "Estúdio → Gravação", caminho: "/gestao/repertorio?aba=gravacao" },
   },
   {
     id: "2026-11-24-marketing",
