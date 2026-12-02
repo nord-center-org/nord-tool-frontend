@@ -124,6 +124,19 @@ export class Compositor {
     saida.connect(this.escuta);
   }
 
+  /**
+   * Drumcam v6: música de fundo. Entra no mestre (vai para a gravação, com o volume de `gravacao`) e, à parte, no
+   * alto-falante deste aparelho (`alto`, começa mudo: com o mestre já no fone, tocaria duas vezes).
+   */
+  musica(el: HTMLMediaElement): { gravacao: GainNode; alto: GainNode } {
+    const origem = this.audio.createMediaElementSource(el);
+    const gravacao = this.audio.createGain(), alto = this.audio.createGain();
+    alto.gain.value = 0;
+    origem.connect(gravacao).connect(this.mestre);
+    origem.connect(alto).connect(this.audio.destination);
+    return { gravacao, alto };
+  }
+
   /** Drumcam v5: áudio que entra direto no mestre, sem imagem (o áudio da mesa importado no editor). */
   audioExtra(el: HTMLMediaElement): GainNode {
     const g = this.audio.createGain();

@@ -2,9 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router";
 import { AlertTriangle, Cloud, CloudOff, Loader2, Music, Piano, Trash2, Upload } from "lucide-react";
 
-import { AJUSTES_PADRAO, salvarArquivo, salvarMusica, tituloDoArquivo, type Musica } from "@/react-app/utils/musica/repertorioDb";
+import { salvarMusica, type Musica } from "@/react-app/utils/musica/repertorioDb";
 import {
-  abrirMusica, enviarMusica, excluirMusica, guardarNaConta, sincronizarMusicas, subirPendentes, usoDaConta, type SituacaoConta,
+  abrirMusica, adicionarMusica, erroDoArquivoDeMusica, excluirMusica, LIMITE_MUSICA_MB as LIMITE_MB, guardarNaConta, sincronizarMusicas, subirPendentes, usoDaConta, type SituacaoConta,
 } from "@/react-app/components/repertorio/sincronizacao";
 import { MAX_AUDIO_CONTA, textoDoUso } from "@/react-app/utils/musica/repertorioConta";
 import { tomExibido } from "@/react-app/utils/musica/notacao";
@@ -18,9 +18,7 @@ const PainelInstrumentoOnline = lazy(() => import("@/react-app/components/repert
 const CifrasRecebidas = lazy(() => import("@/react-app/components/repertorio/CifrasRecebidas"));
 const DrumcamRepertorio = lazy(() => import("@/react-app/components/drumcam/DrumcamRepertorio"));
 
-const LIMITE_MB = 60;
 const relogio = (s: number) => { const t = Math.max(0, Math.floor(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
-const novoId = () => `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 /** Barrinhas de equalizador, só enfeite do cabeçalho (paradas quando a pessoa prefere menos movimento). */
 function Equalizador() {
@@ -88,23 +86,17 @@ export default function RepertorioPage() {
 
   const enviar = async (f: File) => {
     setErro(null);
-    if (!f.type.startsWith("audio/") && !/\.(mp3|wav|m4a|aac|ogg|oga|flac|opus|webm)$/i.test(f.name)) { setErro("Envie um arquivo de áudio (MP3, WAV, M4A, OGG, FLAC)."); return; }
-    if (f.size > LIMITE_MB * 1024 * 1024) { setErro(`O arquivo passa de ${LIMITE_MB} MB.`); return; }
+    const invalido = erroDoArquivoDeMusica(f);
+    if (invalido) { setErro(invalido); return; }
     setEnviando(true);
     try {
-      const { titulo, artista } = tituloDoArquivo(f.name);
-      const agora = new Date().toISOString();
-      const m: Musica = {
-        id: novoId(), titulo, artista, criadaEm: agora, atualizadaEm: agora, nomeArquivo: f.name, tamanho: f.size, duracao: 0,
-        analise: null, cifra: "", tempos: null, ajustes: { ...AJUSTES_PADRAO },
-      };
-      await salvarArquivo(m.id, f);
-      const salva = await salvarMusica(m);
+      // Drumcam v6: o mesmo envio da música de fundo da Mesa (o que se sobe lá aparece aqui, e vice-versa).
+      const { musica: salva, envio } = await adicionarMusica(f, semConta);
       setAberta({ musica: salva, arquivo: f });
       // vai para a conta em segundo plano (o áudio só se couber)
-      if (!semConta) {
-        mudarSituacao(m.id, f.size > MAX_AUDIO_CONTA ? "so-aparelho" : "enviando");
-        void enviarMusica(salva, true).then(s => { mudarSituacao(m.id, s); atualizarUso(); }).catch(() => mudarSituacao(m.id, "falhou"));
+      if (envio) {
+        mudarSituacao(salva.id, f.size > MAX_AUDIO_CONTA ? "so-aparelho" : "enviando");
+        void envio.then(st => { mudarSituacao(salva.id, st); atualizarUso(); });
       }
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não deu para guardar a música no aparelho.");

@@ -15,6 +15,8 @@
          achado no Wi-Fi pelo controle. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- App 13.0: o WebView precisa desta (normal, sem pedido) para abrir o microfone no WebRTC; sem ela a câmera ao vivo ia sem som. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />

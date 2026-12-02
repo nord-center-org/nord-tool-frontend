@@ -93,9 +93,34 @@ export interface EstadoCamera {
   lente: string;
   lanterna: boolean | null;
   microfone: boolean;
+  /** Drumcam v6: se o microfone abriu (câmeras antigas não mandam). */
+  audio?: SituacaoAudio;
   gravando: string | null;
   gravandoDesde: number | null;
   arquivo: { sessao: string; tamanho: number; mime: string; inicio: number } | null;
+}
+
+/** Drumcam v6: como ficou o microfone da câmera ao abrir. */
+export type SituacaoAudio = "ok" | "negado" | "sem-microfone" | "falhou";
+
+/** Motivo do microfone não abrir, pelo nome do erro do navegador. */
+export function situacaoDoErroDeAudio(nomeDoErro: string | undefined): Exclude<SituacaoAudio, "ok"> {
+  if (nomeDoErro === "NotAllowedError" || nomeDoErro === "SecurityError") return "negado";
+  if (nomeDoErro === "NotFoundError" || nomeDoErro === "OverconstrainedError") return "sem-microfone";
+  return "falhou";
+}
+
+/**
+ * Aviso do som de uma câmera na Mesa (null quando está tudo certo): microfone sem permissão, sem microfone, desligado
+ * na câmera ou chegando sem trilha de áudio.
+ */
+export function avisoDeAudio(o: { audio?: SituacaoAudio; microfone?: boolean; trilhasDeAudio: number | null }): string | null {
+  if (o.audio === "negado") return "Sem permissão para o microfone no celular da câmera. Libere o microfone para o NordTool (no app, atualize para a versão 13) e ligue a câmera de novo.";
+  if (o.audio === "sem-microfone") return "O celular da câmera não achou um microfone.";
+  if (o.audio === "falhou") return "O microfone do celular da câmera não abriu. No app, atualize para a versão 13 e ligue a câmera de novo.";
+  if (o.microfone === false) return "Microfone desligado na câmera.";
+  if (o.trilhasDeAudio === 0) return "A câmera está chegando sem som. Atualize o app da câmera e ligue de novo.";
+  return null;
 }
 
 // ---------------------------------------------------------------- lentes e zoom
@@ -408,7 +433,7 @@ export interface EstadoCameraServico {
   ligada: boolean;
   /** A página da câmera está presa à janelinha (permissão "Aparecer sobre outros apps"); sem ela pode parar em alguns aparelhos. */
   janela: boolean;
-  camera: { rele: string; vendo: number; nome: string; gravando: boolean; erro: string | null } | null;
+  camera: { rele: string; vendo: number; nome: string; gravando: boolean; erro: string | null; audio?: SituacaoAudio } | null;
 }
 
 export function lerEstadoCameraServico(json: unknown): EstadoCameraServico {
@@ -425,6 +450,7 @@ export function lerEstadoCameraServico(json: unknown): EstadoCameraServico {
       nome: typeof c.nome === "string" ? c.nome.slice(0, 60) : "",
       gravando: c.gravando === true,
       erro: typeof c.erro === "string" && c.erro ? c.erro.slice(0, 300) : null,
+      ...(["ok", "negado", "sem-microfone", "falhou"].includes(c.audio as string) ? { audio: c.audio as SituacaoAudio } : {}),
     } : null,
   };
 }

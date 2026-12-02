@@ -44,7 +44,7 @@ export default function CameraServicoPage() {
   useEffect(() => {
     const contar = () => {
       try {
-        ponte()?.estadoCamera?.(JSON.stringify({ rele, vendo, nome: estado?.nome ?? nome.current, gravando: !!estado?.gravando, erro }));
+        ponte()?.estadoCamera?.(JSON.stringify({ rele, vendo, nome: estado?.nome ?? nome.current, gravando: !!estado?.gravando, erro, audio: estado?.audio }));
       } catch { /* sem a ponte (navegador) */ }
     };
     contar();
