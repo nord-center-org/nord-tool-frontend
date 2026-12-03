@@ -519,7 +519,7 @@ export default function Escadinha() {
           </div>
           <div className="min-h-0 flex-1">
             <GradeEscadinha modelo={modelo} linhas={linhas} grade={grade} avaliacao={avaliacao} hoje={hoje}
-              nomeTorre={estado.nmTorre} ciclo={cicloGrade}
+              nomeTorre={estado.nmTorre} ciclo={cicloGrade} editavel={editavel} onMarcar={marcar}
               onAbrirCelula={(id, lado) => { setVista("3d"); setApresentacao(false); setLadoPainel(lado); selecionar(id); }} />
           </div>
         </section>
