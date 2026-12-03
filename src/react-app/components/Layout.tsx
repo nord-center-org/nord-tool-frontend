@@ -18,7 +18,8 @@ import { EVENTO_DAVI, criarContadorToques } from "@/react-app/utils/segredo";
 import { alternarGrupo, grupoDaRota, lerGruposAbertos, rotaFavorita, salvarGruposAbertos } from "@/react-app/utils/menuLateral";
 import { alternarFavorito, itensFavoritos, lerFavoritosLocais, limparFavoritos, salvarFavoritosLocais } from "@/react-app/utils/menuFavoritos";
 import { GRUPOS_NAVEGACAO, buscarNoMenu, gruposPermitidos, type ItemNavegacao } from "@/react-app/utils/navegacao";
-import { ENDERECO_APK, mostrarBotaoAppAndroid } from "@/react-app/utils/appAndroid";
+import { ENDERECO_APK, abertoComoApp, mostrarBotaoAppAndroid, mostrarGuiaIphone } from "@/react-app/utils/appAndroid";
+import InstalarIphone from "@/react-app/components/appAndroid/InstalarIphone";
 import { menuFavoritoService } from "@/react-app/services/MenuFavoritoService";
 import { idGrupoMenu, jaViuTutorial, marcarTutorialVisto, tutorialDaTela, tutorialGeral, type PassoTutorial, type Tutorial as DadosTutorial } from "@/react-app/utils/tutorial";
 import { Settings, Menu, ChevronLeft, ChevronDown, HelpCircle, Sparkles, BrickWall, Smartphone, Search } from "lucide-react";
@@ -281,6 +282,13 @@ export default function Layout() {
                 <Smartphone className="w-4 h-4" aria-hidden="true" />
                 <span>Baixar app Android</span>
               </a>
+            </div>
+          )}
+
+          {/* No iPhone/iPad, o guia para pôr o NordTool na Tela de Início (some quando já está aberto pelo ícone). */}
+          {typeof navigator !== "undefined" && mostrarGuiaIphone(navigator.userAgent, navigator.maxTouchPoints ?? 0, abertoComoApp()) && (
+            <div className="px-4 pt-3 border-t border-slate-100 bg-white">
+              <InstalarIphone />
             </div>
           )}
 

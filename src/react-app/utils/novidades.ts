@@ -17,6 +17,12 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-instalar-no-iphone",
+    data: "2026-12-03",
+    titulo: "NordTool no iPhone, como app",
+    texto: "No iPhone e no iPad, o menu lateral tem “Instalar no iPhone”, com o passo a passo para pôr o NordTool na Tela de Início pelo Safari. Aberto pelo ícone, ele ocupa a tela toda, recebe os avisos (iOS 16.4 ou mais novo) e já abre sempre na versão mais nova. No Android, as telas novas também chegam sozinhas ao app, sem reinstalar.",
+  },
+  {
     id: "2026-12-03-treinos-dieta-medidas",
     data: "2026-12-03",
     titulo: "Treinos com Dieta e Medidas corporais",
