@@ -65,7 +65,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
   "/treinamentos": "Quem já foi treinado na obra: crie o modelo da planilha (o que é cada coluna), importe o TRC com prévia e acompanhe o checklist e os ativos sem treinamento.",
   "/organizacional/fvs": EM_BREVE,
-  "/organizacional/projetos": EM_BREVE,
+  "/organizacional/projetos": "Para quem cada folha de projeto foi liberada, só com nomes ativos do TRC, com as reentregas (2ª, 3ª…) em destaque e o dashboard por pessoa, equipe e disciplina.",
   "/organizacional/cronograma": "As demandas da semana em kanban, lista e rotina, com compartilhamento.",
   "/organizacional/medicoes": "Os boletins de medição dos contratos, com status e valores.",
   "/gestao/financeiro": "Quanto sobra no mês, extrato, gráficos e investimentos.",
@@ -549,6 +549,23 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: 'ul[aria-label="Mapeamentos"]' },
       },
       ajudaNoCanto("Mapeamentos"),
+    ],
+  },
+  "/organizacional/projetos": {
+    titulo: "Controle de projetos",
+    passos: [
+      cabecalho("Controle de projetos", "Para quem cada folha de projeto foi liberada, com as reentregas em destaque."),
+      {
+        titulo: "Nova entrega",
+        texto: "Projeto, disciplina, folha e Liberado para. O nome só pode ser de quem está ativo no TRC da obra (tela Treinamentos), com a função ao lado. Se a folha já foi para a mesma pessoa, a tela avisa que é a 2ª, 3ª entrega…",
+        alvo: { css: "button", texto: "Nova entrega" },
+      },
+      {
+        titulo: "Entregas e Dashboard",
+        texto: "O histórico mostra data, quem liberou e para quem. O Dashboard conta os projetos entregues, as entregas por pessoa, equipe e disciplina e as folhas com mais reentregas.",
+        alvo: { css: '[data-tutorial="projetos-abas"]' },
+      },
+      ajudaNoCanto("Controle de projetos"),
     ],
   },
   "/treinamentos": {
