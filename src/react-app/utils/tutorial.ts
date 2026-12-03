@@ -52,7 +52,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/sac": "Peça mudanças no sistema para os administradores: escreva, tire prints de qualquer tela, marque com seta e círculo e acompanhe a resposta.",
   "/entrega": "Tudo da entrega numa tela: lista com os indicadores ao lado (clique num número para filtrar), agenda da semana e a tabela completa.",
   "/mapeamentos/conferencias": "Contagens de campo e quantitativos (projeto × medido × solicitado).",
-  "/mapeamentos/pendencias": "Pendências do canteiro com foto, local e descrição: revisão diária com antes e depois e o relatório do dia pronto para os grupos.",
+  "/mapeamentos/pendencias": "Pendências por apartamento (atividades da Escadinha, com foto, sincronizadas com a grade) e do canteiro (revisão diária com antes e depois e relatório do dia).",
   "/mapeamentos/bloco-notas": "Cadernos à mão, planilhas como no Google Sheets e documentos como no Word, num lugar só; abre PDF, Word e Excel.",
   "/mapeamentos/lote-ceramica": "Os lotes de cerâmica aplicados em cada torre: rastreabilidade, alerta de mistura de tonalidade e saldo de cada lote.",
   "/mapeamentos/cubicagem": "Volume de concreto (m³) das peças de um projeto em PDF: busque a peça pelo código, meça no desenho e veja os totais por tipo, com descontos e perda.",
@@ -231,7 +231,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       {
         titulo: "Duas subabas",
-        texto: "Em Canteiro ficam as pendências do dia a dia, sem ligação com a Escadinha. Em Apartamentos, as pendências de cada apartamento.",
+        texto: "Em Apartamentos, cada apartamento da Entrega abre as atividades da Escadinha (por ciclo): marque Concluída ou Pendência, com foto e descrição, e a célula da Escadinha muda na hora (concluída → Executado; pendência → Em execução; o atraso sai do prazo da Escadinha). Em Canteiro ficam as pendências do dia a dia, sem ligação com a Escadinha.",
         alvo: { css: "[role=tablist]" },
       },
       {

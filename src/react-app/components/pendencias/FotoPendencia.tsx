@@ -4,7 +4,9 @@ import { ImageOff, Loader2 } from "lucide-react";
 import { pendenciaCanteiroService as servico } from "@/react-app/services/PendenciaCanteiroService";
 
 /** Foto de um registro da pendência (carregada com o token, como blob). */
-export default function FotoPendencia({ idRegistro, rotulo, className = "" }: { idRegistro: number; rotulo: string; className?: string }) {
+export default function FotoPendencia({ idRegistro, rotulo, className = "", carregar = servico.foto }: {
+  idRegistro: number; rotulo: string; className?: string; /** De onde vem a foto (padrão: pendências do canteiro). */ carregar?: (id: number) => Promise<Blob>;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const [falhou, setFalhou] = useState(false);
   useEffect(() => {
@@ -12,11 +14,11 @@ export default function FotoPendencia({ idRegistro, rotulo, className = "" }: { 
     let criada: string | null = null;
     setUrl(null);
     setFalhou(false);
-    servico.foto(idRegistro)
+    carregar(idRegistro)
       .then(blob => { if (!vivo) return; criada = URL.createObjectURL(blob); setUrl(criada); })
       .catch(() => { if (vivo) setFalhou(true); });
     return () => { vivo = false; if (criada) URL.revokeObjectURL(criada); };
-  }, [idRegistro]);
+  }, [idRegistro, carregar]);
   return (
     <figure className={`relative overflow-hidden rounded-xl bg-slate-100 ${className}`}>
       {url ? <img src={url} alt={rotulo} className="h-full w-full object-cover" />
