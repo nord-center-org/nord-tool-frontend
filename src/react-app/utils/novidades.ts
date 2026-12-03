@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-acessos-v3",
+    data: "2026-12-03",
+    titulo: "Acessos: modelos de cargo, matriz e histórico",
+    texto: "Administradores criam cargos a partir de modelos prontos (Engenheiro, Estagiário, Qualidade, Mestre de obras...) ou copiando um cargo, com aviso de quantas pessoas a mudança afeta. Em Acessos há a Matriz (todas as abas × pessoas), atalhos como Somente leitura e Campo, \"Voltar ao padrão do cargo\", \"Ver como\" (o menu que a pessoa veria) e o Histórico de quem mudou o quê.",
+    onde: { rotulo: "Configurações → Administração", caminho: "/configuracoes" },
+  },
+  {
     id: "2026-12-03-marketing-correcao",
     data: "2026-12-03",
     titulo: "Marketing abre mesmo quando uma rede falha",
@@ -38,13 +45,6 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Organizacional → Controle de projetos", caminho: "/organizacional/projetos" },
   },
   {
-    id: "2026-12-03-controle-treinamentos",
-    data: "2026-12-03",
-    titulo: "Treinamentos: importe o TRC e veja quem falta treinar",
-    texto: "A tela Treinamentos saiu do planejamento. Crie um modelo dizendo o que é cada coluna da sua planilha, importe o Excel ou CSV com prévia antes de gravar e acompanhe o checklist (treinado, pendente, vencido). O painel mostra os ativos sem treinamento e com avaliação pendente; clique para copiar os nomes e procurar no Snag.",
-    onde: { rotulo: "Treinamentos", caminho: "/treinamentos" },
-  },
-  {
     id: "2026-12-03-pendencias-apartamentos",
     data: "2026-12-03",
     titulo: "Pendências por apartamento, ligadas à Escadinha",
@@ -64,6 +64,13 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Lote de Cerâmica pronto para uso real",
     texto: "O Controle de Lote de Cerâmica deixou de ter dados de exemplo: abre vazio e cada lote cadastrado fica guardado no NordTool, separado por obra, com validação de quantidade e datas. Contagens e quantitativos também mostram só a obra escolhida.",
     onde: { rotulo: "Mapeamentos → Controle de Lote de Cerâmica", caminho: "/mapeamentos/lote-ceramica" },
+  },
+  {
+    id: "2026-12-03-controle-treinamentos",
+    data: "2026-12-03",
+    titulo: "Treinamentos: importe o TRC e veja quem falta treinar",
+    texto: "A tela Treinamentos saiu do planejamento. Crie um modelo dizendo o que é cada coluna da sua planilha, importe o Excel ou CSV com prévia antes de gravar e acompanhe o checklist (treinado, pendente, vencido). O painel mostra os ativos sem treinamento e com avaliação pendente; clique para copiar os nomes e procurar no Snag.",
+    onde: { rotulo: "Treinamentos", caminho: "/treinamentos" },
   },
   {
     id: "2026-12-03-escadinha-2d-marcar",

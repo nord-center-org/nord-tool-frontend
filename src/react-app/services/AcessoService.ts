@@ -1,4 +1,5 @@
 import { apiFetch } from "./apiClient";
+import type { LinhaAuditoria } from "../utils/presetsAcesso";
 
 export type NivelAcesso = "NENHUM" | "LEITURA" | "ESCRITA" | "ADMIN";
 
@@ -83,6 +84,8 @@ export const acessoService = {
   },
   decidirCadastro: (id: number, aprovar: boolean, idsFases: number[]) =>
     apiFetch<AcessoUsuario>(`${BASE}/${id}/cadastro`, { method: "PUT", body: JSON.stringify({ aprovar, idsFases }) }),
+  /** Histórico das mudanças de acesso (FUNC-23), da mais nova para a mais antiga. */
+  auditoria: async (): Promise<LinhaAuditoria[]> => (await apiFetch<LinhaAuditoria[]>(`${BASE}/auditoria`)) ?? [],
   salvarCargo: (idCargo: number, acessos: Record<string, NivelAcesso>) =>
     apiFetch<AcessoCargo>(`${BASE}/cargos/${idCargo}`, { method: "PUT", body: JSON.stringify({ acessos }) }),
   definirSuperior: (id: number, idSuperior: number | null) =>
