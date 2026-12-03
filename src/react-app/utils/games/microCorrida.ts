@@ -9,10 +9,9 @@ export interface EntradaMicro{x:number;y:number;turbo:boolean}
 const PONTOS=[{x:.5,y:.15},{x:.82,y:.5},{x:.5,y:.85},{x:.18,y:.5}];
 function local(theta:number,lane:number){return{x:.5+Math.cos(theta)*(.29+lane*.025),y:.5+Math.sin(theta)*(.32+lane*.025)}}
 export function criarEstadoMicro(op:{jogadores:number;modo:ModoMicro;pista:PistaMicro;bots?:(Dificuldade|null)[]}):EstadoMicro{const n=Math.max(1,Math.min(8,op.jogadores));return{passo:0,restante:MICRO_TEMPO,modo:op.modo,pista:op.pista,terminou:false,vencedor:null,carros:Array.from({length:n},(_,id)=>{const ang=-Math.PI/2-id*.09;const p=local(ang,id%4);return{id,bot:op.bots?.[id]??null,x:p.x,y:p.y,vx:0,vy:0,angulo:ang+Math.PI/2,turbo:100,voltas:0,checkpoint:1,pontos:0,vivo:true}})}}
-function wrap(a:number){while(a<0)a+=Math.PI*2;while(a>=Math.PI*2)a-=Math.PI*2;return a}
 export function passoMicro(e0:EstadoMicro,entradas:EntradaMicro[]):EstadoMicro{if(e0.terminou)return e0;const e:EstadoMicro={...e0,carros:e0.carros.map(c=>({...c}))};e.passo++;e.restante--;
 for(const c of e.carros){if(!c.vivo)continue;let q=entradas[c.id]??{x:0,y:0,turbo:false};
-if(c.bot){const target=PONTOS[c.checkpoint%4],dx=target.x-c.x,dy=target.y-c.y,desired=Math.atan2(dy,dx);let turn=Math.atan2(Math.sin(desired-c.angulo),Math.cos(desired-c.angulo));q={x:Math.max(-1,Math.min(1,turn*2)),y:-.7,turbo:c.turbo>50&&Math.abs(turn)<.3};}
+if(c.bot){const target=PONTOS[c.checkpoint%4],dx=target.x-c.x,dy=target.y-c.y,desired=Math.atan2(dy,dx);const turn=Math.atan2(Math.sin(desired-c.angulo),Math.cos(desired-c.angulo));q={x:Math.max(-1,Math.min(1,turn*2)),y:-.7,turbo:c.turbo>50&&Math.abs(turn)<.3};}
 const steer=Math.max(-1,Math.min(1,q.x));const aceleracao=q.y<0?0.00011:q.y>0?-.00018:-.00002;
 c.angulo+=steer*(.012+Math.hypot(c.vx,c.vy)*.7);const boost=q.turbo&&c.turbo>0;c.turbo=Math.max(0,Math.min(100,c.turbo+(boost?-1.8:.2)));
 const acel=(boost?1.8:1)*aceleracao; c.vx+=Math.cos(c.angulo)*acel;c.vy+=Math.sin(c.angulo)*acel;
