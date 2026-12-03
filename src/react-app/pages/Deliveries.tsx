@@ -267,7 +267,10 @@ export default function DeliveriesPage() {
         {Object.keys(groupedApartments).length === 0 ? (
           <div className="text-center py-20 bg-white rounded-3xl border-2 border-dashed border-slate-200">
             <AlertCircle className="w-12 h-12 mx-auto mb-4 text-slate-300" />
-            <p className="font-medium text-slate-500">Nenhum dado encontrado para esta seleção, **Nick**.</p>
+            <p className="font-medium text-slate-500">Nenhum apartamento agendado para esta seleção.</p>
+            {activeTab !== "all" && (
+              <button type="button" onClick={() => setActiveTab("all")} className="mt-3 text-sm font-bold text-blue-600 hover:underline">Ver todas as semanas</button>
+            )}
           </div>
         ) : (
           Object.entries(groupedApartments).map(([dateKey, list]) => {
