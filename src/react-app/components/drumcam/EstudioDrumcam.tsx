@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown, ArrowUp, Circle, Columns2, Eye, EyeOff, FlipHorizontal, Grid2x2, Headphones, ImageDown, LayoutTemplate, Loader2,
-  MicOff, PictureInPicture2, Rows2, Square, SquareStack, Video, Volume2, VolumeX,
+  MicOff, PictureInPicture2, RotateCw, Rows2, Square, SquareStack, Video, Volume2, VolumeX,
 } from "lucide-react";
 import {
   CANAL_PADRAO, FILTRO_NEUTRO, PRESETS, alinhamento, avisoDeAudio, botoesDeZoom, dbDoGanho, duracaoTexto, layoutPadrao, moverCamada, nomeDoArquivo,
@@ -13,6 +13,7 @@ import { faixas, galeria, idAleatorio, type Multicam, type MusicaGravada } from 
 import MusicaDeFundo, { type MusicaDaGravacao } from "./MusicaDeFundo";
 import type { ConexaoCamera } from "./conexaoCamera";
 import { BotaoIcone, Deslizador, Medidor, Painel } from "./ui";
+import { ajusteDe, aoMudarAjustes, deslocamentoDe, gravarAjuste, proximaRotacao } from "@/react-app/utils/ajusteCamera";
 
 const CENAS: { id: Layout; nome: string; icone: typeof Columns2 }[] = [
   { id: "lado", nome: "Lado a lado", icone: Columns2 },
@@ -100,6 +101,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
 
   const nome = (id: string) => aoVivo.find(c => c.id === id)?.nome ?? "Câmera";
   const sel = camadas.find(c => c.id === selecionada) ?? null;
+  const [, setGiros] = useState(0);
   const filtroSel = selecionada ? filtros[selecionada] ?? FILTRO_NEUTRO : FILTRO_NEUTRO;
   const mudarFiltro = (p: Partial<Filtro>) => selecionada && setFiltros(f => ({ ...f, [selecionada]: { ...(f[selecionada] ?? FILTRO_NEUTRO), ...p } }));
   const mudarCanal = (id: string, p: Partial<Canal>) => setCanais(c => ({ ...c, [id]: { ...(c[id] ?? CANAL_PADRAO), ...p } }));
@@ -229,7 +231,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
 
   return (
     <div className="grid gap-2 lg:grid-cols-[230px_minmax(0,1fr)_270px]">
-      {usadas.map(id => <FonteEstudio key={id} id={id} comp={comp} camada={camadas.find(c => c.id === id)} registrar={registrar} />)}
+      {usadas.map(id => <FonteEstudio key={id} id={id} nome={nome(id)} comp={comp} camada={camadas.find(c => c.id === id)} registrar={registrar} />)}
 
       {/* Coluna da esquerda: cenas e fontes */}
       <div className="grid min-h-0 gap-2 lg:grid-rows-[auto_minmax(0,1fr)]">
@@ -245,7 +247,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
         </Painel>
         <Painel titulo="Fontes" acoes={<span className="text-[10px] text-slate-500">{usadas.length} no vídeo</span>}>
           {aoVivo.length === 0 ? (
-            <p className="p-2 text-xs text-slate-400">Nenhuma câmera ao vivo. Em outro celular, abra Estúdio → Gravação → Câmeras e toque em “Usar este aparelho como câmera”.</p>
+            <p className="p-2 text-xs text-slate-400">Nenhuma câmera ao vivo. Em outro celular, abra Estúdio → Gravação e toque em “Ser câmera”.</p>
           ) : (
             <ul className="space-y-1">
               {aoVivo.map(c => {
@@ -429,6 +431,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
                   <BotaoIcone rotulo="Preencher (corta as sobras)" ativo={sel.ajuste === "cobrir"} onClick={() => mudarCamada(sel.id, c => ({ ...c, ajuste: "cobrir" }))}>Preencher</BotaoIcone>
                   <BotaoIcone rotulo="Caber inteira (com faixas)" ativo={sel.ajuste === "conter"} onClick={() => mudarCamada(sel.id, c => ({ ...c, ajuste: "conter" }))}>Caber</BotaoIcone>
                   <BotaoIcone rotulo="Espelhar" ativo={sel.espelhar} onClick={() => mudarCamada(sel.id, c => ({ ...c, espelhar: !c.espelhar }))}><FlipHorizontal className="h-4 w-4" /></BotaoIcone>
+                  <BotaoIcone rotulo={`Girar a câmera 90° (agora ${ajusteDe(nome(sel.id)).rotacao}°)`} onClick={() => { const a = ajusteDe(nome(sel.id)); gravarAjuste(nome(sel.id), { ...a, rotacao: proximaRotacao(a.rotacao) }); setGiros(g => g + 1); }}><RotateCw className="h-4 w-4" /></BotaoIcone>
                   <BotaoIcone rotulo="Manter a proporção ao redimensionar" ativo={proporcao} onClick={() => setProporcao(p => !p)}><SquareStack className="h-4 w-4" /></BotaoIcone>
                   <BotaoIcone rotulo="Tela cheia" onClick={() => mudarCamada(sel.id, c => ({ ...c, x: 0, y: 0, w: 1, h: 1 }))}>Cheia</BotaoIcone>
                 </div>
@@ -444,7 +447,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
 }
 
 /** Liga uma câmera ao compositor (vídeo escondido + áudio no mixer). */
-function FonteEstudio({ id, comp, camada, registrar }: { id: string; comp: Compositor; camada?: Camada; registrar: (id: string, c: ConexaoCamera | null) => void }) {
+function FonteEstudio({ id, nome, comp, camada, registrar }: { id: string; nome: string; comp: Compositor; camada?: Camada; registrar: (id: string, c: ConexaoCamera | null) => void }) {
   const conexao = useConexao(id, "media");
   const video = useMemo(() => { const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.autoplay = true; return v; }, []);
   useEffect(() => { registrar(id, conexao); return () => registrar(id, null); }, [id, conexao, registrar]);
@@ -454,9 +457,16 @@ function FonteEstudio({ id, comp, camada, registrar }: { id: string; comp: Compo
     if (camada) {
       const f = comp.fonte(id, video, camada, s);
       f.zoomDigital = conexao?.zoomDigital ?? 1;
+      f.ajuste = ajusteDe(nome);
+      f.desloc = deslocamentoDe(id);
       comp.aplicarMixer();
     }
-  }, [conexao, conexao?.stream, conexao?.zoomDigital, camada, comp, id, video]);
+  }, [conexao, conexao?.stream, conexao?.zoomDigital, camada, comp, id, video, nome]);
+  // v7: girar/espelhar (Monitoramento ou aqui) e o arrasto depois do zoom chegam ao vídeo gravado na hora.
+  useEffect(() => aoMudarAjustes(() => {
+    const f = comp.fontes.get(id);
+    if (f) { f.ajuste = ajusteDe(nome); f.desloc = deslocamentoDe(id); }
+  }), [comp, id, nome]);
   return null;
 }
 

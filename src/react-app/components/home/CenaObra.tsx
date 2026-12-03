@@ -25,26 +25,30 @@ export default function CenaObra({ periodo, tema, semCeu = false }: CenaObraProp
   const id = useId().replace(/:/g, "");
   const noite = periodo === "noite";
   return (
-    <svg className={`nt-cena absolute inset-0 h-full w-full ${noite ? "nt-cena--noite" : ""}`} viewBox="-40 0 400 150"
-      preserveAspectRatio="xMidYMax slice" shapeRendering="crispEdges" aria-hidden="true">
+    <svg className={`nt-cena absolute inset-0 h-full w-full ${noite ? "nt-cena--noite" : ""}`} viewBox={semCeu ? "-40 0 400 150" : "-40 -6 400 156"}
+      preserveAspectRatio={semCeu ? "xMidYMax slice" : "xMidYMax meet"} shapeRendering="crispEdges" aria-hidden="true">
       <defs>
-        <linearGradient id={`ceu-${id}`} x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`ceu-${id}`} gradientUnits="userSpaceOnUse" x1="0" y1="-6" x2="0" y2="150">
           <stop offset="0" stopColor={CEU[periodo][0]} />
           <stop offset="1" stopColor={CEU[periodo][1]} />
         </linearGradient>
         <clipPath id={`tambor-${id}`}><rect x="32" y="100" width="34" height="17" rx="7" /></clipPath>
       </defs>
-      {!semCeu && <rect x="-40" width="400" height="150" fill={`url(#ceu-${id})`} />}
+      {/* O enquadramento da home mantém a escala da arte; céu e solo continuam além das bordas do desenho. */}
+      {!semCeu && <rect x="-5000" y="-5000" width="10000" height="5150" fill={`url(#ceu-${id})`} />}
       {!semCeu && noite && <Estrelas />}
       {!semCeu && <Astro periodo={periodo} />}
       <Nuvens noite={noite} />
       {tema === "anoNovo" && <Fogos />}
       {!noite && tema !== "halloween" && <Passaros cor="#1e293b" />}
       {tema === "halloween" && <Passaros cor="#111827" morcego />}
-      <Cidade noite={noite} />
+      <g id={`cidade-${id}`}><Cidade noite={noite} /></g>
+      {!semCeu && [-1200, -800, -400, 400, 800, 1200].map(x => (
+        <use key={x} href={`#cidade-${id}`} x={x} />
+      ))}
       <Predio noite={noite} />
       <Guindaste natal={tema === "natal"} />
-      <Chao noite={noite} />
+      <Chao noite={noite} estender={!semCeu} id={id} />
       <Cone x={104} />
       <Cone x={156} />
       <Cone x={316} />
@@ -301,15 +305,22 @@ function Guindaste({ natal }: { natal: boolean }) {
   );
 }
 
-function Chao({ noite }: { noite: boolean }) {
+function Chao({ noite, estender, id }: { noite: boolean; estender: boolean; id: string }) {
   const r = sorteador(5);
+  const x = estender ? -5000 : -40;
+  const largura = estender ? 10000 : 400;
   return (
     <g>
-      <rect x="-40" y="126" width="400" height="24" fill={noite ? "#57391c" : "#a16207"} />
-      <rect x="-40" y="126" width="400" height="2" fill={noite ? "#3f2a14" : "#854d0e"} />
-      {Array.from({ length: 75 }, (_, i) => (
-        <rect key={i} x={Math.floor(r() * 400) - 40} y={130 + Math.floor(r() * 18)} width={r() > 0.7 ? 2 : 1} height="1" fill={noite ? "#2f1f0f" : "#713f12"} />
-      ))}
+      <defs>
+        <pattern id={`terra-${id}`} x="-40" y="126" width="400" height="24" patternUnits="userSpaceOnUse">
+          {Array.from({ length: 75 }, (_, i) => (
+            <rect key={i} x={Math.floor(r() * 400)} y={4 + Math.floor(r() * 18)} width={r() > 0.7 ? 2 : 1} height="1" fill={noite ? "#2f1f0f" : "#713f12"} />
+          ))}
+        </pattern>
+      </defs>
+      <rect x={x} y="126" width={largura} height="24" fill={noite ? "#57391c" : "#a16207"} />
+      <rect x={x} y="126" width={largura} height="2" fill={noite ? "#3f2a14" : "#854d0e"} />
+      <rect x={x} y="126" width={largura} height="24" fill={`url(#terra-${id})`} />
     </g>
   );
 }

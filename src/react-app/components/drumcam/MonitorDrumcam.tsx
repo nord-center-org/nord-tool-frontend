@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Battery, BatteryCharging, Camera, Circle, Clock, Flashlight, Grid2x2, Grid3x3, Maximize2, Mic, MicOff, Minimize2,
-  Pencil, Power, Radar, Square, Volume2, VolumeX, X,
+  FlipHorizontal, Pencil, Power, Radar, RotateCw, Square, Volume2, VolumeX, X,
 } from "lucide-react";
 import {
   botoesDeZoom, fracaoDeMovimento, limiarDaSensibilidade, nomeDoArquivo, novoAvisoDeMovimento, zoomPorPinca, formatoDeGravacao,
@@ -9,6 +9,15 @@ import {
 import { useAoVivo, useConexao } from "./AoVivo";
 import { galeria, idAleatorio } from "./armazenamento";
 import { BotaoIcone, Deslizador, Painel, VideoAoVivo } from "./ui";
+import {
+  ajusteDe, aoMudarAjustes, arrastar, deslocamentoDe, gravarAjuste, limitarDeslocamento, mudarDeslocamento, proximaRotacao, transformacaoCss,
+} from "@/react-app/utils/ajusteCamera";
+
+/** Redesenha quando girar/espelhar ou o arrasto de uma câmera mudam (em qualquer tela do Estúdio). */
+function useAjustesCamera() {
+  const [, setN] = useState(0);
+  useEffect(() => aoMudarAjustes(() => setN(n => n + 1)), []);
+}
 
 interface Evento { id: string; camera: string; nome: string; hora: number; miniatura: string }
 interface Ajustes { movimento: boolean; sensibilidade: number; gravarClipes: boolean; som: boolean; notificar: boolean; relogio: boolean }
@@ -86,7 +95,7 @@ export default function MonitorDrumcam() {
           <BotaoIcone rotulo={cheia ? "Sair da tela cheia" : "Tela cheia"} onClick={telaCheia}>{cheia ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</BotaoIcone>
         </span>}>
         {aoVivo.length === 0 ? (
-          <p className="grid h-60 place-items-center text-center text-sm text-slate-500">{estado === "conectado" ? "Nenhuma câmera ao vivo. Ligue uma em Câmeras." : "Conectando ao NordTool…"}</p>
+          <p className="grid h-60 place-items-center text-center text-sm text-slate-500">{estado === "conectado" ? "Nenhuma câmera ao vivo. Toque em “Ser câmera” no celular que vai filmar." : "Conectando ao NordTool…"}</p>
         ) : foco ? (
           <TelaFoco id={foco} nome={aoVivo.find(c => c.id === foco)?.nome ?? ""} relogio={ajustes.relogio} agora={agora} fechar={() => setFoco(null)} />
         ) : (
@@ -134,6 +143,7 @@ export default function MonitorDrumcam() {
 /** Uma câmera na grade: leve, com nome, situação, bateria, relógio e detecção de movimento. */
 function Mosaico({ id, nome, ajustes, agora, abrir, aoMovimento }: { id: string; nome: string; ajustes: Ajustes; agora: number; abrir: () => void; aoMovimento: (e: Evento) => void }) {
   const c = useConexao(id, "baixa");
+  useAjustesCamera();
   const video = useRef<HTMLVideoElement | null>(null);
   const [alerta, setAlerta] = useState(0);
   const [clipe, setClipe] = useState(false);
@@ -178,7 +188,7 @@ function Mosaico({ id, nome, ajustes, agora, abrir, aoMovimento }: { id: string;
     <button type="button" onClick={abrir} aria-label={`Abrir ${nome}`}
       className={`group relative aspect-video overflow-hidden rounded bg-black text-left ring-2 ${piscando ? "ring-red-500" : "ring-transparent hover:ring-sky-500/60"}`}>
       <VideoAoVivo stream={c?.stream ?? null} className="h-full w-full object-cover" aoPronto={pronto}
-        estilo={c?.zoomDigital && c.zoomDigital > 1 ? { transform: `scale(${c.zoomDigital})` } : undefined} />
+        estilo={{ transform: transformacaoCss(ajusteDe(nome), c?.zoomDigital || 1, deslocamentoDe(id)) }} />
       <span className="absolute inset-x-0 top-0 flex items-center gap-1.5 bg-gradient-to-b from-black/70 to-transparent px-2 py-1 text-[11px] font-semibold text-white">
         <span className={`h-2 w-2 rounded-full ${c?.situacao === "aovivo" ? "bg-emerald-400" : c?.situacao === "caiu" ? "bg-red-500" : "animate-pulse bg-yellow-400"}`} />
         <span className="truncate">{nome}</span>
@@ -213,6 +223,9 @@ async function gravarClipe(stream: MediaStream, nome: string, miniatura: string,
 /** Câmera em tela cheia, qualidade alta, com todos os controles. */
 function TelaFoco({ id, nome, relogio, agora, fechar }: { id: string; nome: string; relogio: boolean; agora: number; fechar: () => void }) {
   const c = useConexao(id, "alta");
+  useAjustesCamera();
+  const ajuste = ajusteDe(nome);
+  const arrasto = useRef<{ x: number; y: number } | null>(null);
   const [ouvir, setOuvir] = useState(false);
   const [editando, setEditando] = useState(false);
   const [novoNome, setNovoNome] = useState(nome);
@@ -241,17 +254,30 @@ function TelaFoco({ id, nome, relogio, agora, fechar }: { id: string; nome: stri
   };
 
   const distancia = () => { const [a, b] = [...toques.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+  // v7: com zoom digital, um dedo (ou o mouse) arrasta a imagem para qualquer lado; vale também no arquivo gravado.
+  const zoomDigital = c?.zoomDigital || 1;
+  useEffect(() => { mudarDeslocamento(id, limitarDeslocamento(deslocamentoDe(id), zoomDigital)); }, [id, zoomDigital]);
   const onPointerDown = (ev: React.PointerEvent) => {
     toques.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     (ev.target as HTMLElement).setPointerCapture?.(ev.pointerId);
-    if (toques.current.size === 2) pinca.current = { dist: distancia(), zoom: zoomMostrado };
+    if (toques.current.size === 2) { pinca.current = { dist: distancia(), zoom: zoomMostrado }; arrasto.current = null; }
+    else if (toques.current.size === 1) arrasto.current = { x: ev.clientX, y: ev.clientY };
   };
   const onPointerMove = (ev: React.PointerEvent) => {
     if (!toques.current.has(ev.pointerId)) return;
     toques.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (pinca.current && toques.current.size === 2) pedirZoom(zoomPorPinca(pinca.current.zoom, pinca.current.dist, distancia(), minZoom, maxZoom));
+    else if (arrasto.current && toques.current.size === 1 && zoomDigital > 1 && area.current) {
+      const r = area.current.getBoundingClientRect();
+      mudarDeslocamento(id, arrastar(deslocamentoDe(id), ev.clientX - arrasto.current.x, ev.clientY - arrasto.current.y, r.width, r.height, zoomDigital));
+      arrasto.current = { x: ev.clientX, y: ev.clientY };
+    }
   };
-  const onPointerUp = (ev: React.PointerEvent) => { toques.current.delete(ev.pointerId); if (toques.current.size < 2) pinca.current = null; };
+  const onPointerUp = (ev: React.PointerEvent) => {
+    toques.current.delete(ev.pointerId);
+    if (toques.current.size < 2) pinca.current = null;
+    if (toques.current.size === 0) arrasto.current = null;
+  };
   const onWheel = (ev: React.WheelEvent) => { pedirZoom(Math.min(maxZoom, Math.max(minZoom, Math.round(zoomMostrado * (ev.deltaY < 0 ? 1.1 : 1 / 1.1) * 100) / 100))); };
 
   const tirarFoto = async () => {
@@ -277,9 +303,9 @@ function TelaFoco({ id, nome, relogio, agora, fechar }: { id: string; nome: stri
     <div className="space-y-2">
       <div ref={area} className="relative aspect-video touch-none overflow-hidden rounded bg-black"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={onWheel}
-        onDoubleClick={() => pedirZoom(1)}>
+        onDoubleClick={() => { pedirZoom(1); mudarDeslocamento(id, { x: 0, y: 0 }); }} data-foco-camera style={{ cursor: zoomDigital > 1 ? "grab" : undefined }}>
         <VideoAoVivo stream={c?.stream ?? null} mudo={!ouvir} className="h-full w-full object-contain"
-          estilo={{ transform: c?.zoomDigital && c.zoomDigital > 1 ? `scale(${c.zoomDigital})` : undefined }} />
+          estilo={{ transform: transformacaoCss(ajuste, zoomDigital, deslocamentoDe(id)) }} />
         <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded bg-black/60 px-2 py-1 text-xs font-semibold text-white">
           <span className={`h-2 w-2 rounded-full ${c?.situacao === "aovivo" ? "bg-emerald-400" : "animate-pulse bg-yellow-400"}`} />{nome}
           {e && <span className="text-slate-300">· {e.largura}×{e.altura}</span>}
@@ -300,6 +326,8 @@ function TelaFoco({ id, nome, relogio, agora, fechar }: { id: string; nome: stri
         </span>
         <input type="range" min={minZoom} max={maxZoom} step={0.1} value={zoomMostrado} onChange={ev => pedirZoom(Number(ev.target.value))}
           aria-label="Zoom" className="w-32 accent-yellow-400" />
+        <BotaoIcone rotulo={`Girar 90° (agora ${ajuste.rotacao}°)`} onClick={() => gravarAjuste(nome, { ...ajuste, rotacao: proximaRotacao(ajuste.rotacao) })}><RotateCw className="h-4 w-4" /></BotaoIcone>
+        <BotaoIcone rotulo="Espelhar" ativo={ajuste.espelho} onClick={() => gravarAjuste(nome, { ...ajuste, espelho: !ajuste.espelho })}><FlipHorizontal className="h-4 w-4" /></BotaoIcone>
         <BotaoIcone rotulo="Foto" onClick={() => void tirarFoto()}><Camera className="h-4 w-4" /></BotaoIcone>
         <BotaoIcone rotulo={clipe ? "Gravando clipe…" : "Gravar clipe de 30 s"} perigo={clipe} disabled={clipe || !c?.stream}
           onClick={() => c?.stream && void gravarClipe(c.stream, nome, "", setClipe, 30, "clipe")}>{clipe ? <Square className="h-4 w-4" /> : <Circle className="h-4 w-4" />}</BotaoIcone>
@@ -332,7 +360,7 @@ function TelaFoco({ id, nome, relogio, agora, fechar }: { id: string; nome: stri
         }}><Power className="h-4 w-4" />Desligar</BotaoIcone>
         {e?.bateria != null && <span className="ml-auto flex items-center gap-1 text-xs text-slate-400">{e.carregando ? <BatteryCharging className="h-4 w-4" /> : <Battery className="h-4 w-4" />}{e.bateria}%</span>}
       </div>
-      <p className="flex items-center gap-1 text-[11px] text-slate-500"><Clock className="h-3 w-3" />Pinça (ou rodinha do mouse) para zoom; duplo toque volta a 1×. {e?.zoom ? "Zoom óptico/digital da própria câmera." : "Esta câmera não tem zoom próprio: o zoom é digital, aqui."}</p>
+      <p className="flex items-center gap-1 text-[11px] text-slate-500"><Clock className="h-3 w-3" />Pinça (ou rodinha do mouse) para zoom; com zoom, arraste a imagem para qualquer lado; duplo toque volta a 1×. Girar e espelhar valem na Mesa e na gravação. {e?.zoom ? "Zoom óptico/digital da própria câmera." : "Esta câmera não tem zoom próprio: o zoom é digital, aqui."}</p>
       {aviso && <p className="rounded bg-white/5 px-2 py-1 text-xs text-slate-200" role="status">{aviso}</p>}
       {foto && (
         <div className="flex items-center gap-2 rounded bg-white/5 p-2">

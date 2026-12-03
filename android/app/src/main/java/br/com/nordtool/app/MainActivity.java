@@ -62,11 +62,20 @@ public class MainActivity extends Activity {
 
     /**
      * Os downloads do NordTool são gerados no navegador (URLs blob:), que o DownloadManager não alcança.
-     * Este script intercepta esses cliques, lê o conteúdo e entrega à ponte {@link Ponte#salvar}.
+     * Este script intercepta esses cliques, lê o conteúdo e entrega à ponte em pedaços de 1 MB
+     * ({@link Ponte#inicioArquivo}), para vídeos grandes não estourarem a memória (antes ia tudo de uma vez em {@link Ponte#salvar}).
      */
     private static final String SCRIPT_DOWNLOADS = "(function(){"
             + "if(window.__nordAndroid)return;window.__nordAndroid=true;"
+            + "function pedaco(b){return new Promise(function(ok,erro){var l=new FileReader();"
+            + "l.onloadend=function(){var t=String(l.result||'');var v=t.indexOf(',');v<0?erro():ok(t.substring(v+1));};"
+            + "l.onerror=erro;l.readAsDataURL(b);});}"
+            + "function emPartes(b,nome){var id=NordAndroid.inicioArquivo(nome||'arquivo',b.type||'');if(!id)return Promise.reject();"
+            + "var T=1048575,i=0;function prox(){if(i>=b.size){NordAndroid.fimArquivo(id);return;}"
+            + "var p=b.slice(i,i+T);i+=T;return pedaco(p).then(function(x){if(!NordAndroid.parteArquivo(id,x))throw 0;return prox();});}"
+            + "return Promise.resolve().then(prox).catch(function(e){NordAndroid.cancelarArquivo(id);throw e;});}"
             + "function enviar(url,nome){fetch(url).then(function(r){return r.blob();}).then(function(b){"
+            + "if(NordAndroid.inicioArquivo)return emPartes(b,nome);"
             + "var l=new FileReader();l.onloadend=function(){NordAndroid.salvar(String(l.result),nome||'arquivo');};"
             + "l.readAsDataURL(b);}).catch(function(){NordAndroid.falhou();});}"
             + "function trata(a){var h=a&&a.href||'';if(a&&a.hasAttribute&&a.hasAttribute('download')"
@@ -377,6 +386,68 @@ public class MainActivity extends Activity {
         avisar("Salvo em Downloads: " + arquivo);
     }
 
+    /** Arquivo chegando em pedaços: guardado no cache até o último pedaço, depois copiado para Downloads. */
+    private static final class Recebendo {
+        final File temp;
+        final FileOutputStream saida;
+        final String nome;
+        final String tipo;
+
+        Recebendo(File temp, String nome, String tipo) throws IOException {
+            this.temp = temp;
+            this.saida = new FileOutputStream(temp);
+            this.nome = nome;
+            this.tipo = tipo;
+        }
+
+        void descartar() {
+            try { saida.close(); } catch (IOException ignorado) { /* já fechado */ }
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+        }
+    }
+
+    private static final java.util.Map<String, Recebendo> recebendo = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Copia para Downloads um arquivo já gravado no cache. */
+    private void copiarParaDownloads(File origem, String nome, String tipo) throws IOException {
+        if (tipo == null || tipo.isEmpty()) tipo = "application/octet-stream";
+        String arquivo = nomeSeguro(nome, tipo);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContentValues valores = new ContentValues();
+            valores.put(MediaStore.Downloads.DISPLAY_NAME, arquivo);
+            valores.put(MediaStore.Downloads.MIME_TYPE, tipo);
+            valores.put(MediaStore.Downloads.IS_PENDING, 1);
+            Uri destino = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, valores);
+            if (destino == null) throw new IOException("sem acesso aos Downloads");
+            try (OutputStream saida = getContentResolver().openOutputStream(destino);
+                 java.io.InputStream entrada = new java.io.FileInputStream(origem)) {
+                if (saida == null) throw new IOException("sem acesso aos Downloads");
+                copiar(entrada, saida);
+            } catch (IOException erro) {
+                getContentResolver().delete(destino, null, null);
+                throw erro;
+            }
+            valores.clear();
+            valores.put(MediaStore.Downloads.IS_PENDING, 0);
+            getContentResolver().update(destino, valores, null, null);
+        } else {
+            File pasta = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            if (!pasta.exists() && !pasta.mkdirs()) throw new IOException("sem acesso aos Downloads");
+            try (FileOutputStream saida = new FileOutputStream(new File(pasta, arquivo));
+                 java.io.InputStream entrada = new java.io.FileInputStream(origem)) {
+                copiar(entrada, saida);
+            }
+        }
+        avisar("Salvo em Downloads: " + arquivo);
+    }
+
+    private static void copiar(java.io.InputStream entrada, OutputStream saida) throws IOException {
+        byte[] buffer = new byte[64 * 1024];
+        int lidos;
+        while ((lidos = entrada.read(buffer)) > 0) saida.write(buffer, 0, lidos);
+    }
+
     private static String nomeSeguro(String nome, String tipo) {
         String limpo = nome == null ? "" : nome.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
         if (limpo.isEmpty()) limpo = "arquivo";
@@ -456,6 +527,59 @@ public class MainActivity extends Activity {
             dados.esquecer();
             tela().runOnUiThread(() -> ServicoSegundoPlano.parar(tela()));
             if (api != null && token != null) new Thread(() -> Api.sair(api, token), "nordtool-sair").start();
+        }
+
+        /** Começa um download em pedaços; devolve o id a usar em parteArquivo/fimArquivo ("" se não deu). */
+        @JavascriptInterface
+        public String inicioArquivo(String nome, String tipo) {
+            try {
+                File temp = File.createTempFile("download", ".parte", tela().getCacheDir());
+                String id = java.util.UUID.randomUUID().toString();
+                recebendo.put(id, new Recebendo(temp, nome, tipo));
+                return id;
+            } catch (IOException erro) {
+                tela().avisar("Não foi possível salvar o arquivo.");
+                return "";
+            }
+        }
+
+        /** Grava mais um pedaço (base64). false se o download não existe mais ou deu erro. */
+        @JavascriptInterface
+        public boolean parteArquivo(String id, String base64) {
+            Recebendo r = id == null ? null : recebendo.get(id);
+            if (r == null) return false;
+            try {
+                r.saida.write(Base64.decode(base64, Base64.DEFAULT));
+                return true;
+            } catch (IOException | IllegalArgumentException erro) {
+                recebendo.remove(id);
+                r.descartar();
+                tela().avisar("Não foi possível salvar o arquivo.");
+                return false;
+            }
+        }
+
+        /** Último pedaço chegou: copia para Downloads em segundo plano e apaga o temporário. */
+        @JavascriptInterface
+        public void fimArquivo(String id) {
+            Recebendo r = id == null ? null : recebendo.remove(id);
+            if (r == null) return;
+            new Thread(() -> {
+                try {
+                    r.saida.close();
+                    tela().copiarParaDownloads(r.temp, r.nome, r.tipo);
+                } catch (IOException | RuntimeException erro) {
+                    tela().avisar("Não foi possível salvar o arquivo.");
+                } finally {
+                    r.descartar();
+                }
+            }, "nordtool-download").start();
+        }
+
+        @JavascriptInterface
+        public void cancelarArquivo(String id) {
+            Recebendo r = id == null ? null : recebendo.remove(id);
+            if (r != null) r.descartar();
         }
 
         @JavascriptInterface
