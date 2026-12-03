@@ -61,6 +61,7 @@ import type { ModoArkanoid } from "@/react-app/utils/games/arkanoid";
 import type { ModoMicro, PistaMicro } from "@/react-app/utils/games/microCorrida";
 import type { CursoParkour, ModoParkour } from "@/react-app/utils/games/parkour";
 import type { CampoFut, ModoFut } from "@/react-app/utils/games/futebolArcade";
+import type { ArenaFight, ModoFight } from "@/react-app/utils/games/arenaFighter";
 
 // O 3D (three.js) só carrega quando alguém abre um jogo 3D.
 const SumoHexagonos = lazy(() => import("@/react-app/components/games/jogos/hexagonos/SumoHexagonos"));
@@ -76,6 +77,7 @@ const ArkanoidDuel = lazy(() => import("@/react-app/components/games/jogos/arkan
 const MicroPistas = lazy(() => import("@/react-app/components/games/jogos/micro/MicroPistas"));
 const ParkourPrecision = lazy(() => import("@/react-app/components/games/jogos/parkour/ParkourPrecision"));
 const FutebolArcade = lazy(() => import("@/react-app/components/games/jogos/futebol/FutebolArcade"));
+const ArenaFighter = lazy(() => import("@/react-app/components/games/jogos/fighter/ArenaFighter"));
 const TorresColapso = lazy(() => import("@/react-app/components/games/jogos/torres/TorresColapso"));
 const DefesaBase = lazy(() => import("@/react-app/components/games/jogos/defesa/DefesaBase"));
 const PescariaSubmarino = lazy(() => import("@/react-app/components/games/jogos/pescaria/PescariaSubmarino"));
@@ -462,6 +464,10 @@ export default function GamesPage() {
       ) : partida.jogo === "domino" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
           <MesaDomino key={partida.numero} vagas={partida.vagas} modo={partida.modo as "individual" | "duplas" | "rapido"} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "fighter" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <ArenaFighter key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoFight} arena={partida.cenario as ArenaFight} {...comuns} />
         </Suspense>
       ) : partida.jogo === "futebol" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
