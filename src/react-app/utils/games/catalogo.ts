@@ -224,6 +224,14 @@ export const JOGOS: Jogo[] = [
     controles: ["Setas/WASD: mover e mirar", "A: segure para carregar e solte para chutar ou passar", "B: carrinho"],
     cores: ["#14532d", "#22c55e", "#38bdf8"], motivo: "pista",
   },
+  {
+    id: "fighter", nome: "Arena Elemental", resumo: "Lutadores 2.5D duelam com combos, ring-outs, projéteis e formas supremas.",
+    categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
+    modos: ["Versus", "Copa (99 s)"],
+    regras: ["Cada lutador começa com três vidas e 100 pontos de resistência.", "Ataques aumentam o dano e o empurrão; quem sai dos limites perde uma vida e reaparece.", "Combos carregam energia; orbes coletáveis dão energia adicional.", "Com a barra completa, o especial ativa a Forma Suprema, com invulnerabilidade breve e ataques mais fortes.", "Fogo, Natureza e Água formam um triângulo de vantagem elemental; a Copa dura 99 segundos."],
+    controles: ["←/→ e WASD: mover", "↑ ou Espaço/Z: pular", "↓: queda rápida", "A: combo", "B: especial / forma suprema"],
+    cores: ["#7f1d1d", "#f97316", "#38bdf8"], motivo: "hexagono",
+  },
 ];
 
 export interface FiltrosCentral { busca: string; categoria: string; jogadores: number | null; dimensao: "" | Dimensao; soFavoritos: boolean; soDisponiveis: boolean }
