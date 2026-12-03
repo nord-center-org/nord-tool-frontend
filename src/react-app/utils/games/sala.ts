@@ -119,8 +119,8 @@ export function lerAviso(d: unknown): AvisoDaTela | null {
     case "fase": return ["lobby", "contagem", "jogando", "fimRodada", "fimPartida"].includes(o.fase as string) ? { k: "fase", fase: o.fase as "lobby" } : null;
     case "vibrar": return { k: "vibrar", ms: num(o.ms, 0, 1000), texto: typeof o.texto === "string" ? o.texto.slice(0, 80) : undefined };
     case "mao": {
-      const tipo: MaoPrivada["tipo"] = o.tipo === "truco" || o.tipo === "domino" ? o.tipo : "descarte";
-      const c = Array.isArray(o.c) ? o.c.filter(x => validaCartaPrivada(x, tipo)).slice(0, 60) as string[] : [];
+      const tipo: MaoPrivada["tipo"] = o.tipo === "truco" || o.tipo === "domino" || o.tipo === "tycoon" ? o.tipo : "descarte";
+      const c = Array.isArray(o.c) ? o.c.filter(x => tipo === "tycoon" ? typeof x === "string" && x.length <= 100 : validaCartaPrivada(x, tipo)).slice(0, 60) as string[] : [];
       return {
         k: "mao", tipo, c, sel: num(o.sel, 0, Math.max(0, c.length - 1)), vez: o.vez === true,
         topo: tipo === "tycoon" && typeof o.topo === "string" ? o.topo.slice(0, 80) : validaCartaPrivada(o.topo, tipo) ? String(o.topo) : "",
