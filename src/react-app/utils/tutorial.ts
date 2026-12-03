@@ -438,6 +438,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: "button", texto: "Nova placa" },
       },
       {
+        titulo: "Placa livre",
+        texto: "Monte a placa do zero, como num editor de design: texto, formas, ícones de segurança e logos soltos na folha, com camadas, grupos, cores em hexadecimal/RGB, transparência e sombra. O texto “{obra}” vira o nome da obra sozinho. Exporte em PNG ou PDF; quem é admin salva como modelo.",
+        alvo: { css: "button", texto: "Placa livre" },
+      },
+      {
         titulo: "Modelos",
         texto: "Quem é admin de Placas monta os modelos: foto de fundo com marca d'água, logo, caixa “OBRA:”, quadro de texto (fonte, tamanho, alinhamento) e rodapé.",
         alvo: { css: "[role=tab]", texto: "Modelos" },

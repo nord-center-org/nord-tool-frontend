@@ -47,6 +47,8 @@ export const placaService = {
     return (await apiFetch<number>(`${BASE}/imagens`, { method: "POST", body: corpo })) ?? 0;
   },
   imagemSolta: (id: number) => apiBlob(`${BASE}/imagens/${id}`),
+  /** v3: ids das últimas imagens soltas enviadas (painel do editor livre). */
+  imagensRecentes: async () => (await apiFetch<number[]>(`${BASE}/imagens`)) ?? [],
 
   listar: async () => (await apiFetch<Placa[]>(BASE)) ?? [],
   criar: (f: { idModelo: number; nmTitulo: string; valores: unknown }) => apiFetch<Placa>(BASE, { method: "POST", body: json(f) }),
