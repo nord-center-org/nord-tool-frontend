@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, Download, FileStack, Loader2, Paperclip, Pencil, PiggyBank, Plus, Trash2, Users, X } from "lucide-react";
+import { AlertCircle, Check, Download, FileSpreadsheet, FileStack, Loader2, Paperclip, Pencil, PiggyBank, Plus, Settings2, Trash2, Users, X } from "lucide-react";
 import * as XLSX from "xlsx";
 
 import type { CaixinhaLancamento, CaixinhaResponsavel, CaixinhaResumo, SituacaoCaixinha } from "@/shared/types";
@@ -7,6 +7,9 @@ import { ColumnFilter } from "@/react-app/components/ColumnFilter";
 import ComprovantesModal from "@/react-app/components/caixinha/ComprovantesModal";
 import LancamentoModal from "@/react-app/components/caixinha/LancamentoModal";
 import ResponsaveisModal from "@/react-app/components/caixinha/ResponsaveisModal";
+import ModeloPlanilhaModal from "@/react-app/components/caixinha/ModeloPlanilhaModal";
+import { apagarModelo, lerModelo, salvarModelo, type ModeloSalvo } from "@/react-app/utils/caixinhaModeloLocal";
+import { preencherModelo } from "@/react-app/utils/planilhaModelo";
 import { useFiltrosColuna } from "@/react-app/hooks/useFiltrosColuna";
 import { useSincronizacao } from "@/react-app/hooks/useSincronizacao";
 import { ApiError } from "@/react-app/services/apiClient";
@@ -14,7 +17,7 @@ import { useAuth } from "@/react-app/hooks/useAuth";
 import { pdfUnicoCaixinha } from "@/react-app/utils/pdfCaixinha";
 import { caixinhaService, type FiltroCaixinha, type LancamentoForm } from "@/react-app/services/CaixinhaService";
 import {
-  COLUNAS_PLANILHA, ROTULO_SITUACAO, filtrarPorBusca, hojeSaoPaulo, linhasPlanilha, periodoDoMes, totaisCaixinha,
+  COLUNAS_PLANILHA, ROTULO_SITUACAO, compararDataDesc, filtrarPorBusca, hojeSaoPaulo, linhasPlanilha, periodoDoMes, totaisCaixinha,
 } from "@/react-app/utils/caixinha";
 import { dataBrParaIso, formatarMoeda } from "@/react-app/utils/casamento";
 import { aplicarFiltrosColuna, valoresUnicos, type ColunasFiltro } from "@/react-app/utils/filtroColuna";
@@ -54,6 +57,8 @@ export default function CaixinhaPage() {
   const [ocupados, setOcupados] = useState<number[]>([]);
   const { usuario } = useAuth();
   const [gerandoPdf, setGerandoPdf] = useState<string | null>(null);
+  const [modelo, setModelo] = useState<ModeloSalvo | null>(null);
+  const [configurandoModelo, setConfigurandoModelo] = useState(false);
 
   const { filtros, ordenacao, aplicarFiltro, ordenar, limpar } = useFiltrosColuna<Coluna>({}, { coluna: "data", direcao: "desc" });
   const requisicao = useRef(0);
@@ -180,42 +185,86 @@ export default function CaixinhaPage() {
     XLSX.writeFile(livro, "NordTool_Caixinha.xlsx");
   };
 
+  const baixar = (bytes: Uint8Array, tipo: string, nome: string) => {
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nome;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+
+  const textoPeriodo = () =>
+    de || ate ? `${de ? de.split("-").reverse().join("/") : "início"} a ${ate ? ate.split("-").reverse().join("/") : "hoje"}` : "Todos os lançamentos da lista";
+
   /** Um PDF só: capa com o resumo dos lançamentos visíveis e, em seguida, todos os comprovantes deles. */
+  const montarPdfUnico = async () => {
+    const lista = [];
+    for (const [i, l] of visiveis.entries()) {
+      const comprovantes: Uint8Array[] = [];
+      if (l.qtComprovantes > 0) {
+        setGerandoPdf(`Baixando comprovantes ${i + 1}/${visiveis.length}…`);
+        for (const c of await caixinhaService.listarComprovantes(l.idLancamento)) {
+          comprovantes.push(new Uint8Array(await (await caixinhaService.baixarComprovante(c.idComprovante)).arrayBuffer()));
+        }
+      }
+      lista.push({
+        numero: i + 1, data: l.dtLancamento, responsavel: l.nmResponsavel, insumo: l.txInsumo, valor: formatarMoeda(l.vlValor),
+        situacao: l.inPago ? "Pago" : "A pagar", comprovantes,
+      });
+    }
+    const total = visiveis.reduce((s, l) => s + l.vlValor, 0);
+    const pago = visiveis.filter(l => l.inPago).reduce((s, l) => s + l.vlValor, 0);
+    setGerandoPdf("Montando o PDF…");
+    const periodo = de || ate ? `Período: ${textoPeriodo()}` : textoPeriodo();
+    return await pdfUnicoCaixinha({
+      titulo: `Caixinha${usuario?.nome ? ` — ${usuario.nome}` : ""}`, periodo,
+      total: formatarMoeda(total), pago: formatarMoeda(pago), aPagar: formatarMoeda(Math.round((total - pago) * 100) / 100),
+    }, lista);
+  };
+
   const gerarPdfUnico = async () => {
     setGerandoPdf("Preparando…");
     setAviso(null);
     try {
-      const lista = [];
-      for (const [i, l] of visiveis.entries()) {
-        const comprovantes: Uint8Array[] = [];
-        if (l.qtComprovantes > 0) {
-          setGerandoPdf(`Baixando comprovantes ${i + 1}/${visiveis.length}…`);
-          for (const c of await caixinhaService.listarComprovantes(l.idLancamento)) {
-            comprovantes.push(new Uint8Array(await (await caixinhaService.baixarComprovante(c.idComprovante)).arrayBuffer()));
-          }
-        }
-        lista.push({
-          numero: i + 1, data: l.dtLancamento, responsavel: l.nmResponsavel, insumo: l.txInsumo, valor: formatarMoeda(l.vlValor),
-          situacao: l.inPago ? "Pago" : "A pagar", comprovantes,
-        });
-      }
-      const total = visiveis.reduce((s, l) => s + l.vlValor, 0);
-      const pago = visiveis.filter(l => l.inPago).reduce((s, l) => s + l.vlValor, 0);
-      setGerandoPdf("Montando o PDF…");
-      const periodo = de || ate ? `Período: ${de ? de.split("-").reverse().join("/") : "início"} a ${ate ? ate.split("-").reverse().join("/") : "hoje"}` : "Todos os lançamentos da lista";
-      const r = await pdfUnicoCaixinha({
-        titulo: `Caixinha${usuario?.nome ? ` — ${usuario.nome}` : ""}`, periodo,
-        total: formatarMoeda(total), pago: formatarMoeda(pago), aPagar: formatarMoeda(Math.round((total - pago) * 100) / 100),
-      }, lista);
-      const url = URL.createObjectURL(new Blob([r.bytes as BlobPart], { type: "application/pdf" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `NordTool_Caixinha_${hojeSaoPaulo()}.pdf`;
-      a.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      const r = await montarPdfUnico();
+      baixar(r.bytes, "application/pdf", `NordTool_Caixinha_${hojeSaoPaulo()}.pdf`);
       if (r.falhas) setAviso(`${r.falhas} comprovante(s) não puderam entrar no PDF único (arquivo inválido).`);
     } catch (e) {
       setAviso(e instanceof Error && e.message ? `Não foi possível gerar o PDF: ${e.message}` : "Não foi possível gerar o PDF.");
+    } finally {
+      setGerandoPdf(null);
+    }
+  };
+
+  useEffect(() => {
+    let vivo = true;
+    lerModelo(usuario?.id).then(m => { if (vivo) setModelo(m); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [usuario?.id]);
+
+  /** Caixinha v2: a planilha modelo da empresa preenchida com os lançamentos da lista, junto com o PDF único. */
+  const exportarModelo = async () => {
+    if (!modelo) { setConfigurandoModelo(true); return; }
+    setGerandoPdf("Preenchendo a planilha…");
+    setAviso(null);
+    try {
+      const r = await preencherModelo(await modelo.arquivo.arrayBuffer(), modelo.config, [...visiveis].sort((a, b) => -compararDataDesc(a.dtLancamento, b.dtLancamento)).map(l => ({
+        data: l.dtLancamento, descricao: l.txInsumo, valor: l.vlValor, responsavel: l.nmResponsavel,
+        pago: l.inPago, lancado: l.inLancado, comprovantes: l.qtComprovantes,
+      })), { periodo: textoPeriodo(), nome: usuario?.nome ?? "", emissao: hojeSaoPaulo().split("-").reverse().join("/") });
+      const base = modelo.nome.replace(/\.xlsx$/i, "");
+      baixar(r.bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `${base}_${hojeSaoPaulo()}.xlsx`);
+      const pdf = await montarPdfUnico();
+      baixar(pdf.bytes, "application/pdf", `NordTool_Caixinha_${hojeSaoPaulo()}.pdf`);
+      const avisos = [
+        r.deFora ? `${r.deFora} lançamento(s) não couberam nas linhas reservadas do modelo.` : "",
+        r.protegidas.length ? `As células ${r.protegidas.slice(0, 5).join(", ")}${r.protegidas.length > 5 ? "…" : ""} têm fórmula no modelo e foram mantidas.` : "",
+        pdf.falhas ? `${pdf.falhas} comprovante(s) não puderam entrar no PDF único (arquivo inválido).` : "",
+      ].filter(Boolean);
+      if (avisos.length) setAviso(avisos.join(" "));
+    } catch (e) {
+      setAviso(e instanceof Error && e.message ? `Não foi possível preencher a planilha modelo: ${e.message}` : "Não foi possível preencher a planilha modelo.");
     } finally {
       setGerandoPdf(null);
     }
@@ -262,6 +311,17 @@ export default function CaixinhaPage() {
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">
               {gerandoPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileStack className="h-4 w-4" />} {gerandoPdf ?? "PDF único"}
             </button>
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white">
+              <button type="button" onClick={() => void exportarModelo()} disabled={(modelo !== null && visiveis.length === 0) || gerandoPdf !== null}
+                title={modelo ? `Preenche "${modelo.nome}" com os lançamentos da lista e baixa junto o PDF único` : "Cadastrar a planilha modelo da empresa"}
+                className="inline-flex items-center gap-2 rounded-l-xl px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                <FileSpreadsheet className="h-4 w-4" /> {modelo ? "Planilha modelo + PDF" : "Planilha modelo"}
+              </button>
+              {modelo && (
+                <button type="button" onClick={() => setConfigurandoModelo(true)} title="Configurar a planilha modelo" aria-label="Configurar a planilha modelo"
+                  className="rounded-r-xl border-l border-slate-200 px-2.5 text-slate-500 hover:bg-slate-50"><Settings2 className="h-4 w-4" /></button>
+              )}
+            </div>
             <button type="button" onClick={() => setModal({})} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-blue-600/30 hover:bg-blue-700"><Plus className="h-4 w-4" /> Novo lançamento</button>
           </div>
         </div>
@@ -419,6 +479,14 @@ export default function CaixinhaPage() {
           onSalvar={form => salvarLancamento(form, modal.lancamento)}
           onGerenciarResponsaveis={() => setGerenciando(true)}
           onFechar={() => setModal(null)}
+        />
+      )}
+      {configurandoModelo && (
+        <ModeloPlanilhaModal
+          atual={modelo}
+          onSalvar={async m => { await salvarModelo(usuario?.id, m); setModelo(m); }}
+          onRemover={async () => { await apagarModelo(usuario?.id); setModelo(null); }}
+          onFechar={() => setConfigurandoModelo(false)}
         />
       )}
       {gerenciando && (

@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-caixinha-planilha-modelo",
+    data: "2026-12-03",
+    titulo: "Caixinha: a planilha da empresa já preenchida",
+    texto: "Na Caixinha, “Planilha modelo” guarda o Excel que a empresa pede e onde entra cada dado. Na hora de prestar contas, o botão baixa juntos esse Excel preenchido com os lançamentos da lista, com a formatação e as fórmulas do modelo, e o PDF único com os comprovantes.",
+    onde: { rotulo: "Gestão Individual → Caixinha", caminho: "/gestao/caixinha" },
+  },
+  {
     id: "2026-12-03-treinos-dieta-medidas",
     data: "2026-12-03",
     titulo: "Treinos com Dieta e Medidas corporais",
