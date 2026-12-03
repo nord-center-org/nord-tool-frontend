@@ -80,7 +80,7 @@ Os jogos atuais sem correspondência direta permanecem no catálogo conforme a d
 - Catálogo: 25 títulos, preservando os 21 originais e adicionando Truco, Dominó, Batata Quente e Quebra-Blocos.
 - Batata Quente: Pega-Pega e Copa de 90 s; pavio aleatório, dash, transferência com proteção, bots e eliminação.
 - Quebra-Blocos: Duelo, Muralha Coop e Copa de 120 s; barras, esferas, vidas, blocos reforçados e formação cooperativa sincronizada.
-- 9 gêneros de referência ainda exigem módulos próprios: arena fighter, run-and-gun, arena de artefatos, parkour de precisão, artilharia, corrida de rua, corrida top-down, futebol arcade e tycoon.
+- 7 módulos de referência ainda exigem implementação própria: arena fighter, run-and-gun, arena de artefatos, parkour de precisão, corrida top-down, futebol arcade e tycoon.
 - 11 testes focados das duas regras novas passaram no Node 24. Build completo, execução no browser e validação em celular seguem pendentes.
 - Ainda não há PR nem deploy.
 
