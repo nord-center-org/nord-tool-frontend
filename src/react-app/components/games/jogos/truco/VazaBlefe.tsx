@@ -6,10 +6,10 @@ import type { VarianteTruco } from "@/react-app/utils/games/truco";
 type PropsComuns = Omit<ComponentProps<typeof MolduraPartida>,
   "titulo" | "modoRotulo" | "detalhe" | "botoes" | "ajudaTeclado" | "criarMotor" | "vagas" | "textosSolo" | "bpm">;
 
-const ROTULO: Record<VarianteTruco, string> = { paulista: "Paulista", mineiro: "Mineiro" };
+const ROTULO: Record<VarianteTruco | "rapido", string> = { paulista: "Paulista", mineiro: "Mineiro", rapido: "Corrida a 6 tentos" };
 
 /** Truco Nord: vaza de três cartas e blefe em 1v1 ou duplas, com a mão privada no celular. */
-export default function VazaBlefe({ vagas, modo, ...resto }: PropsComuns & { vagas: VagaJogo[]; modo: VarianteTruco }) {
+export default function VazaBlefe({ vagas, modo, ...resto }: PropsComuns & { vagas: VagaJogo[]; modo: VarianteTruco | "rapido" }) {
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(
     (caixa, ganchos) => criarMotorTruco(caixa, vagas, modo, ganchos), [vagas, modo]);
   return (
