@@ -1,5 +1,5 @@
 import { aplicarAcaoDomino, criarEstadoDomino, proximaRodadaDomino, temJogadaDomino, type EstadoDomino, type PontaDomino } from "@/react-app/utils/games/domino";
-import { rng, type Entrada } from "@/react-app/utils/games/bombas";
+import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, FimRodada, GanchosMotor, InfoPlacar, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 
@@ -12,7 +12,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   canvas.className = "rounded-xl";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
-  let w = 1, h = 1, dpr = 1, passo = 0, semente = (Date.now() >>> 0) || 1, rand = rng(semente);
+  let w = 1, h = 1, dpr = 1, passo = 0, semente = (Date.now() >>> 0) || 1;
   const timeLimit = modo === "rapido" ? 150 * 60 : TIME_MAX;
   let n = seats(vagas.length), estado = criarEstadoDomino({ semente, jogadores: n, alvo: 50 });
   let selecionadas = Array.from({ length: 8 }, () => 0);
@@ -32,7 +32,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     canvas.style.width = w + "px"; canvas.style.height = h + "px"; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   function iniciarRodada() {
-    passo = 0; semente = (Date.now() >>> 0) || 1; rand = rng(semente); n = seats(vagas.length);
+    passo = 0; semente = (Date.now() >>> 0) || 1; n = seats(vagas.length);
     estado = criarEstadoDomino({ semente, jogadores: n, alvo: 50 });
     selecionadas = Array.from({ length: 8 }, () => 0); lados = Array.from({ length: 8 }, () => "esquerda");
     entradasAnt = Array.from({ length: 8 }, () => ({ a: false, b: false, direcao: null }));
@@ -98,7 +98,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       }
       if (!fimRodadaEm) fimRodadaEm = passo + 80;
       if (passo >= fimRodadaEm) {
-        semente = (Math.imul(semente, 1664525) + 1013904223) >>> 0; rand = rng(semente);
+        semente = (Math.imul(semente, 1664525) + 1013904223) >>> 0;
         estado = proximaRodadaDomino(estado, semente); fimRodadaEm = 0;
       }
       publicaMao(); return null;
