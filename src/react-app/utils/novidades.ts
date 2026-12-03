@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-relatorio-titulo-secao",
+    data: "2026-12-03",
+    titulo: "Relatório fotográfico: PDF mais limpo",
+    texto: "No PDF do relatório fotográfico, o nome do item aparece uma vez, como título no alto da seção, e cada foto mostra só a própria legenda.",
+    onde: { rotulo: "Mapeamentos → Relatório fotográfico", caminho: "/mapeamentos/relatorio-fotografico" },
+  },
+  {
     id: "2026-12-02-musica-de-fundo",
     data: "2026-12-02",
     titulo: "Estúdio: música de fundo com os acordes",

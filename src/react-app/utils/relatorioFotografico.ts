@@ -90,10 +90,21 @@ export function paginarFotos(itens: ItemRelatorio[], n: number): FotoNaPagina[][
   return paginas;
 }
 
-/** Legenda impressa embaixo da foto: "3. Fachada norte — trinca na platibanda". */
+/**
+ * Legenda impressa embaixo da foto: só o número e a legenda dela ("3. Trinca na platibanda"). O nome do item não se
+ * repete em cada foto: aparece uma vez, no cabeçalho da seção (`cabecalhoDaSecao`). Sem legenda: "Foto 3".
+ */
 export function legendaImpressa(f: FotoNaPagina): string {
   const legenda = f.foto.txLegenda?.trim();
-  return `${f.numero}. ${f.item.nmItem}${legenda ? ` — ${legenda}` : ""}`;
+  return legenda ? `${f.numero}. ${legenda}` : `Foto ${f.numero}`;
+}
+
+/** Cabeçalho da página de fotos: o item uma vez (cada item começa numa página nova); nas seguintes, "(continuação)". */
+export function cabecalhoDaSecao(pagina: FotoNaPagina[], ordemDoItem: number): string {
+  const f = pagina[0];
+  if (!f) return "";
+  const continua = f.foto !== [...f.item.fotos].sort((a, b) => a.nrOrdem - b.nrOrdem || a.id - b.id)[0];
+  return `${ordemDoItem}. ${f.item.nmItem}${continua ? " (continuação)" : ""}`;
 }
 
 /** Quanto do relatório foi respondido: itens com foto ou observação. */
