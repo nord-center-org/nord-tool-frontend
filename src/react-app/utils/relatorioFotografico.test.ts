@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  LAYOUTS, celulas, combinaBusca, fotosDoLayout, layoutPorCodigo, legendaImpressa, nomeArquivoPdf, paginarFotos, progresso, type ItemRelatorio,
+  LAYOUTS, cabecalhoDaSecao, celulas, combinaBusca, fotosDoLayout, layoutPorCodigo, legendaImpressa, nomeArquivoPdf, paginarFotos, progresso, type ItemRelatorio,
   chaveDoItem, itensQueEntram,
 } from "./relatorioFotografico.ts";
 
@@ -55,8 +55,10 @@ test("fotos seguem a ordem dos itens e das fotos e cada item começa numa págin
 
 test("legenda impressa numera e junta item e legenda", () => {
   const [p, q] = paginarFotos(itens, 6);
-  assert.equal(legendaImpressa(p[0]), "1. Fachada norte — geral");
-  assert.equal(legendaImpressa(q[0]), "3. Fachada sul", "a numeração continua na página do item seguinte");
+  assert.equal(legendaImpressa(p[0]), "1. geral", "a legenda não repete o nome do item");
+  assert.equal(legendaImpressa(q[0]), "Foto 3", "a numeração continua na página do item seguinte");
+  assert.equal(cabecalhoDaSecao(p, 1), "1. Fachada norte", "o item aparece uma vez, no alto da seção");
+  assert.equal(cabecalhoDaSecao([], 1), "");
 });
 
 test("progresso conta itens com foto ou observação", () => {

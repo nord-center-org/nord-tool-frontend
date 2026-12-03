@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 
 import { ajustar, quebrarTexto } from "./pdfLadoALadoLayout.ts";
-import { celulas, layoutPorCodigo, legendaImpressa, paginarFotos, type ItemRelatorio } from "./relatorioFotografico.ts";
+import { cabecalhoDaSecao, celulas, layoutPorCodigo, legendaImpressa, paginarFotos, type ItemRelatorio } from "./relatorioFotografico.ts";
 
 export interface CabecalhoPdf {
   titulo: string;
@@ -161,7 +161,14 @@ export async function gerarPdfRelatorio(
   const jaMostrouObservacao = new Set<number>();
   for (const fotosDaPagina of paginarFotos(itens, layout.celulas.length)) {
     pagina = novaPagina(tamanhoFotos);
-    const grade = celulas(layout, areaUtil(pagina), 14);
+    // FUNC-06: o nome do item aparece uma vez, no alto da seção; as fotos levam só a própria legenda.
+    const area = areaUtil(pagina);
+    const ordemDoItem = ordenados.findIndex(it => it.id === fotosDaPagina[0].item.id) + 1;
+    const cabecalho = linhas(negrito, cabecalhoDaSecao(fotosDaPagina, ordemDoItem), area.w, 12).slice(0, 2);
+    cabecalho.forEach((l, n) => pagina.drawText(l, { x: area.x, y: area.y + area.h - 12 - n * 15, size: 12, font: negrito, color: TINTA }));
+    const alturaCabecalho = cabecalho.length * 15 + 10;
+    pagina.drawLine({ start: { x: area.x, y: area.y + area.h - alturaCabecalho + 4 }, end: { x: area.x + area.w, y: area.y + area.h - alturaCabecalho + 4 }, thickness: 0.5, color: LINHA });
+    const grade = celulas(layout, { ...area, h: area.h - alturaCabecalho }, 14);
     for (const [i, f] of fotosDaPagina.entries()) {
       const celula = grade[i];
       let imagem = cache.get(f.foto.id);
@@ -186,7 +193,7 @@ export async function gerarPdfRelatorio(
             yt -= tam + 3;
           }
         };
-        escrever(negrito, `${f.numero}. ${f.item.nmItem}`, 10.5);
+        escrever(negrito, `Foto ${f.numero}`, 10.5);
         yt -= 2;
         if (f.foto.txLegenda?.trim()) escrever(fonte, f.foto.txLegenda.trim(), 9.5);
         if (f.item.txResposta?.trim() && !jaMostrouObservacao.has(f.item.id)) {
