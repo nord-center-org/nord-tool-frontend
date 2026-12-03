@@ -24,7 +24,7 @@ Usar apenas nomes, personagens, mapas, textos, efeitos e arte originais do NordT
 
 - Branch: `feature-games-v28`.
 - Baseada em `develop`; branch homônima criada no repositório de infraestrutura.
-- Catálogo nesta branch: 26 títulos — 21 originais mais Truco, Dominó, Batata Quente, Quebra-Blocos e Micro-Pistas.
+- Catálogo nesta branch: 27 títulos — 21 originais mais Truco, Dominó, Batata Quente, Quebra-Blocos, Micro-Pistas e Parkour de Precisão.
 - PDF analisado: 26 fichas de gênero e requisitos transversais de controle, tela e Copa.
 - Truco e Dominó têm regras puras, motores Canvas, componentes com `MolduraPartida`, registro no catálogo, fábrica lazy e mãos privadas nos celulares. Batata Quente e Quebra-Blocos têm regras puras, testes focados, motores Canvas próprios, componentes, modos Copa e ligação à tela e aos controles móveis. Micro-Pistas adiciona corrida top-down com checkpoints, turbo, bots e Copa de 90 s.
 - Mãos privadas de Truco e Dominó usam o canal seguro já existente; o parser valida cartas e peças, e a tela do celular mostra seleção e turno.
@@ -77,11 +77,11 @@ Os jogos atuais sem correspondência direta permanecem no catálogo conforme a d
 
 ## Estado após retomada (2026-12-03)
 
-- Catálogo: 26 títulos, preservando os 21 originais e adicionando Truco, Dominó, Batata Quente, Quebra-Blocos e Micro-Pistas.
+- Catálogo: 27 títulos, preservando os 21 originais e adicionando Truco, Dominó, Batata Quente, Quebra-Blocos, Micro-Pistas e Parkour de Precisão.
 - Batata Quente: Pega-Pega e Copa de 90 s; pavio aleatório, dash, transferência com proteção, bots e eliminação.
-- Quebra-Blocos: Duelo, Muralha Coop e Copa de 120 s; barras, esferas, vidas, blocos reforçados e formação cooperativa sincronizada. Micro-Pistas: corrida top-down em pista compartilhada, três voltas, checkpoints, turbo e três cenários.
-- 6 módulos de referência ainda exigem implementação própria: arena fighter, run-and-gun, arena de artefatos, parkour de precisão, futebol arcade e tycoon.
-- 15 testes focados das três regras novas passaram no Node 24. Build completo, execução no browser e validação em celular seguem pendentes.
+- Quebra-Blocos: Duelo, Muralha Coop e Copa de 120 s; barras, esferas, vidas, blocos reforçados e formação cooperativa sincronizada. Micro-Pistas: corrida top-down em pista compartilhada, três voltas, checkpoints, turbo e três cenários. Parkour de Precisão: corrida com saltos, dash, obstáculos, checkpoints, punição de 2 s e coop para concluir em equipe.
+- 5 módulos de referência ainda exigem implementação própria: arena fighter, run-and-gun, arena de artefatos, futebol arcade e tycoon.
+- 19 testes focados das quatro regras novas passaram no Node 24. Build completo, execução no browser e validação em celular seguem pendentes.
 - Ainda não há PR nem deploy.
 
 ## Ordem inicial de implementação
@@ -92,4 +92,4 @@ Os jogos atuais sem correspondência direta permanecem no catálogo conforme a d
 4. Jogos de plataforma/arena: lutador 2.5D, artefatos e parkour.
 5. Jogos esportivos e validação dos jogos existentes contra o PDF.
 
-Truco e Dominó estão registrados e jogáveis pela Central na branch, mas precisam de validação pelo build completo e em dispositivos reais. Os 6 módulos novos sem equivalente direto continuam pendentes. Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
+Truco e Dominó estão registrados e jogáveis pela Central na branch, mas precisam de validação pelo build completo e em dispositivos reais. Os 5 módulos novos sem equivalente direto continuam pendentes. Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
