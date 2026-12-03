@@ -23,7 +23,7 @@ export function criarConjuntoDomino(): PecaDomino[] {
 }
 export function timeDoDomino(jogador: number, jogadores: 2 | 4 | 6 | 8): TimeDomino {
   if (!Number.isInteger(jogador) || jogador < 0 || jogador >= jogadores) throw new RangeError("Vaga inválida.");
-  return (jogadores === 4 ? jogador % 2 : jogador) as TimeDomino;
+  return (jogadores === 2 ? jogador : jogador % 2) as TimeDomino;
 }
 const soma = (mao: PecaDomino[]) => mao.reduce((n, p) => n + p.a + p.b, 0);
 const encaixa = (p: PecaDomino, n: number) => p.a === n || p.b === n;
