@@ -16,7 +16,7 @@ export default function CardFinalizacaoDat({ resumo, carregando, erro }: CardFin
       <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-50 pb-3">
         <div>
           <h4 className="text-xs font-bold text-slate-400 uppercase">Controle de finalização do DAT</h4>
-          <p className="mt-1 text-xs text-slate-400">Apartamentos reprovados ou com termo anexado · situação do último termo · todas as obras</p>
+          <p className="mt-1 text-xs text-slate-400">Apartamentos reprovados ou com termo anexado · situação do último termo · obra escolhida no perfil</p>
         </div>
         {carregando && <Loader2 className="h-4 w-4 animate-spin text-blue-500" aria-label="Carregando" />}
       </div>

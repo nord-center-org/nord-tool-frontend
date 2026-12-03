@@ -88,6 +88,7 @@ const PAI_DO_SUBACESSO: Partial<Record<Modulo, Modulo>> = {
 
 /** Módulo exigido por cada área do menu; rotas sem módulo só exigem login. */
 const MODULO_POR_ROTA: Array<[string, Modulo]> = [
+  ["/entrega", "VISTORIA"],
   ["/entregas", "VISTORIA"],
   ["/apartamentos", "VISTORIA"],
   ["/dashboard", "VISTORIA"],

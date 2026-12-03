@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-entrega-unificada",
+    data: "2026-12-03",
+    titulo: "Entrega numa tela só",
+    texto: "Agenda, Apartamentos e Dashboard viraram a tela Entrega: a lista dos apartamentos fica ao lado dos indicadores, e clicar num número (Reprovados, Agendados…) filtra a lista. Tudo é da obra escolhida no seu perfil, inclusive o controle do DAT, que agora bate com os outros números.",
+    onde: { rotulo: "Entrega", caminho: "/entrega" },
+  },
+  {
     id: "2026-12-03-pendencias-canteiro",
     data: "2026-12-03",
     titulo: "Mapeamento de pendências do canteiro",

@@ -56,3 +56,22 @@ test('normaliza status e datas', () => {
   assert.equal(paraDataIso(''), null);
   assert.equal(paraDataIso('lixo'), null);
 });
+
+test("cada card abre uma lista do mesmo tamanho do número", async () => {
+  const { calcularDashboard, filtrarEntrega, categoriaDoStatus, CATEGORIAS_ENTREGA } = await import("./dashboardStats.ts");
+  const lista = [
+    { nmApartamentoVistoria: "N1-101", nmStatusVistoria: "Agendado", dtApartamentoVigente: "2026-12-01" },
+    { nmApartamentoVistoria: "N1-102", nmStatusVistoria: "Aprovado DAT", dtApartamentoVigente: "2026-12-02" },
+    { nmApartamentoVistoria: "N2-201", nmStatusVistoria: "Reprovado", dtApartamentoVigente: "2026-12-02" },
+    { nmApartamentoVistoria: "N2-202", nmStatusVistoria: "Não liberado", dtApartamentoVigente: null },
+    { nmApartamentoVistoria: "N2-203", nmStatusVistoria: "Pendente_DAT", dtApartamentoVigente: "2026-11-01" },
+    { nmApartamentoVistoria: "N2-204", nmStatusVistoria: "estranho", dtApartamentoVigente: null },
+  ];
+  for (const filtros of [{}, { condo: "N2" }, { startDate: "2026-12-01", endDate: "2026-12-02" }]) {
+    const t = calcularDashboard(lista, filtros);
+    assert.equal(filtrarEntrega(lista, filtros).length, t.total);
+    for (const c of CATEGORIAS_ENTREGA) assert.equal(filtrarEntrega(lista, filtros, c.chave).length, t[c.chave], `${c.chave} ${JSON.stringify(filtros)}`);
+  }
+  assert.equal(categoriaDoStatus("Não Liberado"), "nao_liberados");
+  assert.equal(categoriaDoStatus(undefined), "outros");
+});

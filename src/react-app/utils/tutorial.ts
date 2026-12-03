@@ -50,9 +50,7 @@ const EM_BREVE = "Em construção: a tela já está no menu e vai ganhar funçõ
 export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/": "A página inicial: a equipe no canteiro, os atalhos dos módulos e este tour.",
   "/sac": "Peça mudanças no sistema para os administradores: escreva, tire prints de qualquer tela, marque com seta e círculo e acompanhe a resposta.",
-  "/entregas": "A agenda de vistorias e entregas da semana, separada por dia.",
-  "/apartamentos": "A base de todos os apartamentos: status, datas, filtros, planilhas e ações em massa.",
-  "/dashboard": "Os números das entregas: liberadas, vistoriadas, aprovadas e reprovadas por período.",
+  "/entrega": "Tudo da entrega numa tela: lista com os indicadores ao lado (clique num número para filtrar), agenda da semana e a tabela completa.",
   "/mapeamentos/conferencias": "Contagens de campo e quantitativos (projeto × medido × solicitado).",
   "/mapeamentos/pendencias": "Pendências do canteiro com foto, local e descrição: revisão diária com antes e depois e o relatório do dia pronto para os grupos.",
   "/mapeamentos/bloco-notas": "Cadernos à mão, planilhas como no Google Sheets e documentos como no Word, num lugar só; abre PDF, Word e Excel.",
@@ -500,87 +498,35 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
     ],
   },
-  "/entregas": {
-    titulo: "Agenda",
+  "/entrega": {
+    titulo: "Entrega",
     passos: [
       {
-        titulo: "Agenda de entregas",
-        texto: "As vistorias e entregas agendadas, agrupadas por dia.",
-        alvo: { css: "h2", texto: "Entregas" },
+        titulo: "Entrega numa tela só",
+        texto: "Agenda, apartamentos e dashboard ficam aqui, sempre da obra escolhida no seu perfil.",
+        alvo: { css: "h2", texto: "Entrega" },
       },
       {
-        titulo: "Qual semana",
-        texto: "Escolha entre a semana vigente, a próxima ou tudo. Na semana vigente, os dias que já passaram ficam recolhidos e mais claros.",
-        alvo: { css: "button", texto: "Semana Vigente", pai: 1 },
+        titulo: "Três vistas",
+        texto: "Lista e dashboard (o resumo), Agenda (as vistorias da semana por dia) e Tabela (a base completa, com planilhas e ações em massa).",
+        alvo: { css: '[role="tablist"]' },
       },
       {
-        titulo: "Filtrar pela fase",
-        texto: "Os botões ao lado filtram por fase da obra. Clique de novo para voltar a mostrar todas.",
-        alvo: { css: "button", texto: "Próxima Semana", pai: 2 },
+        titulo: "Filtros",
+        texto: "A fase e o período valem para a lista e para os números ao mesmo tempo. Hoje mostra só o dia; Limpar volta para tudo.",
+        alvo: { css: 'input[type="date"]', pai: 2 },
       },
       {
-        titulo: "Novo apartamento",
-        texto: "Agende uma nova entrega: preencha o apartamento, a data e os dados da vistoria.",
-        alvo: { css: "button", texto: "Novo Apartamento" },
+        titulo: "Indicadores que filtram",
+        texto: "Clique num número (Agendados, Reprovados…) e a lista ao lado mostra só esses apartamentos. Clique de novo, ou em Total, para voltar.",
+        alvo: { css: '[aria-label="Indicadores"]' },
       },
       {
-        titulo: "Os dias",
-        texto: "Clique no título do dia para recolher ou abrir. Cada cartão é um apartamento: clique para ver e editar tudo dele, inclusive termos e observações.",
-        alvo: { css: "section" },
+        titulo: "A lista",
+        texto: "Clique num apartamento para ver e editar tudo dele, inclusive termos e fotos.",
+        alvo: { css: 'section[aria-label="Apartamentos"]' },
       },
-      ajudaNoCanto("Agenda"),
-    ],
-  },
-  "/apartamentos": {
-    titulo: "Apartamentos",
-    passos: [
-      {
-        titulo: "Base de apartamentos",
-        texto: "Todos os apartamentos da obra numa tabela só. Os botões ao lado do título filtram por fase.",
-        alvo: { css: "h2", texto: "Apartamentos", pai: 1 },
-      },
-      {
-        titulo: "Busca global",
-        texto: "Procura em todas as colunas de uma vez: nome, data (ex.: 18/02), status, observação…",
-        alvo: { css: 'input[placeholder^="Busca global"]' },
-      },
-      {
-        titulo: "Mostrar todos, limpar e planilhas",
-        texto: "Mostrar Todos traz também os já finalizados. A seta vermelha limpa busca e filtros. O botão verde importa e exporta planilhas, baixa a planilha modelo e atualiza a agenda colando dados.",
-        alvo: { css: '[aria-label="Limpar filtros"]', pai: 1 },
-      },
-      {
-        titulo: "A tabela",
-        texto: "Clique no título de uma coluna para filtrar ou ordenar. Clique numa linha para abrir o apartamento. Marque as caixinhas para selecionar vários e aparecem as ações em massa (mover datas, baixar termos…).",
-        alvo: { css: "table" },
-      },
-      ajudaNoCanto("Apartamentos"),
-    ],
-  },
-  "/dashboard": {
-    titulo: "Dashboard",
-    passos: [
-      {
-        titulo: "Dashboard das entregas",
-        texto: "Os indicadores das entregas. Os botões ao lado do título mostram só uma fase.",
-        alvo: { css: "h2", texto: "Dashboard", pai: 1 },
-      },
-      {
-        titulo: "Período",
-        texto: "Escolha a data inicial e a final. Hoje mostra só o dia; Limpar volta para tudo.",
-        alvo: { css: 'input[type="date"]', pai: 3 },
-      },
-      {
-        titulo: "Resumo geral",
-        texto: "Quantas unidades a obra liberou, quantas foram vistoriadas, aprovadas e reprovadas no período.",
-        alvo: { css: "h4", texto: "Resumo geral", pai: 1 },
-      },
-      {
-        titulo: "Resumo detalhado",
-        texto: "Cada indicador com quantidade e porcentagem, para copiar para relatórios.",
-        alvo: { css: "h3", texto: "Resumo detalhado", pai: 2 },
-      },
-      ajudaNoCanto("Dashboard"),
+      ajudaNoCanto("Entrega"),
     ],
   },
   "/mapeamentos/conferencias": {
