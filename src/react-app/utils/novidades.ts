@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-controle-projetos",
+    data: "2026-12-03",
+    titulo: "Controle de projetos: folhas liberadas e reentregas",
+    texto: "Registre para quem cada folha de projeto foi liberada. O nome vem só do TRC ativo da obra, com a função ao lado, e a tela avisa quando é a 2ª ou 3ª entrega da mesma folha para a mesma pessoa. O Dashboard mostra as entregas por pessoa, equipe e disciplina e as folhas com mais reentregas.",
+    onde: { rotulo: "Organizacional → Controle de projetos", caminho: "/organizacional/projetos" },
+  },
+  {
     id: "2026-12-03-controle-treinamentos",
     data: "2026-12-03",
     titulo: "Treinamentos: importe o TRC e veja quem falta treinar",
