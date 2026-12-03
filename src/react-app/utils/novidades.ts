@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-jogos-futebol-rua",
+    data: "2026-12-03",
+    titulo: "Nord Games: Futebol de Rua",
+    texto: "Partidas arcade em campo reduzido chegam à Central, com chute carregado, carrinho, goleiros de IA e Copa que vai ao gol de ouro em caso de empate.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-03-jogos-parkour-precisao",
     data: "2026-12-03",
     titulo: "Nord Games: Parkour de Precisão",
