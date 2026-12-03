@@ -26,8 +26,9 @@ Usar apenas nomes, personagens, mapas, textos, efeitos e arte originais do NordT
 - Baseada em `develop`; branch homônima criada no repositório de infraestrutura.
 - Catálogo atual consultado: 21 jogos próprios.
 - PDF analisado: 26 fichas de gênero e requisitos transversais de controle, tela e Copa.
-- Código de jogo: ainda não alterado.
-- Próxima ação: comparar as 26 fichas com os 21 motores existentes e estabelecer quais módulos serão ampliados ou criados antes de codificar os primeiros lotes.
+- Regras puras iniciais do Truco implementadas em `utils/games/truco.ts`: baralho de 40, distribuição reproduzível, manilha Paulista/Mineira, parceria cruzada, turnos, vazas, pedido/aceite/corrida e alvo configurável.
+- Teste `truco.test.ts` incluído na suíte; 9/9 verificações focadas passaram via Node 24.
+- Próxima ação: conectar as regras do Truco ao motor Canvas, à moldura, às mãos privadas do celular e ao resultado da Copa; depois implementar os demais gêneros ausentes.
 - Não abrir PR nem marcar como concluído antes da implementação funcional e da validação.
 
 ## Retomada
@@ -79,4 +80,4 @@ Oito jogos atuais sem correspondência direta permanecem no catálogo conforme a
 4. Jogos de plataforma/arena: lutador 2.5D, artefatos e parkour.
 5. Jogos esportivos e validação dos jogos existentes contra o PDF.
 
-Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
+O Truco está em andamento: suas regras puras estão implementadas, mas ainda não é jogável pela Central. Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
