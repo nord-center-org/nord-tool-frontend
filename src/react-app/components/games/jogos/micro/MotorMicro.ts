@@ -1,11 +1,11 @@
 import type {Entrada} from "@/react-app/utils/games/bombas";
 import {criarEstadoMicro,entradaMicro,passoMicro,type EstadoMicro,type ModoMicro,type PistaMicro} from "@/react-app/utils/games/microCorrida";
 import type {FasePartida,GanchosMotor,MotorJogo,VagaJogo} from "../../comum/MolduraPartida";
-import {CORES_JOGADORES,desenharCorpo,folhaDoCorpo} from "../../central/sprites";
+import {CORES_JOGADORES} from "../../central/sprites";
 const CORES=["#38bdf8","#fb7185","#fbbf24","#a78bfa","#34d399","#fb923c","#f472b6","#a3e635"];
 export function criarMotorMicro(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoMicro,pista:PistaMicro,ganchos:GanchosMotor):MotorJogo{
 const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","Corrida de Micro-Pistas");caixa.appendChild(canvas);const ctx=canvas.getContext("2d")!;
-let w=1,h=1,dpr=1,estado:EstadoMicro|null=null;const folhas=vagas.map(v=>folhaDoCorpo(v.avatar,"micro-"+JSON.stringify(v.avatar)));const avisados=new Set<number>();
+let w=1,h=1,dpr=1,estado:EstadoMicro|null=null;const avisados=new Set<number>();
 function redimensionar(){dpr=Math.min(2,window.devicePixelRatio||1);w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-8);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);}redimensionar();const ro=new ResizeObserver(redimensionar);ro.observe(caixa);
 function controles(i:number,entradas:Entrada[]){const c=estado?.carros[i];if(vagas[i]?.bot&&c){const b=c;const target=[{x:.5,y:.15},{x:.82,y:.5},{x:.5,y:.85},{x:.18,y:.5}][b.checkpoint%4];const desired=Math.atan2(target.y-b.y,target.x-b.x);const turn=Math.atan2(Math.sin(desired-b.angulo),Math.cos(desired-b.angulo));return{x:Math.max(-1,Math.min(1,turn*2)),y:-.7,turbo:b.turbo>50&&Math.abs(turn)<.3};}const e=entradas[i];return entradaMicro(e?.direcao??null,e?.eixoX,e?.eixoY,e?.a??false);}
 return{
