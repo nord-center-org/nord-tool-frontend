@@ -124,6 +124,7 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/organizacional/fluxograma", "FLUXO_ATIVIDADES"],
   ["/ferramentas/mapas-mentais", "MAPAS_MENTAIS"],
   ["/ferramentas/editor-imagem", "BLOCO_NOTAS"],
+  ["/ferramentas/design", "BLOCO_NOTAS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],
   ["/organizacional/rte", "TELAS_EM_CONSTRUCAO"],

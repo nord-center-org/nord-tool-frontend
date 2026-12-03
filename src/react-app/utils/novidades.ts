@@ -38,25 +38,11 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Gestão individual → Desenvolvimento acadêmico", caminho: "/gestao/academico" },
   },
   {
-    id: "2026-12-03-mapas-mentais",
-    data: "2026-12-03",
-    titulo: "Mapas mentais e Fluxo de atividades",
-    texto: "Novo grupo Ferramentas: monte mapas mentais em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e atalhos de teclado, e baixe em PNG ou PDF. O Fluxo de atividades saiu da construção: fluxos da equipe com responsável, prazo e status em cada etapa, e as etapas com prazo aparecem no Cronograma semanal. O editor de imagem também ganhou entrada própria em Ferramentas.",
-    onde: { rotulo: "Ferramentas → Mapas mentais", caminho: "/ferramentas/mapas-mentais" },
-  },
-  {
     id: "2026-12-03-diario-obra",
     data: "2026-12-03",
     titulo: "Diário de obras: fotos do dia, PDF e vídeo da evolução",
     texto: "Registre cada dia da obra com fotos e legendas tiradas na hora. Ao fechar o dia, o PDF sai pronto no padrão do Relatório fotográfico. Em Período, junte vários dias num PDF ou num vídeo de evolução e compartilhe pelo WhatsApp num toque.",
     onde: { rotulo: "Organizacional → Diário de obras", caminho: "/organizacional/diario-obras" },
-  },
-  {
-    id: "2026-12-03-placas-design-livre",
-    data: "2026-12-03",
-    titulo: "Placas: editor livre de design",
-    texto: "Em Placas, \"Placa livre\" abre um editor de design: texto, formas, ícones de segurança e logos soltos na folha, que você arrasta, redimensiona e gira, com camadas, grupos, travar, guias de alinhamento e cores em hexadecimal/RGB. \"OBRA:\" se preenche sozinho com a obra escolhida e sai em PNG ou PDF. O mesmo editor abre no Caderno, pelo botão de formas da barra.",
-    onde: { rotulo: "Mapeamentos → Placas", caminho: "/mapeamentos/placas" },
   },
   {
     id: "2026-12-03-instalar-no-iphone",
@@ -91,6 +77,27 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Bloco de notas: Recentes, rolagem do PC e cores livres",
     texto: "A tela inicial do Bloco de notas tem a linha Recentes com o que você abriu por último. No caderno, a rodinha do mouse rola (Ctrl + rodinha dá zoom no cursor) e, sem ferramenta escolhida, o cursor vira mãozinha para arrastar a folha. O + ao lado das cores abre o seletor completo: paleta livre, hexadecimal, RGB, conta-gotas e as cores recentes.",
     onde: { rotulo: "Mapeamentos → Bloco de notas", caminho: "/mapeamentos/bloco-notas" },
+  },
+  {
+    id: "2026-12-03-ferramentas-design-livre",
+    data: "2026-12-03",
+    titulo: "Design livre em Ferramentas",
+    texto: "O editor livre das placas agora também abre sozinho em Ferramentas → Design livre: textos, formas, ícones de segurança e imagens do aparelho soltos na folha, com camadas, grupos e cores. O rascunho fica guardado no aparelho e sai em PNG ou PDF.",
+    onde: { rotulo: "Ferramentas → Design livre", caminho: "/ferramentas/design" },
+  },
+  {
+    id: "2026-12-03-mapas-mentais",
+    data: "2026-12-03",
+    titulo: "Mapas mentais e Fluxo de atividades",
+    texto: "Novo grupo Ferramentas: monte mapas mentais em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e atalhos de teclado, e baixe em PNG ou PDF. O Fluxo de atividades saiu da construção: fluxos da equipe com responsável, prazo e status em cada etapa, e as etapas com prazo aparecem no Cronograma semanal. O editor de imagem também ganhou entrada própria em Ferramentas.",
+    onde: { rotulo: "Ferramentas → Mapas mentais", caminho: "/ferramentas/mapas-mentais" },
+  },
+  {
+    id: "2026-12-03-placas-design-livre",
+    data: "2026-12-03",
+    titulo: "Placas: editor livre de design",
+    texto: "Em Placas, \"Placa livre\" abre um editor de design: texto, formas, ícones de segurança e logos soltos na folha, que você arrasta, redimensiona e gira, com camadas, grupos, travar, guias de alinhamento e cores em hexadecimal/RGB. \"OBRA:\" se preenche sozinho com a obra escolhida e sai em PNG ou PDF. O mesmo editor abre no Caderno, pelo botão de formas da barra.",
+    onde: { rotulo: "Mapeamentos → Placas", caminho: "/mapeamentos/placas" },
   },
   {
     id: "2026-12-03-planilhas-navegacao",

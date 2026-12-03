@@ -63,6 +63,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/organizacional/escadinha": "O prédio 3D da torre montado a partir da prancha: gire, toque num pavimento para ver a planta 2D e acompanhe os ciclos da escadinha.",
   "/organizacional/fluxograma": "Os fluxos da equipe em mapa: cada etapa com responsável, prazo e status, o resumo do que está a fazer, fazendo, feito ou bloqueado, e as etapas com prazo no Cronograma semanal.",
   "/ferramentas/mapas-mentais": "Seus mapas mentais: nó central e ramos, em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e links; baixe em PNG ou PDF.",
+  "/ferramentas/design": "Monte placas, avisos e artes do zero: textos, formas, ícones de segurança e imagens soltos na folha, com camadas, grupos e cores; baixe em PNG ou PDF.",
   "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
   "/treinamentos": "Quem já foi treinado na obra: crie o modelo da planilha (o que é cada coluna), importe o TRC com prévia e acompanhe o checklist e os ativos sem treinamento.",
@@ -85,7 +86,7 @@ const DESCRICAO_DOS_GRUPOS: Record<string, string> = {
   "Mapeamentos": "Levantamentos de campo: contagens, quantitativos e relatórios com fotos.",
   "Organizacional": "A rotina da obra: chaves, cronograma, medições e controles.",
   "Gestão Individual": "Ferramentas pessoais: finanças, treinos, casamento e caixinha.",
-  "Ferramentas": "Utilitários para qualquer tela: mapas mentais e editor de imagem.",
+  "Ferramentas": "Utilitários para qualquer tela: mapas mentais, editor de imagem e design livre.",
 };
 
 // ---------------------------------------------------------------- tour geral
@@ -599,6 +600,20 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         texto: "No painel ao lado mude cor, ícone, nota e link do tópico. \"Colar tópicos\" transforma uma lista com recuo em ramos. PNG e PDF baixam o mapa inteiro.",
       },
       ajudaNoCanto("Mapas mentais"),
+    ],
+  },
+  "/ferramentas/design": {
+    titulo: "Design livre",
+    passos: [
+      {
+        titulo: "Design livre",
+        texto: "Escolha o tamanho da folha e adicione textos, formas, ícones de segurança e imagens do aparelho. Arraste, gire e redimensione; agrupe, mude a ordem das camadas e escolha cores por hexadecimal ou RGB. {obra} e {data} viram o nome da obra e a data de hoje.",
+      },
+      {
+        titulo: "Guardar e baixar",
+        texto: "\"Guardar rascunho\" deixa o design e as imagens neste aparelho para continuar depois. PNG e PDF baixam o resultado. Para guardar na conta e reaproveitar como modelo, use a Placa livre em Placas.",
+      },
+      ajudaNoCanto("Design livre"),
     ],
   },
   "/ferramentas/editor-imagem": {
