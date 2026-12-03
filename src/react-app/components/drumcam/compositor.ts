@@ -2,6 +2,7 @@ import {
   CANAL_PADRAO, DIMENSOES, FILTRO_NEUTRO, cssDoFiltro, formatoDeGravacao, ganhoEfetivo, nivelDoMedidor, retanguloDeDesenho,
   type Camada, type Canal, type Filtro, type Formato,
 } from "@/react-app/utils/drumcamAoVivo";
+import { dimensoesGiradas, recorteComZoom, type AjusteCamera, type Deslocamento } from "@/react-app/utils/ajusteCamera";
 
 export interface Fonte {
   id: string;
@@ -11,6 +12,10 @@ export interface Fonte {
   canal: Canal;
   /** Zoom que a câmera não faz sozinha (corte no centro). */
   zoomDigital: number;
+  /** Drumcam v7: girar e espelhar a câmera (vale também no arquivo gravado) e o recorte arrastado depois do zoom. */
+  ajuste?: AjusteCamera;
+  desloc?: Deslocamento;
+  giro?: HTMLCanvasElement;
   audio?: { origem: AudioNode; ganho: GainNode; pan: StereoPannerNode; medidor: AnalyserNode; chave: MediaStream | HTMLMediaElement };
 }
 
@@ -179,9 +184,25 @@ export class Compositor {
     for (const f of ordem) {
       const v = f.video;
       if (v.readyState < 2 || !v.videoWidth) continue;
-      // Zoom digital: corta o centro da imagem.
-      const z = Math.max(1, f.zoomDigital);
-      const vw = v.videoWidth / z, vh = v.videoHeight / z, ox = (v.videoWidth - vw) / 2, oy = (v.videoHeight - vh) / 2;
+      // v7: girar/espelhar a câmera primeiro (num quadro à parte), depois o zoom digital corta onde a pessoa arrastou.
+      let origem: CanvasImageSource = v, ow = v.videoWidth, oh = v.videoHeight;
+      const aj = f.ajuste;
+      if (aj && (aj.rotacao || aj.espelho)) {
+        const g = f.giro ?? (f.giro = document.createElement("canvas"));
+        const d = dimensoesGiradas(ow, oh, aj.rotacao);
+        if (g.width !== d.w || g.height !== d.h) { g.width = d.w; g.height = d.h; }
+        const gc = g.getContext("2d");
+        if (gc) {
+          gc.setTransform(1, 0, 0, 1, 0, 0);
+          gc.translate(d.w / 2, d.h / 2);
+          gc.rotate((aj.rotacao * Math.PI) / 180);
+          if (aj.espelho) gc.scale(-1, 1);
+          gc.drawImage(v, -ow / 2, -oh / 2, ow, oh);
+          origem = g; ow = d.w; oh = d.h;
+        }
+      }
+      const rc = recorteComZoom(ow, oh, f.zoomDigital, f.desloc ?? { x: 0, y: 0 });
+      const vw = rc.sw, vh = rc.sh, ox = rc.sx, oy = rc.sy;
       const r = retanguloDeDesenho(vw, vh, f.camada, W, H);
       ctx.save();
       const raio = f.camada.raio * Math.min(r.dw, r.dh);
@@ -193,8 +214,8 @@ export class Compositor {
       if (f.camada.espelhar) {
         ctx.translate(r.dx + r.dw, r.dy);
         ctx.scale(-1, 1);
-        ctx.drawImage(v, ox + r.sx, oy + r.sy, r.sw, r.sh, 0, 0, r.dw, r.dh);
-      } else ctx.drawImage(v, ox + r.sx, oy + r.sy, r.sw, r.sh, r.dx, r.dy, r.dw, r.dh);
+        ctx.drawImage(origem, ox + r.sx, oy + r.sy, r.sw, r.sh, 0, 0, r.dw, r.dh);
+      } else ctx.drawImage(origem, ox + r.sx, oy + r.sy, r.sw, r.sh, r.dx, r.dy, r.dw, r.dh);
       ctx.filter = "none";
       if (f.filtro.vinheta > 0) {
         const cx = r.dx + r.dw / 2, cy = r.dy + r.dh / 2;

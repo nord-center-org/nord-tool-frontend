@@ -11,7 +11,7 @@ import ModalBase from "@/react-app/components/casamento/ModalBase";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import { arquivosBlocoService, blocoNotasService as servico, type ArquivoBloco, type Caderno, type TipoArquivoBloco } from "@/react-app/services/BlocoNotasService";
 import { CORES_CAPA, ROTULO_FUNDO, tipoDoArquivo, tituloDoPdf, type Fundo } from "@/react-app/utils/blocoNotas";
-import { itensDoBloco, type FiltroBloco, type ItemBloco } from "@/react-app/utils/centralBloco";
+import { chaveRecentes, itensDoBloco, lerUsos, recentesDoBloco, registrarUso, type FiltroBloco, type ItemBloco, type UsoBloco } from "@/react-app/utils/centralBloco";
 import { linhasParaAbas, paginaComTexto, type AcaoCaderno, type ItemConhecido } from "@/react-app/utils/chatCadernos";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { lugiaDisponivel } from "@/react-app/services/LugiaService";
@@ -159,6 +159,16 @@ export default function BlocoNotasPage() {
   const { usuario } = useAuth();
   const comLugia = lugiaDisponivel() && podeAcessar(usuario?.permissoes, "LUGIA");
   const [chatAberto, setChatAberto] = useState(false);
+  // FUNC-08: "Recentes" lembra o que foi aberto neste aparelho (por pessoa).
+  const [usos, setUsos] = useState<UsoBloco[]>(() => { try { return lerUsos(localStorage.getItem(chaveRecentes(usuario?.id))); } catch { return []; } });
+  useEffect(() => {
+    if (!aberto || !("id" in aberto) || !["CADERNO", "PLANILHA", "DOCUMENTO"].includes(aberto.tipo)) return;
+    setUsos(u => {
+      const novos = registrarUso(u, aberto.tipo, aberto.id, Date.now());
+      try { localStorage.setItem(chaveRecentes(usuario?.id), JSON.stringify(novos)); } catch { /* sem armazenamento: só não lembra */ }
+      return novos;
+    });
+  }, [aberto, usuario?.id]);
 
   const carregar = useCallback(async () => {
     setErro(null);
@@ -172,6 +182,7 @@ export default function BlocoNotasPage() {
   const escolherFiltro = (f: FiltroBloco) => { setFiltro(f); try { localStorage.setItem(CHAVE_FILTRO, f); } catch { /* sem armazenamento */ } };
   const itens = useMemo(() => itensDoBloco(cadernos ?? [], arquivos ?? [], filtro, busca), [cadernos, arquivos, filtro, busca]);
   const total = (cadernos?.length ?? 0) + (arquivos?.length ?? 0);
+  const recentes = useMemo(() => recentesDoBloco(itensDoBloco(cadernos ?? [], arquivos ?? [], "TODOS", ""), usos), [cadernos, arquivos, usos]);
 
   const salvar = async (titulo: string, cor: string, papel: Papel): Promise<string | null> => {
     try {
@@ -395,6 +406,29 @@ export default function BlocoNotasPage() {
         <div role="alert" className="mb-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
           {erro} <button type="button" onClick={() => void carregar()} className="ml-2 font-bold underline">Tentar de novo</button>
         </div>
+      )}
+
+      {recentes.length >= 2 && !busca.trim() && (
+        <section aria-label="Recentes" className="mb-6">
+          <h2 className="mb-2 text-[11px] font-extrabold uppercase tracking-widest text-slate-400">Recentes</h2>
+          <ul className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-6" aria-label="Abertos por último">
+            {recentes.map(item => {
+              const Icone = ICONE[item.tipo];
+              return (
+                <li key={`${item.tipo}-${item.id}`} className="w-44 shrink-0 sm:w-auto">
+                  <button type="button" onClick={() => setAberto({ tipo: item.tipo, id: item.id })} aria-label={`Abrir ${NOME_TIPO[item.tipo].toLowerCase()} ${item.titulo} (recente)`}
+                    className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 text-left shadow-sm transition hover:border-slate-300 hover:shadow-md">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: item.cor }}><Icone className="h-4 w-4" aria-hidden="true" /></span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-bold text-slate-800">{item.titulo}</span>
+                      <span className="block truncate text-[11px] text-slate-500">{NOME_TIPO[item.tipo]}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       <section aria-label="Meus arquivos">

@@ -9,7 +9,7 @@ import {
 type EstadoRele = "conectando" | "conectado" | "caiu";
 
 /**
- * Estúdio → Câmeras → "Câmera do app" (Drumcam v1/v2): um celular parado vira câmera (grava a bateria com o áudio do iRig) e outro aparelho controla.
+ * Estúdio → Gravação → Monitoramento → Ligar câmeras → "Câmera do app" (Drumcam v1/v2): um celular parado vira câmera (grava a bateria com o áudio do iRig) e outro aparelho controla.
  * - No app NordTool: "Usar este celular como câmera" e "Controlar no Wi-Fi" (painel completo, com download).
  * - Pela internet, de qualquer lugar: a câmera fica no relé do NordTool e o painel abre aqui mesmo.
  * - No computador, no mesmo Wi-Fi: abre o endereço da câmera no navegador.

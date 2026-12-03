@@ -213,3 +213,9 @@ const FORMATOS: Record<string, string> = {
   Financial: "Financeiro", "More formats": "Mais formatos", "Rounded currency": "Moeda arredondada", "Time 24H": "Hora com segundos",
   "Date time 24 H": "Data e hora com segundos", "Custom formats": "Formatos personalizados",
 };
+
+/** FUNC-08: a lista de funções em português (a mesma do autocompletar), para a ajuda das fórmulas. */
+export function funcoesDaAjuda(): ItemLista[] {
+  aplicarPortugues();
+  return (locale({ lang: "en" } as Parameters<typeof locale>[0]) as unknown as { functionlist: ItemLista[] }).functionlist;
+}
