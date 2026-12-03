@@ -17,18 +17,11 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
-    id: "2026-12-03-controle-projetos",
+    id: "2026-12-03-controle-fvs",
     data: "2026-12-03",
-    titulo: "Controle de projetos: folhas liberadas e reentregas",
-    texto: "Registre para quem cada folha de projeto foi liberada. O nome vem só do TRC ativo da obra, com a função ao lado, e a tela avisa quando é a 2ª ou 3ª entrega da mesma folha para a mesma pessoa. O Dashboard mostra as entregas por pessoa, equipe e disciplina e as folhas com mais reentregas.",
-    onde: { rotulo: "Organizacional → Controle de projetos", caminho: "/organizacional/projetos" },
-  },
-  {
-    id: "2026-12-03-controle-treinamentos",
-    data: "2026-12-03",
-    titulo: "Treinamentos: importe o TRC e veja quem falta treinar",
-    texto: "A tela Treinamentos saiu do planejamento. Crie um modelo dizendo o que é cada coluna da sua planilha, importe o Excel ou CSV com prévia antes de gravar e acompanhe o checklist (treinado, pendente, vencido). O painel mostra os ativos sem treinamento e com avaliação pendente; clique para copiar os nomes e procurar no Snag.",
-    onde: { rotulo: "Treinamentos", caminho: "/treinamentos" },
+    titulo: "Controle de FVs por ciclo da Escadinha",
+    texto: "Configure quais FVs cada ciclo exige. Quando um ciclo começa num pavimento da Escadinha, as FVs dele aparecem como pendentes de criar até você colar o link do Snag. A visão por ciclo mostra, torre a torre, o que falta abrir.",
+    onde: { rotulo: "Organizacional → FVs", caminho: "/organizacional/fvs" },
   },
   {
     id: "2026-12-03-pendencias-apartamentos",
@@ -50,6 +43,20 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Lote de Cerâmica pronto para uso real",
     texto: "O Controle de Lote de Cerâmica deixou de ter dados de exemplo: abre vazio e cada lote cadastrado fica guardado no NordTool, separado por obra, com validação de quantidade e datas. Contagens e quantitativos também mostram só a obra escolhida.",
     onde: { rotulo: "Mapeamentos → Controle de Lote de Cerâmica", caminho: "/mapeamentos/lote-ceramica" },
+  },
+  {
+    id: "2026-12-03-controle-projetos",
+    data: "2026-12-03",
+    titulo: "Controle de projetos: folhas liberadas e reentregas",
+    texto: "Registre para quem cada folha de projeto foi liberada. O nome vem só do TRC ativo da obra, com a função ao lado, e a tela avisa quando é a 2ª ou 3ª entrega da mesma folha para a mesma pessoa. O Dashboard mostra as entregas por pessoa, equipe e disciplina e as folhas com mais reentregas.",
+    onde: { rotulo: "Organizacional → Controle de projetos", caminho: "/organizacional/projetos" },
+  },
+  {
+    id: "2026-12-03-controle-treinamentos",
+    data: "2026-12-03",
+    titulo: "Treinamentos: importe o TRC e veja quem falta treinar",
+    texto: "A tela Treinamentos saiu do planejamento. Crie um modelo dizendo o que é cada coluna da sua planilha, importe o Excel ou CSV com prévia antes de gravar e acompanhe o checklist (treinado, pendente, vencido). O painel mostra os ativos sem treinamento e com avaliação pendente; clique para copiar os nomes e procurar no Snag.",
+    onde: { rotulo: "Treinamentos", caminho: "/treinamentos" },
   },
   {
     id: "2026-12-03-escadinha-2d-marcar",
