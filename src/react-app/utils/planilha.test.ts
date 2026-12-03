@@ -149,8 +149,8 @@ test("v5: data digitada como dd/mm/aaaa", () => {
   assert.equal(dataPtBr(44000), null);
 });
 
-test("correção: planilha nova com 1000 linhas e inserir N linhas pela seleção", () => {
-  assert.equal(planilhaVazia()[0].row, 1000);
+test("planilha nova com 100 linhas (FUNC-08) e inserir N linhas pela seleção", () => {
+  assert.equal(planilhaVazia()[0].row, 100);
   assert.equal(planilhaVazia()[0].column, 26);
   assert.equal(quantidadeSelecionada([2, 6]), 5);
   assert.equal(quantidadeSelecionada([4, 4]), 1);

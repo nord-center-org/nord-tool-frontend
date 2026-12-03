@@ -17,18 +17,18 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-planilhas-navegacao",
+    data: "2026-12-03",
+    titulo: "Planilhas: R$, zoom, celular e ajuda das fórmulas",
+    texto: "O botão de moeda agora é R$ (R$ 1.234,50). Ctrl + roda do mouse dá zoom e a largura da coluna fica exatamente como arrastada em qualquer zoom. No celular a planilha anda junto com o dedo, com inércia só no gesto rápido, e a pinça dá zoom. A planilha nova começa com 100 linhas e cresce sozinha, e o botão Ajuda das fórmulas mostra sintaxe, descrição e exemplo de cada função.",
+    onde: { rotulo: "Bloco de notas → Planilhas", caminho: "/mapeamentos/bloco-notas" },
+  },
+  {
     id: "2026-12-03-acessos-v3",
     data: "2026-12-03",
     titulo: "Acessos: modelos de cargo, matriz e histórico",
     texto: "Administradores criam cargos a partir de modelos prontos (Engenheiro, Estagiário, Qualidade, Mestre de obras...) ou copiando um cargo, com aviso de quantas pessoas a mudança afeta. Em Acessos há a Matriz (todas as abas × pessoas), atalhos como Somente leitura e Campo, \"Voltar ao padrão do cargo\", \"Ver como\" (o menu que a pessoa veria) e o Histórico de quem mudou o quê.",
     onde: { rotulo: "Configurações → Administração", caminho: "/configuracoes" },
-  },
-  {
-    id: "2026-12-03-marketing-correcao",
-    data: "2026-12-03",
-    titulo: "Marketing abre mesmo quando uma rede falha",
-    texto: "Se o YouTube, o Instagram ou o TikTok responder fora do esperado, o Painel mostra o aviso só naquela conta e as outras continuam aparecendo. Se a tela não carregar, o botão Tentar de novo busca outra vez sem recarregar a página.",
-    onde: { rotulo: "Gestão → Marketing", caminho: "/gestao/marketing" },
   },
   {
     id: "2026-12-03-controle-fvs",
@@ -43,6 +43,13 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Controle de projetos: folhas liberadas e reentregas",
     texto: "Registre para quem cada folha de projeto foi liberada. O nome vem só do TRC ativo da obra, com a função ao lado, e a tela avisa quando é a 2ª ou 3ª entrega da mesma folha para a mesma pessoa. O Dashboard mostra as entregas por pessoa, equipe e disciplina e as folhas com mais reentregas.",
     onde: { rotulo: "Organizacional → Controle de projetos", caminho: "/organizacional/projetos" },
+  },
+  {
+    id: "2026-12-03-marketing-correcao",
+    data: "2026-12-03",
+    titulo: "Marketing abre mesmo quando uma rede falha",
+    texto: "Se o YouTube, o Instagram ou o TikTok responder fora do esperado, o Painel mostra o aviso só naquela conta e as outras continuam aparecendo. Se a tela não carregar, o botão Tentar de novo busca outra vez sem recarregar a página.",
+    onde: { rotulo: "Gestão → Marketing", caminho: "/gestao/marketing" },
   },
   {
     id: "2026-12-03-pendencias-apartamentos",
