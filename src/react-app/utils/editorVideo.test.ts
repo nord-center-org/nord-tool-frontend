@@ -4,7 +4,7 @@ import type { Camada } from "./drumcamAoVivo.ts";
 import {
   aparar, apagarIntervalo, apagarTrecho, camadasNoTempo, correlacao, dbParaLinear, destaqueNoTempo, dividir, duracaoEditada, envelopeDeAtaques,
   ganhosNoTempo, iniciosEditados, intervalo, lerProjeto, lerSrt, melhorAtraso, mono, moverTrecho, novoProjeto, novoTexto, paraEditado, paraFonte,
-  paraSrt, pedacosEditados, pesoNoIntervalo, picos, quebrarLinhas, relogioEdicao, sincronizarAudio, textosNoTempo, transicaoNoTempo, type Trecho,
+  paraSrt, pedacosEditados, pesoNoIntervalo, picos, quebrarLinhas, relogioEdicao, sincronizarAudio, textosNoTempo, transicaoNoTempo, velocidadeParaSeguir, type Trecho,
 } from "./editorVideo.ts";
 
 const cam = (id: string, x = 0, y = 0, w = 1, h = 1, z = 0): Camada => ({ id, x, y, w, h, z, ajuste: "cobrir", raio: 0, visivel: true, espelhar: false });
@@ -16,7 +16,7 @@ test("projeto novo tem o vídeo inteiro num trecho e os canais no zero", () => {
   const p = projeto();
   assert.deepEqual(p.cortes, [{ id: "t1", inicio: 0, fim: 60 }]);
   assert.equal(duracaoEditada(p.cortes), 60);
-  assert.deepEqual(p.canais.gui, { ganhoDb: 0, mudo: false, pan: 0 });
+  assert.deepEqual(p.canais.gui, { ganhoDb: 0, mudo: false, pan: 0, solo: false });
 });
 
 test("dividir, apagar e converter entre o tempo editado e o da gravação", () => {
@@ -84,7 +84,20 @@ test("mudo e áudio externo substituindo zeram as câmeras", () => {
   p.canais.bat = { ganhoDb: -3, mudo: true, pan: 0 };
   assert.equal(ganhosNoTempo(p, 0).bat, 0);
   p.externo = { faixaId: "x", nome: "mesa.wav", deslocamento: 2, ganhoDb: 0, substituir: true };
-  assert.deepEqual(ganhosNoTempo(p, 0), { bat: 0, gui: 0 });
+  assert.deepEqual(ganhosNoTempo(p, 0), { bat: 0, gui: 0, externo: 1 });
+});
+
+test("mixer multitrack aplica mute, solo e ganho às trilhas isoladas", () => {
+  const p = projeto();
+  p.faixasAudio = [
+    { id: "met", faixaId: "met", nome: "Metrônomo", inicio: 0, ganhoDb: -6, mudo: false, solo: true },
+    { id: "voz", faixaId: "voz", nome: "Voz", inicio: 0, ganhoDb: 0, mudo: false, solo: false },
+  ];
+  const ganhos = ganhosNoTempo(p, 0);
+  assert.equal(ganhos.bat, 0);
+  assert.equal(ganhos.gui, 0);
+  assert.ok(Math.abs(ganhos.met - dbParaLinear(-6)) < 1e-9);
+  assert.equal(ganhos.voz, 0);
 });
 
 test("peso do intervalo com rampa", () => {
@@ -207,4 +220,13 @@ test("intervalo da gravação visto no vídeo editado", () => {
   const c: Trecho[] = [{ id: "b", inicio: 20, fim: 30 }, { id: "a", inicio: 0, fim: 10 }];
   assert.deepEqual(pedacosEditados(c, 5, 25), [{ inicio: 0, fim: 5 }, { inicio: 15, fim: 20 }]);
   assert.deepEqual(pedacosEditados(c, 12, 18), []);
+});
+
+test("v8: escorregão pequeno se corrige na velocidade; grande, pulando", () => {
+  assert.equal(velocidadeParaSeguir(10, 10.005), 1);
+  assert.equal(velocidadeParaSeguir(10.1, 10), 0.95);
+  assert.equal(velocidadeParaSeguir(10, 10.04), 1.02);
+  assert.equal(velocidadeParaSeguir(10, 10.3), 1.05);
+  assert.equal(velocidadeParaSeguir(10, 10.6), null);
+  assert.equal(velocidadeParaSeguir(11, 10), null);
 });

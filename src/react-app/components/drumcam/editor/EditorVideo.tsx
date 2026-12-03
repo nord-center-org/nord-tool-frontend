@@ -14,6 +14,8 @@ import {
 import { edicoes, faixas, galeria, idAleatorio, type ItemGaleria } from "../armazenamento";
 import { BotaoIcone, Deslizador } from "../ui";
 import { MotorEdicao, type FonteEdicao } from "./motor";
+import { abrirMusica, sincronizarMusicas } from "@/react-app/components/repertorio/sincronizacao";
+import type { Musica } from "@/react-app/utils/musica/repertorioDb";
 
 const CORES = ["#38bdf8", "#f472b6", "#a3e635", "#fbbf24", "#c084fc", "#fb7185", "#2dd4bf", "#f97316"];
 type Aba = "cortes" | "layout" | "audio" | "textos" | "cor";
@@ -85,8 +87,9 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
         const camadas = camadasIniciais.length ? camadasIniciais : layoutPadrao(cameras.map(c => c.id), "unica", mc?.formato ?? "16:9").map(c => ({ ...c, ajuste: "conter" as const }));
         let padrao = novoProjeto({
           cameras, duracao: item.duracao ?? 0, formato: mc?.formato ?? "16:9", camadas, filtros: mc?.filtros,
-          canais: mc ? Object.fromEntries(Object.entries(mc.canais).map(([id, c]) => [id, { ganhoDb: Math.round(linearParaDb(c.ganho) * 10) / 10, mudo: c.mudo, pan: c.pan }])) : undefined,
+           canais: mc ? Object.fromEntries(Object.entries(mc.canais).map(([id, c]) => [id, { ganhoDb: Math.round(linearParaDb(c.ganho) * 10) / 10, mudo: c.mudo, pan: c.pan, solo: c.solo }])) : undefined,
         });
+        padrao.faixasAudio = (mc?.audios ?? []).map(a => ({ id: a.id, faixaId: a.faixaId, nome: a.nome, inicio: a.inicio, ganhoDb: 0, mudo: false, solo: false }));
         m = new MotorEdicao(padrao);
         await m.carregar(lista);
         if (!vivo) return;
@@ -109,6 +112,7 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
         const p = guardado ? lerProjeto(guardado.projeto, padrao) : padrao;
         m.atualizar(p);
         if (p.externo) await m.ligarExterno(p.externo.faixaId, await faixas.ler(p.externo.faixaId)).catch(() => undefined);
+        for (const faixa of p.faixasAudio) await m.ligarFaixaAudio(faixa, await faixas.ler(faixa.faixaId)).catch(() => undefined);
         fontes.current = lista;
         motor.current = m;
         m.ouvir((tempo, toca) => { setT(tempo); setTocando(toca); });
@@ -255,19 +259,49 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
       setSincronizando(false);
     }
   };
-  const importarAudio = async (arquivo: File) => {
+  /** v8: a música da gravação é da Galeria (apagar a gravação a apaga); trocar ou tirar no editor não pode apagá-la. */
+  const musicaDaGravacao = item.multicam?.musica;
+  const apagarFaixaExterna = (faixaId: string) => { if (faixaId !== musicaDaGravacao?.faixaId) void faixas.apagar(faixaId).catch(() => undefined); };
+  const usarFaixa = async (arquivo: Blob, nomeFaixa: string) => {
     const m = motor.current;
     if (!m || !projeto) return;
     const faixaId = `ext-${novoId()}`;
     try {
       await faixas.guardar(faixaId, arquivo);
-      if (projeto.externo) await faixas.apagar(projeto.externo.faixaId).catch(() => undefined);
+      if (projeto.externo) apagarFaixaExterna(projeto.externo.faixaId);
       await m.ligarExterno(faixaId, arquivo);
-      mudar(p => ({ ...p, externo: { faixaId, nome: arquivo.name, deslocamento: 0, ganhoDb: 0, substituir: false } }));
+      mudar(p => ({ ...p, externo: { faixaId, nome: nomeFaixa, deslocamento: 0, ganhoDb: 0, substituir: false } }));
       await sincronizar(faixaId, arquivo, referenciaAudio);
     } catch (e) {
-      setAviso(e instanceof Error ? e.message : "Não deu para importar o áudio.");
+      setAviso(e instanceof Error ? e.message : "Não deu para usar o áudio.");
     }
+  };
+  const importarAudio = (arquivo: File) => usarFaixa(arquivo, arquivo.name);
+  // v8: escolher outra faixa do Repertório (as mesmas músicas da Mesa) no lugar do áudio externo.
+  const [repertorio, setRepertorio] = useState<{ lista: Musica[]; semConta: boolean } | null>(null);
+  const carregarRepertorio = useCallback(() => {
+    if (repertorio) return;
+    void sincronizarMusicas().then(r => setRepertorio({ lista: r.musicas, semConta: r.semConta })).catch(() => setRepertorio({ lista: [], semConta: true }));
+  }, [repertorio]);
+  const escolherDoRepertorio = async (id: string) => {
+    const musica = repertorio?.lista.find(x => x.id === id);
+    if (!musica || !repertorio) return;
+    setAviso("Abrindo a música do Repertório…");
+    try {
+      const { musica: aberta, arquivo } = await abrirMusica(musica, repertorio.semConta);
+      await usarFaixa(arquivo, aberta.nomeArquivo || aberta.titulo);
+    } catch (e) {
+      setAviso(e instanceof Error ? e.message : "Não deu para abrir a música.");
+    }
+  };
+  const voltarMusicaDaGravacao = async () => {
+    const mus = musicaDaGravacao, m = motor.current;
+    if (!mus || !m || !projeto) return;
+    const blob = await faixas.ler(mus.faixaId);
+    if (!blob) { setAviso("A música desta gravação não está mais no aparelho."); return; }
+    if (projeto.externo) apagarFaixaExterna(projeto.externo.faixaId);
+    await m.ligarExterno(mus.faixaId, blob).catch(() => undefined);
+    mudar(p => ({ ...p, externo: { faixaId: mus.faixaId, nome: mus.nome, deslocamento: mus.deslocamento, ganhoDb: Math.max(-30, Math.min(12, Math.round(linearParaDb(mus.volume) * 2) / 2)), substituir: false } }));
   };
 
   // ---------------------------------------------------------- exportar
@@ -396,7 +430,9 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
                 <PainelAudio projeto={projeto} mudar={mudar} intervaloAlvo={intervaloAlvo} nomeCam={nomeCam} corCam={corCam} irParaGravacao={tf => motor.current?.irParaGravacao(tf)}
                   importar={f => void importarAudio(f)} sincronizando={sincronizando} referencia={referenciaAudio} setReferencia={setReferenciaAudio}
                   ressincronizar={async () => { const e = projeto.externo; if (!e) return; const b = await faixas.ler(e.faixaId); if (b) await sincronizar(e.faixaId, b, referenciaAudio); }}
-                  removerExterno={() => { const e = projeto.externo; if (!e) return; motor.current?.desligarExterno(); void faixas.apagar(e.faixaId); setOndaExterna(null); mudar(p => ({ ...p, externo: null })); }} />
+                  removerExterno={() => { const e = projeto.externo; if (!e) return; motor.current?.desligarExterno(); apagarFaixaExterna(e.faixaId); setOndaExterna(null); mudar(p => ({ ...p, externo: null })); }}
+                  repertorio={repertorio?.lista ?? null} carregarRepertorio={carregarRepertorio} escolherDoRepertorio={id => void escolherDoRepertorio(id)}
+                  voltarMusicaDaGravacao={musicaDaGravacao && projeto.externo?.faixaId !== musicaDaGravacao.faixaId ? () => void voltarMusicaDaGravacao() : undefined} />
               )}
               {aba === "textos" && (
                 <PainelTextos projeto={projeto} mudar={mudar} sel={selTexto} setSel={setSelTexto} intervaloAlvo={intervaloAlvo} tFonte={tFonte} baixarSrt={baixarSrt}
@@ -605,11 +641,14 @@ function PainelLayout({ projeto, mudar, tFonte, cena, camadas, selCamera, setSel
 
 // ---------------------------------------------------------------- Áudio
 
-function PainelAudio({ projeto, mudar, intervaloAlvo, nomeCam, corCam, irParaGravacao, importar, sincronizando, referencia, setReferencia, ressincronizar, removerExterno }: {
+function PainelAudio({ projeto, mudar, intervaloAlvo, nomeCam, corCam, irParaGravacao, importar, sincronizando, referencia, setReferencia, ressincronizar, removerExterno,
+  repertorio, carregarRepertorio, escolherDoRepertorio, voltarMusicaDaGravacao }: {
   projeto: ProjetoEdicao; mudar: Mudar; intervaloAlvo: () => { inicio: number; fim: number } | null; nomeCam: (id: string) => string; corCam: (id: string) => string;
   irParaGravacao: (t: number) => void; importar: (f: File) => void; sincronizando: boolean; referencia: string; setReferencia: (id: string) => void;
   ressincronizar: () => Promise<void>; removerExterno: () => void;
+  repertorio: Musica[] | null; carregarRepertorio: () => void; escolherDoRepertorio: (id: string) => void; voltarMusicaDaGravacao?: () => void;
 }) {
+  useEffect(() => { carregarRepertorio(); }, [carregarRepertorio]);
   const entrada = useRef<HTMLInputElement>(null);
   const [camDestaque, setCamDestaque] = useState(projeto.cameras[1]?.id ?? projeto.cameras[0]?.id ?? "");
   const m = projeto.melhoria;
@@ -632,12 +671,32 @@ function PainelAudio({ projeto, mudar, intervaloAlvo, nomeCam, corCam, irParaGra
               <b className="flex-1 truncate text-white">{c.nome}</b>
               <BotaoIcone rotulo={canal.mudo ? `Tirar o mudo de ${c.nome}` : `Deixar ${c.nome} mudo`} ativo={canal.mudo}
                 onClick={() => mudar(p => ({ ...p, canais: { ...p.canais, [c.id]: { ...canal, mudo: !canal.mudo } } }))}>M</BotaoIcone>
+              <BotaoIcone rotulo={canal.solo ? `Tirar solo de ${c.nome}` : `Solo ${c.nome}`} ativo={!!canal.solo}
+                onClick={() => mudar(p => ({ ...p, canais: { ...p.canais, [c.id]: { ...canal, solo: !canal.solo } } }))}>S</BotaoIcone>
             </div>
             <Deslizador rotulo="Volume" valor={canal.ganhoDb} min={-30} max={12} passo={0.5} padrao={0} sufixo=" dB" onChange={v => mudar(p => ({ ...p, canais: { ...p.canais, [c.id]: { ...canal, ganhoDb: v } } }), `vol-${c.id}`)} />
             <Deslizador rotulo="Pan (esquerda ↔ direita)" valor={canal.pan} min={-1} max={1} passo={0.05} padrao={0} onChange={v => mudar(p => ({ ...p, canais: { ...p.canais, [c.id]: { ...canal, pan: v } } }), `pan-${c.id}`)} />
           </div>
         );
       })}
+      {projeto.faixasAudio.map(faixa => (
+        <div key={faixa.id} className="mb-1.5 rounded-md bg-white/5 p-1.5">
+          <div className="flex items-center gap-1">
+            <span className={`h-2 w-2 rounded-full ${faixa.id.startsWith("voz-") ? "bg-violet-400" : "bg-amber-400"}`} />
+            <b className="flex-1 truncate text-white" title={faixa.id.startsWith("voz-") ? "Participante da Sala de Voz (trilha só dele)" : faixa.nome}>{faixa.nome}</b>
+            <BotaoIcone rotulo={faixa.mudo ? `Tirar o mudo de ${faixa.nome}` : `Deixar ${faixa.nome} mudo`} ativo={faixa.mudo}
+              onClick={() => mudar(p => ({ ...p, faixasAudio: p.faixasAudio.map(a => a.id === faixa.id ? { ...a, mudo: !a.mudo } : a) }))}>M</BotaoIcone>
+            <BotaoIcone rotulo={faixa.solo ? `Tirar solo de ${faixa.nome}` : `Solo ${faixa.nome}`} ativo={faixa.solo}
+              onClick={() => mudar(p => ({ ...p, faixasAudio: p.faixasAudio.map(a => a.id === faixa.id ? { ...a, solo: !a.solo } : a) }))}>S</BotaoIcone>
+          </div>
+          <Deslizador rotulo={`Volume · ${faixa.nome}`} valor={faixa.ganhoDb} min={-30} max={12} passo={0.5} padrao={0} sufixo=" dB"
+            onChange={v => mudar(p => ({ ...p, faixasAudio: p.faixasAudio.map(a => a.id === faixa.id ? { ...a, ganhoDb: v } : a) }), `aud-${faixa.id}`)} />
+        </div>
+      ))}
+      <div className="mt-2 rounded-md border border-white/10 px-1.5">
+        <Deslizador rotulo="Master" valor={projeto.mestreDb} min={-30} max={12} passo={0.5} padrao={0} sufixo=" dB"
+          onChange={v => mudar(p => ({ ...p, mestreDb: v }), "mestre-editor")} />
+      </div>
     </Secao>
 
     {projeto.cameras.length > 1 && (
@@ -691,12 +750,26 @@ function PainelAudio({ projeto, mudar, intervaloAlvo, nomeCam, corCam, irParaGra
           </select>
         </label>
       )}
+      <label className="mb-1.5 block text-[11px] text-slate-400">{ext ? "Trocar por outra faixa do Repertório" : "Usar uma faixa do Repertório"}
+        <select value="" disabled={sincronizando || !repertorio?.length} onChange={e => { if (e.target.value) escolherDoRepertorio(e.target.value); }}
+          className={`${campo} mt-1`} aria-label="Faixa do Repertório">
+          <option value="">{repertorio === null ? "Carregando músicas…" : repertorio.length ? "Escolha a faixa…" : "Nenhuma música no Repertório"}</option>
+          {repertorio?.map(x => <option key={x.id} value={x.id}>{x.artista ? `${x.titulo} — ${x.artista}` : x.titulo}</option>)}
+        </select>
+      </label>
+      {voltarMusicaDaGravacao && <button type="button" className={`${botao} mb-1.5 w-full`} onClick={voltarMusicaDaGravacao}>Voltar para a música desta gravação</button>}
       {!ext ? (<>
         <button type="button" className={`${botao} w-full`} onClick={() => entrada.current?.click()} disabled={sincronizando}><Upload className="h-3.5 w-3.5" />Importar áudio (sincroniza sozinho)</button>
         <p className="mt-1 text-[10px] text-slate-500">WAV, MP3, M4A, FLAC ou até um vídeo. O NordTool acha o atraso pelas batidas e encaixa o áudio no vídeo.</p>
       </>) : (
         <div className="rounded-md bg-white/5 p-1.5">
-          <p className="mb-1 truncate font-bold text-white" title={ext.nome}>{ext.nome}</p>
+          <div className="mb-1 flex items-center gap-1">
+            <p className="flex-1 truncate font-bold text-white" title={ext.nome}>{ext.nome}</p>
+            <BotaoIcone rotulo={ext.mudo ? "Ativar áudio externo" : "Silenciar áudio externo"} ativo={!!ext.mudo}
+              onClick={() => mudar(p => p.externo ? { ...p, externo: { ...p.externo, mudo: !p.externo.mudo } } : p)}>M</BotaoIcone>
+            <BotaoIcone rotulo={ext.solo ? "Tirar áudio externo do solo" : "Solo no áudio externo"} ativo={!!ext.solo}
+              onClick={() => mudar(p => p.externo ? { ...p, externo: { ...p.externo, solo: !p.externo.solo } } : p)}>S</BotaoIcone>
+          </div>
           <p className="mb-1 font-mono text-[11px] text-slate-300">
             Deslocamento: {ext.deslocamento >= 0 ? "+" : ""}{ext.deslocamento.toFixed(3).replace(".", ",")} s
             {ext.confianca !== undefined && <span className={`ml-1 ${ext.confianca >= 0.5 ? "text-emerald-300" : "text-amber-300"}`}>· encaixe {ext.confianca >= 0.75 ? "ótimo" : ext.confianca >= 0.5 ? "bom" : "incerto"}</span>}

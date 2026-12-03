@@ -930,6 +930,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         texto: "Em \"Gravação\" → \"Galeria\", clicar num vídeo abre a prévia, com Editar, Renomear, Baixar e Apagar (a claquete no canto vai direto ao editor). No editor: corte, apare, mude a ordem, ponha transições, legendas e textos. Se a gravação guardou cada câmera separada, refaça o layout por trecho (uma câmera menor em cima ou embaixo da principal, lado a lado…), destaque o áudio de uma câmera num trecho (o solo de guitarra) e volte ao normal no fim, trate o áudio (ronco, chiado, equalizador, compressor, ganho) e importe o áudio da mesa, que se encaixa sozinho no vídeo (com ajuste fino em milissegundos). \"Exportar\" grava o vídeo final na Galeria.",
         alvo: { css: '[role="tab"]', texto: "Gravação" },
       },
+      {
+        titulo: "Sala de Voz (call)",
+        texto: "Em \"Gravação\" → \"Call / Sala de Voz\", crie uma sala e mande o código para até 7 músicos entrarem. Cada um tem volume próprio; dá para silenciar o microfone, ensurdecer e ver quem está falando. Se a internet cair, volta sozinho para a mesma sala. A call continua enquanto você usa a Mesa: ela recebe a mistura do Estúdio, e a gravação leva a voz de cada participante numa trilha separada, que o editor da Galeria abre com volume, mudo e solo por pessoa, além do Master. Na Mesa, \"Sincronia com as câmeras\" segura a música de fundo e o metrônomo o tanto que a imagem das câmeras demora para chegar, para a gravação sair sincronizada (medido sozinho, ou acerte à mão).",
+        alvo: { css: '[role="tab"]', texto: "Gravação" },
+      },
       ajudaNoCanto("Estúdio"),
     ],
   },

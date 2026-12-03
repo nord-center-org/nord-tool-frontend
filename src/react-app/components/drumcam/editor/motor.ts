@@ -1,7 +1,7 @@
 import { FILTRO_NEUTRO } from "@/react-app/utils/drumcamAoVivo";
 import {
   camadasNoTempo, dbParaLinear, duracaoEditada, ganhosNoTempo, iniciosEditados, paraEditado, paraFonte, quebrarLinhas, textosNoTempo, transicaoNoTempo,
-  type Melhoria, type ProjetoEdicao, type TextoEdicao,
+  velocidadeParaSeguir, type AudioGravadoEdicao, type Melhoria, type ProjetoEdicao, type TextoEdicao,
 } from "@/react-app/utils/editorVideo";
 import { Compositor } from "../compositor";
 
@@ -16,6 +16,7 @@ export class MotorEdicao {
   readonly comp: Compositor;
   private videos = new Map<string, { el: HTMLVideoElement; inicio: number; url: string }>();
   private externo: { el: HTMLAudioElement; ganho: GainNode; url: string; faixaId: string } | null = null;
+  private audios = new Map<string, { el: HTMLAudioElement; ganho: GainNode; url: string; inicio: number }>();
   private cadeia: {
     ronco: BiquadFilterNode; chiado: BiquadFilterNode; graves: BiquadFilterNode; medios: BiquadFilterNode; agudos: BiquadFilterNode;
     compressor: DynamicsCompressorNode; ganho: GainNode; limitador: DynamicsCompressorNode;
@@ -83,7 +84,12 @@ export class MotorEdicao {
     this.p = p;
     if (formatoMudou) this.comp.redimensionar(p.formato);
     if (melhoriaMudou) this.aplicarMelhoria(p.melhoria);
-    if (this.externo) this.externo.ganho.gain.value = dbParaLinear(p.externo?.ganhoDb ?? 0);
+    if (this.externo) this.externo.ganho.gain.value = ganhosNoTempo(p, this.tempoNaGravacao()).externo ?? 0;
+    this.cadeia.ganho.gain.setTargetAtTime(dbParaLinear(p.melhoria.ganhoDb + p.mestreDb + (p.melhoria.nivelar ? 6 : 0)), this.comp.audio.currentTime, 0.05);
+    for (const a of p.faixasAudio) {
+      const fonte = this.audios.get(a.id);
+      if (fonte) fonte.ganho.gain.setTargetAtTime(ganhosNoTempo(p, this.tempoNaGravacao())[a.id] ?? 0, this.comp.audio.currentTime, 0.03);
+    }
     if (cortesMudaram) {
       this.tEditado = Math.min(this.tEditado, duracaoEditada(p.cortes));
       if (!this.tocando) void this.irPara(this.tEditado);
@@ -115,7 +121,7 @@ export class MotorEdicao {
     el.src = url; el.preload = "auto";
     await new Promise<void>((ok, erro) => { el.onloadeddata = () => ok(); el.onerror = () => erro(new Error("O áudio importado não abriu neste navegador.")); });
     const ganho = this.comp.audioExtra(el);
-    ganho.gain.value = dbParaLinear(this.p.externo?.ganhoDb ?? 0);
+    ganho.gain.value = ganhosNoTempo(this.p, this.tempoNaGravacao()).externo ?? 0;
     this.externo = { el, ganho, url, faixaId };
     await this.irPara(this.tEditado);
   }
@@ -128,29 +134,56 @@ export class MotorEdicao {
     this.externo = null;
   }
 
+  async ligarFaixaAudio(faixa: AudioGravadoEdicao, blob: Blob | null) {
+    this.desligarFaixaAudio(faixa.id);
+    if (!blob) return;
+    const el = document.createElement("audio");
+    const url = URL.createObjectURL(blob);
+    el.src = url; el.preload = "auto";
+    await new Promise<void>((ok, erro) => { el.onloadeddata = () => ok(); el.onerror = () => erro(new Error(`A trilha ${faixa.nome} não abriu.`)); });
+    const ganho = this.comp.audioExtra(el);
+    ganho.gain.value = dbParaLinear(faixa.ganhoDb);
+    this.audios.set(faixa.id, { el, ganho, url, inicio: faixa.inicio });
+    await this.irPara(this.tEditado);
+  }
+
+  desligarFaixaAudio(id: string) {
+    const a = this.audios.get(id);
+    if (!a) return;
+    a.el.pause(); a.ganho.disconnect(); URL.revokeObjectURL(a.url); this.audios.delete(id);
+  }
+
   /** Layout, filtros e ganhos do instante atual. */
   private aplicar() {
     const pos = paraFonte(this.p.cortes, this.tEditado);
     const tFonte = pos?.tFonte ?? 0;
     const camadas = camadasNoTempo(this.p, tFonte);
     const ganhos = ganhosNoTempo(this.p, tFonte);
+    if (this.externo) this.externo.ganho.gain.setTargetAtTime(ganhos.externo ?? 0, this.comp.audio.currentTime, 0.03);
     for (const [id, f] of this.comp.fontes) {
       const c = camadas.find(x => x.id === id);
       f.camada = c ?? { ...f.camada, visivel: false };
       f.filtro = this.p.filtros[id] ?? FILTRO_NEUTRO;
       this.comp.ganhoDireto(id, ganhos[id] ?? 1, this.p.canais[id]?.pan ?? 0);
     }
+    for (const [id, a] of this.audios) a.ganho.gain.setTargetAtTime(ganhos[id] ?? 0, this.comp.audio.currentTime, 0.03);
   }
 
-  /** Relógio: o tempo da gravação pelo vídeo que está tocando. */
+  /**
+   * Relógio: o tempo da gravação por um vídeo só (o primeiro que está tocando), que nunca é corrigido; os outros
+   * seguem ele. (Antes era o mais adiantado de todos, e as correções corriam atrás umas das outras.)
+   */
+  private referencia: HTMLVideoElement | null = null;
   private tempoDaFonte(): number | null {
-    let melhor: number | null = null;
+    const ref = this.referencia && [...this.videos.values()].find(v => v.el === this.referencia);
+    if (ref && !ref.el.paused && !ref.el.ended) return ref.el.currentTime - ref.inicio;
+    this.referencia = null;
     for (const v of this.videos.values()) {
       if (v.el.paused || v.el.ended) continue;
-      const t = v.el.currentTime - v.inicio;
-      melhor = melhor === null ? t : Math.max(melhor, t);
+      this.referencia = v.el;
+      return v.el.currentTime - v.inicio;
     }
-    return melhor;
+    return null;
   }
 
   private passo() {
@@ -171,23 +204,18 @@ export class MotorEdicao {
     this.avisar();
   }
 
-  /** Câmeras e áudio externo que escorregaram mais de 60 ms voltam para o lugar. */
+  /**
+   * Câmeras e trilhas de áudio que escorregam do relógio voltam para o lugar. v8: escorregão pequeno se corrige
+   * acelerando ou freando um pouco (sem pular); só pula se passar de meio segundo. Pular a cada 60 ms num WebM sem
+   * índice fazia o vídeo recomeçar a desenhar no meio de um quadro — a imagem quadriculada no editor.
+   */
   private ressincronizar(tFonte: number) {
     for (const v of this.videos.values()) {
-      const alvo = tFonte + v.inicio;
-      if (alvo > v.el.duration) { if (!v.el.paused) v.el.pause(); continue; }
-      if (v.el.paused && alvo >= 0) void v.el.play().catch(() => undefined);
-      if (Math.abs(v.el.currentTime - alvo) > 0.06) v.el.currentTime = alvo;
+      if (v.el === this.referencia) continue;
+      seguir(v.el, tFonte + v.inicio);
     }
-    const e = this.externo, desloc = this.p.externo?.deslocamento ?? 0;
-    if (e) {
-      const alvo = tFonte + desloc;
-      if (alvo < 0 || alvo > e.el.duration) { if (!e.el.paused) e.el.pause(); }
-      else {
-        if (e.el.paused) void e.el.play().catch(() => undefined);
-        if (Math.abs(e.el.currentTime - alvo) > 0.06) e.el.currentTime = alvo;
-      }
-    }
+    if (this.externo) seguir(this.externo.el, tFonte + (this.p.externo?.deslocamento ?? 0));
+    for (const a of this.audios.values()) seguir(a.el, tFonte + a.inicio);
   }
 
   private async posicionar(tFonte: number) {
@@ -200,12 +228,15 @@ export class MotorEdicao {
     };
     for (const v of this.videos.values()) ir(v.el, tFonte + v.inicio);
     if (this.externo) ir(this.externo.el, tFonte + (this.p.externo?.deslocamento ?? 0));
+    for (const a of this.audios.values()) ir(a.el, tFonte + a.inicio);
     await Promise.all(esperas);
   }
 
   private pausarTudo() {
-    for (const v of this.videos.values()) v.el.pause();
+    this.referencia = null;
+    for (const v of this.videos.values()) { v.el.pause(); v.el.playbackRate = 1; }
     this.externo?.el.pause();
+    for (const a of this.audios.values()) a.el.pause();
   }
 
   private async tocarTudo(tFonte: number) {
@@ -214,6 +245,7 @@ export class MotorEdicao {
     await Promise.all([
       ...[...this.videos.values()].map(v => tocar(v.el, tFonte + v.inicio)),
       this.externo ? tocar(this.externo.el, tFonte + (this.p.externo?.deslocamento ?? 0)) : undefined,
+      ...[...this.audios.values()].map(a => tocar(a.el, tFonte + a.inicio)),
     ]);
   }
 
@@ -305,10 +337,19 @@ export class MotorEdicao {
     if (this.timer) clearInterval(this.timer);
     this.pausar();
     this.desligarExterno();
+    for (const id of [...this.audios.keys()]) this.desligarFaixaAudio(id);
     for (const v of this.videos.values()) { v.el.removeAttribute("src"); v.el.load(); URL.revokeObjectURL(v.url); }
     this.videos.clear();
     this.comp.fechar();
   }
+}
+
+function seguir(el: HTMLMediaElement, alvo: number) {
+  if (alvo < 0 || (Number.isFinite(el.duration) && alvo > el.duration)) { if (!el.paused) el.pause(); el.playbackRate = 1; return; }
+  if (el.paused) void el.play().catch(() => undefined);
+  const v = velocidadeParaSeguir(el.currentTime, alvo);
+  if (v === null) { el.playbackRate = 1; el.currentTime = alvo; return; }
+  if (el.playbackRate !== v) el.playbackRate = v;
 }
 
 /** Texto com contorno (ou faixa de fundo, na legenda), quebrado para caber em 90% da largura. */

@@ -22,10 +22,19 @@ export interface Multicam {
   trocas?: { t: number; camadas: Camada[] }[];
   /** Drumcam v6: música de fundo que tocou na gravação (o editor já abre com ela como áudio importado). */
   musica?: MusicaGravada;
+  /** Drumcam v8: trilhas de áudio isoladas (metrônomo e cada participante da Sala de Voz). */
+  audios?: FaixaAudioGravada[];
 }
 
+/** `inicio`: segundo do arquivo que é o 0 da gravação (negativo: a trilha começou depois). */
+export interface FaixaAudioGravada { id: string; tipo: "metronomo" | "participante" | "camera" | "mesa"; nome: string; faixaId: string; inicio: number }
+
 /** Drumcam v6: a música de fundo de uma gravação. `deslocamento`: segundo da música no 0 da gravação. */
-export interface MusicaGravada { faixaId: string; nome: string; deslocamento: number; volume: number }
+export interface MusicaGravada {
+  faixaId: string; nome: string; deslocamento: number; volume: number;
+  /** Drumcam v8: atraso das câmeras compensado na gravação (segundos); já descontado do `deslocamento`. */
+  atraso?: number;
+}
 
 export interface ItemGaleria {
   id: string;
@@ -86,7 +95,7 @@ export const galeria = {
   async apagar(id: string) {
     const item = await galeria.ler(id);
     const edicao = await edicoes.ler(id);
-    const ids = [...(item?.multicam?.faixas.map(f => f.faixaId) ?? []), ...(item?.multicam?.musica ? [item.multicam.musica.faixaId] : []), ...(edicao?.faixas ?? [])];
+    const ids = [...(item?.multicam?.faixas.map(f => f.faixaId) ?? []), ...(item?.multicam?.audios?.map(f => f.faixaId) ?? []), ...(item?.multicam?.musica ? [item.multicam.musica.faixaId] : []), ...(edicao?.faixas ?? [])];
     for (const f of ids) await faixas.apagar(f);
     await edicoes.apagar(id);
     await pedido((await loja("galeria", "readwrite")).delete(id));

@@ -19,7 +19,8 @@ export interface Transicao { tipo: TipoTransicao; duracao: number }
 export interface CenaEdicao { id: string; inicio: number; fim: number; camadas: Camada[] }
 /** Destaque de áudio: no intervalo, a câmera sobe `ganhoDb` e as outras descem `abaixarDb` (com rampa nas pontas). */
 export interface Destaque { id: string; inicio: number; fim: number; camera: string; ganhoDb: number; abaixarDb: number }
-export interface CanalEdicao { ganhoDb: number; mudo: boolean; pan: number }
+export interface CanalEdicao { ganhoDb: number; mudo: boolean; pan: number; solo?: boolean }
+export interface AudioGravadoEdicao { id: string; faixaId: string; nome: string; inicio: number; ganhoDb: number; mudo: boolean; solo: boolean }
 export interface Melhoria {
   /** Corta o grave abaixo de 80 Hz (ronco, vento, pancada no tripé). */
   tirarRonco: boolean;
@@ -40,6 +41,8 @@ export interface AudioExterno {
   ganhoDb: number;
   /** Usa só o áudio externo (as câmeras ficam mudas). */
   substituir: boolean;
+  mudo?: boolean;
+  solo?: boolean;
   /** Qualidade da sincronia automática (0 a 1), quando houve. */
   confianca?: number;
 }
@@ -68,6 +71,8 @@ export interface ProjetoEdicao {
   cenas: CenaEdicao[];
   filtros: Record<string, Filtro>;
   canais: Record<string, CanalEdicao>;
+  faixasAudio: AudioGravadoEdicao[];
+  mestreDb: number;
   destaques: Destaque[];
   /** Duração da rampa de entrada e saída dos destaques (segundos). */
   rampa: number;
@@ -77,7 +82,7 @@ export interface ProjetoEdicao {
 }
 
 export const MELHORIA_NEUTRA: Melhoria = { tirarRonco: false, tirarChiado: false, nivelar: false, graves: 0, medios: 0, agudos: 0, ganhoDb: 0 };
-export const CANAL_EDICAO_PADRAO: CanalEdicao = { ganhoDb: 0, mudo: false, pan: 0 };
+export const CANAL_EDICAO_PADRAO: CanalEdicao = { ganhoDb: 0, mudo: false, pan: 0, solo: false };
 const MINIMO = 0.1;
 
 const limitar = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -98,6 +103,8 @@ export function novoProjeto(opcoes: {
     cenas: [],
     filtros: { ...(opcoes.filtros ?? {}) },
     canais: Object.fromEntries(cameras.map(c => [c.id, { ...CANAL_EDICAO_PADRAO, ...(opcoes.canais?.[c.id] ?? {}) }])),
+    faixasAudio: [],
+    mestreDb: 0,
     destaques: [],
     rampa: 0.3,
     melhoria: { ...MELHORIA_NEUTRA },
@@ -119,6 +126,8 @@ export function lerProjeto(json: unknown, padrao: ProjetoEdicao): ProjetoEdicao 
     cortes: cortes.length ? cortes : padrao.cortes,
     melhoria: { ...MELHORIA_NEUTRA, ...(p.melhoria ?? {}) },
     canais: { ...padrao.canais, ...(p.canais ?? {}) },
+    faixasAudio: p.faixasAudio ?? padrao.faixasAudio,
+    mestreDb: p.mestreDb ?? 0,
     transicoes: p.transicoes ?? {},
     cenas: p.cenas ?? [],
     destaques: (p.destaques ?? []).filter(d => padrao.cameras.some(c => c.id === d.camera)),
@@ -242,11 +251,12 @@ export function pesoNoIntervalo(inicio: number, fim: number, t: number, rampa: n
 }
 
 /** Ganho (linear) de cada câmera no segundo `tFonte`: volume do canal + destaques; mudo zera. */
-export function ganhosNoTempo(p: Pick<ProjetoEdicao, "cameras" | "canais" | "destaques" | "rampa" | "externo">, tFonte: number): Record<string, number> {
+export function ganhosNoTempo(p: Pick<ProjetoEdicao, "cameras" | "canais" | "destaques" | "rampa" | "externo" | "faixasAudio">, tFonte: number): Record<string, number> {
   const r: Record<string, number> = {};
+  const algumSolo = p.faixasAudio.some(a => a.solo) || p.cameras.some(c => p.canais[c.id]?.solo) || !!p.externo?.solo;
   for (const cam of p.cameras) {
     const canal = p.canais[cam.id] ?? CANAL_EDICAO_PADRAO;
-    if (canal.mudo || p.externo?.substituir) { r[cam.id] = 0; continue; }
+    if (canal.mudo || p.externo?.substituir || (algumSolo && !canal.solo)) { r[cam.id] = 0; continue; }
     let db = canal.ganhoDb;
     for (const d of p.destaques) {
       const w = pesoNoIntervalo(d.inicio, d.fim, tFonte, p.rampa);
@@ -255,6 +265,8 @@ export function ganhosNoTempo(p: Pick<ProjetoEdicao, "cameras" | "canais" | "des
     }
     r[cam.id] = dbParaLinear(db);
   }
+  for (const faixa of p.faixasAudio) r[faixa.id] = faixa.mudo || (algumSolo && !faixa.solo) ? 0 : dbParaLinear(faixa.ganhoDb);
+  r.externo = p.externo?.mudo || (algumSolo && !p.externo?.solo) ? 0 : dbParaLinear(p.externo?.ganhoDb ?? 0);
   return r;
 }
 
@@ -498,4 +510,22 @@ export function picos(amostras: Float32Array, n: number): number[] {
     r.push(Math.min(1, m));
   }
   return r;
+}
+
+// ---------------------------------------------------------------- v8: sincronia sem pular
+
+/** Quanto um vídeo ou áudio pode escorregar antes de pular para o lugar. */
+export const PULO_MINIMO = 0.5;
+/** Abaixo disso, já está no lugar. */
+export const FOLGA_DE_SINCRONIA = 0.015;
+
+/**
+ * Velocidade para alcançar o relógio: adiantado freia, atrasado acelera, no máximo 5% (inaudível). Nulo: pular
+ * (escorregou demais). 1: está no lugar.
+ */
+export function velocidadeParaSeguir(atual: number, alvo: number): number | null {
+  const dif = atual - alvo;
+  if (Math.abs(dif) > PULO_MINIMO) return null;
+  if (Math.abs(dif) < FOLGA_DE_SINCRONIA) return 1;
+  return Math.round((1 - Math.max(-0.05, Math.min(0.05, dif * 0.5))) * 1000) / 1000;
 }

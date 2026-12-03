@@ -5,6 +5,7 @@ import {
   fracaoDeMovimento, ganhoDoDb, ganhoEfetivo, layoutPadrao, lenteParaZoom, lentesDosDispositivos, lerComando, lerSinal, limiarDaSensibilidade,
   lerEstadoCameraServico, moverCamada, nivelDoMedidor, ponteAoVivo, ponteCameraServico, nomeDoArquivo, novoAvisoDeMovimento, paraFrente, partesDoArquivo, redimensionarCamada, retanguloDeDesenho,
   tamanhoTexto, zoomPorPinca, avisoDeAudio, situacaoDoErroDeAudio,
+  atrasoDasEstatisticas, servidoresIce, STUN_PADRAO, FOLGA_DA_IMAGEM,
 } from "./drumcamAoVivo.ts";
 
 test("sinal do WebRTC: só o formato esperado passa", () => {
@@ -228,4 +229,21 @@ test("v7: nome do arquivo baixado é legível e tem a extensão do formato", asy
   assert.equal(nomeParaBaixar("Foto palco", "image/jpeg"), "Foto palco.jpg");
   assert.equal(nomeParaBaixar("  ", "video/webm"), "NordTool.webm");
   assert.equal(nomeParaBaixar("v1.2 final", "video/mp4"), "v1.2 final.mp4");
+});
+
+test("v8: servidores ICE — só STUN por padrão; TURN próprio pela variável", () => {
+  assert.deepEqual(servidoresIce(undefined), STUN_PADRAO);
+  assert.deepEqual(servidoresIce("lixo"), STUN_PADRAO);
+  assert.deepEqual(servidoresIce('[{"urls":"http://x"}]'), STUN_PADRAO);
+  const turn = { urls: ["turn:turn.exemplo.org:3478"], username: "u", credential: "c" };
+  assert.deepEqual(servidoresIce(JSON.stringify(turn)), [...STUN_PADRAO, turn]);
+});
+
+test("v8: atraso da imagem pelas estatísticas do WebRTC", () => {
+  const stats = new Map<string, unknown>([
+    ["v", { type: "inbound-rtp", kind: "video", jitterBufferDelay: 3, jitterBufferEmittedCount: 30 }],
+    ["p", { type: "candidate-pair", state: "succeeded", nominated: true, currentRoundTripTime: 0.08 }],
+  ]);
+  assert.equal(atrasoDasEstatisticas(stats), Math.round((0.04 + 0.1 + FOLGA_DA_IMAGEM) * 1000) / 1000);
+  assert.equal(atrasoDasEstatisticas(new Map([["a", { type: "inbound-rtp", kind: "audio" }]])), null);
 });
