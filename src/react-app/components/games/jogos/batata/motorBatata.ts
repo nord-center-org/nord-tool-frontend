@@ -41,11 +41,12 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
       if (e.terminou) return { vencedor: e.vencedor, pontos: e.jogadores.map(j => j.pontos) };
       antes = e.jogadores.map(p => ({x:p.x,y:p.y}));
       const input = e.jogadores.map((p,i) => p.bot ? direcaoBotBatata(e,i,e.passo) : vetor(entradas[i]));
-      const {eventos} = passoBatata(e,input);
+      const {estado:proximo,eventos} = passoBatata(e,input);
+      estado = proximo;
       for (const ev of eventos) if (ev.tipo === "explosao" && ev.jogador !== undefined && !mortos.has(ev.jogador)) {
         mortos.add(ev.jogador); ganchos.morte(ev.jogador);
       }
-      return e.terminou ? { vencedor: e.vencedor, pontos: e.jogadores.map(j => j.pontos) } : null;
+      return proximo.terminou ? { vencedor: proximo.vencedor, pontos: proximo.jogadores.map(j => j.pontos) } : null;
     },
     desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const e = estado; if (!e) return; tempo += dt;
