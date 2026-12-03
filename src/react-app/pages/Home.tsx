@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Settings, ChevronDown } from "lucide-react";
-import { CARDS_DO_INICIO, GRUPOS_NAVEGACAO, descricaoDoGrupo, gruposPermitidos, type ItemNavegacao } from "@/react-app/utils/navegacao";
+import { Settings, ChevronDown, ArrowUpRight } from "lucide-react";
+import { CARDS_DO_INICIO, GRUPOS_NAVEGACAO, descricaoDoGrupo, gruposPermitidos } from "@/react-app/utils/navegacao";
 import { useNavigate, useSearchParams } from "react-router";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { podeAbrirRota } from "@/react-app/utils/sessao";
 import CenaObra from "@/react-app/components/home/CenaObra";
@@ -18,6 +18,7 @@ import { horaSaoPaulo, mensagemDaData, periodoDoDia, saudacao, type Periodo } fr
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const movimentoReduzido = useReducedMotion();
   const { usuario } = useAuth();
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const { obra } = useObra();
@@ -55,12 +56,11 @@ export default function HomePage() {
     const itens = nome === "Gestão Individual" ? [...grupo.items, { label: "Configurações", path: "/configuracoes", icon: Settings }] : grupo.items;
     return { nome, ...visual, desc: descricaoDoGrupo(grupo), itens };
   });
-  const subMenu: Record<string, ItemNavegacao[]> = Object.fromEntries(modulos.map(m => [m.nome, m.itens]));
 
-  const semAcesso = !!usuario && Object.values(subMenu).every(l => l.every(o => o.path === "/configuracoes"));
+  const semAcesso = !!usuario && modulos.every(mod => mod.itens.every(item => item.path === "/configuracoes"));
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[85vh] w-full animate-aparecer">
+    <div className="flex flex-col items-center justify-center min-h-[85vh] w-full">
       {semAcesso && (
         <div role="status" className="mb-8 max-w-md rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-center text-sm text-amber-800">
           <strong className="block text-base">Bem-vindo, {usuario?.nome?.split(" ")[0]}!</strong>
@@ -69,7 +69,20 @@ export default function HomePage() {
       )}
       <section className="relative mb-10 h-72 w-full overflow-hidden rounded-3xl border border-slate-200/60 shadow-lg sm:h-80 md:h-[27rem]" aria-label="Canteiro de obras com a equipe">
         <CenaObra periodo={periodo} tema={tema} />
-        <div className="nt-saudacao absolute left-3 top-3 max-w-[78%] rounded-2xl bg-white/80 px-4 py-3 shadow-md backdrop-blur-sm sm:left-5 sm:top-5 sm:px-5">
+        {!movimentoReduzido && (
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent"
+            initial={{ x: "-105%", opacity: 0 }}
+            animate={{ x: "105%", opacity: [0, 0.8, 0] }}
+            transition={{ duration: 1.6, delay: 0.2, ease: "easeInOut" }}
+          />
+        )}
+        <motion.div
+          initial={movimentoReduzido ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: movimentoReduzido ? 0 : 0.42, ease: "easeOut" }}
+          className="nt-saudacao absolute left-3 top-3 max-w-[78%] rounded-2xl bg-white/80 px-4 py-3 shadow-md backdrop-blur-sm sm:left-5 sm:top-5 sm:px-5">
           <p className="text-[11px] font-black uppercase tracking-widest text-blue-600">
             Nord<span className="text-slate-800">Tool</span>
           </p>
@@ -78,56 +91,79 @@ export default function HomePage() {
             {dataPorExtenso}{obra ? ` · ${obra.nmObra}` : ""}
           </p>
           {recado && <p className="mt-1 text-xs font-bold text-pink-600 sm:text-sm">{recado}</p>}
-        </div>
+        </motion.div>
         <EquipeNaObra equipe={naCena} tema={tema} />
         <AvisoSacInicio />
       </section>
 
       <div data-tutorial="modulos" className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        {modulos.map((mod, i) => (
-          <div key={i} className="relative">
-            <button 
-              onClick={() => setActiveModule(activeModule === mod.nome ? null : mod.nome)}
-              className="group relative bg-white p-6 rounded-3xl shadow-sm border border-slate-200/60 hover:shadow-xl transition-all duration-300 hover:-translate-y-2 overflow-hidden text-left w-full h-full"
+        {modulos.map((mod, i) => {
+          const aberto = activeModule === mod.nome;
+          const itens = mod.itens;
+          const painelId = `inicio-modulo-${i}`;
+          return (
+            <motion.div
+              key={mod.nome}
+              initial={movimentoReduzido ? false : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: movimentoReduzido ? 0 : 0.4, delay: movimentoReduzido ? 0 : Math.min(i, 5) * 0.07 + 0.12, ease: "easeOut" }}
+              className={`relative ${aberto ? "z-20" : "z-0"}`}
             >
-              <div className={`absolute top-0 left-0 w-full h-1 bg-gradient-to-r ${mod.cor}`} />
-              <div className={`w-12 h-12 rounded-2xl mb-4 flex items-center justify-center bg-gradient-to-br ${mod.cor} text-white shadow-inner group-hover:scale-110 transition-transform duration-300`}>
-                <mod.icon className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-800 mb-2">{mod.nome}</h3>
-              <p className="text-sm text-slate-500 mb-6">{mod.desc}</p>
-              <div className="flex items-center gap-2 text-xs font-bold text-blue-600 uppercase tracking-wider">
-                {subMenu[mod.nome]?.length > 0 ? "Acessar" : "Em breve"} <ChevronDown className="w-4 h-4" />
-              </div>
-            </button>
+              <button
+                type="button"
+                aria-expanded={itens.length ? aberto : undefined}
+                aria-controls={aberto && itens.length ? painelId : undefined}
+                disabled={itens.length === 0}
+                onClick={() => setActiveModule(aberto ? null : mod.nome)}
+                className={`group relative flex h-full w-full flex-col overflow-hidden rounded-3xl border bg-white p-5 text-left shadow-sm motion-safe:transition motion-safe:duration-200 motion-safe:enabled:hover:-translate-y-0.5 motion-safe:enabled:active:translate-y-0 enabled:hover:border-blue-200 enabled:hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-default sm:p-6 ${aberto ? "border-blue-300 ring-2 ring-blue-100" : "border-slate-200/80"}`}
+              >
+                <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${mod.cor}`} />
+                <span aria-hidden="true" className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${mod.cor}`}>
+                  <mod.icon className="h-5 w-5" />
+                </span>
+                <h3 className="mb-2 text-lg font-bold text-slate-900">{mod.nome}</h3>
+                <p className="mb-5 text-sm text-slate-600">{mod.desc}</p>
+                <span className={`mt-auto inline-flex min-h-9 items-center gap-2 self-start rounded-lg px-3 text-sm font-semibold motion-safe:transition-colors ${itens.length ? "bg-blue-50 text-blue-800 group-hover:bg-blue-100" : "bg-slate-100 text-slate-600"}`}>
+                  {itens.length ? "Acessar" : "Em breve"}
+                  {itens.length > 0 && <ChevronDown aria-hidden="true" className={`h-4 w-4 motion-safe:transition-transform ${aberto ? "rotate-180" : ""}`} />}
+                </span>
+              </button>
 
-            {/* Menu em Cascata */}
-            <AnimatePresence>
-              {activeModule === mod.nome && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="absolute top-full left-0 w-full mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 overflow-hidden"
-                >
-                  {subMenu[mod.nome]?.map((opt, idx) => (
-                    <motion.button
-                      key={opt.path}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: idx * 0.1 }}
-                      onClick={() => navigate(opt.path)}
-                      className="flex items-center gap-3 w-full p-3 hover:bg-slate-50 rounded-xl text-sm font-bold text-slate-600 transition-colors"
-                    >
-                      <opt.icon className="w-4 h-4 text-blue-500" />
-                      {opt.label}
-                    </motion.button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        ))}
+              <AnimatePresence initial={false}>
+                {aberto && itens.length > 0 && (
+                  <motion.div
+                    id={painelId}
+                    initial={movimentoReduzido ? false : { opacity: 0, y: -7 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={movimentoReduzido ? { opacity: 1 } : { opacity: 0, y: -5 }}
+                    transition={{ duration: movimentoReduzido ? 0 : 0.18, ease: "easeOut" }}
+                    onKeyDown={event => {
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        event.currentTarget.parentElement?.querySelector("button")?.focus();
+                        setActiveModule(null);
+                      }
+                    }}
+                    className="absolute inset-x-0 top-full mt-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg"
+                  >
+                    {itens.map(opt => (
+                      <button
+                        key={opt.path}
+                        type="button"
+                        onClick={() => navigate(opt.path)}
+                        className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 motion-safe:transition-colors"
+                      >
+                        <opt.icon aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-600" />
+                        <span className="flex-1">{opt.label}</span>
+                        <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          );
+        })}
       </div>
       <LugiaNexus />
     </div>
