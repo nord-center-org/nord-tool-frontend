@@ -1,7 +1,7 @@
 import {
   AlertTriangle, BarChart3, Book, BookOpen, Box, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
-  FileCheck, FileText, Gamepad2, GitMerge, GraduationCap, Heart, Home as HomeIcon, Key, Layers, LifeBuoy, Map, Megaphone,
-  Music, NotebookPen, Package, PiggyBank, Ruler, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, type LucideIcon,
+  FileCheck, FileText, Gamepad2, GitMerge, GraduationCap, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
+  Music, Network, NotebookPen, Package, PiggyBank, Ruler, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -68,6 +68,13 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/gestao/marketing", label: "Marketing", icon: Megaphone },
     ],
   },
+  {
+    title: "Ferramentas",
+    items: [
+      { path: "/ferramentas/mapas-mentais", label: "Mapas mentais", icon: Network },
+      { path: "/ferramentas/editor-imagem", label: "Editor de imagem", icon: ImagePlus },
+    ],
+  },
 ];
 
 /** Grupos que viram card no início (a Visão Geral fica só no menu). */
@@ -76,6 +83,7 @@ export const CARDS_DO_INICIO: Record<string, CardDoGrupo> = {
   "Mapeamentos": { icon: Map, cor: "from-indigo-500 to-purple-500" },
   "Organizacional": { icon: Briefcase, cor: "from-emerald-500 to-teal-500" },
   "Gestão Individual": { icon: UserCircle, cor: "from-orange-500 to-red-500" },
+  "Ferramentas": { icon: Wrench, cor: "from-sky-500 to-indigo-500" },
 };
 
 /** Só os grupos e telas que a pessoa pode abrir; grupo vazio some. */
