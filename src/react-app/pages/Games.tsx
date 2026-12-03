@@ -57,6 +57,11 @@ import type { CenarioHorda } from "@/react-app/components/games/jogos/horda/moto
 import type { ModoCartas } from "@/react-app/utils/games/cartas";
 import type { MesaCartas } from "@/react-app/components/games/jogos/cartas/motorCartas";
 import type { TemaNaval } from "@/react-app/components/games/jogos/naval/motorNaval";
+import type { ModoArkanoid } from "@/react-app/utils/games/arkanoid";
+import type { ModoMicro, PistaMicro } from "@/react-app/utils/games/microCorrida";
+import type { CursoParkour, ModoParkour } from "@/react-app/utils/games/parkour";
+import type { CampoFut, ModoFut } from "@/react-app/utils/games/futebolArcade";
+import type { ArenaFight, ModoFight } from "@/react-app/utils/games/arenaFighter";
 
 // O 3D (three.js) só carrega quando alguém abre um jogo 3D.
 const SumoHexagonos = lazy(() => import("@/react-app/components/games/jogos/hexagonos/SumoHexagonos"));
@@ -64,6 +69,18 @@ const BombasTaticas = lazy(() => import("@/react-app/components/games/jogos/bomb
 const EncaixeVersus = lazy(() => import("@/react-app/components/games/jogos/encaixe/EncaixeVersus"));
 const DueloMeioDia = lazy(() => import("@/react-app/components/games/jogos/duelo/DueloMeioDia"));
 const CartasDaVirada = lazy(() => import("@/react-app/components/games/jogos/cartas/CartasDaVirada"));
+const VazaBlefe = lazy(() => import("@/react-app/components/games/jogos/truco/VazaBlefe"));
+const MesaDomino = lazy(() => import("@/react-app/components/games/jogos/domino/MesaDomino"));
+const CoroaMaldita = lazy(() => import("@/react-app/components/games/jogos/coroa/CoroaMaldita"));
+const BatataQuente = lazy(() => import("@/react-app/components/games/jogos/batata/BatataQuente"));
+const ArkanoidDuel = lazy(() => import("@/react-app/components/games/jogos/arkanoid/ArkanoidDuel"));
+const MicroPistas = lazy(() => import("@/react-app/components/games/jogos/micro/MicroPistas"));
+const ParkourPrecision = lazy(() => import("@/react-app/components/games/jogos/parkour/ParkourPrecision"));
+const FutebolArcade = lazy(() => import("@/react-app/components/games/jogos/futebol/FutebolArcade"));
+const ArenaReliquia = lazy(() => import("@/react-app/components/games/jogos/reliquia/ArenaReliquia"));
+const TycoonBoard = lazy(() => import("@/react-app/components/games/jogos/tycoon/TycoonBoard"));
+const RunGun = lazy(() => import("@/react-app/components/games/jogos/runGun/RunGun"));
+const ArenaFighter = lazy(() => import("@/react-app/components/games/jogos/fighter/ArenaFighter"));
 const TorresColapso = lazy(() => import("@/react-app/components/games/jogos/torres/TorresColapso"));
 const DefesaBase = lazy(() => import("@/react-app/components/games/jogos/defesa/DefesaBase"));
 const PescariaSubmarino = lazy(() => import("@/react-app/components/games/jogos/pescaria/PescariaSubmarino"));
@@ -76,7 +93,6 @@ const BatalhaBanda = lazy(() => import("@/react-app/components/games/jogos/ritmo
 const ChefaoColossal = lazy(() => import("@/react-app/components/games/jogos/chefao/ChefaoColossal"));
 const CaosUrbano = lazy(() => import("@/react-app/components/games/jogos/caos/CaosUrbano"));
 const CorridaEspacial = lazy(() => import("@/react-app/components/games/jogos/espacial/CorridaEspacial"));
-const CoroaMaldita = lazy(() => import("@/react-app/components/games/jogos/coroa/CoroaMaldita"));
 const FugaMasmorra = lazy(() => import("@/react-app/components/games/jogos/masmorra/FugaMasmorra"));
 const HordaZumbi = lazy(() => import("@/react-app/components/games/jogos/horda/HordaZumbi"));
 const GuerraNaval = lazy(() => import("@/react-app/components/games/jogos/naval/GuerraNaval"));
@@ -442,6 +458,44 @@ export default function GamesPage() {
       ) : partida.jogo === "cartas" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
           <CartasDaVirada key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoCartas} mesa={partida.cenario as MesaCartas} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "truco" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <VazaBlefe key={partida.numero} vagas={partida.vagas} modo={partida.modo as "paulista" | "mineiro" | "rapido"} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "domino" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <MesaDomino key={partida.numero} vagas={partida.vagas} modo={partida.modo as "individual" | "duplas" | "rapido"} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "reliquia" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}><ArenaReliquia key={partida.numero} vagas={partida.vagas} modo={partida.modo as "versus"|"coop"|"copa"} arena={partida.cenario as "templo"|"canyon"|"ponte"} {...comuns}/></Suspense>
+      ) : partida.jogo === "tycoon" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}><TycoonBoard key={partida.numero} vagas={partida.vagas} modo={partida.modo as "tabuleiro"|"speed"|"alianca"} {...comuns}/></Suspense>
+      ) : partida.jogo === "run" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}><RunGun key={partida.numero} vagas={partida.vagas} modo={partida.modo as "copa"|"campanha"} faseRun={partida.cenario as "costa"|"ferrovia"|"fortaleza"} {...comuns}/></Suspense>
+      ) : partida.jogo === "fighter" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <ArenaFighter key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoFight} arena={partida.cenario as ArenaFight} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "futebol" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <FutebolArcade key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoFut} campo={partida.cenario as CampoFut} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "parkour" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <ParkourPrecision key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoParkour} curso={partida.cenario as CursoParkour} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "micro" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <MicroPistas key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoMicro} pista={partida.cenario as PistaMicro} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "arkanoid" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <ArkanoidDuel key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoArkanoid} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "batata" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <BatataQuente key={partida.numero} vagas={partida.vagas} {...comuns} />
         </Suspense>
       ) : partida.jogo === "caos" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>

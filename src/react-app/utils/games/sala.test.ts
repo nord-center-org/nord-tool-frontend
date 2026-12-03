@@ -91,3 +91,23 @@ test("diagonal atravessa a sala, inclusive toque rápido, e solta ao desconectar
   assert.equal(mesmaEntrada(d as ReturnType<typeof lerEntrada>, { ...d, eixoX: 0 } as ReturnType<typeof lerEntrada>), false);
   assert.deepEqual(lerEntrada({ ...d, eixoX: Infinity }), { x: "cima", a: false, b: false, p: false });
 });
+
+test("mão privada do Truco valida somente cartas e naipes conhecidos", () => {
+  const a = lerAviso({ k: "mao", tipo: "truco", c: ["T:Q:copas", "T:3:paus", "T:X:paus", "<script>"], topo: "T:7:ouros", sel: 8, vez: true });
+  assert.ok(a && a.k === "mao");
+  if (a?.k !== "mao") return;
+  assert.equal(a.tipo, "truco");
+  assert.deepEqual(a.c, ["T:Q:copas", "T:3:paus"]);
+  assert.equal(a.topo, "T:7:ouros");
+  assert.equal(a.sel, 1);
+});
+
+test("mão privada do Dominó valida peças duplo-seis", () => {
+  const a = lerAviso({ k: "mao", tipo: "domino", c: ["D:6-6", "D:0-4", "D:7-2"], sel: 0, vez: false });
+  assert.ok(a && a.k === "mao");
+  if (a?.k !== "mao") return;
+  assert.equal(a.tipo, "domino");
+  assert.deepEqual(a.c, ["D:6-6", "D:0-4"]);
+});
+
+test("carteira privada do Tycoon só aceita linhas de texto limitadas",()=>{const a=lerAviso({k:"mao",tipo:"tycoon",c:["Rua Central · aluguel 10","<script>"],sel:0,vez:true,topo:"Saldo: 1500",info:"Patrimônio: 1700"});assert.ok(a&&a.k==="mao");if(a?.k!=="mao")return;assert.equal(a.tipo,"tycoon");assert.deepEqual(a.c,["Rua Central · aluguel 10","<script>"]);assert.equal(a.topo,"Saldo: 1500")});

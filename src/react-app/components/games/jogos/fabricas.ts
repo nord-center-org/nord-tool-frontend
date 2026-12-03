@@ -85,6 +85,41 @@ export async function fabricaDoMotor(jogo: string): Promise<FabricaMotor | null>
       const m = await import("./horda/motorHorda");
       return (c, v, modo, cen, g) => m.criarMotorHorda(c, v, modo as Parameters<typeof m.criarMotorHorda>[2], cen as Parameters<typeof m.criarMotorHorda>[3], g);
     }
+    case "reliquia": {const m=await import("./reliquia/MotorReliquia");return(c,v,modo,arena,g)=>m.criarMotorReliquia(c,v,modo as "versus"|"coop"|"copa",arena as "templo"|"canyon"|"ponte",g)}
+    case "tycoon": {const m=await import("./tycoon/MotorTycoon");return(c,v,modo,_cen,g)=>m.criarMotorTycoon(c,v,modo as "tabuleiro"|"speed"|"alianca",g)}
+    case "run": { const m=await import("./runGun/MotorRun"); return (c,v,modo,fase,g)=>m.criarMotorRun(c,v,modo as "copa"|"campanha",fase as "costa"|"ferrovia"|"fortaleza",g); }
+    case "fighter": {
+      const m = await import("./fighter/MotorFight");
+      return (c, v, modo, arena, g) => m.criarMotorFight(c, v, modo as "versus" | "copa", arena as "vulcao" | "glaciar" | "industria", g);
+    }
+    case "futebol": {
+      const m = await import("./futebol/MotorFutebol");
+      return (c, v, modo, campo, g) => m.criarMotorFutebol(c, v, modo as "partida" | "copa", campo as "gramado" | "society" | "praia", g);
+    }
+    case "parkour": {
+      const m = await import("./parkour/MotorParkour");
+      return (c, v, modo, curso, g) => m.criarMotorParkour(c, v, modo as "corrida" | "copa" | "coop", curso as "templo" | "canyon" | "fabrica", g);
+    }
+    case "micro": {
+      const m = await import("./micro/MotorMicro");
+      return (c, v, modo, pista, g) => m.criarMotorMicro(c, v, modo as "voltas" | "copa", pista as "oficina" | "cafe" | "brinquedo", g);
+    }
+    case "arkanoid": {
+      const m = await import("./arkanoid/motorArkanoid");
+      return (c, v, modo, _cen, g) => m.criarMotorArkanoid(c, v, modo as "duelo" | "muralha" | "copa", g);
+    }
+    case "batata": {
+      const m = await import("./batata/motorBatata");
+      return (c, v, _modo, _cen, g) => m.criarMotorBatata(c, v, g);
+    }
+    case "truco": {
+      const m = await import("./truco/motorTruco");
+      return (c, v, modo, _cen, g) => m.criarMotorTruco(c, v, modo as "paulista" | "mineiro", g);
+    }
+    case "domino": {
+      const m = await import("./domino/motorDomino");
+      return (c, v, modo, _cen, g) => m.criarMotorDomino(c, v, modo as "individual" | "duplas" | "rapido", g);
+    }
     case "cartas": {
       const m = await import("./cartas/motorCartas");
       return (c, v, modo, cen, g) => m.criarMotorCartas(c, v, modo as Parameters<typeof m.criarMotorCartas>[2], cen as Parameters<typeof m.criarMotorCartas>[3], g);
