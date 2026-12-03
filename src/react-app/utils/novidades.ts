@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-jogos-truco-domino",
+    data: "2026-12-03",
+    titulo: "Nord Games: Truco e Dominó",
+    texto: "Duas mesas novas chegam à Central: Truco Paulista ou Mineiro com mão privada no celular, e Dominó individual ou em duplas, com compra do monte e partidas até 50 tentos.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-03-relatorio-titulo-secao",
     data: "2026-12-03",
     titulo: "Relatório fotográfico: PDF mais limpo",
