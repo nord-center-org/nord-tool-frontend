@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-treinos-dieta-medidas",
+    data: "2026-12-03",
+    titulo: "Treinos com Dieta e Medidas corporais",
+    texto: "Treinos ganhou três partes. Em Treino, a faixa do mês marca os dias treinados e mostra a sua sequência. Em Dieta, a calculadora monta as metas de calorias e macros, e o painel do dia mostra quanto falta a cada prato lançado; as receitas ficam salvas. Em Medidas corporais, há gráfico de evolução e a gordura estimada pela fórmula da Marinha dos EUA.",
+    onde: { rotulo: "Gestão Individual → Treinos", caminho: "/gestao/treinos" },
+  },
+  {
     id: "2026-12-03-controle-projetos",
     data: "2026-12-03",
     titulo: "Controle de projetos: folhas liberadas e reentregas",

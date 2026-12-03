@@ -69,7 +69,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/organizacional/cronograma": "As demandas da semana em kanban, lista e rotina, com compartilhamento.",
   "/organizacional/medicoes": "Os boletins de medição dos contratos, com status e valores.",
   "/gestao/financeiro": "Quanto sobra no mês, extrato, gráficos e investimentos.",
-  "/gestao/treinos": "Fichas de treino, o treino do dia e o histórico do que você fez.",
+  "/gestao/treinos": "Fichas de treino com a faixa do mês, dieta (calculadora, metas, pratos e receitas) e medidas corporais com gráfico e gordura estimada.",
   "/gestao/repertorio": "Envie uma música: tom, BPM, acordes e o baixo reconhecidos; mude o tom e o andamento, separe as faixas e toque junto com a cifra rolando e o instrumento ao lado (ou escreva a cifra tocando). Em Criar, monte músicas faixa por faixa; o instrumento online toca na tela.",
   "/gestao/academico": EM_BREVE,
   "/gestao/casamento": "Fornecedores, convidados e marcos do casamento, tudo num lugar só.",
@@ -714,6 +714,16 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     titulo: "Treinos",
     passos: [
       cabecalho("Treinos", "Suas fichas de treino e quantos treinos você fez nesta semana."),
+      {
+        titulo: "Treino, Dieta e Medidas",
+        texto: "Três partes: Treino (fichas e frequência), Dieta (calculadora, metas, pratos e receitas) e Medidas corporais (peso, circunferências e gordura estimada).",
+        alvo: { css: '[aria-label="Partes dos treinos"]' },
+      },
+      {
+        titulo: "Dias do mês",
+        texto: "Toque num dia para marcar o treino feito. A faixa mostra a frequência do mês, os dias treinados e a sua sequência atual.",
+        alvo: { css: '[aria-label="Treinos do mês"]' },
+      },
       {
         titulo: "Nova ficha",
         texto: "Monte uma ficha com os exercícios, séries, repetições, carga e os dias da semana.",
