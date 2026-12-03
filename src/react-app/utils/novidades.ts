@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-drumcam-v7",
+    data: "2026-12-03",
+    titulo: "Drumcam: girar a câmera, arrastar o zoom e baixar vídeos grandes",
+    texto: "No Monitoramento, cada câmera ganhou Girar 90° e Espelhar (guardados por câmera), e com zoom dá para arrastar a imagem com o dedo ou o mouse. A aba Câmeras virou a seção \"Ligar câmeras\" dentro do Monitoramento. Na Galeria, clicar no vídeo abre só a prévia, e Baixar salva com o nome certo. No app Android 14.0, vídeos grandes baixam sem travar.",
+    onde: { rotulo: "Gestão Individual → Estúdio → Gravação", caminho: "/gestao/repertorio" },
+  },
+  {
     id: "2026-12-03-controle-projetos",
     data: "2026-12-03",
     titulo: "Controle de projetos: folhas liberadas e reentregas",

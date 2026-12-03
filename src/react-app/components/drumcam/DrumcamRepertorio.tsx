@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Camera, Clapperboard, FolderOpen, Loader2, MonitorPlay, Power, Radio, Smartphone, Video } from "lucide-react";
+import { ChevronDown, Clapperboard, FolderOpen, Loader2, MonitorPlay, Power, Radio, Smartphone, Video } from "lucide-react";
 import { ponteCameraServico, type EstadoCameraServico } from "@/react-app/utils/drumcamAoVivo";
 import { lerSessao } from "@/react-app/utils/sessao";
 import { ProvedorAoVivo, useAoVivo } from "./AoVivo";
@@ -10,18 +10,17 @@ const EstudioDrumcam = lazy(() => import("./EstudioDrumcam"));
 const MonitorDrumcam = lazy(() => import("./MonitorDrumcam"));
 const GaleriaDrumcam = lazy(() => import("./GaleriaDrumcam"));
 
-type Aba = "estudio" | "monitor" | "galeria" | "cameras";
+type Aba = "estudio" | "monitor" | "galeria";
 const ABAS: { id: Aba; nome: string; icone: typeof Video }[] = [
   { id: "estudio", nome: "Mesa", icone: Clapperboard },
   { id: "monitor", nome: "Monitoramento", icone: MonitorPlay },
   { id: "galeria", nome: "Galeria", icone: FolderOpen },
-  { id: "cameras", nome: "Câmeras", icone: Camera },
 ];
 
 /**
  * Estúdio → Gravação (Drumcam v3; v4: a tela toda virou Estúdio e esta parte, Gravação): mesa de transmissão no estilo dos programas de live. Várias câmeras ao vivo
  * (WebRTC) num vídeo só, com cenas, posições, filtros e mixer; monitoramento das câmeras em grade; galeria para
- * assistir sem baixar; e as câmeras (este aparelho como câmera ao vivo, e a câmera do app com YouTube).
+ * assistir sem baixar. v7: a antiga aba Câmeras virou a seção "Ligar câmeras" no fim do Monitoramento.
  */
 export default function DrumcamRepertorio() {
   return (
@@ -92,7 +91,11 @@ function FaixaCameraServico({ estado, desligar }: { estado: EstadoCameraServico;
 function Mesa() {
   const { estado, cameras } = useAoVivo();
   const [aba, setAba] = useState<Aba>(() => {
-    try { return (localStorage.getItem("drumcam-aba") as Aba) || "estudio"; } catch { return "estudio"; }
+    try {
+      const salva = localStorage.getItem("drumcam-aba");
+      // v7: quem estava na antiga aba Câmeras cai no Monitoramento, onde ela foi parar.
+      return salva === "cameras" ? "monitor" : ABAS.some(a => a.id === salva) ? (salva as Aba) : "estudio";
+    } catch { return "estudio"; }
   });
   const [sendoCamera, setSendoCamera] = useState(false);
   const servico = useCameraServico();
@@ -134,9 +137,8 @@ function Mesa() {
       {/* Sendo câmera, este aparelho não abre o estúdio por trás (não se conecta a si mesmo nem gasta bateria). */}
       {!sendoCamera && <Suspense fallback={<p className="grid h-60 place-items-center text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" /></p>}>
         {aba === "estudio" && <EstudioDrumcam aoGravar={id => setAbrirNaGaleria(id)} />}
-        {aba === "monitor" && <MonitorDrumcam />}
+        {aba === "monitor" && <><MonitorDrumcam /><Cameras serCamera={serCamera} /></>}
         {aba === "galeria" && <GaleriaDrumcam abrir={abrirNaGaleria} aoAbrir={limparAbrir} />}
-        {aba === "cameras" && <Cameras serCamera={serCamera} />}
       </Suspense>}
       {abrirNaGaleria && aba === "estudio" && (
         <button type="button" onClick={() => mudar("galeria")} className="fixed bottom-4 right-4 z-[70] rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white shadow-lg hover:bg-sky-500">
@@ -148,10 +150,20 @@ function Mesa() {
   );
 }
 
+/** v7: o que era a aba Câmeras, agora recolhível no fim do Monitoramento. */
 function Cameras({ serCamera }: { serCamera: () => void }) {
   const { cameras } = useAoVivo();
+  const [aberta, setAberta] = useState(() => cameras.length === 0);
   return (
-    <div className="space-y-3">
+    <section className="mt-3 rounded-lg border border-white/10 bg-black/20" aria-label="Ligar câmeras">
+      <button type="button" onClick={() => setAberta(a => !a)} aria-expanded={aberta}
+        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
+        <Smartphone className="h-4 w-4 text-red-400" />Ligar câmeras
+        <span className="text-xs font-normal text-slate-400">· este aparelho como câmera, câmeras da conta e a câmera do app (YouTube)</span>
+        <ChevronDown className={`ml-auto h-4 w-4 transition ${aberta ? "rotate-180" : ""}`} />
+      </button>
+      {aberta && (
+    <div className="space-y-3 p-3 pt-0">
       <section className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <button type="button" onClick={serCamera} className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-left hover:bg-red-500/20">
           <Smartphone className="mt-0.5 h-6 w-6 shrink-0 text-red-400" />
@@ -177,5 +189,7 @@ function Cameras({ serCamera }: { serCamera: () => void }) {
         <DrumcamClassico />
       </section>
     </div>
+      )}
+    </section>
   );
 }
