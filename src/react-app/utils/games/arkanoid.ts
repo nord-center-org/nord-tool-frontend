@@ -22,5 +22,12 @@ let hit=false;for(const brick of p.blocos){if(brick.hp===0&&brick.indestrutivel=
 p.bolas=p.bolas.filter(b=>b.y<1.03);if(!p.bolas.length){p.vidas--;if(p.vidas<=0)p.vivo=false;else p.bolas=[bolaInicial(p.id)];}
 if(p.vivo&&p.blocos.every(b=>b.hp===0||b.indestrutivel))p.pontos+=250;
 }
-if(e.jogadores.every(p=>!p.vivo)||e.restante<=0||e.jogadores.some(p=>p.vivo&&p.blocos.every(b=>b.hp===0||b.indestrutivel)))fim(e);return e;}
+if(e.modo==="muralha"){
+ const n=e.jogadores[0]?.blocos.length??0;
+ for(let k=0;k<n;k++){const alvos=e.jogadores.map(p=>p.blocos[k]).filter(Boolean);const menor=alvos.filter(b=>!b.indestrutivel).reduce((m,b)=>Math.min(m,b.hp),Infinity);if(Number.isFinite(menor))for(const p of e.jogadores){const b=p.blocos[k];if(b&&!b.indestrutivel)b.hp=menor;}}
+}
+const acabou=e.modo==="muralha"
+ ? e.jogadores.every(p=>p.blocos.every(b=>b.hp===0||b.indestrutivel))
+ : e.jogadores.some(p=>p.vivo&&p.blocos.every(b=>b.hp===0||b.indestrutivel));
+if(e.jogadores.every(p=>!p.vivo)||e.restante<=0||acabou)fim(e);return e;}
 export function entradaArk(direcao:Direcao|null,eixoX:number|undefined,acao:boolean):EntradaArk{return{x:eixoX??(direcao==="direita"?1:direcao==="esquerda"?-1:0),acao};}
