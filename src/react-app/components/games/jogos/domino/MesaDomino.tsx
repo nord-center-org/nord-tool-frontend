@@ -8,7 +8,7 @@ type PropsComuns = Omit<ComponentProps<typeof MolduraPartida>,
 /** Mesa de dominó original: compra do monte, encaixe nas extremidades e duplas cruzadas. */
 export default function MesaDomino({ vagas, modo, ...resto }: PropsComuns & { vagas: VagaJogo[]; modo: "individual" | "duplas" | "rapido" }) {
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(
-    (caixa, ganchos) => criarMotorDomino(caixa, vagas, ganchos), [vagas]);
+    (caixa, ganchos) => criarMotorDomino(caixa, vagas, modo, ganchos), [vagas]);
   const nomeModo = modo === "duplas" ? "Duplas" : modo === "rapido" ? "Corrida até 50" : "Individual";
   return (
     <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={0}
