@@ -15,7 +15,7 @@ export default function VazaBlefe({ vagas, modo, ...resto }: PropsComuns & { vag
   return (
     <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={0}
       titulo="Vaza & Blefe" modoRotulo={"Truco " + ROTULO[modo]}
-      detalhe={modo === "paulista" ? "Manilha definida pela vira · alvo de 12 tentos" : "Manilhas fixas · mão inicial de 2 tentos"}
+      detalhe={modo === "rapido" ? "Paulista · partida rápida até seis tentos" : modo === "paulista" ? "Manilha definida pela vira · alvo de 12 tentos" : "Manilhas fixas · mão inicial de 2 tentos"}
       botoes={{ a: "Jogar / aceitar", b: "Truco / correr" }}
       ajudaTeclado="←/→ escolhe a carta · Espaço/Z joga ou aceita · X/Shift pede Truco ou corre · ↓ corre durante a aposta · Esc/P pausa"
       textosSolo={{ venceu: "🏆 Você venceu a partida", perdeu: "A dupla adversária levou a melhor" }} />
