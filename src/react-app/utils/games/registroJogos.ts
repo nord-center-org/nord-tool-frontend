@@ -273,7 +273,7 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     id: "batata",
     modos: [
       { valor: "pegapega", rotulo: "Pega-Pega", rotuloSolo: "Sobrevivência contra bots", regraSolo: "sobreviva e passe a bomba antes que o pavio acabe." },
-      { valor: "copa", rotulo: "Copa (90 segundos)", rotuloSolo: "Copa contra bots", regraSolo: "some sobrevivência e elimine os rivais no limite de 90 segundos." },
+      { valor: "copa", rotulo: "Copa (90 segundos)", rotuloSolo: "Copa contra bots", regraSolo: "sobreviva e pontue no limite de 90 segundos." },
     ],
     cenarios: [{ valor: "arena", rotulo: "Arena Neon" }],
     rotuloCenario: "Arena", botoes: { a: "Dash", b: "Finta" },
