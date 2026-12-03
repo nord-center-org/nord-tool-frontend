@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-desenvolvimento-academico",
+    data: "2026-12-03",
+    titulo: "Desenvolvimento acadêmico: cursos, matérias e provas",
+    texto: "Cadastre o curso com a ementa e a lista de matérias: cada matéria ganha o próprio caderno no Bloco de notas e mostra os cadernos, planilhas e documentos dela, que abrem ali mesmo. As provas e entregas entram sozinhas no Cronograma semanal, e mudar a data lá muda no curso.",
+    onde: { rotulo: "Gestão individual → Desenvolvimento acadêmico", caminho: "/gestao/academico" },
+  },
+  {
     id: "2026-12-03-controle-fvs",
     data: "2026-12-03",
     titulo: "Controle de FVs por ciclo da Escadinha",

@@ -445,7 +445,7 @@ export default function BlocoNotasPage() {
                         </span>
                       </span>
                     )}
-                    <span className="px-3 py-2 text-[11px] text-slate-500">{NOME_TIPO[item.tipo]}{item.detalhe ? ` · ${item.detalhe}` : ""} · {quando(item.alteracao)}</span>
+                    <span className="px-3 py-2 text-[11px] text-slate-500">{item.materia && <span className="mb-1 block w-fit max-w-full truncate rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700" data-materia>{item.materia}</span>}{NOME_TIPO[item.tipo]}{item.detalhe ? ` · ${item.detalhe}` : ""} · {quando(item.alteracao)}</span>
                   </button>
                   <div className="absolute right-2 top-2 flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                     <button type="button" onClick={() => (item.tipo === "CADERNO" ? setModal((cadernos ?? []).find(c => c.id === item.id) ?? null) : setRenomeando(item))}

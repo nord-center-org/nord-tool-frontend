@@ -20,3 +20,8 @@ test("filtro por tipo e busca sem acento", () => {
   assert.deepEqual(itensDoBloco(cadernos, arquivos, "TODOS", "orcamento").map(i => i.id), [2]);
   assert.deepEqual(itensDoBloco(cadernos, arquivos, "DOCUMENTO", "obra").length, 0);
 });
+
+test("etiqueta da matéria (Acadêmico) aparece e entra na busca", () => {
+  const r = itensDoBloco([{ ...cadernos[0], nmMateria: "Cálculo I" }], [{ ...arquivos[0], nmMateria: null }], "TODOS", "calculo");
+  assert.deepEqual(r.map(i => [i.id, i.materia]), [[1, "Cálculo I"]]);
+});

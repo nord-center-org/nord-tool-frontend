@@ -15,6 +15,8 @@ export interface PaginaBloco {
 export interface Caderno {
   id: number; nmTitulo: string; cdCor: string; nrVersao: number; dhCriacao: string; dhAlteracao: string;
   qtPaginas: number; idCapa: number | null;
+  /** Acadêmico: a matéria a que o caderno pertence (só na lista). */
+  idMateria?: number | null; nmMateria?: string | null;
   /** Só com o caderno aberto (sem o desenho). */
   paginas?: PaginaBloco[];
 }
@@ -71,6 +73,8 @@ export const blocoNotasService = {
 export type TipoArquivoBloco = "PLANILHA" | "DOCUMENTO";
 export interface ArquivoBloco {
   id: number; cdTipo: TipoArquivoBloco; nmTitulo: string; cdCor: string; nrVersao: number; dhCriacao: string; dhAlteracao: string;
+  /** Acadêmico: a matéria a que pertence (só na lista). */
+  idMateria?: number | null; nmMateria?: string | null;
   /** Só com o arquivo aberto: JSON das abas (planilha) ou HTML (documento). */
   conteudo?: string;
 }
