@@ -77,6 +77,8 @@ const ArkanoidDuel = lazy(() => import("@/react-app/components/games/jogos/arkan
 const MicroPistas = lazy(() => import("@/react-app/components/games/jogos/micro/MicroPistas"));
 const ParkourPrecision = lazy(() => import("@/react-app/components/games/jogos/parkour/ParkourPrecision"));
 const FutebolArcade = lazy(() => import("@/react-app/components/games/jogos/futebol/FutebolArcade"));
+const ArenaReliquia = lazy(() => import("@/react-app/components/games/jogos/reliquia/ArenaReliquia"));
+const TycoonBoard = lazy(() => import("@/react-app/components/games/jogos/tycoon/TycoonBoard"));
 const RunGun = lazy(() => import("@/react-app/components/games/jogos/runGun/RunGun"));
 const ArenaFighter = lazy(() => import("@/react-app/components/games/jogos/fighter/ArenaFighter"));
 const TorresColapso = lazy(() => import("@/react-app/components/games/jogos/torres/TorresColapso"));
@@ -466,6 +468,10 @@ export default function GamesPage() {
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
           <MesaDomino key={partida.numero} vagas={partida.vagas} modo={partida.modo as "individual" | "duplas" | "rapido"} {...comuns} />
         </Suspense>
+      ) : partida.jogo === "reliquia" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}><ArenaReliquia key={partida.numero} vagas={partida.vagas} modo={partida.modo as "versus"|"coop"|"copa"} arena={partida.cenario as "templo"|"canyon"|"ponte"} {...comuns}/></Suspense>
+      ) : partida.jogo === "tycoon" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}><TycoonBoard key={partida.numero} vagas={partida.vagas} modo={partida.modo as "tabuleiro"|"speed"|"alianca"} {...comuns}/></Suspense>
       ) : partida.jogo === "run" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}><RunGun key={partida.numero} vagas={partida.vagas} modo={partida.modo as "copa"|"campanha"} faseRun={partida.cenario as "costa"|"ferrovia"|"fortaleza"} {...comuns}/></Suspense>
       ) : partida.jogo === "fighter" ? (
