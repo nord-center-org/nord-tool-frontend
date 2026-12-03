@@ -13,7 +13,7 @@ export interface JogadaTruco { jogador: number; carta: CartaTruco | null; cobert
 export interface VazaTruco { jogadas: JogadaTruco[]; timeVencedor: TimeTruco | null }
 export interface EstadoTruco {
   variante: VarianteTruco;
-  jogadores: 2 | 4;
+  jogadores: 2 | 4 | 6 | 8;
   alvo: number;
   placar: [number, number];
   mao: number;
@@ -48,7 +48,7 @@ export function proximaManilha(vira: CartaTruco): ValorTruco {
   return VALORES[(VALORES.indexOf(vira.valor) + 1) % VALORES.length];
 }
 
-export function timeDoJogador(jogador: number, jogadores: 2 | 4): TimeTruco {
+export function timeDoJogador(jogador: number, jogadores: 2 | 4 | 6 | 8): TimeTruco {
   if (!Number.isInteger(jogador) || jogador < 0 || jogador >= jogadores) throw new RangeError("Vaga inválida.");
   return (jogadores === 2 ? jogador : jogador % 2) as TimeTruco;
 }
@@ -66,7 +66,7 @@ export function forcaCartaTruco(c: CartaTruco, variante: VarianteTruco, manilha:
 }
 
 export function criarEstadoTruco(op: {
-  semente: number; variante?: VarianteTruco; jogadores?: 2 | 4;
+  semente: number; variante?: VarianteTruco; jogadores?: 2 | 4 | 6 | 8;
   alvo?: number; placar?: [number, number]; dealer?: number; mao?: number;
 }): EstadoTruco {
   const variante = op.variante ?? "paulista";
