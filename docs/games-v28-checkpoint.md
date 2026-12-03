@@ -26,9 +26,10 @@ Usar apenas nomes, personagens, mapas, textos, efeitos e arte originais do NordT
 - Baseada em `develop`; branch homônima criada no repositório de infraestrutura.
 - Catálogo atual consultado: 21 jogos próprios.
 - PDF analisado: 26 fichas de gênero e requisitos transversais de controle, tela e Copa.
-- Regras puras iniciais do Truco em `utils/games/truco.ts`: baralho de 40, distribuição reproduzível, manilha Paulista/Mineira, parceria cruzada, turnos, vazas e apostas escalonadas.
-- Regras puras iniciais do Dominó em `utils/games/domino.ts`: conjunto duplo-seis, distribuição determinística, encaixe nas pontas, compra, bloqueio, pontuação e duplas.
-- Testes de ambos incluídos no script da suíte; 19/19 verificações focadas passaram via Node 24.
+- Truco e Dominó têm regras puras, motores Canvas, componentes com `MolduraPartida`, registro no catálogo e fábrica lazy para os controles móveis.
+- Mãos privadas de Truco e Dominó usam o canal seguro já existente; o parser valida cartas e peças, e a tela do celular mostra seleção e turno.
+- Truco Paulista/Mineiro e modo rápido a seis tentos; Dominó individual/duplas, meta de 50 e modo rápido com limite de 150 s.
+- Script de testes atualizado. 40 testes focados de regras, catálogo, registro e sala passaram no Node 24; os motores carregam sem erro de sintaxe. Lint/build do repositório completo ainda pendentes.
 - Próxima ação: conectar Truco e Dominó a motores visuais, moldura, mãos privadas nos celulares, controles de entrada e resultados da Copa; então seguir com os demais gêneros ausentes.
 - Não abrir PR nem marcar como concluído antes da implementação funcional e da validação.
 
@@ -81,4 +82,4 @@ Oito jogos atuais sem correspondência direta permanecem no catálogo conforme a
 4. Jogos de plataforma/arena: lutador 2.5D, artefatos e parkour.
 5. Jogos esportivos e validação dos jogos existentes contra o PDF.
 
-Truco e Dominó estão em andamento: suas regras puras estão implementadas, mas ainda não são jogáveis pela Central. Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
+Truco e Dominó estão registrados e jogáveis pela Central na branch, mas precisam de validação pelo build completo e em dispositivos reais. Os 11 outros gêneros ausentes continuam pendentes. Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
