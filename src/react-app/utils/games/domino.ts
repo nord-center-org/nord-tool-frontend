@@ -43,7 +43,7 @@ function quemComeca(maos: PecaDomino[][]): number {
 export function criarEstadoDomino(op: { semente: number; jogadores?: 2 | 4 | 6 | 8; alvo?: number; placar?: [number, number] }): EstadoDomino {
   const jogadores = op.jogadores ?? 4, rand = rng(op.semente), pecas = criarConjuntoDomino();
   for (let i = pecas.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pecas[i], pecas[j]] = [pecas[j], pecas[i]]; }
-  const porJogador = Math.floor(pecas.length / jogadores);
+  const porJogador = jogadores <= 4 ? 7 : Math.floor(pecas.length / jogadores);
   const maos = Array.from({ length: jogadores }, (_, i) => pecas.slice(i * porJogador, (i + 1) * porJogador));
   const inicial = quemComeca(maos);
   return { jogadores, alvo: op.alvo ?? 50, placar: op.placar ?? [0, 0], maos, monte: pecas.slice(jogadores * porJogador),
