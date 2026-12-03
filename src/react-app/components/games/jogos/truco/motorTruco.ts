@@ -7,14 +7,16 @@ const COR_NAIPE = { paus: "#2563eb", copas: "#dc2626", espadas: "#475569", ouros
 const NOMES_NAIPE = { paus: "♣", copas: "♥", espadas: "♠", ouros: "♦" } as const;
 const TEMPO_LIMITE = 180 * 60;
 
-export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: VarianteTruco, ganchos: GanchosMotor): MotorJogo {
+export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: VarianteTruco | "rapido", ganchos: GanchosMotor): MotorJogo {
+  const variante: VarianteTruco = modo === "mineiro" ? "mineiro" : "paulista";
+  const alvo = modo === "rapido" ? 6 : 12;
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Mesa de Truco Nord");
   canvas.className = "rounded-xl";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   let w = 1, h = 1, dpr = 1, passo = 0, semente = (Date.now() >>> 0) || 1, rand = rng(semente);
-  let estado = criarEstadoTruco({ semente, variante: modo, jogadores: seats(vagas.length), alvo: 12 });
+  let estado = criarEstadoTruco({ semente, variante, jogadores: seats(vagas.length), alvo });
   let selecionadas = Array.from({ length: 8 }, () => 0), fimMaoEm = 0, terminou: FimRodada | null = null;
   let entradasAnt = Array.from({ length: 8 }, () => ({ a: false, b: false, direcao: null as string | null }));
   let pensaEm = Array.from({ length: 8 }, () => 0);
@@ -33,7 +35,7 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
   function iniciarRodada() {
     passo = 0; semente = (Date.now() >>> 0) || 1; rand = rng(semente);
-    estado = criarEstadoTruco({ semente, variante: modo, jogadores: seats(vagas.length), alvo: 12 });
+    estado = criarEstadoTruco({ semente, variante, jogadores: seats(vagas.length), alvo });
     selecionadas = Array.from({ length: 8 }, () => 0); fimMaoEm = 0; terminou = null; privados.clear(); eventos = [];
     entradasAnt = Array.from({ length: 8 }, () => ({ a: false, b: false, direcao: null }));
     pensaEm = Array.from({ length: 8 }, () => 0);
