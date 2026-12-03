@@ -1,65 +1,46 @@
-import { exemplos, type LoteCeramica, type LoteCeramicaForm } from "../utils/loteCeramica";
+import { apiFetch } from "./apiClient";
+import type { LoteCeramica, LoteCeramicaForm, StatusLote } from "../utils/loteCeramica";
 
-/**
- * Lotes de cerâmica guardados no navegador (localStorage). Camada isolada com a mesma forma de um serviço de API
- * (assíncrona, por id): para ir ao banco depois, basta trocar a implementação por chamadas ao backend.
- */
-const CHAVE = "@NordTool:lotes-ceramica:v1";
+/** Lotes de cerâmica da obra escolhida no perfil, guardados no banco (antes ficavam no navegador, com exemplos). */
+const BASE = "/lotes-ceramica";
+/** Cópia antiga do navegador (só exemplos): apagada na primeira abertura. */
+const CHAVE_ANTIGA = "@NordTool:lotes-ceramica:v1";
 
-function ler(): LoteCeramica[] | null {
-  try {
-    const texto = localStorage.getItem(CHAVE);
-    return texto ? (JSON.parse(texto) as LoteCeramica[]) : null;
-  } catch {
-    return null;
-  }
+interface LoteApi extends Omit<LoteCeramica, "id" | "qtdRecebida" | "qtdAplicada" | "status"> {
+  id: number;
+  qtdRecebida: number | string;
+  qtdAplicada: number | string;
+  status: string;
+  nmUsuario?: string | null;
+  dhAtualizacao?: string | null;
 }
 
-function gravar(lista: LoteCeramica[]): void {
-  try {
-    localStorage.setItem(CHAVE, JSON.stringify(lista));
-  } catch {
-    // Armazenamento indisponível (modo privado): os dados valem enquanto a tela estiver aberta.
-  }
+export function doServidor(l: LoteApi): LoteCeramica {
+  return {
+    id: String(l.id), torre: l.torre ?? "", pavimento: l.pavimento ?? "", ambiente: l.ambiente ?? "", fornecedor: l.fornecedor ?? "",
+    produto: l.produto ?? "", lote: l.lote ?? "", tonalidade: l.tonalidade ?? "", calibre: l.calibre ?? "",
+    dataFabricacao: l.dataFabricacao ?? "", dataRecebimento: l.dataRecebimento ?? "",
+    qtdRecebida: Number(l.qtdRecebida) || 0, qtdAplicada: Number(l.qtdAplicada) || 0,
+    notaFiscal: l.notaFiscal ?? "", status: l.status as StatusLote, observacoes: l.observacoes ?? "",
+  };
 }
 
-let memoria: LoteCeramica[] | null = null;
-
-function todos(): LoteCeramica[] {
-  if (!memoria) {
-    memoria = ler() ?? exemplos();
-    gravar(memoria);
-  }
-  return memoria;
+function limparCopiaAntiga() {
+  try { localStorage.removeItem(CHAVE_ANTIGA); } catch { /* sem armazenamento */ }
 }
-
-function salvarTodos(lista: LoteCeramica[]): LoteCeramica[] {
-  memoria = lista;
-  gravar(lista);
-  return lista;
-}
-
-const novoId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `lote-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 export const loteCeramicaService = {
   async listar(): Promise<LoteCeramica[]> {
-    return [...todos()];
+    limparCopiaAntiga();
+    return ((await apiFetch<LoteApi[]>(BASE)) ?? []).map(doServidor);
   },
   async criar(form: LoteCeramicaForm): Promise<LoteCeramica> {
-    const novo = { ...form, id: novoId() };
-    salvarTodos([novo, ...todos()]);
-    return novo;
+    return doServidor(await apiFetch<LoteApi>(BASE, { method: "POST", body: JSON.stringify(form) }));
   },
   async salvar(id: string, form: LoteCeramicaForm): Promise<LoteCeramica> {
-    const atualizado = { ...form, id };
-    salvarTodos(todos().map(l => (l.id === id ? atualizado : l)));
-    return atualizado;
+    return doServidor(await apiFetch<LoteApi>(`${BASE}/${id}`, { method: "PUT", body: JSON.stringify(form) }));
   },
   async excluir(id: string): Promise<void> {
-    salvarTodos(todos().filter(l => l.id !== id));
-  },
-  /** Volta para os registros de exemplo (útil para demonstrar de novo). */
-  async restaurarExemplos(): Promise<LoteCeramica[]> {
-    return [...salvarTodos(exemplos())];
+    await apiFetch<void>(`${BASE}/${id}`, { method: "DELETE" });
   },
 };

@@ -113,7 +113,7 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/gestao/marketing", "MARKETING"],
   ["/treinamentos", "TREINAMENTOS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
-  ["/mapeamentos/pendencias", "TELAS_EM_CONSTRUCAO"],
+  ["/mapeamentos/pendencias", "MAPEAMENTOS"],
   ["/organizacional/rte", "TELAS_EM_CONSTRUCAO"],
   ["/organizacional/diario-obras", "TELAS_EM_CONSTRUCAO"],
   ["/organizacional/fluxograma", "TELAS_EM_CONSTRUCAO"],
