@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-lote-ceramica-real",
+    data: "2026-12-03",
+    titulo: "Lote de Cerâmica pronto para uso real",
+    texto: "O Controle de Lote de Cerâmica deixou de ter dados de exemplo: abre vazio e cada lote cadastrado fica guardado no NordTool, separado por obra, com validação de quantidade e datas. Contagens e quantitativos também mostram só a obra escolhida.",
+    onde: { rotulo: "Mapeamentos → Controle de Lote de Cerâmica", caminho: "/mapeamentos/lote-ceramica" },
+  },
+  {
     id: "2026-12-03-escadinha-2d-marcar",
     data: "2026-12-03",
     titulo: "Escadinha: marque direto na grade e use tela cheia",
@@ -70,7 +77,7 @@ export const NOVIDADES: Novidade[] = [
     data: "2026-11-28",
     titulo: "Apartamentos: aviso claro na importação",
     texto: "Ao importar um arquivo que não é planilha, o NordTool agora avisa para enviar uma planilha .xlsx válida, em vez de mostrar um erro. O botão Atualizar agenda, que não funcionava, saiu da tela.",
-    onde: { rotulo: "Entrega → Apartamentos", caminho: "/entrega?vista=tabela" },
+    onde: { rotulo: "Entrega → Apartamentos", caminho: "/apartamentos" },
   },
   {
     id: "2026-11-27-bolinhas-braco",
