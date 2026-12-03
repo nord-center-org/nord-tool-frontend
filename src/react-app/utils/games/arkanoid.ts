@@ -3,7 +3,7 @@ import type { Direcao } from "./bombas.ts";
 
 export const ARK_TPS=60;
 export const ARK_DURACAO=120*ARK_TPS;
-export type ModoArkanoid="duelo"|"muralha";
+export type ModoArkanoid="duelo"|"muralha"|"copa";
 export interface BolaArk {x:number;y:number;vx:number;vy:number;presa:boolean;perfurante:boolean}
 export interface BlocoArk {x:number;y:number;hp:number;indestrutivel:boolean}
 export interface JogadorArk {id:number;paddle:number;largura:number;bolas:BolaArk[];blocos:BlocoArk[];pontos:number;vidas:number;vivo:boolean;laserAte:number;expandidoAte:number}
