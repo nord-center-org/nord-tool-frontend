@@ -10,6 +10,6 @@ export default function BatataQuente({ vagas, ...resto }: Comum & { vagas: VagaJ
     (caixa, ganchos) => criarMotorBatata(caixa, vagas, ganchos), [vagas]);
   return <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={120}
     titulo="Batata Quente" modoRotulo="Sobrevivência" detalhe="90 segundos · passe a bomba no contato · dash recarrega em 2 s"
-    botoes={{a:"Dash",b:"Finta"}} ajudaTeclado="Setas/WASD: mover · Espaço/Z: dash · encoste em alguém para passar a bomba · Esc pausa"
+    botoes={{a:"Dash",b:"—"}} ajudaTeclado="Setas/WASD: mover · Espaço/Z: dash · encoste em alguém para passar a bomba · Esc pausa"
     textosSolo={{venceu:"Último sobrevivente!",perdeu:"O tempo acabou"}} />;
 }
