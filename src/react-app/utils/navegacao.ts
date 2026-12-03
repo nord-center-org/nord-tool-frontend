@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, BarChart3, Book, BookOpen, Box, Briefcase, CalendarDays, Camera, ClipboardCheck, Database, Dumbbell,
+  AlertTriangle, BarChart3, Book, BookOpen, Box, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
   FileCheck, FileText, Gamepad2, GitMerge, GraduationCap, Heart, Home as HomeIcon, Key, Layers, LifeBuoy, Map, Megaphone,
   Music, NotebookPen, Package, PiggyBank, Ruler, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, type LucideIcon,
 } from "lucide-react";
@@ -25,9 +25,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
   {
     title: "Entrega",
     items: [
-      { path: "/entregas", label: "Agenda", icon: Package },
-      { path: "/apartamentos", label: "Apartamentos", icon: Database },
-      { path: "/dashboard", label: "Dashboard", icon: BarChart3 },
+      { path: "/entrega", label: "Agenda, apartamentos e dashboard", icon: BarChart3 },
     ],
   },
   {

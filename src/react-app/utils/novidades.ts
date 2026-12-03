@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-entrega-unificada",
+    data: "2026-12-03",
+    titulo: "Entrega numa tela só",
+    texto: "Agenda, Apartamentos e Dashboard viraram a tela Entrega: a lista dos apartamentos fica ao lado dos indicadores, e clicar num número (Reprovados, Agendados…) filtra a lista. Tudo é da obra escolhida no seu perfil, inclusive o controle do DAT, que agora bate com os outros números.",
+    onde: { rotulo: "Entrega", caminho: "/entrega" },
+  },
+  {
     id: "2026-12-03-menu-busca-tela-cheia",
     data: "2026-12-03",
     titulo: "Menu com busca e telas na largura toda",
@@ -56,7 +63,7 @@ export const NOVIDADES: Novidade[] = [
     data: "2026-11-28",
     titulo: "Apartamentos: aviso claro na importação",
     texto: "Ao importar um arquivo que não é planilha, o NordTool agora avisa para enviar uma planilha .xlsx válida, em vez de mostrar um erro. O botão Atualizar agenda, que não funcionava, saiu da tela.",
-    onde: { rotulo: "Entrega → Apartamentos", caminho: "/apartamentos" },
+    onde: { rotulo: "Entrega → Apartamentos", caminho: "/entrega?vista=tabela" },
   },
   {
     id: "2026-11-27-bolinhas-braco",

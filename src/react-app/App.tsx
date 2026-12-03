@@ -3,9 +3,7 @@ import { Loader2 } from "lucide-react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router";
 import Layout from "@/react-app/components/Layout";
 import HomePage from "@/react-app/pages/Home";
-import ApartamentosPage from "@/react-app/pages/Apartamentos";
-import DashboardPage from "@/react-app/pages/Dashboard";
-import DeliveriesPage from "@/react-app/pages/Deliveries";
+import EntregaPage from "@/react-app/pages/Entrega";
 import SettingsPage from "@/react-app/pages/Settings";
 import CronogramaPage from "@/react-app/pages/Cronograma_semanal";
 import ControleChavesPage from "@/react-app/pages/Controle_de_chaves";
@@ -64,10 +62,12 @@ export default function App() {
           <Route path="/camera-servico" element={<Suspense fallback={null}><CameraServico /></Suspense>} />
           <Route path="/" element={<RotaProtegida><ObraProvider><Layout /></ObraProvider></RotaProtegida>}>
             <Route index element={<HomePage />} />
-            <Route path="entregas" element={<DeliveriesPage />} />
-            <Route path="apartamentos" element={<ApartamentosPage />} />
-            <Route path="database" element={<Navigate to="/apartamentos" replace />} />
-            <Route path="dashboard" element={<DashboardPage />} />
+            {/* Entrega numa tela só; os endereços antigos continuam funcionando. */}
+            <Route path="entrega" element={<EntregaPage />} />
+            <Route path="entregas" element={<Navigate to="/entrega?vista=agenda" replace />} />
+            <Route path="apartamentos" element={<Navigate to="/entrega?vista=tabela" replace />} />
+            <Route path="database" element={<Navigate to="/entrega?vista=tabela" replace />} />
+            <Route path="dashboard" element={<Navigate to="/entrega" replace />} />
             <Route path="configuracoes" element={<SettingsPage />} />
             <Route path="conta/senha" element={<AlterarSenhaPage />} />
             <Route path="conta/email" element={<AlterarEmailPage />} />
