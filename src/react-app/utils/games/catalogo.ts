@@ -192,6 +192,14 @@ export const JOGOS: Jogo[] = [
     controles: ["Setas/WASD: mover", "Espaço/Z: dash"],
     cores: ["#082f49", "#06b6d4", "#facc15"], motivo: "grade",
   },
+  {
+    id: "arkanoid", nome: "Quebra-Blocos", resumo: "Rebata esferas, vença o duelo de formações e sobreviva às ondas de blocos.",
+    categoria: "Puzzle", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
+    modos: ["Duelo", "Muralha Coop", "Copa (120 s)"],
+    regras: ["Cada participante rebate uma esfera para destruir a sua formação de blocos.", "O ângulo do rebote muda conforme o ponto em que a esfera atinge a barra.", "Blocos reforçados exigem impactos repetidos; blocos metálicos são obstáculos de ricochete.", "Cada jogador começa com três esferas; ficar sem vidas elimina a vaga.", "A Copa dura 120 segundos; vence a maior pontuação, com vidas como desempate."],
+    controles: ["←/→ ou A/D: mover a barra", "Espaço/Z: lançar a esfera"],
+    cores: ["#082f49", "#22d3ee", "#facc15"], motivo: "blocos",
+  },
 ];
 
 export interface FiltrosCentral { busca: string; categoria: string; jogadores: number | null; dimensao: "" | Dimensao; soFavoritos: boolean; soDisponiveis: boolean }
