@@ -93,7 +93,6 @@ const BatalhaBanda = lazy(() => import("@/react-app/components/games/jogos/ritmo
 const ChefaoColossal = lazy(() => import("@/react-app/components/games/jogos/chefao/ChefaoColossal"));
 const CaosUrbano = lazy(() => import("@/react-app/components/games/jogos/caos/CaosUrbano"));
 const CorridaEspacial = lazy(() => import("@/react-app/components/games/jogos/espacial/CorridaEspacial"));
-const CoroaMaldita = lazy(() => import("@/react-app/components/games/jogos/coroa/CoroaMaldita"));
 const FugaMasmorra = lazy(() => import("@/react-app/components/games/jogos/masmorra/FugaMasmorra"));
 const HordaZumbi = lazy(() => import("@/react-app/components/games/jogos/horda/HordaZumbi"));
 const GuerraNaval = lazy(() => import("@/react-app/components/games/jogos/naval/GuerraNaval"));
