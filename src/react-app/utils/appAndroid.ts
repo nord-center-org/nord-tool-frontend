@@ -109,3 +109,29 @@ export function situacaoDoApp(instalada: number | null, publicada: number | null
   if (publicada === null) return "desconhecido";
   return instalada >= publicada ? "atualizado" : "desatualizado";
 }
+
+/** iPhone, iPad ou iPod. O iPad com iPadOS 13+ se apresenta como Mac, mas tem tela de toque. */
+export function ehAparelhoApple(agente: string | undefined, pontosDeToque = 0): boolean {
+  const texto = agente ?? "";
+  if (/iPhone|iPad|iPod/i.test(texto)) return true;
+  return /Macintosh/i.test(texto) && pontosDeToque > 1;
+}
+
+type JanelaComModo = { matchMedia?: (consulta: string) => { matches: boolean }; navigator?: { standalone?: boolean } };
+
+/** O NordTool está aberto pelo ícone da Tela de Início (app instalado), e não numa aba do navegador. */
+export function abertoComoApp(janela: unknown = typeof window === "undefined" ? undefined : window): boolean {
+  const w = janela as JanelaComModo | undefined;
+  if (!w) return false;
+  if (w.navigator?.standalone === true) return true;
+  try {
+    return Boolean(w.matchMedia?.("(display-mode: standalone)").matches);
+  } catch {
+    return false;
+  }
+}
+
+/** Mostra o "Instalar no iPhone" só no iPhone/iPad e enquanto o NordTool ainda não foi aberto pelo ícone. */
+export function mostrarGuiaIphone(agente: string | undefined, pontosDeToque: number, instalado: boolean): boolean {
+  return !instalado && ehAparelhoApple(agente, pontosDeToque);
+}
