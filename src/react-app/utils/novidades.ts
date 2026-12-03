@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-acessos-v3",
+    data: "2026-12-03",
+    titulo: "Acessos: modelos de cargo, matriz e histórico",
+    texto: "Administradores criam cargos a partir de modelos prontos (Engenheiro, Estagiário, Qualidade, Mestre de obras...) ou copiando um cargo, com aviso de quantas pessoas a mudança afeta. Em Acessos há a Matriz (todas as abas × pessoas), atalhos como Somente leitura e Campo, \"Voltar ao padrão do cargo\", \"Ver como\" (o menu que a pessoa veria) e o Histórico de quem mudou o quê.",
+    onde: { rotulo: "Configurações → Administração", caminho: "/configuracoes" },
+  },
+  {
     id: "2026-12-03-controle-fvs",
     data: "2026-12-03",
     titulo: "Controle de FVs por ciclo da Escadinha",
