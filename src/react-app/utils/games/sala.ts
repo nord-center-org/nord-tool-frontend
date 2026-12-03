@@ -99,9 +99,13 @@ export type AvisoDaTela =
  * {@code c}: cartas em texto (cor + valor); {@code sel}: a carta na mira; {@code vez}: é a vez dele;
  * {@code topo}/{@code cor}: a mesa; {@code info}: uma linha de dica ("escolha a cor", "+4 acumulado"…).
  */
-export interface MaoPrivada { c: string[]; sel: number; vez: boolean; topo: string; cor: string; info?: string; escolhendoCor?: number | null }
+export interface MaoPrivada { tipo?: "descarte" | "truco" | "domino" | "tycoon"; c: string[]; sel: number; vez: boolean; topo: string; cor: string; info?: string; escolhendoCor?: number | null }
 
-const CARTA_VALIDA = /^[rgbyw](?:[0-9PIC]|\+2|\+4)$/;
+const CARTA_UNO = /^[rgbyw](?:[0-9PIC]|\+2|\+4)$/;
+const CARTA_TRUCO = /^T:(?:4|5|6|7|Q|J|K|A|2|3):(?:paus|copas|espadas|ouros)$/;
+const CARTA_DOMINO = /^D:[0-6]-[0-6]$/;
+const validaCartaPrivada = (valor: unknown, tipo: MaoPrivada["tipo"]) =>
+  typeof valor === "string" && (tipo === "truco" ? CARTA_TRUCO.test(valor) : tipo === "domino" ? CARTA_DOMINO.test(valor) : CARTA_UNO.test(valor));
 
 export function lerAviso(d: unknown): AvisoDaTela | null {
   if (!d || typeof d !== "object") return null;
@@ -115,10 +119,11 @@ export function lerAviso(d: unknown): AvisoDaTela | null {
     case "fase": return ["lobby", "contagem", "jogando", "fimRodada", "fimPartida"].includes(o.fase as string) ? { k: "fase", fase: o.fase as "lobby" } : null;
     case "vibrar": return { k: "vibrar", ms: num(o.ms, 0, 1000), texto: typeof o.texto === "string" ? o.texto.slice(0, 80) : undefined };
     case "mao": {
-      const c = Array.isArray(o.c) ? o.c.filter((x): x is string => typeof x === "string" && CARTA_VALIDA.test(x)).slice(0, 60) : [];
+      const tipo: MaoPrivada["tipo"] = o.tipo === "truco" || o.tipo === "domino" || o.tipo === "tycoon" ? o.tipo : "descarte";
+      const c = Array.isArray(o.c) ? o.c.filter(x => tipo === "tycoon" ? typeof x === "string" && x.length <= 100 : validaCartaPrivada(x, tipo)).slice(0, 60) as string[] : [];
       return {
-        k: "mao", c, sel: num(o.sel, 0, Math.max(0, c.length - 1)), vez: o.vez === true,
-        topo: typeof o.topo === "string" && CARTA_VALIDA.test(o.topo) ? o.topo : "",
+        k: "mao", tipo, c, sel: num(o.sel, 0, Math.max(0, c.length - 1)), vez: o.vez === true,
+        topo: tipo === "tycoon" && typeof o.topo === "string" ? o.topo.slice(0, 80) : validaCartaPrivada(o.topo, tipo) ? String(o.topo) : "",
         cor: ["r", "g", "b", "y"].includes(o.cor as string) ? (o.cor as string) : "r",
         info: typeof o.info === "string" ? o.info.slice(0, 80) : undefined,
         escolhendoCor: typeof o.escolhendoCor === "number" ? num(o.escolhendoCor, 0, 3) : null,
