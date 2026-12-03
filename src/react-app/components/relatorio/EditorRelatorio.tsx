@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDown, ArrowLeft, ArrowUp, Camera, CheckCircle2, FileDown, ImagePlus, Loader2, Lock, Plus, RotateCcw, Save, Trash2, X,
-  Eye, Pencil, Share2,
+  Eye, MoreHorizontal, Pencil, Share2,
 } from "lucide-react";
 
 import ImagemAutenticada from "@/react-app/components/ImagemAutenticada";
@@ -13,12 +13,12 @@ import TrocarModeloModal, { type TrocaModelo } from "@/react-app/components/rela
 import PreviaPdf from "@/react-app/components/ui/PreviaPdf";
 import { ApiError } from "@/react-app/services/apiClient";
 import {
-  relatorioFotograficoService as servico, type ModeloRelatorio, type RelatorioFotografico,
+  relatorioFotograficoService as servico, type ModeloRelatorio, type PosicaoFoto, type RelatorioFotografico,
 } from "@/react-app/services/RelatorioFotograficoService";
 import { prepararFoto } from "@/react-app/utils/imagem";
 import { gerarPdfRelatorio, type AparenciaPdf } from "@/react-app/utils/pdfRelatorioFotografico";
 import {
-  ROTULO_STATUS, nomeArquivoPdf, progresso, type FotoRelatorio, type ItemRelatorio, type StatusRelatorio,
+  ROTULO_STATUS, aplicarPosicoesFotos, nomeArquivoPdf, ordenarFotosRelatorio, progresso, type FotoRelatorio, type ItemRelatorio, type StatusRelatorio,
 } from "@/react-app/utils/relatorioFotografico";
 
 const classeInput = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-500";
@@ -30,7 +30,42 @@ const FONTE_RELATORIO: FonteCompartilhamento = { pessoas: servico.pessoas, compa
 interface ItemLocal { chave: string; id?: number; nmItem: string; txOrientacao: string | null; txResposta: string; fotos: FotoRelatorio[] }
 
 const paraLocal = (itens: ItemRelatorio[] = []): ItemLocal[] =>
-  [...itens].sort((a, b) => a.nrOrdem - b.nrOrdem).map(i => ({ chave: `i${i.id}`, id: i.id, nmItem: i.nmItem, txOrientacao: i.txOrientacao, txResposta: i.txResposta ?? "", fotos: i.fotos }));
+  [...itens].sort((a, b) => a.nrOrdem - b.nrOrdem).map(i => ({ chave: `i${i.id}`, id: i.id, nmItem: i.nmItem, txOrientacao: i.txOrientacao, txResposta: i.txResposta ?? "", fotos: ordenarFotosRelatorio(i.fotos) }));
+
+function TrocarItemDaFoto({ destinos, onFechar, onMover }: {
+  destinos: Array<{ id: number; nome: string }>;
+  onFechar: () => void;
+  onMover: (idItem: number) => void;
+}) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const [destino, setDestino] = useState("");
+  useEffect(() => {
+    const el = dialogo.current;
+    el?.showModal();
+    return () => { if (el?.open) el.close(); };
+  }, []);
+  return (
+    <dialog ref={dialogo} onCancel={ev => { ev.preventDefault(); onFechar(); }}
+      aria-labelledby="trocar-item-foto-titulo"
+      className="w-11/12 max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-slate-800 shadow-xl backdrop:bg-black/40">
+      <form className="space-y-3" onSubmit={ev => { ev.preventDefault(); if (destino) onMover(Number(destino)); }}>
+        <h2 id="trocar-item-foto-titulo" className="text-lg font-bold">Mover foto para outro item</h2>
+        <p className="text-sm text-slate-500">A foto entra no fim do item escolhido, com a mesma legenda.</p>
+        <label className="block text-sm font-semibold">
+          Item de destino
+          <select className={`${classeInput} mt-1`} value={destino} onChange={ev => setDestino(ev.target.value)}>
+            <option value="">Selecione um item</option>
+            {destinos.map(d => <option key={d.id} value={d.id}>{d.nome}</option>)}
+          </select>
+        </label>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onFechar} className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button type="submit" disabled={!destino} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">Mover foto</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
 
 interface Props {
   id: number;
@@ -62,6 +97,8 @@ export default function EditorRelatorio({ id, podeEditar: podeEditarModulo, ehAd
   const [previa, setPrevia] = useState<Uint8Array | null>(null);
   const [enviando, setEnviando] = useState<Record<string, number>>({});
   const [fotoAberta, setFotoAberta] = useState<{ chaveItem: string; foto: FotoRelatorio } | null>(null);
+  const [fotoParaMover, setFotoParaMover] = useState<{ id: number; idItem: number } | null>(null);
+  const posicionando = useRef(false);
   const [captura, setCaptura] = useState<{ chaveItem: string; arquivo: File } | null>(null);
   const [trocandoModelo, setTrocandoModelo] = useState(false);
   const novos = useRef(0);
@@ -109,6 +146,9 @@ export default function EditorRelatorio({ id, podeEditar: podeEditarModulo, ehAd
   const meu = rel.inProprio !== false;
   // Compartilhado comigo é só para ver; o administrador do módulo altera o de qualquer pessoa.
   const podeEditar = podeEditarModulo && (meu || ehAdmin);
+  const fotosOcupadas = ocupado !== null || Object.values(enviando).some(n => n > 0);
+  const destinosDaFoto = (idItem: number) => itens.flatMap((i, pos) => i.id !== undefined && i.id !== idItem
+    ? [{ id: i.id, nome: `${pos + 1}. ${i.nmItem || "Item sem nome"}` }] : []);
   const concluido = rel.cdStatus === "CONCLUIDO";
   const editavel = podeEditar && !concluido;
   const { respondidos, total } = progresso(itens.map((i, n) => ({ id: i.id ?? -n, nrOrdem: n, nmItem: i.nmItem, txOrientacao: i.txOrientacao, txResposta: i.txResposta, fotos: i.fotos })));
@@ -269,12 +309,30 @@ export default function EditorRelatorio({ id, podeEditar: podeEditarModulo, ehAd
     }
   };
 
-  const salvarLegenda = async (item: ItemLocal, foto: FotoRelatorio, texto: string) => {
+  const posicionarFoto = async (idFoto: number, posicao: PosicaoFoto) => {
+    if (fotosOcupadas || posicionando.current) return;
+    posicionando.current = true;
+    setOcupado("posicionar-foto");
+    setErro(null);
+    setAviso(null);
+    try {
+      const fotos = await servico.posicionarFoto(idFoto, posicao);
+      setItens(l => aplicarPosicoesFotos(l, fotos));
+      setAviso("idItemDestino" in posicao ? "Foto movida." : "Ordem das fotos atualizada.");
+    } catch (e) {
+      setErro(mensagem(e, "Não foi possível mudar a posição da foto."));
+    } finally {
+      posicionando.current = false;
+      setOcupado(null);
+    }
+  };
+
+  const salvarLegenda = async (foto: FotoRelatorio, texto: string) => {
     const nova = texto.trim() || null;
     if (nova === (foto.txLegenda ?? null)) return;
     try {
       const salva = await servico.alterarFoto(foto.id, nova);
-      setItens(l => l.map(i => (i.chave === item.chave ? { ...i, fotos: i.fotos.map(f => (f.id === foto.id ? salva : f)) } : i)));
+      setItens(l => l.map(i => ({ ...i, fotos: i.fotos.map(f => f.id === foto.id ? { ...f, txLegenda: salva.txLegenda } : f) })));
     } catch (e) {
       setErro(mensagem(e, "Não foi possível salvar a legenda."));
     }
@@ -422,6 +480,15 @@ export default function EditorRelatorio({ id, podeEditar: podeEditarModulo, ehAd
         </div>
       </section>
 
+      {editavel && fotoParaMover && (
+        <TrocarItemDaFoto destinos={destinosDaFoto(fotoParaMover.idItem)} onFechar={() => setFotoParaMover(null)}
+          onMover={idItemDestino => {
+            setFotoParaMover(null);
+            if (destinosDaFoto(fotoParaMover.idItem).some(d => d.id === idItemDestino)) {
+              void posicionarFoto(fotoParaMover.id, { idItemDestino });
+            }
+          }} />
+      )}
       <ol className="space-y-3" aria-label="Itens do relatório">
         {itens.map((item, indice) => (
           <li key={item.chave} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -438,13 +505,13 @@ export default function EditorRelatorio({ id, podeEditar: podeEditarModulo, ehAd
                 <div className="flex shrink-0 flex-col gap-1">
                   <button type="button" aria-label="Subir item" onClick={() => mover(indice, -1)} disabled={indice === 0} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
                   <button type="button" aria-label="Descer item" onClick={() => mover(indice, 1)} disabled={indice === itens.length - 1} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
-                  <button type="button" aria-label="Remover item" onClick={() => removerItem(item)} className="rounded-lg p-1.5 text-red-400 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button>
+                  <button type="button" aria-label="Remover item" disabled={fotosOcupadas} onClick={() => removerItem(item)} className="rounded-lg p-1.5 text-red-400 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button>
                 </div>
               )}
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-              {item.fotos.map(foto => (
+              {item.fotos.map((foto, pos) => (
                 <figure key={foto.id} className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                   <div className="relative">
                     <button type="button" onClick={() => setFotoAberta({ chaveItem: item.chave, foto })} aria-label={`Abrir foto ${foto.txLegenda ?? item.nmItem}`} className="block w-full">
@@ -452,13 +519,28 @@ export default function EditorRelatorio({ id, podeEditar: podeEditarModulo, ehAd
                         className="aspect-[4/3] w-full cursor-zoom-in object-cover transition-transform duration-300 hover:scale-[1.03]" />
                     </button>
                     {editavel && (
-                      <button type="button" aria-label="Excluir foto" onClick={() => void excluirFoto(item, foto)}
+                      <button type="button" aria-label="Excluir foto" disabled={fotosOcupadas} onClick={() => void excluirFoto(item, foto)}
                         className="absolute right-1 top-1 rounded-lg bg-white/90 p-1 text-red-500 shadow-sm hover:bg-white"><X className="h-4 w-4" /></button>
                     )}
                   </div>
                   <figcaption className="p-1.5">
                     <input aria-label="Legenda da foto" defaultValue={foto.txLegenda ?? ""} disabled={!editavel} maxLength={300} placeholder={editavel ? "Legenda" : ""}
-                      onBlur={e => void salvarLegenda(item, foto, e.target.value)} className="w-full rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-xs text-slate-600 outline-none focus:border-slate-200 focus:bg-white" />
+                      onBlur={e => void salvarLegenda(foto, e.target.value)} className="w-full rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-xs text-slate-600 outline-none focus:border-slate-200 focus:bg-white" />
+                    {editavel && item.id !== undefined && (
+                      <div className="mt-1 flex items-center justify-between gap-1 border-t border-slate-200 pt-1" aria-label={`Ações da foto ${pos + 1}`}>
+                        <button type="button" title="Subir foto" aria-label={`Subir foto ${pos + 1}`}
+                          disabled={fotosOcupadas || pos === 0} onClick={() => void posicionarFoto(foto.id, { deslocamento: -1 })}
+                          className="inline-flex h-10 flex-1 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 focus-visible:outline focus-visible:outline-blue-600 disabled:opacity-30"><ArrowUp aria-hidden="true" className="h-4 w-4" /></button>
+                        <button type="button" title="Descer foto" aria-label={`Descer foto ${pos + 1}`}
+                          disabled={fotosOcupadas || pos === item.fotos.length - 1} onClick={() => void posicionarFoto(foto.id, { deslocamento: 1 })}
+                          className="inline-flex h-10 flex-1 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 focus-visible:outline focus-visible:outline-blue-600 disabled:opacity-30"><ArrowDown aria-hidden="true" className="h-4 w-4" /></button>
+                        <button type="button" aria-haspopup="dialog" aria-label={`Mover foto ${pos + 1} para outro item`}
+                          title={destinosDaFoto(foto.idItem).length ? "Mover para outro item" : "Salve outro item para mover a foto"}
+                          disabled={fotosOcupadas || !destinosDaFoto(foto.idItem).length}
+                          onClick={() => setFotoParaMover({ id: foto.id, idItem: foto.idItem })}
+                          className="inline-flex h-10 flex-1 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 focus-visible:outline focus-visible:outline-blue-600 disabled:opacity-30"><MoreHorizontal aria-hidden="true" className="h-4 w-4" /></button>
+                      </div>
+                    )}
                   </figcaption>
                 </figure>
               ))}
@@ -466,12 +548,12 @@ export default function EditorRelatorio({ id, podeEditar: podeEditarModulo, ehAd
                 <div className="flex aspect-[4/3] flex-col items-stretch justify-center gap-2 rounded-xl border border-dashed border-slate-300 p-2">
                   <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 py-2 text-xs font-bold text-white hover:bg-blue-700">
                     <Camera className="h-4 w-4" /> Câmera
-                    <input type="file" accept="image/*" capture="environment" className="sr-only"
+                    <input type="file" disabled={ocupado === "posicionar-foto"} accept="image/*" capture="environment" className="sr-only"
                       onChange={e => { const f = e.target.files?.[0]; if (f) setCaptura({ chaveItem: item.chave, arquivo: f }); e.target.value = ""; }} />
                   </label>
                   <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">
                     <ImagePlus className="h-4 w-4" /> Galeria
-                    <input type="file" accept="image/jpeg,image/png" multiple className="sr-only" onChange={e => { void enviarFotos(item, e.target.files); e.target.value = ""; }} />
+                    <input type="file" disabled={ocupado === "posicionar-foto"} accept="image/jpeg,image/png" multiple className="sr-only" onChange={e => { void enviarFotos(item, e.target.files); e.target.value = ""; }} />
                   </label>
                   {(enviando[item.chave] ?? 0) > 0 && (
                     <p role="status" className="flex items-center justify-center gap-1 text-[11px] text-slate-500"><Loader2 className="h-3 w-3 animate-spin" /> Enviando {enviando[item.chave]}…</p>

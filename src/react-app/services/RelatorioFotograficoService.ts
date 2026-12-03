@@ -34,6 +34,8 @@ export interface RelatorioForm {
   nrVersao?: number; itens?: ItemForm[];
 }
 
+export type PosicaoFoto = { deslocamento: -1 | 1 } | { idItemDestino: number };
+
 const BASE = "/relatorios-fotograficos";
 const json = (c: unknown) => JSON.stringify(c);
 
@@ -66,6 +68,8 @@ export const relatorioFotograficoService = {
   },
   alterarFoto: (id: number, txLegenda: string | null, nrOrdem?: number) =>
     apiFetch<FotoRelatorio>(`${BASE}/fotos/${id}`, { method: "PUT", body: json({ txLegenda, nrOrdem }) }),
+  posicionarFoto: (id: number, posicao: PosicaoFoto) =>
+    apiFetch<FotoRelatorio[]>(`${BASE}/fotos/${id}/posicao`, { method: "PUT", body: json(posicao) }),
   excluirFoto: async (id: number) => { await apiFetch(`${BASE}/fotos/${id}`, { method: "DELETE" }); },
   imagem: (id: number) => apiBlob(`${BASE}/fotos/${id}/imagem`),
   /** Troca a imagem (depois de cortar, girar ou marcar); legenda e ordem ficam. */
