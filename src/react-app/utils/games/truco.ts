@@ -38,7 +38,7 @@ export type AcaoTruco =
 const VALORES: ValorTruco[] = ["4", "5", "6", "7", "Q", "J", "K", "A", "2", "3"];
 const NAIPES: NaipeTruco[] = ["ouros", "espadas", "copas", "paus"];
 const FORCA_NAIPE: Record<NaipeTruco, number> = { ouros: 1, espadas: 2, copas: 3, paus: 4 };
-const SUBIR: Record<number, number> = { 1: 3, 3: 6, 6: 9, 9: 12 };
+const SUBIR: Record<number, number> = { 1: 3, 2: 4, 3: 6, 4: 6, 6: 9, 9: 12 };
 
 export function criarBaralhoTruco(): CartaTruco[] {
   return VALORES.flatMap(valor => NAIPES.map(naipe => ({ valor, naipe, id: valor + "-" + naipe })));
