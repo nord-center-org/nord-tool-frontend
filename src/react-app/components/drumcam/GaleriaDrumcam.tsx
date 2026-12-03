@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Clapperboard, Download, Eye, Film, Image as ImageIcon, Layers, Loader2, Pencil, Trash2, X } from "lucide-react";
-import { duracaoTexto, tamanhoTexto } from "@/react-app/utils/drumcamAoVivo";
+import { duracaoTexto, nomeParaBaixar, tamanhoTexto } from "@/react-app/utils/drumcamAoVivo";
 import { aoMudarGaleria, galeria, type ItemGaleria } from "./armazenamento";
 import { BotaoIcone, Painel } from "./ui";
 
@@ -11,7 +11,7 @@ type Filtro = "todos" | "video" | "foto" | "movimento";
 
 /**
  * Galeria do estúdio e do monitoramento: os vídeos e as fotos ficam neste aparelho e tocam aqui mesmo, sem baixar.
- * Dá para renomear, baixar e apagar. Drumcam v5: clicar num vídeo abre o editor (o olho só assiste).
+ * Dá para renomear, baixar e apagar. v7: clicar abre só a prévia (com Editar, Renomear, Baixar e Apagar); a claquete abre o editor direto.
  */
 export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | null; aoAbrir?: () => void }) {
   const [itens, setItens] = useState<ItemGaleria[]>([]);
@@ -46,11 +46,11 @@ export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | nu
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
           {lista.map(i => (
             <li key={i.id} className="relative">
-              <button type="button" onClick={() => (i.tipo === "video" ? setEditando(i) : setAberto(i))} title={i.tipo === "video" ? "Abrir no editor" : "Ver a foto"} aria-label={i.tipo === "video" ? `Editar ${i.nome}` : `Ver ${i.nome}`}
+              <button type="button" onClick={() => setAberto(i)} title={i.tipo === "video" ? "Assistir (Editar, Baixar e Apagar ficam lá)" : "Ver a foto"} aria-label={i.tipo === "video" ? `Assistir ${i.nome}` : `Ver ${i.nome}`}
                 className="group block w-full overflow-hidden rounded-md bg-black/30 text-left ring-1 ring-white/10 hover:ring-sky-500">
                 <span className="relative block aspect-video bg-black">
                   {i.miniatura ? <img src={i.miniatura} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-slate-600">{i.tipo === "foto" ? <ImageIcon className="h-6 w-6" /> : <Film className="h-6 w-6" />}</span>}
-                  {i.tipo === "video" && <span className="absolute inset-0 grid place-items-center opacity-0 transition group-hover:opacity-100"><span className="flex items-center gap-1 rounded bg-black/70 px-2 py-1 text-xs font-bold text-white"><Clapperboard className="h-4 w-4" />Editar</span></span>}
+                  {i.tipo === "video" && <span className="absolute inset-0 grid place-items-center opacity-0 transition group-hover:opacity-100"><span className="flex items-center gap-1 rounded bg-black/70 px-2 py-1 text-xs font-bold text-white"><Eye className="h-4 w-4" />Assistir</span></span>}
                   {i.multicam && <span className="absolute bottom-1 left-1 flex items-center gap-0.5 rounded bg-black/70 px-1 text-[10px] font-semibold text-sky-200" title="Tem o vídeo de cada câmera: dá para refazer o layout e a mixagem"><Layers className="h-3 w-3" />{i.multicam.faixas.length} câm.</span>}
                   {i.duracao ? <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 font-mono text-[10px] text-white">{duracaoTexto(i.duracao)}</span> : null}
                   <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[10px] font-semibold text-slate-200">{ORIGENS[i.origem]}</span>
@@ -58,8 +58,8 @@ export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | nu
                 <span className="block truncate px-1.5 py-1 pr-8 text-[11px] text-slate-300" title={i.nome}>{i.nome}</span>
               </button>
               {i.tipo === "video" && (
-                <button type="button" onClick={() => setAberto(i)} aria-label={`Assistir ${i.nome}`} title="Assistir, renomear, baixar ou apagar"
-                  className="absolute bottom-0.5 right-0.5 rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white"><Eye className="h-4 w-4" /></button>
+                <button type="button" onClick={() => setEditando(i)} aria-label={`Editar ${i.nome}`} title="Abrir no editor"
+                  className="absolute bottom-0.5 right-0.5 rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white"><Clapperboard className="h-4 w-4" /></button>
               )}
             </li>
           ))}
@@ -73,6 +73,23 @@ export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | nu
       )}
     </Painel>
   );
+}
+
+/**
+ * v7: baixa com um endereço novo a cada clique (o da prévia pode ainda não existir) e nome com a extensão certa.
+ * No app Android, o clique no link é entregue ao app, que salva em Downloads em partes (vídeos grandes).
+ */
+function baixarDaGaleria(blob: Blob, nome: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // O app lê o arquivo depois do clique: só libera o endereço bem depois.
+  setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
 }
 
 /** Assistir (ou ver a foto) aqui mesmo, sem baixar. */
@@ -102,7 +119,8 @@ function Visualizador({ item, fechar, editar }: { item: ItemGaleria; fechar: () 
           <span className="hidden text-[11px] text-slate-400 sm:inline">{tamanhoTexto(item.tamanho)} · {new Date(item.criadoEm).toLocaleString("pt-BR")}</span>
           {editar && <button type="button" onClick={editar} className="inline-flex h-8 items-center gap-1 rounded-md bg-white/10 px-2 text-xs font-bold text-white hover:bg-white/20"><Clapperboard className="h-4 w-4" />Editar</button>}
           <BotaoIcone rotulo="Renomear" onClick={() => { if (editando) void galeria.renomear(item.id, nome); setEditando(e => !e); }}><Pencil className="h-4 w-4" /></BotaoIcone>
-          <a href={url} download={nome} title="Baixar" aria-label="Baixar" className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-2 text-xs font-bold text-white hover:bg-sky-500"><Download className="h-4 w-4" />Baixar</a>
+          <button type="button" onClick={() => baixarDaGaleria(item.blob, nomeParaBaixar(nome, item.blob.type || item.mime))} title="Baixar" aria-label="Baixar" data-baixar-galeria
+            className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-2 text-xs font-bold text-white hover:bg-sky-500"><Download className="h-4 w-4" />Baixar</button>
           <BotaoIcone rotulo="Apagar" onClick={() => { if (confirm(`Apagar "${nome}" deste aparelho?`)) { void galeria.apagar(item.id); fechar(); } }}><Trash2 className="h-4 w-4" /></BotaoIcone>
           <BotaoIcone rotulo="Fechar" onClick={fechar}><X className="h-4 w-4" /></BotaoIcone>
         </div>

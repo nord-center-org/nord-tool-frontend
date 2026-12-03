@@ -23,6 +23,13 @@ export const NOVIDADES: Novidade[] = [
     texto: "No iPhone e no iPad, o menu lateral tem “Instalar no iPhone”, com o passo a passo para pôr o NordTool na Tela de Início pelo Safari. Aberto pelo ícone, ele ocupa a tela toda, recebe os avisos (iOS 16.4 ou mais novo) e já abre sempre na versão mais nova. No Android, as telas novas também chegam sozinhas ao app, sem reinstalar.",
   },
   {
+    id: "2026-12-03-drumcam-v7",
+    data: "2026-12-03",
+    titulo: "Drumcam: girar a câmera, arrastar o zoom e baixar vídeos grandes",
+    texto: "No Monitoramento, cada câmera ganhou Girar 90° e Espelhar (guardados por câmera), e com zoom dá para arrastar a imagem com o dedo ou o mouse. A aba Câmeras virou a seção \"Ligar câmeras\" dentro do Monitoramento. Na Galeria, clicar no vídeo abre só a prévia, e Baixar salva com o nome certo. No app Android 14.0, vídeos grandes baixam sem travar.",
+    onde: { rotulo: "Gestão Individual → Estúdio → Gravação", caminho: "/gestao/repertorio" },
+  },
+  {
     id: "2026-12-03-configuracoes-categorias-pix",
     data: "2026-12-03",
     titulo: "Configurações por categoria, com busca, e Pix de contribuição",
@@ -58,6 +65,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Organizacional → FVs", caminho: "/organizacional/fvs" },
   },
   {
+    id: "2026-12-03-marketing-correcao",
+    data: "2026-12-03",
+    titulo: "Marketing abre mesmo quando uma rede falha",
+    texto: "Se o YouTube, o Instagram ou o TikTok responder fora do esperado, o Painel mostra o aviso só naquela conta e as outras continuam aparecendo. Se a tela não carregar, o botão Tentar de novo busca outra vez sem recarregar a página.",
+    onde: { rotulo: "Gestão → Marketing", caminho: "/gestao/marketing" },
+  },
+  {
     id: "2026-12-03-controle-projetos",
     data: "2026-12-03",
     titulo: "Controle de projetos: folhas liberadas e reentregas",
@@ -65,11 +79,11 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Organizacional → Controle de projetos", caminho: "/organizacional/projetos" },
   },
   {
-    id: "2026-12-03-marketing-correcao",
+    id: "2026-12-03-controle-treinamentos",
     data: "2026-12-03",
-    titulo: "Marketing abre mesmo quando uma rede falha",
-    texto: "Se o YouTube, o Instagram ou o TikTok responder fora do esperado, o Painel mostra o aviso só naquela conta e as outras continuam aparecendo. Se a tela não carregar, o botão Tentar de novo busca outra vez sem recarregar a página.",
-    onde: { rotulo: "Gestão → Marketing", caminho: "/gestao/marketing" },
+    titulo: "Treinamentos: importe o TRC e veja quem falta treinar",
+    texto: "A tela Treinamentos saiu do planejamento. Crie um modelo dizendo o que é cada coluna da sua planilha, importe o Excel ou CSV com prévia antes de gravar e acompanhe o checklist (treinado, pendente, vencido). O painel mostra os ativos sem treinamento e com avaliação pendente; clique para copiar os nomes e procurar no Snag.",
+    onde: { rotulo: "Treinamentos", caminho: "/treinamentos" },
   },
   {
     id: "2026-12-03-pendencias-apartamentos",
@@ -91,13 +105,6 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Lote de Cerâmica pronto para uso real",
     texto: "O Controle de Lote de Cerâmica deixou de ter dados de exemplo: abre vazio e cada lote cadastrado fica guardado no NordTool, separado por obra, com validação de quantidade e datas. Contagens e quantitativos também mostram só a obra escolhida.",
     onde: { rotulo: "Mapeamentos → Controle de Lote de Cerâmica", caminho: "/mapeamentos/lote-ceramica" },
-  },
-  {
-    id: "2026-12-03-controle-treinamentos",
-    data: "2026-12-03",
-    titulo: "Treinamentos: importe o TRC e veja quem falta treinar",
-    texto: "A tela Treinamentos saiu do planejamento. Crie um modelo dizendo o que é cada coluna da sua planilha, importe o Excel ou CSV com prévia antes de gravar e acompanhe o checklist (treinado, pendente, vencido). O painel mostra os ativos sem treinamento e com avaliação pendente; clique para copiar os nomes e procurar no Snag.",
-    onde: { rotulo: "Treinamentos", caminho: "/treinamentos" },
   },
   {
     id: "2026-12-03-escadinha-2d-marcar",

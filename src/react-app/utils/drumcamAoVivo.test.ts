@@ -219,3 +219,13 @@ test("v6: estado da câmera em segundo plano traz o microfone", () => {
   assert.equal(lerEstadoCameraServico({ ligada: true, camera: { rele: "conectado", audio: "negado" } }).camera?.audio, "negado");
   assert.equal(lerEstadoCameraServico({ ligada: true, camera: { rele: "conectado", audio: "x" } }).camera?.audio, undefined);
 });
+
+test("v7: nome do arquivo baixado é legível e tem a extensão do formato", async () => {
+  const { nomeParaBaixar } = await import("./drumcamAoVivo.ts");
+  assert.equal(nomeParaBaixar("Drumcam 2026-12-03 10h0500.mp4", "video/mp4;codecs=avc1"), "Drumcam 2026-12-03 10h0500.mp4");
+  assert.equal(nomeParaBaixar("Bateria 03/12: ensaio", "video/mp4"), "Bateria 03-12- ensaio.mp4");
+  assert.equal(nomeParaBaixar("Ensaio.webm", "video/mp4"), "Ensaio.mp4");
+  assert.equal(nomeParaBaixar("Foto palco", "image/jpeg"), "Foto palco.jpg");
+  assert.equal(nomeParaBaixar("  ", "video/webm"), "NordTool.webm");
+  assert.equal(nomeParaBaixar("v1.2 final", "video/mp4"), "v1.2 final.mp4");
+});
