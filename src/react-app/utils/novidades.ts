@@ -38,6 +38,27 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Configurações → Administração", caminho: "/configuracoes" },
   },
   {
+    id: "2026-12-03-controle-fvs",
+    data: "2026-12-03",
+    titulo: "Controle de FVs por ciclo da Escadinha",
+    texto: "Configure quais FVs cada ciclo exige. Quando um ciclo começa num pavimento da Escadinha, as FVs dele aparecem como pendentes de criar até você colar o link do Snag. A visão por ciclo mostra, torre a torre, o que falta abrir.",
+    onde: { rotulo: "Organizacional → FVs", caminho: "/organizacional/fvs" },
+  },
+  {
+    id: "2026-12-03-controle-projetos",
+    data: "2026-12-03",
+    titulo: "Controle de projetos: folhas liberadas e reentregas",
+    texto: "Registre para quem cada folha de projeto foi liberada. O nome vem só do TRC ativo da obra, com a função ao lado, e a tela avisa quando é a 2ª ou 3ª entrega da mesma folha para a mesma pessoa. O Dashboard mostra as entregas por pessoa, equipe e disciplina e as folhas com mais reentregas.",
+    onde: { rotulo: "Organizacional → Controle de projetos", caminho: "/organizacional/projetos" },
+  },
+  {
+    id: "2026-12-03-marketing-correcao",
+    data: "2026-12-03",
+    titulo: "Marketing abre mesmo quando uma rede falha",
+    texto: "Se o YouTube, o Instagram ou o TikTok responder fora do esperado, o Painel mostra o aviso só naquela conta e as outras continuam aparecendo. Se a tela não carregar, o botão Tentar de novo busca outra vez sem recarregar a página.",
+    onde: { rotulo: "Gestão → Marketing", caminho: "/gestao/marketing" },
+  },
+  {
     id: "2026-12-03-pendencias-apartamentos",
     data: "2026-12-03",
     titulo: "Pendências por apartamento, ligadas à Escadinha",
@@ -57,20 +78,6 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Lote de Cerâmica pronto para uso real",
     texto: "O Controle de Lote de Cerâmica deixou de ter dados de exemplo: abre vazio e cada lote cadastrado fica guardado no NordTool, separado por obra, com validação de quantidade e datas. Contagens e quantitativos também mostram só a obra escolhida.",
     onde: { rotulo: "Mapeamentos → Controle de Lote de Cerâmica", caminho: "/mapeamentos/lote-ceramica" },
-  },
-  {
-    id: "2026-12-03-controle-fvs",
-    data: "2026-12-03",
-    titulo: "Controle de FVs por ciclo da Escadinha",
-    texto: "Configure quais FVs cada ciclo exige. Quando um ciclo começa num pavimento da Escadinha, as FVs dele aparecem como pendentes de criar até você colar o link do Snag. A visão por ciclo mostra, torre a torre, o que falta abrir.",
-    onde: { rotulo: "Organizacional → FVs", caminho: "/organizacional/fvs" },
-  },
-  {
-    id: "2026-12-03-controle-projetos",
-    data: "2026-12-03",
-    titulo: "Controle de projetos: folhas liberadas e reentregas",
-    texto: "Registre para quem cada folha de projeto foi liberada. O nome vem só do TRC ativo da obra, com a função ao lado, e a tela avisa quando é a 2ª ou 3ª entrega da mesma folha para a mesma pessoa. O Dashboard mostra as entregas por pessoa, equipe e disciplina e as folhas com mais reentregas.",
-    onde: { rotulo: "Organizacional → Controle de projetos", caminho: "/organizacional/projetos" },
   },
   {
     id: "2026-12-03-controle-treinamentos",
