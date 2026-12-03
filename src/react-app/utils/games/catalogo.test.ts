@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FILTROS_CENTRAL, JOGOS, filtrarJogos } from "./catalogo.ts";
 
-test("24 jogos, ids únicos, 1 a 8 jogadores", () => {
-  assert.equal(JOGOS.length, 24);
-  assert.equal(new Set(JOGOS.map(j => j.id)).size, 24);
+test("25 jogos, ids únicos, 1 a 8 jogadores", () => {
+  assert.equal(JOGOS.length, 25);
+  assert.equal(new Set(JOGOS.map(j => j.id)).size, 25);
   for (const j of JOGOS) {
     // Pedido do Nick: todos os jogos, sem exceção, de 1 (sozinho, com bots) a 8 jogadores.
     assert.equal(j.minJogadores, 1, j.id);
