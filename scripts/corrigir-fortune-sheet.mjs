@@ -7,7 +7,7 @@
  * 2. Botão de moeda: formato com separador de milhar (R$ 1.234,50 na tela), não só "R$ 1234,50".
  * 3. Ajuda da fórmula: sintaxe e exemplo com ";" entre os argumentos, como se escreve no Google Sheets em português.
  */
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40,6 +40,14 @@ for (const [pacote, trocas] of Object.entries(TROCAS)) {
     writeFileSync(caminho, texto);
   }
 }
-// O Vite guarda as dependências já empacotadas: sem limpar, o dev seguiria com a versão sem a correção.
-if (mudou) rmSync(join(raiz, "node_modules", ".vite"), { recursive: true, force: true });
+// Só o servidor de dev reaproveita as dependências pré-empacotadas pelo Vite.
+// No Railway a raiz de .vite pode ser um ponto de montagem (removê-la falha com EBUSY).
+if (mudou && process.env.npm_lifecycle_event === "predev") {
+  const cache = join(raiz, "node_modules", ".vite");
+  if (existsSync(cache)) {
+    for (const entrada of readdirSync(cache)) {
+      rmSync(join(cache, entrada), { recursive: true, force: true });
+    }
+  }
+}
 console.log(mudou ? "fortune-sheet: correções aplicadas" : "fortune-sheet: já corrigido");
