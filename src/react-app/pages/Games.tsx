@@ -66,6 +66,7 @@ const DueloMeioDia = lazy(() => import("@/react-app/components/games/jogos/duelo
 const CartasDaVirada = lazy(() => import("@/react-app/components/games/jogos/cartas/CartasDaVirada"));
 const VazaBlefe = lazy(() => import("@/react-app/components/games/jogos/truco/VazaBlefe"));
 const MesaDomino = lazy(() => import("@/react-app/components/games/jogos/domino/MesaDomino"));
+const CoroaMaldita = lazy(() => import("@/react-app/components/games/jogos/coroa/CoroaMaldita"));
 const TorresColapso = lazy(() => import("@/react-app/components/games/jogos/torres/TorresColapso"));
 const DefesaBase = lazy(() => import("@/react-app/components/games/jogos/defesa/DefesaBase"));
 const PescariaSubmarino = lazy(() => import("@/react-app/components/games/jogos/pescaria/PescariaSubmarino"));
@@ -452,6 +453,10 @@ export default function GamesPage() {
       ) : partida.jogo === "domino" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
           <MesaDomino key={partida.numero} vagas={partida.vagas} modo={partida.modo as "individual" | "duplas" | "rapido"} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "batata" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <CoroaMaldita key={partida.numero} vagas={partida.vagas} modo="pegapega" arena="castelo" {...comuns} />
         </Suspense>
       ) : partida.jogo === "caos" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
