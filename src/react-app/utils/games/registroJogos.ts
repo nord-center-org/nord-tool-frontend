@@ -307,6 +307,15 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     cenarios: [{ valor: "templo", rotulo: "Templo Suspenso" }, { valor: "canyon", rotulo: "Cânion dos Ventos" }, { valor: "fabrica", rotulo: "Fábrica Vertical" }],
     rotuloCenario: "Percurso", botoes: { a: "Pulo", b: "Dash" },
   },
+  futebol: {
+    id: "futebol",
+    modos: [
+      { valor: "partida", rotulo: "Partida", rotuloSolo: "Contra bots", regraSolo: "jogue com seu time contra adversários controlados pelo jogo." },
+      { valor: "copa", rotulo: "Copa (120 segundos)", rotuloSolo: "Copa contra bots", regraSolo: "marque mais gols em 120 segundos; empate vai ao gol de ouro." },
+    ],
+    cenarios: [{ valor: "gramado", rotulo: "Gramado Clássico" }, { valor: "society", rotulo: "Society com Tabelas" }, { valor: "praia", rotulo: "Arena de Praia" }],
+    rotuloCenario: "Campo", botoes: { a: "Chute / Passe", b: "Carrinho" },
+  },
 };
 
 export const ehJogavel = (id: string) => id in JOGAVEIS;
