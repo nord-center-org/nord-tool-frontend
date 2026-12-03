@@ -42,6 +42,7 @@ const LoteCeramica = lazy(() => import("@/react-app/pages/LoteCeramica"));
 const Treinamentos = lazy(() => import("@/react-app/pages/Treinamentos"));
 const Projetos = lazy(() => import("@/react-app/pages/Projetos"));
 const Fvs = lazy(() => import("@/react-app/pages/Fvs"));
+const Pendencias = lazy(() => import("@/react-app/pages/Pendencias"));
 const Games = lazy(() => import("@/react-app/pages/Games"));
 const GamesControle = lazy(() => import("@/react-app/pages/GamesControle"));
 const Repertorio = lazy(() => import("@/react-app/pages/Repertorio"));
@@ -81,7 +82,7 @@ export default function App() {
   
             {/* Mapeamentos */}
             <Route path="mapeamentos/conferencias" element={<MapeamentosPage />} />
-            <Route path="mapeamentos/pendencias" element={<ConcretagemInProgress />} />
+            <Route path="mapeamentos/pendencias" element={<Pendencias />} />
             <Route path="mapeamentos/relatorio-fotografico" element={<RelatorioFotograficoPage />} />
             <Route path="mapeamentos/placas" element={<Suspense fallback={<CarregandoTela />}><Placas /></Suspense>} />
             <Route path="mapeamentos/lote-ceramica" element={<Suspense fallback={<CarregandoTela />}><LoteCeramica /></Suspense>} />
