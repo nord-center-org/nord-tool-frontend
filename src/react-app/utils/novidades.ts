@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-diario-obra",
+    data: "2026-12-03",
+    titulo: "Diário de obras: fotos do dia, PDF e vídeo da evolução",
+    texto: "Registre cada dia da obra com fotos e legendas tiradas na hora. Ao fechar o dia, o PDF sai pronto no padrão do Relatório fotográfico. Em Período, junte vários dias num PDF ou num vídeo de evolução e compartilhe pelo WhatsApp num toque.",
+    onde: { rotulo: "Organizacional → Diário de obras", caminho: "/organizacional/diario-obras" },
+  },
+  {
     id: "2026-12-03-placas-design-livre",
     data: "2026-12-03",
     titulo: "Placas: editor livre de design",

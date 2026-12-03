@@ -35,6 +35,7 @@ import { menosMovimentoEfetivo } from "@/react-app/utils/tema";
 const Escadinha = lazy(() => import("@/react-app/pages/Escadinha"));
 const Sac = lazy(() => import("@/react-app/pages/Sac"));
 const Placas = lazy(() => import("@/react-app/pages/Placas"));
+const DiarioObra = lazy(() => import("@/react-app/pages/DiarioObra"));
 const BlocoNotas = lazy(() => import("@/react-app/pages/BlocoNotas"));
 const Cubicagem = lazy(() => import("@/react-app/pages/Cubicagem"));
 // App 11.0: página da câmera ao vivo que o serviço do app abre fora da tela (sem menu nem layout).
@@ -122,7 +123,7 @@ export default function App() {
   
             {/* Organizacional */}
             <Route path="organizacional/rte" element={<ConcretagemInProgress />} />
-            <Route path="organizacional/diario-obras" element={<ConcretagemInProgress />} />
+            <Route path="organizacional/diario-obras" element={<Suspense fallback={<CarregandoTela />}><DiarioObra /></Suspense>} />
             <Route path="organizacional/escadinha" element={<Suspense fallback={<CarregandoTela />}><Escadinha /></Suspense>} />
             <Route path="organizacional/fluxograma" element={<ConcretagemInProgress />} />
             <Route path="organizacional/controle-chaves" element={<ControleChavesPage />} />
