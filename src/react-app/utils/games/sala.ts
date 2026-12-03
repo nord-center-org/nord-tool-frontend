@@ -123,7 +123,7 @@ export function lerAviso(d: unknown): AvisoDaTela | null {
       const c = Array.isArray(o.c) ? o.c.filter(x => validaCartaPrivada(x, tipo)).slice(0, 60) as string[] : [];
       return {
         k: "mao", tipo, c, sel: num(o.sel, 0, Math.max(0, c.length - 1)), vez: o.vez === true,
-        topo: validaCartaPrivada(o.topo, tipo) ? String(o.topo) : "",
+        topo: tipo === "tycoon" && typeof o.topo === "string" ? o.topo.slice(0, 80) : validaCartaPrivada(o.topo, tipo) ? String(o.topo) : "",
         cor: ["r", "g", "b", "y"].includes(o.cor as string) ? (o.cor as string) : "r",
         info: typeof o.info === "string" ? o.info.slice(0, 80) : undefined,
         escolhendoCor: typeof o.escolhendoCor === "number" ? num(o.escolhendoCor, 0, 3) : null,
