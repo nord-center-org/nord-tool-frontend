@@ -57,6 +57,7 @@ import type { CenarioHorda } from "@/react-app/components/games/jogos/horda/moto
 import type { ModoCartas } from "@/react-app/utils/games/cartas";
 import type { MesaCartas } from "@/react-app/components/games/jogos/cartas/motorCartas";
 import type { TemaNaval } from "@/react-app/components/games/jogos/naval/motorNaval";
+import type { ModoArkanoid } from "@/react-app/utils/games/arkanoid";
 
 // O 3D (three.js) só carrega quando alguém abre um jogo 3D.
 const SumoHexagonos = lazy(() => import("@/react-app/components/games/jogos/hexagonos/SumoHexagonos"));
@@ -68,6 +69,7 @@ const VazaBlefe = lazy(() => import("@/react-app/components/games/jogos/truco/Va
 const MesaDomino = lazy(() => import("@/react-app/components/games/jogos/domino/MesaDomino"));
 const CoroaMaldita = lazy(() => import("@/react-app/components/games/jogos/coroa/CoroaMaldita"));
 const BatataQuente = lazy(() => import("@/react-app/components/games/jogos/batata/BatataQuente"));
+const ArkanoidDuel = lazy(() => import("@/react-app/components/games/jogos/arkanoid/ArkanoidDuel"));
 const TorresColapso = lazy(() => import("@/react-app/components/games/jogos/torres/TorresColapso"));
 const DefesaBase = lazy(() => import("@/react-app/components/games/jogos/defesa/DefesaBase"));
 const PescariaSubmarino = lazy(() => import("@/react-app/components/games/jogos/pescaria/PescariaSubmarino"));
@@ -454,6 +456,10 @@ export default function GamesPage() {
       ) : partida.jogo === "domino" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
           <MesaDomino key={partida.numero} vagas={partida.vagas} modo={partida.modo as "individual" | "duplas" | "rapido"} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "arkanoid" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <ArkanoidDuel key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoArkanoid} {...comuns} />
         </Suspense>
       ) : partida.jogo === "batata" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
