@@ -278,6 +278,16 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     cenarios: [{ valor: "arena", rotulo: "Arena Neon" }],
     rotuloCenario: "Arena", botoes: { a: "Dash", b: "Finta" },
   },
+  arkanoid: {
+    id: "arkanoid",
+    modos: [
+      { valor: "duelo", rotulo: "Duelo", rotuloSolo: "Desafio solo", regraSolo: "limpe a formação ou alcance a maior pontuação." },
+      { valor: "muralha", rotulo: "Muralha Coop", rotuloSolo: "Muralha solo", regraSolo: "destrua a formação antes de perder as três esferas." },
+      { valor: "copa", rotulo: "Copa (120 segundos)", rotuloSolo: "Copa solo", regraSolo: "faça a maior pontuação em 120 segundos." },
+    ],
+    cenarios: [{ valor: "neon", rotulo: "Neon" }],
+    rotuloCenario: "Arena", botoes: { a: "Lançar", b: "—" },
+  },
 };
 
 export const ehJogavel = (id: string) => id in JOGAVEIS;
