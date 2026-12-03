@@ -997,6 +997,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: "button", texto: "Responsáveis", pai: 1 },
       },
       {
+        titulo: "Planilha modelo da empresa",
+        texto: "Em Planilha modelo, envie o Excel que a empresa pede e marque a coluna de cada dado (data, descrição, valor…) e a primeira linha. Depois, o mesmo botão baixa juntos esse Excel preenchido com os lançamentos da lista (com a formatação e as fórmulas do modelo) e o PDF único. A engrenagem ao lado troca o modelo, que fica guardado neste aparelho.",
+        alvo: { css: "button", texto: "Planilha modelo" },
+      },
+      {
         titulo: "Resumo",
         texto: "O total de despesas, o que já foi pago e o que ainda falta pagar.",
         alvo: { css: 'section[aria-label="Resumo"]' },
