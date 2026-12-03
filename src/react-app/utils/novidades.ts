@@ -24,6 +24,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
   },
   {
+    id: "2026-12-03-jogos-batata-quente",
+    data: "2026-12-03",
+    titulo: "Nord Games: Batata Quente",
+    texto: "A Central ganhou Batata Quente com partidas de perseguição, dash e bomba-relógio, além de opção de sobrevivência contra bots.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-03-relatorio-titulo-secao",
     data: "2026-12-03",
     titulo: "Relatório fotográfico: PDF mais limpo",
