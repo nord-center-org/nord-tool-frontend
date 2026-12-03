@@ -288,6 +288,15 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     cenarios: [{ valor: "neon", rotulo: "Neon" }],
     rotuloCenario: "Arena", botoes: { a: "Lançar", b: "—" },
   },
+  micro: {
+    id: "micro",
+    modos: [
+      { valor: "voltas", rotulo: "Corrida de 3 voltas", rotuloSolo: "Contra bots", regraSolo: "complete três voltas antes do tempo." },
+      { valor: "copa", rotulo: "Copa (90 segundos)", rotuloSolo: "Contra bots", regraSolo: "some voltas, checkpoints e pontos de condução em 90 segundos." },
+    ],
+    cenarios: [{ valor: "oficina", rotulo: "Bancada da Oficina" }, { valor: "cafe", rotulo: "Mesa do Café" }, { valor: "brinquedo", rotulo: "Circuito de Brinquedo" }],
+    rotuloCenario: "Pista", botoes: { a: "Turbo", b: "Freio" },
+  },
 };
 
 export const ehJogavel = (id: string) => id in JOGAVEIS;
