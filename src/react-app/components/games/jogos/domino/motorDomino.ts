@@ -19,7 +19,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   let lados: PontaDomino[] = Array.from({ length: 8 }, () => "esquerda");
   let entradasAnt = Array.from({ length: 8 }, () => ({ a: false, b: false, direcao: null as string | null }));
   let pensaEm = Array.from({ length: 8 }, () => 0), fimRodadaEm = 0;
-  let terminou: FimRodada | null = null, eventos: unknown[] = [], privados = new Map<number, string>();
+  let terminou: FimRodada | null = null, eventos: unknown[] = []; const privados = new Map<number, string>();
   let ultimoEvento = "";
 
   function seats(q: number): 2 | 4 | 6 | 8 { return Math.max(2, Math.min(8, Math.ceil(q / 2) * 2)) as 2 | 4 | 6 | 8; }
@@ -119,7 +119,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     ctx.fillStyle = "#0f172a"; ctx.font = "900 " + Math.max(10, Math.floor(ch * .36)) + "px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(String(a), x + cw * .25, y + ch * .52); ctx.fillText(String(b), x + cw * .75, y + ch * .52);
   }
-  function desenhar(_alfa: number, _dt: number, _fase: FasePartida, _vencedor: number | null) {
+  function desenhar(_alfa: number, _dt: number, _fase: FasePartida, _vencedor: number | null) {void _alfa;void _dt;
     ctx.clearRect(0, 0, w, h);
     const grad = ctx.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, "#365314"); grad.addColorStop(1, "#052e16");
     ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
