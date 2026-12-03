@@ -50,6 +50,8 @@ const GamesControle = lazy(() => import("@/react-app/pages/GamesControle"));
 const Repertorio = lazy(() => import("@/react-app/pages/Repertorio"));
 const Marketing = lazy(() => import("@/react-app/pages/Marketing"));
 const MarketingConectar = lazy(() => import("@/react-app/pages/MarketingConectar"));
+const MapasMentais = lazy(() => import("@/react-app/pages/MapasMentais"));
+const FerramentaEditorImagem = lazy(() => import("@/react-app/pages/FerramentaEditorImagem"));
 
 function CarregandoTela() {
   const { pathname } = useLocation();
@@ -125,7 +127,9 @@ export default function App() {
             <Route path="organizacional/rte" element={<ConcretagemInProgress />} />
             <Route path="organizacional/diario-obras" element={<Suspense fallback={<CarregandoTela />}><DiarioObra /></Suspense>} />
             <Route path="organizacional/escadinha" element={<Suspense fallback={<CarregandoTela />}><Escadinha /></Suspense>} />
-            <Route path="organizacional/fluxograma" element={<ConcretagemInProgress />} />
+            <Route path="organizacional/fluxograma" element={<Suspense fallback={<CarregandoTela />}><MapasMentais fluxo /></Suspense>} />
+            <Route path="ferramentas/mapas-mentais" element={<Suspense fallback={<CarregandoTela />}><MapasMentais /></Suspense>} />
+            <Route path="ferramentas/editor-imagem" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorImagem /></Suspense>} />
             <Route path="organizacional/controle-chaves" element={<ControleChavesPage />} />
             <Route path="treinamentos" element={<Suspense fallback={<CarregandoTela />}><Treinamentos /></Suspense>} />
             <Route path="organizacional/fvs" element={<Suspense fallback={<CarregandoTela />}><Fvs /></Suspense>} />

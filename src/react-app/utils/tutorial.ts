@@ -61,7 +61,9 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/organizacional/rte": EM_BREVE,
   "/organizacional/diario-obras": "Fotos de cada dia da obra com legenda, PDF automático ao fechar o dia e vídeo da evolução do período.",
   "/organizacional/escadinha": "O prédio 3D da torre montado a partir da prancha: gire, toque num pavimento para ver a planta 2D e acompanhe os ciclos da escadinha.",
-  "/organizacional/fluxograma": EM_BREVE,
+  "/organizacional/fluxograma": "Os fluxos da equipe em mapa: cada etapa com responsável, prazo e status, o resumo do que está a fazer, fazendo, feito ou bloqueado, e as etapas com prazo no Cronograma semanal.",
+  "/ferramentas/mapas-mentais": "Seus mapas mentais: nó central e ramos, em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e links; baixe em PNG ou PDF.",
+  "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
   "/treinamentos": "Quem já foi treinado na obra: crie o modelo da planilha (o que é cada coluna), importe o TRC com prévia e acompanhe o checklist e os ativos sem treinamento.",
   "/organizacional/fvs": "As FVs que cada ciclo da Escadinha exige e o que falta abrir no Snag: ao iniciar um ciclo num pavimento, as FVs dele aparecem como pendentes de criar.",
@@ -83,6 +85,7 @@ const DESCRICAO_DOS_GRUPOS: Record<string, string> = {
   "Mapeamentos": "Levantamentos de campo: contagens, quantitativos e relatórios com fotos.",
   "Organizacional": "A rotina da obra: chaves, cronograma, medições e controles.",
   "Gestão Individual": "Ferramentas pessoais: finanças, treinos, casamento e caixinha.",
+  "Ferramentas": "Utilitários para qualquer tela: mapas mentais e editor de imagem.",
 };
 
 // ---------------------------------------------------------------- tour geral
@@ -576,6 +579,60 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: 'section[aria-label="FVs"]' },
       },
       ajudaNoCanto("Controle de FVs"),
+    ],
+  },
+  "/ferramentas/mapas-mentais": {
+    titulo: "Mapas mentais",
+    passos: [
+      cabecalho("Mapas mentais", "Seus mapas: só você vê os que cria aqui."),
+      {
+        titulo: "Criar e abrir",
+        texto: "Crie um mapa escolhendo o layout (mapa, árvore, organograma ou linha do tempo; dá para trocar depois) e toque num card para abrir. Tudo salva sozinho.",
+        alvo: { css: "button", texto: "Novo" },
+      },
+      {
+        titulo: "Teclado e toque",
+        texto: "Com um tópico selecionado: Tab cria um filho, Enter um irmão, F2 (ou começar a digitar) edita, Delete apaga, Espaço recolhe o ramo e as setas navegam. Arraste um tópico sobre outro para mudar de ramo; arraste o fundo para mover a tela e use Ctrl + rodinha ou a pinça para zoom. Ctrl+Z desfaz.",
+      },
+      {
+        titulo: "Detalhes e exportar",
+        texto: "No painel ao lado mude cor, ícone, nota e link do tópico. \"Colar tópicos\" transforma uma lista com recuo em ramos. PNG e PDF baixam o mapa inteiro.",
+      },
+      ajudaNoCanto("Mapas mentais"),
+    ],
+  },
+  "/ferramentas/editor-imagem": {
+    titulo: "Editor de imagem",
+    passos: [
+      {
+        titulo: "Editor de imagem",
+        texto: "Abra uma imagem do aparelho (ou comece uma em branco) e edite com camadas, pincel, borracha, formas, texto, seleção e ajustes de cor. Baixe o resultado em PNG ou JPG. É o mesmo editor do relatório fotográfico, das placas e do bloco de notas.",
+      },
+      ajudaNoCanto("Editor de imagem"),
+    ],
+  },
+  "/organizacional/fluxograma": {
+    titulo: "Fluxo de atividades",
+    passos: [
+      cabecalho("Fluxo de atividades", "Os fluxos são da equipe: todos com acesso veem e editam o mesmo mapa."),
+      {
+        titulo: "Criar e abrir",
+        texto: "Crie um mapa escolhendo o layout (mapa, árvore, organograma ou linha do tempo; dá para trocar depois) e toque num card para abrir. Tudo salva sozinho.",
+        alvo: { css: "button", texto: "Novo" },
+      },
+      {
+        titulo: "Teclado e toque",
+        texto: "Com um tópico selecionado: Tab cria um filho, Enter um irmão, F2 (ou começar a digitar) edita, Delete apaga, Espaço recolhe o ramo e as setas navegam. Arraste um tópico sobre outro para mudar de ramo; arraste o fundo para mover a tela e use Ctrl + rodinha ou a pinça para zoom. Ctrl+Z desfaz.",
+      },
+      {
+        titulo: "Detalhes e exportar",
+        texto: "No painel ao lado mude cor, ícone, nota e link do tópico. \"Colar tópicos\" transforma uma lista com recuo em ramos. PNG e PDF baixam o mapa inteiro.",
+      },
+      {
+        titulo: "Responsável, prazo e status",
+        texto: "Cada etapa tem responsável, prazo e status (a fazer, fazendo, feito, bloqueado). O prazo vencido fica em vermelho e o resumo acima do mapa conta as etapas de cada status. Toda etapa com prazo aparece no Cronograma semanal de quem criou o fluxo e acompanha o mapa (nome, prazo e status). Se outra pessoa salvar ao mesmo tempo, a tela avisa e oferece recarregar, sem apagar o que ela fez.",
+      },
+      ajudaNoCanto("Fluxo de atividades"),
     ],
   },
   "/organizacional/projetos": {
