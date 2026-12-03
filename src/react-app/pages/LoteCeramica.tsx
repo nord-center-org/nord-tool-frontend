@@ -3,6 +3,7 @@ import { AlertTriangle, Copy, Layers, Package, Pencil, Plus, RotateCcw, Search, 
 import Campo, { classeInput } from "@/react-app/components/casamento/Campo";
 import ModalBase from "@/react-app/components/casamento/ModalBase";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
+import { useObra } from "@/react-app/hooks/useObra";
 import { BarrasHorizontais, MapaDeCalor, RoscaStatus } from "@/react-app/components/loteCeramica/Graficos";
 import { loteCeramicaService as servico } from "@/react-app/services/LoteCeramicaService";
 import {
@@ -59,7 +60,11 @@ function LoteModal({ titulo, inicial, onFechar, onSalvar }: {
     e.preventDefault();
     const problema = validar(f);
     if (problema) return setErro(problema);
-    await onSalvar(f);
+    try {
+      await onSalvar(f);
+    } catch (e) {
+      setErro(e instanceof Error && e.message ? e.message : "Não foi possível salvar o lote.");
+    }
   };
   const s = saldo(f);
   return (
@@ -112,7 +117,20 @@ export default function LoteCeramicaPage() {
   const [edicao, setEdicao] = useState<{ titulo: string; id: string | null; inicial: LoteCeramicaForm } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
-  const carregar = useCallback(async () => setLista(await servico.listar()), []);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
+  const { obra } = useObra();
+  // Lotes da obra escolhida no perfil (trocar de obra recarrega a tela).
+  const carregar = useCallback(async () => {
+    try {
+      setLista(await servico.listar());
+      setErro(null);
+    } catch (e) {
+      setErro(e instanceof Error && e.message ? e.message : "Não foi possível carregar os lotes.");
+    } finally {
+      setCarregando(false);
+    }
+  }, []);
   useEffect(() => { void carregar(); }, [carregar]);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 3500); return () => clearTimeout(t); }, [aviso]);
 
@@ -135,14 +153,14 @@ export default function LoteCeramicaPage() {
   };
   const excluir = async (l: LoteCeramica) => {
     if (!window.confirm(`Excluir o lançamento do lote ${l.lote} (${l.torre} · ${l.pavimento})? Essa ação não pode ser desfeita.`)) return;
-    await servico.excluir(l.id);
+    try {
+      await servico.excluir(l.id);
+    } catch (e) {
+      setErro(e instanceof Error && e.message ? e.message : "Não foi possível excluir o lote.");
+      return;
+    }
     setAviso("Lançamento excluído.");
     await carregar();
-  };
-  const restaurar = async () => {
-    if (!window.confirm("Voltar para os registros de exemplo? Os lançamentos atuais desta tela serão substituídos.")) return;
-    setLista(await servico.restaurarExemplos());
-    setFiltros(FILTROS_VAZIOS);
   };
   const filtro = (k: keyof FiltrosLote, rotulo: string, valores: string[]) => (
     <select aria-label={`Filtrar por ${rotulo}`} value={filtros[k]} onChange={e => setFiltros({ ...filtros, [k]: e.target.value })} className={`${classeInput} sm:w-auto`}>
@@ -153,17 +171,31 @@ export default function LoteCeramicaPage() {
 
   return (
     <div className="space-y-6 p-3 sm:p-6">
-      <CabecalhoPagina icone={Layers} titulo="Controle de Lote de Cerâmica" subtitulo="Rastreabilidade dos lotes aplicados em cada torre, tonalidade e saldo"
+      <CabecalhoPagina icone={Layers} titulo="Controle de Lote de Cerâmica" subtitulo={`Rastreabilidade dos lotes aplicados em cada torre, tonalidade e saldo${obra ? ` · ${obra.nmObra}` : ""}`}
         acoes={<>
-          <button type="button" onClick={() => void restaurar()} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">
-            <RotateCcw className="h-4 w-4" />Restaurar exemplos
-          </button>
           <button type="button" data-tutorial="lote-novo" onClick={() => setEdicao({ titulo: "Novo lote", id: null, inicial: LOTE_VAZIO })}
             className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold text-white shadow-sm hover:opacity-90" style={{ background: CORES.azul }}>
             <Plus className="h-4 w-4" />Novo lote
           </button>
         </>} />
 
+      {erro && (
+        <p role="alert" className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+          <span className="flex-1">{erro}</span>
+          <button type="button" onClick={() => { setCarregando(true); void carregar(); }} className="inline-flex items-center gap-1 font-bold hover:underline"><RotateCcw className="h-4 w-4" />Tentar de novo</button>
+        </p>
+      )}
+      {!carregando && !erro && lista.length === 0 && (
+        <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-8 text-center">
+          <Layers className="mx-auto mb-2 h-10 w-10 text-slate-300" aria-hidden="true" />
+          <p className="font-bold text-slate-700">Nenhum lote lançado nesta obra ainda.</p>
+          <p className="mt-1 text-sm text-slate-500">Cadastre o primeiro lote recebido para acompanhar saldo, tonalidade e mistura por pavimento.</p>
+          <button type="button" onClick={() => setEdicao({ titulo: "Novo lote", id: null, inicial: LOTE_VAZIO })}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold text-white" style={{ background: CORES.azul }}>
+            <Plus className="h-4 w-4" />Cadastrar lote
+          </button>
+        </div>
+      )}
       {aviso && <p role="status" className="rounded-xl bg-teal-50 px-4 py-2 text-sm font-bold text-teal-800">{aviso}</p>}
 
       <div data-tutorial="lote-indicadores" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">

@@ -1,4 +1,4 @@
-import { Eraser, X } from "lucide-react";
+import { Box, Eraser, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { LEGENDA, MARCACAO_DO_STATUS, type StatusMarcado } from "@/react-app/utils/escadinhaCury";
@@ -19,13 +19,15 @@ interface MenuCelulaProps {
   hoje: string;
   onMarcar: (chaves: string[], status: StatusMarcado | "", data?: string) => void;
   onFechar: () => void;
+  /** Na grade 2D: atalho para abrir o mesmo pavimento no modelo 3D. */
+  onVer3D?: () => void;
 }
 
 /**
  * Menu de uma célula da escadinha: os status da legenda (executado com data; meta do ciclo é automática), limpar
  * (volta ao cálculo automático) e a opção de aplicar aos dois lados.
  */
-export default function MenuCelula({ alvo, hoje, onMarcar, onFechar }: MenuCelulaProps) {
+export default function MenuCelula({ alvo, hoje, onMarcar, onFechar, onVer3D }: MenuCelulaProps) {
   const [data, setData] = useState(hoje);
   const [doisLados, setDoisLados] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
@@ -83,6 +85,9 @@ export default function MenuCelula({ alvo, hoje, onMarcar, onFechar }: MenuCelul
         })}
       </ul>
       <button type="button" onClick={() => marcar("")} className={`${item} text-red-600`}><Eraser className="h-4 w-4" /> Limpar (volta ao automático)</button>
+      {onVer3D && (
+        <button type="button" onClick={() => { onFechar(); onVer3D(); }} className={`${item} text-blue-700`}><Box className="h-4 w-4" /> Ver o pavimento no 3D</button>
+      )}
       {alvo.chaveOutroLado && (
         <label className="mt-1 flex items-center gap-2 border-t border-slate-100 px-2.5 pt-2 text-xs font-semibold text-slate-600">
           <input type="checkbox" checked={doisLados} onChange={e => setDoisLados(e.target.checked)} /> Aplicar nos dois lados (A e B)
