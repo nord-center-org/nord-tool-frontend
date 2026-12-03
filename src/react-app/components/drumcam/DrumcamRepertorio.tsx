@@ -1,20 +1,21 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { ChevronDown, Clapperboard, FolderOpen, Loader2, MonitorPlay, Power, Radio, Smartphone, Video } from "lucide-react";
+import { ChevronDown, Clapperboard, FolderOpen, Headphones, Loader2, MonitorPlay, Power, Radio, Smartphone, Video } from "lucide-react";
 import { ponteCameraServico, type EstadoCameraServico } from "@/react-app/utils/drumcamAoVivo";
 import { lerSessao } from "@/react-app/utils/sessao";
 import { ProvedorAoVivo, useAoVivo } from "./AoVivo";
 import CameraAoVivoTela from "./CameraAoVivoTela";
-import DrumcamClassico from "./DrumcamClassico";
 
 const EstudioDrumcam = lazy(() => import("./EstudioDrumcam"));
 const MonitorDrumcam = lazy(() => import("./MonitorDrumcam"));
 const GaleriaDrumcam = lazy(() => import("./GaleriaDrumcam"));
+const SalaDeVoz = lazy(() => import("./voz/SalaDeVoz"));
 
-type Aba = "estudio" | "monitor" | "galeria";
+type Aba = "estudio" | "monitor" | "galeria" | "voz";
 const ABAS: { id: Aba; nome: string; icone: typeof Video }[] = [
   { id: "estudio", nome: "Mesa", icone: Clapperboard },
   { id: "monitor", nome: "Monitoramento", icone: MonitorPlay },
   { id: "galeria", nome: "Galeria", icone: FolderOpen },
+  { id: "voz", nome: "Call / Sala de Voz", icone: Headphones },
 ];
 
 /**
@@ -29,7 +30,6 @@ export default function DrumcamRepertorio() {
     </ProvedorAoVivo>
   );
 }
-
 /** Nome desta câmera: o último usado neste aparelho. */
 function nomeSalvo(): string {
   try { return localStorage.getItem("drumcam-nome") || "Câmera do celular"; } catch { return "Câmera do celular"; }
@@ -136,9 +136,13 @@ function Mesa() {
 
       {/* Sendo câmera, este aparelho não abre o estúdio por trás (não se conecta a si mesmo nem gasta bateria). */}
       {!sendoCamera && <Suspense fallback={<p className="grid h-60 place-items-center text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" /></p>}>
-        {aba === "estudio" && <EstudioDrumcam aoGravar={id => setAbrirNaGaleria(id)} />}
+        {/* O Estúdio fica montado nas outras abas: a gravação, a música e a Sala de Voz não param ao trocar de aba. */}
+        <div className={aba === "estudio" ? "" : "hidden"} aria-hidden={aba !== "estudio"}>
+          <EstudioDrumcam aoGravar={id => setAbrirNaGaleria(id)} />
+        </div>
         {aba === "monitor" && <><MonitorDrumcam /><Cameras serCamera={serCamera} /></>}
         {aba === "galeria" && <GaleriaDrumcam abrir={abrirNaGaleria} aoAbrir={limparAbrir} />}
+        {aba === "voz" && <SalaDeVoz />}
       </Suspense>}
       {abrirNaGaleria && aba === "estudio" && (
         <button type="button" onClick={() => mudar("galeria")} className="fixed bottom-4 right-4 z-[70] rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white shadow-lg hover:bg-sky-500">

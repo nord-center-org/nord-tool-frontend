@@ -9,6 +9,7 @@ import { acordeAgora, acordesDaMusica, deslocamentoDaMusica, relogioMusica } fro
 import { acordeExibido } from "@/react-app/utils/musica/notacao";
 import type { Musica } from "@/react-app/utils/musica/repertorioDb";
 import type { SegmentoAcorde } from "@/react-app/utils/musica/analise";
+import { detectarBpmDaFaixa } from "@/react-app/utils/musica/detectarBpm";
 
 /** O que a gravação leva da música: o arquivo, o nome, onde ela estava no 0 da gravação e o volume. */
 export interface MusicaDaGravacao { blob: Blob; nome: string; deslocamento: number; volume: number }
@@ -30,8 +31,8 @@ function gravarPref(p: { id?: string; tocarAoGravar?: boolean }) {
  * aqui aparece lá, e vice-versa. A música entra no mestre (vai para a gravação) e pode tocar no alto-falante; os
  * acordes da cifra sincronizada acompanham na tela. Ao parar, o Estúdio pega a música com `pegar` para o editor.
  */
-export default function MusicaDeFundo({ comp, gravando, pegar }: {
-  comp: Compositor; gravando: number | null; pegar: MutableRefObject<(() => MusicaDaGravacao | null) | null>;
+export default function MusicaDeFundo({ comp, gravando, pegar, aoDetectarBpm }: {
+  comp: Compositor; gravando: number | null; pegar: MutableRefObject<(() => MusicaDaGravacao | null) | null>; aoDetectarBpm?: (bpm: number) => void;
 }) {
   const notacao = useNotacao();
   const [lista, setLista] = useState<Musica[] | null>(null);
@@ -92,6 +93,17 @@ export default function MusicaDeFundo({ comp, gravando, pegar }: {
     q = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(q);
   }, [tocando, som]);
+
+  useEffect(() => {
+    if (!aberta) return;
+    let atual = true;
+    const bpm = aberta.musica.analise?.bpm;
+    if (typeof bpm === "number" && Number.isFinite(bpm) && bpm > 0) aoDetectarBpm?.(bpm);
+    else void detectarBpmDaFaixa(aberta.arquivo).then(valor => {
+      if (atual && valor) aoDetectarBpm?.(valor);
+    }).catch(() => undefined);
+    return () => { atual = false; };
+  }, [aberta, aoDetectarBpm]);
 
   useEffect(() => { som.gravacao.gain.setTargetAtTime(naGravacao ? volume : 0, comp.audio.currentTime, 0.03); }, [som, volume, naGravacao, comp]);
   useEffect(() => { som.alto.gain.setTargetAtTime(noAlto ? volume : 0, comp.audio.currentTime, 0.03); }, [som, volume, noAlto, comp]);

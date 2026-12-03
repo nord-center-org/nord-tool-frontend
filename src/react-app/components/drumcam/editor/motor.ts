@@ -1,7 +1,7 @@
 import { FILTRO_NEUTRO } from "@/react-app/utils/drumcamAoVivo";
 import {
   camadasNoTempo, dbParaLinear, duracaoEditada, ganhosNoTempo, iniciosEditados, paraEditado, paraFonte, quebrarLinhas, textosNoTempo, transicaoNoTempo,
-  type Melhoria, type ProjetoEdicao, type TextoEdicao,
+  type AudioGravadoEdicao, type Melhoria, type ProjetoEdicao, type TextoEdicao,
 } from "@/react-app/utils/editorVideo";
 import { Compositor } from "../compositor";
 
@@ -16,6 +16,7 @@ export class MotorEdicao {
   readonly comp: Compositor;
   private videos = new Map<string, { el: HTMLVideoElement; inicio: number; url: string }>();
   private externo: { el: HTMLAudioElement; ganho: GainNode; url: string; faixaId: string } | null = null;
+  private audios = new Map<string, { el: HTMLAudioElement; ganho: GainNode; url: string; inicio: number }>();
   private cadeia: {
     ronco: BiquadFilterNode; chiado: BiquadFilterNode; graves: BiquadFilterNode; medios: BiquadFilterNode; agudos: BiquadFilterNode;
     compressor: DynamicsCompressorNode; ganho: GainNode; limitador: DynamicsCompressorNode;
@@ -83,7 +84,12 @@ export class MotorEdicao {
     this.p = p;
     if (formatoMudou) this.comp.redimensionar(p.formato);
     if (melhoriaMudou) this.aplicarMelhoria(p.melhoria);
-    if (this.externo) this.externo.ganho.gain.value = dbParaLinear(p.externo?.ganhoDb ?? 0);
+    if (this.externo) this.externo.ganho.gain.value = ganhosNoTempo(p, this.tempoNaGravacao()).externo ?? 0;
+    this.cadeia.ganho.gain.setTargetAtTime(dbParaLinear(p.melhoria.ganhoDb + p.mestreDb + (p.melhoria.nivelar ? 6 : 0)), this.comp.audio.currentTime, 0.05);
+    for (const a of p.faixasAudio) {
+      const fonte = this.audios.get(a.id);
+      if (fonte) fonte.ganho.gain.setTargetAtTime(ganhosNoTempo(p, this.tempoNaGravacao())[a.id] ?? 0, this.comp.audio.currentTime, 0.03);
+    }
     if (cortesMudaram) {
       this.tEditado = Math.min(this.tEditado, duracaoEditada(p.cortes));
       if (!this.tocando) void this.irPara(this.tEditado);
@@ -115,7 +121,7 @@ export class MotorEdicao {
     el.src = url; el.preload = "auto";
     await new Promise<void>((ok, erro) => { el.onloadeddata = () => ok(); el.onerror = () => erro(new Error("O áudio importado não abriu neste navegador.")); });
     const ganho = this.comp.audioExtra(el);
-    ganho.gain.value = dbParaLinear(this.p.externo?.ganhoDb ?? 0);
+    ganho.gain.value = ganhosNoTempo(this.p, this.tempoNaGravacao()).externo ?? 0;
     this.externo = { el, ganho, url, faixaId };
     await this.irPara(this.tEditado);
   }
@@ -128,18 +134,39 @@ export class MotorEdicao {
     this.externo = null;
   }
 
+  async ligarFaixaAudio(faixa: AudioGravadoEdicao, blob: Blob | null) {
+    this.desligarFaixaAudio(faixa.id);
+    if (!blob) return;
+    const el = document.createElement("audio");
+    const url = URL.createObjectURL(blob);
+    el.src = url; el.preload = "auto";
+    await new Promise<void>((ok, erro) => { el.onloadeddata = () => ok(); el.onerror = () => erro(new Error(`A trilha ${faixa.nome} não abriu.`)); });
+    const ganho = this.comp.audioExtra(el);
+    ganho.gain.value = dbParaLinear(faixa.ganhoDb);
+    this.audios.set(faixa.id, { el, ganho, url, inicio: faixa.inicio });
+    await this.irPara(this.tEditado);
+  }
+
+  desligarFaixaAudio(id: string) {
+    const a = this.audios.get(id);
+    if (!a) return;
+    a.el.pause(); a.ganho.disconnect(); URL.revokeObjectURL(a.url); this.audios.delete(id);
+  }
+
   /** Layout, filtros e ganhos do instante atual. */
   private aplicar() {
     const pos = paraFonte(this.p.cortes, this.tEditado);
     const tFonte = pos?.tFonte ?? 0;
     const camadas = camadasNoTempo(this.p, tFonte);
     const ganhos = ganhosNoTempo(this.p, tFonte);
+    if (this.externo) this.externo.ganho.gain.setTargetAtTime(ganhos.externo ?? 0, this.comp.audio.currentTime, 0.03);
     for (const [id, f] of this.comp.fontes) {
       const c = camadas.find(x => x.id === id);
       f.camada = c ?? { ...f.camada, visivel: false };
       f.filtro = this.p.filtros[id] ?? FILTRO_NEUTRO;
       this.comp.ganhoDireto(id, ganhos[id] ?? 1, this.p.canais[id]?.pan ?? 0);
     }
+    for (const [id, a] of this.audios) a.ganho.gain.setTargetAtTime(ganhos[id] ?? 0, this.comp.audio.currentTime, 0.03);
   }
 
   /** Relógio: o tempo da gravação pelo vídeo que está tocando. */
@@ -171,7 +198,7 @@ export class MotorEdicao {
     this.avisar();
   }
 
-  /** Câmeras e áudio externo que escorregaram mais de 60 ms voltam para o lugar. */
+  /** Câmeras e trilhas de áudio que escorregaram mais de 60 ms voltam para o lugar. */
   private ressincronizar(tFonte: number) {
     for (const v of this.videos.values()) {
       const alvo = tFonte + v.inicio;
@@ -188,6 +215,14 @@ export class MotorEdicao {
         if (Math.abs(e.el.currentTime - alvo) > 0.06) e.el.currentTime = alvo;
       }
     }
+    for (const a of this.audios.values()) {
+      const alvo = tFonte + a.inicio;
+      if (alvo < 0 || alvo > a.el.duration) { if (!a.el.paused) a.el.pause(); }
+      else {
+        if (a.el.paused) void a.el.play().catch(() => undefined);
+        if (Math.abs(a.el.currentTime - alvo) > 0.06) a.el.currentTime = alvo;
+      }
+    }
   }
 
   private async posicionar(tFonte: number) {
@@ -200,12 +235,14 @@ export class MotorEdicao {
     };
     for (const v of this.videos.values()) ir(v.el, tFonte + v.inicio);
     if (this.externo) ir(this.externo.el, tFonte + (this.p.externo?.deslocamento ?? 0));
+    for (const a of this.audios.values()) ir(a.el, tFonte + a.inicio);
     await Promise.all(esperas);
   }
 
   private pausarTudo() {
     for (const v of this.videos.values()) v.el.pause();
     this.externo?.el.pause();
+    for (const a of this.audios.values()) a.el.pause();
   }
 
   private async tocarTudo(tFonte: number) {
@@ -214,6 +251,7 @@ export class MotorEdicao {
     await Promise.all([
       ...[...this.videos.values()].map(v => tocar(v.el, tFonte + v.inicio)),
       this.externo ? tocar(this.externo.el, tFonte + (this.p.externo?.deslocamento ?? 0)) : undefined,
+      ...[...this.audios.values()].map(a => tocar(a.el, tFonte + a.inicio)),
     ]);
   }
 
@@ -305,6 +343,7 @@ export class MotorEdicao {
     if (this.timer) clearInterval(this.timer);
     this.pausar();
     this.desligarExterno();
+    for (const id of [...this.audios.keys()]) this.desligarFaixaAudio(id);
     for (const v of this.videos.values()) { v.el.removeAttribute("src"); v.el.load(); URL.revokeObjectURL(v.url); }
     this.videos.clear();
     this.comp.fechar();

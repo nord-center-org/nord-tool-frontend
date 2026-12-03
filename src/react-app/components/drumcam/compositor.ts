@@ -31,6 +31,7 @@ export class Compositor {
   private mestre: GainNode;
   private medidorMestre: AnalyserNode;
   private destino: MediaStreamAudioDestinationNode;
+  private destinoCall: MediaStreamAudioDestinationNode;
   private escuta: GainNode;
   fontes = new Map<string, Fonte>();
   fundo = "#000000";
@@ -40,6 +41,8 @@ export class Compositor {
   private partes: Blob[] = [];
   /** Drumcam v5: cada câmera gravada separada também (para o editor refazer o layout e a mixagem depois). */
   private separados = new Map<string, { rec: MediaRecorder; partes: Blob[] }>();
+  private audioSeparados = new Map<string, MediaStreamAudioDestinationNode>();
+  private gravadoresAudio = new Map<string, { rec: MediaRecorder; partes: Blob[] }>();
   gravandoDesde: number | null = null;
   /** Drumcam v5: desenho por cima das câmeras (textos e transições do editor). */
   sobreposicao: ((ctx: CanvasRenderingContext2D, w: number, h: number) => void) | null = null;
@@ -53,10 +56,12 @@ export class Compositor {
     this.medidorMestre = this.audio.createAnalyser();
     this.medidorMestre.fftSize = 1024;
     this.destino = this.audio.createMediaStreamDestination();
+    this.destinoCall = this.audio.createMediaStreamDestination();
     this.escuta = this.audio.createGain();
     this.escuta.gain.value = 0;
     this.mestre.connect(this.medidorMestre);
     this.mestre.connect(this.destino);
+    this.mestre.connect(this.destinoCall);
     this.mestre.connect(this.escuta);
     this.escuta.connect(this.audio.destination);
     this.desenhar = this.desenhar.bind(this);
@@ -126,6 +131,7 @@ export class Compositor {
     this.mestre.connect(entrada);
     saida.connect(this.medidorMestre);
     saida.connect(this.destino);
+    saida.connect(this.destinoCall);
     saida.connect(this.escuta);
   }
 
@@ -147,6 +153,25 @@ export class Compositor {
     const g = this.audio.createGain();
     this.audio.createMediaElementSource(el).connect(g).connect(this.mestre);
     return g;
+  }
+
+  /** Mixagem do Estúdio para publicação na Sala de Voz (não inclui o áudio recebido da call). */
+  faixaParaCall(): MediaStream { return this.destinoCall.stream; }
+
+  /** Barramento do metrônomo: separado para poder incluí-lo/excluí-lo da gravação. */
+  metronomo(): { gravacao: GainNode; alto: GainNode; isolado: MediaStreamAudioDestinationNode } {
+    const gravacao = this.audio.createGain();
+    const alto = this.audio.createGain();
+    const isolado = this.audio.createMediaStreamDestination();
+    alto.connect(this.audio.destination);
+    gravacao.connect(this.mestre);
+    this.registrarTrilhaAudio("metronomo", isolado);
+    return { gravacao, alto, isolado };
+  }
+
+  registrarTrilhaAudio(id: string, destino: MediaStreamAudioDestinationNode | null) {
+    if (destino) this.audioSeparados.set(id, destino);
+    else this.audioSeparados.delete(id);
   }
 
   /** Drumcam v5: ganho de um canal na hora (o editor muda a cada quadro, com os destaques). */
@@ -245,6 +270,16 @@ export class Compositor {
     rec.start(1000);
     this.gravador = rec;
     this.separados.clear();
+    this.gravadoresAudio.clear();
+    for (const [id, destino] of this.audioSeparados) {
+      try {
+        const audioRec = new MediaRecorder(destino.stream, { mimeType: mime || undefined, audioBitsPerSecond: 128_000 });
+        const item = { rec: audioRec, partes: [] as Blob[] };
+        audioRec.ondataavailable = ev => { if (ev.data.size) item.partes.push(ev.data); };
+        audioRec.start(1000);
+        this.gravadoresAudio.set(id, item);
+      } catch { /* trilha opcional indisponível neste navegador */ }
+    }
     if (opcoes.separadas) {
       for (const f of this.fontes.values()) {
         const fluxo = f.video.srcObject;
@@ -263,20 +298,26 @@ export class Compositor {
     return rec.mimeType || mime;
   }
 
-  async parar(): Promise<{ blob: Blob; duracao: number; separadas: { id: string; blob: Blob }[] }> {
+  async parar(): Promise<{ blob: Blob; duracao: number; separadas: { id: string; blob: Blob }[]; separadasAudio: { id: string; blob: Blob }[] }> {
     const rec = this.gravador;
     if (!rec) throw new Error("Não está gravando.");
     const parando = [...this.separados.entries()].map(([id, s]) => new Promise<{ id: string; blob: Blob }>(ok => {
       s.rec.onstop = () => ok({ id, blob: new Blob(s.partes, { type: s.rec.mimeType || "video/webm" }) });
       if (s.rec.state === "inactive") s.rec.onstop(new Event("stop")); else s.rec.stop();
     }));
+    const parandoAudio = [...this.gravadoresAudio.entries()].map(([id, s]) => new Promise<{ id: string; blob: Blob }>(ok => {
+      s.rec.onstop = () => ok({ id, blob: new Blob(s.partes, { type: s.rec.mimeType || "audio/webm" }) });
+      if (s.rec.state === "inactive") s.rec.onstop(new Event("stop")); else s.rec.stop();
+    }));
     await new Promise<void>(ok => { rec.onstop = () => ok(); rec.stop(); });
     const separadas = (await Promise.all(parando)).filter(s => s.blob.size > 0);
+    const separadasAudio = (await Promise.all(parandoAudio)).filter(s => s.blob.size > 0);
     this.separados.clear();
+    this.gravadoresAudio.clear();
     const duracao = (Date.now() - (this.gravandoDesde ?? Date.now())) / 1000;
     this.gravador = null;
     this.gravandoDesde = null;
-    return { blob: new Blob(this.partes, { type: rec.mimeType || "video/webm" }), duracao, separadas };
+    return { blob: new Blob(this.partes, { type: rec.mimeType || "video/webm" }), duracao, separadas, separadasAudio };
   }
 
   get gravando() { return !!this.gravador; }
@@ -299,6 +340,7 @@ export class Compositor {
     if (this.timer) clearTimeout(this.timer);
     if (this.gravador?.state === "recording") this.gravador.stop();
     for (const s of this.separados.values()) if (s.rec.state === "recording") s.rec.stop();
+    for (const s of this.gravadoresAudio.values()) if (s.rec.state === "recording") s.rec.stop();
     for (const id of [...this.fontes.keys()]) this.remover(id);
     void this.audio.close();
   }

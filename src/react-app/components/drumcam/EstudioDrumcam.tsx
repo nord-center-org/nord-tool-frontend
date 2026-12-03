@@ -11,6 +11,8 @@ import { useAoVivo, useConexao } from "./AoVivo";
 import { Compositor } from "./compositor";
 import { faixas, galeria, idAleatorio, type Multicam, type MusicaGravada } from "./armazenamento";
 import MusicaDeFundo, { type MusicaDaGravacao } from "./MusicaDeFundo";
+import Metronomo from "./Metronomo";
+import { publicarFaixaDoEstudio } from "./voz/ponteAudio";
 import type { ConexaoCamera } from "./conexaoCamera";
 import { BotaoIcone, Deslizador, Medidor, Painel } from "./ui";
 import { ajusteDe, aoMudarAjustes, deslocamentoDe, gravarAjuste, proximaRotacao } from "@/react-app/utils/ajusteCamera";
@@ -51,6 +53,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
   const [filtros, setFiltros] = useState<Record<string, Filtro>>({});
   const [canais, setCanais] = useState<Record<string, Canal>>({});
   const [mestre, setMestre] = useState(1);
+  const [bpmAuto, setBpmAuto] = useState<number>();
   const [ouvir, setOuvir] = useState(false);
   const [selecionada, setSelecionada] = useState<string | null>(null);
   const [proporcao, setProporcao] = useState(false);
@@ -88,6 +91,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
     comp.aplicarMixer(mestre);
   }, [filtros, canais, mestre, comp]);
   useEffect(() => { comp.ouvir(ouvir); if (ouvir) void comp.audio.resume(); }, [ouvir, comp]);
+  useEffect(() => { publicarFaixaDoEstudio(comp.faixaParaCall()); return () => publicarFaixaDoEstudio(null); }, [comp]);
   useEffect(() => { if (gravando === null) return; const t = setInterval(() => setAgora(Date.now()), 500); return () => clearInterval(t); }, [gravando]);
 
   // O programa (canvas) entra na tela.
@@ -151,8 +155,8 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
   };
 
   /** v5: guarda os arquivos de cada câmera e devolve o que o editor precisa para montar de novo. */
-  const guardarMulticam = async (arquivos: { id: string; blob: Blob; inicio: number }[], musica: MusicaDaGravacao | null): Promise<Multicam | undefined> => {
-    if (!arquivos.length) return undefined;
+  const guardarMulticam = async (arquivos: { id: string; blob: Blob; inicio: number }[], musica: MusicaDaGravacao | null, audios: { id: string; blob: Blob }[] = []): Promise<Multicam | undefined> => {
+    if (!arquivos.length && !musica && !audios.length) return undefined;
     const lista: Multicam["faixas"] = [];
     for (const a of arquivos) {
       const faixaId = `cam-${idAleatorio()}`;
@@ -168,25 +172,31 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
       await faixas.guardar(faixaId, musica.blob);
       mus = { faixaId, nome: musica.nome, deslocamento: musica.deslocamento, volume: musica.volume };
     }
-    return { faixas: lista, camadas: t[0]?.camadas ?? camadas, filtros, canais, formato, trocas: t, ...(mus ? { musica: mus } : {}) };
+    const trilhasAudio: NonNullable<Multicam["audios"]> = [];
+    for (const a of audios) {
+      const faixaId = `aud-${idAleatorio()}`;
+      await faixas.guardar(faixaId, a.blob);
+      trilhasAudio.push({ id: a.id, tipo: a.id === "metronomo" ? "metronomo" : "mesa", nome: a.id === "metronomo" ? "Metrônomo" : a.id, faixaId, inicio: 0 });
+    }
+    return { faixas: lista, camadas: t[0]?.camadas ?? camadas, filtros, canais, formato, trocas: t, ...(mus ? { musica: mus } : {}), ...(trilhasAudio.length ? { audios: trilhasAudio } : {}) };
   };
 
   const parar = async () => {
     if (!comp.gravando) return;
     const miniatura = comp.miniatura();
-    const { blob, duracao, separadas: sep } = await comp.parar();
+    const { blob, duracao, separadas: sep, separadasAudio } = await comp.parar();
     const musica = pegarMusica.current?.() ?? null;
     setGravando(null);
     const ext = blob.type.includes("mp4") ? "mp4" : "webm";
     const id = idAleatorio();
-    const multicam = await guardarMulticam(sep.map(s => ({ ...s, inicio: 0 })), musica).catch(() => undefined);
+    const multicam = await guardarMulticam(sep.map(s => ({ ...s, inicio: 0 })), musica, separadasAudio).catch(() => undefined);
     await galeria.salvar({ id, tipo: "video", nome: nomeDoArquivo("Estúdio", new Date(), ext), origem: "estudio", criadoEm: Date.now(), duracao, tamanho: blob.size, mime: blob.type, blob, miniatura, multicam });
     aoGravar?.(id);
-    if (modo === "hq" && sessao.current) await montarAltaQualidade(sessao.current, duracao, musica);
+    if (modo === "hq" && sessao.current) await montarAltaQualidade(sessao.current, duracao, musica, separadasAudio);
   };
 
   /** Pega o arquivo de cada câmera e monta o vídeo de novo, com a mesma cena, filtros e mixer. */
-  const montarAltaQualidade = async (s: string, duracaoPrograma: number, musica: MusicaDaGravacao | null) => {
+  const montarAltaQualidade = async (s: string, duracaoPrograma: number, musica: MusicaDaGravacao | null, audios: { id: string; blob: Blob }[] = []) => {
     const arquivos: { id: string; blob: Blob; inicio: number; diferenca: number }[] = [];
     try {
       for (const [i, id] of usadas.entries()) {
@@ -208,7 +218,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
       const ext = blob.type.includes("mp4") ? "mp4" : "webm";
       const id = idAleatorio();
       const atrasos = alinhamento(arquivos);
-      const multicam = await guardarMulticam(arquivos.map(a => ({ id: a.id, blob: a.blob, inicio: atrasos[a.id] ?? 0 })), musica).catch(() => undefined);
+      const multicam = await guardarMulticam(arquivos.map(a => ({ id: a.id, blob: a.blob, inicio: atrasos[a.id] ?? 0 })), musica, audios).catch(() => undefined);
       await galeria.salvar({ id, tipo: "video", nome: nomeDoArquivo("Estúdio HQ", new Date(), ext), origem: "montagem", criadoEm: Date.now(), duracao: duracaoPrograma, tamanho: blob.size, mime: blob.type, blob, miniatura: comp.miniatura(), multicam });
       aoGravar?.(id);
       setAviso("Vídeo em alta qualidade pronto na Galeria.");
@@ -318,8 +328,22 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
 
         {/* Mixer */}
         <Painel titulo="Mixer de áudio" acoes={
-          <BotaoIcone rotulo={ouvir ? "Parar de ouvir a mistura" : "Ouvir a mistura neste aparelho (use fone)"} ativo={ouvir} onClick={() => setOuvir(o => !o)}><Headphones className="h-4 w-4" /></BotaoIcone>}>
+          <span className="text-[10px] font-semibold text-slate-500">{ouvir ? "no fone" : "mudo no aparelho"}</span>}>
           <div className="space-y-1.5">
+            {/* O mesmo caminho da gravação (todas as câmeras + música) saindo neste aparelho. */}
+            <button type="button" onClick={() => { void comp.audio.resume(); setOuvir(o => !o); }} aria-pressed={ouvir}
+              title={ouvir ? "Parar de ouvir a mistura" : "Ouvir o áudio também e as câmeras (a mistura que está sendo gravada)"}
+              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition ${
+                ouvir ? "bg-emerald-600 text-white hover:bg-emerald-500" : "bg-white/10 text-slate-200 hover:bg-white/15"}`}>
+              <Headphones className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold">{ouvir ? "Ouvindo o áudio das câmeras e a música" : "Ouvir o áudio também e as câmeras"}</span>
+                <span className="mt-0.5 block text-[10px] font-normal leading-snug opacity-80">
+                  {ouvir ? "A mistura que vai para a gravação está saindo neste aparelho. Use fone para não microfonar."
+                    : "Toca neste aparelho tudo o que entra na gravação: o som de todas as câmeras e a música de fundo."}
+                </span>
+              </span>
+            </button>
             {usadas.map(id => {
               const canal = canais[id] ?? CANAL_PADRAO;
               return (
@@ -394,7 +418,8 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
             </div>
           </div>
         </Painel>
-        <MusicaDeFundo comp={comp} gravando={gravando} pegar={pegarMusica} />
+        <MusicaDeFundo comp={comp} gravando={gravando} pegar={pegarMusica} aoDetectarBpm={setBpmAuto} />
+        <Metronomo comp={comp} bpmAuto={bpmAuto} ouvir={ouvir} />
         <Painel titulo={sel ? `Propriedades · ${nome(sel.id)}` : "Propriedades"}>
           {!sel ? <p className="p-1 text-xs text-slate-500">Toque numa câmera no programa (ou em Fontes) para ajustar posição, filtros e zoom.</p> : (
             <div className="space-y-3">
