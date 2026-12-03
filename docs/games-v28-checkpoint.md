@@ -77,11 +77,10 @@ Os jogos atuais sem correspondência direta permanecem no catálogo conforme a d
 
 ## Estado após retomada (2026-12-03)
 
-- Catálogo: 27 títulos, preservando os 21 originais e adicionando Truco, Dominó, Batata Quente, Quebra-Blocos, Micro-Pistas e Parkour de Precisão.
-- Batata Quente: Pega-Pega e Copa de 90 s; pavio aleatório, dash, transferência com proteção, bots e eliminação.
-- Quebra-Blocos: Duelo, Muralha Coop e Copa de 120 s; barras, esferas, vidas, blocos reforçados e formação cooperativa sincronizada. Micro-Pistas: corrida top-down em pista compartilhada, três voltas, checkpoints, turbo e três cenários. Parkour de Precisão: corrida com saltos, dash, obstáculos, checkpoints, punição de 2 s e coop para concluir em equipe.
-- 5 módulos de referência ainda exigem implementação própria: arena fighter, run-and-gun, arena de artefatos, futebol arcade e tycoon.
-- 19 testes focados das quatro regras novas passaram no Node 24. Build completo, execução no browser e validação em celular seguem pendentes.
+- Catálogo: 30 títulos; além dos 21 originais, Truco, Dominó, Batata Quente, Quebra-Blocos, Micro-Pistas, Parkour de Precisão, Futebol de Rua, Arena Elemental e Operação Horizonte estão integrados.
+- Os motores de Run-and-gun já estão ligados à Central; regras incluem três vidas, armas especiais, granadas, resgates e veículos. 3 testes focados passaram.
+- Regras puras iniciais de arena de relíquias e tycoon foram criadas e cobertas por 4 testes. Ainda falta ligar esses dois jogos à Central (motores, componentes, catálogo, modos e controles), fechar requisitos completos de duelos/negociação e validar a correspondência de mecânicas com cada ficha do PDF.
+- 4 testes das regras de relíquias/tycoon passaram no Node 24. Execução focada ainda deve cobrir Run-and-gun, catálogo, integrações e todos os módulos recentes. Build completo, browser e celular seguem pendentes.
 - Ainda não há PR nem deploy.
 
 ## Ordem inicial de implementação
