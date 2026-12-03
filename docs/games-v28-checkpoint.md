@@ -61,7 +61,7 @@ Nick confirmou manter os 21 jogos existentes e adicionar os gêneros ausentes do
 | Tanques top-down | Tanques de Aço (validar perspectiva/controle) |
 | Kart com itens | Kart Turbo & Balões (validar corrida e itens) |
 | Corrida de rua/nitro | Caos Urbano (corrida de rua com postos, nitro e derrapagem) |
-| Corrida top-down compacta | Novo módulo |
+| Corrida top-down compacta | Micro-Pistas (módulo novo) |
 | Futebol arcade 2.5D | Novo módulo |
 | Batalha de ritmo | Batalha de Banda |
 | Duelo de quebra-blocos | Módulo próprio com regras e motor Canvas |
