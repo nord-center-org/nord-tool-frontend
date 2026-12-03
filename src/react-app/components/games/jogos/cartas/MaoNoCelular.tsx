@@ -6,6 +6,11 @@ const NOMES = ["vermelho", "verde", "azul", "amarelo"];
 
 function CartaMini({ c, grande, sel }: { c: string; grande?: boolean; sel?: boolean }) {
   const v = c.slice(1);
+  if (c.startsWith("T:") || c.startsWith("D:")) {
+    const rotulo = c.startsWith("T:") ? c.slice(2).replace(":", " · ") : c.slice(2).replace("-", " | ");
+    return <span aria-label={c.startsWith("T:") ? "carta " + rotulo : "peça de dominó " + rotulo}
+      className={"grid shrink-0 place-items-center rounded-lg border-2 border-amber-100 bg-amber-50 font-black text-slate-900 shadow " + (grande ? "h-20 w-14 text-sm" : "h-16 w-11 text-xs") + (sel ? " -translate-y-3 ring-4 ring-cyan-300" : "")}>{rotulo}</span>;
+  }
   const cor = COR_HEX[c[0] as "r"];
   return (
     <span aria-label={`carta ${c[0] === "w" ? "coringa" : NOMES["rgby".indexOf(c[0])]} ${SIMBOLO[v] ?? v}`}
@@ -21,8 +26,8 @@ export default function MaoNoCelular({ mao }: { mao: MaoPrivada }) {
   return (
     <div className="flex w-full flex-col items-center gap-2">
       <div className="flex items-center gap-3">
-        {mao.topo && <CartaMini c={mao.topo} grande />}
-        <span className="rounded-full px-3 py-1 text-xs font-black text-white" style={{ background: COR_HEX[mao.cor as "r"] }}>cor: {NOMES["rgby".indexOf(mao.cor)]}</span>
+        {(!mao.tipo || mao.tipo === "descarte") && mao.topo && <CartaMini c={mao.topo} grande />}
+        {(!mao.tipo || mao.tipo === "descarte") && <span className="rounded-full px-3 py-1 text-xs font-black text-white" style={{ background: COR_HEX[mao.cor as "r"] }}>cor: {NOMES["rgby".indexOf(mao.cor)]}</span>}
       </div>
       <p className={`text-sm font-bold ${mao.vez ? "text-amber-300" : "text-white/60"}`} aria-live="polite">{mao.info}</p>
       {mao.escolhendoCor !== null && mao.escolhendoCor !== undefined ? (
