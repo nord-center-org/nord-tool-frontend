@@ -61,7 +61,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/organizacional/rte": EM_BREVE,
   "/organizacional/diario-obras": EM_BREVE,
   "/organizacional/escadinha": "O prédio 3D da torre montado a partir da prancha: gire, toque num pavimento para ver a planta 2D e acompanhe os ciclos da escadinha.",
-  "/organizacional/fluxograma": "Os fluxos da equipe em mapa: cada etapa com responsável, prazo e status, e o resumo do que está a fazer, fazendo, feito ou bloqueado.",
+  "/organizacional/fluxograma": "Os fluxos da equipe em mapa: cada etapa com responsável, prazo e status, o resumo do que está a fazer, fazendo, feito ou bloqueado, e as etapas com prazo no Cronograma semanal.",
   "/ferramentas/mapas-mentais": "Seus mapas mentais: nó central e ramos, em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e links; baixe em PNG ou PDF.",
   "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
@@ -625,7 +625,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Responsável, prazo e status",
-        texto: "Cada etapa tem responsável, prazo e status (a fazer, fazendo, feito, bloqueado). O prazo vencido fica em vermelho e o resumo acima do mapa conta as etapas de cada status. Se outra pessoa salvar ao mesmo tempo, a tela avisa e oferece recarregar, sem apagar o que ela fez.",
+        texto: "Cada etapa tem responsável, prazo e status (a fazer, fazendo, feito, bloqueado). O prazo vencido fica em vermelho e o resumo acima do mapa conta as etapas de cada status. Toda etapa com prazo aparece no Cronograma semanal de quem criou o fluxo e acompanha o mapa (nome, prazo e status). Se outra pessoa salvar ao mesmo tempo, a tela avisa e oferece recarregar, sem apagar o que ela fez.",
       },
       ajudaNoCanto("Fluxo de atividades"),
     ],

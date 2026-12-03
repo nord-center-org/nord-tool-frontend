@@ -20,7 +20,7 @@ export const NOVIDADES: Novidade[] = [
     id: "2026-12-03-mapas-mentais",
     data: "2026-12-03",
     titulo: "Mapas mentais e Fluxo de atividades",
-    texto: "Novo grupo Ferramentas: monte mapas mentais em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e atalhos de teclado, e baixe em PNG ou PDF. O Fluxo de atividades saiu da construção: fluxos da equipe com responsável, prazo e status em cada etapa. O editor de imagem também ganhou entrada própria em Ferramentas.",
+    texto: "Novo grupo Ferramentas: monte mapas mentais em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e atalhos de teclado, e baixe em PNG ou PDF. O Fluxo de atividades saiu da construção: fluxos da equipe com responsável, prazo e status em cada etapa, e as etapas com prazo aparecem no Cronograma semanal. O editor de imagem também ganhou entrada própria em Ferramentas.",
     onde: { rotulo: "Ferramentas → Mapas mentais", caminho: "/ferramentas/mapas-mentais" },
   },
   {

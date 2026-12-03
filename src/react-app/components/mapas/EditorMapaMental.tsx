@@ -502,6 +502,7 @@ export default function EditorMapaMental({ salvo, fluxo, podeEditar, onVoltar }:
               </label>
               <label className="block"><span className="text-xs font-semibold text-slate-600">Prazo</span>
                 <input aria-label="Prazo" type="date" value={noSel.prazo ?? ""} disabled={!podeEditar} onChange={e => campos({ prazo: e.target.value || undefined })} className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+                <span className="mt-1 block text-[11px] text-slate-500">Com prazo, a etapa entra no Cronograma semanal de quem criou o fluxo.</span>
               </label>
               <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Status">
                 {STATUS.map(s => (
