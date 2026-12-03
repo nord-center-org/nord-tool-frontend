@@ -28,7 +28,7 @@ export function timeDoDomino(jogador: number, jogadores: 2 | 4 | 6 | 8): TimeDom
 const soma = (mao: PecaDomino[]) => mao.reduce((n, p) => n + p.a + p.b, 0);
 const encaixa = (p: PecaDomino, n: number) => p.a === n || p.b === n;
 export function temJogadaDomino(mao: PecaDomino[], pontas: [number, number] | null): boolean {
-  return !!pontas && mao.some(p => encaixa(p, pontas[0]) || encaixa(p, pontas[1]));
+  return mao.length > 0 && (!pontas || mao.some(p => encaixa(p, pontas[0]) || encaixa(p, pontas[1])));
 }
 function quemComeca(maos: PecaDomino[][]): number {
   let jogador = 0, maiorBucha = -1;
@@ -79,6 +79,13 @@ export function aplicarAcaoDomino(s: EstadoDomino, a: AcaoDomino): EstadoDomino 
   }
   if (!Number.isInteger(a.indice) || a.indice < 0 || a.indice >= e.maos[a.jogador].length) return s;
   const p = e.maos[a.jogador][a.indice], lado = a.ponta === "esquerda" ? 0 : 1;
+  if (!e.pontas) {
+    if (a.jogador !== e.inicial) return s;
+    const maoInicial = e.maos[e.inicial];
+    const buchas = maoInicial.map((x, i) => ({ i, n: x.a === x.b ? x.a : -1 })).filter(x => x.n >= 0).sort((x, y) => y.n - x.n);
+    const indiceInicial = buchas.length ? buchas[0].i : maoInicial.map((x, i) => ({ i, n: x.a + x.b })).sort((x, y) => y.n - x.n)[0]?.i;
+    if (a.indice !== indiceInicial) return s;
+  }
   if (e.pontas && !encaixa(p, e.pontas[lado])) return s;
   e.maos[a.jogador].splice(a.indice, 1);
   let invertida = false;
