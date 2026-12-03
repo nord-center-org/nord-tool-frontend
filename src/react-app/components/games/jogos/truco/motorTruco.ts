@@ -79,11 +79,13 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       const len = estado.maos[i].length;
       if (len) selecionadas[i] = (selecionadas[i] + (direcao === "direita" ? 1 : len - 1)) % len;
     }
-    if (e.a && !ant.a) {
+    if (estado.pendente && direcao === "baixo" && ant.direcao !== "baixo") {
+      estado = aplicarAcaoTruco(estado, { tipo: "correr", jogador: i });
+    } else if (e.a && !ant.a) {
       if (estado.pendente) estado = aplicarAcaoTruco(estado, { tipo: "aceitar", jogador: i });
       else if (estado.maos[i].length) estado = aplicarAcaoTruco(estado, { tipo: "jogar", jogador: i, indice: Math.min(selecionadas[i], estado.maos[i].length - 1) });
     } else if (e.b && !ant.b) {
-      if (estado.pendente) estado = aplicarAcaoTruco(estado, { tipo: "correr", jogador: i });
+      if (estado.pendente && estado.valorAposta >= 12) estado = aplicarAcaoTruco(estado, { tipo: "correr", jogador: i });
       else estado = aplicarAcaoTruco(estado, { tipo: "pedir", jogador: i });
     }
     entradasAnt[i] = { a: e.a, b: e.b, direcao };
