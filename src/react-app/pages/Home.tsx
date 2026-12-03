@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { Settings, ChevronDown, ArrowUpRight } from "lucide-react";
 import { CARDS_DO_INICIO, GRUPOS_NAVEGACAO, descricaoDoGrupo, gruposPermitidos } from "@/react-app/utils/navegacao";
 import { useNavigate, useSearchParams } from "react-router";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/react-app/hooks/useAuth";
+import { useTema } from "@/react-app/hooks/useTema";
+import { menosMovimentoEfetivo } from "@/react-app/utils/tema";
 import { podeAbrirRota } from "@/react-app/utils/sessao";
 import CenaObra from "@/react-app/components/home/CenaObra";
 import LugiaNexus from "@/react-app/components/mascote/LugiaNexus";
@@ -18,7 +20,8 @@ import { horaSaoPaulo, mensagemDaData, periodoDoDia, saudacao, type Periodo } fr
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const movimentoReduzido = useReducedMotion();
+  const { preferencia, aparelhoPedeMenos } = useTema();
+  const movimentoReduzido = menosMovimentoEfetivo(preferencia.animacoes, aparelhoPedeMenos);
   const { usuario } = useAuth();
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const { obra } = useObra();
@@ -115,7 +118,7 @@ export default function HomePage() {
                 aria-controls={aberto && itens.length ? painelId : undefined}
                 disabled={itens.length === 0}
                 onClick={() => setActiveModule(aberto ? null : mod.nome)}
-                className={`group relative flex h-full w-full flex-col overflow-hidden rounded-3xl border bg-white p-5 text-left shadow-sm motion-safe:transition motion-safe:duration-200 motion-safe:enabled:hover:-translate-y-0.5 motion-safe:enabled:active:translate-y-0 enabled:hover:border-blue-200 enabled:hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-default sm:p-6 ${aberto ? "border-blue-300 ring-2 ring-blue-100" : "border-slate-200/80"}`}
+                className={`group relative flex h-full w-full flex-col overflow-hidden rounded-3xl border bg-white p-5 text-left shadow-sm enabled:hover:border-blue-200 enabled:hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-default sm:p-6 ${movimentoReduzido ? "" : "transition duration-200 enabled:hover:-translate-y-0.5 enabled:active:translate-y-0"} ${aberto ? "border-blue-300 ring-2 ring-blue-100" : "border-slate-200/80"}`}
               >
                 <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${mod.cor}`} />
                 <span aria-hidden="true" className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${mod.cor}`}>
@@ -123,9 +126,9 @@ export default function HomePage() {
                 </span>
                 <h3 className="mb-2 text-lg font-bold text-slate-900">{mod.nome}</h3>
                 <p className="mb-5 text-sm text-slate-600">{mod.desc}</p>
-                <span className={`mt-auto inline-flex min-h-9 items-center gap-2 self-start rounded-lg px-3 text-sm font-semibold motion-safe:transition-colors ${itens.length ? "bg-blue-50 text-blue-800 group-hover:bg-blue-100" : "bg-slate-100 text-slate-600"}`}>
+                <span className={`mt-auto inline-flex min-h-9 items-center gap-2 self-start rounded-lg px-3 text-sm font-semibold ${movimentoReduzido ? "" : "transition-colors"} ${itens.length ? "bg-blue-50 text-blue-800 group-hover:bg-blue-100" : "bg-slate-100 text-slate-600"}`}>
                   {itens.length ? "Acessar" : "Em breve"}
-                  {itens.length > 0 && <ChevronDown aria-hidden="true" className={`h-4 w-4 motion-safe:transition-transform ${aberto ? "rotate-180" : ""}`} />}
+                  {itens.length > 0 && <ChevronDown aria-hidden="true" className={`h-4 w-4 ${movimentoReduzido ? "" : "transition-transform"} ${aberto ? "rotate-180" : ""}`} />}
                 </span>
               </button>
 
@@ -151,7 +154,7 @@ export default function HomePage() {
                         key={opt.path}
                         type="button"
                         onClick={() => navigate(opt.path)}
-                        className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 motion-safe:transition-colors"
+                        className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${movimentoReduzido ? "" : "transition-colors"}`}
                       >
                         <opt.icon aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-600" />
                         <span className="flex-1">{opt.label}</span>
