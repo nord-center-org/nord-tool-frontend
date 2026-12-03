@@ -75,7 +75,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/gestao/casamento": "Fornecedores, convidados e marcos do casamento, tudo num lugar só.",
   "/gestao/games": "A Central de jogos: escolha um jogo, jogue sozinho contra bots, no celular ou com a turma (até 8).",
   "/gestao/caixinha": "As despesas da caixinha: quem gastou, o que foi pago e os comprovantes.",
-  "/configuracoes": "Sua conta, senha, avatar e, para quem administra, obras, equipes e acessos.",
+  "/configuracoes": "Sua conta, senha, avatar, tema e, para quem administra, obras, equipes, acessos e o Pix de contribuição, com busca no topo.",
 };
 
 const DESCRICAO_DOS_GRUPOS: Record<string, string> = {
@@ -898,7 +898,17 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
   "/configuracoes": {
     titulo: "Configurações",
     passos: [
-      cabecalho("Configurações", "Sua conta e os ajustes da ferramenta."),
+      cabecalho("Configurações", "Sua conta e os ajustes da ferramenta, separados por categoria."),
+      {
+        titulo: "Buscar",
+        texto: "Digite o que procura (senha, tema, pix...) e escolha o resultado: a tela vai até a opção e a destaca.",
+        alvo: { css: "#busca-configuracoes" },
+      },
+      {
+        titulo: "Categorias",
+        texto: "Conta e perfil, Obra e empreendimentos, Aparência, Notificações, Sobre e aplicativo e, para quem administra, Integrações e Administração. Toque numa para ir direto a ela.",
+        alvo: { css: 'nav[aria-label="Categorias das configurações"]' },
+      },
       {
         titulo: "Sua conta",
         texto: "Edite seu avatar, troque o e-mail de login ou a senha, ou saia da conta.",
@@ -918,6 +928,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         titulo: "Administração",
         texto: "Obras e fases cadastra as obras; Equipe e cargos monta a hierarquia; Acessos aprova cadastros novos (escolhendo a obra e as fases) e libera o que cada pessoa pode ver. Lá você também troca o e-mail de alguém e reseta a senha de quem esqueceu.",
         alvo: { css: '[aria-labelledby="config-administracao"]' },
+      },
+      {
+        titulo: "Pix de contribuição",
+        texto: "Só administradores: cadastre a chave Pix, o nome e a cidade de quem recebe. Todos passam a ver o botãozinho debaixo do SAC com o QR Code e a chave. Remover Pix tira o botão.",
+        alvo: { css: '[aria-labelledby="config-pix"]' },
       },
       {
         titulo: "Controle de chaves",

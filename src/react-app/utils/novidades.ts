@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-configuracoes-categorias-pix",
+    data: "2026-12-03",
+    titulo: "Configurações por categoria, com busca, e Pix de contribuição",
+    texto: "As Configurações agora têm um menu de categorias (Conta e perfil, Obra e empreendimentos, Aparência, Notificações, Sobre e aplicativo) e uma busca no topo que leva até a opção e a destaca. Debaixo do botão do SAC, quando o projeto tem Pix cadastrado, um botãozinho mostra o QR Code e copia a chave para quem quiser contribuir.",
+    onde: { rotulo: "Configurações", caminho: "/configuracoes" },
+  },
+  {
     id: "2026-12-03-bloco-recentes-cores",
     data: "2026-12-03",
     titulo: "Bloco de notas: Recentes, rolagem do PC e cores livres",
