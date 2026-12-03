@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-jogos-micro-pistas",
+    data: "2026-12-03",
+    titulo: "Nord Games: Micro-Pistas",
+    texto: "Nova corrida arcade em visão superior: três voltas, checkpoints, turbo e pistas temáticas de brinquedo, café e oficina.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-03-jogos-quebra-blocos",
     data: "2026-12-03",
     titulo: "Nord Games: Quebra-Blocos",
