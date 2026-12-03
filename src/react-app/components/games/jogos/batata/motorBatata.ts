@@ -20,7 +20,7 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
   const ctx = canvas.getContext("2d")!;
   const folhas = vagas.map(v => folhaDoCorpo(v.avatar, "batata-" + JSON.stringify(v.avatar)));
   let w = 1, h = 1, dpr = 1, tempo = 0, estado: EstadoBatata | null = null;
-  let antes: {x:number;y:number}[] = [], mortos = new Set<number>();
+  let antes: {x:number;y:number}[] = []; const mortos = new Set<number>();
   function redimensionar() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     w = Math.max(1, caixa.clientWidth - 8); h = Math.max(1, caixa.clientHeight - 8);
