@@ -133,7 +133,7 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     ctx.fillText(c.valor, x + largura / 2, y + altura * 0.48);
     ctx.font = "900 " + Math.floor(altura * 0.33) + "px system-ui"; ctx.fillText(NOMES_NAIPE[c.naipe as keyof typeof NOMES_NAIPE] ?? "•", x + largura / 2, y + altura * 0.82);
   }
-  function desenhar(_alfa: number, _dt: number, _fase: FasePartida, _vencedor: number | null) {void _alfa;void _dt;
+  function desenhar(_alfa: number, _dt: number, _fase: FasePartida, _vencedor: number | null) {void _alfa;void _dt;void _fase;void _vencedor;
     ctx.clearRect(0, 0, w, h);
     const bg = ctx.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#172554"); bg.addColorStop(1, "#020617");
     ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
