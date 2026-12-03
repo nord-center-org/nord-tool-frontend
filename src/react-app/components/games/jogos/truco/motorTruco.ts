@@ -93,14 +93,18 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   function encerrar(): FimRodada {
     const t = estado.placar[0] === estado.placar[1] ? null : estado.placar[0] > estado.placar[1] ? 0 : 1;
     const pontos = vagas.map((_v, i) => estado.placar[i % 2]);
-    return { definitiva: true, vencedor: null, ...(t === null ? {} : { time: t }), pontos };
+    terminou = { definitiva: true, vencedor: null, ...(t === null ? {} : { time: t }), pontos };
+    return terminou;
   }
   function passoJogo(entradas: Entrada[]): FimRodada | null {
     if (terminou) return null;
     passo++;
     if (passo >= TEMPO_LIMITE) return encerrar();
     if (estado.encerrada) {
-      if (estado.vencedor !== null) return { definitiva: true, vencedor: null, time: estado.vencedor, pontos: vagas.map((_v, i) => estado.placar[i % 2]) };
+      if (estado.vencedor !== null) {
+        terminou = { definitiva: true, vencedor: null, time: estado.vencedor, pontos: vagas.map((_v, i) => estado.placar[i % 2]) };
+        return terminou;
+      }
       if (!fimMaoEm) fimMaoEm = passo + 75;
       if (passo >= fimMaoEm) {
         semente = (Math.imul(semente, 1664525) + 1013904223) >>> 0; rand = rng(semente);
@@ -177,7 +181,7 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       const maos = estado.maos.map((m, i) => i === para ? m : []);
       return serializar({ ...estado, maos, contagem: estado.maos.map(m => m.length) });
     },
-    tirarEventos() { const e = eventos.map(serializar); eventos = []; return e; },
+    tirarEventos() { const e = eventos.map(x => serializar(x)); eventos = []; return e; },
     aplicar(s: unknown, ev: unknown[]) {
       const e = desserializar(s) as (EstadoTruco & { contagem?: number[] }) | null;
       if (!e || !Array.isArray(e.maos) || !Array.isArray(e.placar)) return;
