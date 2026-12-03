@@ -59,6 +59,7 @@ import type { MesaCartas } from "@/react-app/components/games/jogos/cartas/motor
 import type { TemaNaval } from "@/react-app/components/games/jogos/naval/motorNaval";
 import type { ModoArkanoid } from "@/react-app/utils/games/arkanoid";
 import type { ModoMicro, PistaMicro } from "@/react-app/utils/games/microCorrida";
+import type { CursoParkour, ModoParkour } from "@/react-app/utils/games/parkour";
 
 // O 3D (three.js) só carrega quando alguém abre um jogo 3D.
 const SumoHexagonos = lazy(() => import("@/react-app/components/games/jogos/hexagonos/SumoHexagonos"));
@@ -72,6 +73,7 @@ const CoroaMaldita = lazy(() => import("@/react-app/components/games/jogos/coroa
 const BatataQuente = lazy(() => import("@/react-app/components/games/jogos/batata/BatataQuente"));
 const ArkanoidDuel = lazy(() => import("@/react-app/components/games/jogos/arkanoid/ArkanoidDuel"));
 const MicroPistas = lazy(() => import("@/react-app/components/games/jogos/micro/MicroPistas"));
+const ParkourPrecision = lazy(() => import("@/react-app/components/games/jogos/parkour/ParkourPrecision"));
 const TorresColapso = lazy(() => import("@/react-app/components/games/jogos/torres/TorresColapso"));
 const DefesaBase = lazy(() => import("@/react-app/components/games/jogos/defesa/DefesaBase"));
 const PescariaSubmarino = lazy(() => import("@/react-app/components/games/jogos/pescaria/PescariaSubmarino"));
@@ -458,6 +460,10 @@ export default function GamesPage() {
       ) : partida.jogo === "domino" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
           <MesaDomino key={partida.numero} vagas={partida.vagas} modo={partida.modo as "individual" | "duplas" | "rapido"} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "parkour" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
+          <ParkourPrecision key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoParkour} curso={partida.cenario as CursoParkour} {...comuns} />
         </Suspense>
       ) : partida.jogo === "micro" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
