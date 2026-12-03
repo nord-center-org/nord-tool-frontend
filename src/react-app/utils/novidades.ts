@@ -22,6 +22,8 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Escadinha: marque direto na grade e use tela cheia",
     texto: "Na visão A Escadinha, clique numa célula para marcar o status (executado com data, em execução, não se aplica…) sem ir ao 3D, e o modelo 3D muda junto. O botão Tela cheia abre só a grade, com os ciclos, as atividades e os pavimentos sempre à vista ao rolar.",
     onde: { rotulo: "Organizacional → Escadinha → A Escadinha", caminho: "/organizacional/escadinha" },
+  },
+  {
     id: "2026-12-03-entrega-unificada",
     data: "2026-12-03",
     titulo: "Entrega numa tela só",
