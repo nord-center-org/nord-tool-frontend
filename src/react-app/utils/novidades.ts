@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-lote-ceramica-real",
+    data: "2026-12-03",
+    titulo: "Lote de Cerâmica pronto para uso real",
+    texto: "O Controle de Lote de Cerâmica deixou de ter dados de exemplo: abre vazio e cada lote cadastrado fica guardado no NordTool, separado por obra, com validação de quantidade e datas. Contagens e quantitativos também mostram só a obra escolhida.",
+    onde: { rotulo: "Mapeamentos → Controle de Lote de Cerâmica", caminho: "/mapeamentos/lote-ceramica" },
+  },
+  {
     id: "2026-12-03-menu-busca-tela-cheia",
     data: "2026-12-03",
     titulo: "Menu com busca e telas na largura toda",
