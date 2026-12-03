@@ -1,7 +1,7 @@
 /** Futebol arcade 2.5D: movimento assistido, posse, passe/chute carregado, carrinho e gol de ouro. */
 import type {Dificuldade,Direcao} from "./bombas.ts";
 export const FUT_TPS=60,FUT_TEMPO=120*FUT_TPS;
-export type ModoFut="partida"|"copa"|"coop";
+export type ModoFut="partida"|"copa";
 export type CampoFut="gramado"|"society"|"praia";
 export interface AtletaFut{id:number;bot:Dificuldade|null;time:0|1;x:number;y:number;vx:number;vy:number;angulo:number;carga:number;recarga:number;pontos:number;vivo:boolean}
 export interface EstadoFut{passo:number;restante:number;modo:ModoFut;campo:CampoFut;jogadores:AtletaFut[];bola:{x:number;y:number;vx:number;vy:number;dono:number|null};goleiros:[number,number];gols:[number,number];terminou:boolean;vencedor:number|null;golDeOuro:boolean}
@@ -11,7 +11,7 @@ function wrap(e:EstadoFut,time:0|1){const best=e.jogadores.filter(p=>p.time===ti
 function encerrar(e:EstadoFut,time:0|1|null){e.terminou=true;e.vencedor=time===null?null:wrap(e,time)}
 export function entradaFut(d:Direcao|null,x:number|undefined,y:number|undefined,a:boolean,b:boolean):EntradaFut{return{x:x??(d==="direita"?1:d==="esquerda"?-1:0),y:y??(d==="baixo"?1:d==="cima"?-1:0),chute:a,carrinho:b}}
 export function passoFut(e0:EstadoFut,ins:EntradaFut[]):EstadoFut{if(e0.terminou)return e0;const e:EstadoFut={...e0,jogadores:e0.jogadores.map(p=>({...p})),bola:{...e0.bola},goleiros:[...e0.goleiros] as [number,number],gols:[...e0.gols] as [number,number]};e.passo++;if(!e.golDeOuro)e.restante--;
-for(const p of e.jogadores){if(!p.vivo)continue;let q=ins[p.id]??{x:0,y:0,chute:false,carrinho:false};if(p.bot){const dx=e.bola.x-p.x,dy=e.bola.y-p.y,goal=p.time===0?.98:.02;const targetX=e.bola.dono===p.id?goal:e.bola.x;const targetY=e.bola.dono===p.id?.5:e.bola.y;q={x:Math.max(-1,Math.min(1,(targetX-p.x)*4)),y:Math.max(-1,Math.min(1,(targetY-p.y)*4)),chute:e.bola.dono===p.id&&Math.abs(goal-p.x)<.2,carrinho:Math.hypot(dx,dy)<.045&&p.recarga<=e.passo};}
+for(const p of e.jogadores){if(!p.vivo)continue;let q=ins[p.id]??{x:0,y:0,chute:false,carrinho:false};if(p.bot){const dx=e.bola.x-p.x,dy=e.bola.y-p.y,goal=p.time===0?.98:.02;const targetX=e.bola.dono===p.id?goal:e.bola.x;const targetY=e.bola.dono===p.id?.5:e.bola.y;q={x:Math.max(-1,Math.min(1,(targetX-p.x)*4)),y:Math.max(-1,Math.min(1,(targetY-p.y)*4)),chute:e.bola.dono===p.id&&Math.abs(goal-p.x)<.2&&p.carga<24,carrinho:Math.hypot(dx,dy)<.045&&p.recarga<=e.passo};}
 p.angulo=Math.atan2(q.y||Math.sin(p.angulo),q.x||Math.cos(p.angulo));p.vx+=q.x*.00036;p.vy+=q.y*.00036;const sp=Math.hypot(p.vx,p.vy);if(sp>.004){p.vx*=.004/sp;p.vy*=.004/sp;}p.vx*=.84;p.vy*=.84;p.x=Math.max(.025,Math.min(.975,p.x+p.vx));p.y=Math.max(.04,Math.min(.96,p.y+p.vy));p.carga=q.chute?Math.min(90,p.carga+1):p.carga;p.recarga=Math.max(0,p.recarga-1);
 if(q.carrinho&&p.recarga===0){p.recarga=90;const o=e.jogadores.find(x=>x.time!==p.time&&Math.hypot(x.x-p.x,x.y-p.y)<.05);if(o){o.vx+=(o.x-p.x)*.15;o.vy+=(o.y-p.y)*.15;if(e.bola.dono===o.id)e.bola.dono=p.id;}}
 if(e.bola.dono===null&&Math.hypot(e.bola.x-p.x,e.bola.y-p.y)<.028)e.bola.dono=p.id;
