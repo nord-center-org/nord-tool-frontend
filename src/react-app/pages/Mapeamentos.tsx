@@ -5,6 +5,7 @@ import EditorMapeamento from "@/react-app/components/mapeamentos/EditorMapeament
 import NovoMapeamentoModal from "@/react-app/components/mapeamentos/NovoMapeamentoModal";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import { useAuth } from "@/react-app/hooks/useAuth";
+import { useObra } from "@/react-app/hooks/useObra";
 import { mapeamentoService as servico, type Mapeamento, type MapeamentoForm } from "@/react-app/services/MapeamentoService";
 import type { TipoMapeamento } from "@/react-app/utils/mapeamentos";
 import { combinaBusca } from "@/react-app/utils/relatorioFotografico";
@@ -15,6 +16,7 @@ const mensagem = (e: unknown, padrao: string) => (e instanceof Error && e.messag
 /** Mapeamentos: contagens de campo e levantamentos de quantitativos da obra/fase. */
 export default function MapeamentosPage() {
   const { usuario } = useAuth();
+  const { obra } = useObra();
   const podeEditar = podeAcessar(usuario?.permissoes, "MAPEAMENTOS", "ESCRITA");
   const [lista, setLista] = useState<Mapeamento[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export default function MapeamentosPage() {
 
   return (
     <div className="mx-auto">
-      <CabecalhoPagina icone={Ruler} titulo="Mapeamentos" subtitulo="Contagens de campo e quantitativos (projeto × medido × solicitado)"
+      <CabecalhoPagina icone={Ruler} titulo="Mapeamentos" subtitulo={`Contagens de campo e quantitativos (projeto × medido × solicitado)${obra ? ` · só da obra ${obra.nmObra}` : ""}`}
         acoes={podeEditar && (
           <button type="button" onClick={() => setNovo(true)} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700">
             <Plus className="h-4 w-4" /> Novo mapeamento

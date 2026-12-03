@@ -24,6 +24,27 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Organizacional → Controle de projetos", caminho: "/organizacional/projetos" },
   },
   {
+    id: "2026-12-03-pendencias-apartamentos",
+    data: "2026-12-03",
+    titulo: "Pendências por apartamento, ligadas à Escadinha",
+    texto: "No Mapeamento de pendências, a subaba Apartamentos mostra os apartamentos da Entrega. Abra um deles e marque cada atividade da Escadinha como Concluída ou com Pendência, com foto pela câmera e descrição: a célula da Escadinha muda na hora, e o histórico do apartamento guarda quem marcou, quando e as fotos.",
+    onde: { rotulo: "Mapeamentos → Mapeamento de pendências → Apartamentos", caminho: "/mapeamentos/pendencias?aba=apartamentos" },
+  },
+  {
+    id: "2026-12-03-pendencias-canteiro",
+    data: "2026-12-03",
+    titulo: "Mapeamento de pendências do canteiro",
+    texto: "Registre pendências do canteiro com foto, local e descrição. No dia seguinte, cada uma volta com a foto antiga ao lado da nova: Corrigido (com a foto do depois) ou \"Não corrigido desde dd/mm\". O Relatório do dia junta as abertas, com os dias em atraso, e as novas, pronto para mandar nos grupos.",
+    onde: { rotulo: "Mapeamentos → Mapeamento de pendências", caminho: "/mapeamentos/pendencias?aba=canteiro" },
+  },
+  {
+    id: "2026-12-03-lote-ceramica-real",
+    data: "2026-12-03",
+    titulo: "Lote de Cerâmica pronto para uso real",
+    texto: "O Controle de Lote de Cerâmica deixou de ter dados de exemplo: abre vazio e cada lote cadastrado fica guardado no NordTool, separado por obra, com validação de quantidade e datas. Contagens e quantitativos também mostram só a obra escolhida.",
+    onde: { rotulo: "Mapeamentos → Controle de Lote de Cerâmica", caminho: "/mapeamentos/lote-ceramica" },
+  },
+  {
     id: "2026-12-03-controle-treinamentos",
     data: "2026-12-03",
     titulo: "Treinamentos: importe o TRC e veja quem falta treinar",
