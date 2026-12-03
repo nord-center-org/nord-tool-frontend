@@ -26,7 +26,7 @@ Usar apenas nomes, personagens, mapas, textos, efeitos e arte originais do NordT
 - Baseada em `develop`; branch homônima criada no repositório de infraestrutura.
 - Catálogo atual consultado: 21 jogos próprios.
 - PDF analisado: 26 fichas de gênero e requisitos transversais de controle, tela e Copa.
-- Truco e Dominó têm regras puras, motores Canvas, componentes com `MolduraPartida`, registro no catálogo e fábrica lazy para os controles móveis. Batata Quente foi adicionada ao catálogo e à preparação; reutiliza o motor Pega-Pega já existente na Coroa Maldita.
+- Truco e Dominó têm regras puras, motores Canvas, componentes com `MolduraPartida`, registro no catálogo e fábrica lazy para os controles móveis. Batata Quente tem regras puras, testes focados, motor Canvas dedicado, componente com MolduraPartida, registro no catálogo, fábrica lazy e tela principal.
 - Mãos privadas de Truco e Dominó usam o canal seguro já existente; o parser valida cartas e peças, e a tela do celular mostra seleção e turno.
 - Truco Paulista/Mineiro e modo rápido a seis tentos; Dominó individual/duplas, meta de 50 e modo rápido com limite de 150 s.
 - Script de testes atualizado. 40 testes focados de regras, catálogo, registro e sala passaram no Node 24; os motores carregam sem erro de sintaxe. Lint/build do repositório completo ainda pendentes.
@@ -74,7 +74,7 @@ Nick confirmou manter os 21 jogos existentes e adicionar os gêneros ausentes do
 
 Oito jogos atuais sem correspondência direta permanecem no catálogo conforme a decisão do Nick: Duelo ao Meio-Dia, Guerra Naval, Coroa Maldita, Corrida Espacial, Corrida do Ouro, Caos Urbano (além da corrida), Chefão Colossal e Torres em Colapso (se não cobrir artilharia). A lista final cresce com os módulos novos que forem necessários; o cruzamento precisa ser validado ao ler cada ficha do PDF e cada regra existente.
 
-## Estado após retomada (2026-12-03)\n\n- Catálogo: 24 títulos, preservando os 21 originais e adicionando Truco, Dominó e Batata Quente.\n- Batata Quente está disponível como entrada própria, com modos Pega-Pega e Copa, regras próprias para dash, transferência protegida, pavio aleatório e eliminação; a tela usa o motor de perseguição existente.\n- Os outros 10 gêneros marcados como novos seguem pendentes.\n- Validação de build, execução no browser e teste em celular ainda pendentes.\n\n## Ordem inicial de implementação
+## Estado após retomada (2026-12-03)\n\n- Catálogo: 24 títulos, preservando os 21 originais e adicionando Truco, Dominó e Batata Quente.\n- Batata Quente está disponível como entrada própria, com modos Pega-Pega e Copa, regras de dash, transferência protegida, pavio aleatório e eliminação; tem motor Canvas dedicado integrado à tela e aos controles móveis.\n- Os outros 10 gêneros marcados como novos seguem pendentes.\n- Validação de build, execução no browser e teste em celular ainda pendentes.\n\n## Ordem inicial de implementação
 
 1. Fundação transversal: contrato de módulo/adaptador para `MolduraPartida`, controles por dispositivo e resultados da Copa, sem duplicar salas.
 2. Jogos de cartas e mesa: Truco, Dominó e negócios/propriedades.
