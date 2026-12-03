@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Loader2, Network, X } from "lucide-react";
+import { Check, Copy, Loader2, Network, Plus, Wand2, X } from "lucide-react";
 
 import { acessoService, type AcessoCargo, type Acessos, type NivelAcesso } from "@/react-app/services/AcessoService";
 import { MODULOS, niveisDoModulo, rotuloNivelDoModulo, nivelMarcado, abaixoDe, arvoreHierarquia, ehSubacesso, nomeModulo, paraEdicao, subacessosDe } from "@/react-app/utils/acessos";
 import ChaveSubacesso from "@/react-app/components/administracao/ChaveSubacesso";
+import { OpcoesColaboradorService } from "@/react-app/services/OpcoesColaboradorService";
+import { acessosDoModelo, MODELOS_CARGO, nomeDaCopia } from "@/react-app/utils/presetsAcesso";
 
 interface Props { onFechar: () => void }
 type Aba = "hierarquia" | "cargos";
@@ -120,6 +122,8 @@ function Cargos({ dados, onAtualizar }: { dados: Acessos; onAtualizar: (d: Acess
 
   const salvar = async () => {
     if (idCargo === null) return;
+    // Mudar o cargo muda o acesso de todo mundo que o usa: avisa quantos antes de gravar.
+    if (qtPessoas > 0 && !window.confirm(`Isto muda os acessos de ${qtPessoas} pessoa(s) com o cargo "${cargo?.nmCargo}". Salvar?`)) return;
     setSalvando(true); setErro(null); setOk(false);
     try {
       const novo = await acessoService.salvarCargo(idCargo, rascunho);
@@ -132,13 +136,53 @@ function Cargos({ dados, onAtualizar }: { dados: Acessos; onAtualizar: (d: Acess
     }
   };
 
-  if (cargos.length === 0) {
-    return <p className="p-8 text-center text-sm text-slate-400">Nenhum cargo cadastrado. Cadastre os cargos em Configurações › Cadastros.</p>;
-  }
 
+  const [criando, setCriando] = useState(false);
+  const [nomeNovo, setNomeNovo] = useState("");
+  const [origem, setOrigem] = useState("branco");
+  const [modeloAplicar, setModeloAplicar] = useState("");
+  const abrirNovo = (copia: boolean) => {
+    setCriando(true); setErro(null); setOk(false);
+    setOrigem(copia && cargo ? "copia" : "branco");
+    setNomeNovo(copia && cargo ? nomeDaCopia(cargo.nmCargo, cargos.map(c => c.nmCargo)) : "");
+  };
+  const escolherOrigem = (v: string) => {
+    setOrigem(v);
+    const modelo = MODELOS_CARGO.find(m => m.id === v);
+    if (modelo && (!nomeNovo.trim() || MODELOS_CARGO.some(m => m.nome === nomeNovo))) setNomeNovo(modelo.nome);
+  };
+  const criar = async () => {
+    const nome = nomeNovo.trim();
+    if (!nome) { setErro("Dê um nome ao cargo."); return; }
+    if (cargos.some(c => c.nmCargo.trim().toLocaleLowerCase("pt-BR") === nome.toLocaleLowerCase("pt-BR"))) { setErro("Já existe um cargo com esse nome."); return; }
+    const modelo = MODELOS_CARGO.find(m => m.id === origem);
+    const acessos = modelo ? acessosDoModelo(modelo, dados.modulos) : origem === "copia" ? { ...rascunho } : paraEdicao(dados.modulos, undefined);
+    setSalvando(true); setErro(null);
+    try {
+      const novo = await OpcoesColaboradorService.criarCargo(nome);
+      const salvo = await acessoService.salvarCargo(novo.id, acessos);
+      onAtualizar({ ...dados, cargos: [...cargos, salvo] });
+      setIdCargo(salvo.idCargo); setRascunho(paraEdicao(dados.modulos, salvo.acessos));
+      setCriando(false); setOk(true);
+    } catch (e) {
+      setErro(e instanceof Error && e.message ? e.message : "Não foi possível criar o cargo.");
+    } finally {
+      setSalvando(false);
+    }
+  };
+  const aplicarModelo = (id: string) => {
+    const modelo = MODELOS_CARGO.find(m => m.id === id);
+    setModeloAplicar("");
+    if (modelo) { setRascunho(acessosDoModelo(modelo, dados.modulos)); setOk(false); }
+  };
   return (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-      <ul className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-100 p-2 md:w-56 md:flex-col md:border-b-0 md:border-r" aria-label="Cargos">
+      <div className="flex shrink-0 flex-col border-b border-slate-100 md:w-56 md:border-b-0 md:border-r">
+      <div className="flex gap-1 p-2 pb-0">
+        <button type="button" onClick={() => abrirNovo(false)} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-blue-600 px-2 py-1.5 text-xs font-bold text-white hover:bg-blue-700"><Plus className="h-3.5 w-3.5" />Novo cargo</button>
+        {cargo && <button type="button" onClick={() => abrirNovo(true)} aria-label={`Copiar o cargo ${cargo.nmCargo}`} title="Copiar este cargo" className="rounded-xl border border-slate-200 px-2 py-1.5 text-slate-500 hover:bg-slate-50"><Copy className="h-3.5 w-3.5" /></button>}
+      </div>
+      <ul className="flex gap-1 overflow-x-auto p-2 md:flex-1 md:flex-col md:overflow-y-auto" aria-label="Cargos">
         {cargos.map(c => (
           <li key={c.idCargo}>
             <button type="button" onClick={() => escolher(c)} aria-current={c.idCargo === idCargo}
@@ -148,8 +192,44 @@ function Cargos({ dados, onAtualizar }: { dados: Acessos; onAtualizar: (d: Acess
           </li>
         ))}
       </ul>
+      </div>
+      {criando ? (
+        <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4" aria-label="Novo cargo">
+          <h3 className="text-sm font-bold text-slate-800">Novo cargo</h3>
+          <label className="block text-xs font-bold text-slate-500">Começar de
+            <select aria-label="Começar de" value={origem} onChange={e => escolherOrigem(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-700">
+              <option value="branco">Em branco (só o perfil)</option>
+              {cargo && <option value="copia">Cópia de {cargo.nmCargo}</option>}
+              <optgroup label="Modelos prontos">
+                {MODELOS_CARGO.map(m => <option key={m.id} value={m.id}>{m.nome} — {m.resumo}</option>)}
+              </optgroup>
+            </select>
+          </label>
+          <label className="block text-xs font-bold text-slate-500">Nome do cargo
+            <input aria-label="Nome do cargo" value={nomeNovo} onChange={e => setNomeNovo(e.target.value)} maxLength={100} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-700" />
+          </label>
+          <p className="text-xs text-slate-500">O cargo nasce com os acessos escolhidos e dá para ajustar tudo depois. Nos modelos, "Registrar" vale como Editar até o nível próprio existir.</p>
+          {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
+          <div className="mt-auto flex justify-end gap-2">
+            <button type="button" onClick={() => { setCriando(false); setErro(null); }} className="rounded-xl px-4 py-2 text-sm font-medium text-slate-500 hover:bg-slate-100">Cancelar</button>
+            <button type="button" disabled={salvando} onClick={() => void criar()} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-40">
+              {salvando && <Loader2 className="h-4 w-4 animate-spin" />}Criar cargo
+            </button>
+          </div>
+        </section>
+      ) : !cargo ? (
+        <p className="flex-1 p-8 text-center text-sm text-slate-400">Nenhum cargo ainda. Crie o primeiro em "Novo cargo", em branco ou a partir de um modelo pronto.</p>
+      ) : (
       <section className="flex min-h-0 flex-1 flex-col" aria-label={`Acessos do cargo ${cargo?.nmCargo ?? ""}`}>
-        <p className="px-4 pt-3 text-xs text-slate-500">Todo usuário com o cargo <strong>{cargo?.nmCargo}</strong> ({qtPessoas} pessoa(s)) recebe pelo menos estes acessos. Exceções por pessoa ficam em Acessos.</p>
+        <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500"><Wand2 className="h-3.5 w-3.5 text-blue-600" />Aplicar modelo
+            <select aria-label="Aplicar modelo de cargo" value={modeloAplicar} disabled={!cargo} onChange={e => aplicarModelo(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700">
+              <option value="">Escolher…</option>
+              {MODELOS_CARGO.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="px-4 pt-2 text-xs text-slate-500">Todo usuário com o cargo <strong>{cargo?.nmCargo}</strong> ({qtPessoas} pessoa(s)) recebe pelo menos estes acessos. Exceções por pessoa ficam em Acessos.</p>
         <ul className="flex-1 divide-y divide-slate-100 overflow-y-auto px-4">
           {dados.modulos.filter(m => !ehSubacesso(m)).map(m => (
             <li key={m} className="py-3">
@@ -187,6 +267,7 @@ function Cargos({ dados, onAtualizar }: { dados: Acessos; onAtualizar: (d: Acess
           </button>
         </footer>
       </section>
+      )}
     </div>
   );
 }

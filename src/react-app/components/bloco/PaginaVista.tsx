@@ -380,7 +380,7 @@ export default function PaginaVista({ pagina, numero, itens, zoom, config, selec
     else onItens(pintarItens(itens, selecao, acao));
   };
 
-  const cursorCss = config.ferramenta === "nenhuma" ? "default" : config.ferramenta === "mao" ? "grab" : config.ferramenta === "texto" ? "text" : config.ferramenta === "laco" ? "default" : config.ferramenta === "borracha" ? "none" : "crosshair";
+  const cursorCss = config.ferramenta === "nenhuma" || config.ferramenta === "mao" ? "grab" : config.ferramenta === "texto" ? "text" : config.ferramenta === "laco" ? "default" : config.ferramenta === "borracha" ? "none" : "crosshair";
 
   return (
     <div ref={caixaRef} className="relative mx-auto shadow-md ring-1 ring-slate-300/70" style={{ width: largura, height: altura }}
