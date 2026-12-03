@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-bloco-recentes-cores",
+    data: "2026-12-03",
+    titulo: "Bloco de notas: Recentes, rolagem do PC e cores livres",
+    texto: "A tela inicial do Bloco de notas tem a linha Recentes com o que você abriu por último. No caderno, a rodinha do mouse rola (Ctrl + rodinha dá zoom no cursor) e, sem ferramenta escolhida, o cursor vira mãozinha para arrastar a folha. O + ao lado das cores abre o seletor completo: paleta livre, hexadecimal, RGB, conta-gotas e as cores recentes.",
+    onde: { rotulo: "Mapeamentos → Bloco de notas", caminho: "/mapeamentos/bloco-notas" },
+  },
+  {
     id: "2026-12-03-planilhas-navegacao",
     data: "2026-12-03",
     titulo: "Planilhas: R$, zoom, celular e ajuda das fórmulas",
