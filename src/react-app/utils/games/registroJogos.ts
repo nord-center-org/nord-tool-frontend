@@ -317,6 +317,15 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     cenarios: [{ valor: "gramado", rotulo: "Gramado Clássico" }, { valor: "society", rotulo: "Society com Tabelas" }, { valor: "praia", rotulo: "Arena de Praia" }],
     rotuloCenario: "Campo", botoes: { a: "Chute / Passe", b: "Carrinho" },
   },
+  fighter: {
+    id: "fighter",
+    modos: [
+      { valor: "versus", rotulo: "Versus", rotuloSolo: "Contra bots", regraSolo: "sobreviva aos lutadores controlados pelo jogo." },
+      { valor: "copa", rotulo: "Copa (99 segundos)", rotuloSolo: "Copa contra bots", regraSolo: "some nocautes e pontos antes do limite de 99 segundos." },
+    ],
+    cenarios: [{ valor: "vulcao", rotulo: "Caldeira Vulcânica" }, { valor: "glaciar", rotulo: "Glaciar Suspenso" }, { valor: "industria", rotulo: "Forja Industrial" }],
+    rotuloCenario: "Arena", botoes: { a: "Ataque", b: "Especial / Forma" },
+  },
 };
 
 export const ehJogavel = (id: string) => id in JOGAVEIS;
