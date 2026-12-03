@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-pendencias-canteiro",
+    data: "2026-12-03",
+    titulo: "Mapeamento de pendências do canteiro",
+    texto: "Registre pendências do canteiro com foto, local e descrição. No dia seguinte, cada uma volta com a foto antiga ao lado da nova: Corrigido (com a foto do depois) ou \"Não corrigido desde dd/mm\". O Relatório do dia junta as abertas, com os dias em atraso, e as novas, pronto para mandar nos grupos.",
+    onde: { rotulo: "Mapeamentos → Mapeamento de pendências", caminho: "/mapeamentos/pendencias?aba=canteiro" },
+  },
+  {
     id: "2026-12-03-menu-busca-tela-cheia",
     data: "2026-12-03",
     titulo: "Menu com busca e telas na largura toda",
