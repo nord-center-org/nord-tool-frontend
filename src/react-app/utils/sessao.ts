@@ -27,10 +27,14 @@ export type Modulo =
   | "BLOCO_NOTAS"
   | "CUBICAGEM"
   | "TREINOS"
+  | "ACADEMICO"
   | "REPERTORIO"
   | "TREINAMENTOS"
   | "PROJETOS"
   | "FVS"
+  | "MAPAS_MENTAIS"
+  | "FLUXO_ATIVIDADES"
+  | "DIARIO_OBRA"
   | "TELAS_EM_CONSTRUCAO"
   | "SESSAO_CONTINUA"
   | "GAMES"
@@ -110,18 +114,20 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/mapeamentos/cubicagem", "CUBICAGEM"],
   ["/mapeamentos/lote-ceramica", "MAPEAMENTOS"],
   ["/gestao/treinos", "TREINOS"],
+  ["/gestao/academico", "ACADEMICO"],
   ["/gestao/repertorio", "REPERTORIO"],
   ["/gestao/games", "GAMES"],
   ["/gestao/marketing", "MARKETING"],
   ["/treinamentos", "TREINAMENTOS"],
   ["/organizacional/projetos", "PROJETOS"],
   ["/organizacional/fvs", "FVS"],
+  ["/organizacional/fluxograma", "FLUXO_ATIVIDADES"],
+  ["/ferramentas/mapas-mentais", "MAPAS_MENTAIS"],
+  ["/ferramentas/editor-imagem", "BLOCO_NOTAS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],
   ["/organizacional/rte", "TELAS_EM_CONSTRUCAO"],
-  ["/organizacional/diario-obras", "TELAS_EM_CONSTRUCAO"],
-  ["/organizacional/fluxograma", "TELAS_EM_CONSTRUCAO"],
-  ["/gestao/academico", "TELAS_EM_CONSTRUCAO"],
+  ["/organizacional/diario-obras", "DIARIO_OBRA"],
 ];
 
 export function moduloDaRota(caminho: string): Modulo | null {

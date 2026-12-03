@@ -35,12 +35,14 @@ import { menosMovimentoEfetivo } from "@/react-app/utils/tema";
 const Escadinha = lazy(() => import("@/react-app/pages/Escadinha"));
 const Sac = lazy(() => import("@/react-app/pages/Sac"));
 const Placas = lazy(() => import("@/react-app/pages/Placas"));
+const DiarioObra = lazy(() => import("@/react-app/pages/DiarioObra"));
 const BlocoNotas = lazy(() => import("@/react-app/pages/BlocoNotas"));
 const Cubicagem = lazy(() => import("@/react-app/pages/Cubicagem"));
 // App 11.0: página da câmera ao vivo que o serviço do app abre fora da tela (sem menu nem layout).
 const CameraServico = lazy(() => import("@/react-app/pages/CameraServico"));
 const LoteCeramica = lazy(() => import("@/react-app/pages/LoteCeramica"));
 const Treinamentos = lazy(() => import("@/react-app/pages/Treinamentos"));
+const Academico = lazy(() => import("@/react-app/pages/Academico"));
 const Projetos = lazy(() => import("@/react-app/pages/Projetos"));
 const Fvs = lazy(() => import("@/react-app/pages/Fvs"));
 const Pendencias = lazy(() => import("@/react-app/pages/Pendencias"));
@@ -49,6 +51,8 @@ const GamesControle = lazy(() => import("@/react-app/pages/GamesControle"));
 const Repertorio = lazy(() => import("@/react-app/pages/Repertorio"));
 const Marketing = lazy(() => import("@/react-app/pages/Marketing"));
 const MarketingConectar = lazy(() => import("@/react-app/pages/MarketingConectar"));
+const MapasMentais = lazy(() => import("@/react-app/pages/MapasMentais"));
+const FerramentaEditorImagem = lazy(() => import("@/react-app/pages/FerramentaEditorImagem"));
 
 function CarregandoTela() {
   const { pathname } = useLocation();
@@ -122,9 +126,11 @@ export default function App() {
   
             {/* Organizacional */}
             <Route path="organizacional/rte" element={<ConcretagemInProgress />} />
-            <Route path="organizacional/diario-obras" element={<ConcretagemInProgress />} />
+            <Route path="organizacional/diario-obras" element={<Suspense fallback={<CarregandoTela />}><DiarioObra /></Suspense>} />
             <Route path="organizacional/escadinha" element={<Suspense fallback={<CarregandoTela />}><Escadinha /></Suspense>} />
-            <Route path="organizacional/fluxograma" element={<ConcretagemInProgress />} />
+            <Route path="organizacional/fluxograma" element={<Suspense fallback={<CarregandoTela />}><MapasMentais fluxo /></Suspense>} />
+            <Route path="ferramentas/mapas-mentais" element={<Suspense fallback={<CarregandoTela />}><MapasMentais /></Suspense>} />
+            <Route path="ferramentas/editor-imagem" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorImagem /></Suspense>} />
             <Route path="organizacional/controle-chaves" element={<ControleChavesPage />} />
             <Route path="treinamentos" element={<Suspense fallback={<CarregandoTela />}><Treinamentos /></Suspense>} />
             <Route path="organizacional/fvs" element={<Suspense fallback={<CarregandoTela />}><Fvs /></Suspense>} />
@@ -137,7 +143,7 @@ export default function App() {
             <Route path="gestao/repertorio" element={<Suspense fallback={<CarregandoTela />}><Repertorio /></Suspense>} />
             <Route path="gestao/marketing" element={<Suspense fallback={<CarregandoTela />}><Marketing /></Suspense>} />
             <Route path="gestao/marketing/conectar" element={<Suspense fallback={<CarregandoTela />}><MarketingConectar /></Suspense>} />
-            <Route path="gestao/academico" element={<ConcretagemInProgress />} />
+            <Route path="gestao/academico" element={<Suspense fallback={<CarregandoTela />}><Academico /></Suspense>} />
             <Route path="gestao/casamento" element={<CasamentoPage />} />
             <Route path="gestao/games" element={<Suspense fallback={<CarregandoTela />}><Games /></Suspense>} />
             <Route path="gestao/games/controle" element={<Suspense fallback={<CarregandoTela />}><GamesControle /></Suspense>} />

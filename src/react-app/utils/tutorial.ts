@@ -59,9 +59,11 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/mapeamentos/placas": "Placas de aviso da obra a partir de modelos (fundo com marca d'água, logo, texto e rodapé), em PNG ou PDF para imprimir.",
   "/mapeamentos/relatorio-fotografico": "Fotos organizadas por item, com edição e PDF pronto no padrão da obra.",
   "/organizacional/rte": EM_BREVE,
-  "/organizacional/diario-obras": EM_BREVE,
+  "/organizacional/diario-obras": "Fotos de cada dia da obra com legenda, PDF automático ao fechar o dia e vídeo da evolução do período.",
   "/organizacional/escadinha": "O prédio 3D da torre montado a partir da prancha: gire, toque num pavimento para ver a planta 2D e acompanhe os ciclos da escadinha.",
-  "/organizacional/fluxograma": EM_BREVE,
+  "/organizacional/fluxograma": "Os fluxos da equipe em mapa: cada etapa com responsável, prazo e status, o resumo do que está a fazer, fazendo, feito ou bloqueado, e as etapas com prazo no Cronograma semanal.",
+  "/ferramentas/mapas-mentais": "Seus mapas mentais: nó central e ramos, em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e links; baixe em PNG ou PDF.",
+  "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
   "/treinamentos": "Quem já foi treinado na obra: crie o modelo da planilha (o que é cada coluna), importe o TRC com prévia e acompanhe o checklist e os ativos sem treinamento.",
   "/organizacional/fvs": "As FVs que cada ciclo da Escadinha exige e o que falta abrir no Snag: ao iniciar um ciclo num pavimento, as FVs dele aparecem como pendentes de criar.",
@@ -71,7 +73,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/gestao/financeiro": "Quanto sobra no mês, extrato, gráficos e investimentos.",
   "/gestao/treinos": "Fichas de treino com a faixa do mês, dieta (calculadora, metas, pratos e receitas) e medidas corporais com gráfico e gordura estimada.",
   "/gestao/repertorio": "Envie uma música: tom, BPM, acordes e o baixo reconhecidos; mude o tom e o andamento, separe as faixas e toque junto com a cifra rolando e o instrumento ao lado (ou escreva a cifra tocando). Em Criar, monte músicas faixa por faixa; o instrumento online toca na tela.",
-  "/gestao/academico": EM_BREVE,
+  "/gestao/academico": "Seus cursos com a ementa e as matérias por semestre; cada matéria tem os cadernos, planilhas e documentos dela e as provas e entregas, que entram no Cronograma semanal.",
   "/gestao/casamento": "Fornecedores, convidados e marcos do casamento, tudo num lugar só.",
   "/gestao/games": "A Central de jogos: escolha um jogo, jogue sozinho contra bots, no celular ou com a turma (até 8).",
   "/gestao/caixinha": "As despesas da caixinha: quem gastou, o que foi pago e os comprovantes.",
@@ -83,6 +85,7 @@ const DESCRICAO_DOS_GRUPOS: Record<string, string> = {
   "Mapeamentos": "Levantamentos de campo: contagens, quantitativos e relatórios com fotos.",
   "Organizacional": "A rotina da obra: chaves, cronograma, medições e controles.",
   "Gestão Individual": "Ferramentas pessoais: finanças, treinos, casamento e caixinha.",
+  "Ferramentas": "Utilitários para qualquer tela: mapas mentais e editor de imagem.",
 };
 
 // ---------------------------------------------------------------- tour geral
@@ -164,7 +167,7 @@ export function tutorialGeral({ nome, grupos, variasObras }: OpcoesTourGeral): T
   passos.push(
     {
       titulo: "App no celular",
-      texto: "Em “Baixar app Android” você baixa o NordTool para instalar no celular: abra o arquivo baixado e permita instalar (o Android pede isso para apps de fora da loja). No app você entra uma vez e não desconecta mais; ele fica ativo em segundo plano, mostra os avisos nas notificações e, quando sai versão nova, se atualiza sozinho (você só confirma). Os downloads vão para a pasta Downloads.",
+      texto: "Em “Baixar app Android” você baixa o NordTool para instalar no celular: abra o arquivo baixado e permita instalar (o Android pede isso para apps de fora da loja). No app você entra uma vez e não desconecta mais; ele fica ativo em segundo plano, mostra os avisos nas notificações e, quando sai versão nova, se atualiza sozinho (você só confirma). Os downloads vão para a pasta Downloads. No iPhone, “Instalar no iPhone” mostra como pôr o NordTool na Tela de Início pelo Safari: ele abre em tela cheia, recebe os avisos e já vem sempre atualizado.",
       alvo: { css: 'a[href="/app/nordtool.apk"]' },
       menu: "abrir",
     },
@@ -438,6 +441,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: "button", texto: "Nova placa" },
       },
       {
+        titulo: "Placa livre",
+        texto: "Monte a placa do zero, como num editor de design: texto, formas, ícones de segurança e logos soltos na folha, com camadas, grupos, cores em hexadecimal/RGB, transparência e sombra. O texto “{obra}” vira o nome da obra sozinho. Exporte em PNG ou PDF; quem é admin salva como modelo.",
+        alvo: { css: "button", texto: "Placa livre" },
+      },
+      {
         titulo: "Modelos",
         texto: "Quem é admin de Placas monta os modelos: foto de fundo com marca d'água, logo, caixa “OBRA:”, quadro de texto (fonte, tamanho, alinhamento) e rodapé.",
         alvo: { css: "[role=tab]", texto: "Modelos" },
@@ -573,6 +581,60 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       ajudaNoCanto("Controle de FVs"),
     ],
   },
+  "/ferramentas/mapas-mentais": {
+    titulo: "Mapas mentais",
+    passos: [
+      cabecalho("Mapas mentais", "Seus mapas: só você vê os que cria aqui."),
+      {
+        titulo: "Criar e abrir",
+        texto: "Crie um mapa escolhendo o layout (mapa, árvore, organograma ou linha do tempo; dá para trocar depois) e toque num card para abrir. Tudo salva sozinho.",
+        alvo: { css: "button", texto: "Novo" },
+      },
+      {
+        titulo: "Teclado e toque",
+        texto: "Com um tópico selecionado: Tab cria um filho, Enter um irmão, F2 (ou começar a digitar) edita, Delete apaga, Espaço recolhe o ramo e as setas navegam. Arraste um tópico sobre outro para mudar de ramo; arraste o fundo para mover a tela e use Ctrl + rodinha ou a pinça para zoom. Ctrl+Z desfaz.",
+      },
+      {
+        titulo: "Detalhes e exportar",
+        texto: "No painel ao lado mude cor, ícone, nota e link do tópico. \"Colar tópicos\" transforma uma lista com recuo em ramos. PNG e PDF baixam o mapa inteiro.",
+      },
+      ajudaNoCanto("Mapas mentais"),
+    ],
+  },
+  "/ferramentas/editor-imagem": {
+    titulo: "Editor de imagem",
+    passos: [
+      {
+        titulo: "Editor de imagem",
+        texto: "Abra uma imagem do aparelho (ou comece uma em branco) e edite com camadas, pincel, borracha, formas, texto, seleção e ajustes de cor. Baixe o resultado em PNG ou JPG. É o mesmo editor do relatório fotográfico, das placas e do bloco de notas.",
+      },
+      ajudaNoCanto("Editor de imagem"),
+    ],
+  },
+  "/organizacional/fluxograma": {
+    titulo: "Fluxo de atividades",
+    passos: [
+      cabecalho("Fluxo de atividades", "Os fluxos são da equipe: todos com acesso veem e editam o mesmo mapa."),
+      {
+        titulo: "Criar e abrir",
+        texto: "Crie um mapa escolhendo o layout (mapa, árvore, organograma ou linha do tempo; dá para trocar depois) e toque num card para abrir. Tudo salva sozinho.",
+        alvo: { css: "button", texto: "Novo" },
+      },
+      {
+        titulo: "Teclado e toque",
+        texto: "Com um tópico selecionado: Tab cria um filho, Enter um irmão, F2 (ou começar a digitar) edita, Delete apaga, Espaço recolhe o ramo e as setas navegam. Arraste um tópico sobre outro para mudar de ramo; arraste o fundo para mover a tela e use Ctrl + rodinha ou a pinça para zoom. Ctrl+Z desfaz.",
+      },
+      {
+        titulo: "Detalhes e exportar",
+        texto: "No painel ao lado mude cor, ícone, nota e link do tópico. \"Colar tópicos\" transforma uma lista com recuo em ramos. PNG e PDF baixam o mapa inteiro.",
+      },
+      {
+        titulo: "Responsável, prazo e status",
+        texto: "Cada etapa tem responsável, prazo e status (a fazer, fazendo, feito, bloqueado). O prazo vencido fica em vermelho e o resumo acima do mapa conta as etapas de cada status. Toda etapa com prazo aparece no Cronograma semanal de quem criou o fluxo e acompanha o mapa (nome, prazo e status). Se outra pessoa salvar ao mesmo tempo, a tela avisa e oferece recarregar, sem apagar o que ela fez.",
+      },
+      ajudaNoCanto("Fluxo de atividades"),
+    ],
+  },
   "/organizacional/projetos": {
     titulo: "Controle de projetos",
     passos: [
@@ -600,6 +662,23 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: '[data-tutorial="treinamentos-etapas"]' },
       },
       ajudaNoCanto("Treinamentos"),
+    ],
+  },
+  "/organizacional/diario-obras": {
+    titulo: "Diário de obras",
+    passos: [
+      cabecalho("Diário de obras", "Cada dia da obra com fotos e legendas; ao fechar o dia, o PDF sai pronto no padrão do Relatório fotográfico."),
+      {
+        titulo: "Registrar hoje",
+        texto: "Abra o dia de hoje, tire as fotos em sequência ou envie várias da galeria e escreva a legenda do que aconteceu. \"Outro dia\" registra um dia que passou.",
+        alvo: { css: "button", texto: "Registrar hoje" },
+      },
+      {
+        titulo: "Dias e período",
+        texto: "Em Dias ficam os dias registrados. Em Período, escolha de quando a quando (ou dias específicos) para um PDF único ou um vídeo de evolução com as fotos em ordem e a data na tela; os dois se compartilham pelo WhatsApp num toque.",
+        alvo: { css: '[data-tutorial="diario-abas"]' },
+      },
+      ajudaNoCanto("Diário de obras"),
     ],
   },
   "/mapeamentos/relatorio-fotografico": {
@@ -767,6 +846,31 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: '[aria-label="Histórico"]' },
       },
       ajudaNoCanto("Treinos"),
+    ],
+  },
+  "/gestao/academico": {
+    titulo: "Desenvolvimento acadêmico",
+    passos: [
+      cabecalho("Desenvolvimento acadêmico", "Seus cursos: a ementa, as matérias por semestre, o material de cada uma e as provas e entregas."),
+      {
+        titulo: "Novo curso",
+        texto: "Dê o nome, a instituição, o período e a ementa e cole a lista de matérias, uma por linha. Uma linha \"1º semestre\" vale para as de baixo, e o professor e o semestre podem vir depois de \" - \" (ex.: Cálculo I - Prof. Ana - 1). Marque para criar um caderno no Bloco de notas para cada matéria.",
+        alvo: { css: "button", texto: "Novo curso" },
+      },
+      {
+        titulo: "Cursos",
+        texto: "Toque num curso para ver a ementa e as matérias agrupadas por semestre, em cards ou em lista.",
+        alvo: { css: 'ul[aria-label="Cursos"]' },
+      },
+      {
+        titulo: "Dentro da matéria",
+        texto: "O material da matéria são os cadernos, planilhas e documentos do Bloco de notas com a etiqueta dela: abra aqui mesmo, crie um novo ou traga um que já existe. No Bloco de notas eles aparecem com a etiqueta da matéria.",
+      },
+      {
+        titulo: "Provas e entregas",
+        texto: "Cadastre a data, a matéria e o tipo (prova, entrega ou trabalho). Cada uma vira uma demanda da categoria Acadêmica no Cronograma semanal: mudar a data lá muda aqui, e excluir aqui tira de lá.",
+      },
+      ajudaNoCanto("Desenvolvimento acadêmico"),
     ],
   },
   "/gestao/repertorio": {

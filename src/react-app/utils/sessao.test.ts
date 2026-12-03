@@ -88,15 +88,23 @@ test("telas que antes abriam para todos agora dependem do acesso", () => {
   const sem: { cdModulo: string; cdAcao: string }[] = [];
   for (const rota of ["/mapeamentos/bloco-notas", "/mapeamentos/cubicagem", "/gestao/treinos", "/gestao/repertorio", "/organizacional/rte",
     "/organizacional/diario-obras", "/organizacional/fluxograma", "/organizacional/fvs", "/organizacional/projetos", "/treinamentos",
-    "/gestao/academico", "/mapeamentos/pendencias"]) {
+    "/gestao/academico", "/mapeamentos/pendencias", "/ferramentas/mapas-mentais", "/ferramentas/editor-imagem"]) {
     assert.equal(podeAbrirRota(sem, rota), false, rota);
   }
   assert.equal(podeAbrirRota([{ cdModulo: "BLOCO_NOTAS", cdAcao: "LEITURA" }], "/mapeamentos/bloco-notas"), true);
   assert.equal(podeAbrirRota([{ cdModulo: "TELAS_EM_CONSTRUCAO", cdAcao: "LEITURA" }], "/organizacional/rte"), true);
   assert.equal(podeAbrirRota([{ cdModulo: "TREINAMENTOS", cdAcao: "LEITURA" }], "/treinamentos"), true);
+  assert.equal(podeAbrirRota([{ cdModulo: "DIARIO_OBRA", cdAcao: "LEITURA" }], "/organizacional/diario-obras"), true);
+  assert.equal(podeAbrirRota([{ cdModulo: "TELAS_EM_CONSTRUCAO", cdAcao: "LEITURA" }], "/organizacional/diario-obras"), false);
   assert.equal(podeAbrirRota([{ cdModulo: "PROJETOS", cdAcao: "LEITURA" }], "/organizacional/projetos"), true);
   assert.equal(podeAbrirRota([{ cdModulo: "FVS", cdAcao: "LEITURA" }], "/organizacional/fvs"), true);
+  assert.equal(podeAbrirRota([{ cdModulo: "ACADEMICO", cdAcao: "LEITURA" }], "/gestao/academico"), true);
+  assert.equal(podeAbrirRota([{ cdModulo: "TELAS_EM_CONSTRUCAO", cdAcao: "LEITURA" }], "/gestao/academico"), false);
   assert.equal(podeAbrirRota([{ cdModulo: "TELAS_EM_CONSTRUCAO", cdAcao: "LEITURA" }], "/treinamentos"), false);
+  assert.equal(podeAbrirRota([{ cdModulo: "FLUXO_ATIVIDADES", cdAcao: "LEITURA" }], "/organizacional/fluxograma"), true);
+  assert.equal(podeAbrirRota([{ cdModulo: "TELAS_EM_CONSTRUCAO", cdAcao: "LEITURA" }], "/organizacional/fluxograma"), false);
+  assert.equal(podeAbrirRota([{ cdModulo: "MAPAS_MENTAIS", cdAcao: "LEITURA" }], "/ferramentas/mapas-mentais"), true);
+  assert.equal(podeAbrirRota([{ cdModulo: "BLOCO_NOTAS", cdAcao: "LEITURA" }], "/ferramentas/editor-imagem"), true);
   // seguem abertas a todos: início, SAC, configurações e a conta
   for (const rota of ["/", "/sac", "/configuracoes", "/conta/dados"]) assert.equal(podeAbrirRota(sem, rota), true, rota);
 });
