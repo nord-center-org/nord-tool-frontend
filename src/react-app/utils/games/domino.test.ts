@@ -27,6 +27,18 @@ test("detecta peça compatível em qualquer ponta", () => {
   assert.equal(temJogadaDomino(m, [5, 3]), true);
   assert.equal(temJogadaDomino(m, [1, 3]), false);
 });
+test("sem peças na mesa existe jogada e a maior bucha abre a partida", () => {
+  const e = criarEstadoDomino({ semente: 23, jogadores: 2 });
+  const j = e.inicial;
+  e.proximo = j;
+  e.maos[j] = [{ id: "2-2", a: 2, b: 2 }, { id: "6-6", a: 6, b: 6 }];
+  assert.equal(temJogadaDomino(e.maos[j], null), true);
+  const invalida = aplicarAcaoDomino(e, { tipo: "jogar", jogador: j, indice: 0, ponta: "esquerda" });
+  assert.equal(invalida, e);
+  const valida = aplicarAcaoDomino(e, { tipo: "jogar", jogador: j, indice: 1, ponta: "esquerda" });
+  assert.equal(valida.mesa[0].id, "6-6");
+});
+
 test("ação fora da vez não altera o estado", () => {
   const e = criarEstadoDomino({ semente: 41, jogadores: 2 });
   assert.equal(aplicarAcaoDomino(e, { tipo: "passar", jogador: (e.proximo + 1) % 2 }), e);
