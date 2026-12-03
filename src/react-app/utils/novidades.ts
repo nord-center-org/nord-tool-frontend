@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-ouvir-audio-cameras",
+    data: "2026-12-03",
+    titulo: "Estúdio: ouvir o áudio das câmeras",
+    texto: "O Mixer da Mesa ganhou o botão “Ouvir o áudio também e as câmeras”: ele toca neste aparelho a mesma mistura que vai para a gravação, com o som de todas as câmeras e a música de fundo. Use fone para não microfonar.",
+    onde: { rotulo: "Estúdio → Gravação → Mesa", caminho: "/gestao/repertorio?aba=gravacao" },
+  },
+  {
     id: "2026-12-03-escadinha-2d-marcar",
     data: "2026-12-03",
     titulo: "Escadinha: marque direto na grade e use tela cheia",

@@ -16,7 +16,7 @@ test("projeto novo tem o vídeo inteiro num trecho e os canais no zero", () => {
   const p = projeto();
   assert.deepEqual(p.cortes, [{ id: "t1", inicio: 0, fim: 60 }]);
   assert.equal(duracaoEditada(p.cortes), 60);
-  assert.deepEqual(p.canais.gui, { ganhoDb: 0, mudo: false, pan: 0 });
+  assert.deepEqual(p.canais.gui, { ganhoDb: 0, mudo: false, pan: 0, solo: false });
 });
 
 test("dividir, apagar e converter entre o tempo editado e o da gravação", () => {
@@ -84,7 +84,20 @@ test("mudo e áudio externo substituindo zeram as câmeras", () => {
   p.canais.bat = { ganhoDb: -3, mudo: true, pan: 0 };
   assert.equal(ganhosNoTempo(p, 0).bat, 0);
   p.externo = { faixaId: "x", nome: "mesa.wav", deslocamento: 2, ganhoDb: 0, substituir: true };
-  assert.deepEqual(ganhosNoTempo(p, 0), { bat: 0, gui: 0 });
+  assert.deepEqual(ganhosNoTempo(p, 0), { bat: 0, gui: 0, externo: 1 });
+});
+
+test("mixer multitrack aplica mute, solo e ganho às trilhas isoladas", () => {
+  const p = projeto();
+  p.faixasAudio = [
+    { id: "met", faixaId: "met", nome: "Metrônomo", inicio: 0, ganhoDb: -6, mudo: false, solo: true },
+    { id: "voz", faixaId: "voz", nome: "Voz", inicio: 0, ganhoDb: 0, mudo: false, solo: false },
+  ];
+  const ganhos = ganhosNoTempo(p, 0);
+  assert.equal(ganhos.bat, 0);
+  assert.equal(ganhos.gui, 0);
+  assert.ok(Math.abs(ganhos.met - dbParaLinear(-6)) < 1e-9);
+  assert.equal(ganhos.voz, 0);
 });
 
 test("peso do intervalo com rampa", () => {

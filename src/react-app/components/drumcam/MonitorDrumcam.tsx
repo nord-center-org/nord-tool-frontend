@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Battery, BatteryCharging, Camera, Circle, Clock, Flashlight, Grid2x2, Grid3x3, Maximize2, Mic, MicOff, Minimize2,
+  Battery, BatteryCharging, Camera, Circle, Clock, Flashlight, FlipHorizontal, Grid2x2, Grid3x3, Maximize2, Mic, MicOff, Minimize2, RotateCw,
   Pencil, Power, Radar, Square, Volume2, VolumeX, X,
 } from "lucide-react";
 import {
@@ -13,6 +13,7 @@ import { BotaoIcone, Deslizador, Painel, VideoAoVivo } from "./ui";
 interface Evento { id: string; camera: string; nome: string; hora: number; miniatura: string }
 interface Ajustes { movimento: boolean; sensibilidade: number; gravarClipes: boolean; som: boolean; notificar: boolean; relogio: boolean }
 const AJUSTES_PADRAO: Ajustes = { movimento: false, sensibilidade: 6, gravarClipes: true, som: true, notificar: false, relogio: true };
+type Orientacao = { rotacao: 0 | 90 | 180 | 270; espelhar: boolean };
 
 function lerAjustes(): Ajustes {
   try { return { ...AJUSTES_PADRAO, ...JSON.parse(localStorage.getItem("drumcam-monitor") || "{}") }; } catch { return AJUSTES_PADRAO; }
@@ -40,12 +41,16 @@ export default function MonitorDrumcam() {
   const [foco, setFoco] = useState<string | null>(null);
   const [grade, setGrade] = useState<0 | 1 | 4 | 9>(0);
   const [ajustes, setAjustes] = useState<Ajustes>(lerAjustes);
+  const [orientacoes, setOrientacoes] = useState<Record<string, Orientacao>>(() => {
+    try { return JSON.parse(localStorage.getItem("drumcam-monitor-orientacao") || "{}"); } catch { return {}; }
+  });
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [agora, setAgora] = useState(Date.now());
   const raiz = useRef<HTMLDivElement>(null);
   const [cheia, setCheia] = useState(false);
 
   useEffect(() => { try { localStorage.setItem("drumcam-monitor", JSON.stringify(ajustes)); } catch { /* sem armazenamento */ } }, [ajustes]);
+  useEffect(() => { try { localStorage.setItem("drumcam-monitor-orientacao", JSON.stringify(orientacoes)); } catch { /* sem armazenamento */ } }, [orientacoes]);
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { if (foco && !aoVivo.some(c => c.id === foco)) setFoco(null); }, [aoVivo, foco]);
   useEffect(() => {
@@ -88,11 +93,15 @@ export default function MonitorDrumcam() {
         {aoVivo.length === 0 ? (
           <p className="grid h-60 place-items-center text-center text-sm text-slate-500">{estado === "conectado" ? "Nenhuma câmera ao vivo. Ligue uma em Câmeras." : "Conectando ao NordTool…"}</p>
         ) : foco ? (
-          <TelaFoco id={foco} nome={aoVivo.find(c => c.id === foco)?.nome ?? ""} relogio={ajustes.relogio} agora={agora} fechar={() => setFoco(null)} />
+          <TelaFoco id={foco} nome={aoVivo.find(c => c.id === foco)?.nome ?? ""} relogio={ajustes.relogio} agora={agora}
+            orientacao={orientacoes[aoVivo.find(c => c.id === foco)?.nome ?? ""] ?? { rotacao: 0, espelhar: false }}
+            mudarOrientacao={p => { const nome = aoVivo.find(c => c.id === foco)?.nome ?? ""; setOrientacoes(o => ({ ...o, [nome]: { ...(o[nome] ?? { rotacao: 0, espelhar: false }), ...p } })); }}
+            fechar={() => setFoco(null)} />
         ) : (
           <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${colunas}, minmax(0, 1fr))` }}>
             {visiveis.map(c => (
-              <Mosaico key={c.id} id={c.id} nome={c.nome} ajustes={ajustes} agora={agora} abrir={() => setFoco(c.id)} aoMovimento={aoMovimento} />
+              <Mosaico key={c.id} id={c.id} nome={c.nome} ajustes={ajustes} agora={agora} abrir={() => setFoco(c.id)} aoMovimento={aoMovimento}
+                orientacao={orientacoes[c.nome] ?? { rotacao: 0, espelhar: false }} />
             ))}
           </div>
         )}
@@ -132,7 +141,7 @@ export default function MonitorDrumcam() {
 }
 
 /** Uma câmera na grade: leve, com nome, situação, bateria, relógio e detecção de movimento. */
-function Mosaico({ id, nome, ajustes, agora, abrir, aoMovimento }: { id: string; nome: string; ajustes: Ajustes; agora: number; abrir: () => void; aoMovimento: (e: Evento) => void }) {
+function Mosaico({ id, nome, ajustes, agora, abrir, aoMovimento, orientacao }: { id: string; nome: string; ajustes: Ajustes; agora: number; abrir: () => void; aoMovimento: (e: Evento) => void; orientacao: Orientacao }) {
   const c = useConexao(id, "baixa");
   const video = useRef<HTMLVideoElement | null>(null);
   const [alerta, setAlerta] = useState(0);
@@ -164,13 +173,13 @@ function Mosaico({ id, nome, ajustes, agora, abrir, aoMovimento }: { id: string;
           mini.getContext("2d")!.drawImage(v, 0, 0, 160, 90);
           const miniatura = mini.toDataURL("image/jpeg", 0.7);
           aoMovimento({ id: `${id}-${agoraMs}`, camera: id, nome, hora: agoraMs, miniatura });
-          if (ajustes.gravarClipes && c?.stream) void gravarClipe(c.stream, nome, miniatura, setClipe);
+          if (ajustes.gravarClipes && c?.stream) void gravarClipe(c.stream, nome, miniatura, setClipe, 15, "movimento", orientacao);
         }
       }
       anterior = atual;
     }, 300);
     return () => clearInterval(t);
-  }, [ajustes.movimento, ajustes.sensibilidade, ajustes.gravarClipes, aoMovimento, c?.stream, id, nome]);
+  }, [ajustes.movimento, ajustes.sensibilidade, ajustes.gravarClipes, aoMovimento, c?.stream, id, nome, orientacao]);
 
   const piscando = agora - alerta < 4000;
   const e = c?.estado;
@@ -178,7 +187,7 @@ function Mosaico({ id, nome, ajustes, agora, abrir, aoMovimento }: { id: string;
     <button type="button" onClick={abrir} aria-label={`Abrir ${nome}`}
       className={`group relative aspect-video overflow-hidden rounded bg-black text-left ring-2 ${piscando ? "ring-red-500" : "ring-transparent hover:ring-sky-500/60"}`}>
       <VideoAoVivo stream={c?.stream ?? null} className="h-full w-full object-cover" aoPronto={pronto}
-        estilo={c?.zoomDigital && c.zoomDigital > 1 ? { transform: `scale(${c.zoomDigital})` } : undefined} />
+        estilo={{ transform: `rotate(${orientacao.rotacao}deg) scaleX(${orientacao.espelhar ? -1 : 1}) scale(${c?.zoomDigital && c.zoomDigital > 1 ? c.zoomDigital : 1})` }} />
       <span className="absolute inset-x-0 top-0 flex items-center gap-1.5 bg-gradient-to-b from-black/70 to-transparent px-2 py-1 text-[11px] font-semibold text-white">
         <span className={`h-2 w-2 rounded-full ${c?.situacao === "aovivo" ? "bg-emerald-400" : c?.situacao === "caiu" ? "bg-red-500" : "animate-pulse bg-yellow-400"}`} />
         <span className="truncate">{nome}</span>
@@ -193,15 +202,39 @@ function Mosaico({ id, nome, ajustes, agora, abrir, aoMovimento }: { id: string;
 }
 
 /** Clipe de 15 s de uma câmera (movimento ou manual), direto para a galeria. */
-async function gravarClipe(stream: MediaStream, nome: string, miniatura: string, gravando: (b: boolean) => void, segundos = 15, origem: "movimento" | "clipe" = "movimento") {
+async function gravarClipe(stream: MediaStream, nome: string, miniatura: string, gravando: (b: boolean) => void, segundos = 15, origem: "movimento" | "clipe" = "movimento", orientacao: Orientacao = { rotacao: 0, espelhar: false }) {
   const { mime } = formatoDeGravacao(m => MediaRecorder.isTypeSupported(m));
-  const rec = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 2_500_000 });
+  const video = document.createElement("video");
+  video.muted = true; video.playsInline = true; video.srcObject = stream;
+  await video.play().catch(() => undefined);
+  const canvas = document.createElement("canvas");
+  const rot = orientacao.rotacao;
+  const trocaEixos = rot === 90 || rot === 270;
+  let largura = 0, altura = 0;
+  const desenhar = () => {
+    const w = video.videoWidth || 1280, h = video.videoHeight || 720;
+    const cw = trocaEixos ? h : w, ch = trocaEixos ? w : h;
+    if (cw !== largura || ch !== altura) { canvas.width = cw; canvas.height = ch; largura = cw; altura = ch; }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.save(); ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate(rot * Math.PI / 180);
+    ctx.scale(orientacao.espelhar ? -1 : 1, 1);
+    ctx.drawImage(video, -w / 2, -h / 2, w, h); ctx.restore();
+  };
+  let ativo = true, quadro = 0;
+  const loop = () => { if (!ativo) return; desenhar(); quadro = requestAnimationFrame(loop); };
+  loop();
+  const saida = canvas.captureStream(30);
+  for (const faixa of stream.getAudioTracks()) saida.addTrack(faixa);
+  const rec = new MediaRecorder(saida, { mimeType: mime || undefined, videoBitsPerSecond: 2_500_000 });
   const partes: Blob[] = [];
   rec.ondataavailable = ev => { if (ev.data.size) partes.push(ev.data); };
   gravando(true);
   rec.start(1000);
   await new Promise(r => setTimeout(r, segundos * 1000));
   await new Promise<void>(ok => { rec.onstop = () => ok(); rec.stop(); });
+  ativo = false; cancelAnimationFrame(quadro); video.pause(); video.srcObject = null;
+  saida.getVideoTracks().forEach(t => t.stop());
   gravando(false);
   const blob = new Blob(partes, { type: rec.mimeType || "video/webm" });
   await galeria.salvar({
@@ -211,7 +244,7 @@ async function gravarClipe(stream: MediaStream, nome: string, miniatura: string,
 }
 
 /** Câmera em tela cheia, qualidade alta, com todos os controles. */
-function TelaFoco({ id, nome, relogio, agora, fechar }: { id: string; nome: string; relogio: boolean; agora: number; fechar: () => void }) {
+function TelaFoco({ id, nome, relogio, agora, fechar, orientacao, mudarOrientacao }: { id: string; nome: string; relogio: boolean; agora: number; fechar: () => void; orientacao: Orientacao; mudarOrientacao: (p: Partial<Orientacao>) => void }) {
   const c = useConexao(id, "alta");
   const [ouvir, setOuvir] = useState(false);
   const [editando, setEditando] = useState(false);
@@ -258,7 +291,7 @@ function TelaFoco({ id, nome, relogio, agora, fechar }: { id: string; nome: stri
     if (!c) return;
     setAviso("Tirando a foto na resolução da câmera…");
     try {
-      const blob = await c.foto();
+      const blob = await transformarFoto(await c.foto(), orientacao);
       const url = URL.createObjectURL(blob);
       setFoto(url);
       const mini = await miniaturaDaImagem(url);
@@ -279,7 +312,7 @@ function TelaFoco({ id, nome, relogio, agora, fechar }: { id: string; nome: stri
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={onWheel}
         onDoubleClick={() => pedirZoom(1)}>
         <VideoAoVivo stream={c?.stream ?? null} mudo={!ouvir} className="h-full w-full object-contain"
-          estilo={{ transform: c?.zoomDigital && c.zoomDigital > 1 ? `scale(${c.zoomDigital})` : undefined }} />
+          estilo={{ transform: `rotate(${orientacao.rotacao}deg) scaleX(${orientacao.espelhar ? -1 : 1}) scale(${c?.zoomDigital && c.zoomDigital > 1 ? c.zoomDigital : 1})` }} />
         <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded bg-black/60 px-2 py-1 text-xs font-semibold text-white">
           <span className={`h-2 w-2 rounded-full ${c?.situacao === "aovivo" ? "bg-emerald-400" : "animate-pulse bg-yellow-400"}`} />{nome}
           {e && <span className="text-slate-300">· {e.largura}×{e.altura}</span>}
@@ -301,8 +334,10 @@ function TelaFoco({ id, nome, relogio, agora, fechar }: { id: string; nome: stri
         <input type="range" min={minZoom} max={maxZoom} step={0.1} value={zoomMostrado} onChange={ev => pedirZoom(Number(ev.target.value))}
           aria-label="Zoom" className="w-32 accent-yellow-400" />
         <BotaoIcone rotulo="Foto" onClick={() => void tirarFoto()}><Camera className="h-4 w-4" /></BotaoIcone>
+        <BotaoIcone rotulo={`Girar câmera (${(orientacao.rotacao + 90) % 360}°)`} onClick={() => mudarOrientacao({ rotacao: ((orientacao.rotacao + 90) % 360) as Orientacao["rotacao"] })}><RotateCw className="h-4 w-4" /><span>{orientacao.rotacao}°</span></BotaoIcone>
+        <BotaoIcone rotulo="Espelhar câmera" ativo={orientacao.espelhar} onClick={() => mudarOrientacao({ espelhar: !orientacao.espelhar })}><FlipHorizontal className="h-4 w-4" /></BotaoIcone>
         <BotaoIcone rotulo={clipe ? "Gravando clipe…" : "Gravar clipe de 30 s"} perigo={clipe} disabled={clipe || !c?.stream}
-          onClick={() => c?.stream && void gravarClipe(c.stream, nome, "", setClipe, 30, "clipe")}>{clipe ? <Square className="h-4 w-4" /> : <Circle className="h-4 w-4" />}</BotaoIcone>
+          onClick={() => c?.stream && void gravarClipe(c.stream, nome, "", setClipe, 30, "clipe", orientacao)}>{clipe ? <Square className="h-4 w-4" /> : <Circle className="h-4 w-4" />}</BotaoIcone>
         <BotaoIcone rotulo={ouvir ? "Parar de ouvir" : "Ouvir o áudio da câmera"} ativo={ouvir} onClick={() => setOuvir(o => !o)}>{ouvir ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</BotaoIcone>
         {e?.lanterna !== null && e?.lanterna !== undefined && (
           <BotaoIcone rotulo="Lanterna" ativo={e.lanterna} onClick={() => void c?.comando({ c: "lanterna", ligada: !e.lanterna })}><Flashlight className="h-4 w-4" /></BotaoIcone>
@@ -352,4 +387,21 @@ async function miniaturaDaImagem(url: string): Promise<string> {
   c.width = 320; c.height = Math.round(320 * (img.naturalHeight || 9) / (img.naturalWidth || 16));
   c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.7);
+}
+
+async function transformarFoto(blob: Blob, orientacao: Orientacao): Promise<Blob> {
+  if (!orientacao.rotacao && !orientacao.espelhar) return blob;
+  const imagem = await createImageBitmap(blob);
+  const trocaEixos = orientacao.rotacao === 90 || orientacao.rotacao === 270;
+  const canvas = document.createElement("canvas");
+  canvas.width = trocaEixos ? imagem.height : imagem.width;
+  canvas.height = trocaEixos ? imagem.width : imagem.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return blob;
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate(orientacao.rotacao * Math.PI / 180);
+  ctx.scale(orientacao.espelhar ? -1 : 1, 1);
+  ctx.drawImage(imagem, -imagem.width / 2, -imagem.height / 2);
+  imagem.close();
+  return new Promise(resolve => canvas.toBlob(b => resolve(b ?? blob), blob.type || "image/jpeg", 0.94));
 }

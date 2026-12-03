@@ -1,21 +1,21 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Camera, Clapperboard, FolderOpen, Loader2, MonitorPlay, Power, Radio, Smartphone, Video } from "lucide-react";
+import { Clapperboard, FolderOpen, Headphones, Loader2, MonitorPlay, Power, Radio, Smartphone, Video } from "lucide-react";
 import { ponteCameraServico, type EstadoCameraServico } from "@/react-app/utils/drumcamAoVivo";
 import { lerSessao } from "@/react-app/utils/sessao";
 import { ProvedorAoVivo, useAoVivo } from "./AoVivo";
 import CameraAoVivoTela from "./CameraAoVivoTela";
-import DrumcamClassico from "./DrumcamClassico";
 
 const EstudioDrumcam = lazy(() => import("./EstudioDrumcam"));
 const MonitorDrumcam = lazy(() => import("./MonitorDrumcam"));
 const GaleriaDrumcam = lazy(() => import("./GaleriaDrumcam"));
+const SalaDeVoz = lazy(() => import("./voz/SalaDeVoz"));
 
-type Aba = "estudio" | "monitor" | "galeria" | "cameras";
+type Aba = "estudio" | "monitor" | "galeria" | "voz";
 const ABAS: { id: Aba; nome: string; icone: typeof Video }[] = [
   { id: "estudio", nome: "Mesa", icone: Clapperboard },
   { id: "monitor", nome: "Monitoramento", icone: MonitorPlay },
   { id: "galeria", nome: "Galeria", icone: FolderOpen },
-  { id: "cameras", nome: "Câmeras", icone: Camera },
+  { id: "voz", nome: "Call / Sala de Voz", icone: Headphones },
 ];
 
 /**
@@ -30,7 +30,6 @@ export default function DrumcamRepertorio() {
     </ProvedorAoVivo>
   );
 }
-
 /** Nome desta câmera: o último usado neste aparelho. */
 function nomeSalvo(): string {
   try { return localStorage.getItem("drumcam-nome") || "Câmera do celular"; } catch { return "Câmera do celular"; }
@@ -92,7 +91,10 @@ function FaixaCameraServico({ estado, desligar }: { estado: EstadoCameraServico;
 function Mesa() {
   const { estado, cameras } = useAoVivo();
   const [aba, setAba] = useState<Aba>(() => {
-    try { return (localStorage.getItem("drumcam-aba") as Aba) || "estudio"; } catch { return "estudio"; }
+    try {
+      const salva = localStorage.getItem("drumcam-aba");
+      return (salva === "cameras" ? "voz" : salva as Aba) || "estudio";
+    } catch { return "estudio"; }
   });
   const [sendoCamera, setSendoCamera] = useState(false);
   const servico = useCameraServico();
@@ -133,10 +135,12 @@ function Mesa() {
 
       {/* Sendo câmera, este aparelho não abre o estúdio por trás (não se conecta a si mesmo nem gasta bateria). */}
       {!sendoCamera && <Suspense fallback={<p className="grid h-60 place-items-center text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" /></p>}>
-        {aba === "estudio" && <EstudioDrumcam aoGravar={id => setAbrirNaGaleria(id)} />}
+        <div className={aba === "estudio" ? "" : "hidden"} aria-hidden={aba !== "estudio"}>
+          <EstudioDrumcam aoGravar={id => setAbrirNaGaleria(id)} />
+        </div>
         {aba === "monitor" && <MonitorDrumcam />}
         {aba === "galeria" && <GaleriaDrumcam abrir={abrirNaGaleria} aoAbrir={limparAbrir} />}
-        {aba === "cameras" && <Cameras serCamera={serCamera} />}
+        {aba === "voz" && <SalaDeVoz />}
       </Suspense>}
       {abrirNaGaleria && aba === "estudio" && (
         <button type="button" onClick={() => mudar("galeria")} className="fixed bottom-4 right-4 z-[70] rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white shadow-lg hover:bg-sky-500">
@@ -148,34 +152,3 @@ function Mesa() {
   );
 }
 
-function Cameras({ serCamera }: { serCamera: () => void }) {
-  const { cameras } = useAoVivo();
-  return (
-    <div className="space-y-3">
-      <section className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <button type="button" onClick={serCamera} className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-left hover:bg-red-500/20">
-          <Smartphone className="mt-0.5 h-6 w-6 shrink-0 text-red-400" />
-          <span><span className="block font-bold text-white">Usar este aparelho como câmera ao vivo</span>
-            <span className="block text-xs text-slate-400">Celular (no app NordTool 11.0+ a câmera roda em segundo plano: o celular fica livre e ela segue com o app fechado; no navegador, com a tela ligada) ou notebook com webcam. Aparece na Mesa e no Monitoramento de qualquer aparelho da sua conta. Deixe na tomada.</span></span>
-        </button>
-        <div className="rounded-lg border border-white/10 bg-[#181b22] p-3">
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Na sua conta agora</p>
-          {cameras.length === 0 ? <p className="text-xs text-slate-500">Nenhuma câmera ligada.</p> : (
-            <ul className="space-y-1">
-              {cameras.map(c => (
-                <li key={c.id} className="flex items-center gap-2 text-sm">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400" />{c.nome}
-                  <span className="ml-auto rounded bg-white/10 px-1.5 text-[10px] text-slate-300">{c.tipo === "aovivo" ? "ao vivo" : "app (YouTube)"}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
-      <section className="rounded-lg border border-white/10 bg-[#181b22] p-3">
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Câmera do app (grava no celular e publica no YouTube)</p>
-        <DrumcamClassico />
-      </section>
-    </div>
-  );
-}

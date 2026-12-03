@@ -192,6 +192,8 @@ export interface Camada {
   raio: number;
   visivel: boolean;
   espelhar: boolean;
+  /** Rotação no programa, em graus. */
+  rotacao?: 0 | 90 | 180 | 270;
 }
 export type Layout = "lado" | "pip" | "grade" | "empilhado" | "destaque" | "unica";
 export type Formato = "16:9" | "9:16" | "1:1";
