@@ -16,6 +16,57 @@ export interface Novidade {
 }
 
 export const NOVIDADES: Novidade[] = [
+  {id:"2026-12-03-jogos-reliquias-tycoon",data:"2026-12-03",titulo:"Nord Games: Relíquias do Vórtice e Império de Bairro",texto:"Duas experiências chegam à Central: arena de relíquias com duelos-relâmpago e tabuleiro econômico com terrenos, aluguel e construções.",onde:{rotulo:"Gestão Individual → Games",caminho:"/gestao/games"}},
+  { id:"2026-12-03-jogos-operacao-horizonte",data:"2026-12-03",titulo:"Nord Games: Operação Horizonte",texto:"Combate lateral cooperativo com máquinas, resgate de aliados, armas especiais, granadas e veículos chega à Central.",onde:{rotulo:"Gestão Individual → Games",caminho:"/gestao/games"} },
+  {
+    id: "2026-12-03-jogos-arena-elemental",
+    data: "2026-12-03",
+    titulo: "Nord Games: Arena Elemental",
+    texto: "Uma arena de luta 2.5D com combos, ring-outs, projéteis, orbes de energia e formas supremas está disponível na Central.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
+    id: "2026-12-03-jogos-futebol-rua",
+    data: "2026-12-03",
+    titulo: "Nord Games: Futebol de Rua",
+    texto: "Partidas arcade em campo reduzido chegam à Central, com chute carregado, carrinho, goleiros de IA e Copa que vai ao gol de ouro em caso de empate.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
+    id: "2026-12-03-jogos-parkour-precisao",
+    data: "2026-12-03",
+    titulo: "Nord Games: Parkour de Precisão",
+    texto: "Percursos de corrida com saltos, dash aéreo, serras, fossos e checkpoints chegam à Central, com Copa de 120 segundos.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
+    id: "2026-12-03-jogos-micro-pistas",
+    data: "2026-12-03",
+    titulo: "Nord Games: Micro-Pistas",
+    texto: "Nova corrida arcade em visão superior: três voltas, checkpoints, turbo e pistas temáticas de brinquedo, café e oficina.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
+    id: "2026-12-03-jogos-quebra-blocos",
+    data: "2026-12-03",
+    titulo: "Nord Games: Quebra-Blocos",
+    texto: "Chegou o duelo arcade de rebater esferas: dispute formações, jogue em Muralha Coop e tente a maior pontuação na Copa de 120 segundos.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
+    id: "2026-12-03-jogos-truco-domino",
+    data: "2026-12-03",
+    titulo: "Nord Games: Truco e Dominó",
+    texto: "Duas mesas novas chegam à Central: Truco Paulista ou Mineiro com mão privada no celular, e Dominó individual ou em duplas, com compra do monte e partidas até 50 tentos.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
+    id: "2026-12-03-jogos-batata-quente",
+    data: "2026-12-03",
+    titulo: "Nord Games: Batata Quente",
+    texto: "A Central ganhou Batata Quente com partidas de perseguição, dash e bomba-relógio, além de opção de sobrevivência contra bots.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
   {
     id: "2026-12-03-planilhas-navegacao",
     data: "2026-12-03",
