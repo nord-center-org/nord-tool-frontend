@@ -48,6 +48,8 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
       }
       return proximo.terminou ? { vencedor: proximo.vencedor, pontos: proximo.jogadores.map(j => j.pontos) } : null;
     },
+    placar() { return { tempo: estado ? Math.ceil(estado.restante / 60) : 90, alerta: !!estado && estado.pavio < 5 * 60, jogadores: vagas.map((_,i) => ({ vivo: estado?.jogadores[i]?.vivo ?? true, texto: estado ? (estado.jogadores[i]?.vivo ? estado.jogadores[i].pontos + " pts" : "fora") : "—" })) }; },
+    redimensionar,
     desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const e = estado; if (!e) return; tempo += dt;
       const fundo = ctx.createLinearGradient(0,0,0,h); fundo.addColorStop(0,"#082f49"); fundo.addColorStop(1,"#020617");
