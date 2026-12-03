@@ -82,3 +82,41 @@ export function calcularDashboard(
   t.total_cadastrados = t.total;
   return t;
 }
+
+/** Situação de cada apartamento na Entrega (a mesma conta do Dashboard). */
+export type CategoriaEntrega = 'nao_liberados' | 'agendados' | 'liberados' | 'aprovados' | 'reprovados' | 'pendentes' | 'outros';
+
+export const CATEGORIAS_ENTREGA: { chave: Exclude<CategoriaEntrega, 'outros'>; rotulo: string }[] = [
+  { chave: 'nao_liberados', rotulo: 'Não liberados' },
+  { chave: 'agendados', rotulo: 'Agendados' },
+  { chave: 'liberados', rotulo: 'Liberados' },
+  { chave: 'aprovados', rotulo: 'Aprovados' },
+  { chave: 'reprovados', rotulo: 'Reprovados' },
+  { chave: 'pendentes', rotulo: 'Pendentes' },
+];
+
+export function categoriaDoStatus(status?: string | null): CategoriaEntrega {
+  switch (normalizarStatus(status ?? '')) {
+    case 'naoliberado': return 'nao_liberados';
+    case 'agendado': return 'agendados';
+    case 'liberado': return 'liberados';
+    case 'aprovado':
+    case 'aprovadodat': return 'aprovados';
+    case 'reprovado': return 'reprovados';
+    case 'pendente':
+    case 'pendentedat': return 'pendentes';
+    default: return 'outros';
+  }
+}
+
+/**
+ * Lista da Entrega com os MESMOS filtros dos indicadores (fase e período) mais a categoria clicada.
+ * Assim o número do card é sempre o tamanho da lista que ele abre.
+ */
+export function filtrarEntrega<T extends ApartamentoParaDashboard>(
+  apartamentos: T[],
+  filtros: FiltrosDashboard = {},
+  categoria: CategoriaEntrega | null = null,
+): T[] {
+  return apartamentos.filter(a => passaNoFiltro(a, filtros) && (!categoria || categoriaDoStatus(a.nmStatusVistoria) === categoria));
+}

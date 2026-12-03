@@ -8,7 +8,7 @@ import {
 
 const grupos = [
   { title: "Visão Geral", items: [{ path: "/", label: "Início" }] },
-  { title: "Entrega", items: [{ path: "/entregas", label: "Agenda" }, { path: "/apartamentos", label: "Apartamentos" }] },
+  { title: "Entrega", items: [{ path: "/entrega", label: "Agenda, apartamentos e dashboard" }, { path: "/organizacional/escadinha", label: "Escadinha" }] },
   { title: "Gestão Individual", items: [{ path: "/gestao/caixinha", label: "Caixinha" }] },
 ];
 
@@ -18,7 +18,7 @@ test("tour geral tem um passo por grupo do menu, só com as abas liberadas", () 
   assert.match(passos[0].texto, /3 abas/);
   const deGrupo = passos.filter(p => p.grupo);
   assert.deepEqual(deGrupo.map(p => p.grupo), ["Entrega", "Gestão Individual"]);
-  assert.deepEqual(deGrupo[0].lista?.map(i => i.nome), ["Agenda", "Apartamentos"]);
+  assert.deepEqual(deGrupo[0].lista?.map(i => i.nome), ["Agenda, apartamentos e dashboard", "Escadinha"]);
   assert.ok(deGrupo[0].lista?.every(i => i.texto.length > 0));
   assert.equal(alvosDoPasso(deGrupo[0])[0].css, "#menu-entrega");
   assert.ok(deGrupo.every(p => p.menu === "abrir"));

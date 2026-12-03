@@ -28,9 +28,9 @@ test("card da Gestão Individual tem as mesmas telas do menu", () => {
 });
 
 test("permissões escondem telas e grupos vazios", () => {
-  const r = gruposPermitidos(GRUPOS_NAVEGACAO, p => p === "/" || p === "/entregas");
+  const r = gruposPermitidos(GRUPOS_NAVEGACAO, p => p === "/" || p === "/entrega");
   assert.deepEqual(r.map(g => g.title), ["Visão Geral", "Entrega"]);
-  assert.deepEqual(r[1].items.map(i => i.path), ["/entregas"]);
+  assert.deepEqual(r[1].items.map(i => i.path), ["/entrega"]);
 });
 
 test("descrição do card sai dos nomes das telas", () => {
