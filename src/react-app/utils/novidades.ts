@@ -16,6 +16,13 @@ export interface Novidade {
 }
 
 export const NOVIDADES: Novidade[] = [
+  {
+    id: "2026-12-03-drumcam-sala-de-voz",
+    data: "2026-12-03",
+    titulo: "Estúdio: Sala de Voz, gravação sincronizada e editor mais firme",
+    texto: "Nova aba Call / Sala de Voz: crie uma sala, mande o código e converse em áudio com até 8 músicos, com volume por pessoa, mudo, ensurdecer e reconexão sozinha. A gravação da Mesa leva a voz de cada participante numa trilha separada, e o editor abre essas trilhas com volume, mudo e solo, além do Master. A música de fundo e o metrônomo agora entram na gravação junto com a imagem das câmeras (o atraso da rede é compensado), o metrônomo e o mixer da Mesa chegaram, o editor de vídeo parou de mostrar imagem quadriculada e o áudio do editor deixa escolher outra faixa do Repertório.",
+    onde: { rotulo: "Estúdio → Gravação → Call / Sala de Voz", caminho: "/gestao/repertorio?aba=gravacao" },
+  },
   {id:"2026-12-03-jogos-reliquias-tycoon",data:"2026-12-03",titulo:"Nord Games: Relíquias do Vórtice e Império de Bairro",texto:"Duas experiências chegam à Central: arena de relíquias com duelos-relâmpago e tabuleiro econômico com terrenos, aluguel e construções.",onde:{rotulo:"Gestão Individual → Games",caminho:"/gestao/games"}},
   { id:"2026-12-03-jogos-operacao-horizonte",data:"2026-12-03",titulo:"Nord Games: Operação Horizonte",texto:"Combate lateral cooperativo com máquinas, resgate de aliados, armas especiais, granadas e veículos chega à Central.",onde:{rotulo:"Gestão Individual → Games",caminho:"/gestao/games"} },
   {

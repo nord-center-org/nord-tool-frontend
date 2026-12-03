@@ -511,3 +511,21 @@ export function picos(amostras: Float32Array, n: number): number[] {
   }
   return r;
 }
+
+// ---------------------------------------------------------------- v8: sincronia sem pular
+
+/** Quanto um vídeo ou áudio pode escorregar antes de pular para o lugar. */
+export const PULO_MINIMO = 0.5;
+/** Abaixo disso, já está no lugar. */
+export const FOLGA_DE_SINCRONIA = 0.015;
+
+/**
+ * Velocidade para alcançar o relógio: adiantado freia, atrasado acelera, no máximo 5% (inaudível). Nulo: pular
+ * (escorregou demais). 1: está no lugar.
+ */
+export function velocidadeParaSeguir(atual: number, alvo: number): number | null {
+  const dif = atual - alvo;
+  if (Math.abs(dif) > PULO_MINIMO) return null;
+  if (Math.abs(dif) < FOLGA_DE_SINCRONIA) return 1;
+  return Math.round((1 - Math.max(-0.05, Math.min(0.05, dif * 0.5))) * 1000) / 1000;
+}

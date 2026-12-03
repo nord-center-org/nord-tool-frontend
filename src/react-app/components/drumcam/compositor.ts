@@ -4,6 +4,18 @@ import {
 } from "@/react-app/utils/drumcamAoVivo";
 import { dimensoesGiradas, recorteComZoom, type AjusteCamera, type Deslocamento } from "@/react-app/utils/ajusteCamera";
 
+/**
+ * Drumcam v8: um quadro-chave por segundo nos vídeos gravados. O WebM do navegador sai sem índice; com quadros-chave
+ * raros, o editor, ao pular para um ponto, começava a desenhar no meio de um quadro e a imagem saía quadriculada.
+ * (Navegador que não conhece a opção só a ignora.)
+ */
+export const QUADRO_CHAVE = { videoKeyFrameIntervalDuration: 1000 } as MediaRecorderOptions;
+
+export type TipoTrilha = "metronomo" | "participante" | "camera" | "mesa";
+/** Uma trilha de áudio gravada à parte. `inicio`: segundo da gravação em que ela começou. */
+export interface TrilhaGravada { id: string; nome: string; tipo: TipoTrilha; blob: Blob; inicio: number }
+interface GravadorTrilha { rec: MediaRecorder; partes: Blob[]; nome: string; tipo: TipoTrilha; inicio: number; id: string }
+
 export interface Fonte {
   id: string;
   video: HTMLVideoElement;
@@ -41,8 +53,19 @@ export class Compositor {
   private partes: Blob[] = [];
   /** Drumcam v5: cada câmera gravada separada também (para o editor refazer o layout e a mixagem depois). */
   private separados = new Map<string, { rec: MediaRecorder; partes: Blob[] }>();
-  private audioSeparados = new Map<string, MediaStreamAudioDestinationNode>();
-  private gravadoresAudio = new Map<string, { rec: MediaRecorder; partes: Blob[] }>();
+  private audioSeparados = new Map<string, { destino: MediaStreamAudioDestinationNode; nome: string; tipo: TipoTrilha }>();
+  private gravadoresAudio = new Map<string, GravadorTrilha>();
+  /** Trilhas que terminaram no meio da gravação (alguém saiu da call): entram no resultado ao parar. */
+  private trilhasProntas: TrilhaGravada[] = [];
+  private mime = "";
+  /**
+   * Drumcam v8: o que toca aqui (música de fundo, metrônomo) chega na hora; a imagem das câmeras chega pela rede um
+   * pouco depois. Esse atraso segura o som local no caminho da gravação para ele cair junto com a imagem.
+   */
+  private atrasos: DelayNode[] = [];
+  atrasoLocal = 0;
+  /** Drumcam v8: participantes da Sala de Voz (entram na gravação e cada um também numa trilha só dele). */
+  private participantes = new Map<string, { origem: MediaStreamAudioSourceNode; ganho: GainNode; destino: MediaStreamAudioDestinationNode; chave: MediaStream }>();
   gravandoDesde: number | null = null;
   /** Drumcam v5: desenho por cima das câmeras (textos e transições do editor). */
   sobreposicao: ((ctx: CanvasRenderingContext2D, w: number, h: number) => void) | null = null;
@@ -143,7 +166,7 @@ export class Compositor {
     const origem = this.audio.createMediaElementSource(el);
     const gravacao = this.audio.createGain(), alto = this.audio.createGain();
     alto.gain.value = 0;
-    origem.connect(gravacao).connect(this.mestre);
+    origem.connect(gravacao).connect(this.novoAtraso()).connect(this.mestre);
     origem.connect(alto).connect(this.audio.destination);
     return { gravacao, alto };
   }
@@ -159,19 +182,99 @@ export class Compositor {
   faixaParaCall(): MediaStream { return this.destinoCall.stream; }
 
   /** Barramento do metrônomo: separado para poder incluí-lo/excluí-lo da gravação. */
-  metronomo(): { gravacao: GainNode; alto: GainNode; isolado: MediaStreamAudioDestinationNode } {
+  metronomo(): { gravacao: GainNode; alto: GainNode; isolado: GainNode; gravarTrilha: (sim: boolean) => void } {
     const gravacao = this.audio.createGain();
     const alto = this.audio.createGain();
-    const isolado = this.audio.createMediaStreamDestination();
+    const isolado = this.audio.createGain();
+    const destino = this.audio.createMediaStreamDestination();
     alto.connect(this.audio.destination);
-    gravacao.connect(this.mestre);
-    this.registrarTrilhaAudio("metronomo", isolado);
-    return { gravacao, alto, isolado };
+    gravacao.connect(this.novoAtraso()).connect(this.mestre);
+    isolado.connect(this.novoAtraso()).connect(destino);
+    // v8: a trilha do metrônomo só vai para a gravação enquanto ele está ligado (sem arquivo mudo na Galeria).
+    const gravarTrilha = (sim: boolean) => this.registrarTrilhaAudio("metronomo", sim ? destino : null, "Metrônomo", "metronomo");
+    return { gravacao, alto, isolado, gravarTrilha };
   }
 
-  registrarTrilhaAudio(id: string, destino: MediaStreamAudioDestinationNode | null) {
-    if (destino) this.audioSeparados.set(id, destino);
-    else this.audioSeparados.delete(id);
+  registrarTrilhaAudio(id: string, destino: MediaStreamAudioDestinationNode | null, nome = id, tipo: TipoTrilha = "mesa") {
+    if (destino) {
+      this.audioSeparados.set(id, { destino, nome, tipo });
+      if (this.gravador && !this.gravadoresAudio.has(id)) this.gravarTrilha(id);
+    } else {
+      this.fecharTrilha(id);
+      this.audioSeparados.delete(id);
+    }
+  }
+
+  private novoAtraso(): DelayNode {
+    const d = this.audio.createDelay(3);
+    d.delayTime.value = this.atrasoLocal;
+    this.atrasos.push(d);
+    return d;
+  }
+
+  /** Drumcam v8: quanto (segundos) segurar o som local para cair junto com a imagem das câmeras. */
+  definirAtrasoLocal(segundos: number) {
+    const s = Math.max(0, Math.min(2.5, Number.isFinite(segundos) ? segundos : 0));
+    this.atrasoLocal = s;
+    for (const d of this.atrasos) d.delayTime.setTargetAtTime(s, this.audio.currentTime, 0.05);
+  }
+
+  /**
+   * Drumcam v8: liga (ou troca) um participante da Sala de Voz. Ele entra na gravação (não no retorno da call, para
+   * ninguém se ouvir de volta, nem no fone daqui, que a Sala de Voz já toca) e também numa trilha só dele.
+   */
+  ligarParticipante(id: string, nome: string, stream: MediaStream) {
+    const atual = this.participantes.get(id);
+    const chave = `voz-${id}`;
+    if (atual?.chave === stream) { const t = this.audioSeparados.get(chave); if (t) t.nome = nome; return; }
+    this.desligarParticipante(id);
+    if (!stream.getAudioTracks().length) return;
+    const origem = this.audio.createMediaStreamSource(stream);
+    const ganho = this.audio.createGain();
+    const destino = this.audio.createMediaStreamDestination();
+    origem.connect(ganho).connect(this.destino);
+    origem.connect(destino);
+    this.participantes.set(id, { origem, ganho, destino, chave: stream });
+    this.registrarTrilhaAudio(chave, destino, nome, "participante");
+  }
+
+  desligarParticipante(id: string) {
+    const p = this.participantes.get(id);
+    if (!p) return;
+    this.registrarTrilhaAudio(`voz-${id}`, null);
+    p.origem.disconnect(); p.ganho.disconnect();
+    this.participantes.delete(id);
+  }
+
+  get idsParticipantes() { return [...this.participantes.keys()]; }
+
+  /** Começa a gravar uma trilha separada (no começo da gravação ou quando ela aparece no meio). */
+  private gravarTrilha(id: string) {
+    const t = this.audioSeparados.get(id);
+    if (!t) return;
+    try {
+      const rec = new MediaRecorder(t.destino.stream, { mimeType: this.mime || undefined, audioBitsPerSecond: 128_000 });
+      const inicio = this.gravandoDesde ? Math.max(0, (Date.now() - this.gravandoDesde) / 1000) : 0;
+      // Cada entrada vira um arquivo; quem sai e volta ganha outro, no ponto em que voltou.
+      const item: GravadorTrilha = { rec, partes: [], nome: t.nome, tipo: t.tipo, inicio, id: inicio > 0 ? `${id}@${Math.round(inicio * 1000)}` : id };
+      rec.ondataavailable = ev => { if (ev.data.size) item.partes.push(ev.data); };
+      rec.start(1000);
+      this.gravadoresAudio.set(id, item);
+    } catch { /* trilha opcional indisponível neste navegador */ }
+  }
+
+  private pararTrilha(g: GravadorTrilha): Promise<TrilhaGravada> {
+    return new Promise(ok => {
+      const fim = () => ok({ id: g.id, nome: g.nome, tipo: g.tipo, inicio: g.inicio, blob: new Blob(g.partes, { type: g.rec.mimeType || "audio/webm" }) });
+      if (g.rec.state === "inactive") fim(); else { g.rec.onstop = fim; g.rec.stop(); }
+    });
+  }
+
+  private fecharTrilha(id: string) {
+    const g = this.gravadoresAudio.get(id);
+    if (!g) return;
+    this.gravadoresAudio.delete(id);
+    void this.pararTrilha(g).then(t => { if (t.blob.size) this.trilhasProntas.push(t); });
   }
 
   /** Drumcam v5: ganho de um canal na hora (o editor muda a cada quadro, com os destaques). */
@@ -264,28 +367,23 @@ export class Compositor {
     const { mime } = formatoDeGravacao(m => MediaRecorder.isTypeSupported(m));
     const stream = this.canvas.captureStream(30);
     for (const t of this.destino.stream.getAudioTracks()) stream.addTrack(t);
-    const rec = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 });
+    const rec = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000, ...QUADRO_CHAVE });
     this.partes = [];
     rec.ondataavailable = ev => { if (ev.data.size) this.partes.push(ev.data); };
     rec.start(1000);
     this.gravador = rec;
     this.separados.clear();
     this.gravadoresAudio.clear();
-    for (const [id, destino] of this.audioSeparados) {
-      try {
-        const audioRec = new MediaRecorder(destino.stream, { mimeType: mime || undefined, audioBitsPerSecond: 128_000 });
-        const item = { rec: audioRec, partes: [] as Blob[] };
-        audioRec.ondataavailable = ev => { if (ev.data.size) item.partes.push(ev.data); };
-        audioRec.start(1000);
-        this.gravadoresAudio.set(id, item);
-      } catch { /* trilha opcional indisponível neste navegador */ }
-    }
+    this.trilhasProntas = [];
+    this.mime = mime;
+    this.gravandoDesde = Date.now();
+    for (const id of this.audioSeparados.keys()) this.gravarTrilha(id);
     if (opcoes.separadas) {
       for (const f of this.fontes.values()) {
         const fluxo = f.video.srcObject;
         if (!(fluxo instanceof MediaStream) || !fluxo.getVideoTracks().length) continue;
         try {
-          const sep = new MediaRecorder(fluxo, { mimeType: mime || undefined, videoBitsPerSecond: 5_000_000, audioBitsPerSecond: 160_000 });
+          const sep = new MediaRecorder(fluxo, { mimeType: mime || undefined, videoBitsPerSecond: 5_000_000, audioBitsPerSecond: 160_000, ...QUADRO_CHAVE });
           const item = { rec: sep, partes: [] as Blob[] };
           sep.ondataavailable = ev => { if (ev.data.size) item.partes.push(ev.data); };
           sep.start(1000);
@@ -293,25 +391,22 @@ export class Compositor {
         } catch { /* sem a câmera separada; o programa grava assim mesmo */ }
       }
     }
-    this.gravandoDesde = Date.now();
     void this.audio.resume();
     return rec.mimeType || mime;
   }
 
-  async parar(): Promise<{ blob: Blob; duracao: number; separadas: { id: string; blob: Blob }[]; separadasAudio: { id: string; blob: Blob }[] }> {
+  async parar(): Promise<{ blob: Blob; duracao: number; separadas: { id: string; blob: Blob }[]; separadasAudio: TrilhaGravada[] }> {
     const rec = this.gravador;
     if (!rec) throw new Error("Não está gravando.");
     const parando = [...this.separados.entries()].map(([id, s]) => new Promise<{ id: string; blob: Blob }>(ok => {
       s.rec.onstop = () => ok({ id, blob: new Blob(s.partes, { type: s.rec.mimeType || "video/webm" }) });
       if (s.rec.state === "inactive") s.rec.onstop(new Event("stop")); else s.rec.stop();
     }));
-    const parandoAudio = [...this.gravadoresAudio.entries()].map(([id, s]) => new Promise<{ id: string; blob: Blob }>(ok => {
-      s.rec.onstop = () => ok({ id, blob: new Blob(s.partes, { type: s.rec.mimeType || "audio/webm" }) });
-      if (s.rec.state === "inactive") s.rec.onstop(new Event("stop")); else s.rec.stop();
-    }));
+    const parandoAudio = [...this.gravadoresAudio.values()].map(g => this.pararTrilha(g));
     await new Promise<void>(ok => { rec.onstop = () => ok(); rec.stop(); });
     const separadas = (await Promise.all(parando)).filter(s => s.blob.size > 0);
-    const separadasAudio = (await Promise.all(parandoAudio)).filter(s => s.blob.size > 0);
+    const separadasAudio = [...this.trilhasProntas, ...(await Promise.all(parandoAudio))].filter(s => s.blob.size > 0);
+    this.trilhasProntas = [];
     this.separados.clear();
     this.gravadoresAudio.clear();
     const duracao = (Date.now() - (this.gravandoDesde ?? Date.now())) / 1000;

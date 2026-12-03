@@ -27,6 +27,9 @@ export default function Metronomo({ comp, bpmAuto, ouvir = false }: { comp: Comp
     saidas.alto.gain.value = ouvir ? 0 : volume;
   }, [saidas, volume, gravarClique, ouvir]);
 
+  useEffect(() => { saidas.gravarTrilha(ligado && gravarClique); }, [saidas, ligado, gravarClique]);
+  useEffect(() => () => saidas.gravarTrilha(false), [saidas]);
+
   useEffect(() => {
     if (!ligado) return;
     void comp.audio.resume();

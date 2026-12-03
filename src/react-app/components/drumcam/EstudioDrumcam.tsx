@@ -8,11 +8,11 @@ import {
   paraFrente, redimensionarCamada, type Camada, type Canal, type Filtro, type Formato, type Layout,
 } from "@/react-app/utils/drumcamAoVivo";
 import { useAoVivo, useConexao } from "./AoVivo";
-import { Compositor } from "./compositor";
+import { Compositor, type TrilhaGravada } from "./compositor";
 import { faixas, galeria, idAleatorio, type Multicam, type MusicaGravada } from "./armazenamento";
 import MusicaDeFundo, { type MusicaDaGravacao } from "./MusicaDeFundo";
 import Metronomo from "./Metronomo";
-import { publicarFaixaDoEstudio } from "./voz/ponteAudio";
+import { observarParticipantes, publicarFaixaDoEstudio } from "./voz/ponteAudio";
 import type { ConexaoCamera } from "./conexaoCamera";
 import { BotaoIcone, Deslizador, Medidor, Painel } from "./ui";
 import { ajusteDe, aoMudarAjustes, deslocamentoDe, gravarAjuste, proximaRotacao } from "@/react-app/utils/ajusteCamera";
@@ -27,6 +27,7 @@ const CENAS: { id: Layout; nome: string; icone: typeof Columns2 }[] = [
 ];
 
 type Modo = "rapido" | "hq";
+const PREF_ATRASO = "nordtool.drumcam.atrasoCameras";
 interface Montagem { etapa: string; progresso: number }
 
 /**
@@ -69,6 +70,12 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
   const trocas = useRef<{ t: number; camadas: Camada[] }[]>([]);
   /** v6: a música de fundo que tocou na gravação (o painel entrega ao parar). */
   const pegarMusica = useRef<(() => MusicaDaGravacao | null) | null>(null);
+  // v8: atraso da imagem das câmeras (medido sozinho ou acertado à mão) que segura a música e o metrônomo na gravação.
+  const [atrasoAuto, setAtrasoAuto] = useState<number | null>(null);
+  const [atrasoManual, setAtrasoManual] = useState<number | null>(() => {
+    try { const v = Number(localStorage.getItem(PREF_ATRASO)); return localStorage.getItem(PREF_ATRASO) !== null && Number.isFinite(v) ? v : null; } catch { return null; }
+  });
+  const atrasoDaGravacao = useRef(0);
 
   // Câmeras novas entram sozinhas (até 4) quando o estúdio está vazio.
   useEffect(() => {
@@ -92,6 +99,30 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
   }, [filtros, canais, mestre, comp]);
   useEffect(() => { comp.ouvir(ouvir); if (ouvir) void comp.audio.resume(); }, [ouvir, comp]);
   useEffect(() => { publicarFaixaDoEstudio(comp.faixaParaCall()); return () => publicarFaixaDoEstudio(null); }, [comp]);
+  // v8: quem está na Sala de Voz entra na gravação, cada um também numa trilha só dele.
+  useEffect(() => observarParticipantes(lista => {
+    const ids = new Set(lista.map(p => p.id));
+    for (const id of comp.idsParticipantes) if (!ids.has(id)) comp.desligarParticipante(id);
+    for (const p of lista) comp.ligarParticipante(p.id, p.nome, p.stream);
+  }), [comp]);
+  // v8: mede o atraso das câmeras usadas (a mais atrasada manda) enquanto não grava.
+  useEffect(() => {
+    if (gravando !== null) return;
+    let vivo = true;
+    const medir = async () => {
+      const valores = (await Promise.all(usadas.map(id => conexoes.current.get(id)?.atrasoDaImagem() ?? Promise.resolve(null))))
+        .filter((v): v is number => typeof v === "number");
+      if (vivo) setAtrasoAuto(valores.length ? Math.max(...valores) : null);
+    };
+    void medir();
+    const t = setInterval(() => void medir(), 2000);
+    return () => { vivo = false; clearInterval(t); };
+  }, [usadas, gravando]);
+  const atrasoEfetivo = atrasoManual ?? atrasoAuto ?? 0;
+  useEffect(() => { if (gravando === null) comp.definirAtrasoLocal(atrasoEfetivo); }, [comp, atrasoEfetivo, gravando]);
+  useEffect(() => {
+    try { if (atrasoManual === null) localStorage.removeItem(PREF_ATRASO); else localStorage.setItem(PREF_ATRASO, String(atrasoManual)); } catch { /* sem armazenamento */ }
+  }, [atrasoManual]);
   useEffect(() => { if (gravando === null) return; const t = setInterval(() => setAgora(Date.now()), 500); return () => clearInterval(t); }, [gravando]);
 
   // O programa (canvas) entra na tela.
@@ -150,12 +181,13 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
       if (falhas.length) setAviso(`Não começaram a gravar no aparelho: ${falhas.join(", ")}. O programa ao vivo grava assim mesmo.`);
     }
     trocas.current = [{ t: 0, camadas }];
+    atrasoDaGravacao.current = comp.atrasoLocal;
     comp.gravar({ separadas: modo === "rapido" && separadas });
     setGravando(Date.now());
   };
 
   /** v5: guarda os arquivos de cada câmera e devolve o que o editor precisa para montar de novo. */
-  const guardarMulticam = async (arquivos: { id: string; blob: Blob; inicio: number }[], musica: MusicaDaGravacao | null, audios: { id: string; blob: Blob }[] = []): Promise<Multicam | undefined> => {
+  const guardarMulticam = async (arquivos: { id: string; blob: Blob; inicio: number }[], musica: MusicaDaGravacao | null, audios: TrilhaGravada[] = [], hq = false): Promise<Multicam | undefined> => {
     if (!arquivos.length && !musica && !audios.length) return undefined;
     const lista: Multicam["faixas"] = [];
     for (const a of arquivos) {
@@ -170,13 +202,18 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
     if (musica) {
       const faixaId = `mus-${idAleatorio()}`;
       await faixas.guardar(faixaId, musica.blob);
-      mus = { faixaId, nome: musica.nome, deslocamento: musica.deslocamento, volume: musica.volume };
+      // v8: os arquivos ao vivo chegam com o atraso da rede; os do celular (alta qualidade), não.
+      const deslocamento = Math.round((musica.deslocamento - (hq ? 0 : atrasoDaGravacao.current)) * 1000) / 1000;
+      mus = { faixaId, nome: musica.nome, deslocamento, volume: musica.volume, atraso: atrasoDaGravacao.current };
     }
     const trilhasAudio: NonNullable<Multicam["audios"]> = [];
     for (const a of audios) {
       const faixaId = `aud-${idAleatorio()}`;
       await faixas.guardar(faixaId, a.blob);
-      trilhasAudio.push({ id: a.id, tipo: a.id === "metronomo" ? "metronomo" : "mesa", nome: a.id === "metronomo" ? "Metrônomo" : a.id, faixaId, inicio: 0 });
+      // `inicio` no editor: segundo do arquivo no 0 da gravação. A trilha que começou no meio fica negativa; o metrônomo
+      // (segurado pelo atraso) volta o atraso nos arquivos do celular, que não têm atraso de rede.
+      const inicio = -a.inicio + (hq && a.tipo === "metronomo" ? atrasoDaGravacao.current : 0);
+      trilhasAudio.push({ id: a.id, tipo: a.tipo, nome: a.nome, faixaId, inicio: Math.round(inicio * 1000) / 1000 });
     }
     return { faixas: lista, camadas: t[0]?.camadas ?? camadas, filtros, canais, formato, trocas: t, ...(mus ? { musica: mus } : {}), ...(trilhasAudio.length ? { audios: trilhasAudio } : {}) };
   };
@@ -196,7 +233,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
   };
 
   /** Pega o arquivo de cada câmera e monta o vídeo de novo, com a mesma cena, filtros e mixer. */
-  const montarAltaQualidade = async (s: string, duracaoPrograma: number, musica: MusicaDaGravacao | null, audios: { id: string; blob: Blob }[] = []) => {
+  const montarAltaQualidade = async (s: string, duracaoPrograma: number, musica: MusicaDaGravacao | null, audios: TrilhaGravada[] = []) => {
     const arquivos: { id: string; blob: Blob; inicio: number; diferenca: number }[] = [];
     try {
       for (const [i, id] of usadas.entries()) {
@@ -218,7 +255,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
       const ext = blob.type.includes("mp4") ? "mp4" : "webm";
       const id = idAleatorio();
       const atrasos = alinhamento(arquivos);
-      const multicam = await guardarMulticam(arquivos.map(a => ({ id: a.id, blob: a.blob, inicio: atrasos[a.id] ?? 0 })), musica, audios).catch(() => undefined);
+      const multicam = await guardarMulticam(arquivos.map(a => ({ id: a.id, blob: a.blob, inicio: atrasos[a.id] ?? 0 })), musica, audios, true).catch(() => undefined);
       await galeria.salvar({ id, tipo: "video", nome: nomeDoArquivo("Estúdio HQ", new Date(), ext), origem: "montagem", criadoEm: Date.now(), duracao: duracaoPrograma, tamanho: blob.size, mime: blob.type, blob, miniatura: comp.miniatura(), multicam });
       aoGravar?.(id);
       setAviso("Vídeo em alta qualidade pronto na Galeria.");
@@ -344,6 +381,22 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
                 </span>
               </span>
             </button>
+            {/* v8: a imagem das câmeras chega pela rede depois do som tocado aqui; a gravação segura o som local. */}
+            <div className="rounded-md bg-white/5 px-2 py-1.5" aria-label="Sincronia do som com as câmeras">
+              <div className="flex items-center gap-2 text-[11px]">
+                <span className="font-bold text-slate-200">Sincronia com as câmeras</span>
+                <span className="ml-auto font-mono text-slate-300">{Math.round(atrasoEfetivo * 1000)} ms</span>
+                <button type="button" disabled={gravando !== null} onClick={() => setAtrasoManual(null)} aria-pressed={atrasoManual === null}
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${atrasoManual === null ? "bg-emerald-600 text-white" : "bg-white/10 text-slate-300"}`}>Auto</button>
+              </div>
+              <input type="range" min={0} max={1500} step={10} value={Math.round(atrasoEfetivo * 1000)} disabled={gravando !== null}
+                aria-label="Atraso das câmeras em milissegundos" className="w-full accent-emerald-500"
+                onChange={e => setAtrasoManual(Number(e.target.value) / 1000)} />
+              <p className="text-[10px] leading-snug text-slate-500">
+                {atrasoManual === null ? (atrasoAuto === null ? "Medindo o atraso das câmeras…" : "Medido sozinho pela conexão das câmeras.") : "Acertado à mão."}
+                {" "}A música de fundo e o metrônomo entram na gravação com esse atraso, juntos com a imagem.
+              </p>
+            </div>
             {usadas.map(id => {
               const canal = canais[id] ?? CANAL_PADRAO;
               return (

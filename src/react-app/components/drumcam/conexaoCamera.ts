@@ -1,4 +1,4 @@
-import { ICE_SERVERS, diferencaDeRelogio, lerSinal, type EstadoCamera, type Qualidade } from "@/react-app/utils/drumcamAoVivo";
+import { ICE_SERVERS, atrasoDasEstatisticas, diferencaDeRelogio, lerSinal, type EstadoCamera, type Qualidade } from "@/react-app/utils/drumcamAoVivo";
 import type { ReleDrumcam } from "./rele";
 
 export type SituacaoConexao = "conectando" | "aovivo" | "caiu";
@@ -179,6 +179,20 @@ export class ConexaoCamera {
       if (!melhor || rtt < melhor.rtt) melhor = { rtt, dif: diferencaDeRelogio(t0, r.hora, t1) };
     }
     if (melhor) this.diferenca = melhor.dif;
+  }
+
+  /**
+   * Drumcam v8: quanto (segundos) a imagem desta câmera chega atrasada aqui: metade da ida e volta da rede mais o
+   * tempo que o vídeo espera no buffer antes de aparecer. Nulo se ainda não dá para medir.
+   */
+  async atrasoDaImagem(): Promise<number | null> {
+    const pc = this.pc;
+    if (!pc || pc.connectionState !== "connected") return null;
+    try {
+      return atrasoDasEstatisticas(await pc.getStats());
+    } catch {
+      return null;
+    }
   }
 
   private fecharPc() {

@@ -40,7 +40,52 @@ export const QUALIDADES: Record<Qualidade, { maxBitrate: number; escala: number;
 };
 
 /** Servidores STUN públicos (descobrir o endereço pela internet). No mesmo Wi-Fi nem são usados. */
-export const ICE_SERVERS: RTCIceServer[] = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+export const STUN_PADRAO: RTCIceServer[] = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+
+/**
+ * Drumcam v8: servidores ICE. Só STUN (grátis) por padrão; um TURN próprio (coturn, por exemplo) entra pela variável
+ * de build `VITE_ICE_SERVERS`, um JSON no formato do RTCIceServer. Inválido ou vazio: fica o STUN.
+ */
+export function servidoresIce(texto: string | undefined): RTCIceServer[] {
+  if (!texto?.trim()) return STUN_PADRAO;
+  try {
+    const lista = JSON.parse(texto) as unknown;
+    const validos = (Array.isArray(lista) ? lista : [lista]).filter((s): s is RTCIceServer => {
+      if (!s || typeof s !== "object") return false;
+      const urls = (s as { urls?: unknown }).urls;
+      const todas = Array.isArray(urls) ? urls : [urls];
+      return todas.length > 0 && todas.every(u => typeof u === "string" && /^(stun|turns?):/.test(u));
+    });
+    return validos.length ? [...STUN_PADRAO, ...validos] : STUN_PADRAO;
+  } catch {
+    return STUN_PADRAO;
+  }
+}
+
+export const ICE_SERVERS: RTCIceServer[] = servidoresIce(import.meta.env?.VITE_ICE_SERVERS as string | undefined);
+
+/** Estatística do WebRTC, só os campos que o atraso usa. */
+interface EstatisticaRtc { type: string; kind?: string; mediaType?: string; state?: string; nominated?: boolean; currentRoundTripTime?: number; jitterBufferDelay?: number; jitterBufferEmittedCount?: number }
+
+/**
+ * Drumcam v8: atraso (segundos) com que a imagem de uma câmera aparece aqui, pelas estatísticas da conexão: metade da
+ * ida e volta mais o tempo médio do vídeo no buffer, mais uma folga fixa para captura, codificação e desenho.
+ */
+export function atrasoDasEstatisticas(stats: Iterable<[string, unknown]> | Map<string, unknown> | { forEach: (f: (v: unknown) => void) => void }): number | null {
+  const lista: EstatisticaRtc[] = [];
+  if (typeof (stats as Map<string, unknown>).forEach === "function") (stats as { forEach: (f: (v: unknown) => void) => void }).forEach(v => lista.push(v as EstatisticaRtc));
+  else for (const [, v] of stats as Iterable<[string, unknown]>) lista.push(v as EstatisticaRtc);
+  const video = lista.find(s => s.type === "inbound-rtp" && (s.kind ?? s.mediaType) === "video");
+  if (!video) return null;
+  const par = lista.find(s => s.type === "candidate-pair" && s.state === "succeeded" && s.nominated && typeof s.currentRoundTripTime === "number")
+    ?? lista.find(s => s.type === "candidate-pair" && typeof s.currentRoundTripTime === "number");
+  const rede = (par?.currentRoundTripTime ?? 0) / 2;
+  const buffer = video.jitterBufferDelay && video.jitterBufferEmittedCount ? video.jitterBufferDelay / video.jitterBufferEmittedCount : 0;
+  return Math.round((rede + buffer + FOLGA_DA_IMAGEM) * 1000) / 1000;
+}
+
+/** Captura, codificação no celular e o quadro esperando o próximo desenho do programa. */
+export const FOLGA_DA_IMAGEM = 0.06;
 
 // ---------------------------------------------------------------- comandos (canal de dados, painel ↔ câmera)
 

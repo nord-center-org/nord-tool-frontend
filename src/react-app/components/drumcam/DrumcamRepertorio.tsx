@@ -4,6 +4,7 @@ import { ponteCameraServico, type EstadoCameraServico } from "@/react-app/utils/
 import { lerSessao } from "@/react-app/utils/sessao";
 import { ProvedorAoVivo, useAoVivo } from "./AoVivo";
 import CameraAoVivoTela from "./CameraAoVivoTela";
+import DrumcamClassico from "./DrumcamClassico";
 
 const EstudioDrumcam = lazy(() => import("./EstudioDrumcam"));
 const MonitorDrumcam = lazy(() => import("./MonitorDrumcam"));
@@ -98,6 +99,8 @@ function Mesa() {
     } catch { return "estudio"; }
   });
   const [sendoCamera, setSendoCamera] = useState(false);
+  const [vozAberta, setVozAberta] = useState(aba === "voz");
+  useEffect(() => { if (aba === "voz") setVozAberta(true); }, [aba]);
   const servico = useCameraServico();
   // No app 11.0+, "Ser câmera" liga a câmera em segundo plano (o celular fica livre); fora dele, abre a tela da câmera.
   const serCamera = () => (servico.disponivel ? servico.ligar() : setSendoCamera(true));
@@ -142,7 +145,8 @@ function Mesa() {
         </div>
         {aba === "monitor" && <><MonitorDrumcam /><Cameras serCamera={serCamera} /></>}
         {aba === "galeria" && <GaleriaDrumcam abrir={abrirNaGaleria} aoAbrir={limparAbrir} />}
-        {aba === "voz" && <SalaDeVoz />}
+        {/* A Sala de Voz, depois de aberta, também fica montada: a call segue enquanto se usa a Mesa. */}
+        {(aba === "voz" || vozAberta) && <div className={aba === "voz" ? "" : "hidden"} aria-hidden={aba !== "voz"}><SalaDeVoz /></div>}
       </Suspense>}
       {abrirNaGaleria && aba === "estudio" && (
         <button type="button" onClick={() => mudar("galeria")} className="fixed bottom-4 right-4 z-[70] rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white shadow-lg hover:bg-sky-500">

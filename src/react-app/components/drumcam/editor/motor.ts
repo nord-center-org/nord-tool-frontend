@@ -1,7 +1,7 @@
 import { FILTRO_NEUTRO } from "@/react-app/utils/drumcamAoVivo";
 import {
   camadasNoTempo, dbParaLinear, duracaoEditada, ganhosNoTempo, iniciosEditados, paraEditado, paraFonte, quebrarLinhas, textosNoTempo, transicaoNoTempo,
-  type AudioGravadoEdicao, type Melhoria, type ProjetoEdicao, type TextoEdicao,
+  velocidadeParaSeguir, type AudioGravadoEdicao, type Melhoria, type ProjetoEdicao, type TextoEdicao,
 } from "@/react-app/utils/editorVideo";
 import { Compositor } from "../compositor";
 
@@ -169,15 +169,21 @@ export class MotorEdicao {
     for (const [id, a] of this.audios) a.ganho.gain.setTargetAtTime(ganhos[id] ?? 0, this.comp.audio.currentTime, 0.03);
   }
 
-  /** Relógio: o tempo da gravação pelo vídeo que está tocando. */
+  /**
+   * Relógio: o tempo da gravação por um vídeo só (o primeiro que está tocando), que nunca é corrigido; os outros
+   * seguem ele. (Antes era o mais adiantado de todos, e as correções corriam atrás umas das outras.)
+   */
+  private referencia: HTMLVideoElement | null = null;
   private tempoDaFonte(): number | null {
-    let melhor: number | null = null;
+    const ref = this.referencia && [...this.videos.values()].find(v => v.el === this.referencia);
+    if (ref && !ref.el.paused && !ref.el.ended) return ref.el.currentTime - ref.inicio;
+    this.referencia = null;
     for (const v of this.videos.values()) {
       if (v.el.paused || v.el.ended) continue;
-      const t = v.el.currentTime - v.inicio;
-      melhor = melhor === null ? t : Math.max(melhor, t);
+      this.referencia = v.el;
+      return v.el.currentTime - v.inicio;
     }
-    return melhor;
+    return null;
   }
 
   private passo() {
@@ -198,31 +204,18 @@ export class MotorEdicao {
     this.avisar();
   }
 
-  /** Câmeras e trilhas de áudio que escorregaram mais de 60 ms voltam para o lugar. */
+  /**
+   * Câmeras e trilhas de áudio que escorregam do relógio voltam para o lugar. v8: escorregão pequeno se corrige
+   * acelerando ou freando um pouco (sem pular); só pula se passar de meio segundo. Pular a cada 60 ms num WebM sem
+   * índice fazia o vídeo recomeçar a desenhar no meio de um quadro — a imagem quadriculada no editor.
+   */
   private ressincronizar(tFonte: number) {
     for (const v of this.videos.values()) {
-      const alvo = tFonte + v.inicio;
-      if (alvo > v.el.duration) { if (!v.el.paused) v.el.pause(); continue; }
-      if (v.el.paused && alvo >= 0) void v.el.play().catch(() => undefined);
-      if (Math.abs(v.el.currentTime - alvo) > 0.06) v.el.currentTime = alvo;
+      if (v.el === this.referencia) continue;
+      seguir(v.el, tFonte + v.inicio);
     }
-    const e = this.externo, desloc = this.p.externo?.deslocamento ?? 0;
-    if (e) {
-      const alvo = tFonte + desloc;
-      if (alvo < 0 || alvo > e.el.duration) { if (!e.el.paused) e.el.pause(); }
-      else {
-        if (e.el.paused) void e.el.play().catch(() => undefined);
-        if (Math.abs(e.el.currentTime - alvo) > 0.06) e.el.currentTime = alvo;
-      }
-    }
-    for (const a of this.audios.values()) {
-      const alvo = tFonte + a.inicio;
-      if (alvo < 0 || alvo > a.el.duration) { if (!a.el.paused) a.el.pause(); }
-      else {
-        if (a.el.paused) void a.el.play().catch(() => undefined);
-        if (Math.abs(a.el.currentTime - alvo) > 0.06) a.el.currentTime = alvo;
-      }
-    }
+    if (this.externo) seguir(this.externo.el, tFonte + (this.p.externo?.deslocamento ?? 0));
+    for (const a of this.audios.values()) seguir(a.el, tFonte + a.inicio);
   }
 
   private async posicionar(tFonte: number) {
@@ -240,7 +233,8 @@ export class MotorEdicao {
   }
 
   private pausarTudo() {
-    for (const v of this.videos.values()) v.el.pause();
+    this.referencia = null;
+    for (const v of this.videos.values()) { v.el.pause(); v.el.playbackRate = 1; }
     this.externo?.el.pause();
     for (const a of this.audios.values()) a.el.pause();
   }
@@ -348,6 +342,14 @@ export class MotorEdicao {
     this.videos.clear();
     this.comp.fechar();
   }
+}
+
+function seguir(el: HTMLMediaElement, alvo: number) {
+  if (alvo < 0 || (Number.isFinite(el.duration) && alvo > el.duration)) { if (!el.paused) el.pause(); el.playbackRate = 1; return; }
+  if (el.paused) void el.play().catch(() => undefined);
+  const v = velocidadeParaSeguir(el.currentTime, alvo);
+  if (v === null) { el.playbackRate = 1; el.currentTime = alvo; return; }
+  if (el.playbackRate !== v) el.playbackRate = v;
 }
 
 /** Texto com contorno (ou faixa de fundo, na legenda), quebrado para caber em 90% da largura. */
