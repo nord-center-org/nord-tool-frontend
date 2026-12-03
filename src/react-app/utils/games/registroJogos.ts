@@ -325,7 +325,8 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     ],
     cenarios: [{ valor: "vulcao", rotulo: "Caldeira Vulcânica" }, { valor: "glaciar", rotulo: "Glaciar Suspenso" }, { valor: "industria", rotulo: "Forja Industrial" }],
     rotuloCenario: "Arena", botoes: { a: "Ataque", b: "Especial / Forma" },
-  },
+  },,
+  run:{id:"run",modos:[{valor:"copa",rotulo:"Copa (120 s)",rotuloSolo:"Copa contra bots",regraSolo:"some eliminações e resgates antes do tempo."},{valor:"campanha",rotulo:"Campanha cooperativa (240 s)",rotuloSolo:"Campanha",regraSolo:"avance por três zonas, resgate aliados e derrote as máquinas."}],cenarios:[{valor:"costa",rotulo:"Costa Industrial"},{valor:"ferrovia",rotulo:"Ferrovia Abandonada"},{valor:"fortaleza",rotulo:"Fortaleza Mecânica"}],rotuloCenario:"Zona",botoes:{a:"Disparar",b:"Granada / veículo"}},
 };
 
 export const ehJogavel = (id: string) => id in JOGAVEIS;
