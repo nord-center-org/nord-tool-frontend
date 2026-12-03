@@ -138,7 +138,7 @@ export function aplicarAcaoTruco(estado: EstadoTruco, acao: AcaoTruco): EstadoTr
       return e;
     }
     if (acao.tipo === "correr") {
-      fechaMao(e, e.pedidaPor === null ? (1 - time) as TimeTruco : e.pedidaPor, "Time " + (time + 1) + " correu");
+      fechaMao( e.pedidaPor === null ? (1 - time) as TimeTruco : e.pedidaPor, "Time " + (time + 1) + " correu");
       return e;
     }
     if (acao.tipo === "pedir" && e.pedidaPor !== time && SUBIR[e.valorAposta]) {
