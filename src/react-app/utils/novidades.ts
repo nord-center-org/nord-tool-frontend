@@ -24,6 +24,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Gestão → Marketing", caminho: "/gestao/marketing" },
   },
   {
+    id: "2026-12-03-controle-fvs",
+    data: "2026-12-03",
+    titulo: "Controle de FVs por ciclo da Escadinha",
+    texto: "Configure quais FVs cada ciclo exige. Quando um ciclo começa num pavimento da Escadinha, as FVs dele aparecem como pendentes de criar até você colar o link do Snag. A visão por ciclo mostra, torre a torre, o que falta abrir.",
+    onde: { rotulo: "Organizacional → FVs", caminho: "/organizacional/fvs" },
+  },
+  {
     id: "2026-12-03-controle-projetos",
     data: "2026-12-03",
     titulo: "Controle de projetos: folhas liberadas e reentregas",
