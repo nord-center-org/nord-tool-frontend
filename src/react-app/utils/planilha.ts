@@ -30,8 +30,8 @@ export interface AbaFs {
 
 export const MAX_BYTES_PLANILHA = 5_000_000;
 
-/** Correção: planilha nova do tamanho da do Google Sheets (1000 linhas, 26 colunas); antes eram só 100 linhas. */
-export const LINHAS_NOVA = 1000;
+/** FUNC-08: planilha nova começa com 100 linhas e 26 colunas; mais linhas surgem com o uso (ao chegar perto do fim). */
+export const LINHAS_NOVA = 100;
 export const COLUNAS_NOVA = 26;
 export const planilhaVazia = (): AbaFs[] => [{ name: "Página1", id: "p1", order: 0, status: 1, row: LINHAS_NOVA, column: COLUNAS_NOVA, celldata: [], config: {} }];
 

@@ -3,12 +3,16 @@ import type { Sheet as AbaEditor } from "@fortune-sheet/core";
 import { Workbook, type WorkbookInstance } from "@fortune-sheet/react";
 import "@fortune-sheet/react/dist/index.css";
 import * as XLSX from "xlsx";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, Loader2, Sheet } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleHelp, Download, Loader2, Sheet } from "lucide-react";
 
+import AjudaFormulas from "@/react-app/components/bloco/planilha/AjudaFormulas";
 import { aplicarPortugues } from "@/react-app/components/bloco/planilha/idiomaPlanilha";
 import { baixarArquivo, nomeDeArquivo } from "@/react-app/utils/baixarArquivo";
 import { LARGURA_PADRAO, alturaIdeal, colunaDaBorda, larguraIdeal } from "@/react-app/utils/larguraColuna";
 import { ajustarFormula, blocoDoMovimento, girarBloco, type Direcao, type Eixo } from "@/react-app/utils/moverPlanilha";
+import {
+  LINHAS_A_MAIS, funcaoNoCursor, passosDaRoda, precisaMaisLinhas, quadroInercia, rolagemDoArrasto, velocidadeAoSoltar, zoomDaPinca, type Amostra,
+} from "@/react-app/utils/navegacaoPlanilha";
 import { ApiError } from "@/react-app/services/apiClient";
 import { arquivosBlocoService as servico, type ArquivoBloco } from "@/react-app/services/BlocoNotasService";
 import {
@@ -16,6 +20,10 @@ import {
 } from "@/react-app/utils/planilha";
 
 aplicarPortugues();
+
+/** Um passo de zoom (10%) pelo atalho do próprio editor (Ctrl + "+"/"-"), que guarda o zoom na página. */
+const passoDeZoom = (aproximar: boolean) =>
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: aproximar ? "+" : "-", ctrlKey: true, bubbles: true, cancelable: true }));
 
 type Estado = "salvo" | "sujo" | "salvando" | "erro" | "conflito" | "grande";
 const mensagem = (e: unknown, padrao: string) => (e instanceof Error && e.message ? e.message : padrao);
@@ -41,6 +49,10 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
   const wb = useRef<WorkbookInstance>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [ajuda, setAjuda] = useState(false);
+  const selecaoAntes = useRef<{ row: number[]; column: number[] } | null>(null);
+  const [funcaoAtual, setFuncaoAtual] = useState<string | null>(null);
+  const zoomAtual = () => Number((wb.current?.getSheet() as { zoomRatio?: number } | undefined)?.zoomRatio) || 1;
 
   useEffect(() => {
     let vivo = true;
@@ -103,6 +115,25 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
   useEffect(() => () => { if (timer.current) { window.clearTimeout(timer.current); void salvar(); } }, [salvar]);
 
   const hooks = useMemo(() => ({
+    // FUNC-08: a planilha começa com 100 linhas e ganha mais 100 quando a seleção chega perto do fim.
+    afterSelectionChange: (_folha: string, sel: { row?: number[]; column?: number[] }) => {
+      const ultima = sel?.row?.[1];
+      if (typeof ultima !== "number") return;
+      // O editor seleciona as linhas que acabou de inserir: volta a seleção de antes (e não cresce de novo por isso).
+      const voltar = selecaoAntes.current;
+      if (voltar) {
+        selecaoAntes.current = null;
+        window.setTimeout(() => wb.current?.applyOp([{ op: "replace", path: ["luckysheet_select_save"], value: [{ ...voltar, row_focus: voltar.row[0], column_focus: voltar.column[0] }] }]), 0);
+        return;
+      }
+      window.setTimeout(() => {
+        const w = wb.current;
+        const total = w?.getSheet().data?.length ?? 0;
+        if (!w || !precisaMaisLinhas(ultima, total)) return;
+        selecaoAntes.current = { row: [sel.row![0], ultima], column: [sel.column?.[0] ?? 0, sel.column?.[1] ?? 0] };
+        w.insertRowOrColumn("row", total - 1, LINHAS_A_MAIS, "rightbottom");
+      }, 0);
+    },
     // O que se digita como no Sheets em português vira o que o editor entende.
     beforeUpdateCell: (r: number, c: number, valor: unknown) => {
       // "30,5" e "1.234,56" são números.
@@ -152,6 +183,145 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
     };
     el.addEventListener("wheel", roda, { capture: true, passive: false });
     return () => el.removeEventListener("wheel", roda, { capture: true });
+  }, [inicial]);
+
+  // FUNC-08: Ctrl + roda dá zoom na planilha (não na página), um passo de 10% por vez, como no Google Sheets. O editor
+  // já tem o zoom no Ctrl + "+"/"-": a roda manda a mesma tecla.
+  useEffect(() => {
+    const el = caixa.current;
+    if (!el) return;
+    let giro = 0;
+    const roda = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const { passos, resto } = passosDaRoda(giro, e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY);
+      giro = passos ? 0 : resto;
+      if (passos) passoDeZoom(passos > 0);
+    };
+    el.addEventListener("wheel", roda, { capture: true, passive: false });
+    return () => el.removeEventListener("wheel", roda, { capture: true });
+  }, [inicial]);
+
+  // FUNC-08: no celular, a planilha anda a mesma distância do dedo (1 para 1), com inércia só no gesto rápido; dois
+  // dedos dão zoom (pinça). O editor somava o arrasto à posição que já tinha andado e disparava até o fim.
+  useEffect(() => {
+    const el = caixa.current;
+    if (!el) return;
+    const barraX = () => el.querySelector<HTMLElement>(".luckysheet-scrollbar-x");
+    const barraY = () => el.querySelector<HTMLElement>(".luckysheet-scrollbar-y");
+    let arrasto: { x: number; y: number; esquerda: number; topo: number } | null = null;
+    let pinca: { distancia: number; zoom: number } | null = null;
+    let amostras: Amostra[] = [];
+    let quadro = 0;
+    const parar = () => { if (quadro) cancelAnimationFrame(quadro); quadro = 0; };
+    const distancia = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const naGrade = (alvo: EventTarget | null) => {
+      const a = alvo as HTMLElement | null;
+      return !!a?.closest(".fortune-sheet-overlay") && !a.closest(".luckysheet-cell-input, input, textarea, [contenteditable=true]");
+    };
+    const inicio = (e: TouchEvent) => {
+      if (!naGrade(e.target)) return;
+      parar();
+      if (e.touches.length === 2) {
+        arrasto = null;
+        pinca = { distancia: distancia(e.touches), zoom: zoomAtual() };
+        return;
+      }
+      const t = e.touches[0];
+      arrasto = { x: t.clientX, y: t.clientY, esquerda: barraX()?.scrollLeft ?? 0, topo: barraY()?.scrollTop ?? 0 };
+      amostras = [{ x: t.clientX, y: t.clientY, t: performance.now() }];
+    };
+    const mover = (e: TouchEvent) => {
+      if (pinca && e.touches.length === 2) {
+        e.preventDefault();
+        e.stopPropagation();
+        const alvo = zoomDaPinca(pinca.zoom, pinca.distancia, distancia(e.touches));
+        const agora = zoomAtual();
+        if (alvo > agora + 0.05) passoDeZoom(true);
+        else if (alvo < agora - 0.05) passoDeZoom(false);
+        return;
+      }
+      if (!arrasto || e.touches.length !== 1) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const t = e.touches[0];
+      const r = rolagemDoArrasto(arrasto, { esquerda: arrasto.esquerda, topo: arrasto.topo }, { x: t.clientX, y: t.clientY });
+      const bx = barraX(), by = barraY();
+      if (bx) bx.scrollLeft = r.esquerda;
+      if (by) by.scrollTop = r.topo;
+      amostras.push({ x: t.clientX, y: t.clientY, t: performance.now() });
+      if (amostras.length > 12) amostras = amostras.slice(-12);
+    };
+    const fim = (e: TouchEvent) => {
+      if (pinca && e.touches.length < 2) pinca = null;
+      if (!arrasto || e.touches.length) return;
+      arrasto = null;
+      let v = velocidadeAoSoltar(amostras, performance.now());
+      if (!v.vx && !v.vy) return;
+      let antes = performance.now();
+      const passo = (agora: number) => {
+        const q = quadroInercia(v, Math.min(48, agora - antes));
+        antes = agora;
+        if (!q) { quadro = 0; return; }
+        v = q;
+        const bx = barraX(), by = barraY();
+        if (bx) bx.scrollLeft = Math.max(0, bx.scrollLeft - q.dx);
+        if (by) by.scrollTop = Math.max(0, by.scrollTop - q.dy);
+        quadro = requestAnimationFrame(passo);
+      };
+      quadro = requestAnimationFrame(passo);
+    };
+    el.addEventListener("touchstart", inicio, { capture: true, passive: true });
+    el.addEventListener("touchmove", mover, { capture: true, passive: false });
+    el.addEventListener("touchend", fim, { capture: true });
+    el.addEventListener("touchcancel", fim, { capture: true });
+    return () => {
+      parar();
+      el.removeEventListener("touchstart", inicio, { capture: true });
+      el.removeEventListener("touchmove", mover, { capture: true });
+      el.removeEventListener("touchend", fim, { capture: true });
+      el.removeEventListener("touchcancel", fim, { capture: true });
+    };
+  }, [inicial]);
+
+  // FUNC-08: o botão de moeda mostrava ¥ (o editor só tem ícone para $, €, £ e ₹): passa a mostrar R$.
+  useEffect(() => {
+    if (!inicial) return;
+    // O editor desenha os ícones depois de montar: tenta por alguns segundos até achar.
+    let tentativas = 0;
+    const t = window.setInterval(() => {
+      const simbolos = document.querySelectorAll("symbol#currency-format");
+      simbolos.forEach(simbolo => {
+        if (simbolo.getAttribute("data-real")) return;
+        simbolo.setAttribute("data-real", "1");
+        simbolo.innerHTML = '<text x="8" y="12" text-anchor="middle" font-size="8.5" font-weight="700" font-family="Arial, sans-serif" fill="#525C6F">R$</text>';
+      });
+      if (simbolos.length || ++tentativas > 25) window.clearInterval(t);
+    }, 200);
+    return () => window.clearInterval(t);
+  }, [inicial]);
+
+  // FUNC-08: a ajuda das fórmulas acompanha a função em que o cursor está, enquanto se digita.
+  useEffect(() => {
+    const el = caixa.current;
+    if (!el) return;
+    const ler = () => {
+      const ativo = document.activeElement as HTMLElement | null;
+      if (!ativo?.isContentEditable) return;
+      const sel = window.getSelection();
+      let texto = ativo.textContent ?? "";
+      if (sel?.focusNode && ativo.contains(sel.focusNode)) {
+        const faixa = document.createRange();
+        faixa.selectNodeContents(ativo);
+        faixa.setEnd(sel.focusNode, sel.focusOffset);
+        texto = faixa.toString();
+      }
+      setFuncaoAtual(funcaoNoCursor(texto.trim()));
+    };
+    el.addEventListener("keyup", ler, { capture: true });
+    el.addEventListener("click", ler, { capture: true });
+    return () => { el.removeEventListener("keyup", ler, { capture: true }); el.removeEventListener("click", ler, { capture: true }); };
   }, [inicial]);
 
   /**
@@ -370,6 +540,9 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
               className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100"><Icone className="h-3.5 w-3.5" /></button>
           ))}
         </div>
+        <button type="button" className={botao} onClick={() => setAjuda(a => !a)} aria-pressed={ajuda} title="Sintaxe, descrição e exemplo de cada função">
+          <CircleHelp className="h-3.5 w-3.5" />Ajuda das fórmulas
+        </button>
         <button type="button" className={botao} onClick={baixar}><Download className="h-3.5 w-3.5" />Baixar Excel</button>
       </div>
       {estado === "conflito" && (
@@ -382,6 +555,7 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
       <div ref={caixa} className="planilha-bloco relative min-h-[20rem] flex-1 overflow-hidden rounded-xl border border-slate-200 bg-white" data-planilha="">
         <Workbook ref={wb} data={inicial as unknown as AbaEditor[]} lang="en" currency="R$" hooks={hooks} row={LINHAS_NOVA} column={COLUNAS_NOVA} addRows={100}
           onChange={dados => { atual.current = dados as unknown as AbaFs[]; agendar(); }} />
+        {ajuda && <AjudaFormulas atual={funcaoAtual} onFechar={() => setAjuda(false)} />}
       </div>
     </div>
   );

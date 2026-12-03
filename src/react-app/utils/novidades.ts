@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-planilhas-navegacao",
+    data: "2026-12-03",
+    titulo: "Planilhas: R$, zoom, celular e ajuda das fórmulas",
+    texto: "O botão de moeda agora é R$ (R$ 1.234,50). Ctrl + roda do mouse dá zoom e a largura da coluna fica exatamente como arrastada em qualquer zoom. No celular a planilha anda junto com o dedo, com inércia só no gesto rápido, e a pinça dá zoom. A planilha nova começa com 100 linhas e cresce sozinha, e o botão Ajuda das fórmulas mostra sintaxe, descrição e exemplo de cada função.",
+    onde: { rotulo: "Bloco de notas → Planilhas", caminho: "/mapeamentos/bloco-notas" },
+  },
+  {
     id: "2026-12-03-acessos-v3",
     data: "2026-12-03",
     titulo: "Acessos: modelos de cargo, matriz e histórico",
