@@ -89,7 +89,7 @@ export default function MeuAvatarPage() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 pb-10">
+    <div className="mx-auto space-y-4 pb-10">
       <CabecalhoPagina icone={Smile} titulo="Meu avatar" subtitulo="Monte o seu boneco: ele aparece no menu e na home com a equipe."
         acoes={<Link to="/configuracoes" className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100"><ArrowLeft className="h-4 w-4" /> Configurações</Link>} />
 

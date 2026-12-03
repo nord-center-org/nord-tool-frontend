@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-menu-busca-tela-cheia",
+    data: "2026-12-03",
+    titulo: "Menu com busca e telas na largura toda",
+    texto: "O menu lateral ganhou um campo de busca: digite parte do nome (por exemplo, \"chaves\") e só as telas que batem aparecem; Enter abre a primeira. Os cards do início agora mostram exatamente as mesmas telas do menu, e as telas usam a largura inteira do computador.",
+    onde: { rotulo: "Menu lateral → Buscar", caminho: "/" },
+  },
+  {
     id: "2026-12-03-relatorio-titulo-secao",
     data: "2026-12-03",
     titulo: "Relatório fotográfico: PDF mais limpo",

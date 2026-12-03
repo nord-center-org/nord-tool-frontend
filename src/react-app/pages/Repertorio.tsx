@@ -137,7 +137,7 @@ export default function RepertorioPage() {
   }
 
   return (
-    <div className={`mx-auto ${aba === "drumcam" ? "max-w-[1700px]" : aba === "criar" ? "max-w-6xl" : "max-w-4xl"}`}>
+    <div className={`mx-auto ${aba === "drumcam" ? "max-w-[1700px]" : ""}`}>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="mr-auto flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-orange-500 via-pink-500 to-violet-600 text-white shadow-lg shadow-pink-900/40"><Music className="h-5 w-5" /></span>

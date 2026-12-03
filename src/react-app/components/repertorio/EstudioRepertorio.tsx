@@ -324,7 +324,7 @@ function EditorProjeto({ inicial, onVoltar, onMandado }: { inicial: Projeto; onV
   };
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-2">
+    <div className="mx-auto flex flex-col gap-2">
       {/* cabeçalho e transporte */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2">
         <button type="button" className={botao} onClick={() => { tocador.current?.parar(); onVoltar(); }}><ArrowLeft className="h-3.5 w-3.5" />Criações</button>

@@ -246,7 +246,7 @@ export default function CaixinhaPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-12 text-slate-900">
-      <header className="mx-auto mb-4 max-w-7xl rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-sm">
+      <header className="mx-auto mb-4 rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
             <PiggyBank className="h-6 w-6 text-blue-600" />
@@ -267,7 +267,7 @@ export default function CaixinhaPage() {
         </div>
       </header>
 
-      <div className="mx-auto mb-4 flex max-w-7xl justify-end px-1" role="status" aria-live="polite">
+      <div className="mx-auto mb-4 flex justify-end px-1" role="status" aria-live="polite">
         {sync.estado === "salvando" && <span className="flex items-center gap-2 text-xs font-medium text-slate-500"><Loader2 className="h-3.5 w-3.5 animate-spin text-blue-500" /> Salvando…</span>}
         {sync.estado === "ocioso" && <span className="flex items-center gap-1.5 text-xs font-medium text-slate-400"><Check className="h-3.5 w-3.5" /> Tudo salvo</span>}
         {sync.estado === "erro" && (
@@ -278,7 +278,7 @@ export default function CaixinhaPage() {
         )}
       </div>
 
-      <main className="mx-auto max-w-7xl space-y-4">
+      <main className="mx-auto space-y-4">
         {aviso && (
           <div role="alert" className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             <span>{aviso} A lista foi atualizada.</span>

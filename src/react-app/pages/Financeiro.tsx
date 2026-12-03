@@ -76,7 +76,7 @@ export default function FinanceiroPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-12 text-slate-900">
-      <header className="mx-auto mb-4 max-w-7xl rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-sm">
+      <header className="mx-auto mb-4 rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
             <Wallet className="h-6 w-6 text-blue-600" />
@@ -96,7 +96,7 @@ export default function FinanceiroPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-4">
+      <main className="mx-auto space-y-4">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="De quem">
           <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">De quem</span>
           <button type="button" aria-pressed={idPessoaEfetivo === 0} onClick={() => escolherPessoa(0)} className={classeChip(idPessoaEfetivo === 0)}>Todos</button>

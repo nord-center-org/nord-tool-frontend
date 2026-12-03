@@ -574,7 +574,7 @@ export default function Placas() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl">
+    <div className="mx-auto w-full">
       <CabecalhoPagina icone={Signpost} titulo="Placas" subtitulo="Placas de aviso da obra a partir de modelos, prontas para imprimir"
         acoes={podeEditar && aba === "placas" ? (
           <button type="button" onClick={() => setEditando("nova")} disabled={!temAtivo}

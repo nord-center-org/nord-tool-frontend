@@ -45,7 +45,7 @@ export default function MarketingPage() {
   const contas = useMemo(() => (redes ?? []).flatMap(r => r.contas), [redes]);
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="mr-auto flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-fuchsia-500 via-rose-500 to-amber-400 text-white shadow-md">

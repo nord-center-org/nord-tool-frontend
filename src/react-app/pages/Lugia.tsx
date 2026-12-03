@@ -293,7 +293,7 @@ export default function LugiaPage() {
   );
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-7rem)] max-w-6xl flex-col">
+    <div className="mx-auto flex h-[calc(100dvh-7rem)] flex-col">
       <CabecalhoPagina icone={Sparkles} titulo="Lugia" subtitulo="Claude, ChatGPT e Gemini num lugar só"
         acoes={<>
           {/* As próprias contas (assinaturas) não podem ser usadas pela API nem embutidas: abre o site numa janela ao lado. */}
