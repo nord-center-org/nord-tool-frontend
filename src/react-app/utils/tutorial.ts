@@ -59,7 +59,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/mapeamentos/placas": "Placas de aviso da obra a partir de modelos (fundo com marca d'água, logo, texto e rodapé), em PNG ou PDF para imprimir.",
   "/mapeamentos/relatorio-fotografico": "Fotos organizadas por item, com edição e PDF pronto no padrão da obra.",
   "/organizacional/rte": EM_BREVE,
-  "/organizacional/diario-obras": EM_BREVE,
+  "/organizacional/diario-obras": "Fotos de cada dia da obra com legenda, PDF automático ao fechar o dia e vídeo da evolução do período.",
   "/organizacional/escadinha": "O prédio 3D da torre montado a partir da prancha: gire, toque num pavimento para ver a planta 2D e acompanhe os ciclos da escadinha.",
   "/organizacional/fluxograma": "Os fluxos da equipe em mapa: cada etapa com responsável, prazo e status, o resumo do que está a fazer, fazendo, feito ou bloqueado, e as etapas com prazo no Cronograma semanal.",
   "/ferramentas/mapas-mentais": "Seus mapas mentais: nó central e ramos, em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e links; baixe em PNG ou PDF.",
@@ -71,13 +71,13 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/organizacional/cronograma": "As demandas da semana em kanban, lista e rotina, com compartilhamento.",
   "/organizacional/medicoes": "Os boletins de medição dos contratos, com status e valores.",
   "/gestao/financeiro": "Quanto sobra no mês, extrato, gráficos e investimentos.",
-  "/gestao/treinos": "Fichas de treino, o treino do dia e o histórico do que você fez.",
+  "/gestao/treinos": "Fichas de treino com a faixa do mês, dieta (calculadora, metas, pratos e receitas) e medidas corporais com gráfico e gordura estimada.",
   "/gestao/repertorio": "Envie uma música: tom, BPM, acordes e o baixo reconhecidos; mude o tom e o andamento, separe as faixas e toque junto com a cifra rolando e o instrumento ao lado (ou escreva a cifra tocando). Em Criar, monte músicas faixa por faixa; o instrumento online toca na tela.",
   "/gestao/academico": EM_BREVE,
   "/gestao/casamento": "Fornecedores, convidados e marcos do casamento, tudo num lugar só.",
   "/gestao/games": "A Central de jogos: escolha um jogo, jogue sozinho contra bots, no celular ou com a turma (até 8).",
   "/gestao/caixinha": "As despesas da caixinha: quem gastou, o que foi pago e os comprovantes.",
-  "/configuracoes": "Sua conta, senha, avatar e, para quem administra, obras, equipes e acessos.",
+  "/configuracoes": "Sua conta, senha, avatar, tema e, para quem administra, obras, equipes, acessos e o Pix de contribuição, com busca no topo.",
 };
 
 const DESCRICAO_DOS_GRUPOS: Record<string, string> = {
@@ -167,7 +167,7 @@ export function tutorialGeral({ nome, grupos, variasObras }: OpcoesTourGeral): T
   passos.push(
     {
       titulo: "App no celular",
-      texto: "Em “Baixar app Android” você baixa o NordTool para instalar no celular: abra o arquivo baixado e permita instalar (o Android pede isso para apps de fora da loja). No app você entra uma vez e não desconecta mais; ele fica ativo em segundo plano, mostra os avisos nas notificações e, quando sai versão nova, se atualiza sozinho (você só confirma). Os downloads vão para a pasta Downloads.",
+      texto: "Em “Baixar app Android” você baixa o NordTool para instalar no celular: abra o arquivo baixado e permita instalar (o Android pede isso para apps de fora da loja). No app você entra uma vez e não desconecta mais; ele fica ativo em segundo plano, mostra os avisos nas notificações e, quando sai versão nova, se atualiza sozinho (você só confirma). Os downloads vão para a pasta Downloads. No iPhone, “Instalar no iPhone” mostra como pôr o NordTool na Tela de Início pelo Safari: ele abre em tela cheia, recebe os avisos e já vem sempre atualizado.",
       alvo: { css: 'a[href="/app/nordtool.apk"]' },
       menu: "abrir",
     },
@@ -264,7 +264,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Caderno",
-        texto: "Para escrever à mão (caneta que sente a pressão, marca-texto, borracha, formas, texto, imagens e laço) e anotar por cima de PDFs (o botão de PDF fica na barra de ferramentas). Escolha o papel: pautado, quadriculado, pontilhado ou em branco. Dentro dele, a rodinha do mouse dá zoom onde está o cursor (até 1600%, para ler detalhes de projeto; Shift + rodinha vai para os lados) e arrastar com a rodinha apertada move a folha. No tablet, como no Xodo: pinça dá zoom no ponto entre os dedos, dois dedos arrastam e um dedo arrasta com a Mão, com \"Só caneta\" ou fora da folha. O texto também tem zoom (botões, Ctrl + rodinha e pinça). A barra de ferramentas pode ficar em cima, numa das laterais ou flutuante (os quatro botõezinhos no fim dela; a flutuante se arrasta pela alça). O botão de editar (lápis no quadrado) abre a página — papel ou PDF, com o desenho — no editor de imagens; ao salvar, a página editada fica no lugar. No painel de páginas, marque as que quer e baixe em PDF, JPEG ou PNG (várias imagens vêm num .zip).",
+        texto: "Para escrever à mão (caneta que sente a pressão, marca-texto, borracha, formas, texto, imagens e laço) e anotar por cima de PDFs (o botão de PDF fica na barra de ferramentas). Escolha o papel: pautado, quadriculado, pontilhado ou em branco. Dentro dele, a rodinha do mouse rola, Shift + rodinha vai para os lados e Ctrl + rodinha dá zoom onde está o cursor (até 1600%, para ler detalhes de projeto); sem ferramenta escolhida (ou com a Mão), o cursor vira mãozinha e arrastar move a folha, assim como arrastar com a rodinha apertada. As cores das ferramentas têm o seletor completo (+): paleta livre, código hexadecimal, RGB, conta-gotas e as cores recentes. No tablet, como no Xodo: pinça dá zoom no ponto entre os dedos, dois dedos arrastam e um dedo arrasta com a Mão, com \"Só caneta\" ou fora da folha. O texto também tem zoom (botões, Ctrl + rodinha e pinça). A barra de ferramentas pode ficar em cima, numa das laterais ou flutuante (os quatro botõezinhos no fim dela; a flutuante se arrasta pela alça). O botão de editar (lápis no quadrado) abre a página — papel ou PDF, com o desenho — no editor de imagens; ao salvar, a página editada fica no lugar. No painel de páginas, marque as que quer e baixe em PDF, JPEG ou PNG (várias imagens vêm num .zip).",
         alvo: { css: "button", texto: "Escreva à mão" },
       },
       {
@@ -308,7 +308,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Atalhos da planilha",
-        texto: "Ctrl+C / Ctrl+V copiam e colam (também do Excel e do Sheets), Ctrl+Z desfaz, Ctrl+B negrito. Arraste o quadradinho do canto da célula para repetir ou continuar uma sequência. Dois cliques na borda do cabeçalho ajustam a largura da coluna (ou a altura da linha) ao conteúdo. Com várias linhas selecionadas, o botão direito já sugere inserir a mesma quantidade; no fim da planilha, \"Adicionar\" põe mais linhas (a planilha nova já vem com 1000). Botão direito: inserir e excluir linhas e colunas, classificar e filtrar. Em “Mover” (ou Alt+Shift+setas) a linha ou coluna selecionada troca de lugar com a vizinha; dois cliques na borda do cabeçalho ajustam a largura da coluna ao texto; Shift + rodinha do mouse rola para os lados.",
+        texto: "Ctrl+C / Ctrl+V copiam e colam (também do Excel e do Sheets), Ctrl+Z desfaz, Ctrl+B negrito. Arraste o quadradinho do canto da célula para repetir ou continuar uma sequência. Dois cliques na borda do cabeçalho ajustam a largura da coluna (ou a altura da linha) ao conteúdo. Com várias linhas selecionadas, o botão direito já sugere inserir a mesma quantidade; a planilha nova vem com 100 linhas e ganha mais 100 quando você chega perto do fim (ou use \"Adicionar\"). Botão direito: inserir e excluir linhas e colunas, classificar e filtrar. Em “Mover” (ou Alt+Shift+setas) a linha ou coluna selecionada troca de lugar com a vizinha; dois cliques na borda do cabeçalho ajustam a largura da coluna ao texto; Shift + rodinha do mouse rola para os lados e Ctrl + rodinha dá zoom; no celular, arraste com um dedo e use a pinça para o zoom. O botão \"Ajuda das fórmulas\" mostra sintaxe, descrição e exemplo de cada função, e acompanha a que você está digitando.",
       },
       {
         titulo: "Dentro do caderno",
@@ -439,6 +439,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         titulo: "Placas da obra",
         texto: "Cada placa sai de um modelo: escolha o modelo, escreva a obra e uma linha por item e baixe em PNG ou PDF A4 para imprimir.",
         alvo: { css: "button", texto: "Nova placa" },
+      },
+      {
+        titulo: "Placa livre",
+        texto: "Monte a placa do zero, como num editor de design: texto, formas, ícones de segurança e logos soltos na folha, com camadas, grupos, cores em hexadecimal/RGB, transparência e sombra. O texto “{obra}” vira o nome da obra sozinho. Exporte em PNG ou PDF; quem é admin salva como modelo.",
+        alvo: { css: "button", texto: "Placa livre" },
       },
       {
         titulo: "Modelos",
@@ -659,6 +664,23 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       ajudaNoCanto("Treinamentos"),
     ],
   },
+  "/organizacional/diario-obras": {
+    titulo: "Diário de obras",
+    passos: [
+      cabecalho("Diário de obras", "Cada dia da obra com fotos e legendas; ao fechar o dia, o PDF sai pronto no padrão do Relatório fotográfico."),
+      {
+        titulo: "Registrar hoje",
+        texto: "Abra o dia de hoje, tire as fotos em sequência ou envie várias da galeria e escreva a legenda do que aconteceu. \"Outro dia\" registra um dia que passou.",
+        alvo: { css: "button", texto: "Registrar hoje" },
+      },
+      {
+        titulo: "Dias e período",
+        texto: "Em Dias ficam os dias registrados. Em Período, escolha de quando a quando (ou dias específicos) para um PDF único ou um vídeo de evolução com as fotos em ordem e a data na tela; os dois se compartilham pelo WhatsApp num toque.",
+        alvo: { css: '[data-tutorial="diario-abas"]' },
+      },
+      ajudaNoCanto("Diário de obras"),
+    ],
+  },
   "/mapeamentos/relatorio-fotografico": {
     titulo: "Relatório fotográfico",
     passos: [
@@ -794,6 +816,16 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       cabecalho("Treinos", "Suas fichas de treino e quantos treinos você fez nesta semana."),
       {
+        titulo: "Treino, Dieta e Medidas",
+        texto: "Três partes: Treino (fichas e frequência), Dieta (calculadora, metas, pratos e receitas) e Medidas corporais (peso, circunferências e gordura estimada).",
+        alvo: { css: '[aria-label="Partes dos treinos"]' },
+      },
+      {
+        titulo: "Dias do mês",
+        texto: "Toque num dia para marcar o treino feito. A faixa mostra a frequência do mês, os dias treinados e a sua sequência atual.",
+        alvo: { css: '[aria-label="Treinos do mês"]' },
+      },
+      {
         titulo: "Nova ficha",
         texto: "Monte uma ficha com os exercícios, séries, repetições, carga e os dias da semana.",
         alvo: { css: "button", texto: "Nova ficha" },
@@ -870,7 +902,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Editar as gravações",
-        texto: "Em \"Gravação\" → \"Galeria\", clicar num vídeo abre o editor: corte, apare, mude a ordem, ponha transições, legendas e textos. Se a gravação guardou cada câmera separada, refaça o layout por trecho (uma câmera menor em cima ou embaixo da principal, lado a lado…), destaque o áudio de uma câmera num trecho (o solo de guitarra) e volte ao normal no fim, trate o áudio (ronco, chiado, equalizador, compressor, ganho) e importe o áudio da mesa, que se encaixa sozinho no vídeo (com ajuste fino em milissegundos). \"Exportar\" grava o vídeo final na Galeria.",
+        texto: "Em \"Gravação\" → \"Galeria\", clicar num vídeo abre a prévia, com Editar, Renomear, Baixar e Apagar (a claquete no canto vai direto ao editor). No editor: corte, apare, mude a ordem, ponha transições, legendas e textos. Se a gravação guardou cada câmera separada, refaça o layout por trecho (uma câmera menor em cima ou embaixo da principal, lado a lado…), destaque o áudio de uma câmera num trecho (o solo de guitarra) e volte ao normal no fim, trate o áudio (ronco, chiado, equalizador, compressor, ganho) e importe o áudio da mesa, que se encaixa sozinho no vídeo (com ajuste fino em milissegundos). \"Exportar\" grava o vídeo final na Galeria.",
         alvo: { css: '[role="tab"]', texto: "Gravação" },
       },
       ajudaNoCanto("Estúdio"),
@@ -955,7 +987,17 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
   "/configuracoes": {
     titulo: "Configurações",
     passos: [
-      cabecalho("Configurações", "Sua conta e os ajustes da ferramenta."),
+      cabecalho("Configurações", "Sua conta e os ajustes da ferramenta, separados por categoria."),
+      {
+        titulo: "Buscar",
+        texto: "Digite o que procura (senha, tema, pix...) e escolha o resultado: a tela vai até a opção e a destaca.",
+        alvo: { css: "#busca-configuracoes" },
+      },
+      {
+        titulo: "Categorias",
+        texto: "Conta e perfil, Obra e empreendimentos, Aparência, Notificações, Sobre e aplicativo e, para quem administra, Integrações e Administração. Toque numa para ir direto a ela.",
+        alvo: { css: 'nav[aria-label="Categorias das configurações"]' },
+      },
       {
         titulo: "Sua conta",
         texto: "Edite seu avatar, troque o e-mail de login ou a senha, ou saia da conta.",
@@ -975,6 +1017,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         titulo: "Administração",
         texto: "Obras e fases cadastra as obras; Equipe e cargos monta a hierarquia; Acessos aprova cadastros novos (escolhendo a obra e as fases) e libera o que cada pessoa pode ver. Lá você também troca o e-mail de alguém e reseta a senha de quem esqueceu.",
         alvo: { css: '[aria-labelledby="config-administracao"]' },
+      },
+      {
+        titulo: "Pix de contribuição",
+        texto: "Só administradores: cadastre a chave Pix, o nome e a cidade de quem recebe. Todos passam a ver o botãozinho debaixo do SAC com o QR Code e a chave. Remover Pix tira o botão.",
+        alvo: { css: '[aria-labelledby="config-pix"]' },
       },
       {
         titulo: "Controle de chaves",

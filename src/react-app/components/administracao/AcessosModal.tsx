@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, History, Loader2, Search, ShieldCheck, UserX, X } from "lucide-react";
+import { ArrowLeft, Check, Eye, History, Loader2, RotateCcw, Search, ShieldCheck, UserX, X } from "lucide-react";
 
 import AprovacaoCadastro from "@/react-app/components/administracao/AprovacaoCadastro";
 import ColaboradoresLegados from "@/react-app/components/administracao/ColaboradoresLegados";
@@ -13,6 +13,12 @@ import {
   personalizados, qtModulosLiberados, rascunhoUsuario, subacessosDe, type Nivel, type Rascunho,
 } from "@/react-app/utils/acessos";
 import ChaveSubacesso from "@/react-app/components/administracao/ChaveSubacesso";
+import HistoricoAcessos from "@/react-app/components/administracao/HistoricoAcessos";
+import MatrizAcessos from "@/react-app/components/administracao/MatrizAcessos";
+import { aplicarAtalho, ATALHOS, telasVisiveis, type IdAtalho } from "@/react-app/utils/presetsAcesso";
+
+type Vista = "pessoas" | "matriz" | "historico";
+const VISTAS: { id: Vista; nome: string }[] = [{ id: "pessoas", nome: "Por pessoa" }, { id: "matriz", nome: "Matriz" }, { id: "historico", nome: "Histórico" }];
 
 interface AcessosModalProps {
   onFechar: () => void;
@@ -39,6 +45,8 @@ export default function AcessosModal({ onFechar }: AcessosModalProps) {
   const [vendoLegados, setVendoLegados] = useState(false);
   const [empresas, setEmpresas] = useState<{ id: number; nome: string }[]>([]);
   const [cargos, setCargos] = useState<{ id: number; nome: string }[]>([]);
+  const [vista, setVista] = useState<Vista>("pessoas");
+  const [vendoComo, setVendoComo] = useState(false);
 
   const carregar = useCallback(async () => {
     setErroCarga(null);
@@ -74,6 +82,7 @@ export default function AcessosModal({ onFechar }: AcessosModalProps) {
 
   const selecionar = (u: AcessoUsuario) => {
     if (sujo && !window.confirm("Descartar as alterações não salvas?")) return;
+    setVendoComo(false);
     setIdSelecionado(u.id);
     setRascunho(rascunhoDe(u, modulos, dados));
     setErro(null);
@@ -85,6 +94,19 @@ export default function AcessosModal({ onFechar }: AcessosModalProps) {
     if (!rascunho) return;
     const perfil = dados?.perfis.find(p => p.cdPerfil === cdPerfil);
     setRascunho({ ...rascunho, cdPerfil, acessos: paraEdicao(modulos, padraoDe(perfil?.acessos, cargoDoUsuario?.acessos)) });
+  };
+
+  /** Volta todos os módulos ao padrão do perfil + cargo (some o "personalizado"). */
+  const voltarAoPadrao = () => {
+    if (!rascunho) return;
+    setRascunho({ ...rascunho, acessos: paraEdicao(modulos, padraoDe(perfilDoRascunho?.acessos, cargoDoUsuario?.acessos)) });
+  };
+  const usarAtalho = (id: IdAtalho) => rascunho && setRascunho({ ...rascunho, acessos: aplicarAtalho(rascunho.acessos, id) });
+  const abrirDaMatriz = (id: number) => {
+    const u = dados?.usuarios.find(x => x.id === id);
+    if (!u) return;
+    setVista("pessoas");
+    selecionar(u);
   };
 
   const definir = (modulo: string, nivel: Nivel) =>
@@ -110,8 +132,8 @@ export default function AcessosModal({ onFechar }: AcessosModalProps) {
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4" onMouseDown={e => { if (e.target === e.currentTarget) fechar(); }}>
-      <div role="dialog" aria-modal="true" aria-label="Acessos" className="flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-xl sm:h-[85vh] sm:rounded-3xl">
-        <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div role="dialog" aria-modal="true" aria-label="Acessos" className="flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-xl sm:h-[85vh] sm:rounded-3xl">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
           <div className="flex items-center gap-3">
             <ShieldCheck className="h-5 w-5 text-blue-600" />
             <div>
@@ -119,7 +141,13 @@ export default function AcessosModal({ onFechar }: AcessosModalProps) {
               <p className="text-xs text-slate-500">Escolha o usuário e o que ele pode ver. A mudança vale no próximo login dele.</p>
             </div>
           </div>
-          <button type="button" onClick={() => setVendoLegados(v => !v)} className="ml-auto mr-2 hidden items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 sm:inline-flex">
+          <div role="tablist" aria-label="Vistas de acessos" className="ml-auto flex rounded-xl bg-slate-100 p-0.5">
+            {VISTAS.map(v => (
+              <button key={v.id} type="button" role="tab" aria-selected={vista === v.id} onClick={() => { if (v.id === vista || !sujo || window.confirm("Descartar as alterações não salvas?")) { if (sujo) setRascunho(original); setVista(v.id); setVendoLegados(false); } }}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold ${vista === v.id ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}>{v.nome}</button>
+            ))}
+          </div>
+          <button type="button" onClick={() => setVendoLegados(v => !v)} className="mr-2 hidden items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 sm:inline-flex">
             <History className="h-3.5 w-3.5" /> Colaboradores antigos
           </button>
           <button type="button" onClick={fechar} aria-label="Fechar" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button>
@@ -136,6 +164,10 @@ export default function AcessosModal({ onFechar }: AcessosModalProps) {
           </div>
         ) : vendoLegados ? (
           <ColaboradoresLegados usuarios={dados.usuarios} onVoltar={() => setVendoLegados(false)} />
+        ) : vista === "matriz" ? (
+          <MatrizAcessos dados={dados} onAbrir={abrirDaMatriz} />
+        ) : vista === "historico" ? (
+          <HistoricoAcessos />
         ) : (
           <div className="flex min-h-0 flex-1">
             {/* Lista de usuários (no celular some quando um usuário está aberto) */}
@@ -204,6 +236,37 @@ export default function AcessosModal({ onFechar }: AcessosModalProps) {
                     onSalvo={u => setDados(d => d && { ...d, usuarios: d.usuarios.map(x => (x.id === u.id ? u : x)) })} />
                   <ResetSenhaUsuario key={`senha-${selecionado.id}`} usuario={selecionado} ehEuMesmo={ehEuMesmo}
                     onResetado={u => setDados(d => d && { ...d, usuarios: d.usuarios.map(x => (x.id === u.id ? u : x)) })} />
+
+                  <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2">
+                    <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500">Atalho
+                      <select aria-label="Aplicar atalho de acesso" value="" onChange={e => { if (e.target.value) usarAtalho(e.target.value as IdAtalho); }}
+                        className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700">
+                        <option value="">Escolher…</option>
+                        {ATALHOS.map(a => <option key={a.id} value={a.id} title={a.resumo}>{a.nome} — {a.resumo}</option>)}
+                      </select>
+                    </label>
+                    <button type="button" onClick={voltarAoPadrao} disabled={fogem.length === 0}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-40">
+                      <RotateCcw className="h-3.5 w-3.5" />Voltar ao padrão do cargo{fogem.length > 0 && <span className="rounded-full bg-amber-100 px-1.5 text-amber-700">{fogem.length}</span>}
+                    </button>
+                    <button type="button" onClick={() => setVendoComo(v => !v)} aria-pressed={vendoComo}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold ${vendoComo ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                      <Eye className="h-3.5 w-3.5" />Ver como {selecionado.nmNome.split(" ")[0]}
+                    </button>
+                  </div>
+                  {vendoComo && (
+                    <section aria-label="Ver como" className="mx-4 mt-3 rounded-xl border border-blue-100 bg-blue-50/50 p-3">
+                      <p className="text-xs text-slate-600">O menu que {selecionado.nmNome.split(" ")[0]} veria com estes acessos{sujo ? " (com as mudanças ainda não salvas)" : ""}:</p>
+                      <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {telasVisiveis(rascunho.acessos).map(g => (
+                          <li key={g.title} data-grupo-visivel={g.title}>
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{g.title}</p>
+                            <p className="text-xs text-slate-700">{g.items.map(i => i.label).join(" · ")}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
 
                   {!rascunho.inAtivo && (
                     <p className="mx-4 mt-3 flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700"><UserX className="h-4 w-4" /> Usuário inativo não consegue entrar no app.</p>

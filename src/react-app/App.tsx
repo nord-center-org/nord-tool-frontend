@@ -1,6 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Loader2 } from "lucide-react";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router";
 import Layout from "@/react-app/components/Layout";
 import HomePage from "@/react-app/pages/Home";
 import EntregaPage from "@/react-app/pages/Entrega";
@@ -29,11 +28,14 @@ import MeuAvatarPage from "@/react-app/pages/MeuAvatar";
 import RotaProtegida from "@/react-app/components/RotaProtegida";
 import AuthProvider from "@/react-app/components/AuthProvider";
 import TemaProvider from "@/react-app/components/tema/TemaProvider";
+import { useTema } from "@/react-app/hooks/useTema";
+import { menosMovimentoEfetivo } from "@/react-app/utils/tema";
 
 /** Escadinha 3D carrega three.js: fica num pedaço separado, baixado só quando a tela abre. */
 const Escadinha = lazy(() => import("@/react-app/pages/Escadinha"));
 const Sac = lazy(() => import("@/react-app/pages/Sac"));
 const Placas = lazy(() => import("@/react-app/pages/Placas"));
+const DiarioObra = lazy(() => import("@/react-app/pages/DiarioObra"));
 const BlocoNotas = lazy(() => import("@/react-app/pages/BlocoNotas"));
 const Cubicagem = lazy(() => import("@/react-app/pages/Cubicagem"));
 // App 11.0: página da câmera ao vivo que o serviço do app abre fora da tela (sem menu nem layout).
@@ -52,7 +54,37 @@ const MapasMentais = lazy(() => import("@/react-app/pages/MapasMentais"));
 const FerramentaEditorImagem = lazy(() => import("@/react-app/pages/FerramentaEditorImagem"));
 
 function CarregandoTela() {
-  return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-blue-600" aria-label="Carregando" /></div>;
+  const { pathname } = useLocation();
+  const { preferencia, aparelhoPedeMenos } = useTema();
+  const estatico = menosMovimentoEfetivo(preferencia.animacoes, aparelhoPedeMenos);
+  // Games e Repertório mantêm o fundo escuro mesmo com o tema geral claro.
+  const fundoEscuro = pathname.startsWith("/gestao/games") || pathname.startsWith("/gestao/repertorio");
+  const bloco = fundoEscuro ? "rounded-md bg-slate-700" : "rounded-md bg-slate-200";
+  const painel = fundoEscuro ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-white";
+
+  return (
+    <div className="mx-auto w-full max-w-5xl py-2 sm:py-4">
+      <p role="status" className={`mb-4 text-sm font-medium ${fundoEscuro ? "text-slate-300" : "text-slate-600"}`}>
+        Carregando módulo…
+      </p>
+      <div aria-hidden="true" className={`space-y-4 ${estatico ? "" : "animate-[pulse_2s_ease-in-out_2]"}`}>
+        <div className={`space-y-3 rounded-2xl border p-5 sm:p-6 ${painel}`}>
+          <div className={`h-6 w-2/3 max-w-64 ${bloco}`} />
+          <div className={`h-3 w-4/5 max-w-96 ${bloco}`} />
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {[0, 1].map((cartao) => (
+            <div key={cartao} className={`space-y-3 rounded-2xl border p-5 sm:p-6 ${painel}`}>
+              <div className={`mb-5 h-4 w-1/2 ${bloco}`} />
+              <div className={`h-3 w-full ${bloco}`} />
+              <div className={`h-3 w-4/5 ${bloco}`} />
+              <div className={`h-3 w-3/5 ${bloco}`} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function App() {
@@ -93,7 +125,7 @@ export default function App() {
   
             {/* Organizacional */}
             <Route path="organizacional/rte" element={<ConcretagemInProgress />} />
-            <Route path="organizacional/diario-obras" element={<ConcretagemInProgress />} />
+            <Route path="organizacional/diario-obras" element={<Suspense fallback={<CarregandoTela />}><DiarioObra /></Suspense>} />
             <Route path="organizacional/escadinha" element={<Suspense fallback={<CarregandoTela />}><Escadinha /></Suspense>} />
             <Route path="organizacional/fluxograma" element={<Suspense fallback={<CarregandoTela />}><MapasMentais fluxo /></Suspense>} />
             <Route path="ferramentas/mapas-mentais" element={<Suspense fallback={<CarregandoTela />}><MapasMentais /></Suspense>} />

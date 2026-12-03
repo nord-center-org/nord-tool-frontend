@@ -33,6 +33,7 @@ export type Modulo =
   | "FVS"
   | "MAPAS_MENTAIS"
   | "FLUXO_ATIVIDADES"
+  | "DIARIO_OBRA"
   | "TELAS_EM_CONSTRUCAO"
   | "SESSAO_CONTINUA"
   | "GAMES"
@@ -124,7 +125,7 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],
   ["/organizacional/rte", "TELAS_EM_CONSTRUCAO"],
-  ["/organizacional/diario-obras", "TELAS_EM_CONSTRUCAO"],
+  ["/organizacional/diario-obras", "DIARIO_OBRA"],
   ["/gestao/academico", "TELAS_EM_CONSTRUCAO"],
 ];
 

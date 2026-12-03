@@ -1,3 +1,4 @@
+import BotaoPix from "@/react-app/components/doacao/BotaoPix";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Camera, CheckCircle2, Crop, LifeBuoy, Loader2, Send, X } from "lucide-react";
@@ -188,6 +189,7 @@ export default function BotaoSac() {
         {aberto ? <X className="h-4 w-4" /> : <LifeBuoy className="h-5 w-5" />}
         {!aberto && novidades > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{novidades}</span>}
       </button>
+      <BotaoPix oculto={aberto} />
     </div>
   );
 }
