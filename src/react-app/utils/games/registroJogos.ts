@@ -253,6 +253,7 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     modos: [
       { valor: "paulista", rotulo: "Truco Paulista", rotuloSolo: "Paulista contra bots", regraSolo: "jogue com uma dupla de bots contra outra dupla." },
       { valor: "mineiro", rotulo: "Truco Mineiro", rotuloSolo: "Mineiro contra bots", regraSolo: "manilhas fixas e base de dois tentos; jogue com bots." },
+      { valor: "rapido", rotulo: "Rápido (6 tentos)", rotuloSolo: "Rápido contra bots", regraSolo: "partida curta em Paulista até seis tentos." },
     ],
     cenarios: [{ valor: "feltro", rotulo: "Feltro verde" }, { valor: "noite", rotulo: "Mesa noturna" }],
     rotuloCenario: "Mesa", botoes: { a: "Jogar / aceitar", b: "Pedir / responder" },
