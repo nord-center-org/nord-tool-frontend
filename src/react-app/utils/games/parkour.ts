@@ -25,5 +25,7 @@ for(const c of CHECKS)if(antes<c&&p.x>=c)p.checkpoint=c;
 p.pontos+=Math.round(Math.max(0,p.velocidade)*10000);if(p.x>=1){p.x=1;p.terminou=true;p.tempoChegada=e.passo;p.pontos+=500;}
 }
 const fin=e.jogadores.filter(p=>p.terminou).sort((a,b)=>(a.tempoChegada??Infinity)-(b.tempoChegada??Infinity));
-if(fin.length){e.terminou=true;e.vencedor=fin[0].id;}else if(e.restante<=0){e.terminou=true;e.vencedor=[...e.jogadores].sort((a,b)=>b.x-a.x||b.pontos-a.pontos)[0]?.id??null;}
+if(e.modo==="coop"&&e.jogadores.every(p=>p.terminou)){e.terminou=true;e.vencedor=0;}
+else if(e.modo!=="coop"&&fin.length){e.terminou=true;e.vencedor=fin[0].id;}
+else if(e.restante<=0){e.terminou=true;e.vencedor=[...e.jogadores].sort((a,b)=>b.x-a.x||b.pontos-a.pontos)[0]?.id??null;}
 return e;}
