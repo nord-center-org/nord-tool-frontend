@@ -75,7 +75,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/gestao/casamento": "Fornecedores, convidados e marcos do casamento, tudo num lugar só.",
   "/gestao/games": "A Central de jogos: escolha um jogo, jogue sozinho contra bots, no celular ou com a turma (até 8).",
   "/gestao/caixinha": "As despesas da caixinha: quem gastou, o que foi pago e os comprovantes.",
-  "/configuracoes": "Sua conta, senha, avatar e, para quem administra, obras, equipes e acessos.",
+  "/configuracoes": "Sua conta, senha, avatar, tema e, para quem administra, obras, equipes, acessos e o Pix de contribuição, com busca no topo.",
 };
 
 const DESCRICAO_DOS_GRUPOS: Record<string, string> = {
@@ -261,7 +261,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Caderno",
-        texto: "Para escrever à mão (caneta que sente a pressão, marca-texto, borracha, formas, texto, imagens e laço) e anotar por cima de PDFs (o botão de PDF fica na barra de ferramentas). Escolha o papel: pautado, quadriculado, pontilhado ou em branco. Dentro dele, a rodinha do mouse dá zoom onde está o cursor (até 1600%, para ler detalhes de projeto; Shift + rodinha vai para os lados) e arrastar com a rodinha apertada move a folha. No tablet, como no Xodo: pinça dá zoom no ponto entre os dedos, dois dedos arrastam e um dedo arrasta com a Mão, com \"Só caneta\" ou fora da folha. O texto também tem zoom (botões, Ctrl + rodinha e pinça). A barra de ferramentas pode ficar em cima, numa das laterais ou flutuante (os quatro botõezinhos no fim dela; a flutuante se arrasta pela alça). O botão de editar (lápis no quadrado) abre a página — papel ou PDF, com o desenho — no editor de imagens; ao salvar, a página editada fica no lugar. No painel de páginas, marque as que quer e baixe em PDF, JPEG ou PNG (várias imagens vêm num .zip).",
+        texto: "Para escrever à mão (caneta que sente a pressão, marca-texto, borracha, formas, texto, imagens e laço) e anotar por cima de PDFs (o botão de PDF fica na barra de ferramentas). Escolha o papel: pautado, quadriculado, pontilhado ou em branco. Dentro dele, a rodinha do mouse rola, Shift + rodinha vai para os lados e Ctrl + rodinha dá zoom onde está o cursor (até 1600%, para ler detalhes de projeto); sem ferramenta escolhida (ou com a Mão), o cursor vira mãozinha e arrastar move a folha, assim como arrastar com a rodinha apertada. As cores das ferramentas têm o seletor completo (+): paleta livre, código hexadecimal, RGB, conta-gotas e as cores recentes. No tablet, como no Xodo: pinça dá zoom no ponto entre os dedos, dois dedos arrastam e um dedo arrasta com a Mão, com \"Só caneta\" ou fora da folha. O texto também tem zoom (botões, Ctrl + rodinha e pinça). A barra de ferramentas pode ficar em cima, numa das laterais ou flutuante (os quatro botõezinhos no fim dela; a flutuante se arrasta pela alça). O botão de editar (lápis no quadrado) abre a página — papel ou PDF, com o desenho — no editor de imagens; ao salvar, a página editada fica no lugar. No painel de páginas, marque as que quer e baixe em PDF, JPEG ou PNG (várias imagens vêm num .zip).",
         alvo: { css: "button", texto: "Escreva à mão" },
       },
       {
@@ -305,7 +305,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Atalhos da planilha",
-        texto: "Ctrl+C / Ctrl+V copiam e colam (também do Excel e do Sheets), Ctrl+Z desfaz, Ctrl+B negrito. Arraste o quadradinho do canto da célula para repetir ou continuar uma sequência. Dois cliques na borda do cabeçalho ajustam a largura da coluna (ou a altura da linha) ao conteúdo. Com várias linhas selecionadas, o botão direito já sugere inserir a mesma quantidade; no fim da planilha, \"Adicionar\" põe mais linhas (a planilha nova já vem com 1000). Botão direito: inserir e excluir linhas e colunas, classificar e filtrar. Em “Mover” (ou Alt+Shift+setas) a linha ou coluna selecionada troca de lugar com a vizinha; dois cliques na borda do cabeçalho ajustam a largura da coluna ao texto; Shift + rodinha do mouse rola para os lados.",
+        texto: "Ctrl+C / Ctrl+V copiam e colam (também do Excel e do Sheets), Ctrl+Z desfaz, Ctrl+B negrito. Arraste o quadradinho do canto da célula para repetir ou continuar uma sequência. Dois cliques na borda do cabeçalho ajustam a largura da coluna (ou a altura da linha) ao conteúdo. Com várias linhas selecionadas, o botão direito já sugere inserir a mesma quantidade; a planilha nova vem com 100 linhas e ganha mais 100 quando você chega perto do fim (ou use \"Adicionar\"). Botão direito: inserir e excluir linhas e colunas, classificar e filtrar. Em “Mover” (ou Alt+Shift+setas) a linha ou coluna selecionada troca de lugar com a vizinha; dois cliques na borda do cabeçalho ajustam a largura da coluna ao texto; Shift + rodinha do mouse rola para os lados e Ctrl + rodinha dá zoom; no celular, arraste com um dedo e use a pinça para o zoom. O botão \"Ajuda das fórmulas\" mostra sintaxe, descrição e exemplo de cada função, e acompanha a que você está digitando.",
       },
       {
         titulo: "Dentro do caderno",
@@ -898,7 +898,17 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
   "/configuracoes": {
     titulo: "Configurações",
     passos: [
-      cabecalho("Configurações", "Sua conta e os ajustes da ferramenta."),
+      cabecalho("Configurações", "Sua conta e os ajustes da ferramenta, separados por categoria."),
+      {
+        titulo: "Buscar",
+        texto: "Digite o que procura (senha, tema, pix...) e escolha o resultado: a tela vai até a opção e a destaca.",
+        alvo: { css: "#busca-configuracoes" },
+      },
+      {
+        titulo: "Categorias",
+        texto: "Conta e perfil, Obra e empreendimentos, Aparência, Notificações, Sobre e aplicativo e, para quem administra, Integrações e Administração. Toque numa para ir direto a ela.",
+        alvo: { css: 'nav[aria-label="Categorias das configurações"]' },
+      },
       {
         titulo: "Sua conta",
         texto: "Edite seu avatar, troque o e-mail de login ou a senha, ou saia da conta.",
@@ -918,6 +928,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         titulo: "Administração",
         texto: "Obras e fases cadastra as obras; Equipe e cargos monta a hierarquia; Acessos aprova cadastros novos (escolhendo a obra e as fases) e libera o que cada pessoa pode ver. Lá você também troca o e-mail de alguém e reseta a senha de quem esqueceu.",
         alvo: { css: '[aria-labelledby="config-administracao"]' },
+      },
+      {
+        titulo: "Pix de contribuição",
+        texto: "Só administradores: cadastre a chave Pix, o nome e a cidade de quem recebe. Todos passam a ver o botãozinho debaixo do SAC com o QR Code e a chave. Remover Pix tira o botão.",
+        alvo: { css: '[aria-labelledby="config-pix"]' },
       },
       {
         titulo: "Controle de chaves",
