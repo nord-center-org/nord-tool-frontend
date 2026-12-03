@@ -4,7 +4,7 @@ Fonte de requisitos: “Plano de Implantação — Ecossistema Nord Games”, re
 
 ## Objetivo
 
-Levar os 21 jogos atuais do launcher a uma experiência coesa de 26 jogos competitivos/cooperativos, integrados ao modo Copa, controles móveis e visualizações compartilhadas/individuais, conforme especificação do PDF.
+Manter os 21 jogos atuais e implementar os gêneros do PDF, sem remover ids, recordes ou modos existentes. O catálogo final pode ultrapassar 26 entradas, com integração à Copa, controles móveis e telas adequadas a cada gênero.
 
 ## Inventário do PDF
 
@@ -24,13 +24,13 @@ Usar apenas nomes, personagens, mapas, textos, efeitos e arte originais do NordT
 
 - Branch: `feature-games-v28`.
 - Baseada em `develop`; branch homônima criada no repositório de infraestrutura.
-- Catálogo atual consultado: 21 jogos próprios.
+- Catálogo nesta branch: 25 títulos — 21 originais mais Truco, Dominó, Batata Quente e Quebra-Blocos.
 - PDF analisado: 26 fichas de gênero e requisitos transversais de controle, tela e Copa.
-- Truco e Dominó têm regras puras, motores Canvas, componentes com `MolduraPartida`, registro no catálogo e fábrica lazy para os controles móveis. Batata Quente tem regras puras, testes focados, motor Canvas dedicado, componente com MolduraPartida, registro no catálogo, fábrica lazy e tela principal.
+- Truco e Dominó têm regras puras, motores Canvas, componentes com `MolduraPartida`, registro no catálogo, fábrica lazy e mãos privadas nos celulares. Batata Quente e Quebra-Blocos têm regras puras, testes focados, motores Canvas próprios, componentes, modos Copa e ligação à tela e aos controles móveis.
 - Mãos privadas de Truco e Dominó usam o canal seguro já existente; o parser valida cartas e peças, e a tela do celular mostra seleção e turno.
 - Truco Paulista/Mineiro e modo rápido a seis tentos; Dominó individual/duplas, meta de 50 e modo rápido com limite de 150 s.
 - Script de testes atualizado. 40 testes focados de regras, catálogo, registro e sala passaram no Node 24; os motores carregam sem erro de sintaxe. Lint/build do repositório completo ainda pendentes.
-- Próxima ação: conectar Truco e Dominó a motores visuais, moldura, mãos privadas nos celulares, controles de entrada e resultados da Copa; então seguir com os demais gêneros ausentes.
+- Testes focados das regras de Batata Quente e Quebra-Blocos: 11 passaram no Node 24. Os 40 testes focados anteriores de regras, catálogo, registro e sala haviam passado antes destas adições.\n- Próxima ação: implementar os 9 gêneros sem equivalente direto: luta de plataforma, run-and-gun, arena de artefatos, parkour, artilharia, corrida de rua, corrida top-down, futebol arcade e tycoon.
 - Não abrir PR nem marcar como concluído antes da implementação funcional e da validação.
 
 ## Retomada
@@ -49,7 +49,7 @@ Nick confirmou manter os 21 jogos existentes e adicionar os gêneros ausentes do
 | Arena tática em grade | Bombas Táticas |
 | Run-and-gun lateral | Novo módulo |
 | Arena de artefatos e duelos | Novo módulo |
-| Batata quente | Adicionado ao catálogo; reaproveita modo Pega-Pega do motor Coroa e oferece sobrevivência contra bots |
+| Batata quente | Módulo próprio com regras e motor Canvas |
 | Spleef em camadas | Sumô dos Hexágonos (validar mecânica em camadas) |
 | Parkour de precisão | Novo módulo |
 | Roguelike de masmorra | Fuga da Masmorra (validar progressão roguelike) |
@@ -63,7 +63,7 @@ Nick confirmou manter os 21 jogos existentes e adicionar os gêneros ausentes do
 | Corrida top-down compacta | Novo módulo |
 | Futebol arcade 2.5D | Novo módulo |
 | Batalha de ritmo | Batalha de Banda |
-| Duelo de quebra-blocos | Novo módulo |
+| Duelo de quebra-blocos | Módulo próprio com regras e motor Canvas |
 | Descarte tático de cartas | Cartas da Virada (regras próprias atuais devem ser preservadas) |
 | Truco brasileiro | Novo módulo |
 | Dominó | Novo módulo |
@@ -74,7 +74,16 @@ Nick confirmou manter os 21 jogos existentes e adicionar os gêneros ausentes do
 
 Oito jogos atuais sem correspondência direta permanecem no catálogo conforme a decisão do Nick: Duelo ao Meio-Dia, Guerra Naval, Coroa Maldita, Corrida Espacial, Corrida do Ouro, Caos Urbano (além da corrida), Chefão Colossal e Torres em Colapso (se não cobrir artilharia). A lista final cresce com os módulos novos que forem necessários; o cruzamento precisa ser validado ao ler cada ficha do PDF e cada regra existente.
 
-## Estado após retomada (2026-12-03)\n\n- Catálogo: 24 títulos, preservando os 21 originais e adicionando Truco, Dominó e Batata Quente.\n- Batata Quente está disponível como entrada própria, com modos Pega-Pega e Copa, regras de dash, transferência protegida, pavio aleatório e eliminação; tem motor Canvas dedicado integrado à tela e aos controles móveis.\n- Os outros 10 gêneros marcados como novos seguem pendentes.\n- Validação de build, execução no browser e teste em celular ainda pendentes.\n\n## Ordem inicial de implementação
+## Estado após retomada (2026-12-03)
+
+- Catálogo: 25 títulos, preservando os 21 originais e adicionando Truco, Dominó, Batata Quente e Quebra-Blocos.
+- Batata Quente: Pega-Pega e Copa de 90 s; pavio aleatório, dash, transferência com proteção, bots e eliminação.
+- Quebra-Blocos: Duelo, Muralha Coop e Copa de 120 s; barras, esferas, vidas, blocos reforçados e formação cooperativa sincronizada.
+- 9 gêneros de referência ainda exigem módulos próprios: arena fighter, run-and-gun, arena de artefatos, parkour de precisão, artilharia, corrida de rua, corrida top-down, futebol arcade e tycoon.
+- 11 testes focados das duas regras novas passaram no Node 24. Build completo, execução no browser e validação em celular seguem pendentes.
+- Ainda não há PR nem deploy.
+
+## Ordem inicial de implementação
 
 1. Fundação transversal: contrato de módulo/adaptador para `MolduraPartida`, controles por dispositivo e resultados da Copa, sem duplicar salas.
 2. Jogos de cartas e mesa: Truco, Dominó e negócios/propriedades.
@@ -82,4 +91,4 @@ Oito jogos atuais sem correspondência direta permanecem no catálogo conforme a
 4. Jogos de plataforma/arena: lutador 2.5D, artefatos e parkour.
 5. Jogos esportivos e validação dos jogos existentes contra o PDF.
 
-Truco e Dominó estão registrados e jogáveis pela Central na branch, mas precisam de validação pelo build completo e em dispositivos reais. Os 10 outros gêneros ausentes continuam pendentes. Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
+Truco e Dominó estão registrados e jogáveis pela Central na branch, mas precisam de validação pelo build completo e em dispositivos reais. Os 9 outros gêneros sem equivalente direto continuam pendentes. Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
