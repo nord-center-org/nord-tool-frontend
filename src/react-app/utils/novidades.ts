@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-jogos-parkour-precisao",
+    data: "2026-12-03",
+    titulo: "Nord Games: Parkour de Precisão",
+    texto: "Percursos de corrida com saltos, dash aéreo, serras, fossos e checkpoints chegam à Central, com Copa de 120 segundos.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-03-jogos-micro-pistas",
     data: "2026-12-03",
     titulo: "Nord Games: Micro-Pistas",
