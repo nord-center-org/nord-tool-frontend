@@ -16,6 +16,7 @@ export interface Novidade {
 }
 
 export const NOVIDADES: Novidade[] = [
+  { id:"2026-12-03-jogos-operacao-horizonte",data:"2026-12-03",titulo:"Nord Games: Operação Horizonte",texto:"Combate lateral cooperativo com máquinas, resgate de aliados, armas especiais, granadas e veículos chega à Central.",onde:{rotulo:"Gestão Individual → Games",caminho:"/gestao/games"} },
   {
     id: "2026-12-03-jogos-arena-elemental",
     data: "2026-12-03",
