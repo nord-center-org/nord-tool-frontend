@@ -474,3 +474,17 @@ export function ponteCameraServico(janela: unknown = typeof window === "undefine
     estado: () => lerEstadoCameraServico(chamar(p.estadoCameraServico)),
   };
 }
+
+/**
+ * FUNC-16 (Drumcam v7): nome do arquivo baixado da Galeria. Tira o que os sistemas não aceitam (/ \ : * ? " < > |)
+ * e garante a extensão do formato de verdade (mesmo depois de renomear): "Bateria 03/12" em MP4 → "Bateria 03-12.mp4".
+ */
+export function nomeParaBaixar(nome: string, mime: string): string {
+  const tipo = (mime || "").split(";")[0].trim().toLowerCase();
+  const ext = tipo === "video/mp4" ? "mp4" : tipo === "video/webm" ? "webm" : tipo === "video/quicktime" ? "mov"
+    : tipo === "image/jpeg" ? "jpg" : tipo === "image/png" ? "png" : tipo === "image/webp" ? "webp" : tipo === "audio/wav" ? "wav" : "";
+  let base = (nome || "").replace(/[\\/:*?"<>|]+/g, "-").split("").filter((c) => c.charCodeAt(0) >= 32).join("").replace(/\s+/g, " ").trim();
+  if (ext) base = base.replace(new RegExp(`\\.(${ext}|mp4|webm|mov|jpe?g|png|webp|wav)$`, "i"), "").trim();
+  if (!base) base = "NordTool";
+  return ext ? `${base}.${ext}` : base;
+}

@@ -2,11 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   ArrowDown, ArrowLeft, ArrowUp, Circle, Copy, Eraser, FileDown, FileUp, Hand, Highlighter, ImagePlus, Lasso, Loader2, Minus,
   MoveUpRight, PenLine, PenTool, Plus, Redo2, Square, Trash2, Type, Undo2, X, ZoomIn, ZoomOut, Layers, CheckCircle2, SquarePen, GripHorizontal, Download, PanelTop, PanelLeft, PanelRight, Move, AlertTriangle,
-  RotateCw, RotateCcw, FileText, Columns2, NotebookPen,
+  RotateCw, RotateCcw, FileText, Columns2, NotebookPen, Shapes,
 } from "lucide-react";
+import SeletorCor from "@/react-app/components/comum/SeletorCor";
 import DocumentoCaderno, { type ExibicaoDocumento } from "@/react-app/components/bloco/DocumentoCaderno";
 import { useGestosToque } from "@/react-app/components/bloco/useGestosToque";
 import EditorImagemTelaCheia from "@/react-app/components/imagem/EditorImagemTelaCheia";
+import EditorDesign from "@/react-app/components/design/EditorDesign";
+import { pngDoDesign } from "@/react-app/components/design/exportarDesign";
+import { designVazio } from "@/react-app/utils/design";
 import { baixarArquivo } from "@/react-app/utils/baixarArquivo";
 
 
@@ -172,6 +176,8 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
   const visiveis = useRef(new Map<number, number>());
   const arquivoPdf = useRef<HTMLInputElement>(null);
   const arquivoImagem = useRef<HTMLInputElement>(null);
+  // FUNC-07: o editor livre de design (o mesmo de Placas) abre aqui e entra na página como imagem
+  const [desenhando, setDesenhando] = useState(false);
 
   useEffect(() => { try { localStorage.setItem(CHAVE_CONFIG, JSON.stringify(config)); } catch { /* sem armazenamento */ } }, [config]);
   const mudar = (m: Partial<ConfigFerramenta>) => setConfig(c => ({ ...c, ...m }));
@@ -350,13 +356,13 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
     return () => window.removeEventListener("keydown", tecla);
   }, [voltarPasso, selecao, aplicar, modo]);
 
-  // v6: a rodinha do mouse dá zoom no ponto do cursor (como no CAD); Shift + rodinha rola para os lados. Com a opção
-  // "rodinha rola" desligada, só Ctrl + rodinha (ou a pinça do touchpad) dá zoom.
+  // v9 (FUNC-08): como no PC em todo lugar, a rodinha rola para cima e para baixo, Shift + rodinha rola para os lados e
+  // Ctrl + rodinha (ou a pinça do touchpad, que chega com Ctrl) dá zoom no ponto do cursor. Antes a rodinha só dava zoom.
   useEffect(() => {
     const el = rolagemRef.current;
     if (!el) return;
     const roda = (e: WheelEvent) => {
-      if (e.shiftKey && !e.ctrlKey) return; // Shift + rodinha rola para os lados
+      if (!e.ctrlKey && !e.metaKey) return; // sem Ctrl o navegador rola
       e.preventDefault();
       zoomPara(zoomDaRoda(alvoZoom.current ?? zoomRef.current, e.deltaY, e.deltaMode), e.clientX, e.clientY);
     };
@@ -649,6 +655,9 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
           <button type="button" onClick={() => arquivoImagem.current?.click()} disabled={ocupado !== null} title="Inserir imagem" aria-label="Inserir imagem" className={botaoFerramenta(false)}>
             {ocupado === "imagem" ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
           </button>
+          <button type="button" onClick={() => setDesenhando(true)} disabled={ocupado !== null} title="Design livre (texto, formas e imagens) para pôr na página" aria-label="Design livre" className={botaoFerramenta(false)}>
+            <Shapes className="h-5 w-5" />
+          </button>
           {/* v6: PDF (ou outro arquivo) direto da barra, sem abrir o painel de páginas; entra depois da página atual. */}
           <button type="button" onClick={() => arquivoPdf.current?.click()} disabled={ocupado !== null} title="Inserir PDF ou arquivo depois da página atual" aria-label="Inserir PDF" className={botaoFerramenta(false)}>
             {ocupado === "pdf" ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileUp className="h-5 w-5" />}
@@ -673,10 +682,18 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
             <button key={c} type="button" onClick={() => mudar({ cor: c })} aria-label={`Cor ${c}`} aria-pressed={config.cor === c}
               className={`h-7 w-7 shrink-0 rounded-full border ${config.cor === c ? "ring-2 ring-blue-500 ring-offset-2" : "border-slate-300"}`} style={{ background: c }} />
           ))}
+          {(f === "caneta" || f === "forma" || f === "texto") && !(CORES as readonly string[]).includes(config.cor) && (
+            <span className="h-7 w-7 shrink-0 rounded-full border ring-2 ring-blue-500 ring-offset-2" style={{ background: config.cor }} title={`Cor ${config.cor}`} aria-label={`Cor escolhida ${config.cor}`} />
+          )}
+          {(f === "caneta" || f === "forma" || f === "texto") && <SeletorCor cor={config.cor} onEscolher={c => mudar({ cor: c })} />}
           {f === "marca" && CORES_MARCA.map(c => (
             <button key={c} type="button" onClick={() => mudar({ corMarca: c })} aria-label={`Cor ${c}`} aria-pressed={config.corMarca === c}
               className={`h-7 w-7 shrink-0 rounded-full border ${config.corMarca === c ? "ring-2 ring-blue-500 ring-offset-2" : "border-slate-300"}`} style={{ background: c }} />
           ))}
+          {f === "marca" && !(CORES_MARCA as readonly string[]).includes(config.corMarca) && (
+            <span className="h-7 w-7 shrink-0 rounded-full border ring-2 ring-blue-500 ring-offset-2" style={{ background: config.corMarca }} title={`Cor ${config.corMarca}`} aria-label={`Cor escolhida ${config.corMarca}`} />
+          )}
+          {f === "marca" && <SeletorCor cor={config.corMarca} onEscolher={c => mudar({ corMarca: c })} rotulo="Mais cores do marca-texto" />}
           {(f === "caneta" || f === "forma") && (
             <>
               <span className={vertical ? "my-1 h-px w-6 shrink-0 bg-slate-200" : "mx-1 h-6 w-px shrink-0 bg-slate-200"} />
@@ -799,8 +816,8 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
           onMouseDown={e => { if (e.button === 1) e.preventDefault(); /* sem a rolagem automática do botão do meio */ }}
           onPointerDown={e => {
             if (e.target === e.currentTarget) setSelecao(null);
-            // Mão com mouse, ou a rodinha apertada com qualquer ferramenta (v6): arrastar rola. No toque o navegador já rola.
-            if (((f === "mao" && e.button === 0) || e.button === 1) && e.pointerType === "mouse" && rolagemRef.current) {
+            // Mão (ou nenhuma ferramenta, v9) com mouse, ou a rodinha apertada com qualquer ferramenta (v6): arrastar rola. No toque o navegador já rola.
+            if ((((f === "mao" || f === "nenhuma") && e.button === 0) || e.button === 1) && e.pointerType === "mouse" && rolagemRef.current) {
               e.preventDefault();
               const el = rolagemRef.current, x0 = e.clientX, y0 = e.clientY, l0 = el.scrollLeft, t0 = el.scrollTop;
               const mover = (ev: PointerEvent) => { el.scrollLeft = l0 - (ev.clientX - x0); el.scrollTop = t0 - (ev.clientY - y0); };
@@ -896,6 +913,17 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
       {editandoPagina && (
         <EditorImagemTelaCheia titulo={`Página ${editandoPagina.numero}`} formatoSalvar="jpg" carregar={() => Promise.resolve(editandoPagina.imagem)}
           onSalvar={salvarPaginaEditada} onFechar={() => setEditandoPagina(null)} />
+      )}
+      {desenhando && (
+        <EditorDesign titulo={`Design para ${caderno.nmTitulo}`} inicial={designVazio()} campos={{}} rotuloSalvar="Pôr na página"
+          carregarImagem={servico.imagem}
+          enviarImagem={async a => { const foto = await prepararFoto(a); return servico.enviarImagem(id, foto.imagem, foto.nome); }}
+          onFechar={() => setDesenhando(false)}
+          onSalvar={async d => {
+            const png = await pngDoDesign(d, {}, servico.imagem, 1.5);
+            setDesenhando(false);
+            await inserirImagem(new File([png], "design.png", { type: "image/png" }));
+          }} />
       )}
       <input ref={arquivoPdf} type="file" accept={ACEITA_ARQUIVOS} className="hidden" onChange={e => { const a = e.target.files?.[0]; e.target.value = ""; if (a) void inserirPdf(a); }} />
       <input ref={arquivoImagem} type="file" accept="image/*" className="hidden" onChange={e => { const a = e.target.files?.[0]; e.target.value = ""; if (a) void inserirImagem(a); }} />
