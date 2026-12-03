@@ -52,7 +52,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/sac": "Peça mudanças no sistema para os administradores: escreva, tire prints de qualquer tela, marque com seta e círculo e acompanhe a resposta.",
   "/entrega": "Tudo da entrega numa tela: lista com os indicadores ao lado (clique num número para filtrar), agenda da semana e a tabela completa.",
   "/mapeamentos/conferencias": "Contagens de campo e quantitativos (projeto × medido × solicitado).",
-  "/mapeamentos/pendencias": EM_BREVE,
+  "/mapeamentos/pendencias": "Pendências por apartamento (atividades da Escadinha, com foto, sincronizadas com a grade) e do canteiro (revisão diária com antes e depois e relatório do dia).",
   "/mapeamentos/bloco-notas": "Cadernos à mão, planilhas como no Google Sheets e documentos como no Word, num lugar só; abre PDF, Word e Excel.",
   "/mapeamentos/lote-ceramica": "Os lotes de cerâmica aplicados em cada torre: rastreabilidade, alerta de mistura de tonalidade e saldo de cada lote.",
   "/mapeamentos/cubicagem": "Volume de concreto (m³) das peças de um projeto em PDF: busque a peça pelo código, meça no desenho e veja os totais por tipo, com descontos e perda.",
@@ -226,6 +226,31 @@ const EM_CONSTRUCAO: Tutorial = {
 };
 
 export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
+  "/mapeamentos/pendencias": {
+    titulo: "Mapeamento de pendências",
+    passos: [
+      {
+        titulo: "Duas subabas",
+        texto: "Em Apartamentos, cada apartamento da Entrega abre as atividades da Escadinha (por ciclo): marque Concluída ou Pendência, com foto e descrição, e a célula da Escadinha muda na hora (concluída → Executado; pendência → Em execução; o atraso sai do prazo da Escadinha). Em Canteiro ficam as pendências do dia a dia, sem ligação com a Escadinha.",
+        alvo: { css: "[role=tablist]" },
+      },
+      {
+        titulo: "Registrar",
+        texto: "Em “Nova pendência”, tire a foto pela câmera do celular (ou escolha da galeria), diga o local e descreva o que precisa ser corrigido.",
+        alvo: { css: "button", texto: "Nova pendência" },
+      },
+      {
+        titulo: "Revisar no dia seguinte",
+        texto: "Cada pendência aberta volta com a foto antiga ao lado da nova. “Corrigido” pede a foto do depois e tira a pendência da lista nos próximos dias; “Não corrigido” mostra “Não corrigido desde dd/mm” e ela continua. O Histórico guarda a sequência completa de fotos.",
+        alvo: { css: "section[aria-label='Pendências do canteiro']" },
+      },
+      {
+        titulo: "Relatório do dia",
+        texto: "Junta as pendências em aberto (com a data de origem e os dias em atraso), as novas e as corrigidas hoje, pronto para copiar ou compartilhar nos grupos.",
+        alvo: { css: "button", texto: "Relatório do dia" },
+      },
+    ],
+  },
   "/mapeamentos/bloco-notas": {
     titulo: "Bloco de notas",
     passos: [

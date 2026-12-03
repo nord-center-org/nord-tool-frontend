@@ -216,39 +216,3 @@ export function filtrar(lista: LoteCeramica[], f: FiltrosLote): LoteCeramica[] {
 /** Os valores distintos de um campo, para os filtros. */
 export const opcoes = (lista: LoteCeramica[], campo: keyof LoteCeramica) =>
   unicos(lista.map(l => String(l[campo] ?? ""))).sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
-
-/** Registros de exemplo (fictícios, sem nenhum dado de cliente) para a tela abrir com dados. */
-export function exemplos(): LoteCeramica[] {
-  const F1 = "Cerâmica Exemplo Alfa (fictício)";
-  const F2 = "Revestimentos Demo Beta (fictício)";
-  const F3 = "Porcelanato Teste Gama (fictício)";
-  const P1 = "Porcelanato 60x60 Cinza Acetinado (exemplo)";
-  const P2 = "Piso 45x45 Bege Rústico (exemplo)";
-  const P3 = "Revestimento 30x60 Branco Brilho (exemplo)";
-  const r = (id: number, torre: string, pavimento: string, ambiente: string, fornecedor: string, produto: string, lote: string, tonalidade: string,
-    calibre: string, fab: string, rec: string, recebida: number, aplicada: number, nf: string, status: StatusLote, obs = ""): LoteCeramica => ({
-    id: `ex-${id}`, torre, pavimento, ambiente, fornecedor, produto, lote, tonalidade, calibre, dataFabricacao: fab, dataRecebimento: rec,
-    qtdRecebida: recebida, qtdAplicada: aplicada, notaFiscal: nf, status, observacoes: obs,
-  });
-  return [
-    r(1, "Torre A", "1º pavimento", "Apto 11 · Sala", F1, P1, "LT-1001", "T1", "C1", "2026-08-04", "2026-09-02", 120, 118, "NF-0001 (exemplo)", "Aplicado"),
-    r(2, "Torre A", "2º pavimento", "Apto 21 · Cozinha", F1, P1, "LT-1001", "T1", "C1", "2026-08-04", "2026-09-02", 110, 105, "NF-0001 (exemplo)", "Aplicado"),
-    r(3, "Torre A", "3º pavimento", "Apto 31 · Sala", F1, P1, "LT-1001", "T1", "C1", "2026-08-04", "2026-09-02", 100, 96, "NF-0001 (exemplo)", "Aplicado"),
-    r(4, "Torre A", "3º pavimento", "Apto 32 · Sala", F1, P1, "LT-1007", "T2", "C1", "2026-09-10", "2026-10-01", 100, 64, "NF-0014 (exemplo)", "Em aplicação",
-      "Lote novo entrou no mesmo pavimento: conferir a tonalidade antes de seguir."),
-    r(5, "Torre A", "4º pavimento", "Apto 41 · Banheiro", F3, P3, "LT-3002", "B1", "C2", "2026-08-20", "2026-09-15", 80, 30, "NF-0021 (exemplo)", "Em aplicação"),
-    r(6, "Torre A", "5º pavimento", "Estoque do canteiro", F1, P1, "LT-1007", "T2", "C1", "2026-09-10", "2026-10-01", 150, 0, "NF-0014 (exemplo)", "Em estoque"),
-    r(7, "Torre B", "1º pavimento", "Apto 11 · Área de serviço", F2, P2, "LT-2005", "B3", "C1", "2026-07-28", "2026-08-25", 90, 88, "NF-0032 (exemplo)", "Aplicado"),
-    r(8, "Torre B", "2º pavimento", "Apto 22 · Sala", F2, P2, "LT-2005", "B3", "C1", "2026-07-28", "2026-08-25", 95, 91, "NF-0032 (exemplo)", "Aplicado"),
-    r(9, "Torre B", "3º pavimento", "Apto 31 · Sala", F2, P2, "LT-2005", "B3", "C1", "2026-07-28", "2026-08-25", 85, 60, "NF-0032 (exemplo)", "Em aplicação"),
-    r(10, "Torre B", "3º pavimento", "Apto 33 · Sala", F2, P2, "LT-2005", "B4", "C1", "2026-07-28", "2026-09-30", 85, 42, "NF-0040 (exemplo)", "Em aplicação",
-      "Mesmo lote, mas a caixa veio marcada com outra tonalidade."),
-    r(11, "Torre B", "4º pavimento", "Apto 42 · Cozinha", F3, P3, "LT-3002", "B1", "C2", "2026-08-20", "2026-09-15", 70, 0, "NF-0021 (exemplo)", "Reprovado",
-      "Peças com empeno na inspeção de recebimento (exemplo)."),
-    r(12, "Torre C", "1º pavimento", "Apto 12 · Sala", F3, P1, "LT-3010", "T1", "C1", "2026-09-01", "2026-09-28", 130, 124, "NF-0055 (exemplo)", "Aplicado"),
-    r(13, "Torre C", "2º pavimento", "Apto 21 · Sala", F3, P1, "LT-3010", "T1", "C1", "2026-09-01", "2026-09-28", 60, 58, "NF-0055 (exemplo)", "Aplicado"),
-    r(14, "Torre C", "2º pavimento", "Apto 21 · Sala", F3, P1, "LT-3010", "T1", "C2", "2026-09-01", "2026-10-05", 60, 20, "NF-0061 (exemplo)", "Em aplicação",
-      "Calibre diferente no mesmo ambiente: risco de junta irregular."),
-    r(15, "Torre C", "3º pavimento", "Estoque do canteiro", F1, P3, "LT-1012", "B2", "C1", "2026-10-02", "2026-10-20", 200, 0, "NF-0070 (exemplo)", "Em estoque"),
-  ];
-}
