@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ENDERECO_APK, apiAbsoluta, mostrarBotaoAppAndroid, pedirSessaoAoApp, ponteAndroid, type PonteAndroid } from "./appAndroid.ts";
+import { ENDERECO_APK, abertoComoApp, apiAbsoluta, ehAparelhoApple, mostrarBotaoAppAndroid, mostrarGuiaIphone, pedirSessaoAoApp, ponteAndroid, type PonteAndroid } from "./appAndroid.ts";
 
 test("mostra o botão no Android e no computador", () => {
   assert.equal(mostrarBotaoAppAndroid("Mozilla/5.0 (Linux; Android 14; SM-S911B) Chrome/130 Mobile"), true);
@@ -94,4 +94,28 @@ test("informações do app instalado", async () => {
   assert.equal(situacaoDoApp(5, null), "desconhecido");
   assert.equal(situacaoDoApp(5, 5), "atualizado");
   assert.equal(situacaoDoApp(4, 5), "desatualizado");
+});
+
+test("reconhece iPhone, iPad e o iPad que se apresenta como Mac", () => {
+  assert.equal(ehAparelhoApple("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"), true);
+  assert.equal(ehAparelhoApple("Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)"), true);
+  assert.equal(ehAparelhoApple("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605", 5), true);
+  assert.equal(ehAparelhoApple("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605", 0), false);
+  assert.equal(ehAparelhoApple("Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile"), false);
+  assert.equal(ehAparelhoApple(undefined), false);
+});
+
+test("sabe se está aberto pelo ícone da Tela de Início", () => {
+  assert.equal(abertoComoApp({ navigator: { standalone: true } }), true);
+  assert.equal(abertoComoApp({ matchMedia: () => ({ matches: true }) }), true);
+  assert.equal(abertoComoApp({ matchMedia: () => ({ matches: false }), navigator: {} }), false);
+  assert.equal(abertoComoApp({ matchMedia: () => { throw new Error("x"); } }), false);
+  assert.equal(abertoComoApp(undefined), false);
+});
+
+test("o guia do iPhone some depois de instalado", () => {
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)";
+  assert.equal(mostrarGuiaIphone(iphone, 5, false), true);
+  assert.equal(mostrarGuiaIphone(iphone, 5, true), false);
+  assert.equal(mostrarGuiaIphone("Mozilla/5.0 (Linux; Android 14) Chrome/130", 5, false), false);
 });

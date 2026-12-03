@@ -24,6 +24,19 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Organizacional → Diário de obras", caminho: "/organizacional/diario-obras" },
   },
   {
+    id: "2026-12-03-placas-design-livre",
+    data: "2026-12-03",
+    titulo: "Placas: editor livre de design",
+    texto: "Em Placas, \"Placa livre\" abre um editor de design: texto, formas, ícones de segurança e logos soltos na folha, que você arrasta, redimensiona e gira, com camadas, grupos, travar, guias de alinhamento e cores em hexadecimal/RGB. \"OBRA:\" se preenche sozinho com a obra escolhida e sai em PNG ou PDF. O mesmo editor abre no Caderno, pelo botão de formas da barra.",
+    onde: { rotulo: "Mapeamentos → Placas", caminho: "/mapeamentos/placas" },
+  },
+  {
+    id: "2026-12-03-instalar-no-iphone",
+    data: "2026-12-03",
+    titulo: "NordTool no iPhone, como app",
+    texto: "No iPhone e no iPad, o menu lateral tem “Instalar no iPhone”, com o passo a passo para pôr o NordTool na Tela de Início pelo Safari. Aberto pelo ícone, ele ocupa a tela toda, recebe os avisos (iOS 16.4 ou mais novo) e já abre sempre na versão mais nova. No Android, as telas novas também chegam sozinhas ao app, sem reinstalar.",
+  },
+  {
     id: "2026-12-03-treinos-dieta-medidas",
     data: "2026-12-03",
     titulo: "Treinos com Dieta e Medidas corporais",

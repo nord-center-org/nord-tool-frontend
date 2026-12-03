@@ -2,12 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   ArrowDown, ArrowLeft, ArrowUp, Circle, Copy, Eraser, FileDown, FileUp, Hand, Highlighter, ImagePlus, Lasso, Loader2, Minus,
   MoveUpRight, PenLine, PenTool, Plus, Redo2, Square, Trash2, Type, Undo2, X, ZoomIn, ZoomOut, Layers, CheckCircle2, SquarePen, GripHorizontal, Download, PanelTop, PanelLeft, PanelRight, Move, AlertTriangle,
-  RotateCw, RotateCcw, FileText, Columns2, NotebookPen,
+  RotateCw, RotateCcw, FileText, Columns2, NotebookPen, Shapes,
 } from "lucide-react";
 import SeletorCor from "@/react-app/components/comum/SeletorCor";
 import DocumentoCaderno, { type ExibicaoDocumento } from "@/react-app/components/bloco/DocumentoCaderno";
 import { useGestosToque } from "@/react-app/components/bloco/useGestosToque";
 import EditorImagemTelaCheia from "@/react-app/components/imagem/EditorImagemTelaCheia";
+import EditorDesign from "@/react-app/components/design/EditorDesign";
+import { pngDoDesign } from "@/react-app/components/design/exportarDesign";
+import { designVazio } from "@/react-app/utils/design";
 import { baixarArquivo } from "@/react-app/utils/baixarArquivo";
 
 
@@ -173,6 +176,8 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
   const visiveis = useRef(new Map<number, number>());
   const arquivoPdf = useRef<HTMLInputElement>(null);
   const arquivoImagem = useRef<HTMLInputElement>(null);
+  // FUNC-07: o editor livre de design (o mesmo de Placas) abre aqui e entra na página como imagem
+  const [desenhando, setDesenhando] = useState(false);
 
   useEffect(() => { try { localStorage.setItem(CHAVE_CONFIG, JSON.stringify(config)); } catch { /* sem armazenamento */ } }, [config]);
   const mudar = (m: Partial<ConfigFerramenta>) => setConfig(c => ({ ...c, ...m }));
@@ -650,6 +655,9 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
           <button type="button" onClick={() => arquivoImagem.current?.click()} disabled={ocupado !== null} title="Inserir imagem" aria-label="Inserir imagem" className={botaoFerramenta(false)}>
             {ocupado === "imagem" ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
           </button>
+          <button type="button" onClick={() => setDesenhando(true)} disabled={ocupado !== null} title="Design livre (texto, formas e imagens) para pôr na página" aria-label="Design livre" className={botaoFerramenta(false)}>
+            <Shapes className="h-5 w-5" />
+          </button>
           {/* v6: PDF (ou outro arquivo) direto da barra, sem abrir o painel de páginas; entra depois da página atual. */}
           <button type="button" onClick={() => arquivoPdf.current?.click()} disabled={ocupado !== null} title="Inserir PDF ou arquivo depois da página atual" aria-label="Inserir PDF" className={botaoFerramenta(false)}>
             {ocupado === "pdf" ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileUp className="h-5 w-5" />}
@@ -905,6 +913,17 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
       {editandoPagina && (
         <EditorImagemTelaCheia titulo={`Página ${editandoPagina.numero}`} formatoSalvar="jpg" carregar={() => Promise.resolve(editandoPagina.imagem)}
           onSalvar={salvarPaginaEditada} onFechar={() => setEditandoPagina(null)} />
+      )}
+      {desenhando && (
+        <EditorDesign titulo={`Design para ${caderno.nmTitulo}`} inicial={designVazio()} campos={{}} rotuloSalvar="Pôr na página"
+          carregarImagem={servico.imagem}
+          enviarImagem={async a => { const foto = await prepararFoto(a); return servico.enviarImagem(id, foto.imagem, foto.nome); }}
+          onFechar={() => setDesenhando(false)}
+          onSalvar={async d => {
+            const png = await pngDoDesign(d, {}, servico.imagem, 1.5);
+            setDesenhando(false);
+            await inserirImagem(new File([png], "design.png", { type: "image/png" }));
+          }} />
       )}
       <input ref={arquivoPdf} type="file" accept={ACEITA_ARQUIVOS} className="hidden" onChange={e => { const a = e.target.files?.[0]; e.target.value = ""; if (a) void inserirPdf(a); }} />
       <input ref={arquivoImagem} type="file" accept="image/*" className="hidden" onChange={e => { const a = e.target.files?.[0]; e.target.value = ""; if (a) void inserirImagem(a); }} />

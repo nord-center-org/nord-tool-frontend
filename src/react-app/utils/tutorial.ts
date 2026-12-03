@@ -164,7 +164,7 @@ export function tutorialGeral({ nome, grupos, variasObras }: OpcoesTourGeral): T
   passos.push(
     {
       titulo: "App no celular",
-      texto: "Em “Baixar app Android” você baixa o NordTool para instalar no celular: abra o arquivo baixado e permita instalar (o Android pede isso para apps de fora da loja). No app você entra uma vez e não desconecta mais; ele fica ativo em segundo plano, mostra os avisos nas notificações e, quando sai versão nova, se atualiza sozinho (você só confirma). Os downloads vão para a pasta Downloads.",
+      texto: "Em “Baixar app Android” você baixa o NordTool para instalar no celular: abra o arquivo baixado e permita instalar (o Android pede isso para apps de fora da loja). No app você entra uma vez e não desconecta mais; ele fica ativo em segundo plano, mostra os avisos nas notificações e, quando sai versão nova, se atualiza sozinho (você só confirma). Os downloads vão para a pasta Downloads. No iPhone, “Instalar no iPhone” mostra como pôr o NordTool na Tela de Início pelo Safari: ele abre em tela cheia, recebe os avisos e já vem sempre atualizado.",
       alvo: { css: 'a[href="/app/nordtool.apk"]' },
       menu: "abrir",
     },
@@ -436,6 +436,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         titulo: "Placas da obra",
         texto: "Cada placa sai de um modelo: escolha o modelo, escreva a obra e uma linha por item e baixe em PNG ou PDF A4 para imprimir.",
         alvo: { css: "button", texto: "Nova placa" },
+      },
+      {
+        titulo: "Placa livre",
+        texto: "Monte a placa do zero, como num editor de design: texto, formas, ícones de segurança e logos soltos na folha, com camadas, grupos, cores em hexadecimal/RGB, transparência e sombra. O texto “{obra}” vira o nome da obra sozinho. Exporte em PNG ou PDF; quem é admin salva como modelo.",
+        alvo: { css: "button", texto: "Placa livre" },
       },
       {
         titulo: "Modelos",

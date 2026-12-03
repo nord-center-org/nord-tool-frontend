@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toBlob } from "html-to-image";
 import { PDFDocument } from "pdf-lib";
-import { Copy, Download, FileDown, ImagePlus, LayoutTemplate, Loader2, Pencil, Plus, Signpost, Trash2, X } from "lucide-react";
+import { Copy, Download, FileDown, ImagePlus, LayoutTemplate, Loader2, Pencil, Plus, Shapes, Signpost, Trash2, X } from "lucide-react";
 
 import EditorImagemTelaCheia from "@/react-app/components/imagem/EditorImagemTelaCheia";
+import MiniaturaDesign from "@/react-app/components/design/MiniaturaDesign";
+import { EditorModeloLivre, EditorPlacaLivre, NovaPlacaLivre } from "@/react-app/components/placas/DesignPlaca";
+import { camposDaObra, carregarImagemPlaca, designDe, ehLivre, jsonLivre } from "@/react-app/components/placas/designPlacaUtil";
 import ImagensNaFolha from "@/react-app/components/placas/ImagensNaFolha";
 import PlacaVisual from "@/react-app/components/placas/PlacaVisual";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
@@ -14,6 +17,7 @@ import {
   CONFIG_EXEMPLO, FOLHA, FONTES, MAX_IMAGENS, VALORES_EXEMPLO, imagemNova, lerConfig, lerValores, linhasDoTexto, nomeArquivoPlaca,
   type ConfigPlaca, type Fonte, type ImagemPlaca, type ValoresPlaca,
 } from "@/react-app/utils/placas";
+import { designInicialPlaca } from "@/react-app/utils/design";
 import { podeAcessar } from "@/react-app/utils/sessao";
 
 // ---------------------------------------------------------------- imagens do modelo (baixadas uma vez por versão)
@@ -225,7 +229,7 @@ function EditorPlaca({ placa, modelos, onFechar, onSalvo, editavel }: {
   placa: Placa | null; modelos: ModeloPlaca[]; onFechar: () => void; onSalvo: (p: Placa) => void; editavel: boolean;
 }) {
   const { obra } = useObra();
-  const ativos = modelos.filter(m => m.inAtivo || m.id === placa?.idModelo);
+  const ativos = modelos.filter(m => (m.inAtivo || m.id === placa?.idModelo) && !ehLivre(m.config));
   const inicial = placa ? lerValores(placa.valores) : { ...VALORES_EXEMPLO, cabecalho: obra?.nmObra?.toUpperCase() ?? "", linhas: [] };
   const [idModelo, setIdModelo] = useState<number>(placa?.idModelo ?? ativos[0]?.id ?? 0);
   const [titulo, setTitulo] = useState(placa?.nmTitulo ?? "");
@@ -523,6 +527,9 @@ export default function Placas() {
   const [modeloEditando, setModeloEditando] = useState<ModeloPlaca | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [criandoModelo, setCriandoModelo] = useState(false);
+  const [novaLivre, setNovaLivre] = useState(false);
+  const { obra } = useObra();
+  const campos = useMemo(() => camposDaObra(obra?.nmObra), [obra?.nmObra]);
 
   const carregar = useCallback(async () => {
     try {
@@ -538,15 +545,16 @@ export default function Placas() {
   useEffect(() => { void carregar(); }, [carregar]);
 
   const porId = useMemo(() => new Map((modelos ?? []).map(m => [m.id, m])), [modelos]);
-  const temAtivo = (modelos ?? []).some(m => m.inAtivo);
+  const temAtivo = (modelos ?? []).some(m => m.inAtivo && !ehLivre(m.config));
+  const temModelo = (modelos ?? []).some(m => m.inAtivo);
 
-  const novoModelo = async (copiar?: ModeloPlaca) => {
+  const novoModelo = async (copiar?: ModeloPlaca, livre = false) => {
     setCriandoModelo(true);
     setErro(null);
     try {
       const m = await placaService.criarModelo(copiar
-        ? { nmModelo: `${copiar.nmModelo} (cópia)`.slice(0, 80), config: lerConfig(copiar.config) }
-        : { nmModelo: "Aviso de obra", config: CONFIG_EXEMPLO });
+        ? { nmModelo: `${copiar.nmModelo} (cópia)`.slice(0, 80), config: ehLivre(copiar.config) ? jsonLivre(designDe(copiar.config)) : lerConfig(copiar.config) }
+        : livre ? { nmModelo: "Placa livre", config: jsonLivre(designInicialPlaca()) } : { nmModelo: "Aviso de obra", config: CONFIG_EXEMPLO });
       setModelos(l => [...(l ?? []), m]);
       setModeloEditando(m);
       setAba("modelos");
@@ -577,15 +585,27 @@ export default function Placas() {
     <div className="mx-auto w-full">
       <CabecalhoPagina icone={Signpost} titulo="Placas" subtitulo="Placas de aviso da obra a partir de modelos, prontas para imprimir"
         acoes={podeEditar && aba === "placas" ? (
-          <button type="button" onClick={() => setEditando("nova")} disabled={!temAtivo}
-            className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
-            <Plus className="h-4 w-4" /> Nova placa
-          </button>
+          <>
+            <button type="button" onClick={() => setNovaLivre(true)} disabled={!temModelo}
+              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50">
+              <Shapes className="h-4 w-4" /> Placa livre
+            </button>
+            <button type="button" onClick={() => setEditando("nova")} disabled={!temAtivo}
+              className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
+              <Plus className="h-4 w-4" /> Nova placa
+            </button>
+          </>
         ) : admin && aba === "modelos" ? (
-          <button type="button" onClick={() => void novoModelo()} disabled={criandoModelo}
-            className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
-            {criandoModelo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Novo modelo
-          </button>
+          <>
+            <button type="button" onClick={() => void novoModelo(undefined, true)} disabled={criandoModelo}
+              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50">
+              <Shapes className="h-4 w-4" /> Modelo livre
+            </button>
+            <button type="button" onClick={() => void novoModelo()} disabled={criandoModelo}
+              className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
+              {criandoModelo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Novo modelo
+            </button>
+          </>
         ) : undefined} />
 
       {admin && <div role="tablist" aria-label="Placas" className="mb-4 flex w-fit gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">{botaoAba("placas", "Placas")}{botaoAba("modelos", "Modelos")}</div>}
@@ -598,7 +618,7 @@ export default function Placas() {
       {modelos === null || placas === null ? (
         <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</p>
       ) : aba === "placas" ? (
-        !temAtivo && placas.length === 0 ? (
+        !temModelo && placas.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
             <LayoutTemplate className="mx-auto mb-2 h-8 w-8 text-slate-400" />
             {admin ? (
@@ -616,12 +636,14 @@ export default function Placas() {
               return (
                 <article key={p.id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
                   <button type="button" onClick={() => setEditando(p)} className="block w-full" aria-label={`Abrir a placa ${p.nmTitulo}`}>
-                    <Miniatura config={lerConfig(m?.config)} valores={lerValores(p.valores)} modelo={m} largura={320} />
+                    {ehLivre(p.valores)
+                      ? <MiniaturaDesign design={designDe(p.valores)} campos={campos} carregarImagem={carregarImagemPlaca} />
+                      : <Miniatura config={lerConfig(m?.config)} valores={lerValores(p.valores)} modelo={m} largura={320} />}
                   </button>
                   <div className="mt-2 flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <h3 className="truncate font-bold text-slate-800">{p.nmTitulo}</h3>
-                      <p className="truncate text-xs text-slate-500">{m?.nmModelo ?? "Modelo"} · {new Date(p.dhAtualizacao).toLocaleDateString("pt-BR")}{p.nmUsuario ? ` · ${p.nmUsuario}` : ""}</p>
+                      <p className="truncate text-xs text-slate-500">{ehLivre(p.valores) ? "Design livre" : m?.nmModelo ?? "Modelo"} · {new Date(p.dhAtualizacao).toLocaleDateString("pt-BR")}{p.nmUsuario ? ` · ${p.nmUsuario}` : ""}</p>
                     </div>
                     <button type="button" onClick={() => setEditando(p)} aria-label={`Editar ${p.nmTitulo}`} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><Pencil className="h-4 w-4" /></button>
                     {podeEditar && <button type="button" onClick={() => void excluirPlaca(p)} aria-label={`Excluir ${p.nmTitulo}`} className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>}
@@ -641,7 +663,9 @@ export default function Placas() {
           {modelos.map(m => (
             <article key={m.id} className={`rounded-2xl border bg-white p-3 shadow-sm ${m.inAtivo ? "border-slate-200" : "border-dashed border-slate-300 opacity-70"}`}>
               <button type="button" onClick={() => setModeloEditando(m)} className="block w-full" aria-label={`Editar o modelo ${m.nmModelo}`}>
-                <Miniatura config={lerConfig(m.config)} valores={VALORES_EXEMPLO} modelo={m} largura={320} />
+                {ehLivre(m.config)
+                  ? <MiniaturaDesign design={designDe(m.config)} campos={campos} carregarImagem={carregarImagemPlaca} />
+                  : <Miniatura config={lerConfig(m.config)} valores={VALORES_EXEMPLO} modelo={m} largura={320} />}
               </button>
               <div className="mt-2 flex items-center gap-2">
                 <h3 className="min-w-0 flex-1 truncate font-bold text-slate-800">{m.nmModelo}{!m.inAtivo && <span className="ml-1 text-xs font-semibold text-slate-500">(desativado)</span>}</h3>
@@ -654,11 +678,24 @@ export default function Placas() {
         </div>
       )}
 
-      {editando && modelos && (
+      {editando && editando !== "nova" && modelos && ehLivre(editando.valores) && (
+        <EditorPlacaLivre placa={editando} modelos={modelos} obra={obra?.nmObra ?? null} editavel={podeEditar} admin={admin} onFechar={() => setEditando(null)}
+          onSalvo={p => { setPlacas(l => [p, ...(l ?? []).filter(x => x.id !== p.id)]); setEditando(p); }}
+          onModeloCriado={m => setModelos(l => [...(l ?? []), m])} />
+      )}
+      {novaLivre && modelos && (
+        <NovaPlacaLivre modelos={modelos} onFechar={() => setNovaLivre(false)}
+          onCriada={p => { setNovaLivre(false); setPlacas(l => [p, ...(l ?? [])]); setEditando(p); }} />
+      )}
+      {editando && (editando === "nova" || !ehLivre(editando.valores)) && modelos && (
         <EditorPlaca placa={editando === "nova" ? null : editando} modelos={modelos} editavel={podeEditar} onFechar={() => setEditando(null)}
           onSalvo={p => { setPlacas(l => [p, ...(l ?? []).filter(x => x.id !== p.id)]); setEditando(null); }} />
       )}
-      {modeloEditando && (
+      {modeloEditando && ehLivre(modeloEditando.config) && (
+        <EditorModeloLivre key={modeloEditando.id} modelo={modeloEditando} obra={obra?.nmObra ?? null} onFechar={() => { setModeloEditando(null); void carregar(); }}
+          onSalvo={m => { setModelos(l => (l ?? []).map(x => (x.id === m.id ? m : x))); setModeloEditando(m); }} />
+      )}
+      {modeloEditando && !ehLivre(modeloEditando.config) && (
         <EditorModelo key={modeloEditando.id} modelo={modeloEditando} onFechar={() => { setModeloEditando(null); void carregar(); }}
           onSalvo={m => { setModelos(l => (l ?? []).map(x => (x.id === m.id ? m : x))); setModeloEditando(null); }} />
       )}
