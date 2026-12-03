@@ -59,7 +59,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/mapeamentos/placas": "Placas de aviso da obra a partir de modelos (fundo com marca d'água, logo, texto e rodapé), em PNG ou PDF para imprimir.",
   "/mapeamentos/relatorio-fotografico": "Fotos organizadas por item, com edição e PDF pronto no padrão da obra.",
   "/organizacional/rte": EM_BREVE,
-  "/organizacional/diario-obras": EM_BREVE,
+  "/organizacional/diario-obras": "Fotos de cada dia da obra com legenda, PDF automático ao fechar o dia e vídeo da evolução do período.",
   "/organizacional/escadinha": "O prédio 3D da torre montado a partir da prancha: gire, toque num pavimento para ver a planta 2D e acompanhe os ciclos da escadinha.",
   "/organizacional/fluxograma": EM_BREVE,
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
@@ -600,6 +600,23 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: '[data-tutorial="treinamentos-etapas"]' },
       },
       ajudaNoCanto("Treinamentos"),
+    ],
+  },
+  "/organizacional/diario-obras": {
+    titulo: "Diário de obras",
+    passos: [
+      cabecalho("Diário de obras", "Cada dia da obra com fotos e legendas; ao fechar o dia, o PDF sai pronto no padrão do Relatório fotográfico."),
+      {
+        titulo: "Registrar hoje",
+        texto: "Abra o dia de hoje, tire as fotos em sequência ou envie várias da galeria e escreva a legenda do que aconteceu. \"Outro dia\" registra um dia que passou.",
+        alvo: { css: "button", texto: "Registrar hoje" },
+      },
+      {
+        titulo: "Dias e período",
+        texto: "Em Dias ficam os dias registrados. Em Período, escolha de quando a quando (ou dias específicos) para um PDF único ou um vídeo de evolução com as fotos em ordem e a data na tela; os dois se compartilham pelo WhatsApp num toque.",
+        alvo: { css: '[data-tutorial="diario-abas"]' },
+      },
+      ajudaNoCanto("Diário de obras"),
     ],
   },
   "/mapeamentos/relatorio-fotografico": {
