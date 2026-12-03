@@ -77,18 +77,10 @@ Os jogos atuais sem correspondência direta permanecem no catálogo conforme a d
 
 ## Estado após retomada (2026-12-03)
 
-- Catálogo: 30 títulos; além dos 21 originais, Truco, Dominó, Batata Quente, Quebra-Blocos, Micro-Pistas, Parkour de Precisão, Futebol de Rua, Arena Elemental e Operação Horizonte estão integrados.
-- Os motores de Run-and-gun já estão ligados à Central; regras incluem três vidas, armas especiais, granadas, resgates e veículos. 3 testes focados passaram.
-- Regras puras iniciais de arena de relíquias e tycoon foram criadas e cobertas por 4 testes. Ainda falta ligar esses dois jogos à Central (motores, componentes, catálogo, modos e controles), fechar requisitos completos de duelos/negociação e validar a correspondência de mecânicas com cada ficha do PDF.
-- 4 testes das regras de relíquias/tycoon passaram no Node 24. Execução focada ainda deve cobrir Run-and-gun, catálogo, integrações e todos os módulos recentes. Build completo, browser e celular seguem pendentes.
-- Ainda não há PR nem deploy.
+- Catálogo: 32 títulos, preservando os 21 originais e adicionando Truco, Dominó, Batata Quente, Quebra-Blocos, Micro-Pistas, Parkour, Futebol de Rua, Arena Elemental, Operação Horizonte, Relíquias do Vórtice e Império de Bairro.
+- Os 11 jogos adicionados estão registrados na Central, registro de modos, fábrica de motores, componentes de partida, controles e novidades. Os jogos continuam na branch; não houve PR nem deploy.
+- Run-and-gun possui campanha/Copa, bots, vidas, armas, granadas, veículos, resgate e zonas. Arena de relíquias possui versus, Copa, coop, movimentação, combate, coleção e bots. Tycoon possui tabuleiro de 40 casas, turnos, compras, aluguéis, construção, bots e Speed com 3 propriedades iniciais sorteadas por jogador.
+- 12 testes focados passaram no Node 24: catálogo, regras de run-and-gun, relíquias e tycoon. O build TypeScript/Vite e validação real em browser/celular ainda não foram executados.
+- Acabamentos previstos para fidelidade integral às fichas: duelo relâmpago de relíquias com desafio/aposta e itens equipáveis; tycoon com leilão de 15 s, cartas, impostos/prisão, hipoteca, trocas, monopólios e construção equilibrada; modo Aliança com patrimônio compartilhado. Revisar também fichas de cada jogo existente contra o PDF e validar coop/espelhamento.
+- Próximo passo: concluir os sistemas específicos acima, depois executar build e validação em tela e celular. Não abrir PR nem fazer deploy antes de terminar essa revisão.
 
-## Ordem inicial de implementação
-
-1. Fundação transversal: contrato de módulo/adaptador para `MolduraPartida`, controles por dispositivo e resultados da Copa, sem duplicar salas.
-2. Jogos de cartas e mesa: Truco, Dominó e negócios/propriedades.
-3. Jogos arcade 2D: Batata Quente, run-and-gun, artilharia, quebra-blocos e corrida compacta.
-4. Jogos de plataforma/arena: lutador 2.5D, artefatos e parkour.
-5. Jogos esportivos e validação dos jogos existentes contra o PDF.
-
-Truco e Dominó estão registrados e jogáveis pela Central na branch, mas precisam de validação pelo build completo e em dispositivos reais. Os 5 módulos novos sem equivalente direto continuam pendentes. Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
