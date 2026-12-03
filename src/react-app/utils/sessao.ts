@@ -27,6 +27,7 @@ export type Modulo =
   | "BLOCO_NOTAS"
   | "CUBICAGEM"
   | "TREINOS"
+  | "ACADEMICO"
   | "REPERTORIO"
   | "TREINAMENTOS"
   | "PROJETOS"
@@ -113,6 +114,7 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/mapeamentos/cubicagem", "CUBICAGEM"],
   ["/mapeamentos/lote-ceramica", "MAPEAMENTOS"],
   ["/gestao/treinos", "TREINOS"],
+  ["/gestao/academico", "ACADEMICO"],
   ["/gestao/repertorio", "REPERTORIO"],
   ["/gestao/games", "GAMES"],
   ["/gestao/marketing", "MARKETING"],
@@ -126,7 +128,6 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],
   ["/organizacional/rte", "TELAS_EM_CONSTRUCAO"],
   ["/organizacional/diario-obras", "DIARIO_OBRA"],
-  ["/gestao/academico", "TELAS_EM_CONSTRUCAO"],
 ];
 
 export function moduloDaRota(caminho: string): Modulo | null {

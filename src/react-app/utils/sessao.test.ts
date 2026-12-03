@@ -98,6 +98,8 @@ test("telas que antes abriam para todos agora dependem do acesso", () => {
   assert.equal(podeAbrirRota([{ cdModulo: "TELAS_EM_CONSTRUCAO", cdAcao: "LEITURA" }], "/organizacional/diario-obras"), false);
   assert.equal(podeAbrirRota([{ cdModulo: "PROJETOS", cdAcao: "LEITURA" }], "/organizacional/projetos"), true);
   assert.equal(podeAbrirRota([{ cdModulo: "FVS", cdAcao: "LEITURA" }], "/organizacional/fvs"), true);
+  assert.equal(podeAbrirRota([{ cdModulo: "ACADEMICO", cdAcao: "LEITURA" }], "/gestao/academico"), true);
+  assert.equal(podeAbrirRota([{ cdModulo: "TELAS_EM_CONSTRUCAO", cdAcao: "LEITURA" }], "/gestao/academico"), false);
   assert.equal(podeAbrirRota([{ cdModulo: "TELAS_EM_CONSTRUCAO", cdAcao: "LEITURA" }], "/treinamentos"), false);
   assert.equal(podeAbrirRota([{ cdModulo: "FLUXO_ATIVIDADES", cdAcao: "LEITURA" }], "/organizacional/fluxograma"), true);
   assert.equal(podeAbrirRota([{ cdModulo: "TELAS_EM_CONSTRUCAO", cdAcao: "LEITURA" }], "/organizacional/fluxograma"), false);

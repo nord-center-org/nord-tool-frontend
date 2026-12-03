@@ -73,7 +73,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/gestao/financeiro": "Quanto sobra no mês, extrato, gráficos e investimentos.",
   "/gestao/treinos": "Fichas de treino com a faixa do mês, dieta (calculadora, metas, pratos e receitas) e medidas corporais com gráfico e gordura estimada.",
   "/gestao/repertorio": "Envie uma música: tom, BPM, acordes e o baixo reconhecidos; mude o tom e o andamento, separe as faixas e toque junto com a cifra rolando e o instrumento ao lado (ou escreva a cifra tocando). Em Criar, monte músicas faixa por faixa; o instrumento online toca na tela.",
-  "/gestao/academico": EM_BREVE,
+  "/gestao/academico": "Seus cursos com a ementa e as matérias por semestre; cada matéria tem os cadernos, planilhas e documentos dela e as provas e entregas, que entram no Cronograma semanal.",
   "/gestao/casamento": "Fornecedores, convidados e marcos do casamento, tudo num lugar só.",
   "/gestao/games": "A Central de jogos: escolha um jogo, jogue sozinho contra bots, no celular ou com a turma (até 8).",
   "/gestao/caixinha": "As despesas da caixinha: quem gastou, o que foi pago e os comprovantes.",
@@ -846,6 +846,31 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: '[aria-label="Histórico"]' },
       },
       ajudaNoCanto("Treinos"),
+    ],
+  },
+  "/gestao/academico": {
+    titulo: "Desenvolvimento acadêmico",
+    passos: [
+      cabecalho("Desenvolvimento acadêmico", "Seus cursos: a ementa, as matérias por semestre, o material de cada uma e as provas e entregas."),
+      {
+        titulo: "Novo curso",
+        texto: "Dê o nome, a instituição, o período e a ementa e cole a lista de matérias, uma por linha. Uma linha \"1º semestre\" vale para as de baixo, e o professor e o semestre podem vir depois de \" - \" (ex.: Cálculo I - Prof. Ana - 1). Marque para criar um caderno no Bloco de notas para cada matéria.",
+        alvo: { css: "button", texto: "Novo curso" },
+      },
+      {
+        titulo: "Cursos",
+        texto: "Toque num curso para ver a ementa e as matérias agrupadas por semestre, em cards ou em lista.",
+        alvo: { css: 'ul[aria-label="Cursos"]' },
+      },
+      {
+        titulo: "Dentro da matéria",
+        texto: "O material da matéria são os cadernos, planilhas e documentos do Bloco de notas com a etiqueta dela: abra aqui mesmo, crie um novo ou traga um que já existe. No Bloco de notas eles aparecem com a etiqueta da matéria.",
+      },
+      {
+        titulo: "Provas e entregas",
+        texto: "Cadastre a data, a matéria e o tipo (prova, entrega ou trabalho). Cada uma vira uma demanda da categoria Acadêmica no Cronograma semanal: mudar a data lá muda aqui, e excluir aqui tira de lá.",
+      },
+      ajudaNoCanto("Desenvolvimento acadêmico"),
     ],
   },
   "/gestao/repertorio": {

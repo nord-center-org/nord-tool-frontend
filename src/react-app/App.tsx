@@ -42,6 +42,7 @@ const Cubicagem = lazy(() => import("@/react-app/pages/Cubicagem"));
 const CameraServico = lazy(() => import("@/react-app/pages/CameraServico"));
 const LoteCeramica = lazy(() => import("@/react-app/pages/LoteCeramica"));
 const Treinamentos = lazy(() => import("@/react-app/pages/Treinamentos"));
+const Academico = lazy(() => import("@/react-app/pages/Academico"));
 const Projetos = lazy(() => import("@/react-app/pages/Projetos"));
 const Fvs = lazy(() => import("@/react-app/pages/Fvs"));
 const Pendencias = lazy(() => import("@/react-app/pages/Pendencias"));
@@ -142,7 +143,7 @@ export default function App() {
             <Route path="gestao/repertorio" element={<Suspense fallback={<CarregandoTela />}><Repertorio /></Suspense>} />
             <Route path="gestao/marketing" element={<Suspense fallback={<CarregandoTela />}><Marketing /></Suspense>} />
             <Route path="gestao/marketing/conectar" element={<Suspense fallback={<CarregandoTela />}><MarketingConectar /></Suspense>} />
-            <Route path="gestao/academico" element={<ConcretagemInProgress />} />
+            <Route path="gestao/academico" element={<Suspense fallback={<CarregandoTela />}><Academico /></Suspense>} />
             <Route path="gestao/casamento" element={<CasamentoPage />} />
             <Route path="gestao/games" element={<Suspense fallback={<CarregandoTela />}><Games /></Suspense>} />
             <Route path="gestao/games/controle" element={<Suspense fallback={<CarregandoTela />}><GamesControle /></Suspense>} />
