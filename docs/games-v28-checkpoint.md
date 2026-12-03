@@ -22,20 +22,10 @@ Usar apenas nomes, personagens, mapas, textos, efeitos e arte originais do NordT
 
 ## Checkpoint
 
-- Branch de integração: `feature-games-v28-ready`, iniciada a partir do `develop` atual. A branch original `feature-games-v28` fica preservada para referência.
-- Catálogo nesta branch: 27 títulos — 21 originais mais Truco, Dominó, Batata Quente, Quebra-Blocos, Micro-Pistas e Parkour de Precisão.
-- PDF analisado: 26 fichas de gênero e requisitos transversais de controle, tela e Copa.
-- Truco e Dominó têm regras puras, motores Canvas, componentes com `MolduraPartida`, registro no catálogo, fábrica lazy e mãos privadas nos celulares. Batata Quente e Quebra-Blocos têm regras puras, testes focados, motores Canvas próprios, componentes, modos Copa e ligação à tela e aos controles móveis. Micro-Pistas adiciona corrida top-down com checkpoints, turbo, bots e Copa de 90 s.
-- Mãos privadas de Truco e Dominó usam o canal seguro já existente; o parser valida cartas e peças, e a tela do celular mostra seleção e turno.
-- Truco Paulista/Mineiro e modo rápido a seis tentos; Dominó individual/duplas, meta de 50 e modo rápido com limite de 150 s.
-- Script de testes atualizado. 40 testes focados de regras, catálogo, registro e sala passaram no Node 24; os motores carregam sem erro de sintaxe. Lint/build do repositório completo ainda pendentes.
-- Testes focados das regras de Batata Quente e Quebra-Blocos: 11 passaram no Node 24. Os 40 testes focados anteriores de regras, catálogo, registro e sala haviam passado antes destas adições.
-- Próxima ação: implementar os 7 módulos novos sem equivalente: luta de plataforma, run-and-gun, arena de artefatos, parkour, corrida top-down, futebol arcade e tycoon.
-- Não abrir PR nem marcar como concluído antes da implementação funcional e da validação.
-
-## Retomada
-
-Continuar nesta branch. Primeiro revisar o mapeamento dos ids atuais para as 26 fichas e ler o roteiro completo da feature `games`. Implementar em lotes pequenos, preservando os ids atuais e atualizando documentação no repositório `nord-center-infra-agent` na mesma branch.
+- Branch de integração: `feature-games-v28-ready`, baseada no `develop`; branch original `feature-games-v28` preservada.
+- O catálogo e os 11 jogos adicionais estão registrados na Central, modos, fábrica de motores, componentes de partida, controles e novidades.
+- A suíte de jogos disponível passou com 274 testes e 0 falhas em Node 24. O build completo, lint e validação visual ainda precisam rodar no checkout integrado.
+- A comparação atual da integração inclui 55 arquivos do escopo dos jogos. Os commits recentes do `develop` foram preservados no conteúdo do pacote de testes e das novidades.
 
 ## Decisão de escopo
 
@@ -77,10 +67,8 @@ Os jogos atuais sem correspondência direta permanecem no catálogo conforme a d
 ## Estado após retomada (2026-12-03)
 
 - Catálogo: 32 títulos, preservando os 21 originais e adicionando Truco, Dominó, Batata Quente, Quebra-Blocos, Micro-Pistas, Parkour, Futebol de Rua, Arena Elemental, Operação Horizonte, Relíquias do Vórtice e Império de Bairro.
-- Os 11 jogos adicionados estão registrados na Central, registro de modos, fábrica de motores, componentes de partida, controles e novidades. A implementação permanece na branch `feature-games-v28`; sem PR, merge ou deploy.
-- Tycoon inclui tabuleiro de 40 casas, Speed com três terrenos aleatórios por pessoa, aluguel e monopólio, construção equilibrada, leilões com temporizador, hipoteca, cartas, impostos/prisão, trocas iniciadas pelo controle móvel e Aliança com patrimônio compartilhado. Saldos privados são enviados individualmente para os celulares.
-- Relíquias do Vórtice inclui versus, Copa e cooperação contra três chefes; dois espaços de equipamento com efeitos de movimento/combate, apostas transferíveis, arena por desafio e retorno rápido após queda.
-- O motor do Tycoon foi corrigido e passou pela validação de sintaxe do TypeScript do Node 24. A suíte completa disponível de regras, catálogo, registro e sala passou: 274 testes, 0 falhas.
-- Build TypeScript/Vite, lint e validação real em browser e celular ainda pendentes. O ambiente atual não fornece checkout local; a conexão com o navegador expirou.
-- Mudanças recentes do `develop` foram preservadas; `package.json` mantém os hooks `prebuild`/`predev` e soma a suíte de testes recente aos testes dos jogos, e `novidades.ts` combina as novas entradas de jogos com as novidades atuais.
-- Próximas etapas para fechamento operacional: trazer com segurança os 13 commits de `develop`, executar build/lint/testes do projeto completo, validar partidas e controles em browser e celular, corrigir problemas encontrados e só então abrir PR e preparar deploy.
+- Tycoon inclui tabuleiro de 40 casas, Speed com três terrenos aleatórios por pessoa, aluguel e monopólio, construção equilibrada, leilões temporizados, hipoteca, cartas, impostos/prisão, troca pelo controle móvel e Aliança com patrimônio compartilhado; cada celular recebe o saldo privado do jogador.
+- Relíquias do Vórtice inclui versus, Copa e cooperação contra três chefes; dois espaços de equipamento com efeitos de movimento/combate, apostas transferíveis, arenas de desafio e retorno após queda.
+- O motor do Tycoon passou pela validação de sintaxe do TypeScript do Node 24. A suíte completa disponível de regras, catálogo, registro e sala passou: 274 testes, 0 falhas.
+- A branch de integração preserva a versão mais recente do `develop` em `package.json` e `novidades.ts`, incluindo 164 caminhos de teste na configuração combinada. A branch original continua intacta.
+- Pendências operacionais: executar build/lint e testes do projeto completo; validar partidas e controles em browser e celular; corrigir qualquer falha e só então concluir merge/deploy.
