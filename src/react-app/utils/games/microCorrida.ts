@@ -1,7 +1,7 @@
 /** Corrida arcade top-down em micro-pistas, com física determinística e voltas por checkpoints. */
 import type { Direcao, Dificuldade } from "./bombas.ts";
 export const MICRO_TPS=60, MICRO_TEMPO=90*MICRO_TPS, MICRO_VOLTAS=3;
-export type ModoMicro="voltas"|"eliminacao"|"revezamento"|"copa";
+export type ModoMicro="voltas"|"copa";
 export type PistaMicro="oficina"|"cafe"|"brinquedo";
 export interface CarroMicro{id:number;bot:Dificuldade|null;x:number;y:number;vx:number;vy:number;angulo:number;turbo:number;voltas:number;checkpoint:number;pontos:number;vivo:boolean}
 export interface EstadoMicro{passo:number;restante:number;modo:ModoMicro;pista:PistaMicro;carros:CarroMicro[];terminou:boolean;vencedor:number|null}
