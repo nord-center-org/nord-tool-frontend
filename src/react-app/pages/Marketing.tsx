@@ -38,6 +38,7 @@ export default function MarketingPage() {
   const conectada = busca.get("conectada");
 
   const carregarRedes = useCallback(() => {
+    setErro(null);
     marketingService.redes().then(setRedes).catch(e => setErro(msgErro(e)));
   }, []);
   useEffect(() => { carregarRedes(); }, [carregarRedes]);
@@ -70,7 +71,12 @@ export default function MarketingPage() {
           <CheckCircle2 className="h-4 w-4" />Conta {conectada} conectada.
         </p>
       )}
-      {erro && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+      {erro && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
+          <span className="mr-auto">{erro}</span>
+          <button type="button" onClick={carregarRedes} className="rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-bold text-red-700 hover:bg-red-100">Tentar de novo</button>
+        </div>
+      )}
       {redes === null && !erro ? (
         <p className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</p>
       ) : redes && (

@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-marketing-correcao",
+    data: "2026-12-03",
+    titulo: "Marketing abre mesmo quando uma rede falha",
+    texto: "Se o YouTube, o Instagram ou o TikTok responder fora do esperado, o Painel mostra o aviso só naquela conta e as outras continuam aparecendo. Se a tela não carregar, o botão Tentar de novo busca outra vez sem recarregar a página.",
+    onde: { rotulo: "Gestão → Marketing", caminho: "/gestao/marketing" },
+  },
+  {
     id: "2026-12-03-controle-projetos",
     data: "2026-12-03",
     titulo: "Controle de projetos: folhas liberadas e reentregas",
