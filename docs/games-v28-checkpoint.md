@@ -78,9 +78,9 @@ Os jogos atuais sem correspondência direta permanecem no catálogo conforme a d
 ## Estado após retomada (2026-12-03)
 
 - Catálogo: 32 títulos, preservando os 21 originais e adicionando Truco, Dominó, Batata Quente, Quebra-Blocos, Micro-Pistas, Parkour, Futebol de Rua, Arena Elemental, Operação Horizonte, Relíquias do Vórtice e Império de Bairro.
-- Os 11 jogos adicionados estão registrados na Central, registro de modos, fábrica de motores, componentes de partida, controles e novidades. Os jogos continuam na branch; não houve PR nem deploy.
-- Run-and-gun possui campanha/Copa, bots, vidas, armas, granadas, veículos, resgate e zonas. Arena de relíquias possui versus, Copa, coop, movimentação, combate, coleção e bots. Tycoon possui tabuleiro de 40 casas, turnos, compras, aluguéis, construção, bots e Speed com 3 propriedades iniciais sorteadas por jogador.
-- 16 testes focados passaram no Node 24: catálogo, regras de run-and-gun, relíquias e tycoon. O build TypeScript/Vite e validação real em browser/celular ainda não foram executados.
-- Acabamentos previstos para fidelidade integral às fichas: duelo de relíquias já tem desafio-relâmpago e transferência da aposta; falta equipagem que altere atributos em jogo e cenário que transforme no duelo. Tycoon já tem funções de leilão, cartas, impostos/prisão, hipoteca, trocas e construção equilibrada; faltam expor operações na interface, temporizar leilão em 15 s, monopólios completos e compartilhar patrimônio no modo Aliança. Revisar também fichas de cada jogo existente contra o PDF e validar coop/espelhamento.
-- Próximo passo: concluir os sistemas específicos acima, depois executar build e validação em tela e celular. Não abrir PR nem fazer deploy antes de terminar essa revisão.
-
+- Os 11 jogos adicionados estão registrados na Central, registro de modos, fábrica de motores, componentes de partida, controles e novidades. A implementação permanece na branch `feature-games-v28`; sem PR, merge ou deploy.
+- Tycoon inclui tabuleiro de 40 casas, Speed com três terrenos aleatórios por pessoa, aluguel e monopólio, construção equilibrada, leilões com temporizador, hipoteca, cartas, impostos/prisão, trocas iniciadas pelo controle móvel e Aliança com patrimônio compartilhado. Saldos privados são enviados individualmente para os celulares.
+- Relíquias do Vórtice inclui versus, Copa e cooperação contra três chefes; dois espaços de equipamento com efeitos de movimento/combate, apostas transferíveis, arena por desafio e retorno rápido após queda.
+- O motor do Tycoon foi corrigido e passou pela validação de sintaxe do TypeScript do Node 24. A suíte completa disponível de regras, catálogo, registro e sala passou: 274 testes, 0 falhas.
+- Build TypeScript/Vite e validação real em browser e celular ainda não foram executados nesta sessão. A conclusão da implementação de features não substitui essa validação integrada.
+- Próximas etapas para fechamento operacional: executar build e lint do projeto completo, validar partidas/controles em browser e celular, corrigir eventuais problemas encontrados e só então abrir PR e preparar deploy.
