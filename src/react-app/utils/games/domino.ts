@@ -6,7 +6,7 @@ export type TimeDomino = 0 | 1;
 export type PontaDomino = "esquerda" | "direita";
 export interface JogadaDomino { jogador: number; peca: PecaDomino; ponta: PontaDomino; invertida: boolean }
 export interface EstadoDomino {
-  jogadores: 2 | 4; alvo: number; placar: [number, number]; maos: PecaDomino[][];
+  jogadores: 2 | 4 | 6 | 8; alvo: number; placar: [number, number]; maos: PecaDomino[][];
   monte: PecaDomino[]; mesa: PecaDomino[]; jogadas: JogadaDomino[];
   pontas: [number, number] | null; proximo: number; inicial: number;
   passesSeguidos: number; rodadaFechada: boolean; partidaFechada: boolean;
@@ -21,7 +21,7 @@ export function criarConjuntoDomino(): PecaDomino[] {
   for (let a = 0; a <= 6; a++) for (let b = a; b <= 6; b++) r.push({ id: a + "-" + b, a, b });
   return r;
 }
-export function timeDoDomino(jogador: number, jogadores: 2 | 4): TimeDomino {
+export function timeDoDomino(jogador: number, jogadores: 2 | 4 | 6 | 8): TimeDomino {
   if (!Number.isInteger(jogador) || jogador < 0 || jogador >= jogadores) throw new RangeError("Vaga inválida.");
   return (jogadores === 4 ? jogador % 2 : jogador) as TimeDomino;
 }
@@ -40,12 +40,13 @@ function quemComeca(maos: PecaDomino[][]): number {
   maos.forEach((mao, i) => mao.forEach(p => { if (p.a + p.b > maior) { jogador = i; maior = p.a + p.b; } }));
   return jogador;
 }
-export function criarEstadoDomino(op: { semente: number; jogadores?: 2 | 4; alvo?: number; placar?: [number, number] }): EstadoDomino {
+export function criarEstadoDomino(op: { semente: number; jogadores?: 2 | 4 | 6 | 8; alvo?: number; placar?: [number, number] }): EstadoDomino {
   const jogadores = op.jogadores ?? 4, rand = rng(op.semente), pecas = criarConjuntoDomino();
   for (let i = pecas.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pecas[i], pecas[j]] = [pecas[j], pecas[i]]; }
-  const maos = Array.from({ length: jogadores }, (_, i) => pecas.slice(i * 7, (i + 1) * 7));
+  const porJogador = Math.floor(pecas.length / jogadores);
+  const maos = Array.from({ length: jogadores }, (_, i) => pecas.slice(i * porJogador, (i + 1) * porJogador));
   const inicial = quemComeca(maos);
-  return { jogadores, alvo: op.alvo ?? 50, placar: op.placar ?? [0, 0], maos, monte: pecas.slice(jogadores * 7),
+  return { jogadores, alvo: op.alvo ?? 50, placar: op.placar ?? [0, 0], maos, monte: pecas.slice(jogadores * porJogador),
     mesa: [], jogadas: [], pontas: null, proximo: inicial, inicial, passesSeguidos: 0,
     rodadaFechada: false, partidaFechada: false, vencedor: null, ultimaAcao: "Maior bucha começa" };
 }
