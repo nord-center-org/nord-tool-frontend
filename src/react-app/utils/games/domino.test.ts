@@ -19,7 +19,8 @@ test("mãos e monte recebem distribuição correta e reproduzível", () => {
 test("inicia quem tem a maior bucha", () => {
   const e = criarEstadoDomino({ semente: 123, jogadores: 2 });
   assert.equal(e.proximo, e.inicial);
-  assert.ok(e.maos.flat().length === 14);
+  assert.equal(e.maos.flat().length, 14);
+  assert.equal(e.monte.length, 14);
 });
 test("duplas são cruzadas", () => assert.deepEqual([0, 1, 2, 3].map(i => timeDoDomino(i, 4)), [0, 1, 0, 1]));
 test("salas grandes mantêm times alternados e mãos menores", () => {
