@@ -14,7 +14,8 @@ export interface EstadoDomino {
 }
 export type AcaoDomino =
   | { tipo: "jogar"; jogador: number; indice: number; ponta: PontaDomino }
-  | { tipo: "comprar" | "passar"; jogador: number };
+  | { tipo: "comprar"; jogador: number }
+  | { tipo: "passar"; jogador: number };
 
 export function criarConjuntoDomino(): PecaDomino[] {
   const r: PecaDomino[] = [];
