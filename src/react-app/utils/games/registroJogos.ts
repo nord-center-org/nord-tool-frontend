@@ -247,6 +247,89 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     rotuloCenario: "Mar",
     botoes: { a: "Atirar", b: "Trocar" },
   },
+
+  truco: {
+    id: "truco",
+    modos: [
+      { valor: "paulista", rotulo: "Truco Paulista", rotuloSolo: "Paulista contra bots", regraSolo: "jogue com uma dupla de bots contra outra dupla." },
+      { valor: "mineiro", rotulo: "Truco Mineiro", rotuloSolo: "Mineiro contra bots", regraSolo: "manilhas fixas e base de dois tentos; jogue com bots." },
+      { valor: "rapido", rotulo: "Rápido (6 tentos)", rotuloSolo: "Rápido contra bots", regraSolo: "partida curta em Paulista até seis tentos." },
+    ],
+    cenarios: [{ valor: "feltro", rotulo: "Feltro verde" }, { valor: "noite", rotulo: "Mesa noturna" }],
+    rotuloCenario: "Mesa", botoes: { a: "Jogar / aceitar", b: "Pedir / responder" },
+  },
+  domino: {
+    id: "domino",
+    modos: [
+      { valor: "individual", rotulo: "Individual", rotuloSolo: "Individual contra bots", regraSolo: "jogue contra adversários controlados pelo jogo." },
+      { valor: "duplas", rotulo: "Duplas", rotuloSolo: "Duplas com bots", regraSolo: "forme dupla com um bot contra outra dupla.", par: true },
+      { valor: "rapido", rotulo: "Corrida até 50", rotuloSolo: "Corrida contra bots", regraSolo: "alcance 50 pontos antes dos bots." },
+    ],
+    cenarios: [{ valor: "feltro", rotulo: "Feltro verde" }, { valor: "madeira", rotulo: "Madeira" }],
+    rotuloCenario: "Mesa", botoes: { a: "Encaixar", b: "Comprar / passar" },
+  },
+
+  batata: {
+    id: "batata",
+    modos: [
+      { valor: "pegapega", rotulo: "Pega-Pega", rotuloSolo: "Sobrevivência contra bots", regraSolo: "sobreviva e passe a bomba antes que o pavio acabe." },
+      { valor: "copa", rotulo: "Copa (90 segundos)", rotuloSolo: "Copa contra bots", regraSolo: "sobreviva e pontue no limite de 90 segundos." },
+    ],
+    cenarios: [{ valor: "arena", rotulo: "Arena Neon" }],
+    rotuloCenario: "Arena", botoes: { a: "Dash", b: "Finta" },
+  },
+  arkanoid: {
+    id: "arkanoid",
+    modos: [
+      { valor: "duelo", rotulo: "Duelo", rotuloSolo: "Desafio solo", regraSolo: "limpe a formação ou alcance a maior pontuação." },
+      { valor: "muralha", rotulo: "Muralha Coop", rotuloSolo: "Muralha solo", regraSolo: "destrua a formação antes de perder as três esferas." },
+      { valor: "copa", rotulo: "Copa (120 segundos)", rotuloSolo: "Copa solo", regraSolo: "faça a maior pontuação em 120 segundos." },
+    ],
+    cenarios: [{ valor: "neon", rotulo: "Neon" }],
+    rotuloCenario: "Arena", botoes: { a: "Lançar", b: "—" },
+  },
+  micro: {
+    id: "micro",
+    modos: [
+      { valor: "voltas", rotulo: "Corrida de 3 voltas", rotuloSolo: "Contra bots", regraSolo: "complete três voltas antes do tempo." },
+      { valor: "copa", rotulo: "Copa (90 segundos)", rotuloSolo: "Contra bots", regraSolo: "some voltas, checkpoints e pontos de condução em 90 segundos." },
+    ],
+    cenarios: [{ valor: "oficina", rotulo: "Bancada da Oficina" }, { valor: "cafe", rotulo: "Mesa do Café" }, { valor: "brinquedo", rotulo: "Circuito de Brinquedo" }],
+    rotuloCenario: "Pista", botoes: { a: "Turbo", b: "Freio" },
+  },
+  parkour: {
+    id: "parkour",
+    modos: [
+      { valor: "corrida", rotulo: "Corrida", rotuloSolo: "Contra bots", regraSolo: "chegue ao final antes dos rivais e do tempo." },
+      { valor: "copa", rotulo: "Copa (120 segundos)", rotuloSolo: "Contra bots", regraSolo: "complete o percurso no menor tempo em até 120 segundos." },
+      { valor: "coop", rotulo: "Coop", rotuloSolo: "Percurso Solo", regraSolo: "atravesse todos os obstáculos antes do tempo." },
+    ],
+    cenarios: [{ valor: "templo", rotulo: "Templo Suspenso" }, { valor: "canyon", rotulo: "Cânion dos Ventos" }, { valor: "fabrica", rotulo: "Fábrica Vertical" }],
+    rotuloCenario: "Percurso", botoes: { a: "Pulo", b: "Dash" },
+  },
+  futebol: {
+    id: "futebol",
+    modos: [
+      { valor: "partida", rotulo: "Partida", rotuloSolo: "Contra bots", regraSolo: "jogue com seu time contra adversários controlados pelo jogo." },
+      { valor: "copa", rotulo: "Copa (120 segundos)", rotuloSolo: "Copa contra bots", regraSolo: "marque mais gols em 120 segundos; empate vai ao gol de ouro." },
+      { valor: "coop", rotulo: "Time Coop", rotuloSolo: "Time com bots", regraSolo: "controle seu time contra uma seleção de bots." },
+    ],
+    cenarios: [{ valor: "gramado", rotulo: "Gramado Clássico" }, { valor: "society", rotulo: "Society com Tabelas" }, { valor: "praia", rotulo: "Arena de Praia" }],
+    rotuloCenario: "Campo", botoes: { a: "Chute / Passe", b: "Carrinho" },
+  },
+  fighter: {
+    id: "fighter",
+    modos: [
+      { valor: "versus", rotulo: "Versus", rotuloSolo: "Contra bots", regraSolo: "sobreviva aos lutadores controlados pelo jogo." },
+      { valor: "copa", rotulo: "Copa (99 segundos)", rotuloSolo: "Copa contra bots", regraSolo: "some nocautes e pontos antes do limite de 99 segundos." },
+    ],
+    cenarios: [{ valor: "vulcao", rotulo: "Caldeira Vulcânica" }, { valor: "glaciar", rotulo: "Glaciar Suspenso" }, { valor: "industria", rotulo: "Forja Industrial" }],
+    rotuloCenario: "Arena", botoes: { a: "Ataque", b: "Especial / Forma" },
+  },
+  run:{id:"run",modos:[{valor:"copa",rotulo:"Copa (120 s)",rotuloSolo:"Copa contra bots",regraSolo:"some eliminações e resgates antes do tempo."},{valor:"campanha",rotulo:"Campanha cooperativa (240 s)",rotuloSolo:"Campanha",regraSolo:"avance por três zonas, resgate aliados e derrote as máquinas."}],cenarios:[{valor:"costa",rotulo:"Costa Industrial"},{valor:"ferrovia",rotulo:"Ferrovia Abandonada"},{valor:"fortaleza",rotulo:"Fortaleza Mecânica"}],rotuloCenario:"Zona",botoes:{a:"Disparar",b:"Granada / veículo"}},
+  reliquia:{id:"reliquia",modos:[{valor:"versus",rotulo:"Versus",rotuloSolo:"Duelo contra bots",regraSolo:"dispute os artefatos com rivais controlados pelo jogo."},{valor:"copa",rotulo:"Copa (120 s)",rotuloSolo:"Copa contra bots",regraSolo:"alcance três relíquias ou termine à frente no tempo."},{valor:"coop",rotulo:"Campanha Coop"}],cenarios:[{valor:"templo",rotulo:"Templos Suspensos"},{valor:"canyon",rotulo:"Cânion de Ventos"},{valor:"ponte",rotulo:"Pontes Móveis"}],rotuloCenario:"Arena",botoes:{a:"Ataque combo",b:"Esquiva / Artefato"}},
+  tycoon:{id:"tycoon",modos:[{valor:"tabuleiro",rotulo:"Tabuleiro",rotuloSolo:"Tabuleiro contra bots",regraSolo:"construa patrimônio antes que os rivais dominem o mapa."},{valor:"speed",rotulo:"Speed Tycoon (180 s)",rotuloSolo:"Speed Tycoon contra bots",regraSolo:"some o maior patrimônio líquido em três minutos."},{valor:"alianca",rotulo:"Aliança Coop",par:true}],cenarios:[{valor:"cidade",rotulo:"Centro da Cidade"}],rotuloCenario:"Tabuleiro",botoes:{a:"Rolar / encerrar",b:"Comprar / construir"}},
+
 };
 
 export const ehJogavel = (id: string) => id in JOGAVEIS;

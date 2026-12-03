@@ -168,6 +168,74 @@ export const JOGOS: Jogo[] = [
     regras: ["Ataques telegrafados.", "Escudos quebráveis.", "Fases com padrões novos."], controles: ["Setas/WASD: andar", "Espaço/Z: atirar (mira sozinha)", "X/Shift: esquiva invulnerável", "Esc/P: pausa"],
     cores: ["#450a0a", "#dc2626", "#fca5a5"], motivo: "chefao",
   },
+
+  {
+    id: "truco", nome: "Vaza & Blefe", resumo: "Cartas de vaza, manilhas e apostas em duplas.", categoria: "Cartas", dimensao: "2D",
+    minJogadores: 1, maxJogadores: 8, fase: 10, disponivel: true, modos: ["Paulista", "Mineiro", "Rápido (6 tentos)"],
+    regras: ["Cada pessoa recebe três cartas e a mão tem até três vazas.", "No Paulista, a manilha muda conforme a vira; no Mineiro, as manilhas são fixas e a mão começa valendo dois tentos.", "Times alternados formam duplas; pedir, aceitar ou correr muda o valor da mão.", "A mão privada só é enviada ao celular da vaga correspondente.", "A partida termina quando um time chega ao alvo de tentos."],
+    controles: ["←/→: escolher carta", "Espaço/Z: jogar ou aceitar", "X/Shift: pedir Truco ou subir a aposta", "↓: correr da aposta"],
+    cores: ["#14532d", "#22c55e", "#facc15"], motivo: "cartas",
+  },
+  {
+    id: "domino", nome: "Mesa de Dominó", resumo: "Encaixe peças pelas pontas, conte os pontos e feche a mesa.", categoria: "Estratégia", dimensao: "2D",
+    minJogadores: 1, maxJogadores: 8, fase: 10, disponivel: true, modos: ["Individual", "Duplas", "Corrida até 50"],
+    regras: ["Use peças duplo-seis e encaixe um dos lados com uma ponta aberta.", "A maior bucha inicia; sem bucha, começa a peça de maior soma.", "Se não houver encaixe, compre do monte; sem monte, passe.", "Quando a mesa tranca, vence o lado com menos pontos nas mãos.", "Fechar a mão soma os pontos restantes do lado adversário; a partida vai até 50."],
+    controles: ["←/→: escolher peça", "↑/↓: trocar a ponta", "Espaço/Z: encaixar", "X/Shift: comprar, passar ou trocar a ponta"],
+    cores: ["#365314", "#84cc16", "#fef3c7"], motivo: "cartas",
+  },
+
+  {
+    id: "batata", nome: "Batata Quente", resumo: "Passe a bomba no contato, use investidas e sobreviva às explosões.",
+    categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
+    modos: ["Pega-Pega", "Copa (90 s)"],
+    regras: ["A partida dura até 90 segundos; a bomba explode em pavio aleatório.", "Passe a bomba encostando em outro jogador; proteção curta impede repasse instantâneo.", "Quem segura a bomba quando o pavio zera é eliminado; a próxima bomba surge após 2 segundos.", "O dash acelera por um instante e recarrega em 2 segundos.", "Vence o último sobrevivente; no limite do tempo vence quem acumulou mais tempo vivo."],
+    controles: ["Setas/WASD: mover", "Espaço/Z: dash"],
+    cores: ["#082f49", "#06b6d4", "#facc15"], motivo: "grade",
+  },
+  {
+    id: "arkanoid", nome: "Quebra-Blocos", resumo: "Rebata esferas, vença o duelo de formações e sobreviva às ondas de blocos.",
+    categoria: "Puzzle", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
+    modos: ["Duelo", "Muralha Coop", "Copa (120 s)"],
+    regras: ["Cada participante rebate uma esfera para destruir a sua formação de blocos.", "O ângulo do rebote muda conforme o ponto em que a esfera atinge a barra.", "Blocos reforçados exigem impactos repetidos; blocos metálicos são obstáculos de ricochete.", "Cada jogador começa com três esferas; ficar sem vidas elimina a vaga.", "A Copa dura 120 segundos; vence a maior pontuação, com vidas como desempate."],
+    controles: ["←/→ ou A/D: mover a barra", "Espaço/Z: lançar a esfera"],
+    cores: ["#082f49", "#22d3ee", "#facc15"], motivo: "blocos",
+  },
+  {
+    id: "micro", nome: "Micro-Pistas", resumo: "Corrida top-down em circuitos de brinquedo: faça curvas, use turbo e complete três voltas.",
+    categoria: "Corrida", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
+    modos: ["Corrida de 3 voltas", "Copa (90 s)"],
+    regras: ["Todos correm na mesma pista com câmera compartilhada.", "Acelere, freie, faça curvas e gaste turbo; a recarga acontece enquanto dirige.", "Passe pelos quatro checkpoints em sequência para completar cada volta.", "A Copa dura 90 segundos; a classificação usa voltas, checkpoints e pontos de condução."],
+    controles: ["↑: acelerar", "↓: frear", "←/→: dirigir", "Espaço/Z: turbo"],
+    cores: ["#854d0e", "#f97316", "#38bdf8"], motivo: "pista",
+  },
+  {
+    id: "parkour", nome: "Parkour de Precisão", resumo: "Corra por percursos verticais, salte obstáculos e use dash para bater o tempo.",
+    categoria: "Ação", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
+    modos: ["Corrida", "Copa (120 s)", "Coop"],
+    regras: ["Corra até a chegada, mantendo o tempo e a pontuação.", "Salto tem buffer e janela de tolerância na saída de plataformas; o dash aéreo recarrega depois de tocar o chão.", "Fossos, serras e muros atrasam o corredor e fazem voltar ao último checkpoint com penalidade.", "Passe pelos checkpoints em ordem; a Copa termina em 120 segundos.", "No modo Coop, a equipe precisa concluir o percurso."],
+    controles: ["←/→: correr", "Espaço/Z/↑: pular", "X/Shift: dash"],
+    cores: ["#312e81", "#a78bfa", "#38bdf8"], motivo: "masmorra",
+  },
+  {
+    id: "futebol", nome: "Futebol de Rua", resumo: "Partida arcade em campo reduzido: passe, chute carregado, carrinho e gol de ouro.",
+    categoria: "Ação", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
+    modos: ["Partida", "Copa (120 s)", "Time Coop"],
+    regras: ["Times alternados disputam uma partida rápida em campo compartilhado.", "Aproxime-se da bola para dominar; segure o chute para carregar força e solte para disparar ou passar.", "Carrinhos têm recarga e podem desarmar o adversário.", "Goleiros controlados por IA protegem a linha; as tabelas do society devolvem a bola.", "A Copa dura 120 segundos; empate ativa o gol de ouro."],
+    controles: ["Setas/WASD: mover e mirar", "A: segure para carregar e solte para chutar ou passar", "B: carrinho"],
+    cores: ["#14532d", "#22c55e", "#38bdf8"], motivo: "pista",
+  },
+  {
+    id: "fighter", nome: "Arena Elemental", resumo: "Lutadores 2.5D duelam com combos, ring-outs, projéteis e formas supremas.",
+    categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
+    modos: ["Versus", "Copa (99 s)"],
+    regras: ["Cada lutador começa com três vidas e 100 pontos de resistência.", "Ataques aumentam o dano e o empurrão; quem sai dos limites perde uma vida e reaparece.", "Combos carregam energia; orbes coletáveis dão energia adicional.", "Com a barra completa, o especial ativa a Forma Suprema, com invulnerabilidade breve e ataques mais fortes.", "Fogo, Natureza e Água formam um triângulo de vantagem elemental; a Copa dura 99 segundos."],
+    controles: ["←/→ e WASD: mover", "↑ ou Espaço/Z: pular", "↓: queda rápida", "A: combo", "B: especial / forma suprema"],
+    cores: ["#7f1d1d", "#f97316", "#38bdf8"], motivo: "hexagono",
+  },
+  { id:"run",nome:"Operação Horizonte",resumo:"Avance por zonas industriais, resgate aliados e enfrente máquinas em combate lateral.",categoria:"Ação",dimensao:"2D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Copa (120 s)","Campanha (240 s)"],regras:["Elimine drones e mechas, some pontos e proteja suas três vidas.","Resgate aliados para bônus; caixas podem conceder armas especiais, granadas e blindagem.","A campanha atravessa Costa, Ferrovia e Fortaleza; a Copa é uma missão rápida."],controles:["←/→ e WASD: mover","Espaço/Z: disparar","X: granada","↓+X: alternar veículo"],cores:["#0e7490","#f97316","#facc15"],motivo:"chefao"},
+
+  {id:"reliquia",nome:"Relíquias do Vórtice",resumo:"Arena 2.5D: dispute relíquias, use habilidades e vença duelos-relâmpago.",categoria:"Arena",dimensao:"2D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Versus","Copa (120 s)","Campanha Coop"],regras:["Colete relíquias que surgem pela arena; ataques e esquivas definem os confrontos.","O encontro simultâneo ativa um duelo místico de 20 s valendo artefatos em disputa.","Na Copa vence quem juntar três artefatos ou liderar ao fim de 120 s; campanha cooperativa enfrenta rivais em sequência."],controles:["←/→: mover","Espaço/Z: combo","X/Shift: esquiva e habilidade"],cores:["#312e81","#a78bfa","#fef08a"],motivo:"estrelas"},
+  {id:"tycoon",nome:"Império de Bairro",resumo:"Compre terrenos, cobre aluguel e construa empreendimentos em um tabuleiro de 40 casas.",categoria:"Estratégia",dimensao:"2D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Tabuleiro","Speed Tycoon (180 s)","Aliança Coop"],regras:["Compre terrenos livres, pague aluguel, construa casas e some o valor das propriedades ao saldo.","A Copa Speed começa com propriedades e saldo reduzido; vence o maior patrimônio ao fim de 180 s.","No modo Aliança, jogadores compartilham o objetivo econômico contra outra equipe."],controles:["Espaço/Z: rolar dados e encerrar turno","X/Shift: comprar terreno ou construir"],cores:["#14532d","#facc15","#38bdf8"],motivo:"coroa"},
 ];
 
 export interface FiltrosCentral { busca: string; categoria: string; jogadores: number | null; dimensao: "" | Dimensao; soFavoritos: boolean; soDisponiveis: boolean }
