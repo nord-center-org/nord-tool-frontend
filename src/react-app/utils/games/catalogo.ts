@@ -200,6 +200,14 @@ export const JOGOS: Jogo[] = [
     controles: ["←/→ ou A/D: mover a barra", "Espaço/Z: lançar a esfera"],
     cores: ["#082f49", "#22d3ee", "#facc15"], motivo: "blocos",
   },
+  {
+    id: "micro", nome: "Micro-Pistas", resumo: "Corrida top-down em circuitos de brinquedo: faça curvas, use turbo e complete três voltas.",
+    categoria: "Corrida", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
+    modos: ["Corrida de 3 voltas", "Copa (90 s)"],
+    regras: ["Todos correm na mesma pista com câmera compartilhada.", "Acelere, freie, faça curvas e gaste turbo; a recarga acontece enquanto dirige.", "Passe pelos quatro checkpoints em sequência para completar cada volta.", "A Copa dura 90 segundos; a classificação usa voltas, checkpoints e pontos de condução."],
+    controles: ["↑: acelerar", "↓: frear", "←/→: dirigir", "Espaço/Z: turbo"],
+    cores: ["#854d0e", "#f97316", "#38bdf8"], motivo: "pista",
+  },
 ];
 
 export interface FiltrosCentral { busca: string; categoria: string; jogadores: number | null; dimensao: "" | Dimensao; soFavoritos: boolean; soDisponiveis: boolean }
