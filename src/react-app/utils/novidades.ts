@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-placas-design-livre",
+    data: "2026-12-03",
+    titulo: "Placas: editor livre de design",
+    texto: "Em Placas, \"Placa livre\" abre um editor de design: texto, formas, ícones de segurança e logos soltos na folha, que você arrasta, redimensiona e gira, com camadas, grupos, travar, guias de alinhamento e cores em hexadecimal/RGB. \"OBRA:\" se preenche sozinho com a obra escolhida e sai em PNG ou PDF. O mesmo editor abre no Caderno, pelo botão de formas da barra.",
+    onde: { rotulo: "Mapeamentos → Placas", caminho: "/mapeamentos/placas" },
+  },
+  {
     id: "2026-12-03-planilhas-navegacao",
     data: "2026-12-03",
     titulo: "Planilhas: R$, zoom, celular e ajuda das fórmulas",
