@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-jogos-arena-elemental",
+    data: "2026-12-03",
+    titulo: "Nord Games: Arena Elemental",
+    texto: "Uma arena de luta 2.5D com combos, ring-outs, projéteis, orbes de energia e formas supremas está disponível na Central.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-03-jogos-futebol-rua",
     data: "2026-12-03",
     titulo: "Nord Games: Futebol de Rua",
