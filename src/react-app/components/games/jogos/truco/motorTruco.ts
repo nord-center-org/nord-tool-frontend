@@ -15,7 +15,7 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   const ctx = canvas.getContext("2d")!;
   let w = 1, h = 1, dpr = 1, passo = 0, semente = (Date.now() >>> 0) || 1, rand = rng(semente);
   let estado = criarEstadoTruco({ semente, variante: modo, jogadores: seats(vagas.length), alvo: 12 });
-  let selecionada = 0, fimMaoEm = 0, terminou: FimRodada | null = null;
+  let selecionadas = Array.from({ length: 8 }, () => 0), fimMaoEm = 0, terminou: FimRodada | null = null;
   let entradasAnt = Array.from({ length: 8 }, () => ({ a: false, b: false, direcao: null as string | null }));
   let pensaEm = Array.from({ length: 8 }, () => 0);
   let privados = new Map<number, string>();
@@ -34,7 +34,7 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   function iniciarRodada() {
     passo = 0; semente = (Date.now() >>> 0) || 1; rand = rng(semente);
     estado = criarEstadoTruco({ semente, variante: modo, jogadores: seats(vagas.length), alvo: 12 });
-    selecionada = 0; fimMaoEm = 0; terminou = null; privados.clear(); eventos = [];
+    selecionadas = Array.from({ length: 8 }, () => 0); fimMaoEm = 0; terminou = null; privados.clear(); eventos = [];
     entradasAnt = Array.from({ length: 8 }, () => ({ a: false, b: false, direcao: null }));
     pensaEm = Array.from({ length: 8 }, () => 0);
   }
@@ -42,7 +42,7 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   function publicarPrivado() {
     estado.maos.forEach((mao, i) => {
       if (i >= vagas.length || vagas[i].controle === undefined) return;
-      const dados = { tipo: "truco" as const, c: mao.map(c => "T:" + c.valor + ":" + c.naipe), sel: Math.min(selecionada, Math.max(0, mao.length - 1)),
+      const dados = { tipo: "truco" as const, c: mao.map(c => "T:" + c.valor + ":" + c.naipe), sel: Math.min(selecionadas[i], Math.max(0, mao.length - 1)),
         vez: estado.proximo === i, topo: "", cor: "r", info: estado.pendente ? "A aposta está em " + estado.valorAposta + " tentos" : estado.proximo === i ? "A sua vez: escolha uma carta" : estado.ultimoEvento };
       const chave = JSON.stringify(dados);
       if (privados.get(i) !== chave) { privados.set(i, chave); ganchos.privado(i, dados); }
@@ -77,11 +77,11 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     const direcao = e.direcao;
     if (direcao && direcao !== ant.direcao && (direcao === "esquerda" || direcao === "direita")) {
       const len = estado.maos[i].length;
-      if (len) selecionada = (selecionada + (direcao === "direita" ? 1 : len - 1)) % len;
+      if (len) selecionadas[i] = (selecionadas[i] + (direcao === "direita" ? 1 : len - 1)) % len;
     }
     if (e.a && !ant.a) {
       if (estado.pendente) estado = aplicarAcaoTruco(estado, { tipo: "aceitar", jogador: i });
-      else if (estado.maos[i].length) estado = aplicarAcaoTruco(estado, { tipo: "jogar", jogador: i, indice: Math.min(selecionada, estado.maos[i].length - 1) });
+      else if (estado.maos[i].length) estado = aplicarAcaoTruco(estado, { tipo: "jogar", jogador: i, indice: Math.min(selecionadas[i], estado.maos[i].length - 1) });
     } else if (e.b && !ant.b) {
       if (estado.pendente) estado = aplicarAcaoTruco(estado, { tipo: "correr", jogador: i });
       else estado = aplicarAcaoTruco(estado, { tipo: "pedir", jogador: i });
@@ -91,18 +91,18 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   function encerrar(): FimRodada {
     const t = estado.placar[0] === estado.placar[1] ? null : estado.placar[0] > estado.placar[1] ? 0 : 1;
     const pontos = vagas.map((_v, i) => estado.placar[i % 2]);
-    return { definitiva: true, vencedor: t === null ? null : vagas.findIndex((_v, i) => i % 2 === t), ...(t === null ? {} : { time: t }), pontos };
+    return { definitiva: true, vencedor: null, ...(t === null ? {} : { time: t }), pontos };
   }
   function passoJogo(entradas: Entrada[]): FimRodada | null {
     if (terminou) return null;
     passo++;
     if (passo >= TEMPO_LIMITE) return encerrar();
     if (estado.encerrada) {
-      if (estado.vencedor !== null) return { definitiva: true, vencedor: estado.vencedor, time: estado.vencedor, pontos: vagas.map((_v, i) => estado.placar[i % 2]) };
+      if (estado.vencedor !== null) return { definitiva: true, vencedor: null, time: estado.vencedor, pontos: vagas.map((_v, i) => estado.placar[i % 2]) };
       if (!fimMaoEm) fimMaoEm = passo + 75;
       if (passo >= fimMaoEm) {
         semente = (Math.imul(semente, 1664525) + 1013904223) >>> 0; rand = rng(semente);
-        estado = proximaMaoTruco(estado, semente); fimMaoEm = 0; selecionada = 0;
+        estado = proximaMaoTruco(estado, semente); fimMaoEm = 0; selecionadas = Array.from({ length: 8 }, () => 0);
       }
       publicarPrivado(); return null;
     }
@@ -156,9 +156,9 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     const local = indexLocal(), mao = estado.maos[local] ?? [];
     const cw = Math.min(64, (w * .72) / Math.max(1, mao.length)), ch = Math.min(92, h * .24);
     const inicio = w * .5 - (cw * mao.length) / 2;
-    mao.forEach((c, i) => carta(inicio + i * cw, h - ch - (i === selecionada ? 24 : 10), c, cw - 5, ch));
+    mao.forEach((c, i) => carta(inicio + i * cw, h - ch - (i === selecionadas[local] ? 24 : 10), c, cw - 5, ch));
     if (estado.pendente) {
-      ctx.fillStyle = "#facc15"; ctx.font = "900 16px system-ui"; ctx.fillText("A: aceitar   ·   B: correr ou aumentar", w * .5, h * .31);
+      ctx.fillStyle = "#facc15"; ctx.font = "900 16px system-ui"; ctx.fillText("A: aceitar   ·   B: subir   ·   ↓ correr", w * .5, h * .31);
     } else {
       ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 13px system-ui"; ctx.fillText("←/→ escolher · A jogar · B pedir Truco", w * .5, h * .88);
     }
