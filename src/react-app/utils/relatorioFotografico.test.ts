@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import {
   LAYOUTS, cabecalhoDaSecao, celulas, combinaBusca, fotosDoLayout, layoutPorCodigo, legendaImpressa, nomeArquivoPdf, paginarFotos, progresso, type ItemRelatorio,
-  chaveDoItem, itensQueEntram,
+  chaveDoItem, itensQueEntram, aplicarPosicoesFotos, ordenarFotosRelatorio,
 } from "./relatorioFotografico.ts";
 
 const foto = (id: number, idItem: number, nrOrdem: number, txLegenda: string | null = null) => ({ id, idItem, nrOrdem, txLegenda });
@@ -85,4 +85,18 @@ test("v3: itens do modelo que entram ao trocar o modelo", () => {
   assert.deepEqual(itensQueEntram(["A"], []), []);
   assert.equal(chaveDoItem("  Fachada   NORTE "), "fachada norte");
   assert.equal(chaveDoItem(null), "");
+});
+
+test("ordena fotos por posição e desempata pelo ID sem alterar a entrada", () => {
+  const entrada = [foto(11, 1, 3), foto(10, 1, 3), foto(9, 1, 1)];
+  assert.deepEqual(ordenarFotosRelatorio(entrada).map(f => f.id), [9, 10, 11]);
+  assert.deepEqual(entrada.map(f => f.id), [11, 10, 9]);
+});
+
+test("posições do servidor movem a mesma foto e mantêm dados editados no navegador", () => {
+  const anterior = [{ id: 1, fotos: [{ ...foto(11, 1, 1, "Legenda atual"), idImagem: 301 }] }, { id: 2, fotos: [foto(12, 2, 1)] }];
+  const novo = aplicarPosicoesFotos(anterior, [foto(11, 2, 2, "Legenda antiga"), foto(12, 2, 1)]);
+  assert.deepEqual(novo[0].fotos, []);
+  assert.deepEqual(novo[1].fotos, [foto(12, 2, 1), { ...foto(11, 2, 2, "Legenda atual"), idImagem: 301 }]);
+  assert.equal(anterior[0].fotos[0].idItem, 1);
 });

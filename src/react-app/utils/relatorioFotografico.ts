@@ -11,6 +11,25 @@ export interface ItemRelatorio {
   id: number; nrOrdem: number; nmItem: string; txOrientacao: string | null; txResposta: string | null; fotos: FotoRelatorio[];
 }
 
+export const ordenarFotosRelatorio = (fotos: FotoRelatorio[]): FotoRelatorio[] =>
+  [...fotos].sort((a, b) => a.nrOrdem - b.nrOrdem || a.id - b.id);
+
+/** Mescla só as posições. Uma legenda/imagem salva enquanto o pedido roda não deve ser revertida. */
+export function aplicarPosicoesFotos<T extends { id?: number; fotos: FotoRelatorio[] }>(
+  itens: T[], fotosDoRelatorio: FotoRelatorio[],
+): T[] {
+  const locais = new Map(itens.flatMap(item => item.fotos.map(f => [f.id, f] as const)));
+  const porItem = new Map<number, FotoRelatorio[]>();
+  for (const f of fotosDoRelatorio) {
+    const daTela = locais.get(f.id);
+    const atual = daTela ? { ...daTela, idItem: f.idItem, nrOrdem: f.nrOrdem } : f;
+    const grupo = porItem.get(f.idItem) ?? [];
+    grupo.push(atual);
+    porItem.set(f.idItem, grupo);
+  }
+  return itens.map(item => item.id === undefined ? item : { ...item, fotos: ordenarFotosRelatorio(porItem.get(item.id) ?? []) });
+}
+
 export type Orientacao = "retrato" | "paisagem";
 /** Onde fica o texto da foto: embaixo (legenda) ou à direita (item, legenda e observação). */
 export type PosicaoTexto = "abaixo" | "direita";
@@ -83,7 +102,7 @@ export function paginarFotos(itens: ItemRelatorio[], n: number): FotoNaPagina[][
   const paginas: FotoNaPagina[][] = [];
   let numero = 0;
   [...itens].sort((a, b) => a.nrOrdem - b.nrOrdem || a.id - b.id).forEach(item => {
-    const fotos = [...item.fotos].sort((a, b) => a.nrOrdem - b.nrOrdem || a.id - b.id)
+    const fotos = ordenarFotosRelatorio(item.fotos)
       .map(foto => ({ foto, item, numero: ++numero }));
     for (let i = 0; i < fotos.length; i += n) paginas.push(fotos.slice(i, i + n));
   });
@@ -103,7 +122,7 @@ export function legendaImpressa(f: FotoNaPagina): string {
 export function cabecalhoDaSecao(pagina: FotoNaPagina[], ordemDoItem: number): string {
   const f = pagina[0];
   if (!f) return "";
-  const continua = f.foto !== [...f.item.fotos].sort((a, b) => a.nrOrdem - b.nrOrdem || a.id - b.id)[0];
+  const continua = f.foto !== ordenarFotosRelatorio(f.item.fotos)[0];
   return `${ordemDoItem}. ${f.item.nmItem}${continua ? " (continuação)" : ""}`;
 }
 
