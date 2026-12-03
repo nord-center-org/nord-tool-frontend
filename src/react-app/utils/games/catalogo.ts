@@ -208,6 +208,14 @@ export const JOGOS: Jogo[] = [
     controles: ["↑: acelerar", "↓: frear", "←/→: dirigir", "Espaço/Z: turbo"],
     cores: ["#854d0e", "#f97316", "#38bdf8"], motivo: "pista",
   },
+  {
+    id: "parkour", nome: "Parkour de Precisão", resumo: "Corra por percursos verticais, salte obstáculos e use dash para bater o tempo.",
+    categoria: "Ação", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
+    modos: ["Corrida", "Copa (120 s)", "Coop"],
+    regras: ["Corra até a chegada, mantendo o tempo e a pontuação.", "Salto tem buffer e janela de tolerância na saída de plataformas; o dash aéreo recarrega depois de tocar o chão.", "Fossos, serras e muros atrasam o corredor e fazem voltar ao último checkpoint com penalidade.", "Passe pelos checkpoints em ordem; a Copa termina em 120 segundos.", "No modo Coop, a equipe precisa concluir o percurso."],
+    controles: ["←/→: correr", "Espaço/Z/↑: pular", "X/Shift: dash"],
+    cores: ["#312e81", "#a78bfa", "#38bdf8"], motivo: "masmorra",
+  },
 ];
 
 export interface FiltrosCentral { busca: string; categoria: string; jogadores: number | null; dimensao: "" | Dimensao; soFavoritos: boolean; soDisponiveis: boolean }
