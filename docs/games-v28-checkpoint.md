@@ -30,7 +30,8 @@ Usar apenas nomes, personagens, mapas, textos, efeitos e arte originais do NordT
 - Mãos privadas de Truco e Dominó usam o canal seguro já existente; o parser valida cartas e peças, e a tela do celular mostra seleção e turno.
 - Truco Paulista/Mineiro e modo rápido a seis tentos; Dominó individual/duplas, meta de 50 e modo rápido com limite de 150 s.
 - Script de testes atualizado. 40 testes focados de regras, catálogo, registro e sala passaram no Node 24; os motores carregam sem erro de sintaxe. Lint/build do repositório completo ainda pendentes.
-- Testes focados das regras de Batata Quente e Quebra-Blocos: 11 passaram no Node 24. Os 40 testes focados anteriores de regras, catálogo, registro e sala haviam passado antes destas adições.\n- Próxima ação: implementar os 9 gêneros sem equivalente direto: luta de plataforma, run-and-gun, arena de artefatos, parkour, artilharia, corrida de rua, corrida top-down, futebol arcade e tycoon.
+- Testes focados das regras de Batata Quente e Quebra-Blocos: 11 passaram no Node 24. Os 40 testes focados anteriores de regras, catálogo, registro e sala haviam passado antes destas adições.
+- Próxima ação: implementar os 7 módulos novos sem equivalente: luta de plataforma, run-and-gun, arena de artefatos, parkour, corrida top-down, futebol arcade e tycoon.
 - Não abrir PR nem marcar como concluído antes da implementação funcional e da validação.
 
 ## Retomada
