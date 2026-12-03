@@ -1,0 +1,6 @@
+import {useCallback,type ComponentProps} from "react";
+import MolduraPartida,{type VagaJogo} from "../../comum/MolduraPartida";
+import {criarMotorArkanoid} from "./motorArkanoid";
+import type {ModoArkanoid} from "@/react-app/utils/games/arkanoid";
+type Comum=Omit<ComponentProps<typeof MolduraPartida>,"titulo"|"modoRotulo"|"detalhe"|"botoes"|"ajudaTeclado"|"criarMotor"|"vagas"|"textosSolo"|"bpm">;
+export default function ArkanoidDuel({vagas,modo,...resto}:Comum&{vagas:VagaJogo[];modo:ModoArkanoid}){const criarMotor=useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>((caixa,g)=>criarMotorArkanoid(caixa,vagas,modo,g),[vagas,modo]);return <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={0} titulo="Quebra-Blocos" modoRotulo={modo==="muralha"?"Muralha Coop":"Duelo"} detalhe="120 segundos · rebata a esfera · limpe blocos e preserve suas vidas" botoes={{a:"Lançar",b:"—"}} ajudaTeclado="←/→ ou A/D: mover a barra · Espaço/Z: lançar a esfera · Esc/P: pausa" textosSolo={{venceu:"Formação limpa!",perdeu:"Sem esferas"}}/>}
