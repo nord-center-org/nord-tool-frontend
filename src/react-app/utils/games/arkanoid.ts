@@ -10,8 +10,8 @@ export interface JogadorArk {id:number;paddle:number;largura:number;bolas:BolaAr
 export interface EstadoArk {passo:number;restante:number;modo:ModoArkanoid;jogadores:JogadorArk[];terminou:boolean;vencedor:number|null;evento:string}
 export interface EntradaArk {x:number;acao:boolean}
 function blocos(nivel=0):BlocoArk[]{const a:BlocoArk[]=[];for(let r=0;r<5;r++)for(let c=0;c<9;c++){const ind=(r===0&&c%4===0);a.push({x:.08+c*.105,y:.12+r*.065,hp:ind?0:1+(r<2&&c%3===0?1:0)+(nivel%3===2&&r===0?1:0),indestrutivel:ind});}return a;}
-function bolaInicial(p:number):BolaArk{return{x:.5,y:.86,vx:0,vy:0,presa:true,perfurante:false};}
-export function criarEstadoArk(op:{jogadores:number;modo:ModoArkanoid}):EstadoArk{const n=Math.max(1,Math.min(8,Math.floor(op.jogadores)||1));return{passo:0,restante:ARK_DURACAO,modo:op.modo,jogadores:Array.from({length:n},(_,id)=>({id,paddle:.5,largura:.18,bolas:[bolaInicial(id)],blocos:blocos(),pontos:0,vidas:3,vivo:true,laserAte:0,expandidoAte:0})),terminou:false,vencedor:null,evento:"Rebata a esfera e limpe a formação!"};}
+function bolaInicial():BolaArk{return{x:.5,y:.86,vx:0,vy:0,presa:true,perfurante:false};}
+export function criarEstadoArk(op:{jogadores:number;modo:ModoArkanoid}):EstadoArk{const n=Math.max(1,Math.min(8,Math.floor(op.jogadores)||1));return{passo:0,restante:ARK_DURACAO,modo:op.modo,jogadores:Array.from({length:n},(_,id)=>({id,paddle:.5,largura:.18,bolas:[bolaInicial()],blocos:blocos(),pontos:0,vidas:3,vivo:true,laserAte:0,expandidoAte:0})),terminou:false,vencedor:null,evento:"Rebata a esfera e limpe a formação!"};}
 function fim(e:EstadoArk){e.terminou=true;const top=[...e.jogadores].sort((a,b)=>b.pontos-a.pontos||b.vidas-a.vidas||a.id-b.id)[0];e.vencedor=top?.id??null;e.evento="Fim da rodada";}
 export function passoArk(e0:EstadoArk,inputs:EntradaArk[]):EstadoArk{if(e0.terminou)return e0;const e:EstadoArk={...e0,jogadores:e0.jogadores.map(p=>({...p,bolas:p.bolas.map(b=>({...b})),blocos:p.blocos.map(b=>({...b}))}))};e.passo++;e.restante--;
 for(const p of e.jogadores){if(!p.vivo)continue;const input=inputs[p.id]??{x:0,acao:false};p.paddle=Math.max(p.largura/2,Math.min(1-p.largura/2,p.paddle+Math.max(-1,Math.min(1,input.x))*.018));if(e.passo>=p.expandidoAte)p.largura=.18;
@@ -19,7 +19,7 @@ for(const b of p.bolas){if(b.presa&&input.acao){b.presa=false;b.vx=(p.id%2?-.003
 if(b.presa){b.x=p.paddle;b.y=.86;continue;}b.x+=b.vx;b.y+=b.vy;if(b.x<.025||b.x>.975){b.x=Math.max(.025,Math.min(.975,b.x));b.vx=-b.vx;}if(b.y<.06){b.y=.06;b.vy=Math.abs(b.vy);}
 if(b.vy>0&&b.y>.84&&b.y<.91&&Math.abs(b.x-p.paddle)<p.largura/2+.018){const off=(b.x-p.paddle)/(p.largura/2);b.vx=Math.max(-.012,Math.min(.012,off*.009));b.vy=-Math.max(.007,Math.sqrt(.00015-b.vx*b.vx));}
 let hit=false;for(const brick of p.blocos){if(brick.hp===0&&brick.indestrutivel===false)continue;if(b.x>brick.x-.047&&b.x<brick.x+.047&&b.y>brick.y-.02&&b.y<brick.y+.02){if(!brick.indestrutivel){brick.hp--;if(brick.hp===0)p.pontos+=10;}if(!b.perfurante)b.vy=-b.vy;hit=true;break;}}if(hit)continue;}
-p.bolas=p.bolas.filter(b=>b.y<1.03);if(!p.bolas.length){p.vidas--;if(p.vidas<=0)p.vivo=false;else p.bolas=[bolaInicial(p.id)];}
+p.bolas=p.bolas.filter(b=>b.y<1.03);if(!p.bolas.length){p.vidas--;if(p.vidas<=0)p.vivo=false;else p.bolas=[bolaInicial()];}
 if(p.vivo&&p.blocos.every(b=>b.hp===0||b.indestrutivel))p.pontos+=250;
 }
 if(e.modo==="muralha"){
