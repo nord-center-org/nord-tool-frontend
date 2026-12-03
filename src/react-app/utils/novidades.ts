@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-jogos-quebra-blocos",
+    data: "2026-12-03",
+    titulo: "Nord Games: Quebra-Blocos",
+    texto: "Chegou o duelo arcade de rebater esferas: dispute formações, jogue em Muralha Coop e tente a maior pontuação na Copa de 120 segundos.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-03-jogos-truco-domino",
     data: "2026-12-03",
     titulo: "Nord Games: Truco e Dominó",
