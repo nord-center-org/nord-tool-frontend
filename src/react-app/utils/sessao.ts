@@ -28,6 +28,7 @@ export type Modulo =
   | "CUBICAGEM"
   | "TREINOS"
   | "REPERTORIO"
+  | "TREINAMENTOS"
   | "TELAS_EM_CONSTRUCAO"
   | "SESSAO_CONTINUA"
   | "GAMES"
@@ -110,6 +111,7 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/gestao/repertorio", "REPERTORIO"],
   ["/gestao/games", "GAMES"],
   ["/gestao/marketing", "MARKETING"],
+  ["/treinamentos", "TREINAMENTOS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "TELAS_EM_CONSTRUCAO"],
   ["/organizacional/rte", "TELAS_EM_CONSTRUCAO"],
@@ -117,7 +119,6 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/organizacional/fluxograma", "TELAS_EM_CONSTRUCAO"],
   ["/organizacional/fvs", "TELAS_EM_CONSTRUCAO"],
   ["/organizacional/projetos", "TELAS_EM_CONSTRUCAO"],
-  ["/treinamentos", "TELAS_EM_CONSTRUCAO"],
   ["/gestao/academico", "TELAS_EM_CONSTRUCAO"],
 ];
 

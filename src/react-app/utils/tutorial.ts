@@ -63,7 +63,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/organizacional/escadinha": "O prédio 3D da torre montado a partir da prancha: gire, toque num pavimento para ver a planta 2D e acompanhe os ciclos da escadinha.",
   "/organizacional/fluxograma": EM_BREVE,
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
-  "/treinamentos": EM_BREVE,
+  "/treinamentos": "Quem já foi treinado na obra: crie o modelo da planilha (o que é cada coluna), importe o TRC com prévia e acompanhe o checklist e os ativos sem treinamento.",
   "/organizacional/fvs": EM_BREVE,
   "/organizacional/projetos": EM_BREVE,
   "/organizacional/cronograma": "As demandas da semana em kanban, lista e rotina, com compartilhamento.",
@@ -524,6 +524,18 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: 'ul[aria-label="Mapeamentos"]' },
       },
       ajudaNoCanto("Mapeamentos"),
+    ],
+  },
+  "/treinamentos": {
+    titulo: "Treinamentos",
+    passos: [
+      cabecalho("Treinamentos", "O checklist de quem já foi treinado na obra, alimentado pela planilha do TRC ou por qualquer outra."),
+      {
+        titulo: "Modelos → Importar → Checklist",
+        texto: "1) Crie o modelo dizendo o que é cada coluna da planilha (\"Funcionário\" ou \"Colaborador\" entram no mesmo lugar). 2) Importe o Excel ou CSV, veja a prévia com erros e duplicados e grave. 3) Acompanhe o checklist. Reimportar atualiza, não duplica.",
+        alvo: { css: '[data-tutorial="treinamentos-etapas"]' },
+      },
+      ajudaNoCanto("Treinamentos"),
     ],
   },
   "/mapeamentos/relatorio-fotografico": {

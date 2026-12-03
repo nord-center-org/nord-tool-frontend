@@ -39,6 +39,7 @@ const Cubicagem = lazy(() => import("@/react-app/pages/Cubicagem"));
 // App 11.0: página da câmera ao vivo que o serviço do app abre fora da tela (sem menu nem layout).
 const CameraServico = lazy(() => import("@/react-app/pages/CameraServico"));
 const LoteCeramica = lazy(() => import("@/react-app/pages/LoteCeramica"));
+const Treinamentos = lazy(() => import("@/react-app/pages/Treinamentos"));
 const Games = lazy(() => import("@/react-app/pages/Games"));
 const GamesControle = lazy(() => import("@/react-app/pages/GamesControle"));
 const Repertorio = lazy(() => import("@/react-app/pages/Repertorio"));
@@ -91,7 +92,7 @@ export default function App() {
             <Route path="organizacional/escadinha" element={<Suspense fallback={<CarregandoTela />}><Escadinha /></Suspense>} />
             <Route path="organizacional/fluxograma" element={<ConcretagemInProgress />} />
             <Route path="organizacional/controle-chaves" element={<ControleChavesPage />} />
-            <Route path="treinamentos" element={<ConcretagemInProgress />} />
+            <Route path="treinamentos" element={<Suspense fallback={<CarregandoTela />}><Treinamentos /></Suspense>} />
             <Route path="organizacional/fvs" element={<ConcretagemInProgress />} />
             <Route path="organizacional/projetos" element={<ConcretagemInProgress />} />
             <Route path="organizacional/cronograma" element={<CronogramaPage />} />
