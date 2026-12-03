@@ -168,6 +168,22 @@ export const JOGOS: Jogo[] = [
     regras: ["Ataques telegrafados.", "Escudos quebráveis.", "Fases com padrões novos."], controles: ["Setas/WASD: andar", "Espaço/Z: atirar (mira sozinha)", "X/Shift: esquiva invulnerável", "Esc/P: pausa"],
     cores: ["#450a0a", "#dc2626", "#fca5a5"], motivo: "chefao",
   },
+
+  {
+    id: "truco", nome: "Vaza & Blefe", resumo: "Cartas de vaza, manilhas e apostas em duplas.", categoria: "Cartas", dimensao: "2D",
+    minJogadores: 1, maxJogadores: 8, fase: 10, disponivel: true, modos: ["Paulista", "Mineiro"],
+    regras: ["Cada pessoa recebe três cartas e a mão tem até três vazas.", "No Paulista, a manilha muda conforme a vira; no Mineiro, as manilhas são fixas e a mão começa valendo dois tentos.", "Times alternados formam duplas; pedir, aceitar ou correr muda o valor da mão.", "A mão privada só é enviada ao celular da vaga correspondente.", "A partida termina quando um time chega ao alvo de tentos."],
+    controles: ["←/→: escolher carta", "Espaço/Z: jogar ou aceitar", "X/Shift: pedir Truco ou subir a aposta", "↓: correr da aposta"],
+    cores: ["#14532d", "#22c55e", "#facc15"], motivo: "cartas",
+  },
+  {
+    id: "domino", nome: "Mesa de Dominó", resumo: "Encaixe peças pelas pontas, conte os pontos e feche a mesa.", categoria: "Estratégia", dimensao: "2D",
+    minJogadores: 1, maxJogadores: 8, fase: 10, disponivel: true, modos: ["Individual", "Duplas", "Corrida até 50"],
+    regras: ["Use peças duplo-seis e encaixe um dos lados com uma ponta aberta.", "A maior bucha inicia; sem bucha, começa a peça de maior soma.", "Se não houver encaixe, compre do monte; sem monte, passe.", "Quando a mesa tranca, vence o lado com menos pontos nas mãos.", "Fechar a mão soma os pontos restantes do lado adversário; a partida vai até 50."],
+    controles: ["←/→: escolher peça", "↑/↓: trocar a ponta", "Espaço/Z: encaixar", "X/Shift: comprar, passar ou trocar a ponta"],
+    cores: ["#365314", "#84cc16", "#fef3c7"], motivo: "cartas",
+  },
+
 ];
 
 export interface FiltrosCentral { busca: string; categoria: string; jogadores: number | null; dimensao: "" | Dimensao; soFavoritos: boolean; soDisponiveis: boolean }
