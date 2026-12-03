@@ -64,6 +64,13 @@ test("pedido de Truco pode ser aceito ou corrido pelo valor previamente aceito",
   assert.equal(correu.placar[timeQuePede], 1);
 });
 
+test("Truco Mineiro parte de dois tentos e sobe para quatro", () => {
+  const e = criarEstadoTruco({ semente: 11, variante: "mineiro", jogadores: 2 });
+  assert.equal(e.valorAposta, 2);
+  const pediu = aplicarAcaoTruco(e, { tipo: "pedir", jogador: e.proximo });
+  assert.equal(pediu.valorAposta, 4);
+});
+
 test("aposta aceita vira o novo valor mínimo da mão", () => {
   const e = criarEstadoTruco({ semente: 10, jogadores: 2 });
   const pediu = aplicarAcaoTruco(e, { tipo: "pedir", jogador: e.proximo });
