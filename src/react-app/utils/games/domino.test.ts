@@ -22,6 +22,13 @@ test("inicia quem tem a maior bucha", () => {
   assert.ok(e.maos.flat().length === 14);
 });
 test("duplas são cruzadas", () => assert.deepEqual([0, 1, 2, 3].map(i => timeDoDomino(i, 4)), [0, 1, 0, 1]));
+test("salas grandes mantêm times alternados e mãos menores", () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(i => timeDoDomino(i, 6)), [0, 1, 0, 1, 0, 1]);
+  const e = criarEstadoDomino({ semente: 5, jogadores: 8 });
+  assert.ok(e.maos.every(m => m.length === 3));
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(i => timeDoDomino(i, 8)), [0, 1, 0, 1, 0, 1, 0, 1]);
+});
+
 test("detecta peça compatível em qualquer ponta", () => {
   const m: PecaDomino[] = [{ id: "2-5", a: 2, b: 5 }];
   assert.equal(temJogadaDomino(m, [5, 3]), true);
