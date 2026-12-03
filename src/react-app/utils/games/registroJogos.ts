@@ -312,6 +312,7 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     modos: [
       { valor: "partida", rotulo: "Partida", rotuloSolo: "Contra bots", regraSolo: "jogue com seu time contra adversários controlados pelo jogo." },
       { valor: "copa", rotulo: "Copa (120 segundos)", rotuloSolo: "Copa contra bots", regraSolo: "marque mais gols em 120 segundos; empate vai ao gol de ouro." },
+      { valor: "coop", rotulo: "Time Coop", rotuloSolo: "Time com bots", regraSolo: "controle seu time contra uma seleção de bots." },
     ],
     cenarios: [{ valor: "gramado", rotulo: "Gramado Clássico" }, { valor: "society", rotulo: "Society com Tabelas" }, { valor: "praia", rotulo: "Arena de Praia" }],
     rotuloCenario: "Campo", botoes: { a: "Chute / Passe", b: "Carrinho" },
