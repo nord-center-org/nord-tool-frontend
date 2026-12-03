@@ -297,6 +297,16 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     cenarios: [{ valor: "oficina", rotulo: "Bancada da Oficina" }, { valor: "cafe", rotulo: "Mesa do Café" }, { valor: "brinquedo", rotulo: "Circuito de Brinquedo" }],
     rotuloCenario: "Pista", botoes: { a: "Turbo", b: "Freio" },
   },
+  parkour: {
+    id: "parkour",
+    modos: [
+      { valor: "corrida", rotulo: "Corrida", rotuloSolo: "Contra bots", regraSolo: "chegue ao final antes dos rivais e do tempo." },
+      { valor: "copa", rotulo: "Copa (120 segundos)", rotuloSolo: "Contra bots", regraSolo: "complete o percurso no menor tempo em até 120 segundos." },
+      { valor: "coop", rotulo: "Coop", rotuloSolo: "Percurso Solo", regraSolo: "atravesse todos os obstáculos antes do tempo." },
+    ],
+    cenarios: [{ valor: "templo", rotulo: "Templo Suspenso" }, { valor: "canyon", rotulo: "Cânion dos Ventos" }, { valor: "fabrica", rotulo: "Fábrica Vertical" }],
+    rotuloCenario: "Percurso", botoes: { a: "Pulo", b: "Dash" },
+  },
 };
 
 export const ehJogavel = (id: string) => id in JOGAVEIS;
