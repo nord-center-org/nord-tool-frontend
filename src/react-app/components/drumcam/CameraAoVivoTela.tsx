@@ -55,6 +55,11 @@ export default function CameraAoVivoTela({ sair }: { sair: () => void }) {
           {estado && <span className="rounded-full bg-black/50 px-2 py-1">{estado.largura}×{estado.altura}</span>}
         </div>
         {erro && <p className="absolute inset-x-4 top-16 rounded-lg bg-red-600/90 p-3 text-sm">{erro}</p>}
+        {!erro && estado?.audio && estado.audio !== "ok" && (
+          <p role="alert" className="absolute inset-x-4 top-16 rounded-lg bg-amber-500/90 p-2 text-xs font-semibold text-black">
+            {estado.audio === "negado" ? "Microfone sem permissão: a câmera vai sem som. Libere o microfone para o NordTool e abra a câmera de novo." : "O microfone não abriu: a câmera vai sem som."}
+          </p>
+        )}
         {!erro && camera && (
           <p className="absolute inset-x-3 top-12 text-center text-[11px] text-white/70">
             {camera.segundoPlano

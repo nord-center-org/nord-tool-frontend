@@ -1,6 +1,6 @@
 import {
-  ICE_SERVERS, QUALIDADES, formatoDeGravacao, lenteParaZoom, lentesDosDispositivos, lerComando, lerSinal, ponteAoVivo,
-  type Comando, type EstadoCamera, type Lente, type Qualidade,
+  ICE_SERVERS, QUALIDADES, formatoDeGravacao, lenteParaZoom, lentesDosDispositivos, lerComando, lerSinal, ponteAoVivo, situacaoDoErroDeAudio,
+  type Comando, type EstadoCamera, type Lente, type Qualidade, type SituacaoAudio,
 } from "@/react-app/utils/drumcamAoVivo";
 import { partes } from "./armazenamento";
 import { ReleDrumcam, type EstadoRele } from "./rele";
@@ -33,6 +33,8 @@ export class CameraLocal {
   private altura = 1080;
   private zoomDigitalPedido = 1;
   private microfone = true;
+  /** v6: como ficou o microfone ao abrir a câmera. */
+  private audio: SituacaoAudio = "ok";
   private lanterna: boolean | null = null;
   private bateria: { level: number; charging: boolean } | null = null;
   private gravador: MediaRecorder | null = null;
@@ -69,6 +71,7 @@ export class CameraLocal {
     if (this.lente) video.deviceId = { exact: this.lente };
     else video.facingMode = { ideal: "environment" };
     let s: MediaStream;
+    this.audio = "ok";
     try {
       s = await navigator.mediaDevices.getUserMedia({
         video,
@@ -76,9 +79,18 @@ export class CameraLocal {
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
     } catch {
-      // Sem microfone (ou negado): só a imagem.
+      // v6: o pedido junto falhou. Abre a imagem e tenta o microfone sozinho (em alguns aparelhos e no WebView só o
+      // pedido junto falha); se nem assim, a câmera segue só com a imagem e conta o motivo para a Mesa avisar.
       s = await navigator.mediaDevices.getUserMedia({ video });
+      try {
+        const so = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+          .catch(() => navigator.mediaDevices.getUserMedia({ audio: true }));
+        so.getAudioTracks().forEach(t => s.addTrack(t));
+      } catch (err) {
+        this.audio = situacaoDoErroDeAudio((err as { name?: string })?.name);
+      }
     }
+    if (this.audio === "ok" && !s.getAudioTracks().length) this.audio = "sem-microfone";
     this.stream = s;
     s.getAudioTracks().forEach(t => { t.enabled = this.microfone; });
     const v = s.getVideoTracks()[0];
@@ -119,6 +131,7 @@ export class CameraLocal {
       lente: this.lente,
       lanterna: this.lanterna,
       microfone: this.microfone,
+      audio: this.audio,
       gravando: this.gravacao?.sessao ?? null,
       gravandoDesde: this.gravacao?.inicio ?? null,
       arquivo: this.ultimoArquivo,

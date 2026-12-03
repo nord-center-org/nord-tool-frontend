@@ -9,7 +9,7 @@ import {
   MAX_AUDIO_CONTA, autorias, maisNova, musicaDaConta, musicaParaConta, planoMusicas, planoProjetos, projetoDaConta, projetoParaConta, type MusicaConta,
 } from "@/react-app/utils/musica/repertorioConta";
 import {
-  AJUSTES_PADRAO, excluirMusica as excluirLocal, excluirProjeto as excluirProjetoLocal, idsComArquivo, lerArquivo, lerProjetoLocal, listarMusicas,
+  AJUSTES_PADRAO, tituloDoArquivo, excluirMusica as excluirLocal, excluirProjeto as excluirProjetoLocal, idsComArquivo, lerArquivo, lerProjetoLocal, listarMusicas,
   listarProjetos, salvarArquivo, salvarMusica, salvarProjeto, type Musica,
 } from "@/react-app/utils/musica/repertorioDb";
 import type { Projeto } from "@/react-app/utils/musica/estudio";
@@ -193,3 +193,32 @@ export async function excluirProjeto(id: string) {
 }
 
 export const usoDaConta = () => conta.uso();
+
+/** Drumcam v6: tamanho máximo de uma música enviada (no aparelho; na conta vai até MAX_AUDIO_CONTA). */
+export const LIMITE_MUSICA_MB = 60;
+
+/** Confere se o arquivo pode virar música: áudio e até 60 MB. Devolve o erro para mostrar, ou null. */
+export function erroDoArquivoDeMusica(f: File): string | null {
+  if (!f.type.startsWith("audio/") && !/\.(mp3|wav|m4a|aac|ogg|oga|flac|opus|webm)$/i.test(f.name)) return "Envie um arquivo de áudio (MP3, WAV, M4A, OGG, FLAC).";
+  if (f.size > LIMITE_MUSICA_MB * 1024 * 1024) return `O arquivo passa de ${LIMITE_MUSICA_MB} MB.`;
+  return null;
+}
+
+/**
+ * Drumcam v6: guarda uma música nova no aparelho e manda para a conta em segundo plano. É o mesmo envio da aba
+ * Músicas e o da música de fundo da Mesa, então o que se sobe num lugar aparece no outro. Devolve a música e a
+ * promessa do envio para a conta (null sem conta).
+ */
+export async function adicionarMusica(f: File, semConta: boolean): Promise<{ musica: Musica; envio: Promise<SituacaoConta> | null }> {
+  const erro = erroDoArquivoDeMusica(f);
+  if (erro) throw new Error(erro);
+  const { titulo, artista } = tituloDoArquivo(f.name);
+  const agora = new Date().toISOString();
+  const m: Musica = {
+    id: `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, titulo, artista, criadaEm: agora, atualizadaEm: agora,
+    nomeArquivo: f.name, tamanho: f.size, duracao: 0, analise: null, cifra: "", tempos: null, ajustes: { ...AJUSTES_PADRAO },
+  };
+  await salvarArquivo(m.id, f);
+  const musica = await salvarMusica(m);
+  return { musica, envio: semConta ? null : enviarMusica(musica, true).catch(() => "falhou" as const) };
+}

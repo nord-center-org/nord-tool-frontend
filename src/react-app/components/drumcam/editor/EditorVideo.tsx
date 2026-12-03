@@ -102,6 +102,9 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
         // As trocas de layout feitas ao vivo viram cenas.
         const trocas = mc?.trocas ?? [];
         padrao.cenas = trocas.slice(1).map((x, i) => ({ id: `c${i + 1}`, inicio: x.t, fim: trocas[i + 2]?.t ?? duracao, camadas: x.camadas }));
+        // Drumcam v6: a música de fundo da gravação já entra como áudio importado, no ponto em que tocou.
+        const mus = mc?.musica;
+        if (mus) padrao.externo = { faixaId: mus.faixaId, nome: mus.nome, deslocamento: mus.deslocamento, ganhoDb: Math.max(-30, Math.min(12, Math.round(linearParaDb(mus.volume) * 2) / 2)), substituir: false };
         const guardado = await edicoes.ler(item.id).catch(() => undefined);
         const p = guardado ? lerProjeto(guardado.projeto, padrao) : padrao;
         m.atualizar(p);

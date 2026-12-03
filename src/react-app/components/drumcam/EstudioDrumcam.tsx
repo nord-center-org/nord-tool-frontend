@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown, ArrowUp, Circle, Columns2, Eye, EyeOff, FlipHorizontal, Grid2x2, Headphones, ImageDown, LayoutTemplate, Loader2,
-  PictureInPicture2, Rows2, Square, SquareStack, Video, Volume2, VolumeX,
+  MicOff, PictureInPicture2, Rows2, Square, SquareStack, Video, Volume2, VolumeX,
 } from "lucide-react";
 import {
-  CANAL_PADRAO, FILTRO_NEUTRO, PRESETS, alinhamento, botoesDeZoom, dbDoGanho, duracaoTexto, layoutPadrao, moverCamada, nomeDoArquivo,
+  CANAL_PADRAO, FILTRO_NEUTRO, PRESETS, alinhamento, avisoDeAudio, botoesDeZoom, dbDoGanho, duracaoTexto, layoutPadrao, moverCamada, nomeDoArquivo,
   paraFrente, redimensionarCamada, type Camada, type Canal, type Filtro, type Formato, type Layout,
 } from "@/react-app/utils/drumcamAoVivo";
 import { useAoVivo, useConexao } from "./AoVivo";
 import { Compositor } from "./compositor";
-import { faixas, galeria, idAleatorio, type Multicam } from "./armazenamento";
+import { faixas, galeria, idAleatorio, type Multicam, type MusicaGravada } from "./armazenamento";
+import MusicaDeFundo, { type MusicaDaGravacao } from "./MusicaDeFundo";
 import type { ConexaoCamera } from "./conexaoCamera";
 import { BotaoIcone, Deslizador, Medidor, Painel } from "./ui";
 
@@ -62,6 +63,8 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
   // v5: guarda cada câmera separada (para editar o layout e a mixagem depois, na Galeria) e as trocas de layout
   const [separadas, setSeparadas] = useState(true);
   const trocas = useRef<{ t: number; camadas: Camada[] }[]>([]);
+  /** v6: a música de fundo que tocou na gravação (o painel entrega ao parar). */
+  const pegarMusica = useRef<(() => MusicaDaGravacao | null) | null>(null);
 
   // Câmeras novas entram sozinhas (até 4) quando o estúdio está vazio.
   useEffect(() => {
@@ -146,7 +149,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
   };
 
   /** v5: guarda os arquivos de cada câmera e devolve o que o editor precisa para montar de novo. */
-  const guardarMulticam = async (arquivos: { id: string; blob: Blob; inicio: number }[]): Promise<Multicam | undefined> => {
+  const guardarMulticam = async (arquivos: { id: string; blob: Blob; inicio: number }[], musica: MusicaDaGravacao | null): Promise<Multicam | undefined> => {
     if (!arquivos.length) return undefined;
     const lista: Multicam["faixas"] = [];
     for (const a of arquivos) {
@@ -156,24 +159,32 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
     }
     // Só as trocas que mudaram alguma coisa (o efeito roda de novo com o mesmo layout).
     const t = trocas.current.filter((x, i, l) => i === 0 || JSON.stringify(x.camadas) !== JSON.stringify(l[i - 1].camadas));
-    return { faixas: lista, camadas: t[0]?.camadas ?? camadas, filtros, canais, formato, trocas: t };
+    // v6: a música de fundo vai junto, para o editor já abrir com ela (as faixas das câmeras não têm a música).
+    let mus: MusicaGravada | undefined;
+    if (musica) {
+      const faixaId = `mus-${idAleatorio()}`;
+      await faixas.guardar(faixaId, musica.blob);
+      mus = { faixaId, nome: musica.nome, deslocamento: musica.deslocamento, volume: musica.volume };
+    }
+    return { faixas: lista, camadas: t[0]?.camadas ?? camadas, filtros, canais, formato, trocas: t, ...(mus ? { musica: mus } : {}) };
   };
 
   const parar = async () => {
     if (!comp.gravando) return;
     const miniatura = comp.miniatura();
     const { blob, duracao, separadas: sep } = await comp.parar();
+    const musica = pegarMusica.current?.() ?? null;
     setGravando(null);
     const ext = blob.type.includes("mp4") ? "mp4" : "webm";
     const id = idAleatorio();
-    const multicam = await guardarMulticam(sep.map(s => ({ ...s, inicio: 0 }))).catch(() => undefined);
+    const multicam = await guardarMulticam(sep.map(s => ({ ...s, inicio: 0 })), musica).catch(() => undefined);
     await galeria.salvar({ id, tipo: "video", nome: nomeDoArquivo("Estúdio", new Date(), ext), origem: "estudio", criadoEm: Date.now(), duracao, tamanho: blob.size, mime: blob.type, blob, miniatura, multicam });
     aoGravar?.(id);
-    if (modo === "hq" && sessao.current) await montarAltaQualidade(sessao.current, duracao);
+    if (modo === "hq" && sessao.current) await montarAltaQualidade(sessao.current, duracao, musica);
   };
 
   /** Pega o arquivo de cada câmera e monta o vídeo de novo, com a mesma cena, filtros e mixer. */
-  const montarAltaQualidade = async (s: string, duracaoPrograma: number) => {
+  const montarAltaQualidade = async (s: string, duracaoPrograma: number, musica: MusicaDaGravacao | null) => {
     const arquivos: { id: string; blob: Blob; inicio: number; diferenca: number }[] = [];
     try {
       for (const [i, id] of usadas.entries()) {
@@ -191,11 +202,11 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
       }
       if (!arquivos.length) throw new Error("Nenhuma câmera mandou o vídeo.");
       setMontagem({ etapa: "Montando em alta qualidade (leva o tempo do vídeo)…", progresso: 0 });
-      const blob = await montar(arquivos, camadas, filtros, canais, mestre, formato, duracaoPrograma, f => setMontagem({ etapa: "Montando em alta qualidade (leva o tempo do vídeo)…", progresso: f }));
+      const blob = await montar(arquivos, camadas, filtros, canais, mestre, formato, duracaoPrograma, musica, f => setMontagem({ etapa: "Montando em alta qualidade (leva o tempo do vídeo)…", progresso: f }));
       const ext = blob.type.includes("mp4") ? "mp4" : "webm";
       const id = idAleatorio();
       const atrasos = alinhamento(arquivos);
-      const multicam = await guardarMulticam(arquivos.map(a => ({ id: a.id, blob: a.blob, inicio: atrasos[a.id] ?? 0 }))).catch(() => undefined);
+      const multicam = await guardarMulticam(arquivos.map(a => ({ id: a.id, blob: a.blob, inicio: atrasos[a.id] ?? 0 })), musica).catch(() => undefined);
       await galeria.salvar({ id, tipo: "video", nome: nomeDoArquivo("Estúdio HQ", new Date(), ext), origem: "montagem", criadoEm: Date.now(), duracao: duracaoPrograma, tamanho: blob.size, mime: blob.type, blob, miniatura: comp.miniatura(), multicam });
       aoGravar?.(id);
       setAviso("Vídeo em alta qualidade pronto na Galeria.");
@@ -311,7 +322,10 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
               const canal = canais[id] ?? CANAL_PADRAO;
               return (
                 <div key={id} className="grid grid-cols-[minmax(0,90px)_auto_minmax(0,1fr)_auto] items-center gap-2 rounded bg-black/20 px-2 py-1.5">
-                  <span className="truncate text-xs font-semibold text-slate-200" title={nome(id)}>{nome(id)}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-semibold text-slate-200" title={nome(id)}>{nome(id)}</span>
+                    <AvisoAudioCamera id={id} />
+                  </span>
                   <span className="flex gap-1">
                     <button type="button" onClick={() => mudarCanal(id, { mudo: !canal.mudo })} aria-pressed={canal.mudo} title="Mudo" aria-label={`Mudo ${nome(id)}`}
                       className={`h-6 w-6 rounded text-[10px] font-black ${canal.mudo ? "bg-red-600 text-white" : "bg-white/10 text-slate-300"}`}>{canal.mudo ? <VolumeX className="mx-auto h-3.5 w-3.5" /> : <Volume2 className="mx-auto h-3.5 w-3.5" />}</button>
@@ -342,8 +356,8 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
         </Painel>
       </div>
 
-      {/* Direita: controles e propriedades */}
-      <div className="grid min-h-0 gap-2 lg:grid-rows-[auto_minmax(0,1fr)]">
+      {/* Direita: controles, música de fundo e propriedades */}
+      <div className="grid min-h-0 gap-2 lg:grid-rows-[auto_auto_minmax(0,1fr)]">
         <Painel titulo="Controles">
           <div className="space-y-2">
             {gravando === null ? (
@@ -378,6 +392,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
             </div>
           </div>
         </Painel>
+        <MusicaDeFundo comp={comp} gravando={gravando} pegar={pegarMusica} />
         <Painel titulo={sel ? `Propriedades · ${nome(sel.id)}` : "Propriedades"}>
           {!sel ? <p className="p-1 text-xs text-slate-500">Toque numa câmera no programa (ou em Fontes) para ajustar posição, filtros e zoom.</p> : (
             <div className="space-y-3">
@@ -445,6 +460,24 @@ function FonteEstudio({ id, comp, camada, registrar }: { id: string; comp: Compo
   return null;
 }
 
+/** v6: aviso no mixer quando o som da câmera não chega (sem permissão, sem microfone, desligado ou sem trilha). */
+function AvisoAudioCamera({ id }: { id: string }) {
+  const conexao = useConexao(id, "media");
+  const e = conexao?.estado;
+  const trilhas = conexao?.stream ? conexao.stream.getAudioTracks().length : null;
+  const aviso = e ? avisoDeAudio({ audio: e.audio, microfone: e.microfone, trilhasDeAudio: trilhas }) : null;
+  if (!aviso) return null;
+  return (
+    <span className="mt-0.5 flex items-start gap-1 text-[10px] font-semibold leading-tight text-amber-300" role="status" title={aviso}>
+      <MicOff className="mt-px h-3 w-3 shrink-0" />
+      <span className="line-clamp-2">{e?.microfone === false ? "Mic desligado" : "Sem som"}</span>
+      {e?.microfone === false && (
+        <button type="button" onClick={() => void conexao?.comando({ c: "microfone", ligado: true }).catch(() => undefined)} className="ml-0.5 rounded bg-amber-500/20 px-1 text-amber-200 hover:bg-amber-500/30">ligar</button>
+      )}
+    </span>
+  );
+}
+
 /** Zoom e lente da câmera selecionada (no próprio aparelho). */
 function PropriedadesCamera({ conexao }: { conexao: ConexaoCamera | null }) {
   const e = conexao?.estado;
@@ -468,7 +501,7 @@ function PropriedadesCamera({ conexao }: { conexao: ConexaoCamera | null }) {
  * cena, filtros e mixer e grava. Leva o tempo do vídeo.
  */
 async function montar(arquivos: { id: string; blob: Blob; inicio: number; diferenca: number }[], camadas: Camada[], filtros: Record<string, Filtro>,
-  canais: Record<string, Canal>, mestre: number, formato: Formato, duracao: number, progresso: (f: number) => void): Promise<Blob> {
+  canais: Record<string, Canal>, mestre: number, formato: Formato, duracao: number, musica: MusicaDaGravacao | null, progresso: (f: number) => void): Promise<Blob> {
   const comp = new Compositor(formato);
   const atrasos = alinhamento(arquivos);
   const urls: string[] = [];
@@ -487,10 +520,27 @@ async function montar(arquivos: { id: string; blob: Blob; inicio: number; difere
       f.canal = canais[a.id] ?? CANAL_PADRAO;
       return v;
     }));
+    // v6: a música de fundo entra na montagem no mesmo ponto em que tocou ao vivo.
+    let fundo: HTMLAudioElement | null = null, esperaFundo: ReturnType<typeof setTimeout> | undefined;
+    if (musica) {
+      const f = new Audio();
+      const url = URL.createObjectURL(musica.blob);
+      urls.push(url);
+      f.src = url;
+      await new Promise<void>(ok => { f.onloadedmetadata = () => ok(); f.onerror = () => ok(); setTimeout(ok, 3000); });
+      comp.musica(f).gravacao.gain.value = musica.volume;
+      if (musica.deslocamento > 0) f.currentTime = musica.deslocamento;
+      fundo = f;
+    }
     comp.aplicarMixer(mestre);
     await comp.audio.resume();
     comp.gravar();
     await Promise.all(videos.map(v => v.play()));
+    if (fundo && musica) {
+      const f = fundo;
+      if (musica.deslocamento >= 0) void f.play().catch(() => undefined);
+      else esperaFundo = setTimeout(() => void f.play().catch(() => undefined), -musica.deslocamento * 1000);
+    }
     const inicio = performance.now();
     await new Promise<void>(ok => {
       const t = setInterval(() => {
@@ -500,6 +550,8 @@ async function montar(arquivos: { id: string; blob: Blob; inicio: number; difere
       }, 250);
     });
     videos.forEach(v => v.pause());
+    clearTimeout(esperaFundo);
+    fundo?.pause();
     return (await comp.parar()).blob;
   } finally {
     comp.fechar();

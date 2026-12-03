@@ -4,7 +4,7 @@ import {
   CANAL_PADRAO, FILTRO_NEUTRO, PRESETS, alinhamento, botoesDeZoom, cssDoFiltro, dbDoGanho, diferencaDeRelogio, duracaoTexto, formatoDeGravacao,
   fracaoDeMovimento, ganhoDoDb, ganhoEfetivo, layoutPadrao, lenteParaZoom, lentesDosDispositivos, lerComando, lerSinal, limiarDaSensibilidade,
   lerEstadoCameraServico, moverCamada, nivelDoMedidor, ponteAoVivo, ponteCameraServico, nomeDoArquivo, novoAvisoDeMovimento, paraFrente, partesDoArquivo, redimensionarCamada, retanguloDeDesenho,
-  tamanhoTexto, zoomPorPinca,
+  tamanhoTexto, zoomPorPinca, avisoDeAudio, situacaoDoErroDeAudio,
 } from "./drumcamAoVivo.ts";
 
 test("sinal do WebRTC: só o formato esperado passa", () => {
@@ -200,4 +200,22 @@ test("câmera em segundo plano (app 11): ponte só com todas as funções", () =
 test("comando desligar (Monitoramento) é aceito", () => {
   assert.deepEqual(lerComando({ id: 7, c: "desligar" }), { id: 7, c: "desligar" });
   assert.equal(lerComando({ id: 7, c: "desligarTudo" }), null);
+});
+
+test("v6: situação e aviso do microfone da câmera", () => {
+  assert.equal(situacaoDoErroDeAudio("NotAllowedError"), "negado");
+  assert.equal(situacaoDoErroDeAudio("NotFoundError"), "sem-microfone");
+  assert.equal(situacaoDoErroDeAudio("NotReadableError"), "falhou");
+  assert.equal(situacaoDoErroDeAudio(undefined), "falhou");
+  assert.equal(avisoDeAudio({ audio: "ok", microfone: true, trilhasDeAudio: 1 }), null);
+  assert.match(avisoDeAudio({ audio: "negado", trilhasDeAudio: 0 })!, /permissão/);
+  assert.match(avisoDeAudio({ audio: "falhou", trilhasDeAudio: 0 })!, /versão 13/);
+  assert.match(avisoDeAudio({ audio: "ok", microfone: false, trilhasDeAudio: 1 })!, /desligado/);
+  assert.match(avisoDeAudio({ trilhasDeAudio: 0 })!, /sem som/);
+  assert.equal(avisoDeAudio({ trilhasDeAudio: null }), null, "ainda conectando: sem aviso");
+});
+
+test("v6: estado da câmera em segundo plano traz o microfone", () => {
+  assert.equal(lerEstadoCameraServico({ ligada: true, camera: { rele: "conectado", audio: "negado" } }).camera?.audio, "negado");
+  assert.equal(lerEstadoCameraServico({ ligada: true, camera: { rele: "conectado", audio: "x" } }).camera?.audio, undefined);
 });

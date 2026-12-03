@@ -17,6 +17,20 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-02-musica-de-fundo",
+    data: "2026-12-02",
+    titulo: "Estúdio: música de fundo com os acordes",
+    texto: "A Mesa do Estúdio ganhou o painel Música de fundo: escolha uma música do Repertório (ou envie uma, e ela aparece nos dois lugares), ela entra na gravação e os acordes da cifra aparecem na hora certa. No editor da Galeria, o vídeo já abre com a música sincronizada.",
+    onde: { rotulo: "Estúdio → Gravação → Mesa", caminho: "/gestao/repertorio?aba=gravacao" },
+  },
+  {
+    id: "2026-12-02-audio-cameras",
+    data: "2026-12-02",
+    titulo: "Som das câmeras corrigido",
+    texto: "O app Android 13.0 (se atualiza sozinho) volta a mandar o som do microfone junto com o vídeo da câmera. Quando uma câmera estiver sem som, a Mesa avisa no mixer e mostra o motivo, com um botão para ligar o microfone.",
+    onde: { rotulo: "Estúdio → Gravação", caminho: "/gestao/repertorio?aba=gravacao" },
+  },
+  {
     id: "2026-12-01-casamento-artes",
     data: "2026-12-01",
     titulo: "Casamento: aba Artes",

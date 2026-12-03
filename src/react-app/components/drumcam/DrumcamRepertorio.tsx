@@ -75,6 +75,12 @@ function FaixaCameraServico({ estado, desligar }: { estado: EstadoCameraServico;
           {" · "}Pode usar o NordTool e fechar o app: a câmera só desliga aqui ou pelo Monitoramento.
           {!estado.janela && " Sem \"Aparecer sobre outros apps\", alguns celulares podem desligar a câmera com o app fechado."}
         </span>
+        {c?.audio && c.audio !== "ok" && (
+          <span className="mt-1 block text-xs font-semibold text-amber-300" role="alert">
+            {c.audio === "negado" ? "O microfone está sem permissão: a câmera vai sem som. Libere o microfone para o NordTool nas configurações do Android e ligue a câmera de novo."
+              : "O microfone não abriu: a câmera vai sem som. Atualize o app (Configurações → Instalar a última versão) e ligue a câmera de novo."}
+          </span>
+        )}
       </span>
       <button type="button" onClick={desligar} className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-black text-white hover:bg-red-500">
         <Power className="h-4 w-4" />Desligar câmera
