@@ -99,7 +99,7 @@ export type AvisoDaTela =
  * {@code c}: cartas em texto (cor + valor); {@code sel}: a carta na mira; {@code vez}: é a vez dele;
  * {@code topo}/{@code cor}: a mesa; {@code info}: uma linha de dica ("escolha a cor", "+4 acumulado"…).
  */
-export interface MaoPrivada { tipo?: "descarte" | "truco" | "domino"; c: string[]; sel: number; vez: boolean; topo: string; cor: string; info?: string; escolhendoCor?: number | null }
+export interface MaoPrivada { tipo?: "descarte" | "truco" | "domino" | "tycoon"; c: string[]; sel: number; vez: boolean; topo: string; cor: string; info?: string; escolhendoCor?: number | null }
 
 const CARTA_UNO = /^[rgbyw](?:[0-9PIC]|\+2|\+4)$/;
 const CARTA_TRUCO = /^T:(?:4|5|6|7|Q|J|K|A|2|3):(?:paus|copas|espadas|ouros)$/;
