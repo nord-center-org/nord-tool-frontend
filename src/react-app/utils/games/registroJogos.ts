@@ -327,6 +327,9 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     rotuloCenario: "Arena", botoes: { a: "Ataque", b: "Especial / Forma" },
   },,
   run:{id:"run",modos:[{valor:"copa",rotulo:"Copa (120 s)",rotuloSolo:"Copa contra bots",regraSolo:"some eliminações e resgates antes do tempo."},{valor:"campanha",rotulo:"Campanha cooperativa (240 s)",rotuloSolo:"Campanha",regraSolo:"avance por três zonas, resgate aliados e derrote as máquinas."}],cenarios:[{valor:"costa",rotulo:"Costa Industrial"},{valor:"ferrovia",rotulo:"Ferrovia Abandonada"},{valor:"fortaleza",rotulo:"Fortaleza Mecânica"}],rotuloCenario:"Zona",botoes:{a:"Disparar",b:"Granada / veículo"}},
+  reliquia:{id:"reliquia",modos:[{valor:"versus",rotulo:"Versus",rotuloSolo:"Duelo contra bots",regraSolo:"dispute os artefatos com rivais controlados pelo jogo."},{valor:"copa",rotulo:"Copa (120 s)",rotuloSolo:"Copa contra bots",regraSolo:"alcance três relíquias ou termine à frente no tempo."},{valor:"coop",rotulo:"Campanha Coop"}],cenarios:[{valor:"templo",rotulo:"Templos Suspensos"},{valor:"canyon",rotulo:"Cânion de Ventos"},{valor:"ponte",rotulo:"Pontes Móveis"}],rotuloCenario:"Arena",botoes:{a:"Ataque combo",b:"Esquiva / Artefato"}},
+  tycoon:{id:"tycoon",modos:[{valor:"tabuleiro",rotulo:"Tabuleiro",rotuloSolo:"Tabuleiro contra bots",regraSolo:"construa patrimônio antes que os rivais dominem o mapa."},{valor:"speed",rotulo:"Speed Tycoon (180 s)",rotuloSolo:"Speed Tycoon contra bots",regraSolo:"some o maior patrimônio líquido em três minutos."},{valor:"alianca",rotulo:"Aliança Coop"}],cenarios:[{valor:"cidade",rotulo:"Centro da Cidade"}],rotuloCenario:"Tabuleiro",botoes:{a:"Rolar / encerrar",b:"Comprar / construir"}},
+
 };
 
 export const ehJogavel = (id: string) => id in JOGAVEIS;
