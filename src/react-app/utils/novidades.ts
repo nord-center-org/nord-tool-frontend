@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-controle-treinamentos",
+    data: "2026-12-03",
+    titulo: "Treinamentos: importe o TRC e veja quem falta treinar",
+    texto: "A tela Treinamentos saiu do planejamento. Crie um modelo dizendo o que é cada coluna da sua planilha, importe o Excel ou CSV com prévia antes de gravar e acompanhe o checklist (treinado, pendente, vencido). O painel mostra os ativos sem treinamento e com avaliação pendente; clique para copiar os nomes e procurar no Snag.",
+    onde: { rotulo: "Treinamentos", caminho: "/treinamentos" },
+  },
+  {
     id: "2026-12-03-pendencias-apartamentos",
     data: "2026-12-03",
     titulo: "Pendências por apartamento, ligadas à Escadinha",
@@ -91,7 +98,7 @@ export const NOVIDADES: Novidade[] = [
     data: "2026-11-28",
     titulo: "Apartamentos: aviso claro na importação",
     texto: "Ao importar um arquivo que não é planilha, o NordTool agora avisa para enviar uma planilha .xlsx válida, em vez de mostrar um erro. O botão Atualizar agenda, que não funcionava, saiu da tela.",
-    onde: { rotulo: "Entrega → Apartamentos", caminho: "/apartamentos" },
+    onde: { rotulo: "Entrega → Apartamentos", caminho: "/entrega?vista=tabela" },
   },
   {
     id: "2026-11-27-bolinhas-braco",
