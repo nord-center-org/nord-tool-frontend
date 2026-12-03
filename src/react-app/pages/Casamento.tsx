@@ -53,7 +53,7 @@ export default function CasamentoPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-12 text-slate-900">
-      <header className="mx-auto mb-4 max-w-7xl rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-sm">
+      <header className="mx-auto mb-4 rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
           <h1 className="flex items-center gap-2 text-2xl font-black tracking-tight text-blue-600">
             <Heart className="h-6 w-6" /> Casamento
@@ -89,10 +89,10 @@ export default function CasamentoPage() {
       </header>
 
       {erroExportacao && (
-        <p role="alert" className="mx-auto mb-4 max-w-7xl rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{erroExportacao}</p>
+        <p role="alert" className="mx-auto mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{erroExportacao}</p>
       )}
 
-      <div className="mx-auto mb-4 flex max-w-7xl justify-end px-1" role="status" aria-live="polite">
+      <div className="mx-auto mb-4 flex justify-end px-1" role="status" aria-live="polite">
         {sync.estado === "salvando" && (
           <span className="flex items-center gap-2 text-xs font-medium text-slate-500"><Loader2 className="h-3.5 w-3.5 animate-spin text-blue-500" /> Salvando…</span>
         )}
@@ -107,7 +107,7 @@ export default function CasamentoPage() {
         )}
       </div>
 
-      <main role="tabpanel" className="mx-auto max-w-7xl space-y-8">
+      <main role="tabpanel" className="mx-auto space-y-8">
         {aba === "dashboard" && <CasamentoDashboard sync={sync} />}
         {aba === "fornecedores" && <FornecedoresTab sync={sync} />}
         {aba === "convidados" && <ConvidadosTab sync={sync} />}

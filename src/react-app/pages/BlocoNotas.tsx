@@ -374,7 +374,7 @@ export default function BlocoNotasPage() {
   if (aberto?.tipo === "DOCUMENTO") return <EditorDocumentoAvulso key={`${aberto.id}-${aberto.versao ?? 0}`} id={aberto.id} onVoltar={voltar} onAlterado={atualizarArquivo} extra={botaoChat} />;
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto">
       <CabecalhoPagina icone={NotebookPen} titulo="Bloco de notas" subtitulo="Cadernos, planilhas e documentos num lugar só" acoes={botaoChat || undefined} />
 
       <section aria-label="Criar" className="mb-6">

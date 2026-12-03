@@ -237,7 +237,7 @@ export default function Conversor({ onVoltar, onAbrirNoCaderno }: { onVoltar: ()
   // ---------- tela inicial: as ferramentas ----------
   if (!ferramenta) {
     return (
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto">
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <button type="button" className={botao} onClick={onVoltar}><ArrowLeft className="h-4 w-4" />Bloco de notas</button>
           <h1 className="text-xl font-bold text-slate-800">Converter arquivos</h1>
@@ -264,7 +264,7 @@ export default function Conversor({ onVoltar, onAbrirNoCaderno }: { onVoltar: ()
 
   // ---------- ferramenta aberta ----------
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <button type="button" className={botao} onClick={() => escolher(null)}><ArrowLeft className="h-4 w-4" />Ferramentas</button>
         <span className="flex h-8 w-8 items-center justify-center rounded-lg text-white" style={{ background: ferramenta.cor }}><ferramenta.icone className="h-4 w-4" /></span>

@@ -45,7 +45,7 @@ export default function MapeamentosPage() {
 
   if (aberto !== null) {
     return (
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto">
         <EditorMapeamento id={aberto} podeEditar={podeEditar} onVoltar={() => { setAberto(null); void carregar(); }}
           onAlterado={m => setLista(l => (l ?? []).map(x => (x.id === m.id ? { ...m, linhas: undefined, qtLinhas: m.linhas?.length ?? m.qtLinhas } : x)))}
           onExcluido={id => { setLista(l => (l ?? []).filter(x => x.id !== id)); setAberto(null); }} />
@@ -54,7 +54,7 @@ export default function MapeamentosPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto">
       <CabecalhoPagina icone={Ruler} titulo="Mapeamentos" subtitulo="Contagens de campo e quantitativos (projeto × medido × solicitado)"
         acoes={podeEditar && (
           <button type="button" onClick={() => setNovo(true)} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700">

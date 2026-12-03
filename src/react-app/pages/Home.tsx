@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Package, Map, Briefcase, UserCircle, LayoutDashboard, Database, BookOpen, Settings, ChevronDown, Key, Heart, PiggyBank, Ruler, CalendarDays, Wallet, Camera, Dumbbell, Layers, Gamepad2, type LucideIcon } from "lucide-react";
+import { Settings, ChevronDown } from "lucide-react";
+import { CARDS_DO_INICIO, GRUPOS_NAVEGACAO, descricaoDoGrupo, gruposPermitidos, type ItemNavegacao } from "@/react-app/utils/navegacao";
 import { useNavigate, useSearchParams } from "react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/react-app/hooks/useAuth";
@@ -47,43 +48,14 @@ export default function HomePage() {
   const extenso = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(agora);
   const dataPorExtenso = extenso.charAt(0).toUpperCase() + extenso.slice(1);
 
-  // Opções internas de cada módulo (filtradas pelas permissões do usuário logo abaixo)
-  const todasAsOpcoes: Record<string, { label: string, path: string, icon: LucideIcon }[]> = {
-    "Entrega": [
-      { label: "Agenda", path: "/entregas", icon: LayoutDashboard },
-      { label: "Apartamentos", path: "/apartamentos", icon: Database },
-    ],
-    "Mapeamentos": [
-      { label: "Contagens e quantitativos", path: "/mapeamentos/conferencias", icon: Ruler },
-      { label: "Relatório fotográfico", path: "/mapeamentos/relatorio-fotografico", icon: Camera },
-      { label: "Controle de Lote de Cerâmica", path: "/mapeamentos/lote-ceramica", icon: Layers },
-    ],
-    "Organizacional": [
-      { label: "Treinamentos", path: "/treinamentos", icon: BookOpen },
-      { label: "Controle de chaves", path: "/organizacional/controle-chaves", icon: Key },
-      { label: "Cronograma semanal", path: "/organizacional/cronograma", icon: CalendarDays },
-      { label: "Medições", path: "/organizacional/medicoes", icon: Ruler },
-    ],
-    "Gestão Individual": [
-      { label: "Gestão financeira", path: "/gestao/financeiro", icon: Wallet },
-      { label: "Casamento", path: "/gestao/casamento", icon: Heart },
-      { label: "Caixinha", path: "/gestao/caixinha", icon: PiggyBank },
-      { label: "Treinos", path: "/gestao/treinos", icon: Dumbbell },
-      { label: "Games", path: "/gestao/games", icon: Gamepad2 },
-      { label: "Configurações", path: "/configuracoes", icon: Settings },
-    ]
-  };
-
-  const subMenu = Object.fromEntries(
-    Object.entries(todasAsOpcoes).map(([modulo, opcoes]) => [modulo, opcoes.filter(o => podeAbrirRota(usuario?.permissoes, o.path))]),
-  );
-
-  const modulos = [
-    { nome: "Entrega", icon: Package, cor: "from-blue-500 to-cyan-500", desc: "Gestão de vistorias e apartamentos" },
-    { nome: "Mapeamentos", icon: Map, cor: "from-indigo-500 to-purple-500", desc: "Conferências e relatórios visuais" },
-    { nome: "Organizacional", icon: Briefcase, cor: "from-emerald-500 to-teal-500", desc: "Treinamentos, chaves, cronograma e medições" },
-    { nome: "Gestão Individual", icon: UserCircle, cor: "from-orange-500 to-red-500", desc: "Finanças, treinos, repertório e casamento" }
-  ];
+  // Cards e menu lateral saem da mesma lista (utils/navegacao): cada card mostra as telas do grupo que a pessoa pode abrir.
+  const grupos = gruposPermitidos(GRUPOS_NAVEGACAO, path => podeAbrirRota(usuario?.permissoes, path));
+  const modulos = Object.entries(CARDS_DO_INICIO).map(([nome, visual]) => {
+    const grupo = grupos.find(g => g.title === nome) ?? { title: nome, items: [] };
+    const itens = nome === "Gestão Individual" ? [...grupo.items, { label: "Configurações", path: "/configuracoes", icon: Settings }] : grupo.items;
+    return { nome, ...visual, desc: descricaoDoGrupo(grupo), itens };
+  });
+  const subMenu: Record<string, ItemNavegacao[]> = Object.fromEntries(modulos.map(m => [m.nome, m.itens]));
 
   const semAcesso = !!usuario && Object.values(subMenu).every(l => l.every(o => o.path === "/configuracoes"));
 
@@ -95,7 +67,7 @@ export default function HomePage() {
           Seu acesso aos módulos ainda não foi liberado. Peça ao administrador da obra para liberar as telas que você vai usar.
         </div>
       )}
-      <section className="relative mb-10 h-72 w-full max-w-6xl overflow-hidden rounded-3xl border border-slate-200/60 shadow-lg sm:h-80 md:h-[27rem]" aria-label="Canteiro de obras com a equipe">
+      <section className="relative mb-10 h-72 w-full overflow-hidden rounded-3xl border border-slate-200/60 shadow-lg sm:h-80 md:h-[27rem]" aria-label="Canteiro de obras com a equipe">
         <CenaObra periodo={periodo} tema={tema} />
         <div className="nt-saudacao absolute left-3 top-3 max-w-[78%] rounded-2xl bg-white/80 px-4 py-3 shadow-md backdrop-blur-sm sm:left-5 sm:top-5 sm:px-5">
           <p className="text-[11px] font-black uppercase tracking-widest text-blue-600">
@@ -111,7 +83,7 @@ export default function HomePage() {
         <AvisoSacInicio />
       </section>
 
-      <div data-tutorial="modulos" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full max-w-6xl px-4">
+      <div data-tutorial="modulos" className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
         {modulos.map((mod, i) => (
           <div key={i} className="relative">
             <button 

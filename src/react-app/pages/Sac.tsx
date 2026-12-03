@@ -300,7 +300,7 @@ export default function Sac() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-4xl">
+    <div className="mx-auto w-full">
       <CabecalhoPagina icone={LifeBuoy} titulo="SAC" subtitulo="Peça mudanças no sistema para os administradores, com prints marcados" />
 
       <div role="tablist" aria-label="SAC" className="mb-4 flex w-fit flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
