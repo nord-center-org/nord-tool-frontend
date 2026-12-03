@@ -64,7 +64,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/organizacional/fluxograma": EM_BREVE,
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
   "/treinamentos": "Quem já foi treinado na obra: crie o modelo da planilha (o que é cada coluna), importe o TRC com prévia e acompanhe o checklist e os ativos sem treinamento.",
-  "/organizacional/fvs": EM_BREVE,
+  "/organizacional/fvs": "As FVs que cada ciclo da Escadinha exige e o que falta abrir no Snag: ao iniciar um ciclo num pavimento, as FVs dele aparecem como pendentes de criar.",
   "/organizacional/projetos": "Para quem cada folha de projeto foi liberada, só com nomes ativos do TRC, com as reentregas (2ª, 3ª…) em destaque e o dashboard por pessoa, equipe e disciplina.",
   "/organizacional/cronograma": "As demandas da semana em kanban, lista e rotina, com compartilhamento.",
   "/organizacional/medicoes": "Os boletins de medição dos contratos, com status e valores.",
@@ -524,6 +524,28 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: 'ul[aria-label="Mapeamentos"]' },
       },
       ajudaNoCanto("Mapeamentos"),
+    ],
+  },
+  "/organizacional/fvs": {
+    titulo: "Controle de FVs",
+    passos: [
+      cabecalho("Controle de FVs", "O que falta abrir no Snag em cada ciclo da Escadinha. A execução e o status oficial continuam no Snag."),
+      {
+        titulo: "Configurar",
+        texto: "Diga quais FVs cada ciclo exige (uma por linha). Pode mudar quando a Qualidade mudar o procedimento: vale para os próximos inícios.",
+        alvo: { css: "button", texto: "Configurar" },
+      },
+      {
+        titulo: "Visão por ciclo",
+        texto: "Quando um ciclo começa num pavimento (primeira atividade marcada na Escadinha), as FVs dele aparecem como \"pendente criar\". Clique numa célula para ver só aquele pavimento e ciclo.",
+        alvo: { css: 'section[aria-label="Visão por ciclo"]' },
+      },
+      {
+        titulo: "Link e status",
+        texto: "Ao criar a FV no Snag, cole o link aqui: ela passa a Aberta. O status (em andamento, aprovada, reprovada…) é atualizado à mão.",
+        alvo: { css: 'section[aria-label="FVs"]' },
+      },
+      ajudaNoCanto("Controle de FVs"),
     ],
   },
   "/organizacional/projetos": {

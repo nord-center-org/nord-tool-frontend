@@ -19,6 +19,8 @@ import { useAuth } from "@/react-app/hooks/useAuth";
 import { useObra } from "@/react-app/hooks/useObra";
 import { ApiError } from "@/react-app/services/apiClient";
 import { escadinhaService, semImagem, type TipologiaServidor, type TorreServidor } from "@/react-app/services/EscadinhaService";
+import { fvService } from "@/react-app/services/FvService";
+import { ciclosIniciados } from "@/react-app/utils/fvs";
 import {
   escadinhaExemplo, gerarEscadinha, opcoesDaTorre, reaproveitarCiclos, MODELO_PADRAO, type Ciclo, type StatusAtividade, type Torre,
 } from "@/react-app/utils/escadinha";
@@ -91,6 +93,8 @@ export default function Escadinha() {
   const [torres, setTorres] = useState<EstadoTorre[]>([]);
   const [atual, setAtual] = useState<string | null>(null);
   const [modelo, setModelo] = useState<ModeloEscadinha>(MODELO_CURY);
+  const modeloAtual = useRef(modelo);
+  modeloAtual.current = modelo;
   const [carregando, setCarregando] = useState(true);
   const [erroCarga, setErroCarga] = useState<string | null>(null);
   const [salvamento, setSalvamento] = useState<Salvamento>("salvo");
@@ -211,11 +215,17 @@ export default function Escadinha() {
     celulasPendentes.current.delete(chaveTorre);
     const alteracoes = [...fila.entries()].map(([chave, v]) => ({ chave, status: v.status, data: v.data }));
     try {
+      let gradeFinal = null;
       for (let i = 0; i < alteracoes.length; i += 400) {
         const grade = lerGrade(await escadinhaService.marcarCelulas(idTorre, alteracoes.slice(i, i + 400)));
+        gradeFinal = grade;
         setTorres(lista => lista.map(t => (t.chave === chaveTorre ? { ...t, grade } : t)));
       }
       setErroSalvar(null);
+      // Ciclo que começou agora num pavimento cria as FVs pendentes dele (Controle de FVs). Falha aqui não atrapalha a escadinha:
+      // a tela de FVs sincroniza de novo ao abrir.
+      const inicios = gradeFinal ? ciclosIniciados(modeloAtual.current, idTorre, gradeFinal) : [];
+      if (inicios.length) void fvService.registrarInicios(inicios).catch(() => undefined);
     } catch (e) {
       setErroSalvar(e instanceof Error ? `A escadinha não foi salva: ${e.message}` : "A escadinha não foi salva.");
       setSalvamento("erro");

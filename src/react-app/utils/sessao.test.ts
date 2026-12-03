@@ -95,6 +95,7 @@ test("telas que antes abriam para todos agora dependem do acesso", () => {
   assert.equal(podeAbrirRota([{ cdModulo: "TELAS_EM_CONSTRUCAO", cdAcao: "LEITURA" }], "/organizacional/rte"), true);
   assert.equal(podeAbrirRota([{ cdModulo: "TREINAMENTOS", cdAcao: "LEITURA" }], "/treinamentos"), true);
   assert.equal(podeAbrirRota([{ cdModulo: "PROJETOS", cdAcao: "LEITURA" }], "/organizacional/projetos"), true);
+  assert.equal(podeAbrirRota([{ cdModulo: "FVS", cdAcao: "LEITURA" }], "/organizacional/fvs"), true);
   assert.equal(podeAbrirRota([{ cdModulo: "TELAS_EM_CONSTRUCAO", cdAcao: "LEITURA" }], "/treinamentos"), false);
   // seguem abertas a todos: início, SAC, configurações e a conta
   for (const rota of ["/", "/sac", "/configuracoes", "/conta/dados"]) assert.equal(podeAbrirRota(sem, rota), true, rota);
