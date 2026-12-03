@@ -33,3 +33,50 @@ Usar apenas nomes, personagens, mapas, textos, efeitos e arte originais do NordT
 ## Retomada
 
 Continuar nesta branch. Primeiro revisar o mapeamento dos ids atuais para as 26 fichas e ler o roteiro completo da feature `games`. Implementar em lotes pequenos, preservando os ids atuais e atualizando documentação no repositório `nord-center-infra-agent` na mesma branch.
+
+## Decisão de escopo
+
+Nick confirmou manter os 21 jogos existentes e adicionar os gêneros ausentes do PDF. O catálogo final ficará acima de 26 entradas; ids, recordes e modos já publicados serão preservados.
+
+## Cruzamento inicial dos gêneros
+
+| PDF | Situação no catálogo atual |
+|---|---|
+| Arena fighter 2.5D | Novo módulo |
+| Arena tática em grade | Bombas Táticas |
+| Run-and-gun lateral | Novo módulo |
+| Arena de artefatos e duelos | Novo módulo |
+| Batata quente | Novo módulo |
+| Spleef em camadas | Sumô dos Hexágonos (validar mecânica em camadas) |
+| Parkour de precisão | Novo módulo |
+| Roguelike de masmorra | Fuga da Masmorra (validar progressão roguelike) |
+| Ondas de mortos-vivos | Horda Zumbi |
+| FPS de alta mobilidade | Arena Voxel (validar loadout, mobilidade e Copa) |
+| Artilharia por turnos | Torres em Colapso (validar que a proposta cobre turnos e terreno destrutível) |
+| Tower defense | Defesa de Base |
+| Tanques top-down | Tanques de Aço (validar perspectiva/controle) |
+| Kart com itens | Kart Turbo & Balões (validar corrida e itens) |
+| Corrida de rua/nitro | Caos Urbano (aproveitar apenas o modo de corrida se atender ao loop) |
+| Corrida top-down compacta | Novo módulo |
+| Futebol arcade 2.5D | Novo módulo |
+| Batalha de ritmo | Batalha de Banda |
+| Duelo de quebra-blocos | Novo módulo |
+| Descarte tático de cartas | Cartas da Virada (regras próprias atuais devem ser preservadas) |
+| Truco brasileiro | Novo módulo |
+| Dominó | Novo módulo |
+| Negócios e propriedades | Novo módulo |
+| Cozinha cooperativa | Cozinha Caótica |
+| Puzzle de blocos | Encaixe Versus |
+| Pesca arcade | Pescaria & Submarino |
+
+Oito jogos atuais sem correspondência direta permanecem no catálogo conforme a decisão do Nick: Duelo ao Meio-Dia, Guerra Naval, Coroa Maldita, Corrida Espacial, Corrida do Ouro, Caos Urbano (além da corrida), Chefão Colossal e Torres em Colapso (se não cobrir artilharia). A lista final cresce com os módulos novos que forem necessários; o cruzamento precisa ser validado ao ler cada ficha do PDF e cada regra existente.
+
+## Ordem inicial de implementação
+
+1. Fundação transversal: contrato de módulo/adaptador para `MolduraPartida`, controles por dispositivo e resultados da Copa, sem duplicar salas.
+2. Jogos de cartas e mesa: Truco, Dominó e negócios/propriedades.
+3. Jogos arcade 2D: Batata Quente, run-and-gun, artilharia, quebra-blocos e corrida compacta.
+4. Jogos de plataforma/arena: lutador 2.5D, artefatos e parkour.
+5. Jogos esportivos e validação dos jogos existentes contra o PDF.
+
+Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
