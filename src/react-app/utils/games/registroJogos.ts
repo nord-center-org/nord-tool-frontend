@@ -247,6 +247,27 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     rotuloCenario: "Mar",
     botoes: { a: "Atirar", b: "Trocar" },
   },
+
+  truco: {
+    id: "truco",
+    modos: [
+      { valor: "paulista", rotulo: "Truco Paulista", rotuloSolo: "Paulista contra bots", regraSolo: "jogue com uma dupla de bots contra outra dupla." },
+      { valor: "mineiro", rotulo: "Truco Mineiro", rotuloSolo: "Mineiro contra bots", regraSolo: "manilhas fixas e base de dois tentos; jogue com bots." },
+    ],
+    cenarios: [{ valor: "feltro", rotulo: "Feltro verde" }, { valor: "noite", rotulo: "Mesa noturna" }],
+    rotuloCenario: "Mesa", botoes: { a: "Jogar / aceitar", b: "Pedir / responder" },
+  },
+  domino: {
+    id: "domino",
+    modos: [
+      { valor: "individual", rotulo: "Individual", rotuloSolo: "Individual contra bots", regraSolo: "jogue contra adversários controlados pelo jogo." },
+      { valor: "duplas", rotulo: "Duplas", rotuloSolo: "Duplas com bots", regraSolo: "forme dupla com um bot contra outra dupla.", par: true },
+      { valor: "rapido", rotulo: "Corrida até 50", rotuloSolo: "Corrida contra bots", regraSolo: "alcance 50 pontos antes dos bots." },
+    ],
+    cenarios: [{ valor: "feltro", rotulo: "Feltro verde" }, { valor: "madeira", rotulo: "Madeira" }],
+    rotuloCenario: "Mesa", botoes: { a: "Encaixar", b: "Comprar / passar" },
+  },
+
 };
 
 export const ehJogavel = (id: string) => id in JOGAVEIS;
