@@ -184,6 +184,14 @@ export const JOGOS: Jogo[] = [
     cores: ["#365314", "#84cc16", "#fef3c7"], motivo: "cartas",
   },
 
+  {
+    id: "batata", nome: "Batata Quente", resumo: "Passe a bomba no contato, use investidas e sobreviva às explosões.",
+    categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
+    modos: ["Pega-Pega", "Sobrevivência Coop", "Copa (90 s)"],
+    regras: ["A partida dura até 90 segundos; a bomba explode em pavio aleatório.", "Passe a bomba encostando em outro jogador; proteção curta impede repasse instantâneo.", "Quem segura a bomba quando o pavio zera é eliminado; a próxima bomba surge após 2 segundos.", "O dash acelera por um instante e recarrega em 2 segundos.", "Vence o último sobrevivente; no limite do tempo vence quem acumulou mais tempo vivo."],
+    controles: ["Setas/WASD: mover", "Espaço/Z: dash", "X/Shift: finta"],
+    cores: ["#082f49", "#06b6d4", "#facc15"], motivo: "grade",
+  },
 ];
 
 export interface FiltrosCentral { busca: string; categoria: string; jogadores: number | null; dimensao: "" | Dimensao; soFavoritos: boolean; soDisponiveis: boolean }
