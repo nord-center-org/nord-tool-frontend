@@ -6,13 +6,14 @@ import type { FasePartida, FimRodada, GanchosMotor, InfoPlacar, MotorJogo, VagaJ
 const TIME_MAX = 8 * 60 * 60;
 const COR_TIME = ["#38bdf8", "#fb7185"] as const;
 
-export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], ganchos: GanchosMotor): MotorJogo {
+export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo: "individual" | "duplas" | "rapido", ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Mesa de Dominó Nord");
   canvas.className = "rounded-xl";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   let w = 1, h = 1, dpr = 1, passo = 0, semente = (Date.now() >>> 0) || 1, rand = rng(semente);
+  const timeLimit = modo === "rapido" ? 150 * 60 : TIME_MAX;
   let n = seats(vagas.length), estado = criarEstadoDomino({ semente, jogadores: n, alvo: 50 });
   let selecionadas = Array.from({ length: 8 }, () => 0);
   let lados: PontaDomino[] = Array.from({ length: 8 }, () => "esquerda");
@@ -89,7 +90,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
   function passoJogo(entradas: Entrada[]): FimRodada | null {
     if (terminou) return null;
     passo++;
-    if (passo >= TIME_MAX) return terminar();
+    if (passo >= timeLimit) return terminar();
     if (estado.rodadaFechada) {
       if (estado.partidaFechada) {
         terminou = { definitiva: true, vencedor: null, time: estado.vencedor, pontos: vagas.map((_v, i) => placarTime(i % 2)) };
@@ -151,7 +152,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
   return {
     iniciarRodada, passo: passoJogo, desenhar,
     placar(): InfoPlacar {
-      const restante = Math.max(0, TIME_MAX - passo);
+      const restante = Math.max(0, timeLimit - passo);
       return { tempo: Math.ceil(restante / 60), alerta: restante < 30 * 60, jogadores: Array.from({ length: vagas.length }, (_, i) => ({ vivo: true, texto: "Time " + (i % 2 + 1) + " · " + estado.placar[i % 2] })) };
     },
     redimensionar,
