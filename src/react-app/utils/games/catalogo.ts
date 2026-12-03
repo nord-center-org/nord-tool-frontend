@@ -219,7 +219,7 @@ export const JOGOS: Jogo[] = [
   {
     id: "futebol", nome: "Futebol de Rua", resumo: "Partida arcade em campo reduzido: passe, chute carregado, carrinho e gol de ouro.",
     categoria: "Ação", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
-    modos: ["Partida", "Copa (120 s)"],
+    modos: ["Partida", "Copa (120 s)", "Time Coop"],
     regras: ["Times alternados disputam uma partida rápida em campo compartilhado.", "Aproxime-se da bola para dominar; segure o chute para carregar força e solte para disparar ou passar.", "Carrinhos têm recarga e podem desarmar o adversário.", "Goleiros controlados por IA protegem a linha; as tabelas do society devolvem a bola.", "A Copa dura 120 segundos; empate ativa o gol de ouro."],
     controles: ["Setas/WASD: mover e mirar", "A: segure para carregar e solte para chutar ou passar", "B: carrinho"],
     cores: ["#14532d", "#22c55e", "#38bdf8"], motivo: "pista",
