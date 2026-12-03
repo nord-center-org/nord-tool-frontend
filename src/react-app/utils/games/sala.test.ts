@@ -109,3 +109,5 @@ test("mão privada do Dominó valida peças duplo-seis", () => {
   assert.equal(a.tipo, "domino");
   assert.deepEqual(a.c, ["D:6-6", "D:0-4"]);
 });
+
+test("carteira privada do Tycoon só aceita linhas de texto limitadas",()=>{const a=lerAviso({k:"mao",tipo:"tycoon",c:["Rua Central · aluguel 10","<script>"],sel:0,vez:true,topo:"Saldo: 1500",info:"Patrimônio: 1700"});assert.ok(a&&a.k==="mao");if(a?.k!=="mao")return;assert.equal(a.tipo,"tycoon");assert.deepEqual(a.c,["Rua Central · aluguel 10","<script>"]);assert.equal(a.topo,"Saldo: 1500")});
