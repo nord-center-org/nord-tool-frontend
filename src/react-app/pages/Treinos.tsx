@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Dumbbell, Loader2, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { Apple, Dumbbell, Loader2, Pencil, Play, Plus, Ruler, Trash2 } from "lucide-react";
 
+import Dieta from "@/react-app/components/treinos/Dieta";
 import EditorTreino from "@/react-app/components/treinos/EditorTreino";
+import FaixaMes from "@/react-app/components/treinos/FaixaMes";
+import Medidas from "@/react-app/components/treinos/Medidas";
 import ModoTreino from "@/react-app/components/treinos/ModoTreino";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import { treinoService, type Treino, type TreinoSessao } from "@/react-app/services/TreinoService";
@@ -10,8 +14,21 @@ import { DIAS_CURTOS, diasDeTexto, formatarCarga, quandoFoi, treinosDoDia, trein
 
 const mensagem = (e: unknown, padrao: string) => (e instanceof Error && e.message ? e.message : padrao);
 
-/** Treinos (Gestão Individual): fichas, treino do dia, modo treino e histórico. Cada pessoa vê só os seus. */
+type Aba = "treino" | "dieta" | "medidas";
+const ABAS: { id: Aba; nome: string; icone: typeof Dumbbell }[] = [
+  { id: "treino", nome: "Treino", icone: Dumbbell },
+  { id: "dieta", nome: "Dieta", icone: Apple },
+  { id: "medidas", nome: "Medidas corporais", icone: Ruler },
+];
+
+/**
+ * Treinos (Gestão Individual): fichas, treino do dia, modo treino e histórico. Cada pessoa vê só os seus.
+ * v2 (FUNC-15): subabas Treino (com a faixa do mês), Dieta e Medidas corporais, na URL (?aba=).
+ */
 export default function TreinosPage() {
+  const [busca, setBusca] = useSearchParams();
+  const aba: Aba = ABAS.some(a => a.id === busca.get("aba")) ? (busca.get("aba") as Aba) : "treino";
+  const mudarAba = (a: Aba) => setBusca(b => { const n = new URLSearchParams(b); if (a === "treino") n.delete("aba"); else n.set("aba", a); return n; }, { replace: true });
   const [treinos, setTreinos] = useState<Treino[] | null>(null);
   const [sessoes, setSessoes] = useState<TreinoSessao[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -23,7 +40,7 @@ export default function TreinosPage() {
   const carregar = useCallback(async () => {
     setErro(null);
     try {
-      const [t, s] = await Promise.all([treinoService.listar(), treinoService.sessoes(30)]);
+      const [t, s] = await Promise.all([treinoService.listar(), treinoService.sessoes(200)]);
       setTreinos(t);
       setSessoes(s);
     } catch (e) {
@@ -43,13 +60,27 @@ export default function TreinosPage() {
   return (
     <div className="mx-auto">
       <CabecalhoPagina icone={Dumbbell} titulo="Treinos" subtitulo={`${naSemana} treino${naSemana === 1 ? "" : "s"} nesta semana`}
-        acoes={<button type="button" onClick={() => setEditando("novo")} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700"><Plus className="h-4 w-4" /> Nova ficha</button>} />
+        acoes={aba === "treino" && <button type="button" onClick={() => setEditando("novo")} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700"><Plus className="h-4 w-4" /> Nova ficha</button>} />
+
+      <div role="tablist" aria-label="Partes dos treinos" className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
+        {ABAS.map(a => (
+          <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => { mudarAba(a.id); setAviso(null); }}
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-bold transition ${aba === a.id ? "bg-white text-blue-700 shadow" : "text-slate-500 hover:text-slate-700"}`}>
+            <a.icone className="h-4 w-4" /> {a.nome}
+          </button>
+        ))}
+      </div>
 
       {aviso && <p role="status" className="mb-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">{aviso}</p>}
       {erro && <div role="alert" className="mb-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro} <button type="button" onClick={() => void carregar()} className="ml-2 font-bold underline">Tentar de novo</button></div>}
 
-      {!treinos ? (!erro && <div className="flex justify-center p-10"><Loader2 className="h-8 w-8 animate-spin text-blue-500" aria-label="Carregando" /></div>) : (
+      {aba === "dieta" && <Dieta hoje={hoje} onAviso={setAviso} />}
+      {aba === "medidas" && <Medidas hoje={hoje} onAviso={setAviso} />}
+
+      {aba === "treino" && (!treinos ? (!erro && <div className="flex justify-center p-10"><Loader2 className="h-8 w-8 animate-spin text-blue-500" aria-label="Carregando" /></div>) : (
         <div className="space-y-6">
+          <FaixaMes treinos={treinos} sessoes={sessoes} hoje={hoje} onErro={setErro} onMudou={a => { if (a) setAviso(a); void carregar(); }} />
+
           {deHoje.length > 0 && (
             <section aria-label="Treino de hoje" className="animate-surgir rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-700 p-5 text-white shadow-lg">
               <p className="text-xs font-bold uppercase tracking-widest text-white/70">Treino de hoje</p>
@@ -115,7 +146,7 @@ export default function TreinosPage() {
             )}
           </section>
         </div>
-      )}
+      ))}
 
       {editando && (
         <EditorTreino treino={editando === "novo" ? null : editando} onFechar={() => setEditando(null)}

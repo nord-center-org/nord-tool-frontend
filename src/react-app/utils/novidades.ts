@@ -23,6 +23,13 @@ export const NOVIDADES: Novidade[] = [
     texto: "No iPhone e no iPad, o menu lateral tem “Instalar no iPhone”, com o passo a passo para pôr o NordTool na Tela de Início pelo Safari. Aberto pelo ícone, ele ocupa a tela toda, recebe os avisos (iOS 16.4 ou mais novo) e já abre sempre na versão mais nova. No Android, as telas novas também chegam sozinhas ao app, sem reinstalar.",
   },
   {
+    id: "2026-12-03-treinos-dieta-medidas",
+    data: "2026-12-03",
+    titulo: "Treinos com Dieta e Medidas corporais",
+    texto: "Treinos ganhou três partes. Em Treino, a faixa do mês marca os dias treinados e mostra a sua sequência. Em Dieta, a calculadora monta as metas de calorias e macros, e o painel do dia mostra quanto falta a cada prato lançado; as receitas ficam salvas. Em Medidas corporais, há gráfico de evolução e a gordura estimada pela fórmula da Marinha dos EUA.",
+    onde: { rotulo: "Gestão Individual → Treinos", caminho: "/gestao/treinos" },
+  },
+  {
     id: "2026-12-03-drumcam-v7",
     data: "2026-12-03",
     titulo: "Drumcam: girar a câmera, arrastar o zoom e baixar vídeos grandes",
