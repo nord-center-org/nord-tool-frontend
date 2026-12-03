@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-03-pendencias-apartamentos",
+    data: "2026-12-03",
+    titulo: "Pendências por apartamento, ligadas à Escadinha",
+    texto: "No Mapeamento de pendências, a subaba Apartamentos mostra os apartamentos da Entrega. Abra um deles e marque cada atividade da Escadinha como Concluída ou com Pendência, com foto pela câmera e descrição: a célula da Escadinha muda na hora, e o histórico do apartamento guarda quem marcou, quando e as fotos.",
+    onde: { rotulo: "Mapeamentos → Mapeamento de pendências → Apartamentos", caminho: "/mapeamentos/pendencias?aba=apartamentos" },
+  },
+  {
     id: "2026-12-03-entrega-unificada",
     data: "2026-12-03",
     titulo: "Entrega numa tela só",

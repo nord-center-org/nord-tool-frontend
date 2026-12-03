@@ -1,6 +1,7 @@
 import { AlertTriangle, Building2, HardHat } from "lucide-react";
 import { useSearchParams } from "react-router";
 
+import PendenciasApartamentos from "@/react-app/components/pendencias/PendenciasApartamentos";
 import PendenciasCanteiro from "@/react-app/components/pendencias/PendenciasCanteiro";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import { useAuth } from "@/react-app/hooks/useAuth";
@@ -18,7 +19,7 @@ export default function PendenciasPage() {
   const { usuario } = useAuth();
   const { obra, idObra } = useObra();
   const [params, setParams] = useSearchParams();
-  const aba: Aba = params.get("aba") === "apartamentos" ? "apartamentos" : "canteiro";
+  const aba: Aba = params.get("aba") === "canteiro" ? "canteiro" : "apartamentos";
   const podeEditar = podeAcessar(usuario?.permissoes, "MAPEAMENTOS", "ESCRITA");
   return (
     <div className="mx-auto">
@@ -33,7 +34,7 @@ export default function PendenciasPage() {
       </div>
       {aba === "canteiro"
         ? <PendenciasCanteiro podeEditar={podeEditar} idObra={idObra} nomeObra={obra?.nmObra ?? null} />
-        : <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">As pendências por apartamento, com as atividades da Escadinha, chegam na próxima entrega.</p>}
+        : <PendenciasApartamentos podeEditar={podeEditar} idObra={idObra} />}
     </div>
   );
 }
