@@ -65,7 +65,7 @@ export default function RelatorioFotograficoPage() {
 
   if (aberto !== null) {
     return (
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto">
         <EditorRelatorio id={aberto} podeEditar={podeEditar} ehAdmin={ehAdmin} modelos={modelos} nomeUsuario={usuario?.nome ?? null} onVoltar={() => { setAberto(null); void carregar(); }}
           onAlterado={atualizarResumo} onExcluido={id => { setRelatorios(l => (l ?? []).filter(x => x.id !== id)); setAberto(null); }} />
       </div>
@@ -73,7 +73,7 @@ export default function RelatorioFotograficoPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto">
       <CabecalhoPagina icone={Camera} titulo="Relatório fotográfico" subtitulo={ehAdmin ? "Os seus relatórios, os compartilhados com você e os de toda a equipe" : "Os seus relatórios e os compartilhados com você"}
         acoes={<>
           {ehAdmin && (

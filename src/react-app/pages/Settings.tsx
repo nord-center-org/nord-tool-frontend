@@ -176,7 +176,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="max-w-4xl animate-entrada mx-auto">
+    <div className=" animate-entrada mx-auto">
       <CabecalhoPagina icone={SettingsIcon} titulo="Configurações" subtitulo="Sua conta, a administração e os parâmetros das frentes de serviço" />
 
       <div className="bg-white rounded-3xl shadow-sm border border-slate-200/60 p-2 overflow-hidden">

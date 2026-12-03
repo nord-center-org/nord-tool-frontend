@@ -493,7 +493,7 @@ const App = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-12">
-      <header className="border border-slate-200 bg-white text-slate-800 shadow-sm rounded-2xl max-w-7xl mx-auto mb-8">
+      <header className="border border-slate-200 bg-white text-slate-800 shadow-sm rounded-2xl mx-auto mb-8">
         <div className="px-6 py-4 flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-2xl font-black flex items-center gap-2 text-emerald-600 tracking-tight">
             <Key className="w-6 h-6" /> Controle de Chaves
@@ -519,7 +519,7 @@ const App = () => {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto space-y-8">
+      <main className=" mx-auto space-y-8">
         {activeTab === 'dashboard' && (
           <div className="space-y-8">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

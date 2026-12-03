@@ -22,6 +22,18 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Escadinha: marque direto na grade e use tela cheia",
     texto: "Na visão A Escadinha, clique numa célula para marcar o status (executado com data, em execução, não se aplica…) sem ir ao 3D, e o modelo 3D muda junto. O botão Tela cheia abre só a grade, com os ciclos, as atividades e os pavimentos sempre à vista ao rolar.",
     onde: { rotulo: "Organizacional → Escadinha → A Escadinha", caminho: "/organizacional/escadinha" },
+    id: "2026-12-03-entrega-unificada",
+    data: "2026-12-03",
+    titulo: "Entrega numa tela só",
+    texto: "Agenda, Apartamentos e Dashboard viraram a tela Entrega: a lista dos apartamentos fica ao lado dos indicadores, e clicar num número (Reprovados, Agendados…) filtra a lista. Tudo é da obra escolhida no seu perfil, inclusive o controle do DAT, que agora bate com os outros números.",
+    onde: { rotulo: "Entrega", caminho: "/entrega" },
+  },
+  {
+    id: "2026-12-03-menu-busca-tela-cheia",
+    data: "2026-12-03",
+    titulo: "Menu com busca e telas na largura toda",
+    texto: "O menu lateral ganhou um campo de busca: digite parte do nome (por exemplo, \"chaves\") e só as telas que batem aparecem; Enter abre a primeira. Os cards do início agora mostram exatamente as mesmas telas do menu, e as telas usam a largura inteira do computador.",
+    onde: { rotulo: "Menu lateral → Buscar", caminho: "/" },
   },
   {
     id: "2026-12-03-relatorio-titulo-secao",
@@ -56,7 +68,7 @@ export const NOVIDADES: Novidade[] = [
     data: "2026-11-28",
     titulo: "Apartamentos: aviso claro na importação",
     texto: "Ao importar um arquivo que não é planilha, o NordTool agora avisa para enviar uma planilha .xlsx válida, em vez de mostrar um erro. O botão Atualizar agenda, que não funcionava, saiu da tela.",
-    onde: { rotulo: "Entrega → Apartamentos", caminho: "/apartamentos" },
+    onde: { rotulo: "Entrega → Apartamentos", caminho: "/entrega?vista=tabela" },
   },
   {
     id: "2026-11-27-bolinhas-braco",

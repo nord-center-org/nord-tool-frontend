@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Outlet, NavLink, useLocation } from "react-router";
+import { Outlet, NavLink, useLocation, useNavigate } from "react-router";
 import ErrorBoundary from "@/react-app/components/ErrorBoundary";
 import GatinhoSecreto from "@/react-app/components/davi/GatinhoSecreto";
 import MeuAvatarMini from "@/react-app/components/avatar/MeuAvatarMini";
@@ -17,87 +17,27 @@ import BotaoPrintLugia from "@/react-app/components/lugia/BotaoPrintLugia";
 import { EVENTO_DAVI, criarContadorToques } from "@/react-app/utils/segredo";
 import { alternarGrupo, grupoDaRota, lerGruposAbertos, rotaFavorita, salvarGruposAbertos } from "@/react-app/utils/menuLateral";
 import { alternarFavorito, itensFavoritos, lerFavoritosLocais, limparFavoritos, salvarFavoritosLocais } from "@/react-app/utils/menuFavoritos";
+import { GRUPOS_NAVEGACAO, buscarNoMenu, gruposPermitidos, type ItemNavegacao } from "@/react-app/utils/navegacao";
 import { ENDERECO_APK, mostrarBotaoAppAndroid } from "@/react-app/utils/appAndroid";
 import { menuFavoritoService } from "@/react-app/services/MenuFavoritoService";
 import { idGrupoMenu, jaViuTutorial, marcarTutorialVisto, tutorialDaTela, tutorialGeral, type PassoTutorial, type Tutorial as DadosTutorial } from "@/react-app/utils/tutorial";
-import { 
-  Database, BarChart3, Package, Settings, Menu, ChevronLeft, 
-  Home as HomeIcon, Briefcase, GraduationCap,
-  ClipboardCheck, AlertTriangle, Camera, FileText, BookOpen, 
-  TrendingUp, GitMerge, FileCheck, CalendarDays, Wallet, Dumbbell, Music, Book, Key, Heart, PiggyBank,
-  Ruler, ChevronDown, HelpCircle, Sparkles, LifeBuoy, Signpost, NotebookPen, Box, BrickWall, Smartphone, Layers, Gamepad2, Megaphone, type LucideIcon } from "lucide-react";
+import { Settings, Menu, ChevronLeft, ChevronDown, HelpCircle, Sparkles, BrickWall, Smartphone, Search } from "lucide-react";
 
 const armazenamento = () => (typeof window === "undefined" ? undefined : window.localStorage);
 
 export default function Layout() {
   const location = useLocation();
+  const navegar = useNavigate();
   const [toqueNoLogo] = useState(() => criarContadorToques(5, 3000));
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { usuario } = useAuth();
   const { obras, idObra, obra, trocarObra } = useObra();
 
-  const menuGroups = [
-    {
-      title: "Visão Geral",
-      items: [
-        { path: "/", label: "Início", icon: HomeIcon },
-        { path: "/lugia", label: "Lugia (IA)", icon: Sparkles },
-        { path: "/sac", label: "SAC", icon: LifeBuoy },
-      ]
-    },
-    {
-      title: "Entrega",
-      items: [
-        { path: "/entregas", label: "Agenda", icon: Package },
-        { path: "/apartamentos", label: "Apartamentos", icon: Database },
-        { path: "/dashboard", label: "Dashboard", icon: BarChart3 },
-      ]
-    },
-    {
-      title: "Mapeamentos",
-      items: [
-        { path: "/mapeamentos/conferencias", label: "Contagens e quantitativos", icon: ClipboardCheck },
-        { path: "/mapeamentos/pendencias", label: "Mapeamento de pendências", icon: AlertTriangle },
-        { path: "/mapeamentos/relatorio-fotografico", label: "Relatório fotográfico", icon: Camera },
-        { path: "/mapeamentos/placas", label: "Placas", icon: Signpost },
-        { path: "/mapeamentos/bloco-notas", label: "Bloco de notas", icon: NotebookPen },
-        { path: "/mapeamentos/cubicagem", label: "Cubicagem", icon: Box },
-        { path: "/mapeamentos/lote-ceramica", label: "Controle de Lote de Cerâmica", icon: Layers },
-      ]
-    },
-    {
-      title: "Organizacional",
-      items: [
-        { path: "/organizacional/rte", label: "RTE", icon: FileText },
-        { path: "/organizacional/diario-obras", label: "Diário de obras", icon: BookOpen },
-        { path: "/organizacional/escadinha", label: "Escadinha", icon: TrendingUp },
-        { path: "/organizacional/fluxograma", label: "Fluxo de atividades", icon: GitMerge },
-        { path: "/organizacional/controle-chaves", label: "Controle de chaves", icon: Key },
-        { path: "/treinamentos", label: "Controle de treinamentos", icon: GraduationCap },
-        { path: "/organizacional/fvs", label: "Controle de FVs", icon: FileCheck },
-        { path: "/organizacional/projetos", label: "Controle de projetos", icon: Briefcase },
-        { path: "/organizacional/cronograma", label: "Cronograma semanal", icon: CalendarDays },
-        { path: "/organizacional/medicoes", label: "Medições", icon: Ruler },
-      ]
-    },
-    {
-      title: "Gestão Individual",
-      items: [
-        { path: "/gestao/financeiro", label: "Gestão financeira", icon: Wallet },
-        { path: "/gestao/treinos", label: "Treinos", icon: Dumbbell },
-        { path: "/gestao/repertorio", label: "Estúdio", icon: Music },
-        { path: "/gestao/academico", label: "Desenvolvimento acadêmico", icon: Book },
-        { path: "/gestao/casamento", label: "Casamento", icon: Heart },
-        { path: "/gestao/caixinha", label: "Caixinha", icon: PiggyBank },
-        { path: "/gestao/games", label: "Games", icon: Gamepad2 },
-        { path: "/gestao/marketing", label: "Marketing", icon: Megaphone },
-      ]
-    },
-  ];
-
-  const gruposVisiveis = menuGroups
-    .map(group => ({ ...group, items: group.items.filter(item => podeAbrirRota(usuario?.permissoes, item.path)) }))
-    .filter(group => group.items.length > 0);
+  const gruposVisiveis = gruposPermitidos(GRUPOS_NAVEGACAO, path => podeAbrirRota(usuario?.permissoes, path));
+  // Busca do menu: digitar parte do nome mostra só as telas que batem, com os grupos abertos.
+  const [busca, setBusca] = useState("");
+  const gruposDoMenu = buscarNoMenu(gruposVisiveis, busca);
+  const buscando = busca.trim().length > 0;
   const grupoAtual = grupoDaRota(gruposVisiveis, location.pathname);
 
   // Grupos começam recolhidos; o menu lembra o que cada pessoa deixou aberto.
@@ -144,14 +84,14 @@ export default function Layout() {
   };
   const listaFavoritos = itensFavoritos(favoritos, gruposVisiveis);
 
-  const itemDoMenu = (item: { path: string; label: string; icon: LucideIcon }, noGrupoFavoritos = false) => {
+  const itemDoMenu = (item: ItemNavegacao, noGrupoFavoritos = false) => {
     const favorito = favoritos.includes(item.path);
     return (
       <div key={item.path} className="group/item relative">
         <NavLink
           to={item.path}
           end={item.path === "/"}
-          onClick={() => setSidebarOpen(false)}
+          onClick={() => { setSidebarOpen(false); setBusca(""); }}
           className={({ isActive }) =>
             `flex items-center gap-3 py-2.5 pl-3 pr-10 rounded-xl transition-all duration-200 text-sm active:scale-[0.98] ${
               isActive
@@ -279,7 +219,23 @@ export default function Layout() {
           )}
 
           <nav className="flex-1 space-y-1 overflow-y-auto px-4 py-4 no-scrollbar" aria-label="Módulos">
-            {listaFavoritos.length > 0 && (
+            <div className="relative px-1 pb-2">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-[calc(50%+4px)] text-slate-400" aria-hidden="true" />
+              <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Ex.: chaves"
+                aria-label="Buscar tela no menu" data-busca-menu
+                onKeyDown={e => {
+                  if (e.key === "Escape") setBusca("");
+                  if (e.key === "Enter") {
+                    const primeiro = gruposDoMenu[0]?.items[0];
+                    if (primeiro) { navegar(primeiro.path); setBusca(""); setSidebarOpen(false); }
+                  }
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100" />
+            </div>
+            {buscando && gruposDoMenu.length === 0 && (
+              <p role="status" className="px-3 py-4 text-center text-sm text-slate-500">Nenhuma tela com “{busca.trim()}”.</p>
+            )}
+            {!buscando && listaFavoritos.length > 0 && (
               <div>
                 <p className="flex items-center gap-1.5 px-3 py-2 text-[11px] font-extrabold uppercase tracking-widest text-orange-500">
                   <BrickWall className="h-3.5 w-3.5" aria-hidden="true" />Favoritos
@@ -289,10 +245,10 @@ export default function Layout() {
                 </div>
               </div>
             )}
-            {gruposVisiveis.map(group => {
-              // A Visão Geral (só Início) fica sempre à mostra.
+            {gruposDoMenu.map(group => {
+              // A Visão Geral (só Início) fica sempre à mostra; na busca, todo grupo que achou algo abre.
               const fixo = group.items.length === 1 && group.items[0].path === "/";
-              const aberto = fixo || abertos.includes(group.title);
+              const aberto = fixo || buscando || abertos.includes(group.title);
               const idLista = idGrupoMenu(group.title);
               return (
                 <div key={group.title}>

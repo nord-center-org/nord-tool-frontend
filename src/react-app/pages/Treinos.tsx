@@ -41,7 +41,7 @@ export default function TreinosPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto">
       <CabecalhoPagina icone={Dumbbell} titulo="Treinos" subtitulo={`${naSemana} treino${naSemana === 1 ? "" : "s"} nesta semana`}
         acoes={<button type="button" onClick={() => setEditando("novo")} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700"><Plus className="h-4 w-4" /> Nova ficha</button>} />
 
