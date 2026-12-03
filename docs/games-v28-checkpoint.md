@@ -55,11 +55,11 @@ Nick confirmou manter os 21 jogos existentes e adicionar os gêneros ausentes do
 | Roguelike de masmorra | Fuga da Masmorra (validar progressão roguelike) |
 | Ondas de mortos-vivos | Horda Zumbi |
 | FPS de alta mobilidade | Arena Voxel (validar loadout, mobilidade e Copa) |
-| Artilharia por turnos | Torres em Colapso (validar que a proposta cobre turnos e terreno destrutível) |
+| Artilharia por turnos | Torres em Colapso (regras de tiros por turno, vento e terreno destrutível confirmadas) |
 | Tower defense | Defesa de Base |
 | Tanques top-down | Tanques de Aço (validar perspectiva/controle) |
 | Kart com itens | Kart Turbo & Balões (validar corrida e itens) |
-| Corrida de rua/nitro | Caos Urbano (aproveitar apenas o modo de corrida se atender ao loop) |
+| Corrida de rua/nitro | Caos Urbano (corrida de rua com postos, nitro e derrapagem) |
 | Corrida top-down compacta | Novo módulo |
 | Futebol arcade 2.5D | Novo módulo |
 | Batalha de ritmo | Batalha de Banda |
@@ -72,7 +72,7 @@ Nick confirmou manter os 21 jogos existentes e adicionar os gêneros ausentes do
 | Puzzle de blocos | Encaixe Versus |
 | Pesca arcade | Pescaria & Submarino |
 
-Oito jogos atuais sem correspondência direta permanecem no catálogo conforme a decisão do Nick: Duelo ao Meio-Dia, Guerra Naval, Coroa Maldita, Corrida Espacial, Corrida do Ouro, Caos Urbano (além da corrida), Chefão Colossal e Torres em Colapso (se não cobrir artilharia). A lista final cresce com os módulos novos que forem necessários; o cruzamento precisa ser validado ao ler cada ficha do PDF e cada regra existente.
+Os jogos atuais sem correspondência direta permanecem no catálogo conforme a decisão do Nick: Duelo ao Meio-Dia, Guerra Naval, Coroa Maldita, Corrida Espacial, Corrida do Ouro, Caos Urbano (além da corrida), Chefão Colossal e Torres em Colapso (se não cobrir artilharia). A lista final cresce com os módulos novos que forem necessários; o cruzamento precisa ser validado ao ler cada ficha do PDF e cada regra existente.
 
 ## Estado após retomada (2026-12-03)
 
@@ -91,4 +91,4 @@ Oito jogos atuais sem correspondência direta permanecem no catálogo conforme a
 4. Jogos de plataforma/arena: lutador 2.5D, artefatos e parkour.
 5. Jogos esportivos e validação dos jogos existentes contra o PDF.
 
-Truco e Dominó estão registrados e jogáveis pela Central na branch, mas precisam de validação pelo build completo e em dispositivos reais. Os 9 outros gêneros sem equivalente direto continuam pendentes. Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
+Truco e Dominó estão registrados e jogáveis pela Central na branch, mas precisam de validação pelo build completo e em dispositivos reais. Os 7 outros módulos novos sem equivalente direto continuam pendentes. Cada módulo será marcado jogável apenas quando estiver ligado ao catálogo, ao registro, ao motor da tela/celular e à moldura comum, com regras e testes próprios.
