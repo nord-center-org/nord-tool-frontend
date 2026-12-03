@@ -24,6 +24,7 @@ export interface EstadoTruco {
   proximo: number;
   vazas: VazaTruco[];
   valorAposta: number;
+  valorAceito: number;
   pedidaPor: TimeTruco | null;
   pendente: boolean;
   encerrada: boolean;
@@ -86,6 +87,7 @@ export function criarEstadoTruco(op: {
     variante, jogadores, alvo: Math.max(2, Math.min(12, op.alvo ?? 12)), placar: op.placar ?? [0, 0],
     mao: op.mao ?? 1, dealer, vira, manilha: variante === "paulista" ? proximaManilha(vira) : "4",
     maos, proximo: (dealer + 1) % jogadores, vazas: [], valorAposta: variante === "mineiro" ? 2 : 1,
+    valorAceito: variante === "mineiro" ? 2 : 1,
     pedidaPor: null, pendente: false, encerrada: false, vencedor: null, ultimoEvento: "Cartas distribuídas",
   };
 }
@@ -123,7 +125,7 @@ export function aplicarAcaoTruco(estado: EstadoTruco, acao: AcaoTruco): EstadoTr
   };
   const time = timeDoJogador(acao.jogador, e.jogadores);
   const fechaMao = (ganhador: TimeTruco, msg: string) => {
-    e.placar[ganhador] += e.valorAposta;
+    e.placar[ganhador] += e.valorAceito;
     e.vencedor = e.placar[ganhador] >= e.alvo ? ganhador : null;
     e.encerrada = true;
     e.ultimoEvento = msg;
@@ -131,6 +133,7 @@ export function aplicarAcaoTruco(estado: EstadoTruco, acao: AcaoTruco): EstadoTr
   if (e.pendente) {
     if (acao.tipo === "aceitar") {
       e.pendente = false;
+      e.valorAceito = e.valorAposta;
       e.ultimoEvento = "Aposta aceita: " + e.valorAposta;
       return e;
     }
@@ -139,6 +142,7 @@ export function aplicarAcaoTruco(estado: EstadoTruco, acao: AcaoTruco): EstadoTr
       return e;
     }
     if (acao.tipo === "pedir" && e.pedidaPor !== time && SUBIR[e.valorAposta]) {
+      e.valorAceito = e.valorAposta;
       e.valorAposta = SUBIR[e.valorAposta];
       e.pedidaPor = time;
       e.ultimoEvento = "Aposta aumentada para " + e.valorAposta;
