@@ -5,11 +5,13 @@ export type CodigoRede = "YOUTUBE" | "INSTAGRAM" | "TIKTOK";
 export interface ContaMarketing { id: number; cdRede: CodigoRede; txNome: string; txFoto: string | null; dhCriacao: string }
 export interface RedeMarketing { cdRede: CodigoRede; nmRede: string; inConfigurada: boolean; contas: ContaMarketing[] }
 export interface MidiaMarketing { id: string; nrTamanhoParte: number; nrPartes: number }
-export type StatusPublicacao = "ENVIANDO" | "PUBLICADO" | "PRIVADO" | "ERRO";
+export type StatusPublicacao = "ENVIANDO" | "PUBLICADO" | "PRIVADO" | "ERRO" | "AGENDADO" | "PROCESSANDO" | "INDETERMINADO" | "CANCELADO";
 export interface PublicacaoMarketing {
   id: number; idConta: number; cdRede: CodigoRede; txConta: string; txTitulo: string; inPublico: boolean;
-  cdStatus: StatusPublicacao; txLink: string | null; txAviso: string | null; dhCriacao: string; dhAtualizacao: string;
+  cdStatus: StatusPublicacao; txLink: string | null; txAviso: string | null; dhCriacao: string; dhAtualizacao: string; dhAgendada?: string | null;
 }
+export interface ContatoFilaTikTok { apelido: string; privado: boolean; duracaoMaximaSegundos: number }
+export interface OpcaoFilaTikTok { agendarPara: string; confirmouTermos: boolean; marcaPropria: boolean; geradoPorIa: boolean }
 export interface PostMarketing {
   id: string; txTitulo: string; txMiniatura: string | null; txLink: string | null; txData: string | null;
   nrViews: number | null; nrCurtidas: number | null; nrComentarios: number | null;
@@ -37,6 +39,13 @@ export const marketingService = {
     apiFetch<PublicacaoMarketing[]>("/marketing/publicacoes", {
       method: "POST", body: JSON.stringify({ idMidia, txTitulo, txLegenda, inPublico, idsContas }),
     }),
+  validarFilaTikTok: (idConta: number) =>
+    apiFetch<ContatoFilaTikTok>(`/marketing/publicacoes/fila-privada/contas/${idConta}`),
+  agendarPrivado: (idMidia: string, txTitulo: string, txLegenda: string, idConta: number, filaPrivada: OpcaoFilaTikTok) =>
+    apiFetch<PublicacaoMarketing[]>("/marketing/publicacoes/fila-privada", {
+      method: "POST", body: JSON.stringify({ idMidia, txTitulo, txLegenda, inPublico: false, idsContas: [idConta], filaPrivada }),
+    }),
+  cancelarPrivado: (id: number) => apiFetch<void>(`/marketing/publicacoes/fila-privada/${id}`, { method: "DELETE" }),
   publicacoes: () => apiFetch<PublicacaoMarketing[]>("/marketing/publicacoes"),
   painel: (atualizar = false) => apiFetch<PainelMarketing[]>(`/marketing/painel${atualizar ? "?atualizar=true" : ""}`),
 };

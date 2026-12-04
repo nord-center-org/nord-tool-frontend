@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, FileStack, FolderKanban, Layers, Loader2, Plus, Repeat, Search, Trash2, UserCheck, X } from "lucide-react";
 import Campo, { classeInput } from "@/react-app/components/casamento/Campo";
 import ModalBase from "@/react-app/components/casamento/ModalBase";
@@ -41,37 +41,64 @@ function SeloEntrega({ n }: { n: number }) {
 /** Campo "Liberado para": busca só na base do TRC ativo, com a função ao lado. */
 function CampoPessoa({ pessoas, valor, onMudar }: { pessoas: PessoaTrc[]; valor: string; onMudar: (v: string) => void }) {
   const [aberto, setAberto] = useState(false);
-  const [ativo, setAtivo] = useState(0);
+  const [ativo, setAtivo] = useState<string | null>(null);
   const sugestoes = useMemo(() => buscarPessoas(pessoas, valor), [pessoas, valor]);
   const escolhida = pessoaDaLista(pessoas, valor);
   const caixa = useRef<HTMLDivElement>(null);
-  const escolher = (p: PessoaTrc) => { onMudar(p.nmFuncionario); setAberto(false); };
+  const listaId = useId();
+  const opcaoId = (nome: string) => `${listaId}-opcao-${encodeURIComponent(nome)}`;
+  const expandido = aberto && sugestoes.length > 0;
+  const indiceAtivo = expandido ? Math.max(0, sugestoes.findIndex(p => p.nmFuncionario === ativo)) : -1;
+  const opcaoAtiva = sugestoes[indiceAtivo];
+  const idAtivo = opcaoAtiva ? opcaoId(opcaoAtiva.nmFuncionario) : undefined;
+  useEffect(() => {
+    if (ativo && idAtivo) document.getElementById(idAtivo)?.scrollIntoView({ block: "nearest" });
+  }, [ativo, idAtivo]);
+  const fechar = () => { setAberto(false); setAtivo(null); };
+  const escolher = (p: PessoaTrc) => { onMudar(p.nmFuncionario); fechar(); };
   return (
-    <div ref={caixa} className="relative" onBlur={e => { if (!caixa.current?.contains(e.relatedTarget as Node)) setAberto(false); }}>
-      <input role="combobox" aria-expanded={aberto} aria-controls="lista-pessoas-trc" aria-label="Liberado para" autoComplete="off"
+    <div ref={caixa} className="relative" onBlur={e => { if (!caixa.current?.contains(e.relatedTarget as Node)) fechar(); }}>
+      <input role="combobox" aria-expanded={expandido} aria-controls={expandido ? listaId : undefined}
+        aria-activedescendant={idAtivo} aria-autocomplete="list"
+        aria-label="Liberado para" autoComplete="off"
         value={valor} placeholder="Digite o nome ou a função" className={`${classeInput} ${escolhida ? "pr-9" : ""}`}
         onFocus={() => setAberto(true)}
-        onChange={e => { onMudar(e.target.value); setAberto(true); setAtivo(0); }}
+        onChange={e => { onMudar(e.target.value); setAberto(true); setAtivo(null); }}
         onKeyDown={e => {
-          if (e.key === "ArrowDown") { e.preventDefault(); setAtivo(a => Math.min(a + 1, sugestoes.length - 1)); }
-          else if (e.key === "ArrowUp") { e.preventDefault(); setAtivo(a => Math.max(a - 1, 0)); }
-          else if (e.key === "Enter" && aberto && sugestoes[ativo]) { e.preventDefault(); escolher(sugestoes[ativo]); }
-          else if (e.key === "Escape") setAberto(false);
+          if ((e.key === "ArrowDown" || e.key === "ArrowUp") && sugestoes.length > 0) {
+            e.preventDefault();
+            const delta = e.key === "ArrowDown" ? 1 : -1;
+            const proximo = expandido ? Math.max(0, Math.min(indiceAtivo + delta, sugestoes.length - 1))
+              : delta > 0 ? 0 : sugestoes.length - 1;
+            const nome = sugestoes[proximo].nmFuncionario;
+            setAberto(true);
+            setAtivo(nome);
+          } else if (e.key === "Enter" && opcaoAtiva) {
+            e.preventDefault();
+            escolher(opcaoAtiva);
+          } else if (e.key === "Escape" && aberto) {
+            // O primeiro Esc fecha as sugestões, não o modal de entrega.
+            e.stopPropagation();
+            fechar();
+          }
         }} />
       {escolhida && <UserCheck className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-teal-600" aria-hidden />}
-      {aberto && (
-        <ul id="lista-pessoas-trc" role="listbox" className="absolute z-10 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
-          {sugestoes.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-slate-500">{pessoas.length ? "Ninguém ativo no TRC com esse nome." : "O TRC da obra ainda não foi importado (tela Treinamentos)."}</li>
-          ) : sugestoes.map((p, i) => (
-            <li key={p.nmFuncionario} role="option" aria-selected={i === ativo} tabIndex={-1}
-              onMouseDown={e => { e.preventDefault(); escolher(p); }}
-              className={`flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2 text-sm ${i === ativo ? "bg-blue-50" : "hover:bg-slate-50"}`}>
+      {expandido && (
+        <ul id={listaId} role="listbox" aria-label="Pessoas ativas no TRC" className="absolute z-10 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+          {sugestoes.map((p, i) => (
+            <li key={p.nmFuncionario} id={opcaoId(p.nmFuncionario)} role="option" aria-selected={i === indiceAtivo}
+              onMouseDown={e => e.preventDefault()} onClick={() => escolher(p)}
+              className={`flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2 text-sm ${i === indiceAtivo ? "bg-blue-50" : "hover:bg-slate-50"}`}>
               <span className="font-semibold text-slate-800">{p.nmFuncionario}</span>
               <span className="truncate text-xs text-slate-500">{p.nmFuncao ?? "—"}</span>
             </li>
           ))}
         </ul>
+      )}
+      {aberto && !expandido && (
+        <p role="status" className="absolute z-10 mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-500 shadow-lg">
+          {pessoas.length ? "Ninguém ativo no TRC com esse nome." : "O TRC da obra ainda não foi importado (tela Treinamentos)."}
+        </p>
       )}
     </div>
   );

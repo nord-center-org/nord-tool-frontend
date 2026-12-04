@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { apartamentoVistoriaService } from '../services/ApartamentoVistoriaService';
 import { ControleChavesService, type ApartamentoControleChaves, type FerramentaControleChaves, type TipoItemControleChaves, type DashboardControleChaves, type RetiradaControleChaves, type PessoaControleChaves } from '../services/ControleChavesService';
 import { EVENTO_OBRA_CONTROLE_CHAVES, lerObraControleChaves } from '../utils/preferenciasControleChaves';
+import { itemDaRetirada } from '../utils/itemControleChaves';
 import { ColumnFilter as HistoricoColumnFilter } from '../components/ColumnFilter';
 import { VALOR_VAZIO, normalizarTexto, normalizarData, compararValores, type DirecaoOrdenacao } from '../utils/filtroColuna';
 
@@ -155,7 +156,7 @@ function TabelaRetiradasAbertas({ titulo, itens, carregando, erro, recebendoId, 
                 <td className="py-4">
                   {retiradaAberta(r) && <button disabled={recebendoId === r.idRequisicao}
                     onClick={() => onReceber(r)}
-                    title="Chave Recebida"
+                    title={r.nmTipoItem === 'FERRAMENTA' ? 'Receber ferramenta' : 'Receber chave'}
                     aria-label={`Confirmar recebimento de ${r.cdCodigoRetirada}`}
                     className="p-2 bg-emerald-100 text-emerald-700 rounded-lg hover:bg-emerald-200 transition-colors"
                   >
@@ -175,6 +176,7 @@ const App = () => {
   const { usuario } = useAuth();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [modalType, setModalType] = useState<string | null>(null);
+  const itemRetiradaId = useId();
   const [editingColab, setEditingColab] = useState<ModalItem | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState<number | 'todos'>(20);
@@ -436,6 +438,7 @@ const App = () => {
   };
 
   const retiradaSelecionada = editingColab && 'cdCodigoRetirada' in editingColab ? editingColab : null;
+  const itemRetiradaSelecionada = itemDaRetirada(retiradaSelecionada);
 
   const handleCriarRetirada = async () => {
     if (salvandoRetirada) return;
@@ -863,14 +866,14 @@ const App = () => {
                 </>
               ) : modalType === 'confirmar' ? (
                 <>
-                  <p className="text-slate-600">Confirma o recebimento da retirada <strong className="text-slate-900">{retiradaSelecionada?.cdCodigoRetirada}</strong>, apartamento <strong className="text-slate-900">{retiradaSelecionada?.apartamentoControleChavesDto?.nmApartamentoVistoria ?? retiradaSelecionada?.ferramentaControleChavesDto?.nmFerramenta}</strong>?</p>
+                  <p className="text-slate-600">Confirma o recebimento da retirada <strong className="text-slate-900">{retiradaSelecionada?.cdCodigoRetirada}</strong>, {itemRetiradaSelecionada.rotulo.toLocaleLowerCase('pt-BR')} <strong className="text-slate-900">{itemRetiradaSelecionada.nome || VALOR_VAZIO}</strong>?</p>
                   <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Recebido por <strong>{usuario?.nome ?? 'você'}</strong> (usuário logado).</p>
                   <button disabled={recebendoId !== null} onClick={handleReceberRetirada} className="w-full bg-slate-900 disabled:opacity-50 hover:bg-slate-800 text-white font-bold py-3 rounded-xl mt-4 transition-colors">{recebendoId !== null ? 'Confirmando...' : 'Confirmar'}</button>
                 </>
               ) : modalType === 'editarRetirada' ? (
                 <>
-                  <label className="block text-sm font-semibold text-slate-600">Apartamento</label>
-                  <input readOnly defaultValue={retiradaSelecionada?.apartamentoControleChavesDto?.nmApartamentoVistoria ?? retiradaSelecionada?.ferramentaControleChavesDto?.nmFerramenta} className="w-full p-3 bg-slate-100 text-slate-500 border border-slate-200 rounded-xl cursor-not-allowed" />
+                  <label htmlFor={itemRetiradaId} className="block text-sm font-semibold text-slate-600">{itemRetiradaSelecionada.rotulo}</label>
+                  <input id={itemRetiradaId} readOnly value={itemRetiradaSelecionada.nome} className="w-full p-3 bg-slate-100 text-slate-500 border border-slate-200 rounded-xl cursor-not-allowed" />
                   <label className="block text-sm font-semibold text-slate-600">Retirado Por</label>
                   <input readOnly defaultValue={retiradaSelecionada?.retiranteControleChavesDto.nmPessoaRetirante} className="w-full p-3 bg-slate-100 text-slate-500 border border-slate-200 rounded-xl cursor-not-allowed" />
                   <label className="block text-sm font-semibold text-slate-600">Status</label>

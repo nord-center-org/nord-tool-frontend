@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, ArrowRight, AudioLines, Captions, ChevronLeft, ChevronRight, Download, Flag, LayoutTemplate, Loader2, Pause, Play, Plus, Redo2,
   Scissors, SkipBack, SlidersHorizontal, Trash2, Type, Undo2, Upload, X,
@@ -14,6 +14,7 @@ import {
 import { edicoes, faixas, galeria, idAleatorio, type ItemGaleria } from "../armazenamento";
 import { BotaoIcone, Deslizador } from "../ui";
 import { MotorEdicao, type FonteEdicao } from "./motor";
+import { ExportacaoCancelada, SalvamentoEditor } from "./operacoesEditor";
 import { abrirMusica, sincronizarMusicas } from "@/react-app/components/repertorio/sincronizacao";
 import type { Musica } from "@/react-app/utils/musica/repertorioDb";
 
@@ -57,6 +58,18 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
   const [selTexto, setSelTexto] = useState<string | null>(null);
   const [marcas, setMarcas] = useState<{ entrada: number | null; saida: number | null }>({ entrada: null, saida: null });
   const [exportando, setExportando] = useState<number | null>(null);
+  const [faseExportacao, setFaseExportacao] = useState<"gravando" | "cancelando" | "guardando" | null>(null);
+  const exportacaoAtiva = useRef<typeof faseExportacao>(null);
+  const [fechando, setFechando] = useState(false);
+  const fechandoAgora = useRef(false);
+  const [avisoSalvamento, setAvisoSalvamento] = useState<string | null>(null);
+  const projetoAtual = useRef<ProjetoEdicao | null>(null);
+  const projetoInicial = useRef<ProjetoEdicao | null>(null);
+  const salvamentoTemAlteracao = useRef(false);
+  const timerSalvamento = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const salvamento = useMemo(() => new SalvamentoEditor<ProjetoEdicao>(p =>
+    edicoes.guardar({ id: item.id, projeto: p, atualizadoEm: Date.now(), faixas: p.externo ? [p.externo.faixaId] : [] })
+  ), [item.id]);
   const [ondaExterna, setOndaExterna] = useState<{ picos: number[]; duracao: number } | null>(null);
   const [sincronizando, setSincronizando] = useState(false);
   const motor = useRef<MotorEdicao | null>(null);
@@ -116,6 +129,7 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
         fontes.current = lista;
         motor.current = m;
         m.ouvir((tempo, toca) => { setT(tempo); setTocando(toca); });
+        projetoInicial.current = p;
         setProjeto(p);
         setSelCamera(cameras[0].id);
       } catch (e) {
@@ -133,18 +147,42 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
     if (m.comp.canvas.parentElement !== p) p.prepend(m.comp.canvas);
   }, [projeto]);
 
-  // Cada mudança vai para o motor e, logo depois, para o aparelho.
+  // A ref já aponta para a edição renderizada antes de um clique em Fechar/Esc.
+  useLayoutEffect(() => { projetoAtual.current = projeto; }, [projeto]);
   useEffect(() => {
     if (!projeto) return;
     motor.current?.atualizar(projeto);
-    const id = setTimeout(() => {
-      void edicoes.guardar({ id: item.id, projeto, atualizadoEm: Date.now(), faixas: projeto.externo ? [projeto.externo.faixaId] : [] }).catch(() => undefined);
+    if (projeto === projetoInicial.current && !salvamentoTemAlteracao.current) return;
+    salvamentoTemAlteracao.current = true;
+    timerSalvamento.current = setTimeout(() => {
+      void salvamento.guardar(projeto).then(
+        () => { if (projetoAtual.current === projeto) setAvisoSalvamento(null); },
+        () => { if (projetoAtual.current === projeto) setAvisoSalvamento("Não foi possível salvar a edição neste aparelho."); }
+      );
     }, 700);
-    return () => clearTimeout(id);
-  }, [projeto, item.id]);
+    return () => clearTimeout(timerSalvamento.current);
+  }, [projeto, salvamento]);
+
+  const fecharEditor = useCallback(async () => {
+    if (fechandoAgora.current || exportacaoAtiva.current) return;
+    const ultimo = projetoAtual.current;
+    if (!ultimo || (ultimo === projetoInicial.current && !salvamentoTemAlteracao.current)) { fechar(); return; }
+    fechandoAgora.current = true;
+    setFechando(true);
+    clearTimeout(timerSalvamento.current);
+    try {
+      await salvamento.guardar(ultimo);
+      fechar();
+    } catch {
+      setAvisoSalvamento("Não deu para salvar as mudanças. O editor continua aberto; tente fechar novamente.");
+      fechandoAgora.current = false;
+      setFechando(false);
+    }
+  }, [fechar, salvamento]);
 
   /** Muda o projeto guardando o desfazer (mexidas seguidas do mesmo controle viram uma só). */
   const mudar = useCallback((f: (p: ProjetoEdicao) => ProjetoEdicao, grupo?: string) => {
+    if (fechandoAgora.current || exportacaoAtiva.current) return;
     setProjeto(p => {
       if (!p) return p;
       const n = f(p);
@@ -157,8 +195,8 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
       return n;
     });
   }, []);
-  const voltar = useCallback(() => setProjeto(p => { const a = desfazer.current.pop(); if (!a || !p) return p; refazer.current.push(p); return a; }), []);
-  const avancar = useCallback(() => setProjeto(p => { const a = refazer.current.pop(); if (!a || !p) return p; desfazer.current.push(p); return a; }), []);
+  const voltar = useCallback(() => { if (!fechandoAgora.current && !exportacaoAtiva.current) setProjeto(p => { const a = desfazer.current.pop(); if (!a || !p) return p; refazer.current.push(p); return a; }); }, []);
+  const avancar = useCallback(() => { if (!fechandoAgora.current && !exportacaoAtiva.current) setProjeto(p => { const a = refazer.current.pop(); if (!a || !p) return p; desfazer.current.push(p); return a; }); }, []);
 
   const total = projeto ? duracaoEditada(projeto.cortes) : 0;
   const tFonte = projeto ? paraFonte(projeto.cortes, t)?.tFonte ?? 0 : 0;
@@ -186,12 +224,23 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
     if (selTrecho) mudar(p => ({ ...p, cortes: apagarTrecho(p.cortes, selTrecho) }));
   }, [marcas, selTrecho, mudar]);
 
+  const cancelarExportacao = useCallback(() => {
+    if (exportacaoAtiva.current !== "gravando") return;
+    exportacaoAtiva.current = "cancelando";
+    setFaseExportacao("cancelando");
+    motor.current?.cancelarExportacao();
+  }, []);
+
   // ---------------------------------------------------------- teclado
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement;
       if (alvo.closest("input, textarea, select, [contenteditable]")) return;
       const k = e.key.toLowerCase();
+      if (exportacaoAtiva.current || fechandoAgora.current) {
+        if (k === "escape") { e.preventDefault(); cancelarExportacao(); }
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); if (e.shiftKey) avancar(); else voltar(); return; }
       if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); avancar(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -203,11 +252,11 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
       else if (k === "arrowleft") ir(t - (e.shiftKey ? 1 : 1 / 30));
       else if (k === "arrowright") ir(t + (e.shiftKey ? 1 : 1 / 30));
       else if (k === "home") ir(0);
-      else if (k === "escape" && exportando === null) fechar();
+      else if (k === "escape") { e.preventDefault(); void fecharEditor(); }
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [alternar, dividirAqui, apagarSelecao, ir, t, voltar, avancar, fechar, exportando]);
+  }, [alternar, dividirAqui, apagarSelecao, ir, t, voltar, avancar, fecharEditor, cancelarExportacao]);
 
   // ---------------------------------------------------------- arrastar câmeras no programa (aba Layout)
   const camadasAgora = projeto ? camadasNoTempo(projeto, tFonte) : [];
@@ -307,11 +356,16 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
   // ---------------------------------------------------------- exportar
   const exportar = async () => {
     const m = motor.current;
-    if (!m || !projeto) return;
+    if (!m || !projeto || exportacaoAtiva.current || fechandoAgora.current) return;
+    exportacaoAtiva.current = "gravando";
+    setFaseExportacao("gravando");
     setExportando(0);
     setAviso(null);
     try {
-      const blob = await m.exportar(f => setExportando(f));
+      const blob = await m.exportar(f => { if (exportacaoAtiva.current === "gravando") setExportando(f); });
+      if (exportacaoAtiva.current !== "gravando") throw new ExportacaoCancelada();
+      exportacaoAtiva.current = "guardando";
+      setFaseExportacao("guardando");
       const ext = blob.type.includes("mp4") ? "mp4" : "webm";
       const base = item.nome.replace(/\.[^.]+$/, "");
       await galeria.salvar({
@@ -320,12 +374,14 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
       });
       setAviso("Vídeo editado pronto na Galeria.");
     } catch (e) {
-      setAviso(e instanceof Error ? `A exportação não terminou: ${e.message}` : "A exportação não terminou.");
+      setAviso(e instanceof ExportacaoCancelada ? e.message
+        : e instanceof Error ? `A exportação não terminou: ${e.message}` : "A exportação não terminou.");
     } finally {
+      exportacaoAtiva.current = null;
+      setFaseExportacao(null);
       setExportando(null);
     }
   };
-  const cancelarExportacao = () => { void motor.current?.cancelarExportacao(); setExportando(null); setAviso("Exportação cancelada."); };
 
   const baixarSrt = () => {
     if (!projeto) return;
@@ -346,19 +402,21 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
     <div className="fixed inset-0 z-[95] flex flex-col bg-[#0f1115] text-slate-200" role="dialog" aria-modal aria-label={`Editor de vídeo: ${item.nome}`} data-tema-fixo>
       {/* Barra de cima */}
       <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-white/10 bg-[#181b22] px-2">
-        <BotaoIcone rotulo="Fechar o editor (Esc)" onClick={fechar}><X className="h-4 w-4" /></BotaoIcone>
+        <BotaoIcone rotulo="Fechar o editor (Esc)" onClick={() => void fecharEditor()} disabled={fechando || faseExportacao !== null}><X className="h-4 w-4" /></BotaoIcone>
         <p className="min-w-0 flex-1 truncate text-sm font-bold text-white" title={item.nome}>
           Editor · {item.nome}
           {!multicam && <span className="ml-2 text-[11px] font-normal text-slate-500">(vídeo de uma câmera só)</span>}
         </p>
         <BotaoIcone rotulo="Desfazer (Ctrl+Z)" onClick={voltar} disabled={!desfazer.current.length}><Undo2 className="h-4 w-4" /></BotaoIcone>
         <BotaoIcone rotulo="Refazer (Ctrl+Shift+Z)" onClick={avancar} disabled={!refazer.current.length}><Redo2 className="h-4 w-4" /></BotaoIcone>
-        <button type="button" onClick={() => void exportar()} disabled={!projeto || exportando !== null}
+        <button type="button" onClick={() => void exportar()} disabled={!projeto || faseExportacao !== null || fechando}
           className="inline-flex h-8 items-center gap-1.5 rounded-md bg-red-600 px-3 text-xs font-black text-white hover:bg-red-500 disabled:opacity-50">
           <Download className="h-4 w-4" />Exportar
         </button>
       </header>
 
+      {fechando && <p role="status" className="px-2 py-1 text-xs text-slate-300">Salvando a edição antes de fechar…</p>}
+      {avisoSalvamento && <p role="alert" className="px-2 py-1 text-xs text-amber-200">{avisoSalvamento}</p>}
       {erro ? (
         <p role="alert" className="m-6 rounded-md bg-red-950/60 p-4 text-sm text-red-200">{erro}</p>
       ) : !projeto ? (
@@ -447,13 +505,13 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
           nomeCam={nomeCam} corCam={corCam} ondaExterna={ondaExterna} selTexto={selTexto} setSelTexto={id => { setSelTexto(id); setAba("textos"); }} />
       </>)}
 
-      {exportando !== null && (
-        <div className="fixed inset-0 z-[96] grid place-items-center bg-black/70" role="alertdialog" aria-label="Exportando">
+      {faseExportacao !== null && (
+        <div className="fixed inset-0 z-[96] grid place-items-center bg-black/70" role="alertdialog" aria-modal="true" aria-label="Exportando">
           <div className="w-80 rounded-lg bg-[#181b22] p-4 ring-1 ring-white/10">
-            <p className="mb-2 flex items-center gap-2 text-sm font-bold text-white"><Loader2 className="h-4 w-4 animate-spin" />Exportando o vídeo…</p>
+            <p className="mb-2 flex items-center gap-2 text-sm font-bold text-white"><Loader2 className="h-4 w-4 animate-spin" />{faseExportacao === "cancelando" ? "Cancelando…" : faseExportacao === "guardando" ? "Salvando na Galeria…" : "Exportando o vídeo…"}</p>
             <p className="mb-2 text-[11px] text-slate-400">Leva o tempo do vídeo editado ({relogioEdicao(total)}). Deixe esta tela aberta.</p>
-            <div className="h-2 overflow-hidden rounded bg-white/10"><div className="h-full bg-red-500" style={{ width: `${Math.round(exportando * 100)}%` }} /></div>
-            <button type="button" onClick={cancelarExportacao} className="mt-3 w-full rounded-md bg-white/10 py-1.5 text-xs font-bold hover:bg-white/20">Cancelar</button>
+            <div className="h-2 overflow-hidden rounded bg-white/10"><div className="h-full bg-red-500" style={{ width: `${Math.round((exportando ?? 0) * 100)}%` }} /></div>
+            <button type="button" onClick={cancelarExportacao} disabled={faseExportacao !== "gravando"} className="mt-3 w-full rounded-md bg-white/10 py-1.5 text-xs font-bold hover:bg-white/20 disabled:opacity-50">Cancelar</button>
           </div>
         </div>
       )}

@@ -2,14 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import {
   AlertTriangle, BarChart3, CheckCircle2, ExternalLink, Eye, Heart, Instagram, Link2, Loader2, LogOut, Megaphone, MessageCircle,
-  Music2, RefreshCw, Send, Upload, Users, Youtube, type LucideIcon,
+  Music2, RefreshCw, Send, Sparkles, Upload, Users, Youtube, type LucideIcon,
 } from "lucide-react";
 import {
   marketingService, type CodigoRede, type PainelMarketing, type PublicacaoMarketing, type RedeMarketing,
 } from "@/react-app/services/MarketingService";
 import { INFO_REDE, numeroCurto, partesDoVideo, problemaDoVideo, STATUS_PUBLICACAO, totaisDoPainel } from "@/react-app/utils/marketing";
 
-type Aba = "painel" | "publicar" | "contas";
+import GerarPromocao, { type RascunhoPromo } from "@/react-app/components/marketing/GerarPromocao";
+
+import FilaRenderPromocional from "@/react-app/components/marketing/FilaRenderPromocional";
+
+const ABAS = ["painel", "gerar", "publicar", "contas"] as const;
+type Aba = (typeof ABAS)[number];
 const ICONE: Record<CodigoRede, LucideIcon> = { YOUTUBE: Youtube, INSTAGRAM: Instagram, TIKTOK: Music2 };
 
 function msgErro(e: unknown): string {
@@ -31,11 +36,12 @@ function IconeRede({ rede, className = "h-5 w-5" }: { rede: CodigoRede; classNam
  */
 export default function MarketingPage() {
   const [busca, setBusca] = useSearchParams();
-  const aba = (["painel", "publicar", "contas"].includes(busca.get("aba") ?? "") ? busca.get("aba") : "painel") as Aba;
+  const aba = ABAS.find(x => x === busca.get("aba")) ?? "painel";
   const mudarAba = (a: Aba) => setBusca(b => { const n = new URLSearchParams(b); n.set("aba", a); n.delete("conectada"); return n; }, { replace: true });
   const [redes, setRedes] = useState<RedeMarketing[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const conectada = busca.get("conectada");
+  const [rascunho, setRascunho] = useState<RascunhoPromo | null>(null);
 
   const carregarRedes = useCallback(() => {
     setErro(null);
@@ -58,8 +64,8 @@ export default function MarketingPage() {
           </span>
         </h1>
       </div>
-      <div className="mb-4 flex gap-1 rounded-xl border border-slate-200 bg-white p-1" role="tablist" aria-label="Marketing">
-        {([["painel", "Painel", BarChart3], ["publicar", "Publicar", Send], ["contas", "Contas", Link2]] as const).map(([a, r, I]) => (
+      <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1" role="tablist" aria-label="Marketing">
+        {([["painel", "Painel", BarChart3], ["gerar", "Gerar peça", Sparkles], ["publicar", "Publicar", Send], ["contas", "Contas", Link2]] as const).map(([a, r, I]) => (
           <button key={a} type="button" role="tab" aria-selected={aba === a} onClick={() => mudarAba(a)}
             className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold ${aba === a ? "bg-slate-800 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
             <I className="h-4 w-4" />{r}
@@ -77,12 +83,17 @@ export default function MarketingPage() {
           <button type="button" onClick={carregarRedes} className="rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-bold text-red-700 hover:bg-red-100">Tentar de novo</button>
         </div>
       )}
-      {redes === null && !erro ? (
+      {aba === "gerar" ? (
+        <>
+          <GerarPromocao temTikTok={contas.some(c => c.cdRede === "TIKTOK")} usarVideo={r => { setRascunho(r); mudarAba("publicar"); }} />
+          <FilaRenderPromocional temTikTok={contas.some(c => c.cdRede === "TIKTOK")} preparar={r => { setRascunho(r); mudarAba("publicar"); }} />
+        </>
+      ) : redes === null && !erro ? (
         <p className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</p>
       ) : redes && (
         aba === "contas" ? <Contas redes={redes} aoMudar={carregarRedes} />
           : contas.length === 0 ? <SemContas irParaContas={() => mudarAba("contas")} />
-            : aba === "publicar" ? <Publicar redes={redes} />
+            : aba === "publicar" ? <Publicar redes={redes} rascunho={rascunho} onDescartar={() => setRascunho(null)} />
               : <Painel />
       )}
     </div>
@@ -175,20 +186,35 @@ function Contas({ redes, aoMudar }: { redes: RedeMarketing[]; aoMudar: () => voi
 
 // ------------------------------------------------------------------ Publicar
 
-function Publicar({ redes }: { redes: RedeMarketing[] }) {
+function Publicar({ redes, rascunho, onDescartar }: { redes: RedeMarketing[]; rascunho: RascunhoPromo | null; onDescartar: () => void }) {
   const contas = useMemo(() => redes.flatMap(r => r.contas), [redes]);
-  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [arquivo, setArquivo] = useState<File | null>(rascunho?.arquivo ?? null);
   const [previa, setPrevia] = useState<string | null>(null);
-  const [titulo, setTitulo] = useState("");
-  const [legenda, setLegenda] = useState("");
+  const [titulo, setTitulo] = useState(rascunho?.titulo ?? "");
+  const [legenda, setLegenda] = useState(rascunho?.legenda ?? "");
   const [publico, setPublico] = useState(true);
   const [escolhidas, setEscolhidas] = useState<number[]>(() => contas.map(c => c.id));
+  const [modoFila, setModoFila] = useState(!!rascunho);
+  const tiktoks = contas.filter(c => c.cdRede === "TIKTOK");
+  const [idTikTok, setIdTikTok] = useState<number | null>(() => tiktoks.length === 1 ? tiktoks[0].id : null);
+  const [hora, setHora] = useState("");
+  const [termos, setTermos] = useState(false);
+  const [marca, setMarca] = useState(false);
+  const [ia, setIa] = useState(false);
+  const [avisoFila, setAvisoFila] = useState("");
+  const [preflight, setPreflight] = useState<{ id: number; info: Awaited<ReturnType<typeof marketingService.validarFilaTikTok>> }>();
+  const [falhaPreflight, setFalhaPreflight] = useState("");
+  const [duracao, setDuracao] = useState<number | null>(null);
+  const [cancelando, setCancelando] = useState<number | null>(null);
   const [progresso, setProgresso] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [publicacoes, setPublicacoes] = useState<PublicacaoMarketing[]>([]);
   const entrada = useRef<HTMLInputElement>(null);
+  const envioAtual = useRef(false);
+  const midiaFila = useRef<{ arquivo: File; id: string } | null>(null);
 
   useEffect(() => {
+    setDuracao(null);
     if (!arquivo) { setPrevia(null); return; }
     const url = URL.createObjectURL(arquivo);
     setPrevia(url);
@@ -198,7 +224,7 @@ function Publicar({ redes }: { redes: RedeMarketing[] }) {
   const carregar = useCallback(() => { marketingService.publicacoes().then(setPublicacoes).catch(() => undefined); }, []);
   useEffect(() => { carregar(); }, [carregar]);
   // Enquanto alguma publicação está enviando, confere a cada 4 s.
-  const enviando = publicacoes.some(p => p.cdStatus === "ENVIANDO");
+  const enviando = publicacoes.some(p => ["ENVIANDO", "AGENDADO", "PROCESSANDO"].includes(p.cdStatus));
   useEffect(() => {
     if (!enviando) return;
     const t = setInterval(carregar, 4_000);
@@ -206,22 +232,75 @@ function Publicar({ redes }: { redes: RedeMarketing[] }) {
   }, [enviando, carregar]);
 
   const redesEscolhidas = contas.filter(c => escolhidas.includes(c.id)).map(c => c.cdRede);
-  const problema = arquivo ? problemaDoVideo(arquivo, redesEscolhidas) : null;
-  const pode = !!arquivo && !problema && titulo.trim().length > 0 && escolhidas.length > 0 && progresso === null;
+  useEffect(() => {
+    if (!modoFila || idTikTok === null) return;
+    let ativo = true;
+    setTermos(false);
+    setPreflight(undefined);
+    setFalhaPreflight("");
+    marketingService.validarFilaTikTok(idTikTok).then(info => {
+      if (ativo) setPreflight({ id: idTikTok, info });
+    }).catch(e => { if (ativo) setFalhaPreflight(msgErro(e)); });
+    return () => { ativo = false; };
+  }, [modoFila, idTikTok]);
+  const infoTikTok = preflight?.id === idTikTok ? preflight?.info : undefined;
+  const cancelarAgendamento = async (id: number) => {
+    setCancelando(id);
+    setErro(null);
+    setAvisoFila("");
+    try {
+      await marketingService.cancelarPrivado(id);
+      setAvisoFila("Agendamento cancelado.");
+      carregar();
+    } catch (e) { setErro(msgErro(e)); }
+    finally { setCancelando(null); }
+  };
+  const problema = arquivo
+    ? modoFila && arquivo.type !== "video/mp4" ? "A fila privada do TikTok exige um arquivo MP4."
+      : modoFila && arquivo.size > 20 * 1024 * 1024 ? "O MP4 da fila privada pode ter até 20 MB."
+      : modoFila && duracao !== null && duracao < 3 ? "O vídeo da fila privada precisa ter pelo menos 3 segundos."
+      : modoFila && infoTikTok && duracao !== null && duracao > infoTikTok.duracaoMaximaSegundos
+        ? `A conta aceita vídeos de até ${infoTikTok.duracaoMaximaSegundos} segundos.`
+        : problemaDoVideo(arquivo, modoFila ? ["TIKTOK"] : redesEscolhidas)
+    : null;
+  const pode = !!arquivo && !problema && titulo.trim().length > 0 && progresso === null &&
+    (modoFila ? idTikTok !== null && infoTikTok?.privado === true && duracao !== null && hora.length > 0 && termos : escolhidas.length > 0);
 
   const compartilhar = async () => {
-    if (!arquivo || !pode) return;
+    if (!arquivo || !pode || envioAtual.current) return;
+    envioAtual.current = true;
     setErro(null);
+    setAvisoFila("");
     setProgresso(0);
     try {
-      const midia = await marketingService.iniciarMidia(arquivo.name, arquivo.size, arquivo.type);
-      const partes = partesDoVideo(arquivo.size, midia.nrTamanhoParte);
-      for (let i = 0; i < partes.length; i++) {
-        const [ini, fim] = partes[i];
-        await marketingService.enviarParte(midia.id, i, await arquivo.slice(ini, fim).arrayBuffer());
-        setProgresso(fim / arquivo.size);
+      const agendar = modoFila ? new Date(hora) : null;
+      if (agendar && (!Number.isFinite(agendar.getTime()) || agendar.getTime() - Date.now() < 60_000)) {
+        throw new Error("Escolha um horário com pelo menos 1 minuto de antecedência.");
       }
-      await marketingService.publicar(midia.id, titulo.trim(), legenda.trim(), publico, escolhidas);
+      let midiaId = modoFila && midiaFila.current?.arquivo === arquivo ? midiaFila.current.id : undefined;
+      if (!midiaId) {
+        const midia = await marketingService.iniciarMidia(arquivo.name, arquivo.size, arquivo.type);
+        const partes = partesDoVideo(arquivo.size, midia.nrTamanhoParte);
+        for (let i = 0; i < partes.length; i++) {
+          const [ini, fim] = partes[i];
+          await marketingService.enviarParte(midia.id, i, await arquivo.slice(ini, fim).arrayBuffer());
+          setProgresso(fim / arquivo.size);
+        }
+        midiaId = midia.id;
+        // Reuse a mídia completa se o pedido de fila não tiver resposta. O backend usa esse ID contra duplicatas.
+        if (modoFila) midiaFila.current = { arquivo, id: midiaId };
+      }
+      if (modoFila && agendar && idTikTok !== null) {
+        await marketingService.agendarPrivado(midiaId, titulo.trim(), legenda.trim(), idTikTok, {
+          agendarPara: agendar.toISOString(), confirmouTermos: termos, marcaPropria: marca, geradoPorIa: ia,
+        });
+        setAvisoFila("Adicionado à fila privada. Veja o status em Publicações.");
+        setTermos(false);
+        onDescartar();
+      } else {
+        await marketingService.publicar(midiaId, titulo.trim(), legenda.trim(), publico, escolhidas);
+      }
+      midiaFila.current = null;
       setArquivo(null);
       setTitulo("");
       setLegenda("");
@@ -229,6 +308,7 @@ function Publicar({ redes }: { redes: RedeMarketing[] }) {
     } catch (e) {
       setErro(msgErro(e));
     } finally {
+      envioAtual.current = false;
       setProgresso(null);
     }
   };
@@ -236,16 +316,16 @@ function Publicar({ redes }: { redes: RedeMarketing[] }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4" aria-label="Novo vídeo">
-        <input ref={entrada} type="file" accept="video/mp4,video/quicktime,video/webm" className="hidden" aria-label="Vídeo para publicar"
-          onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setArquivo(f); if (!titulo) setTitulo(f.name.replace(/\.[^.]+$/, "")); } }} />
+        <input ref={entrada} type="file" accept="video/mp4,video/quicktime,video/webm" disabled={progresso !== null} className="hidden" aria-label="Vídeo para publicar"
+          onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setArquivo(f); setTermos(false); if (!titulo) setTitulo(f.name.replace(/\.[^.]+$/, "")); } }} />
         {previa ? (
           <div className="relative overflow-hidden rounded-xl bg-black">
-            <video src={previa} controls playsInline className="mx-auto max-h-80" />
+            <video src={previa} controls playsInline className="mx-auto max-h-80" onLoadedMetadata={e => { if (Number.isFinite(e.currentTarget.duration)) setDuracao(e.currentTarget.duration); }} onDurationChange={e => { if (Number.isFinite(e.currentTarget.duration)) setDuracao(e.currentTarget.duration); }} />
             <button type="button" onClick={() => entrada.current?.click()} className="absolute right-2 top-2 rounded-lg bg-black/60 px-2 py-1 text-xs font-bold text-white">Trocar</button>
           </div>
         ) : (
           <button type="button" onClick={() => entrada.current?.click()}
-            onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) setArquivo(f); }}
+            onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) { setArquivo(f); setTermos(false); } }}
             className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-8 text-center hover:bg-slate-50">
             <Upload className="h-8 w-8 text-slate-400" />
             <span className="font-bold text-slate-700">Escolher vídeo</span>
@@ -254,14 +334,46 @@ function Publicar({ redes }: { redes: RedeMarketing[] }) {
         )}
         {problema && <p role="alert" className="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-700">{problema}</p>}
         <label className="block text-xs font-bold text-slate-600">Título
-          <input value={titulo} onChange={e => setTitulo(e.target.value)} maxLength={100}
+          <input disabled={progresso !== null} value={titulo} onChange={e => { setTitulo(e.target.value); setTermos(false); }} maxLength={100}
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" placeholder="Ex.: NordTool em 30 segundos" />
         </label>
         <label className="block text-xs font-bold text-slate-600">Legenda / descrição
-          <textarea value={legenda} onChange={e => setLegenda(e.target.value)} maxLength={2200} rows={4}
+          <textarea disabled={progresso !== null} value={legenda} onChange={e => { setLegenda(e.target.value); setTermos(false); }} maxLength={2200} rows={4}
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" placeholder="Fale do NordTool, link e #hashtags" />
           <span className="block text-right text-[10px] font-normal text-slate-400">{legenda.length}/2200</span>
         </label>
+        {rascunho && <button type="button" disabled={progresso !== null} className="text-xs font-bold text-slate-600 underline disabled:opacity-50"
+          onClick={() => { setArquivo(null); setTitulo(""); setLegenda(""); setTermos(false); setModoFila(false); setErro(null); onDescartar(); }}>
+          Descartar peça e voltar à publicação manual
+        </button>}
+        {tiktoks.length > 0 && !rascunho && <label className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm font-bold text-slate-700">
+          <input type="checkbox" checked={modoFila} disabled={progresso !== null} onChange={e => { setModoFila(e.target.checked); setErro(null); }} />
+          Agendar envio privado ao TikTok
+        </label>}
+        {modoFila ? <fieldset disabled={progresso !== null} className="space-y-2 rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm text-slate-700">
+          <legend className="px-1 text-xs font-bold text-blue-800">Fila TikTok · Somente eu</legend>
+          <p>O TikTok precisa estar conectado. Agendar não publica em público; você pode ajustar a visibilidade no TikTok quando permitido.</p>
+          <label className="block">Conta do TikTok
+            <select className="mt-1 w-full rounded-lg border bg-white px-3 py-2" value={idTikTok ?? ""}
+              onChange={e => { setTermos(false); setPreflight(undefined); setIdTikTok(e.target.value ? Number(e.target.value) : null); }}>
+              <option value="">Escolher conta</option>
+              {tiktoks.map(c => <option key={c.id} value={c.id}>{c.txNome}</option>)}
+            </select>
+          </label>
+          {falhaPreflight && <p role="alert" className="text-red-700">{falhaPreflight}</p>}
+          {idTikTok !== null && !infoTikTok && !falhaPreflight && <p role="status">Validando a conta com o TikTok…</p>}
+          {infoTikTok && <p className={infoTikTok.privado ? "text-slate-600" : "text-red-700"}>
+            {infoTikTok.privado ? `Destino confirmado: ${infoTikTok.apelido} · Somente eu` : "Esta conta não permite o envio privado pelo NordTool agora."}
+          </p>}
+          <label className="block">Data e hora no seu aparelho
+            <input type="datetime-local" className="mt-1 w-full rounded-lg border bg-white px-3 py-2" value={hora} onChange={e => setHora(e.target.value)} />
+          </label>
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={marca} onChange={e => { setMarca(e.target.checked); setTermos(false); }} /> É divulgação da minha própria marca.</label>
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={ia} onChange={e => { setIa(e.target.checked); setTermos(false); }} /> Inclui conteúdo gerado por IA.</label>
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={termos} disabled={!infoTikTok?.privado || !arquivo || !previa || duracao === null} onChange={e => setTermos(e.target.checked)} />
+            <span>Confirmo o envio deste vídeo como privado e concordo com a <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noreferrer" className="underline">confirmação de uso de música do TikTok</a>.</span>
+          </label>
+        </fieldset> : <>
         <fieldset>
           <legend className="mb-1 text-xs font-bold text-slate-600">Onde publicar</legend>
           <div className="flex flex-wrap gap-2">
@@ -281,10 +393,12 @@ function Publicar({ redes }: { redes: RedeMarketing[] }) {
           <input type="checkbox" checked={publico} onChange={e => setPublico(e.target.checked)} className="h-4 w-4" />
           Público (YouTube e TikTok; o Instagram publica sempre público)
         </label>
+        </>}
+        {avisoFila && <p role="status" className="rounded-lg bg-emerald-50 p-2 text-sm text-emerald-800">{avisoFila}</p>}
         {erro && <p role="alert" className="rounded-lg bg-red-50 px-2.5 py-1.5 text-sm text-red-700">{erro}</p>}
         <button type="button" onClick={() => void compartilhar()} disabled={!pode}
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-rose-500 px-4 py-2.5 text-sm font-black text-white shadow disabled:opacity-50">
-          {progresso !== null ? <><Loader2 className="h-4 w-4 animate-spin" />Enviando {Math.round(progresso * 100)}%</> : <><Send className="h-4 w-4" />Compartilhar</>}
+          {progresso !== null ? <><Loader2 className="h-4 w-4 animate-spin" />Enviando {Math.round(progresso * 100)}%</> : <><Send className="h-4 w-4" />{modoFila ? "Agendar privado" : "Compartilhar"}</>}
         </button>
         {progresso !== null && (
           <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
@@ -304,13 +418,14 @@ function Publicar({ redes }: { redes: RedeMarketing[] }) {
                   <IconeRede rede={p.cdRede} className="h-4 w-4" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-slate-800">{p.txTitulo}</p>
-                    <p className="truncate text-xs text-slate-500">{p.txConta} · {new Date(p.dhCriacao).toLocaleString("pt-BR")}</p>
+                    <p className="truncate text-xs text-slate-500">{p.txConta} · {new Date(p.dhAgendada ?? p.dhCriacao).toLocaleString("pt-BR")}</p>
                     {p.txAviso && <p className="mt-0.5 text-xs text-slate-600">{p.txAviso}</p>}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${st.cor}`}>
                       {p.cdStatus === "ENVIANDO" && <Loader2 className="h-3 w-3 animate-spin" />}{st.rotulo}
                     </span>
+                    {p.cdStatus === "AGENDADO" && <button type="button" disabled={cancelando !== null} className="text-xs font-bold text-red-700 disabled:opacity-50" onClick={() => void cancelarAgendamento(p.id)}>Cancelar</button>}
                     {p.txLink && <a href={p.txLink} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline">Abrir<ExternalLink className="h-3 w-3" /></a>}
                   </div>
                 </li>

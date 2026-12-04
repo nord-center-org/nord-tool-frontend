@@ -964,7 +964,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Publicar",
-        texto: "Em Publicar, escolha o vídeo (vertical 9:16 funciona em todas), escreva título e legenda, marque as contas e toque em Compartilhar. O andamento de cada rede aparece ao lado; enquanto os apps das redes não passam pela auditoria, o YouTube e o TikTok publicam como privado e avisam.",
+        texto: "Em Publicar, escolha o vídeo (vertical 9:16 funciona em todas), escreva título e legenda, marque as contas e toque em Compartilhar. O andamento de cada rede aparece ao lado. No TikTok, a visibilidade precisa estar disponível para a conta. Se a fila privada estiver ativa, você pode escolher um horário e confirmar o envio como Somente eu.",
         alvo: { css: '[role="tab"]', texto: "Publicar" },
       },
       {
