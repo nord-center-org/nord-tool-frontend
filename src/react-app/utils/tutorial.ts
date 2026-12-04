@@ -947,7 +947,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Sala de Voz (call)",
-        texto: "Em \"Gravação\" → \"Call / Sala de Voz\", crie uma sala e mande o código para até 7 músicos entrarem. Cada um tem volume próprio; dá para silenciar o microfone, ensurdecer e ver quem está falando. Se a internet cair, volta sozinho para a mesma sala. A call continua enquanto você usa a Mesa: ela recebe a mistura do Estúdio, e a gravação leva a voz de cada participante numa trilha separada, que o editor da Galeria abre com volume, mudo e solo por pessoa, além do Master. Na Mesa, \"Sincronia com as câmeras\" segura a música de fundo e o metrônomo o tanto que a imagem das câmeras demora para chegar, para a gravação sair sincronizada (medido sozinho, ou acerte à mão).",
+        texto: "Em \"Gravação\" → \"Call / Sala de Voz\", crie uma sala e abra a lista de salas para até 7 músicos entrarem. Cada um tem volume próprio; dá para silenciar o microfone, ensurdecer e ver quem está falando. Se a internet cair, volta sozinho para a mesma sala. A call continua enquanto você usa a Mesa: ela recebe a mistura do Estúdio, e a gravação leva a voz de cada participante numa trilha separada, que o editor da Galeria abre com volume, mudo e solo por pessoa, além do Master. Na Mesa, \"Sincronia com as câmeras\" segura a música de fundo e o metrônomo o tanto que a imagem das câmeras demora para chegar, para a gravação sair sincronizada (medido sozinho, ou acerte à mão).",
         alvo: { css: '[role="tab"]', texto: "Gravação" },
       },
       ajudaNoCanto("Estúdio"),

@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-04-drumcam-voz-lobby",
+    data: "2026-12-04",
+    titulo: "Sala de voz sem código",
+    texto: "As salas abertas aparecem na aba Call do Estúdio. Toque em Ingressar para participar; você não precisa mais digitar código.",
+    onde: { rotulo: "Estúdio → Gravação → Call / Sala de Voz", caminho: "/gestao/repertorio?aba=gravacao" },
+  },
+  {
     id: "2026-12-03-drumcam-sala-de-voz",
     data: "2026-12-03",
     titulo: "Estúdio: Sala de Voz, gravação sincronizada e editor mais firme",

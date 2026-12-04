@@ -107,7 +107,7 @@ export class ChamadaDeVoz {
     if (this.saindo) return;
     const espera = esperaDaTentativa(this.tentativa);
     if (espera === null || !this.eu) {
-      this.erro = this.erro ?? "Não deu para voltar à sala. Entre de novo pelo código.";
+      this.erro = this.erro ?? "Não deu para voltar à sala. Entre de novo pela lista de salas.";
       this.encerrar();
       return;
     }
