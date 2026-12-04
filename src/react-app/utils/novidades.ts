@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-04-marketing-gerador",
+    data: "2026-12-04",
+    titulo: "Marketing: gere imagens e vídeos de divulgação",
+    texto: "No piloto da Caixinha, escolha o gancho, edite a chamada e baixe uma capa PNG ou um vídeo vertical. Se a fila privada do TikTok estiver disponível para sua conta, você também poderá revisar e agendar um MP4 pelo Marketing.",
+    onde: { rotulo: "Gestão → Marketing → Gerar peça", caminho: "/gestao/marketing?aba=gerar" },
+  },
+  {
     id: "2026-12-03-drumcam-sala-de-voz",
     data: "2026-12-03",
     titulo: "Estúdio: Sala de Voz, gravação sincronizada e editor mais firme",

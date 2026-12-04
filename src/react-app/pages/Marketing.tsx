@@ -205,6 +205,8 @@ function Publicar({ redes, rascunho, onDescartar }: { redes: RedeMarketing[]; ra
   const [erro, setErro] = useState<string | null>(null);
   const [publicacoes, setPublicacoes] = useState<PublicacaoMarketing[]>([]);
   const entrada = useRef<HTMLInputElement>(null);
+  const envioAtual = useRef(false);
+  const midiaFila = useRef<{ arquivo: File; id: string } | null>(null);
 
   useEffect(() => {
     setDuracao(null);
@@ -250,6 +252,8 @@ function Publicar({ redes, rascunho, onDescartar }: { redes: RedeMarketing[]; ra
   };
   const problema = arquivo
     ? modoFila && arquivo.type !== "video/mp4" ? "A fila privada do TikTok exige um arquivo MP4."
+      : modoFila && arquivo.size > 20 * 1024 * 1024 ? "O MP4 da fila privada pode ter até 20 MB."
+      : modoFila && duracao !== null && duracao < 3 ? "O vídeo da fila privada precisa ter pelo menos 3 segundos."
       : modoFila && infoTikTok && duracao !== null && duracao > infoTikTok.duracaoMaximaSegundos
         ? `A conta aceita vídeos de até ${infoTikTok.duracaoMaximaSegundos} segundos.`
         : problemaDoVideo(arquivo, modoFila ? ["TIKTOK"] : redesEscolhidas)
@@ -258,7 +262,8 @@ function Publicar({ redes, rascunho, onDescartar }: { redes: RedeMarketing[]; ra
     (modoFila ? idTikTok !== null && infoTikTok?.privado === true && duracao !== null && hora.length > 0 && termos : escolhidas.length > 0);
 
   const compartilhar = async () => {
-    if (!arquivo || !pode) return;
+    if (!arquivo || !pode || envioAtual.current) return;
+    envioAtual.current = true;
     setErro(null);
     setAvisoFila("");
     setProgresso(0);
@@ -267,23 +272,30 @@ function Publicar({ redes, rascunho, onDescartar }: { redes: RedeMarketing[]; ra
       if (agendar && (!Number.isFinite(agendar.getTime()) || agendar.getTime() - Date.now() < 60_000)) {
         throw new Error("Escolha um horário com pelo menos 1 minuto de antecedência.");
       }
-      const midia = await marketingService.iniciarMidia(arquivo.name, arquivo.size, arquivo.type);
-      const partes = partesDoVideo(arquivo.size, midia.nrTamanhoParte);
-      for (let i = 0; i < partes.length; i++) {
-        const [ini, fim] = partes[i];
-        await marketingService.enviarParte(midia.id, i, await arquivo.slice(ini, fim).arrayBuffer());
-        setProgresso(fim / arquivo.size);
+      let midiaId = modoFila && midiaFila.current?.arquivo === arquivo ? midiaFila.current.id : undefined;
+      if (!midiaId) {
+        const midia = await marketingService.iniciarMidia(arquivo.name, arquivo.size, arquivo.type);
+        const partes = partesDoVideo(arquivo.size, midia.nrTamanhoParte);
+        for (let i = 0; i < partes.length; i++) {
+          const [ini, fim] = partes[i];
+          await marketingService.enviarParte(midia.id, i, await arquivo.slice(ini, fim).arrayBuffer());
+          setProgresso(fim / arquivo.size);
+        }
+        midiaId = midia.id;
+        // Reuse a mídia completa se o pedido de fila não tiver resposta. O backend usa esse ID contra duplicatas.
+        if (modoFila) midiaFila.current = { arquivo, id: midiaId };
       }
       if (modoFila && agendar && idTikTok !== null) {
-        await marketingService.agendarPrivado(midia.id, titulo.trim(), legenda.trim(), idTikTok, {
+        await marketingService.agendarPrivado(midiaId, titulo.trim(), legenda.trim(), idTikTok, {
           agendarPara: agendar.toISOString(), confirmouTermos: termos, marcaPropria: marca, geradoPorIa: ia,
         });
         setAvisoFila("Adicionado à fila privada. Veja o status em Publicações.");
         setTermos(false);
         onDescartar();
       } else {
-        await marketingService.publicar(midia.id, titulo.trim(), legenda.trim(), publico, escolhidas);
+        await marketingService.publicar(midiaId, titulo.trim(), legenda.trim(), publico, escolhidas);
       }
+      midiaFila.current = null;
       setArquivo(null);
       setTitulo("");
       setLegenda("");
@@ -291,6 +303,7 @@ function Publicar({ redes, rascunho, onDescartar }: { redes: RedeMarketing[]; ra
     } catch (e) {
       setErro(msgErro(e));
     } finally {
+      envioAtual.current = false;
       setProgresso(null);
     }
   };
