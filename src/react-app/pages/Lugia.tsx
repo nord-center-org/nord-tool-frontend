@@ -1,3 +1,4 @@
+import PainelOrquestracao from "@/react-app/components/lugia/PainelOrquestracao";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   Bot, Check, Copy, Crop, ExternalLink, FileText, Hammer, MessagesSquare, Image as ImageIcon, Loader2, MessageSquarePlus, PanelLeft, Paperclip, Pencil, Send, Sparkles, Square, Trash2, X,
@@ -23,6 +24,7 @@ export default function LugiaPage() {
   // Conversa e rascunho ficam guardados enquanto a pessoa vai a outra tela tirar um print.
   const captura = useCapturaLugia();
   const { atualizarSessao, consumirPrints, prints } = captura;
+  const [orquestrar, setOrquestrar] = useState(false);
   const [modelos, setModelos] = useState<ModeloIa[] | null>(null);
   // Modo Executar: o pedido vai para o agente Claude, que mexe no código do NordTool (só ADMIN do módulo).
   const [agenteDisponivel, setAgenteDisponivel] = useState(false);
@@ -296,6 +298,10 @@ export default function LugiaPage() {
     <div className="mx-auto flex h-[calc(100dvh-7rem)] flex-col">
       <CabecalhoPagina icone={Sparkles} titulo="Lugia" subtitulo="Claude, ChatGPT e Gemini num lugar só"
         acoes={<>
+          <button type="button" aria-pressed={orquestrar} onClick={() => setOrquestrar(v => !v)} disabled={enviando}
+            className="rounded-xl bg-blue-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
+            {orquestrar ? "Voltar ao chat" : "Orquestrar"}
+          </button>
           {/* As próprias contas (assinaturas) não podem ser usadas pela API nem embutidas: abre o site numa janela ao lado. */}
           <div className="flex flex-wrap items-center gap-1.5" aria-label="Abrir com a sua conta">
             <span className="hidden text-xs font-semibold text-slate-400 lg:inline">Com a sua conta:</span>
@@ -313,6 +319,7 @@ export default function LugiaPage() {
           </button>
         </>} />
 
+      {orquestrar ? <PainelOrquestracao /> : (
       <div className="flex min-h-0 flex-1 gap-4">
         <aside id="lugia-conversas" className={`${listaAberta ? "fixed inset-x-4 bottom-4 top-24 z-30 shadow-xl" : "hidden"} rounded-2xl border border-slate-200 bg-white p-3 md:static md:z-auto md:block md:w-64 md:shrink-0 md:shadow-sm`}>
           {listaAberta && (
@@ -417,6 +424,7 @@ export default function LugiaPage() {
           </form>
         </section>
       </div>
+      )}
     </div>
   );
 }
