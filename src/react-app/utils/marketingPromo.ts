@@ -144,7 +144,37 @@ export function desenharPromo(ctx: CanvasRenderingContext2D, dados: TextoPromo, 
 }
 
 export function formatoPromo(suporta: (tipo: string) => boolean): string | null {
-  return ["video/mp4;codecs=avc1.42001f,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(suporta) ?? null;
+  return ["video/mp4;codecs=avc1.42001f,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(suporta) ?? null;
+}
+
+/** Mesmo contrato do upload privado: requer duração final no cabeçalho da caixa de filme. */
+export function duracaoFinalizadaMp4(buffer: ArrayBuffer): number | null {
+  const dados = new DataView(buffer);
+  const moov = 0x6d6f6f76, mvhd = 0x6d766864;
+  function buscar(tipo: number, inicio: number, fim: number) {
+    for (let p = inicio; p + 8 <= fim;) {
+      let n = dados.getUint32(p);
+      let cabecalho = 8;
+      if (n === 1) {
+        if (p + 16 > fim) return null;
+        n = Number(dados.getBigUint64(p + 8)); cabecalho = 16;
+      } else if (n === 0) n = fim - p;
+      if (n < cabecalho || p + n > fim) return null;
+      if (dados.getUint32(p + 4) === tipo) return { inicio: p + cabecalho, fim: p + n };
+      p += n;
+    }
+    return null;
+  }
+  const filme = buscar(moov, 0, dados.byteLength);
+  const cab = filme && buscar(mvhd, filme.inicio, filme.fim);
+  if (!cab || cab.inicio >= cab.fim) return null;
+  const v = dados.getUint8(cab.inicio);
+  if (v !== 0 && v !== 1) return null;
+  const escalaPos = cab.inicio + (v === 1 ? 20 : 12);
+  if (escalaPos + (v === 1 ? 12 : 8) > cab.fim) return null;
+  const escala = dados.getUint32(escalaPos);
+  const bruto = v === 1 ? Number(dados.getBigUint64(escalaPos + 4)) : dados.getUint32(escalaPos + 4);
+  return escala > 0 && bruto > 0 ? bruto / escala : null;
 }
 
 export function imagemPromo(elemento: HTMLCanvasElement, dados: TextoPromo, telas: TelasDemoPromo = {}): Promise<Blob> {

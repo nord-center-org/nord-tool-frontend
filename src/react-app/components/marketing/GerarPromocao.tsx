@@ -4,11 +4,11 @@ import telaMapeamento from "./demo/caixinha-mapeamento.jpg";
 import telaExportacao from "./demo/caixinha-exportacao.jpg";
 import { Download, Film, Image as IconeImagem, Loader2 } from "lucide-react";
 import {
-  ALTURA_PROMO, CTA_PROMO, DURACAO_PROMO, LARGURA_PROMO, LINK_PROMO, MODELOS_PROMO, desenharPromo, imagemPromo, videoPromo, type TelasDemoPromo,
+  ALTURA_PROMO, CTA_PROMO, DURACAO_PROMO, LARGURA_PROMO, LINK_PROMO, MODELOS_PROMO, desenharPromo, duracaoFinalizadaMp4, imagemPromo, videoPromo, type TelasDemoPromo,
 } from "@/react-app/utils/marketingPromo";
 
 export interface RascunhoPromo { arquivo: File; titulo: string; legenda: string }
-type Peca = { arquivo: File; url: string; titulo: string; legenda: string };
+type Peca = RascunhoPromo & { url: string; aceitaFila: boolean };
 
 const campo = "mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-800";
 const botao = "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold disabled:opacity-50";
@@ -56,10 +56,12 @@ export default function GerarPromocao({ temTikTok, usarVideo }: { temTikTok: boo
     try {
       const arquivo = video ? await videoPromo(tela.current, { gancho, cta }, ctrl.signal, setProcesso, voz, telas)
         : new File([await imagemPromo(tela.current, { gancho, cta }, telas)], "nordtool-caixinha.png", { type: "image/png" });
+      const duracaoMp4 = arquivo.type === "video/mp4" ? duracaoFinalizadaMp4(await arquivo.arrayBuffer()) : null;
+      const aceitaFila = duracaoMp4 !== null && duracaoMp4 >= 3 && duracaoMp4 <= DURACAO_PROMO + 1;
       if (ctrl.signal.aborted) return;
       if (url.current) URL.revokeObjectURL(url.current);
       url.current = URL.createObjectURL(arquivo);
-      setPeca({ arquivo, url: url.current, titulo: gancho.trim(), legenda: legenda.trim() + "\n\nSolicite acesso: " + LINK_PROMO });
+      setPeca({ arquivo, aceitaFila, url: url.current, titulo: gancho.trim(), legenda: legenda.trim() + "\n\nSolicite acesso: " + LINK_PROMO });
     } catch (e) { if (!ctrl.signal.aborted) setErro(e instanceof Error ? e.message : "Não foi possível gerar a peça."); }
     finally {
       ctl.current = null;
@@ -124,10 +126,11 @@ export default function GerarPromocao({ temTikTok, usarVideo }: { temTikTok: boo
           {peca.arquivo.type.startsWith("video/") && <video src={peca.url} aria-label="Vídeo gerado" controls playsInline className="mx-auto max-h-72 max-w-full rounded-lg" />}
           <div className="flex flex-wrap gap-2">
             <a href={peca.url} download={peca.arquivo.name} className={botao + " text-blue-700"}><Download className="h-4 w-4" aria-hidden /> Baixar {(peca.arquivo.name.split(".").pop() ?? "").toUpperCase()}</a>
-            {temTikTok && peca.arquivo.type === "video/mp4" && <button type="button" className={botao + " text-blue-700"} onClick={() => usarVideo(peca)}>Preparar envio privado</button>}
+            {temTikTok && peca.aceitaFila && <button type="button" className={botao + " text-blue-700"} onClick={() => usarVideo(peca)}>Preparar envio privado</button>}
           </div>
+          {peca.arquivo.type === "video/mp4" && !peca.aceitaFila && <p className="text-xs text-slate-600">Este MP4 pode ser baixado, mas o navegador não finalizou a duração exigida pela fila privada.</p>}
           {peca.arquivo.type === "video/webm" && <p className="text-xs text-slate-600">Seu navegador gerou WebM. A fila privada do TikTok aceita MP4.</p>}
-          {!temTikTok && peca.arquivo.type === "video/mp4" && <p className="text-xs text-slate-600">Conecte o TikTok no Marketing para preparar um envio privado.</p>}
+          {!temTikTok && peca.aceitaFila && <p className="text-xs text-slate-600">Conecte o TikTok no Marketing para preparar um envio privado.</p>}
         </div>}
       </div>
     </section>
