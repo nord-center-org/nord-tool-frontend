@@ -61,5 +61,9 @@ export const STATUS_PUBLICACAO: Record<string, { rotulo: string; cor: string }> 
   ENVIANDO: { rotulo: "Enviando…", cor: "bg-amber-100 text-amber-800" },
   PUBLICADO: { rotulo: "Publicado", cor: "bg-emerald-100 text-emerald-800" },
   PRIVADO: { rotulo: "Publicado (privado)", cor: "bg-sky-100 text-sky-800" },
+  AGENDADO: { rotulo: "Agendado · privado", cor: "bg-blue-100 text-blue-800" },
+  PROCESSANDO: { rotulo: "Processando no TikTok", cor: "bg-amber-100 text-amber-800" },
+  INDETERMINADO: { rotulo: "Confirmação pendente", cor: "bg-amber-100 text-amber-800" },
+  CANCELADO: { rotulo: "Cancelado", cor: "bg-slate-100 text-slate-700" },
   ERRO: { rotulo: "Erro", cor: "bg-red-100 text-red-800" },
 };
