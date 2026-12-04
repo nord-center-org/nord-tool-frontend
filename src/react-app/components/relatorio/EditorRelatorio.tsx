@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowDown, ArrowLeft, ArrowUp, Camera, CheckCircle2, FileDown, ImagePlus, Loader2, Lock, Plus, RotateCcw, Save, Trash2, X,
   Eye, MoreHorizontal, Pencil, Share2,
@@ -98,6 +98,7 @@ export default function EditorRelatorio({ id, podeEditar: podeEditarModulo, ehAd
   const [enviando, setEnviando] = useState<Record<string, number>>({});
   const [fotoAberta, setFotoAberta] = useState<{ chaveItem: string; foto: FotoRelatorio } | null>(null);
   const [fotoParaMover, setFotoParaMover] = useState<{ id: number; idItem: number } | null>(null);
+  const dicaDestinoId = useId();
   const posicionando = useRef(false);
   const [captura, setCaptura] = useState<{ chaveItem: string; arquivo: File } | null>(null);
   const [trocandoModelo, setTrocandoModelo] = useState(false);
@@ -151,6 +152,8 @@ export default function EditorRelatorio({ id, podeEditar: podeEditarModulo, ehAd
     ? [{ id: i.id, nome: `${pos + 1}. ${i.nmItem || "Item sem nome"}` }] : []);
   const concluido = rel.cdStatus === "CONCLUIDO";
   const editavel = podeEditar && !concluido;
+  const itensSalvos = itens.filter(i => i.id !== undefined);
+  const itemSemDestino = itensSalvos.length === 1 ? itensSalvos[0] : undefined;
   const { respondidos, total } = progresso(itens.map((i, n) => ({ id: i.id ?? -n, nrOrdem: n, nmItem: i.nmItem, txOrientacao: i.txOrientacao, txResposta: i.txResposta, fotos: i.fotos })));
   const mexer = (f: () => void) => { f(); setSujo(true); };
   const alterarItem = (chave: string, mudanca: Partial<ItemLocal>) => mexer(() => setItens(l => l.map(i => (i.chave === chave ? { ...i, ...mudanca } : i))));
@@ -510,6 +513,11 @@ export default function EditorRelatorio({ id, podeEditar: podeEditarModulo, ehAd
               )}
             </div>
 
+            {editavel && item === itemSemDestino && item.fotos.length > 0 && (
+              <p id={dicaDestinoId} className="mt-3 text-sm text-slate-600">
+                Para mover uma foto para outro item, adicione e salve pelo menos mais um item do relatório.
+              </p>
+            )}
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {item.fotos.map((foto, pos) => (
                 <figure key={foto.id} className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
@@ -535,8 +543,8 @@ export default function EditorRelatorio({ id, podeEditar: podeEditarModulo, ehAd
                           disabled={fotosOcupadas || pos === item.fotos.length - 1} onClick={() => void posicionarFoto(foto.id, { deslocamento: 1 })}
                           className="inline-flex h-10 flex-1 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 focus-visible:outline focus-visible:outline-blue-600 disabled:opacity-30"><ArrowDown aria-hidden="true" className="h-4 w-4" /></button>
                         <button type="button" aria-haspopup="dialog" aria-label={`Mover foto ${pos + 1} para outro item`}
-                          title={destinosDaFoto(foto.idItem).length ? "Mover para outro item" : "Salve outro item para mover a foto"}
-                          disabled={fotosOcupadas || !destinosDaFoto(foto.idItem).length}
+                          title="Mover para outro item" aria-describedby={item === itemSemDestino ? dicaDestinoId : undefined}
+                          disabled={fotosOcupadas || destinosDaFoto(foto.idItem).length === 0}
                           onClick={() => setFotoParaMover({ id: foto.id, idItem: foto.idItem })}
                           className="inline-flex h-10 flex-1 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 focus-visible:outline focus-visible:outline-blue-600 disabled:opacity-30"><MoreHorizontal aria-hidden="true" className="h-4 w-4" /></button>
                       </div>

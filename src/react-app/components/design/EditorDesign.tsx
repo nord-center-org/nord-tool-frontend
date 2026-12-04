@@ -26,6 +26,8 @@ export interface EditorDesignProps {
   imagensEnviadas?: () => Promise<number[]>;
   modelos?: ModeloDesign[];
   rotuloSalvar?: string;
+  /** Confirmação acessível opcional depois de persistir a versão exibida. */
+  mensagemSalvo?: string;
   onSalvar: (d: Design) => Promise<void> | void;
   /** "Salvar como modelo" (quando quem usa pode) */
   onSalvarComoModelo?: (d: Design) => Promise<void> | void;
@@ -106,6 +108,8 @@ export default function EditorDesign(p: EditorDesignProps) {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [alterado, setAlterado] = useState(false);
+  const [baseLocal, setBaseLocal] = useState(d);
+  const [confirmouLocal, setConfirmouLocal] = useState(false);
   // no celular só um painel por vez, aberto pelos botões de baixo, para a folha ter espaço
   const [painelCel, setPainelCel] = useState<"nenhum" | "adicionar" | "ajustes">("nenhum");
   const area = useRef<HTMLDivElement>(null);
@@ -248,10 +252,21 @@ export default function EditorDesign(p: EditorDesignProps) {
   const salvar = async (comoModelo = false) => {
     setOcupado(comoModelo ? "modelo" : "salvar"); setErro(null);
     try {
-      if (comoModelo) await p.onSalvarComoModelo?.(d); else { await p.onSalvar(d); setAlterado(false); }
+      if (comoModelo) {
+        await p.onSalvarComoModelo?.(d);
+      } else {
+        if (p.mensagemSalvo) setConfirmouLocal(false);
+        await p.onSalvar(d);
+        if (p.mensagemSalvo) {
+          setBaseLocal(d);
+          setConfirmouLocal(true);
+        } else {
+          setAlterado(false);
+        }
+      }
     } catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível salvar."); } finally { setOcupado(null); }
   };
-  const fechar = () => { if (alterado && !leitura && !window.confirm("Sair sem salvar as mudanças?")) return; p.onFechar(); };
+  const fechar = () => { if ((p.mensagemSalvo ? d !== baseLocal : alterado) && !leitura && !window.confirm("Sair sem salvar as mudanças?")) return; p.onFechar(); };
 
   // ---------- teclado
   useEffect(() => {
@@ -311,6 +326,13 @@ export default function EditorDesign(p: EditorDesignProps) {
           )}
         </div>
       </header>
+      {p.mensagemSalvo && (
+        <div role="status">
+          {!erro && confirmouLocal && d === baseLocal && (
+            <p className="border-b border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{p.mensagemSalvo}</p>
+          )}
+        </div>
+      )}
       {erro && <p role="alert" className="flex items-center justify-between gap-2 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700">{erro}<button type="button" onClick={() => setErro(null)} aria-label="Fechar aviso"><X className="h-4 w-4" /></button></p>}
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Camada } from "./drumcamAoVivo.ts";
+import { ExportacaoCancelada, ExportacaoEditor, SalvamentoEditor } from "../components/drumcam/editor/operacoesEditor.ts";
 import {
   aparar, apagarIntervalo, apagarTrecho, camadasNoTempo, correlacao, dbParaLinear, destaqueNoTempo, dividir, duracaoEditada, envelopeDeAtaques,
   ganhosNoTempo, iniciosEditados, intervalo, lerProjeto, lerSrt, melhorAtraso, mono, moverTrecho, novoProjeto, novoTexto, paraEditado, paraFonte,
@@ -229,4 +230,99 @@ test("v8: escorregão pequeno se corrige na velocidade; grande, pulando", () => 
   assert.equal(velocidadeParaSeguir(10, 10.3), 1.05);
   assert.equal(velocidadeParaSeguir(10, 10.6), null);
   assert.equal(velocidadeParaSeguir(11, 10), null);
+});
+
+
+function etapaManual<T>() {
+  let resolver!: (valor: T | PromiseLike<T>) => void, rejeitar!: (erro: unknown) => void;
+  const tarefa = new Promise<T>((ok, erro) => { resolver = ok; rejeitar = erro; });
+  return { tarefa, resolver, rejeitar };
+}
+
+test("cancelar enquanto prepara não cria um gravador e permite tentar de novo", async () => {
+  const exportacao = new ExportacaoEditor();
+  const preparando = etapaManual<void>();
+  let gravacoes = 0;
+  const op = {
+    preparar: () => preparando.tarefa,
+    gravar: () => { gravacoes++; },
+    tocar: async () => { exportacao.concluir(); },
+    pausar: () => undefined,
+    parar: async () => new Blob(["vídeo"]),
+  };
+  const primeira = exportacao.rodar(op);
+  exportacao.cancelar();
+  await assert.rejects(primeira, ExportacaoCancelada);
+  assert.equal(gravacoes, 0);
+  preparando.resolver();
+  assert.equal((await exportacao.rodar(op)).size, 6);
+  assert.equal(gravacoes, 1);
+});
+
+test("cancelar encerra uma única vez e rejeita o vídeo parcial só depois da limpeza", async () => {
+  const exportacao = new ExportacaoEditor();
+  const gravando = etapaManual<void>();
+  const parando = etapaManual<Blob>();
+  let paradas = 0;
+  const op = {
+    preparar: async () => {},
+    gravar: () => gravando.resolver(),
+    tocar: async () => {},
+    pausar: () => undefined,
+    parar: () => { paradas++; return parando.tarefa; },
+  };
+  const resultado = exportacao.rodar(op);
+  await gravando.tarefa;
+  exportacao.cancelar();
+  exportacao.cancelar();
+  await assert.rejects(exportacao.rodar(op), /em andamento/);
+  parando.resolver(new Blob(["parcial"]));
+  await assert.rejects(resultado, ExportacaoCancelada);
+  assert.equal(paradas, 1);
+});
+
+test("cancelar durante o fechamento do gravador não entrega mídia", async () => {
+  const exportacao = new ExportacaoEditor();
+  const iniciouParada = etapaManual<void>();
+  const parando = etapaManual<Blob>();
+  let paradas = 0;
+  const resultado = exportacao.rodar({
+    preparar: async () => {},
+    gravar: () => undefined,
+    tocar: async () => { exportacao.concluir(); },
+    pausar: () => undefined,
+    parar: () => { paradas++; iniciouParada.resolver(); return parando.tarefa; },
+  });
+  await iniciouParada.tarefa;
+  exportacao.cancelar();
+  parando.resolver(new Blob(["vídeo"]));
+  await assert.rejects(resultado, ExportacaoCancelada);
+  assert.equal(paradas, 1);
+});
+
+test("salvar ao fechar aguarda versões anteriores e faz somente uma gravação da versão final", async () => {
+  const anterior = etapaManual<void>();
+  const gravados: string[] = [];
+  const salvar = new SalvamentoEditor(async (p: string) => {
+    if (p === "antigo") await anterior.tarefa;
+    gravados.push(p);
+  });
+  const a = salvar.guardar("antigo");
+  const b = salvar.guardar("novo");
+  assert.equal(salvar.guardar("novo"), b);
+  anterior.resolver();
+  await Promise.all([a, b]);
+  await salvar.guardar("novo");
+  assert.deepEqual(gravados, ["antigo", "novo"]);
+});
+
+test("uma falha ao salvar é comunicada e permite repetir o mesmo salvamento", async () => {
+  let tentativas = 0;
+  const salvar = new SalvamentoEditor(async (p: string) => {
+    assert.equal(p, "corte novo");
+    if (++tentativas === 1) throw new Error("cheio");
+  });
+  await assert.rejects(salvar.guardar("corte novo"), /cheio/);
+  await salvar.guardar("corte novo");
+  assert.equal(tentativas, 2);
 });
