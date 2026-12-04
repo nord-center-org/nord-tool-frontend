@@ -24,6 +24,8 @@ import { menuFavoritoService } from "@/react-app/services/MenuFavoritoService";
 import { idGrupoMenu, jaViuTutorial, marcarTutorialVisto, tutorialDaTela, tutorialGeral, type PassoTutorial, type Tutorial as DadosTutorial } from "@/react-app/utils/tutorial";
 import { Settings, Menu, ChevronLeft, ChevronDown, HelpCircle, Sparkles, BrickWall, Smartphone, Search } from "lucide-react";
 
+const ID_MENU_LATERAL = "menu-lateral-nordtool";
+
 const armazenamento = () => (typeof window === "undefined" ? undefined : window.localStorage);
 
 export default function Layout() {
@@ -37,6 +39,27 @@ export default function Layout() {
   const gruposVisiveis = gruposPermitidos(GRUPOS_NAVEGACAO, path => podeAbrirRota(usuario?.permissoes, path));
   // Busca do menu: digitar parte do nome mostra só as telas que batem, com os grupos abertos.
   const [busca, setBusca] = useState("");
+  const gatilhoMenu = useRef<HTMLButtonElement>(null);
+  const botaoFecharMenu = useRef<HTMLButtonElement>(null);
+  const focoMenu = useRef<"abrir" | "fechar" | null>(null);
+  useEffect(() => {
+    if (sidebarOpen && focoMenu.current === "abrir") {
+      focoMenu.current = null;
+      botaoFecharMenu.current?.focus();
+    } else if (!sidebarOpen && focoMenu.current === "fechar") {
+      focoMenu.current = null;
+      gatilhoMenu.current?.focus();
+    }
+  }, [sidebarOpen]);
+  const abrirMenu = () => {
+    focoMenu.current = "abrir";
+    setSidebarOpen(true);
+  };
+  const fecharMenu = () => {
+    focoMenu.current = "fechar";
+    setBusca("");
+    setSidebarOpen(false);
+  };
   const gruposDoMenu = buscarNoMenu(gruposVisiveis, busca);
   const buscando = busca.trim().length > 0;
   const grupoAtual = grupoDaRota(gruposVisiveis, location.pathname);
@@ -169,9 +192,18 @@ export default function Layout() {
       
       {/* No celular o menu fica por cima da tela, com fundo escuro que fecha ao tocar. */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-40 bg-slate-900/40 animate-aparecer md:hidden" onClick={() => setSidebarOpen(false)} aria-hidden="true" />
+        <div className="fixed inset-0 z-40 bg-slate-900/40 animate-aparecer md:hidden" onClick={fecharMenu} aria-hidden="true" />
       )}
       <aside
+        id={ID_MENU_LATERAL}
+        inert={!sidebarOpen}
+        aria-hidden={!sidebarOpen}
+        onKeyDown={e => {
+          if (e.key !== "Escape" || e.defaultPrevented || tutorial) return;
+          e.preventDefault();
+          e.stopPropagation();
+          fecharMenu();
+        }}
         className={`bg-white border-r border-slate-200 shadow-2xl transition-all duration-300 ease-in-out flex flex-col overflow-hidden z-50 fixed inset-y-0 left-0 md:static ${
           sidebarOpen ? "w-[85vw] max-w-80 md:w-80 opacity-100" : "w-0 opacity-0 border-none"
         }`}
@@ -185,7 +217,9 @@ export default function Layout() {
               </h1>
             </div>
             <button
-              onClick={() => setSidebarOpen(false)}
+              ref={botaoFecharMenu}
+              type="button"
+              onClick={fecharMenu}
               aria-label="Fechar menu"
               className="p-2 hover:bg-slate-100 rounded-xl text-slate-400 hover:text-red-500 transition-colors"
             >
@@ -225,7 +259,6 @@ export default function Layout() {
               <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Ex.: chaves"
                 aria-label="Buscar tela no menu" data-busca-menu
                 onKeyDown={e => {
-                  if (e.key === "Escape") setBusca("");
                   if (e.key === "Enter") {
                     const primeiro = gruposDoMenu[0]?.items[0];
                     if (primeiro) { navegar(primeiro.path); setBusca(""); setSidebarOpen(false); }
@@ -330,8 +363,12 @@ export default function Layout() {
         {!sidebarOpen && (
           <div className="absolute left-3 top-3 z-30 flex items-center gap-4 md:left-6 md:top-6">
             <button
-              onClick={() => setSidebarOpen(true)}
+              ref={gatilhoMenu}
+              type="button"
+              onClick={abrirMenu}
               aria-label="Abrir menu"
+              aria-controls={ID_MENU_LATERAL}
+              aria-expanded={sidebarOpen}
               className="p-3 bg-white/50 backdrop-blur-md border border-white/60 rounded-2xl shadow-sm hover:bg-white transition-all group"
             >
               <Menu className="w-5 h-5 text-slate-700 group-hover:text-blue-600 transition-colors" />
