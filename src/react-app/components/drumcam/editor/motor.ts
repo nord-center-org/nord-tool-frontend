@@ -4,6 +4,7 @@ import {
   velocidadeParaSeguir, type AudioGravadoEdicao, type Melhoria, type ProjetoEdicao, type TextoEdicao,
 } from "@/react-app/utils/editorVideo";
 import { Compositor } from "../compositor";
+import { ExportacaoEditor } from "./operacoesEditor";
 
 export interface FonteEdicao { camera: string; blob: Blob; /** Segundo do arquivo que é o 0 da gravação. */ inicio: number }
 
@@ -28,7 +29,8 @@ export class MotorEdicao {
   private timer: ReturnType<typeof setInterval> | undefined;
   private ouvintes = new Set<(t: number, tocando: boolean) => void>();
   tocando = false;
-  private fimDaExportacao: (() => void) | null = null;
+  private exportacao = new ExportacaoEditor();
+  private salto = 0;
 
   constructor(projeto: ProjetoEdicao) {
     this.p = projeto;
@@ -194,7 +196,7 @@ export class MotorEdicao {
       if (tFonte === null || tFonte >= trecho.fim - 0.02) {
         // Fim do trecho: pula para o próximo (ou termina).
         if (this.indice + 1 >= this.p.cortes.length) { this.terminar(); return; }
-        void this.pularPara(iniciosEditados(this.p.cortes)[this.indice + 1], true);
+        void this.pularPara(iniciosEditados(this.p.cortes)[this.indice + 1], true, this.exportacao.sinal);
         return;
       }
       this.tEditado = iniciosEditados(this.p.cortes)[this.indice] + Math.max(0, tFonte - trecho.inicio);
@@ -239,8 +241,9 @@ export class MotorEdicao {
     for (const a of this.audios.values()) a.el.pause();
   }
 
-  private async tocarTudo(tFonte: number) {
+  private async tocarTudo(tFonte: number, valido: () => boolean) {
     await this.comp.audio.resume();
+    if (!valido()) return;
     const tocar = (el: HTMLMediaElement, alvo: number) => { if (alvo >= 0 && alvo < (el.duration || Infinity)) return el.play().catch(() => undefined); return undefined; };
     await Promise.all([
       ...[...this.videos.values()].map(v => tocar(v.el, tFonte + v.inicio)),
@@ -249,30 +252,37 @@ export class MotorEdicao {
     ]);
   }
 
-  private async pularPara(t: number, continuar: boolean) {
+  private async pularPara(t: number, continuar: boolean, sinal?: AbortSignal) {
+    const salto = ++this.salto;
+    const valido = () => salto === this.salto && !sinal?.aborted;
     this.pulando = true;
-    this.comp.pausarGravacao();
-    this.pausarTudo();
-    const pos = paraFonte(this.p.cortes, t);
-    if (!pos) { this.pulando = false; return; }
-    this.indice = pos.indice;
-    this.tEditado = Math.max(0, Math.min(t, duracaoEditada(this.p.cortes)));
-    await this.posicionar(pos.tFonte);
-    this.aplicar();
-    if (continuar && this.tocando) await this.tocarTudo(pos.tFonte);
-    this.comp.retomarGravacao();
-    this.pulando = false;
-    this.avisar();
+    try {
+      this.comp.pausarGravacao();
+      this.pausarTudo();
+      const pos = paraFonte(this.p.cortes, t);
+      if (!pos) return;
+      this.indice = pos.indice;
+      this.tEditado = Math.max(0, Math.min(t, duracaoEditada(this.p.cortes)));
+      await this.posicionar(pos.tFonte);
+      if (!valido()) return;
+      this.aplicar();
+      if (continuar && this.tocando) await this.tocarTudo(pos.tFonte, () => valido() && this.tocando);
+      if (!valido()) return;
+      this.comp.retomarGravacao();
+      this.avisar();
+    } finally {
+      if (salto === this.salto) this.pulando = false;
+    }
   }
 
   /** Vai para o segundo `t` do vídeo editado (tocando ou não). */
   irPara(t: number) { return this.pularPara(t, this.tocando); }
 
-  async tocar() {
+  async tocar(sinal?: AbortSignal) {
     if (this.tocando) return;
     if (this.tEditado >= duracaoEditada(this.p.cortes) - 0.05) this.tEditado = 0;
     this.tocando = true;
-    await this.pularPara(this.tEditado, true);
+    await this.pularPara(this.tEditado, true, sinal);
   }
 
   pausar() {
@@ -285,33 +295,28 @@ export class MotorEdicao {
     this.pausar();
     this.tEditado = duracaoEditada(this.p.cortes);
     this.avisar();
-    this.fimDaExportacao?.();
+    this.exportacao.concluir();
   }
 
   /** Grava o vídeo final do começo ao fim (leva o tempo do vídeo). */
   async exportar(progresso: (f: number) => void): Promise<Blob> {
-    this.pausar();
-    await this.pularPara(0, false);
     const total = duracaoEditada(this.p.cortes);
     const tirar = this.ouvir(t => progresso(Math.min(1, t / Math.max(0.1, total))));
     try {
-      this.comp.gravar();
-      const acabou = new Promise<void>(ok => { this.fimDaExportacao = ok; });
-      await this.tocar();
-      await acabou;
-      return (await this.comp.parar()).blob;
+      return await this.exportacao.rodar({
+        preparar: sinal => { this.pausar(); return this.pularPara(0, false, sinal); },
+        gravar: () => { this.comp.gravar(); },
+        tocar: sinal => this.tocar(sinal),
+        pausar: () => this.pausar(),
+        parar: async () => (await this.comp.parar()).blob,
+      });
     } finally {
-      this.fimDaExportacao = null;
       tirar();
     }
   }
 
-  /** Cancela a exportação no meio. */
-  async cancelarExportacao() {
-    this.fimDaExportacao = null;
-    this.pausar();
-    if (this.comp.gravando) await this.comp.parar().catch(() => undefined);
-  }
+  /** Interrompe a espera, inclusive durante a preparação; o exportador descarta o vídeo parcial. */
+  cancelarExportacao() { this.exportacao.cancelar(); }
 
   /** Textos e véu da transição por cima das câmeras. */
   private desenharSobre(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -334,6 +339,8 @@ export class MotorEdicao {
   irParaGravacao(tFonte: number) { const t = paraEditado(this.p.cortes, tFonte); if (t !== null) void this.irPara(t); }
 
   fechar() {
+    this.cancelarExportacao();
+    this.salto++;
     if (this.timer) clearInterval(this.timer);
     this.pausar();
     this.desligarExterno();
