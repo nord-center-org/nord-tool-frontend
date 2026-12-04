@@ -31,6 +31,12 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Gestão → Marketing → Gerar peça", caminho: "/gestao/marketing?aba=gerar" },
   },
   {
+    id: "2026-12-04-foco-menu-lateral",
+    data: "2026-12-04",
+    titulo: "Menu lateral mais fácil pelo teclado",
+    texto: "O Tab não entra mais no menu fechado. Aperte Esc dentro do menu para fechar e voltar ao botão de abrir.",
+  },
+  {
     id: "2026-12-03-drumcam-sala-de-voz",
     data: "2026-12-03",
     titulo: "Estúdio: Sala de Voz, gravação sincronizada e editor mais firme",
