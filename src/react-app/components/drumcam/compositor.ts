@@ -403,16 +403,26 @@ export class Compositor {
       if (s.rec.state === "inactive") s.rec.onstop(new Event("stop")); else s.rec.stop();
     }));
     const parandoAudio = [...this.gravadoresAudio.values()].map(g => this.pararTrilha(g));
-    await new Promise<void>(ok => { rec.onstop = () => ok(); rec.stop(); });
-    const separadas = (await Promise.all(parando)).filter(s => s.blob.size > 0);
-    const separadasAudio = [...this.trilhasProntas, ...(await Promise.all(parandoAudio))].filter(s => s.blob.size > 0);
-    this.trilhasProntas = [];
-    this.separados.clear();
-    this.gravadoresAudio.clear();
-    const duracao = (Date.now() - (this.gravandoDesde ?? Date.now())) / 1000;
-    this.gravador = null;
-    this.gravandoDesde = null;
-    return { blob: new Blob(this.partes, { type: rec.mimeType || "video/webm" }), duracao, separadas, separadasAudio };
+    try {
+      await new Promise<void>((ok, erro) => {
+        rec.onstop = () => ok();
+        rec.onerror = () => erro(new Error("O gravador não conseguiu finalizar o vídeo."));
+        if (rec.state === "inactive") ok();
+        else rec.stop();
+      });
+      const separadas = (await Promise.all(parando)).filter(s => s.blob.size > 0);
+      const separadasAudio = [...this.trilhasProntas, ...(await Promise.all(parandoAudio))].filter(s => s.blob.size > 0);
+      const duracao = (Date.now() - (this.gravandoDesde ?? Date.now())) / 1000;
+      return { blob: new Blob(this.partes, { type: rec.mimeType || "video/webm" }), duracao, separadas, separadasAudio };
+    } finally {
+      this.trilhasProntas = [];
+      this.separados.clear();
+      this.gravadoresAudio.clear();
+      rec.stream.getVideoTracks().forEach(t => t.stop());
+      this.partes = [];
+      this.gravador = null;
+      this.gravandoDesde = null;
+    }
   }
 
   get gravando() { return !!this.gravador; }
@@ -433,7 +443,7 @@ export class Compositor {
   fechar() {
     cancelAnimationFrame(this.quadro);
     if (this.timer) clearTimeout(this.timer);
-    if (this.gravador?.state === "recording") this.gravador.stop();
+    if (this.gravador && this.gravador.state !== "inactive") this.gravador.stop();
     for (const s of this.separados.values()) if (s.rec.state === "recording") s.rec.stop();
     for (const s of this.gravadoresAudio.values()) if (s.rec.state === "recording") s.rec.stop();
     for (const id of [...this.fontes.keys()]) this.remover(id);

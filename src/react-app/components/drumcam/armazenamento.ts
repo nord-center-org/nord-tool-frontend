@@ -114,7 +114,15 @@ export const faixas = {
 export interface EdicaoGuardada { id: string; projeto: unknown; atualizadoEm: number; /** Faixas importadas no editor (apagam junto). */ faixas: string[] }
 export const edicoes = {
   async ler(id: string): Promise<EdicaoGuardada | undefined> { return await pedido((await loja("edicoes", "readonly")).get(id)) as EdicaoGuardada | undefined; },
-  async guardar(e: EdicaoGuardada) { await pedido((await loja("edicoes", "readwrite")).put(e)); },
+  async guardar(e: EdicaoGuardada) {
+    const db = await banco();
+    await new Promise<void>((ok, erro) => {
+      const tx = db.transaction("edicoes", "readwrite");
+      tx.oncomplete = () => ok();
+      tx.onabort = () => erro(tx.error ?? new Error("O salvamento foi interrompido."));
+      tx.objectStore("edicoes").put(e);
+    });
+  },
   async apagar(id: string) { await pedido((await loja("edicoes", "readwrite")).delete(id)); },
 };
 
