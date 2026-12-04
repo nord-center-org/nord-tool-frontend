@@ -12,6 +12,7 @@ export const CTA_PROMO = "Solicite acesso ao NordTool";
 export const LINK_PROMO = "https://nordtoolfrontend-develop.up.railway.app/cadastro";
 
 export interface TextoPromo { gancho: string; cta: string; }
+export type TelasDemoPromo = Partial<Record<number, HTMLImageElement>>;
 interface Cena { etiqueta: string; titulo: string; destaque: string; aux: string; }
 const cenas: readonly Cena[] = [
   { etiqueta: "CAIXINHA  /  PRESTAÇÃO DE CONTAS", titulo: "", destaque: "Prestação de contas", aux: "Planilha e comprovantes" },
@@ -77,10 +78,11 @@ const suavizar = (v: number) => {
 };
 
 /** Cada quadro é independente. A mesma composição rende capa, prévia e vídeo. */
-export function desenharPromo(ctx: CanvasRenderingContext2D, dados: TextoPromo, tempo: number | null) {
+export function desenharPromo(ctx: CanvasRenderingContext2D, dados: TextoPromo, tempo: number | null, telas: TelasDemoPromo = {}) {
   const t = tempo ?? 0;
   const i = indiceCenaPromo(t);
   const cena = cenas[i];
+  const tela = telas[i];
   const f = tempo === null || i === 0 ? 1 : suavizar((t - marcas[i]) / .66);
   const fundo = ctx.createRadialGradient(620, 430, 85, 252, 610, 780);
   fundo.addColorStop(0, "#153972"); fundo.addColorStop(1, "#061327");
@@ -92,7 +94,7 @@ export function desenharPromo(ctx: CanvasRenderingContext2D, dados: TextoPromo, 
   texto(ctx, "N", 82, 74, 29, "#0b2050");
   texto(ctx, "NordTool", 130, 74, 31, "#ffffff");
   caixas(ctx, 417, 72, 239, 34, 14, "#1f3c6b");
-  texto(ctx, "DEMONSTRAÇÃO ILUSTRADA", 433, 82, 13, "#dbedff");
+  texto(ctx, tela ? "TELA REAL · DADOS FICTÍCIOS" : "DEMONSTRAÇÃO ILUSTRADA", 430, 82, 13, "#dbedff");
   ctx.fillStyle = "#5986bd"; ctx.fillRect(64, 142, 592, 2);
   texto(ctx, cena.etiqueta, 64, 164, 19, "#85e7ff");
   titulo(ctx, i === 0 ? dados.gancho : i === 4 ? dados.cta : cena.titulo, 225);
@@ -101,6 +103,18 @@ export function desenharPromo(ctx: CanvasRenderingContext2D, dados: TextoPromo, 
   ctx.globalAlpha = .40 + .60 * f;
   caixas(ctx, 70, 468, 586, 435, 31, "#05102b");
   caixas(ctx, 64, 454, 586, 435, 31, "#edf6ff");
+  if (tela) {
+    // Amplia suavemente a captura real, sem esconder o trecho principal.
+    const w = 544, h = 360, x = 86, y = 508;
+    caixas(ctx, x, y, w, h, 15, "#dceafb");
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 15); ctx.clip();
+    const escala = Math.min(w / tela.naturalWidth, h / tela.naturalHeight) * (1 + .06 * f);
+    const imgW = tela.naturalWidth * escala, imgH = tela.naturalHeight * escala;
+    ctx.drawImage(tela, x + (w - imgW) / 2, y + (h - imgH) / 2, imgW, imgH);
+    ctx.restore();
+    texto(ctx, cena.destaque, 91, 473, 23, "#173861");
+  } else {
   caixas(ctx, 88, 486, 534, 59, 13, "#1956a9");
   texto(ctx, i === 4 ? "Tudo no NordTool" : "Caixinha", 110, 502, 25, "#ffffff");
   texto(ctx, cena.destaque, 108, 590, 35, "#163157");
@@ -119,6 +133,7 @@ export function desenharPromo(ctx: CanvasRenderingContext2D, dados: TextoPromo, 
     const largura = ctx.measureText(valor).width;
     texto(ctx, valor, 590 - largura, y + 11, 18, "#1a58a2");
   });
+  }
   ctx.restore();
   caixas(ctx, 64, 972, 592, 73, 18, "#112955");
   texto(ctx, i === 4 ? "Solicite acesso pelo link na legenda" : "DADOS FICTÍCIOS  /  EXEMPLO DE FLUXO", 86, 998, 19, "#a0e9ff");
@@ -130,15 +145,15 @@ export function formatoPromo(suporta: (tipo: string) => boolean): string | null 
   return ["video/mp4;codecs=avc1.42001f,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(suporta) ?? null;
 }
 
-export function imagemPromo(elemento: HTMLCanvasElement, dados: TextoPromo): Promise<Blob> {
+export function imagemPromo(elemento: HTMLCanvasElement, dados: TextoPromo, telas: TelasDemoPromo = {}): Promise<Blob> {
   const ctx = elemento.getContext("2d");
   if (!ctx) return Promise.reject(new Error("A imagem não está disponível neste navegador."));
-  desenharPromo(ctx, dados, null);
+  desenharPromo(ctx, dados, null, telas);
   return new Promise((resolver, falhar) => elemento.toBlob(x => x ? resolver(x) : falhar(new Error("Não foi possível criar a imagem.")), "image/png"));
 }
 
 /** Grava no próprio aparelho. Áudio opcional importado pelo usuário; não usa voz remota. */
-export async function videoPromo(elemento: HTMLCanvasElement, dados: TextoPromo, signal: AbortSignal, atualizar: (progresso: number) => void, voz?: File): Promise<File> {
+export async function videoPromo(elemento: HTMLCanvasElement, dados: TextoPromo, signal: AbortSignal, atualizar: (progresso: number) => void, voz?: File, telas: TelasDemoPromo = {}): Promise<File> {
   if (typeof MediaRecorder === "undefined" || typeof elemento.captureStream !== "function") {
     throw new Error("Este navegador não grava vídeo aqui. Use a imagem ou abra em outro navegador.");
   }
@@ -162,7 +177,7 @@ export async function videoPromo(elemento: HTMLCanvasElement, dados: TextoPromo,
       destino.stream.getTracks().forEach(t => stream.addTrack(t));
     }
     if (document.hidden || signal.aborted) throw new Error("Gravação cancelada. Volte para esta aba e tente de novo.");
-    desenharPromo(ctx, dados, 0);
+    desenharPromo(ctx, dados, 0, telas);
     const recorder = new MediaRecorder(stream, { mimeType: tipo, videoBitsPerSecond: 3_500_000 });
     return await new Promise<File>((resolver, falhar) => {
       const partes: Blob[] = [];
@@ -199,7 +214,7 @@ export async function videoPromo(elemento: HTMLCanvasElement, dados: TextoPromo,
       let anterior = -1;
       const render = (agora: number) => {
         const t = Math.min(DURACAO_PROMO, (agora - inicio) / 1000);
-        try { desenharPromo(ctx, dados, t); } catch { erro("Não foi possível desenhar o vídeo."); return; }
+        try { desenharPromo(ctx, dados, t, telas); } catch { erro("Não foi possível desenhar o vídeo."); return; }
         const progresso = Math.floor(100 * t / DURACAO_PROMO);
         if (anterior !== progresso) { anterior = progresso; atualizar(progresso); }
         if (t < DURACAO_PROMO) quadro = requestAnimationFrame(render);

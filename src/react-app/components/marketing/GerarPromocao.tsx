@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Film, Image, Loader2 } from "lucide-react";
+import telaCaixinha from "./demo/caixinha-lista.jpg";
+import telaMapeamento from "./demo/caixinha-mapeamento.jpg";
+import telaExportacao from "./demo/caixinha-exportacao.jpg";
+import { Download, Film, Image as IconeImagem, Loader2 } from "lucide-react";
 import {
-  ALTURA_PROMO, CTA_PROMO, DURACAO_PROMO, LARGURA_PROMO, LINK_PROMO, MODELOS_PROMO, desenharPromo, imagemPromo, videoPromo,
+  ALTURA_PROMO, CTA_PROMO, DURACAO_PROMO, LARGURA_PROMO, LINK_PROMO, MODELOS_PROMO, desenharPromo, imagemPromo, videoPromo, type TelasDemoPromo,
 } from "@/react-app/utils/marketingPromo";
 
 export interface RascunhoPromo { arquivo: File; titulo: string; legenda: string }
@@ -17,6 +20,17 @@ export default function GerarPromocao({ temTikTok, usarVideo }: { temTikTok: boo
   const [legenda, setLegenda] = useState<string>(MODELOS_PROMO[0].legenda);
   const [voz, setVoz] = useState<File>();
   const [peca, setPeca] = useState<Peca>();
+  const [telas, setTelas] = useState<TelasDemoPromo>({});
+  useEffect(() => {
+    let montado = true;
+    const carregar = (src: string, i: number) => {
+      const foto = new Image();
+      foto.onload = () => { if (montado) setTelas(s => ({ ...s, [i]: foto })); };
+      foto.src = src;
+    };
+    carregar(telaCaixinha, 0); carregar(telaMapeamento, 2); carregar(telaExportacao, 3);
+    return () => { montado = false; };
+  }, []);
   const [processo, setProcesso] = useState<number | "imagem" | null>(null);
   const [erro, setErro] = useState("");
   const tela = useRef<HTMLCanvasElement>(null);
@@ -25,8 +39,8 @@ export default function GerarPromocao({ temTikTok, usarVideo }: { temTikTok: boo
   useEffect(() => () => { ctl.current?.abort(); if (url.current) URL.revokeObjectURL(url.current); }, []);
   useEffect(() => {
     const ctx = tela.current?.getContext("2d");
-    if (ctx && typeof processo !== "number") desenharPromo(ctx, { gancho, cta }, null);
-  }, [gancho, cta, processo]);
+    if (ctx && typeof processo !== "number") desenharPromo(ctx, { gancho, cta }, null, telas);
+  }, [gancho, cta, processo, telas]);
 
   const escolher = (id: string) => {
     const novo = MODELOS_PROMO.find(x => x.id === id);
@@ -40,8 +54,8 @@ export default function GerarPromocao({ temTikTok, usarVideo }: { temTikTok: boo
     setProcesso(video ? 0 : "imagem");
     setErro("");
     try {
-      const arquivo = video ? await videoPromo(tela.current, { gancho, cta }, ctrl.signal, setProcesso, voz)
-        : new File([await imagemPromo(tela.current, { gancho, cta })], "nordtool-caixinha.png", { type: "image/png" });
+      const arquivo = video ? await videoPromo(tela.current, { gancho, cta }, ctrl.signal, setProcesso, voz, telas)
+        : new File([await imagemPromo(tela.current, { gancho, cta }, telas)], "nordtool-caixinha.png", { type: "image/png" });
       if (ctrl.signal.aborted) return;
       if (url.current) URL.revokeObjectURL(url.current);
       url.current = URL.createObjectURL(arquivo);
@@ -60,7 +74,7 @@ export default function GerarPromocao({ temTikTok, usarVideo }: { temTikTok: boo
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Piloto · Caixinha</p>
           <h2 className="text-lg font-black text-slate-800">Crie uma peça para divulgar</h2>
-          <p className="mt-1 text-sm text-slate-600">Gere uma capa PNG ou um vídeo vertical de {DURACAO_PROMO} segundos, sem enviar seus dados a serviços externos. O fluxo é ilustrado com dados fictícios.</p>
+          <p className="mt-1 text-sm text-slate-600">Gere uma capa PNG ou um vídeo vertical de {DURACAO_PROMO} segundos, sem enviar seus dados a serviços externos. O piloto usa capturas do NordTool com dados fictícios e trechos ilustrativos.</p>
         </div>
         <fieldset disabled={processo !== null} className="space-y-3 disabled:opacity-60">
           <legend className="sr-only">Editar a peça</legend>
@@ -89,7 +103,7 @@ export default function GerarPromocao({ temTikTok, usarVideo }: { temTikTok: boo
         </fieldset>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={botao + " text-slate-700 hover:bg-slate-50"} disabled={processo !== null || !gancho.trim() || !cta.trim()} onClick={() => void criar(false)}>
-            <Image className="h-4 w-4" aria-hidden /> Gerar imagem
+            <IconeImagem className="h-4 w-4" aria-hidden /> Gerar imagem
           </button>
           <button type="button" className={botao + " bg-blue-700 text-white hover:bg-blue-800"} disabled={processo !== null || !gancho.trim() || !cta.trim()} onClick={() => void criar(true)}>
             <Film className="h-4 w-4" aria-hidden /> Gerar vídeo

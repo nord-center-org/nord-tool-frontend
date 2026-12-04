@@ -316,11 +316,11 @@ function Publicar({ redes, rascunho, onDescartar }: { redes: RedeMarketing[]; ra
         )}
         {problema && <p role="alert" className="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-700">{problema}</p>}
         <label className="block text-xs font-bold text-slate-600">Título
-          <input value={titulo} onChange={e => setTitulo(e.target.value)} maxLength={100}
+          <input value={titulo} onChange={e => { setTitulo(e.target.value); setTermos(false); }} maxLength={100}
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" placeholder="Ex.: NordTool em 30 segundos" />
         </label>
         <label className="block text-xs font-bold text-slate-600">Legenda / descrição
-          <textarea value={legenda} onChange={e => setLegenda(e.target.value)} maxLength={2200} rows={4}
+          <textarea value={legenda} onChange={e => { setLegenda(e.target.value); setTermos(false); }} maxLength={2200} rows={4}
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" placeholder="Fale do NordTool, link e #hashtags" />
           <span className="block text-right text-[10px] font-normal text-slate-400">{legenda.length}/2200</span>
         </label>
@@ -346,9 +346,9 @@ function Publicar({ redes, rascunho, onDescartar }: { redes: RedeMarketing[]; ra
           <label className="block">Data e hora no seu aparelho
             <input type="datetime-local" className="mt-1 w-full rounded-lg border bg-white px-3 py-2" value={hora} onChange={e => setHora(e.target.value)} />
           </label>
-          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={marca} onChange={e => setMarca(e.target.checked)} /> É divulgação da minha própria marca.</label>
-          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={ia} onChange={e => setIa(e.target.checked)} /> Inclui conteúdo gerado por IA.</label>
-          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={termos} disabled={!infoTikTok?.privado || !arquivo || duracao === null} onChange={e => setTermos(e.target.checked)} />
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={marca} onChange={e => { setMarca(e.target.checked); setTermos(false); }} /> É divulgação da minha própria marca.</label>
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={ia} onChange={e => { setIa(e.target.checked); setTermos(false); }} /> Inclui conteúdo gerado por IA.</label>
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={termos} disabled={!infoTikTok?.privado || !arquivo || !previa || duracao === null} onChange={e => setTermos(e.target.checked)} />
             <span>Confirmo o envio deste vídeo como privado e concordo com a <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noreferrer" className="underline">confirmação de uso de música do TikTok</a>.</span>
           </label>
         </fieldset> : <>
