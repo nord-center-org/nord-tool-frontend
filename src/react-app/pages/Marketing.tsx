@@ -298,7 +298,7 @@ function Publicar({ redes, rascunho, onDescartar }: { redes: RedeMarketing[]; ra
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4" aria-label="Novo vídeo">
-        <input ref={entrada} type="file" accept="video/mp4,video/quicktime,video/webm" className="hidden" aria-label="Vídeo para publicar"
+        <input ref={entrada} type="file" accept="video/mp4,video/quicktime,video/webm" disabled={progresso !== null} className="hidden" aria-label="Vídeo para publicar"
           onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setArquivo(f); setTermos(false); if (!titulo) setTitulo(f.name.replace(/\.[^.]+$/, "")); } }} />
         {previa ? (
           <div className="relative overflow-hidden rounded-xl bg-black">
@@ -316,14 +316,18 @@ function Publicar({ redes, rascunho, onDescartar }: { redes: RedeMarketing[]; ra
         )}
         {problema && <p role="alert" className="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-700">{problema}</p>}
         <label className="block text-xs font-bold text-slate-600">Título
-          <input value={titulo} onChange={e => { setTitulo(e.target.value); setTermos(false); }} maxLength={100}
+          <input disabled={progresso !== null} value={titulo} onChange={e => { setTitulo(e.target.value); setTermos(false); }} maxLength={100}
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" placeholder="Ex.: NordTool em 30 segundos" />
         </label>
         <label className="block text-xs font-bold text-slate-600">Legenda / descrição
-          <textarea value={legenda} onChange={e => { setLegenda(e.target.value); setTermos(false); }} maxLength={2200} rows={4}
+          <textarea disabled={progresso !== null} value={legenda} onChange={e => { setLegenda(e.target.value); setTermos(false); }} maxLength={2200} rows={4}
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" placeholder="Fale do NordTool, link e #hashtags" />
           <span className="block text-right text-[10px] font-normal text-slate-400">{legenda.length}/2200</span>
         </label>
+        {rascunho && <button type="button" disabled={progresso !== null} className="text-xs font-bold text-slate-600 underline disabled:opacity-50"
+          onClick={() => { setArquivo(null); setTitulo(""); setLegenda(""); setTermos(false); setModoFila(false); setErro(null); onDescartar(); }}>
+          Descartar peça e voltar à publicação manual
+        </button>}
         {tiktoks.length > 0 && !rascunho && <label className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm font-bold text-slate-700">
           <input type="checkbox" checked={modoFila} disabled={progresso !== null} onChange={e => { setModoFila(e.target.checked); setErro(null); }} />
           Agendar envio privado ao TikTok
