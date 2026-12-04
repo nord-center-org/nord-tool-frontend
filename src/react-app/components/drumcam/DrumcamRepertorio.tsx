@@ -146,7 +146,7 @@ function Mesa() {
         {aba === "monitor" && <><MonitorDrumcam /><Cameras serCamera={serCamera} /></>}
         {aba === "galeria" && <GaleriaDrumcam abrir={abrirNaGaleria} aoAbrir={limparAbrir} />}
         {/* A Sala de Voz, depois de aberta, também fica montada: a call segue enquanto se usa a Mesa. */}
-        {(aba === "voz" || vozAberta) && <div className={aba === "voz" ? "" : "hidden"} aria-hidden={aba !== "voz"}><SalaDeVoz /></div>}
+        {(aba === "voz" || vozAberta) && <div className={aba === "voz" ? "" : "hidden"} aria-hidden={aba !== "voz"}><SalaDeVoz ativa={aba === "voz"} /></div>}
       </Suspense>}
       {abrirNaGaleria && aba === "estudio" && (
         <button type="button" onClick={() => mudar("galeria")} className="fixed bottom-4 right-4 z-[70] rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white shadow-lg hover:bg-sky-500">
