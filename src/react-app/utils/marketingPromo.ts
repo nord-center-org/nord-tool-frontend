@@ -61,14 +61,16 @@ export function quebrarTexto(frase: string, largura: number, medir: (s: string) 
 }
 
 function titulo(ctx: CanvasRenderingContext2D, valor: string, y: number, maxLinhas = 3) {
-  let linhas: string[] = [];
+  const medirLinhas = (t: number) => {
+    ctx.font = `750 ${t}px system-ui, sans-serif`;
+    return quebrarTexto(valor, 590, s => ctx.measureText(s).width);
+  };
   let tamanho = 56;
-  do {
-    ctx.font = `750 ${tamanho}px system-ui, sans-serif`;
-    linhas = quebrarTexto(valor, 590, s => ctx.measureText(s).width);
-    if (linhas.length <= maxLinhas || tamanho <= 36) break;
+  let linhas = medirLinhas(tamanho);
+  while (linhas.length > maxLinhas && tamanho > 36) {
     tamanho -= 4;
-  } while (true);
+    linhas = medirLinhas(tamanho);
+  }
   linhas.slice(0, maxLinhas).forEach((l, i) => texto(ctx, l, 64, y + i * (tamanho + 9), tamanho, "#ffffff"));
 }
 

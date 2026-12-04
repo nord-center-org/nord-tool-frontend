@@ -79,7 +79,7 @@ export default function GerarPromocao({ temTikTok, usarVideo }: { temTikTok: boo
         <fieldset disabled={processo !== null} className="space-y-3 disabled:opacity-60">
           <legend className="sr-only">Editar a peça</legend>
           <label className="block text-xs font-bold text-slate-700">Modelo
-            <select className={campo} value={modelo} onChange={e => escolher(e.target.value)}>
+            <select className={campo} aria-label="Modelo" value={modelo} onChange={e => escolher(e.target.value)}>
               {MODELOS_PROMO.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
             </select>
           </label>
