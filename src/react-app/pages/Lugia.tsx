@@ -169,7 +169,7 @@ export default function LugiaPage() {
   };
 
   const abrirConversa = useCallback(async (id: number) => {
-    if (enviando) return;
+    if (enviando || carregandoConversa) return;
     setListaAberta(false);
     setErro(null);
     setIdConversa(id);
@@ -187,7 +187,7 @@ export default function LugiaPage() {
     } finally {
       setCarregandoConversa(false);
     }
-  }, [enviando, modelo, modelos, conversas]);
+  }, [enviando, carregandoConversa, modelo, modelos, conversas]);
 
   const excluirConversa = async (id: number) => {
     if (!window.confirm("Excluir esta conversa?")) return;
@@ -235,6 +235,7 @@ export default function LugiaPage() {
 
   const enviar = async (evento?: FormEvent) => {
     evento?.preventDefault();
+    if (carregandoConversa) return;
     if (comPessoa) {
       await enviarParaPessoa();
       return;
@@ -606,7 +607,7 @@ export default function LugiaPage() {
                 : executando
                 ? "Diga o que mudar no NordTool (dica: anexe um print da tela)"
                 : modelos?.length === 0 ? "Nenhum modelo disponível." : "Escreva sua mensagem (Enter envia, Shift+Enter quebra linha)"}
-              aria-label={comPessoa ? "Mensagem para a pessoa" : "Mensagem para a Lugia"} disabled={!comPessoa && !executando && !modelo}
+              aria-label={comPessoa ? "Mensagem para a pessoa" : "Mensagem para a Lugia"} disabled={carregandoConversa || (!comPessoa && !executando && !modelo)}
               className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-blue-400 disabled:bg-slate-50" />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {!executando && !(conversaAtual && ehConversaComPessoa(conversaAtual)) && !assistenteNovo && <select value={modelo ?? ""} onChange={e => escolherModelo(e.target.value)} disabled={modelos === null || enviando || (modelos.length === 0 && idConversa != null)} aria-label="Modelo de IA"
@@ -650,7 +651,7 @@ export default function LugiaPage() {
                     <Square className="h-4 w-4" /> Parar
                   </button>
                 ) : (
-                  <button type="submit" disabled={(comPessoa
+                  <button type="submit" disabled={carregandoConversa || (comPessoa
                     ? idConversa == null && (assistenteNovo ? !assistenteNovo.disponivel : idPessoa == null)
                     : !executando && !modelo) || (!texto.trim() && anexos.length === 0)}
                     className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">
