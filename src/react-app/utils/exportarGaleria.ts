@@ -27,11 +27,21 @@ function base64(bytes: Uint8Array): string {
   return btoa(texto);
 }
 
+/** O APK 14 não garante um nome novo no Downloads compartilhado. */
+function nomeDaCopiaLegada(nome: string): string {
+  const sufixo = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
+  const ponto = nome.lastIndexOf(".");
+  return ponto > 0 ? `${nome.slice(0, ponto)}-copia-${sufixo}${nome.slice(ponto)}` : `${nome}-copia-${sufixo}`;
+}
+
 /** Só lê o Blob original. Não remonta o vídeo, não escreve na Galeria e não depende de interceptar um link blob:. */
 export async function copiarGaleriaNoAndroid(blob: Blob, nome: string, tipo: string, ponte: PonteDireta | PonteEmPartes, progresso: (bytes: number) => void): Promise<ResultadoCopiaGaleria> {
   if (!blob.size) throw new Error("O arquivo está vazio.");
   const direta = "iniciarCopiaGaleria" in ponte;
-  const id = direta ? ponte.iniciarCopiaGaleria(nome, tipo, blob.size) : ponte.inicioArquivo(nome, tipo);
+  const id = direta ? ponte.iniciarCopiaGaleria(nome, tipo, blob.size) : ponte.inicioArquivo(nomeDaCopiaLegada(nome), tipo);
+  if (direta && id === "PERMISSAO_ARMAZENAMENTO") {
+    throw new Error("Permita o acesso ao armazenamento para salvar em Downloads e toque em Baixar de novo. Se o Android não mostrar o pedido, confira as permissões do NordTool nas configurações.");
+  }
   if (!id) throw new Error("O Android não conseguiu iniciar a cópia.");
   try {
     for (let i = 0; i < blob.size; i += TAMANHO_PARTE) {

@@ -52,8 +52,9 @@ for (const falha of ["parte", "fim"] as const) {
 
 test("APK 14 recebe em pedaços, sem afirmar sucesso do Download em segundo plano", async () => {
   let recebido = "";
+  const nomes: string[] = [];
   const ponte = {
-    inicioArquivo: () => "14",
+    inicioArquivo: (nome: string) => { nomes.push(nome); return "14"; },
     parteArquivo: (_id: string, conteudo: string) => { recebido += atob(conteudo); return true; },
     fimArquivo: () => {},
     cancelarArquivo: () => assert.fail("não deveria cancelar"),
@@ -61,10 +62,26 @@ test("APK 14 recebe em pedaços, sem afirmar sucesso do Download em segundo plan
   assert.equal(ponteGaleria({ NordAndroid: ponte }), ponte);
   assert.equal(await copiarGaleriaNoAndroid(new Blob(["original"]), "x.webm", "video/webm", ponte, () => {}), "enviada");
   assert.equal(recebido, "original");
+  assert.equal(await copiarGaleriaNoAndroid(new Blob(["original"]), "x.webm", "video/webm", ponte, () => {}), "enviada");
+  assert.ok(nomes.every(nome => /^x-copia-[a-f0-9]{16}\.webm$/.test(nome)));
+  assert.notEqual(nomes[0], nomes[1]);
   assert.equal(ponteGaleria({ NordAndroid: { inicioArquivo: () => "incompleta" } }), null);
 });
 
 test("um blob vazio não abre uma cópia no Android", async () => {
   const { ponte } = preparar();
   await assert.rejects(copiarGaleriaNoAndroid(new Blob([]), "ensaio.webm", "video/webm", ponte, () => {}), /vazio/);
+});
+
+test("Android antigo sem permissão não começa a copiar; é seguro tentar após permitir", async () => {
+  const { blob, orig, ponte, partes, cancelou } = preparar();
+  const semPermissao = { ...ponte, iniciarCopiaGaleria: () => "PERMISSAO_ARMAZENAMENTO" };
+  await assert.rejects(
+    copiarGaleriaNoAndroid(blob, "ensaio.webm", blob.type, semPermissao, () => assert.fail("não há cópia em andamento")),
+    /Permita o acesso ao armazenamento/,
+  );
+  assert.equal(partes.length, 0);
+  assert.equal(cancelou(), 0);
+  assert.equal(await copiarGaleriaNoAndroid(blob, "ensaio.webm", blob.type, ponte, () => {}), "salva");
+  assert.deepEqual(new Uint8Array(Buffer.concat(partes)), orig);
 });

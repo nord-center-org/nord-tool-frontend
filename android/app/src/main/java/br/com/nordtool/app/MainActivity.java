@@ -55,6 +55,10 @@ public class MainActivity extends Activity {
     private static final int PEDIDO_CAMERA = 3;
     /** App 11.0: permissões da câmera em segundo plano, antes de ligar o serviço. */
     private static final int PEDIDO_CAMERA_SERVICO = 4;
+    private static final int PEDIDO_DOWNLOAD_GALERIA = 5;
+    private static final String WRITE_DOWNLOAD_GALERIA = android.Manifest.permission.WRITE_EXTERNAL_STORAGE;
+    /** Manipulado somente na thread da interface. */
+    private boolean pedindoPermissaoDownloadGaleria;
     /** Câmera em segundo plano esperando a permissão (câmera/microfone ou "Aparecer sobre outros apps"). */
     private String[] cameraPendente;
     /** Pedido de câmera/microfone da página (Drumcam ao vivo) esperando a permissão do Android. */
@@ -542,7 +546,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String iniciarCopiaGaleria(String nome, String tipo, long total) {
             synchronized (copiasDaGaleria) {
-                if (!noNordTool() || !copiasDaGaleria.isEmpty()) return "";
+                if (!noNordTool() || !copiasDaGaleria.isEmpty() || total <= 0) return "";
+                if (Build.VERSION.SDK_INT < 29 && !permitido(WRITE_DOWNLOAD_GALERIA)) {
+                    runOnUiThread(() -> {
+                        if (!noNordTool() || isFinishing() || isDestroyed() || pedindoPermissaoDownloadGaleria
+                                || permitido(WRITE_DOWNLOAD_GALERIA)) return;
+                        pedindoPermissaoDownloadGaleria = true;
+                        try {
+                            requestPermissions(new String[]{WRITE_DOWNLOAD_GALERIA}, PEDIDO_DOWNLOAD_GALERIA);
+                        } catch (RuntimeException erro) {
+                            pedindoPermissaoDownloadGaleria = false;
+                        }
+                    });
+                    // Nenhum arquivo foi criado. A pessoa pode confirmar e pedir outra cópia.
+                    return "PERMISSAO_ARMAZENAMENTO";
+                }
                 String mime = tipo == null || tipo.isEmpty() ? "application/octet-stream" : tipo.split(";", 2)[0];
                 try {
                     String id = java.util.UUID.randomUUID().toString();
@@ -795,6 +813,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int pedido, String[] permissoes, int[] resultados) {
         super.onRequestPermissionsResult(pedido, permissoes, resultados);
+        if (pedido == PEDIDO_DOWNLOAD_GALERIA) {
+            pedindoPermissaoDownloadGaleria = false;
+            return;
+        }
         if (pedido == PEDIDO_CAMERA_SERVICO) {
             aguardandoPermissaoDeCamera = false;
             seguirParaSobreposicao();
