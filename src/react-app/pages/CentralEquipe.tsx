@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
 import { Clapperboard, HardHat, Info, List, Pause, Play, X } from "lucide-react";
 import TeamCharacterSprite from "@/react-app/components/centralEquipe/TeamCharacterSprite";
-import EscritorioFundo from "@/react-app/components/centralEquipe/EscritorioFundo";
+import EscritorioFundo, { BancadasFrente } from "@/react-app/components/centralEquipe/EscritorioFundo";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import { centralEquipeService, type IntegranteCentral } from "@/react-app/services/CentralEquipeService";
 import { cenaDoIntegrante, nomeCompleto, ordenarEquipe, posicaoValida } from "@/react-app/utils/centralEquipe/cenas";
@@ -154,11 +154,12 @@ export default function CentralEquipe() {
                     <button type="button" className="ce-marcador" aria-label={nomeCompleto(i)} aria-haspopup="dialog"
                       style={{ ...posicao, "--ce-escala": pos.escala } as CSSProperties} onClick={() => setCracha(i)}>
                       <TeamCharacterSprite integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} espelhar={pos.espelhar} />
-                      <span className="ce-marcador-nome">{i.nome}</span>
                     </button>
+                    <span className="ce-marcador-nome" aria-hidden="true" style={posicao}>{i.nome}</span>
                     {cena.fala && <span className="ce-balao" style={posicao} aria-hidden="true">{cena.fala}</span>}
                   </Fragment>;
                 })}
+                <BancadasFrente />
               </div>
             </div>
             {equipe.some(i => !posicaoValida(i.posicaoCena)) && <p className="p-4 text-sm text-slate-600">Há integrantes sem mesa definida. Veja todos na Lista.</p>}
