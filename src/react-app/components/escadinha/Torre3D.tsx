@@ -433,6 +433,7 @@ const Torre3D = forwardRef<ControleTorre, Torre3DProps>(function Torre3D(
             key={p.id}
             ref={b => { botoes.current[p.id] = b; }}
             type="button"
+            data-denso
             onClick={() => { onInteragir(); if (p.id === selecionado) onAbrir(p.id); else onSelecionar(p.id); }}
             onPointerEnter={() => setPassando(p.id)}
             onPointerLeave={() => setPassando(null)}

@@ -192,7 +192,7 @@ export function tutorialGeral({ nome, grupos, variasObras }: OpcoesTourGeral): T
     },
     {
       titulo: "Falar com o SAC",
-      texto: "Este botãozinho no canto fica em todas as telas: toque nele para abrir um chamado ali mesmo (a tela em que você está vai junto), com quantos prints quiser (até 6), desta tela ou de outra. O número vermelho avisa quando responderam.",
+      texto: "Este botãozinho no canto fica em todas as telas: toque nele para abrir um chamado ali mesmo (a tela em que você está vai junto), com quantos prints quiser (até 6), desta tela ou de outra. O número vermelho avisa quando responderam. No celular, o fim de cada tela tem um espaço livre para os botões do canto não cobrirem nada.",
       alvo: { css: '[data-tutorial="sac-flutuante"]' },
       menu: "fechar",
     },

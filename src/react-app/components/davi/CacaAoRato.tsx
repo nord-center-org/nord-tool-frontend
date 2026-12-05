@@ -138,7 +138,7 @@ export default function CacaAoRato({ pelagem, onSair }: { pelagem: string; onSai
   const acabando = tempo <= 5;
 
   return (
-    <div>
+    <div data-denso>
     <div className="nt-abre relative overflow-hidden rounded-2xl border-4 border-slate-900 bg-indigo-950 shadow-[6px_6px_0_#0f172a]" style={{ aspectRatio: `${vista} / ${ALTURA}` }}>
       <canvas ref={canvas} width={vista} height={ALTURA} className="block h-full w-full" style={{ imageRendering: "pixelated" }}
         role="img" aria-label={`Caça ao rato com ${nome}`} />

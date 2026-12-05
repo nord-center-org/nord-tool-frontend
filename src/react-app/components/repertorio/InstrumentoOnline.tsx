@@ -202,7 +202,7 @@ export default function InstrumentoOnline({ sint, timbre, destino, aoTocar, tecl
     return (
       <div className="select-none">
         {barra}
-        <div className="grid grid-cols-4 gap-2" role="group" aria-label="Pads da bateria" style={{ touchAction: "none" }}>
+        <div className="grid grid-cols-4 gap-2" role="group" aria-label="Pads da bateria" style={{ touchAction: "none" }} data-denso>
           {PECAS_BATERIA.map(p => (
             <button key={p.midi} type="button" aria-label={p.nome} {...tocarPonteiro(p.midi)}
               className={`flex h-16 flex-col items-center justify-center rounded-xl border text-xs font-bold transition sm:h-20 ${acesas.has(p.midi) ? "scale-95 border-orange-500 bg-orange-500 text-white" : "border-slate-300 bg-slate-800 text-slate-100 hover:bg-slate-700"}`}>
@@ -222,7 +222,7 @@ export default function InstrumentoOnline({ sint, timbre, destino, aoTocar, tecl
       <div className="select-none">
         {barra}{maisFerramentas}
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-amber-50/60" style={{ touchAction: "pan-x" }}>
-          <div role="group" aria-label="Braço" className="min-w-[640px]">
+          <div role="group" aria-label="Braço" className="min-w-[640px]" data-denso>
             <div className="relative">
             {/* v21: bolinhas de referência (3, 5, 7, 9 e duas na 12), no vão entre as cordas, como no braço de verdade */}
             <div aria-hidden className="pointer-events-none absolute inset-0 flex">
@@ -283,7 +283,7 @@ export default function InstrumentoOnline({ sint, timbre, destino, aoTocar, tecl
         <button type="button" aria-label="Oitava acima" onClick={() => setOitava(o => Math.min(7, o + 1))} className="rounded-md border border-slate-200 p-1 hover:bg-slate-50"><Plus className="h-3 w-3" /></button>
         <span className="hidden sm:inline">Teclado do computador: A S D F… (brancas), W E T Y U (pretas), Z/X mudam a oitava, Shift sustenta.</span>
       </div>
-      <div className="relative h-32 sm:h-40" role="group" aria-label="Teclas" style={{ touchAction: "none" }}>
+      <div className="relative h-32 sm:h-40" role="group" aria-label="Teclas" style={{ touchAction: "none" }} data-denso>
         {brancas.map((m, i) => {
           const nome = nomeDaNota(m), acesa = acesas.has(m), cor = corDaNota(nome), dentro = naEscala(m + ferr.transpor, escala);
           return (

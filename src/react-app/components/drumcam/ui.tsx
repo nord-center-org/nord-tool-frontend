@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 export function Painel({ titulo, acoes, children, className = "", corpo = "p-2" }: { titulo: string; acoes?: ReactNode; children: ReactNode; className?: string; corpo?: string }) {
   return (
     <section className={`flex min-h-0 flex-col overflow-hidden rounded-lg border border-white/10 bg-[#181b22] ${className}`} aria-label={titulo}>
-      <header className="flex h-8 shrink-0 items-center gap-2 border-b border-white/10 bg-[#1f232c] px-2.5">
+      <header className="flex min-h-8 shrink-0 items-center gap-2 border-b border-white/10 bg-[#1f232c] px-2.5">
         <h3 className="mr-auto text-[11px] font-bold uppercase tracking-wider text-slate-400">{titulo}</h3>
         {acoes}
       </header>

@@ -400,7 +400,7 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
   }, [toque, porta]);
 
   return (
-    <div className="relative">
+    <div className="relative" data-denso>
       <div className="relative overflow-hidden rounded-2xl border-4 border-slate-900 bg-white shadow-[6px_6px_0_#0f172a]" style={{ aspectRatio: `${vista} / ${ALTURA}` }}>
         <canvas ref={canvas} width={vista} height={ALTURA} className="block h-full w-full touch-none" style={{ imageRendering: "pixelated" }}
           onPointerDown={baixo} onPointerMove={mover} onPointerUp={cima} onPointerCancel={cima}

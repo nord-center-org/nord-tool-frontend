@@ -399,7 +399,7 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
   const destaqueAgora = projeto ? destaqueNoTempo(projeto.destaques, tFonte) : null;
 
   return (
-    <div className="fixed inset-0 z-[95] flex flex-col bg-[#0f1115] text-slate-200" role="dialog" aria-modal aria-label={`Editor de vídeo: ${item.nome}`} data-tema-fixo>
+    <div className="fixed inset-0 z-[95] flex flex-col bg-[#0f1115] text-slate-200" role="dialog" aria-modal aria-label={`Editor de vídeo: ${item.nome}`} data-tema-fixo data-denso>
       {/* Barra de cima */}
       <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-white/10 bg-[#181b22] px-2">
         <BotaoIcone rotulo="Fechar o editor (Esc)" onClick={() => void fecharEditor()} disabled={fechando || faseExportacao !== null}><X className="h-4 w-4" /></BotaoIcone>

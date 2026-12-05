@@ -21,6 +21,23 @@
   .fixed.inset-0:has(> [role="dialog"][aria-modal="true"]) {
     animation: nt-aparecer 200ms ease-out backwards;
   }
+
+  /*
+   * Interface base v2: alvo de toque. No celular e no tablet (ponteiro grosso), todo controle tem pelo menos 40px
+   * de altura, e o botão só com ícone também 40px de largura (docs/PADRAO_VISUAL.md). No computador nada muda.
+   * Áreas densas de propósito (planilha, teclado do instrumento, régua de pavimentos, jogos) ficam fora com
+   * data-denso. Tudo dentro de :where(), sem peso: uma classe min-h-* da própria tela ainda vence.
+   */
+  @media (pointer: coarse) {
+    :where(button, select, [role="button"], [role="tab"], [role="radio"], [role="menuitem"],
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"])
+    ):not(:where([data-denso], [data-denso] *, [data-planilha] *)) {
+      min-height: 40px;
+    }
+    :where(button, [role="button"]):has(> svg:only-child):not(:where([data-denso], [data-denso] *, [data-planilha] *)) {
+      min-width: 40px;
+    }
+  }
 }
 
 /* Usadas pelas regras acima; o Tailwind também as gera para as classes animate-*. */

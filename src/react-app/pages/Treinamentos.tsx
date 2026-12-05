@@ -10,6 +10,7 @@ import { useAuth } from "@/react-app/hooks/useAuth";
 import { useObra } from "@/react-app/hooks/useObra";
 import { treinamentoService as servico } from "@/react-app/services/TreinamentoService";
 import { podeAcessar } from "@/react-app/utils/sessao";
+import Segmentado from "@/react-app/components/ui/Segmentado";
 import {
   colunasFaltando, contarPorSituacao, dataBr, DESTINOS, FILTROS_VAZIOS, filtrar, hojeIso, indicadores, lerTabela, opcoes, pessoas, ROTULO_SITUACAO,
   situacao, sugerirDestinos, traduzir, validarModelo,
@@ -456,12 +457,8 @@ function AbaChecklist({ registros, podeEditar, onIrImportar, onMudou }: {
           </select>
         </div>
         <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          {(["", "ativos", "inativos"] as const).map(a => (
-            <button key={a || "todos"} type="button" onClick={() => campo("ativos", a)}
-              className={`rounded-full px-3 py-1 text-xs font-bold ${f.ativos === a ? "bg-[#1A35E6] text-white" : "bg-slate-100 text-slate-600"}`}>
-              {a === "" ? "Todos" : a === "ativos" ? "Ativos na obra" : "Inativos"}
-            </button>
-          ))}
+          <Segmentado rotulo="Situação na obra" valor={f.ativos} onChange={a => campo("ativos", a)}
+            opcoes={[{ valor: "", rotulo: "Todos" }, { valor: "ativos", rotulo: "Ativos na obra" }, { valor: "inativos", rotulo: "Inativos" }]} />
           {f !== FILTROS_VAZIOS && JSON.stringify(f) !== JSON.stringify(FILTROS_VAZIOS) && (
             <button type="button" onClick={() => setF(FILTROS_VAZIOS)} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
               <X className="h-3 w-3" />Limpar filtros
