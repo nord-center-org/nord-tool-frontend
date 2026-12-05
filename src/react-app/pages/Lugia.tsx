@@ -19,9 +19,14 @@ import {
 import {
   ASSISTENTE_LUGIA, assistentePorCodigo, autorDoBalao, avisoSemLogin, ehAssistenteHumano, faixaDaConversa, opcoesAssistente, type AssistenteLugia,
 } from "@/react-app/utils/lugiaAssistente";
+import { conectarTempoReal, conversaDaUrl } from "@/react-app/utils/lugiaTempoReal";
 
-/** Conversa com pessoa aberta: confere se chegou mensagem nova de tempos em tempos (sem IA, só o banco). */
+/**
+ * Conversa com pessoa: reserva caso o canal em tempo real (v8) caia — confere de tempos em tempos se chegou
+ * mensagem nova (sem IA, só o banco). Com o canal aberto, a conferência fica bem mais espaçada.
+ */
 const INTERVALO_ATUALIZAR_MS = 15_000;
+const INTERVALO_COM_CANAL_MS = 60_000;
 
 const mensagem = (e: unknown, padrao: string) => (e instanceof Error && e.message ? e.message : padrao);
 const armazenamento = () => (typeof window === "undefined" ? undefined : window.localStorage);
@@ -143,7 +148,37 @@ export default function LugiaPage() {
     else salvarModeloPreferido(armazenamento(), id);
   };
 
-  // Conversa com pessoa: a mensagem do outro lado chega sem recarregar a tela.
+  // Lugia v8: a mensagem do outro lado chega na hora pelo canal em tempo real.
+  const [aoVivo, setAoVivo] = useState(false);
+  const conversaAbertaRef = useRef<{ id: number | null; comPessoa: boolean }>({ id: null, comPessoa: false });
+  conversaAbertaRef.current = { id: idConversa, comPessoa };
+  useEffect(() => {
+    if (!lugiaDisponivel()) return;
+    return conectarTempoReal({
+      abrir: sinal => servico.abrirEventos(sinal),
+      aoMudarEstado: setAoVivo,
+      aoMensagem: ({ idConversa: id }) => {
+        servico.conversas().then(setConversas).catch(() => undefined);
+        const aberta = conversaAbertaRef.current;
+        if (aberta.id === id) {
+          servico.mensagens(id)
+            .then(novas => setMensagens(atuais => (JSON.stringify(atuais) === JSON.stringify(novas) ? atuais : novas)))
+            .catch(() => undefined);
+        }
+      },
+    });
+  }, []);
+
+  // Veio da notificação (/lugia?conversa=40): abre a conversa avisada.
+  const pedidaNaUrl = useRef(typeof window === "undefined" ? null : conversaDaUrl(window.location.search));
+  useEffect(() => {
+    const id = pedidaNaUrl.current;
+    if (id == null || !lugiaDisponivel() || modelos === null) return;
+    pedidaNaUrl.current = null;
+    void abrirConversaRef.current?.(id);
+  }, [modelos]);
+
+  // Reserva: se o canal cair, a mensagem do outro lado ainda chega sem recarregar a tela.
   useEffect(() => {
     if (!lugiaDisponivel() || enviando) return;
     const temPessoa = conversas.some(ehConversaComPessoa);
@@ -156,9 +191,9 @@ export default function LugiaPage() {
           .then(novas => setMensagens(atuais => (JSON.stringify(atuais) === JSON.stringify(novas) ? atuais : novas)))
           .catch(() => undefined);
       }
-    }, INTERVALO_ATUALIZAR_MS);
+    }, aoVivo ? INTERVALO_COM_CANAL_MS : INTERVALO_ATUALIZAR_MS);
     return () => window.clearInterval(id);
-  }, [conversas, comPessoa, idConversa, enviando]);
+  }, [conversas, comPessoa, idConversa, enviando, aoVivo]);
 
   const novaConversa = () => {
     if (enviando) return;
@@ -188,6 +223,8 @@ export default function LugiaPage() {
       setCarregandoConversa(false);
     }
   }, [enviando, carregandoConversa, modelo, modelos, conversas]);
+  const abrirConversaRef = useRef<typeof abrirConversa | null>(null);
+  abrirConversaRef.current = abrirConversa;
 
   const excluirConversa = async (id: number) => {
     if (!window.confirm("Excluir esta conversa?")) return;
@@ -404,6 +441,10 @@ export default function LugiaPage() {
           </button>
         ))}
       </div>
+      <p className="mt-2 flex items-center gap-1.5 px-1 text-[11px] text-slate-500" role="status" aria-label="Mensagens em tempo real">
+        <span className={`h-2 w-2 rounded-full ${aoVivo ? "bg-emerald-500" : "bg-slate-300"}`} aria-hidden="true" />
+        {aoVivo ? "Mensagens chegando na hora" : "Reconectando… as mensagens chegam a cada 15 s"}
+      </p>
       <p className="mt-2 px-1 text-[11px] font-extrabold uppercase tracking-widest text-slate-400">Histórico</p>
       <ul className="-mx-1 flex-1 space-y-1 overflow-y-auto px-1">
         {visiveis.length === 0 && (
