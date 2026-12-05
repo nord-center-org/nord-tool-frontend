@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-05-lugia-sugestoes",
+    data: "2026-12-05",
+    titulo: "A Lugia sugere um dia mais livre",
+    texto: "No Início, a Lugia olha seu Cronograma dos próximos 7 dias e, quando um dia está cheio e outro está livre, sugere mover uma demanda. Ao agendar num dia cheio, ela também mostra um dia mais tranquilo ali perto.",
+    onde: { rotulo: "Cronograma semanal", caminho: "/organizacional/cronograma" },
+  },
+  {
     id: "2026-12-05-interface-base-toque",
     data: "2026-12-05",
     titulo: "Botões mais fáceis de tocar no celular",
