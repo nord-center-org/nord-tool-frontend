@@ -57,6 +57,18 @@ export const lugiaService = {
   ligarAssistente: (codigo: string, idUsuario: number | null) =>
     apiFetch<AssistenteLugia>(url(`/assistentes/${encodeURIComponent(codigo)}`), { method: "PUT", body: JSON.stringify({ idUsuario }) }),
 
+  /** Lugia v8: canal de avisos em tempo real (mensagem nova no chat com pessoa). Fetch para levar o token. */
+  async abrirEventos(sinal: AbortSignal): Promise<ReadableStreamDefaultReader<string>> {
+    const token = getAuthToken();
+    const resposta = await fetch(url("/eventos"), {
+      headers: { Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      cache: "no-store",
+      signal: sinal,
+    });
+    if (!resposta.ok || !resposta.body) throw new ApiError(`Erro HTTP ${resposta.status}`, resposta.status);
+    return resposta.body.pipeThrough(new TextDecoderStream()).getReader();
+  },
+
   /** Envia a mensagem e lê a resposta em tempo real (SSE sobre POST, por isso fetch e não EventSource). */
   async conversar(
     pedido: {
