@@ -31,6 +31,8 @@ interface Props {
   zoom?: number;
   /** Ctrl + rodinha (ou a pinça) no texto muda o zoom. */
   onZoom?: (z: number) => void;
+  /** Compartilhamento: quem só pode ver lê o documento, sem formatar nem salvar. */
+  somenteLeitura?: boolean;
 }
 
 const ESTILOS_BLOCO = [
@@ -44,7 +46,7 @@ const TAMANHOS = [{ v: "2", r: "Pequeno" }, { v: "3", r: "Normal" }, { v: "4", r
  * cor, marca-texto, tamanho, alinhamento, listas, recuo e linha. Em "páginas" o texto aparece em folhas A4 (com as
  * quebras marcadas); em "contínuo", numa coluna só. Salva sozinho, com controle de versão.
  */
-export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibicao, onHtml, zoom = 1, onZoom }: Props) {
+export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibicao, onHtml, zoom = 1, onZoom, somenteLeitura = false }: Props) {
   const origem = useMemo<FonteDocumento>(() => fonte ?? {
     carregar: () => servico.documento(idCaderno ?? 0),
     salvar: (html, v) => servico.salvarDocumento(idCaderno ?? 0, html, v),
@@ -122,7 +124,7 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
 
   const salvar = useCallback(async () => {
     const el = editor.current;
-    if (!el) return;
+    if (!el || somenteLeitura) return;
     const html = sanitizarHtml(el.innerHTML);
     setEstado("salvando");
     try {
@@ -132,9 +134,10 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
     } catch (e) {
       setEstado(e instanceof ApiError && e.status === 409 ? "conflito" : "erro");
     }
-  }, [origem]);
+  }, [origem, somenteLeitura]);
 
   const mudou = () => {
+    if (somenteLeitura) return;
     setEstado("sujo");
     onHtml?.(editor.current?.innerHTML ?? "");
     if (editor.current) setPaginas(Math.max(1, Math.ceil(editor.current.scrollHeight / alturaPagina)));
@@ -157,6 +160,7 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
     <div className="flex h-full min-h-0 flex-col">
       <div role="toolbar" aria-label="Formatar documento" onMouseDown={semFoco}
         className="flex items-center gap-0.5 overflow-x-auto border-b border-slate-200 bg-white px-2 py-1">
+        {!somenteLeitura && <>
         <button type="button" className={botao} onClick={() => cmd("undo")} title="Desfazer (Ctrl+Z)" aria-label="Desfazer no documento"><Undo2 className="h-4 w-4" /></button>
         <button type="button" className={botao} onClick={() => cmd("redo")} title="Refazer (Ctrl+Y)" aria-label="Refazer no documento"><Redo2 className="h-4 w-4" /></button>
         <select aria-label="Estilo do parágrafo" defaultValue="" onMouseDown={e => e.stopPropagation()} onChange={e => { if (e.target.value) cmd("formatBlock", e.target.value); e.target.value = ""; }}
@@ -195,6 +199,7 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
         <button type="button" className={botao} onClick={() => cmd("insertHorizontalRule")} title="Linha" aria-label="Inserir linha"><Minus className="h-4 w-4" /></button>
         <button type="button" className={botao} onClick={() => cmd("removeFormat")} title="Limpar formatação" aria-label="Limpar formatação"><RemoveFormatting className="h-4 w-4" /></button>
         <span className="mx-1 h-5 w-px shrink-0 bg-slate-200" />
+        </>}
         <div role="radiogroup" aria-label="Exibição do documento" className="flex shrink-0 rounded-lg border border-slate-200 p-0.5">
           {(["paginas", "continuo"] as const).map(x => (
             <button key={x} type="button" role="radio" aria-checked={exibicao === x} onClick={() => onExibicao(x)}
@@ -204,7 +209,7 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
           ))}
         </div>
         <span className="ml-2 inline-flex shrink-0 items-center gap-1 text-xs text-slate-500" role="status">
-          {estado === "salvando" ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Salvando…</>
+          {somenteLeitura ? "Só leitura" : estado === "salvando" ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Salvando…</>
             : estado === "sujo" ? "Alterado"
               : estado === "conflito" ? <button type="button" className="font-bold text-amber-700 underline" onClick={() => void carregar()}>Mudou em outro aparelho: recarregar</button>
                 : estado === "erro" ? <button type="button" className="font-bold text-red-600 underline" onClick={() => void salvar()}>Não salvou: tentar de novo</button>
@@ -226,7 +231,7 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
               ))}
             </div>
           )}
-          <div ref={editor} contentEditable={carregado} suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Documento do caderno"
+          <div ref={editor} contentEditable={carregado && !somenteLeitura} suppressContentEditableWarning aria-readonly={somenteLeitura || undefined} role="textbox" aria-multiline="true" aria-label="Documento do caderno"
             onInput={mudou} onBlur={() => { if (estado === "sujo") void salvar(); }}
             className={`relative outline-none [&_blockquote]:border-l-4 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_blockquote]:text-slate-600 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:text-xl [&_h3]:font-bold [&_hr]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 ${exibicao === "continuo" ? "min-h-[60vh] rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-10" : ""}`}
             style={exibicao === "paginas"
