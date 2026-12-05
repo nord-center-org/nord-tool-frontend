@@ -9,8 +9,8 @@ import { useAuth } from "@/react-app/hooks/useAuth";
 import { useCapturaLugia } from "@/react-app/hooks/useCapturaLugia";
 import { lerArquivoBase64, lugiaDisponivel, lugiaService as servico, type AnexoEnvio, type ConversaResumo } from "@/react-app/services/LugiaService";
 import {
-  agruparModelos, lerModeloPreferido, MAX_ANEXOS, modeloInicial, recursosJanelaLateral, rotuloModelo, SITES_IA, ROTULO_PROVEDOR, salvarModeloPreferido, textoDaMensagem, validarArquivo,
-  type MensagemTela, type ModeloIa,
+  agruparModelos, lerModeloPreferido, MAX_ANEXOS, NOME_ASSISTENTE_LUGIA, modeloInicial, recursosJanelaLateral, rotuloModelo, SITES_IA, ROTULO_PROVEDOR, salvarModeloPreferido, textoDaMensagem, ultimoAssistenteLugia, validarArquivo,
+  type AssistenteLugia, type MensagemTela, type ModeloIa,
 } from "@/react-app/utils/lugia";
 import {
   ehConversaComPessoa, ehMinha, filtrarConversas, indiceUltimaMinha, nomeDoOutro, OPCAO_PESSOA, souDono, statusLeitura, totalNaoLidas,
@@ -38,6 +38,7 @@ export default function LugiaPage() {
   const [modelos, setModelos] = useState<ModeloIa[] | null>(null);
   // Modo Executar: o pedido vai para o agente Claude, que mexe no código do NordTool (só ADMIN do módulo).
   const [agenteDisponivel, setAgenteDisponivel] = useState(false);
+  const [assistente, setAssistente] = useState<AssistenteLugia>("lugia");
   const [modo, setModo] = useState<"chat" | "agente">("chat");
   const [modelo, setModelo] = useState<string | null>(null);
   const [conversas, setConversas] = useState<ConversaResumo[]>([]);
@@ -81,7 +82,7 @@ export default function LugiaPage() {
     if (!id || !lugiaDisponivel()) return;
     setCarregandoConversa(true);
     servico.mensagens(id)
-      .then(setMensagens)
+      .then(ms => { setMensagens(ms); setAssistente(ultimoAssistenteLugia(ms)); })
       .catch(e => setErro(mensagem(e, "Não foi possível abrir a conversa.")))
       .finally(() => setCarregandoConversa(false));
     // Só na montagem: depois disso a própria tela controla a conversa.
@@ -114,7 +115,7 @@ export default function LugiaPage() {
   const comPessoa = conversaAtual ? ehConversaComPessoa(conversaAtual) : idConversa == null && modelo === OPCAO_PESSOA;
   const naoLidas = totalNaoLidas(conversas);
   const visiveis = filtrarConversas(conversas, filtro);
-  const executando = modo === "agente" && agenteDisponivel && !comPessoa;
+  const executando = modo === "agente" && agenteDisponivel && !comPessoa && assistente === "lugia";
   const ultimaMinha = comPessoa ? indiceUltimaMinha(mensagens, eu) : -1;
 
   const carregarPessoas = useCallback(() => {
@@ -152,12 +153,13 @@ export default function LugiaPage() {
     if (enviando) return;
     setIdConversa(null);
     setMensagens([]);
+    setAssistente("lugia");
     setErro(null);
     setListaAberta(false);
   };
 
   const abrirConversa = useCallback(async (id: number) => {
-    if (enviando) return;
+    if (enviando || carregandoConversa) return;
     setListaAberta(false);
     setErro(null);
     setIdConversa(id);
@@ -167,7 +169,9 @@ export default function LugiaPage() {
       setModelo(modeloInicial(modelos, lerModeloPreferido(armazenamento())));
     }
     try {
-      setMensagens(await servico.mensagens(id));
+      const ms = await servico.mensagens(id);
+      setMensagens(ms);
+      setAssistente(ultimoAssistenteLugia(ms));
       // Abrir conta como leitura: zera o contador desta conversa na lista.
       setConversas(l => l.map(c => (c.id === id && c.naoLidas ? { ...c, naoLidas: 0 } : c)));
     } catch (e) {
@@ -175,7 +179,7 @@ export default function LugiaPage() {
     } finally {
       setCarregandoConversa(false);
     }
-  }, [enviando, modelo, modelos, conversas]);
+  }, [enviando, carregandoConversa, modelo, modelos, conversas]);
 
   const excluirConversa = async (id: number) => {
     if (!window.confirm("Excluir esta conversa?")) return;
@@ -223,6 +227,7 @@ export default function LugiaPage() {
 
   const enviar = async (evento?: FormEvent) => {
     evento?.preventDefault();
+    if (carregandoConversa) return;
     if (comPessoa) {
       await enviarParaPessoa();
       return;
@@ -239,11 +244,11 @@ export default function LugiaPage() {
     };
     const pedido = {
       idConversa: idConversa ?? undefined,
-      ...(executar ? { modo: "agente" as const } : { modelo: modelo ?? undefined, modo: "chat" as const }),
+      ...(executar ? { modo: "agente" as const } : { modelo: modelo ?? undefined, modo: "chat" as const, assistente }),
       texto,
       anexos: anexos.map(({ nome, mime, base64 }) => ({ nome, mime, base64 })),
     };
-    setMensagens(l => [...l, daVez, { papel: "assistente", provedor, partes: [{ tipo: "texto", texto: "" }] }]);
+    setMensagens(l => [...l, daVez, { papel: "assistente", provedor, assistente: executar ? "lugia" : assistente, partes: [{ tipo: "texto", texto: "" }] }]);
     setTexto("");
     setAnexos([]);
     setErro(null);
@@ -508,7 +513,18 @@ export default function LugiaPage() {
                 ))}
               </ul>
             )}
-            {agenteDisponivel && !comPessoa && (
+            {!comPessoa && !executando && (
+              <label className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+                Assistente
+                <select value={assistente} onChange={e => setAssistente(e.target.value === "rodolfo" ? "rodolfo" : "lugia")}
+                  disabled={enviando || carregandoConversa}
+                  className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800">
+                  <option value="lugia">Lugia</option>
+                  <option value="rodolfo">Rodolfo</option>
+                </select>
+              </label>
+            )}
+            {agenteDisponivel && !comPessoa && assistente === "lugia" && (
               <div className="mb-2 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Modo da Lugia">
                 {([["chat", "Conversar", MessagesSquare], ["agente", "Executar no NordTool", Hammer]] as const).map(([valor, rotulo, Icone]) => (
                   <button key={valor} type="button" role="radio" aria-checked={modo === valor} onClick={() => setModo(valor)} disabled={enviando}
@@ -528,7 +544,7 @@ export default function LugiaPage() {
                 : executando
                 ? "Diga o que mudar no NordTool (dica: anexe um print da tela)"
                 : modelos?.length === 0 ? "Nenhum modelo disponível." : "Escreva sua mensagem (Enter envia, Shift+Enter quebra linha)"}
-              aria-label={comPessoa ? "Mensagem para a pessoa" : "Mensagem para a Lugia"} disabled={!comPessoa && !executando && !modelo}
+              aria-label={comPessoa ? "Mensagem para a pessoa" : assistente === "rodolfo" ? "Mensagem para Rodolfo" : "Mensagem para a Lugia"} disabled={carregandoConversa || (!comPessoa && !executando && !modelo)}
               className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-blue-400 disabled:bg-slate-50" />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {!executando && !(conversaAtual && ehConversaComPessoa(conversaAtual)) && <select value={modelo ?? ""} onChange={e => escolherModelo(e.target.value)} disabled={modelos === null || enviando || (modelos.length === 0 && idConversa != null)} aria-label="Modelo de IA"
@@ -572,7 +588,7 @@ export default function LugiaPage() {
                     <Square className="h-4 w-4" /> Parar
                   </button>
                 ) : (
-                  <button type="submit" disabled={(comPessoa ? idConversa == null && idPessoa == null : !executando && !modelo) || (!texto.trim() && anexos.length === 0)}
+                  <button type="submit" disabled={carregandoConversa || (comPessoa ? idConversa == null && idPessoa == null : !executando && !modelo) || (!texto.trim() && anexos.length === 0)}
                     className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">
                     <Send className="h-4 w-4" /> Enviar
                   </button>
@@ -606,8 +622,12 @@ function Balao({ mensagem: m, minha, digitando, leitura }: { mensagem: MensagemT
         {!doUsuario && m.papel === "pessoa" && (
           <p className="mb-1 text-xs font-bold text-slate-500">{m.nmAutor ?? "Pessoa"}</p>
         )}
-        {!doUsuario && m.provedor && (
-          <p className="mb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{ROTULO_PROVEDOR[m.provedor]}</p>
+        {!doUsuario && m.papel === "assistente" && (
+          <p className="mb-1 flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-700">
+            {m.assistente === "rodolfo" && <img src={`${import.meta.env.BASE_URL}assets/team/rodolfo.webp`} alt="" className="h-6 w-6 rounded-full bg-blue-100 object-cover" />}
+            {NOME_ASSISTENTE_LUGIA[m.assistente === "rodolfo" ? "rodolfo" : "lugia"]}
+            {m.provedor && <span className="text-[10px] font-semibold text-slate-500">· {ROTULO_PROVEDOR[m.provedor]}</span>}
+          </p>
         )}
         {m.partes.filter(p => p.tipo !== "texto").map((p, i) => (
           <p key={i} className={`mb-1 flex items-center gap-1.5 text-xs ${doUsuario ? "text-blue-100" : "text-slate-500"}`}>
