@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
 import { Clapperboard, HardHat, Info, List, Pause, Play, X } from "lucide-react";
-import AvatarProvisorio from "@/react-app/components/centralEquipe/AvatarProvisorio";
-import EscritorioFundo from "@/react-app/components/centralEquipe/EscritorioFundo";
+import TeamCharacterSprite from "@/react-app/components/centralEquipe/TeamCharacterSprite";
+import EscritorioFundo, { BancadasFrente } from "@/react-app/components/centralEquipe/EscritorioFundo";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import { centralEquipeService, type IntegranteCentral } from "@/react-app/services/CentralEquipeService";
 import { cenaDoIntegrante, nomeCompleto, ordenarEquipe, posicaoValida } from "@/react-app/utils/centralEquipe/cenas";
@@ -70,7 +70,6 @@ export default function CentralEquipe() {
   const [carga, setCarga] = useState<"carregando" | "pronto" | "erro">("carregando");
   const [tentativa, setTentativa] = useState(0);
   const [preferencia, setPreferencia] = useState<Visao>();
-  const [selecionado, setSelecionado] = useState<string | null>(null);
   const [cracha, setCracha] = useState<IntegranteCentral | null>(null);
   const [sobre, setSobre] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -106,8 +105,7 @@ export default function CentralEquipe() {
     setAnuncio(falaAtual);
   }, [ativo, falaAtual, relogio]);
 
-  const pessoa = equipe.find(i => i.slug === selecionado);
-  function mudarVisao(v: Visao) { setPreferencia(v); setSelecionado(null); }
+  function mudarVisao(v: Visao) { setPreferencia(v); }
   function distancia(e: TouchEvent) {
     const a = e.touches.item(0), b = e.touches.item(1);
     return a && b && e.touches.length === 2 ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0;
@@ -151,27 +149,26 @@ export default function CentralEquipe() {
                 {equipe.filter(i => posicaoValida(i.posicaoCena)).map((i, idx) => {
                   const pos = i.posicaoCena!;
                   const cena = cenas[i.slug];
-                  return <button type="button" key={i.slug} className="ce-marcador" aria-label={nomeCompleto(i)} aria-expanded={selecionado === i.slug}
-                    style={{ top: `${pos.top}%`, left: `${pos.left}%`, zIndex: Math.round(pos.top), "--ce-escala": pos.escala } as CSSProperties}
-                    onClick={() => setSelecionado(selecionado === i.slug ? null : i.slug)}>
-                    <AvatarProvisorio integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} />
-                    <span className="ce-marcador-nome">{i.nome}</span>
-                    {cena.fala && <span className="ce-balao">{cena.fala}</span>}
-                  </button>;
+                  const posicao = { top: `${pos.top}%`, left: `${pos.left}%` };
+                  return <Fragment key={i.slug}>
+                    <button type="button" className="ce-marcador" aria-label={nomeCompleto(i)} aria-haspopup="dialog"
+                      style={{ ...posicao, "--ce-escala": pos.escala } as CSSProperties} onClick={() => setCracha(i)}>
+                      <TeamCharacterSprite integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} espelhar={pos.espelhar} />
+                    </button>
+                    <span className="ce-marcador-nome" aria-hidden="true" style={posicao}>{i.nome}</span>
+                    {cena.fala && <span className="ce-balao" style={posicao} aria-hidden="true">{cena.fala}</span>}
+                  </Fragment>;
                 })}
+                <BancadasFrente />
               </div>
             </div>
-            {pessoa && <div className="ce-ficha-curta">
-              <div><strong>{nomeCompleto(pessoa)}</strong><p>{pessoa.cargo}</p><p>Cena: {cenas[pessoa.slug].texto}</p></div>
-              <button type="button" className="ce-botao" onClick={() => setCracha(pessoa)}>Ver crachá de {pessoa.nome}</button>
-            </div>}
             {equipe.some(i => !posicaoValida(i.posicaoCena)) && <p className="p-4 text-sm text-slate-600">Há integrantes sem mesa definida. Veja todos na Lista.</p>}
           </section> : <ul className="ce-lista" aria-label="Lista de integrantes">
             {equipe.map((i, idx) => {
               const cena = cenas[i.slug];
-              return <li key={i.slug}><button type="button" className="ce-card" onClick={() => setCracha(i)} aria-label={`Abrir crachá de ${nomeCompleto(i)}`}>
-                <AvatarProvisorio integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} />
-                <span className="ce-etiqueta">Avatar provisório</span>
+              return <li key={i.slug}><button type="button" className="ce-card" aria-haspopup="dialog" onClick={() => setCracha(i)} aria-label={`Abrir crachá de ${nomeCompleto(i)}`}>
+                <TeamCharacterSprite integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} />
+                <span className="ce-etiqueta">Avatar ilustrativo</span>
                 <strong>{nomeCompleto(i)}</strong>
                 <span>{i.cargo}</span>
                 <span className="ce-status" data-estado={cena.estado}>Cena: {cena.texto}</span>
@@ -183,14 +180,14 @@ export default function CentralEquipe() {
       </div>
       {sobre && <Dialogo titulo="Sobre a equipe" fechar={() => setSobre(false)}>
         <p className="mt-4 text-slate-700">{msgCenas}</p>
-        <p className="mt-3 text-sm text-slate-600">Os integrantes de IA têm fichas de personagem. O escritório e os avatares são provisórios.</p>
+        <p className="mt-3 text-sm text-slate-600">Os integrantes de IA têm fichas de personagem. O escritório e os personagens são ilustrativos.</p>
       </Dialogo>}
       {cracha && <Dialogo titulo={nomeCompleto(cracha)} fechar={() => setCracha(null)}>
         <div className="ce-cracha">
-          <AvatarProvisorio integrante={cracha} estado="TRABALHANDO" animar={false} />
+          <TeamCharacterSprite integrante={cracha} estado="TRABALHANDO" animar={false} />
           <div><p className="font-semibold">{cracha.cargo}</p><p className="text-sm text-slate-600">
             {cracha.natureza === "IA" ? `Integrante de IA · ${cracha.provedor ?? "provedor não informado"}` : "Humano"}
-          </p><p className="mt-2 text-xs text-slate-500">Avatar em produção: aguardando definição.</p></div>
+          </p><p className="mt-2 text-xs text-slate-500">Avatar ilustrativo.</p></div>
         </div>
         <h3 className="mt-5 font-bold">História</h3><p className="mt-1 text-sm leading-relaxed text-slate-700">{cracha.historia}</p>
         <h3 className="mt-5 font-bold">Especialidades</h3>

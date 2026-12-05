@@ -6,6 +6,29 @@ const WALNUT = '#b5865d';
 const OFFICE = '#263c40';
 const GLASS = '#78bdbc';
 
+const bancadas = [
+  { x: 468, y: 370, area: 'manual', acento: '#c3a7d8' },
+  { x: 828, y: 362, area: 'codigo', largura: 148 },
+  { x: 300, y: 434, area: 'planta', acento: '#d6cf81' },
+  { x: 912, y: 442, area: 'dados', acento: '#92cbb8' },
+  { x: 996, y: 522, area: 'agenda', acento: '#a3afdb' },
+  { x: 588, y: 570, area: 'radio', largura: 170, acento: '#e2b877' },
+] satisfies { x: number; y: number; area: Faixa; largura?: number; acento?: string }[];
+
+/** Frente das bancadas sobre os sprites, para que os integrantes fiquem atrás da mesa. */
+export function BancadasFrente() {
+  return <svg className="ce-bancadas-frente" width="1200" height="800" viewBox="0 0 1200 800" aria-hidden="true" focusable="false">
+    {bancadas.map(({x, y, largura = 125, area}) => {
+      const metade = largura / 2;
+      return <g key={area} transform={`translate(${x} ${y})`}>
+        <path d={`M${-metade} 0 L10 28 ${metade} 5v10L10 39 ${-metade} 10Z`} fill="#825c40" />
+        <path d={`M${-metade} 0 L-8 9 ${metade} 5 10 28Z`} fill={WALNUT} />
+        <path d={`M${-metade} 0 L10 28 ${metade} 5`} fill="none" stroke="#d0a67b" strokeWidth="2" />
+      </g>;
+    })}
+  </svg>;
+}
+
 function Mesa({ x, y, area, largura = 125, acento = GLASS }: {
   x: number;
   y: number;
@@ -179,13 +202,10 @@ export function EscritorioFundo({ className }: { className?: string }) {
 
       {/* Âncoras dos integrantes: Lívia 25/51; Helena 39/43; Bento 69/42;
           Tomás 76/52; Clara 83/62; Rodolfo 49/68. Origens das bancadas ficam 26 px abaixo. */}
-      <Mesa x={468} y={370} area="manual" acento="#c3a7d8" />
-      <Mesa x={828} y={362} area="codigo" largura={148} />
-      <Mesa x={300} y={434} area="planta" acento="#d6cf81" />
-      <path d="m929 457 37 15-13 5-38-16z" fill={WALNUT} stroke="#d0a67b" strokeWidth="2" />
-      <Mesa x={912} y={442} area="dados" acento="#92cbb8" />
-      <Mesa x={996} y={522} area="agenda" acento="#a3afdb" />
-      <Mesa x={588} y={570} area="radio" largura={170} acento="#e2b877" />
+      {bancadas.map(({ area, ...mesa }) => <g key={area}>
+        {area === 'dados' && <path d="m929 457 37 15-13 5-38-16z" fill={WALNUT} stroke="#d0a67b" strokeWidth="2" />}
+        <Mesa area={area} {...mesa} />
+      </g>)}
 
       <g className="hidden sm:block">
         <Etiqueta x={137} y={226} largura={172}>Estúdio &amp; Arquitetura</Etiqueta>
