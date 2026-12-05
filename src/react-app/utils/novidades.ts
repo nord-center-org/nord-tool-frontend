@@ -17,6 +17,20 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-05-caderno-compartilhar",
+    data: "2026-12-05",
+    titulo: "Compartilhe um caderno",
+    texto: "No Bloco de notas, o botão de compartilhar de um caderno dá acesso a uma pessoa, a uma equipe ou a todos de uma obra, para ver ou para editar. O que compartilharam com você fica em “Compartilhados comigo”.",
+    onde: { rotulo: "Bloco de notas → Compartilhados comigo", caminho: "/mapeamentos/bloco-notas" },
+  },
+  {
+    id: "2026-12-05-central-equipe-escritorio",
+    data: "2026-12-05",
+    titulo: "O escritório da Lívia chegou à Central da Equipe",
+    texto: "Veja o escritório original da Lívia com a equipe nas bancadas. Toque em um personagem para abrir seu crachá.",
+    onde: { rotulo: "Visão Geral → Central da Equipe", caminho: "/central-equipe" },
+  },
+  {
     id: "2026-12-05-lugia-rodolfo",
     data: "2026-12-05",
     titulo: "O Rodolfo dentro da Lugia",
@@ -36,13 +50,6 @@ export const NOVIDADES: Novidade[] = [
     titulo: "A Lugia sugere um dia mais livre",
     texto: "No Início, a Lugia olha seu Cronograma dos próximos 7 dias e, quando um dia está cheio e outro está livre, sugere mover uma demanda. Ao agendar num dia cheio, ela também mostra um dia mais tranquilo ali perto.",
     onde: { rotulo: "Cronograma semanal", caminho: "/organizacional/cronograma" },
-  },
-  {
-    id: "2026-12-05-central-equipe-escritorio",
-    data: "2026-12-05",
-    titulo: "O escritório da Lívia chegou à Central da Equipe",
-    texto: "Veja o escritório original da Lívia com a equipe nas bancadas. Toque em um personagem para abrir seu crachá.",
-    onde: { rotulo: "Visão Geral → Central da Equipe", caminho: "/central-equipe" },
   },
   {
     id: "2026-12-05-interface-base-toque",
