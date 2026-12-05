@@ -17,11 +17,18 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
-    id: "2026-12-05-central-equipe-escritorio",
+    id: "2026-12-05-lugia-assistente-rodolfo",
     data: "2026-12-05",
-    titulo: "O escritório da Lívia chegou à Central da Equipe",
-    texto: "Veja o escritório original da Lívia com a equipe nas bancadas. Toque em um personagem para abrir seu crachá.",
-    onde: { rotulo: "Visão Geral → Central da Equipe", caminho: "/central-equipe" },
+    titulo: "Rodolfo no chat da Lugia",
+    texto: "Escolha Rodolfo no seletor de assistente, na conversa que você já usa. O histórico fica no mesmo lugar e mostra quem respondeu.",
+    onde: { rotulo: "Lugia", caminho: "/lugia" },
+  },
+  {
+    id: "2026-12-05-lugia-conversa-pessoa",
+    data: "2026-12-05",
+    titulo: "Converse com a equipe dentro da Lugia",
+    texto: "Na Lugia, em Nova conversa, escolha “Conversar com uma pessoa” no lugar do modelo e escreva para alguém da equipe. A conversa aparece para os dois, mostra quando a mensagem foi lida e não passa por nenhuma IA.",
+    onde: { rotulo: "Lugia (IA) → seletor de modelo", caminho: "/lugia" },
   },
   {
     id: "2026-12-05-lugia-sugestoes",
@@ -29,6 +36,13 @@ export const NOVIDADES: Novidade[] = [
     titulo: "A Lugia sugere um dia mais livre",
     texto: "No Início, a Lugia olha seu Cronograma dos próximos 7 dias e, quando um dia está cheio e outro está livre, sugere mover uma demanda. Ao agendar num dia cheio, ela também mostra um dia mais tranquilo ali perto.",
     onde: { rotulo: "Cronograma semanal", caminho: "/organizacional/cronograma" },
+  },
+  {
+    id: "2026-12-05-central-equipe-escritorio",
+    data: "2026-12-05",
+    titulo: "O escritório da Lívia chegou à Central da Equipe",
+    texto: "Veja o escritório original da Lívia com a equipe nas bancadas. Toque em um personagem para abrir seu crachá.",
+    onde: { rotulo: "Visão Geral → Central da Equipe", caminho: "/central-equipe" },
   },
   {
     id: "2026-12-05-interface-base-toque",
