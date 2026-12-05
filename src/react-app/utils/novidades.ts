@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-05-lugia-assistente-rodolfo",
+    data: "2026-12-05",
+    titulo: "Rodolfo no chat da Lugia",
+    texto: "Escolha Rodolfo no seletor de assistente, na conversa que você já usa. O histórico fica no mesmo lugar e mostra quem respondeu.",
+    onde: { rotulo: "Lugia", caminho: "/lugia" },
+  },
+  {
     id: "2026-12-05-lugia-conversa-pessoa",
     data: "2026-12-05",
     titulo: "Converse com a equipe dentro da Lugia",

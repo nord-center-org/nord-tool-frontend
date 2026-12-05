@@ -17,6 +17,18 @@ export type ParteTela =
   | { tipo: "imagem"; nome?: string; mime?: string }
   | { tipo: "pdf"; nome?: string };
 
+export type AssistenteLugia = "lugia" | "rodolfo";
+
+export const NOME_ASSISTENTE_LUGIA: Record<AssistenteLugia, string> = { lugia: "Lugia", rodolfo: "Rodolfo" };
+
+export function ultimoAssistenteLugia(mensagens: readonly MensagemTela[]): AssistenteLugia {
+  for (let i = mensagens.length - 1; i >= 0; i--) {
+    const m = mensagens[i];
+    if (m.papel === "assistente") return m.assistente === "rodolfo" ? "rodolfo" : "lugia";
+  }
+  return "lugia";
+}
+
 export interface MensagemTela {
   /** "pessoa": mensagem de uma conversa com pessoa (Lugia v5), sem IA; quem escreveu vem em idAutor. */
   papel: "usuario" | "assistente" | "pessoa";
@@ -24,6 +36,7 @@ export interface MensagemTela {
   nmAutor?: string | null;
   criadaEm?: string | null;
   provedor?: ProvedorIa;
+  assistente?: AssistenteLugia;
   partes: ParteTela[];
   /** Passos do agente (ferramentas usadas), só durante a resposta. */
   passos?: string[];
