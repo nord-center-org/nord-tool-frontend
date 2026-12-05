@@ -18,7 +18,11 @@ export type ParteTela =
   | { tipo: "pdf"; nome?: string };
 
 export interface MensagemTela {
-  papel: "usuario" | "assistente";
+  /** "pessoa": mensagem de uma conversa com pessoa (Lugia v5), sem IA; quem escreveu vem em idAutor. */
+  papel: "usuario" | "assistente" | "pessoa";
+  idAutor?: number | null;
+  nmAutor?: string | null;
+  criadaEm?: string | null;
   provedor?: ProvedorIa;
   partes: ParteTela[];
   /** Passos do agente (ferramentas usadas), só durante a resposta. */
