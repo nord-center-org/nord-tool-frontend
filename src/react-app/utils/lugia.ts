@@ -23,6 +23,8 @@ export interface MensagemTela {
   idAutor?: number | null;
   nmAutor?: string | null;
   criadaEm?: string | null;
+  /** Lugia v6: a mensagem foi a resposta de um assistente humano (ex.: "rodolfo"). */
+  assistente?: string | null;
   provedor?: ProvedorIa;
   partes: ParteTela[];
   /** Passos do agente (ferramentas usadas), só durante a resposta. */
