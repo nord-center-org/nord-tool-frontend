@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-05-central-equipe-escritorio",
+    data: "2026-12-05",
+    titulo: "O escritório da Lívia chegou à Central da Equipe",
+    texto: "Veja o escritório original da Lívia com a equipe nas bancadas. Toque em um personagem para abrir seu crachá.",
+    onde: { rotulo: "Visão Geral → Central da Equipe", caminho: "/central-equipe" },
+  },
+  {
     id: "2026-12-05-lugia-sugestoes",
     data: "2026-12-05",
     titulo: "A Lugia sugere um dia mais livre",
