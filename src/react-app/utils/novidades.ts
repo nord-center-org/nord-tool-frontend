@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-05-central-entregas",
+    data: "2026-12-05",
+    titulo: "Entregas ao vivo na Central",
+    texto: "Na Central da Equipe, “Entregas” mostra as implementações entrando: PRs abertos e mesclados de cada repositório, com o CI, e o andamento das Actions (builds e deploys), atualizando sozinho. Só para ADMIN da Central.",
+    onde: { rotulo: "Central da Equipe → Entregas", caminho: "/central-equipe" },
+  },
+  {
     id: "2026-12-05-lugia-assistente-rodolfo",
     data: "2026-12-05",
     titulo: "Rodolfo no chat da Lugia",
