@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeftRight, FileText, FileUp, ImageIcon, Loader2, NotebookPen, Pencil, Search, Sheet, Sparkles, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, FileText, FileUp, ImageIcon, Loader2, Lock, NotebookPen, Pencil, Search, Share2, Sheet, Sparkles, Trash2, type LucideIcon } from "lucide-react";
 
 import EditorCaderno from "@/react-app/components/bloco/EditorCaderno";
 import ChatCadernos from "@/react-app/components/bloco/assistente/ChatCadernos";
@@ -8,6 +8,7 @@ import { sanitizarHtml } from "@/react-app/components/bloco/documento";
 import { ACEITA_ARQUIVOS, importarArquivo } from "@/react-app/components/bloco/arquivosBloco";
 import Campo, { classeInput } from "@/react-app/components/casamento/Campo";
 import ModalBase from "@/react-app/components/casamento/ModalBase";
+import PainelCompartilhar from "@/react-app/components/compartilhamento/PainelCompartilhar";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import { arquivosBlocoService, blocoNotasService as servico, type ArquivoBloco, type Caderno, type TipoArquivoBloco } from "@/react-app/services/BlocoNotasService";
 import { CORES_CAPA, ROTULO_FUNDO, tipoDoArquivo, tituloDoPdf, type Fundo } from "@/react-app/utils/blocoNotas";
@@ -145,6 +146,10 @@ const TIPO_DO_CHAT = { caderno: "CADERNO", planilha: "PLANILHA", documento: "DOC
  */
 export default function BlocoNotasPage() {
   const [cadernos, setCadernos] = useState<Caderno[] | null>(null);
+  /** Cadernos de outras pessoas compartilhados com você. */
+  const [comigo, setComigo] = useState<Caderno[] | null>(null);
+  const [origem, setOrigem] = useState<"MEUS" | "COMIGO">("MEUS");
+  const [compartilhando, setCompartilhando] = useState<{ id: number; titulo: string } | null>(null);
   const [arquivos, setArquivos] = useState<ArquivoBloco[] | null>(null);
   const [aberto, setAberto] = useState<Aberto>(null);
   const [modal, setModal] = useState<"novo" | Caderno | null>(null);
@@ -173,15 +178,18 @@ export default function BlocoNotasPage() {
   const carregar = useCallback(async () => {
     setErro(null);
     try {
-      const [c, a] = await Promise.all([servico.cadernos(), arquivosBlocoService.listar()]);
-      setCadernos(c); setArquivos(a);
+      const [c, a, m] = await Promise.all([servico.cadernos(), arquivosBlocoService.listar(), servico.cadernosComigo().catch(() => [] as Caderno[])]);
+      setCadernos(c); setArquivos(a); setComigo(m);
     } catch (e) { setErro(mensagem(e, "Não foi possível carregar o bloco de notas.")); }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
   const escolherFiltro = (f: FiltroBloco) => { setFiltro(f); try { localStorage.setItem(CHAVE_FILTRO, f); } catch { /* sem armazenamento */ } };
-  const itens = useMemo(() => itensDoBloco(cadernos ?? [], arquivos ?? [], filtro, busca), [cadernos, arquivos, filtro, busca]);
-  const total = (cadernos?.length ?? 0) + (arquivos?.length ?? 0);
+  const deOutros = origem === "COMIGO";
+  const itens = useMemo(() => (deOutros ? itensDoBloco(comigo ?? [], [], filtro, busca) : itensDoBloco(cadernos ?? [], arquivos ?? [], filtro, busca)),
+    [deOutros, comigo, cadernos, arquivos, filtro, busca]);
+  const total = deOutros ? (comigo?.length ?? 0) : (cadernos?.length ?? 0) + (arquivos?.length ?? 0);
+  const compartilhadoComigo = useMemo(() => new Map((comigo ?? []).map(c => [c.id, c])), [comigo]);
   const recentes = useMemo(() => recentesDoBloco(itensDoBloco(cadernos ?? [], arquivos ?? [], "TODOS", ""), usos), [cadernos, arquivos, usos]);
 
   const salvar = async (titulo: string, cor: string, papel: Papel): Promise<string | null> => {
@@ -431,9 +439,14 @@ export default function BlocoNotasPage() {
         </section>
       )}
 
-      <section aria-label="Meus arquivos">
+      <section aria-label={deOutros ? "Compartilhados comigo" : "Meus arquivos"}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-[11px] font-extrabold uppercase tracking-widest text-slate-400">Meus arquivos</h2>
+          <div className="mr-auto flex gap-1 rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="De quem">
+            {([["MEUS", "Meus arquivos"], ["COMIGO", `Compartilhados comigo${comigo?.length ? ` (${comigo.length})` : ""}`]] as const).map(([valor, rotulo]) => (
+              <button key={valor} type="button" role="radio" aria-checked={origem === valor} onClick={() => setOrigem(valor)}
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold ${origem === valor ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{rotulo}</button>
+            ))}
+          </div>
           <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="Mostrar">
             {FILTROS.map(f => (
               <button key={f.valor} type="button" role="radio" aria-checked={filtro === f.valor} onClick={() => escolherFiltro(f.valor)}
@@ -451,12 +464,13 @@ export default function BlocoNotasPage() {
           !erro && <div className="flex justify-center p-10"><Loader2 className="h-8 w-8 animate-spin text-blue-500" aria-label="Carregando" /></div>
         ) : itens.length === 0 ? (
           <div className="animate-surgir rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
-            {total === 0 ? "Nada aqui ainda. Comece criando um caderno, uma planilha ou um documento, ou abra um arquivo." : busca.trim() ? "Nada com esse nome." : "Nada deste tipo ainda."}
+            {total === 0 ? (deOutros ? "Ninguém compartilhou um caderno com você ainda. Quando alguém compartilhar, ele aparece aqui." : "Nada aqui ainda. Comece criando um caderno, uma planilha ou um documento, ou abra um arquivo.") : busca.trim() ? "Nada com esse nome." : "Nada deste tipo ainda."}
           </div>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Arquivos">
             {itens.map(item => {
               const Icone = ICONE[item.tipo];
+              const deOutro = deOutros ? compartilhadoComigo.get(item.id) : undefined;
               return (
                 <li key={`${item.tipo}-${item.id}`} className="group relative">
                   <button type="button" onClick={() => setAberto({ tipo: item.tipo, id: item.id })} aria-label={`Abrir ${NOME_TIPO[item.tipo].toLowerCase()} ${item.titulo}`}
@@ -479,13 +493,23 @@ export default function BlocoNotasPage() {
                         </span>
                       </span>
                     )}
+                    {deOutro && (
+                      <span className="flex items-center gap-1 border-b border-slate-100 px-3 pt-2 text-[11px] font-semibold text-slate-700" data-dono>
+                        {deOutro.cdNivel === "VER" && <Lock className="h-3 w-3 shrink-0 text-slate-500" aria-label="Só para ver" />}
+                        <span className="truncate">de {deOutro.nmDono ?? "outra pessoa"}{deOutro.cdNivel === "EDITAR" ? " · pode editar" : " · só ver"}</span>
+                      </span>
+                    )}
                     <span className="px-3 py-2 text-[11px] text-slate-500">{item.materia && <span className="mb-1 block w-fit max-w-full truncate rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700" data-materia>{item.materia}</span>}{NOME_TIPO[item.tipo]}{item.detalhe ? ` · ${item.detalhe}` : ""} · {quando(item.alteracao)}</span>
                   </button>
-                  <div className="absolute right-2 top-2 flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                  {!deOutros && <div className="absolute right-2 top-2 flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                    {item.tipo === "CADERNO" && (
+                      <button type="button" onClick={() => setCompartilhando({ id: item.id, titulo: item.titulo })} aria-label={`Compartilhar ${item.titulo}`} title="Compartilhar"
+                        className="rounded-lg bg-white/90 p-1.5 text-slate-700 shadow hover:bg-white"><Share2 className="h-3.5 w-3.5" /></button>
+                    )}
                     <button type="button" onClick={() => (item.tipo === "CADERNO" ? setModal((cadernos ?? []).find(c => c.id === item.id) ?? null) : setRenomeando(item))}
                       aria-label={`Renomear ${item.titulo}`} title="Renomear" className="rounded-lg bg-white/90 p-1.5 text-slate-700 shadow hover:bg-white"><Pencil className="h-3.5 w-3.5" /></button>
                     <button type="button" onClick={() => void excluir(item)} aria-label={`Excluir ${item.titulo}`} title="Excluir" className="rounded-lg bg-white/90 p-1.5 text-red-600 shadow hover:bg-white"><Trash2 className="h-3.5 w-3.5" /></button>
-                  </div>
+                  </div>}
                 </li>
               );
             })}
@@ -493,9 +517,10 @@ export default function BlocoNotasPage() {
         )}
       </section>
 
-      <p className="mt-6 text-center text-[11px] text-slate-400">Tudo aqui é só seu e é salvo sozinho enquanto você trabalha. Dúvidas? Toque no “?” no alto da tela.</p>
+      <p className="mt-6 text-center text-[11px] text-slate-400">Seus arquivos são só seus até você compartilhar, e tudo é salvo sozinho enquanto você trabalha. Dúvidas? Toque no “?” no alto da tela.</p>
 
       {modal && <CadernoModal caderno={modal === "novo" ? null : modal} onSalvar={salvar} onFechar={() => setModal(null)} />}
+      {compartilhando && <PainelCompartilhar recurso="CADERNO" idRecurso={compartilhando.id} titulo={compartilhando.titulo} onFechar={() => setCompartilhando(null)} />}
       {renomeando && <RenomearModal item={renomeando} onSalvar={renomear} onFechar={() => setRenomeando(null)} />}
       <input ref={arquivoPdf} type="file" accept={ACEITA_ARQUIVOS} className="hidden" aria-label="Arquivo para abrir"
         onChange={e => { const a = e.target.files?.[0]; e.target.value = ""; if (a) void importar(a); }} />

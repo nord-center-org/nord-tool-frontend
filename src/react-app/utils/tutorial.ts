@@ -266,13 +266,18 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       {
         titulo: "Tudo num lugar só",
-        texto: "O bloco de notas junta cadernos à mão, planilhas e documentos. Em “Criar” você começa um arquivo novo; embaixo ficam os seus. Só você vê o que é seu, e tudo é salvo sozinho.",
+        texto: "O bloco de notas junta cadernos à mão, planilhas e documentos. Em “Criar” você começa um arquivo novo; embaixo ficam os seus. Só você vê o que é seu até compartilhar, e tudo é salvo sozinho.",
         alvo: { css: "h2", texto: "Criar" },
       },
       {
         titulo: "Caderno",
         texto: "Para escrever à mão (caneta que sente a pressão, marca-texto, borracha, formas, texto, imagens e laço) e anotar por cima de PDFs (o botão de PDF fica na barra de ferramentas). Escolha o papel: pautado, quadriculado, pontilhado ou em branco. Dentro dele, a rodinha do mouse rola, Shift + rodinha vai para os lados e Ctrl + rodinha dá zoom onde está o cursor (até 1600%, para ler detalhes de projeto); sem ferramenta escolhida (ou com a Mão), o cursor vira mãozinha e arrastar move a folha, assim como arrastar com a rodinha apertada. As cores das ferramentas têm o seletor completo (+): paleta livre, código hexadecimal, RGB, conta-gotas e as cores recentes. No tablet, como no Xodo: pinça dá zoom no ponto entre os dedos, dois dedos arrastam e um dedo arrasta com a Mão, com \"Só caneta\" ou fora da folha. O texto também tem zoom (botões, Ctrl + rodinha e pinça). A barra de ferramentas pode ficar em cima, numa das laterais ou flutuante (os quatro botõezinhos no fim dela; a flutuante se arrasta pela alça). O botão de editar (lápis no quadrado) abre a página — papel ou PDF, com o desenho — no editor de imagens; ao salvar, a página editada fica no lugar. No painel de páginas, marque as que quer e baixe em PDF, JPEG ou PNG (várias imagens vêm num .zip).",
         alvo: { css: "button", texto: "Escreva à mão" },
+      },
+      {
+        titulo: "Compartilhar um caderno",
+        texto: "No caderno, o botão de compartilhar (no cartão ou no alto do caderno aberto) abre a lista de quem tem acesso. Busque uma pessoa, uma equipe ou uma obra e escolha “Pode ver” ou “Pode editar”; dá para mudar o nível ou tirar o acesso a qualquer hora, e o histórico mostra quem mudou o quê. Quem pode ver só lê e baixa; quem pode editar escreve e mexe nas páginas. Renomear, excluir e compartilhar continuam só com o dono. O que compartilharam com você aparece em “Compartilhados comigo”.",
+        alvo: { css: "button", texto: "Compartilhados comigo" },
       },
       {
         titulo: "Planilha",

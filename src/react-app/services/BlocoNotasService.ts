@@ -17,6 +17,8 @@ export interface Caderno {
   qtPaginas: number; idCapa: number | null;
   /** Acadêmico: a matéria a que o caderno pertence (só na lista). */
   idMateria?: number | null; nmMateria?: string | null;
+  /** Compartilhamento: false quando o caderno é de outra pessoa; o nível que você tem (DONO, EDITAR ou VER). */
+  flProprio?: boolean; nmDono?: string | null; cdNivel?: "DONO" | "EDITAR" | "VER";
   /** Só com o caderno aberto (sem o desenho). */
   paginas?: PaginaBloco[];
 }
@@ -26,6 +28,8 @@ const json = (c: unknown) => JSON.stringify(c);
 
 export const blocoNotasService = {
   cadernos: async () => (await apiFetch<Caderno[]>(BASE)) ?? [],
+  /** Cadernos de outras pessoas compartilhados com você (direto, pela equipe ou pela obra). */
+  cadernosComigo: async () => (await apiFetch<Caderno[]>(`${BASE}?escopo=comigo`)) ?? [],
   abrir: (id: number) => apiFetch<Caderno>(`${BASE}/${id}`),
   criar: (nmTitulo: string, cdCor: string, cdFundo: Exclude<Fundo, "PDF">) => apiFetch<Caderno>(BASE, { method: "POST", body: json({ nmTitulo, cdCor, cdFundo }) }),
   alterar: (id: number, nmTitulo: string, cdCor: string, nrVersao: number) =>

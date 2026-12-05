@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   ArrowDown, ArrowLeft, ArrowUp, Circle, Copy, Eraser, FileDown, FileUp, Hand, Highlighter, ImagePlus, Lasso, Loader2, Minus,
   MoveUpRight, PenLine, PenTool, Plus, Redo2, Square, Trash2, Type, Undo2, X, ZoomIn, ZoomOut, Layers, CheckCircle2, SquarePen, GripHorizontal, Download, PanelTop, PanelLeft, PanelRight, Move, AlertTriangle,
-  RotateCw, RotateCcw, FileText, Columns2, NotebookPen, Shapes,
+  RotateCw, RotateCcw, FileText, Columns2, NotebookPen, Shapes, Eye, Share2,
 } from "lucide-react";
 import SeletorCor from "@/react-app/components/comum/SeletorCor";
 import DocumentoCaderno, { type ExibicaoDocumento } from "@/react-app/components/bloco/DocumentoCaderno";
@@ -12,6 +12,8 @@ import EditorDesign from "@/react-app/components/design/EditorDesign";
 import { pngDoDesign } from "@/react-app/components/design/exportarDesign";
 import { designVazio } from "@/react-app/utils/design";
 import { baixarArquivo } from "@/react-app/utils/baixarArquivo";
+import PainelCompartilhar from "@/react-app/components/compartilhamento/PainelCompartilhar";
+import { ehDono, podeEditarConteudo, rotuloAcesso } from "@/react-app/utils/compartilhamentoArquivo";
 
 
 import PaginaVista, { type ConfigFerramenta, type Ferramenta } from "@/react-app/components/bloco/PaginaVista";
@@ -124,6 +126,11 @@ interface Props {
 /** O caderno aberto: páginas em rolagem, ferramentas de desenho, salvar automático e PDF. */
 export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial, recarregarEm, extra }: Props) {
   const [caderno, setCaderno] = useState<Caderno | null>(null);
+  // Compartilhamento: quem só pode ver não desenha, não mexe nas páginas e não salva nada.
+  const soVer = !!caderno && !podeEditarConteudo(caderno.cdNivel);
+  const soVerRef = useRef(soVer);
+  soVerRef.current = soVer;
+  const [compartilhar, setCompartilhar] = useState(false);
   const [estado, setEstado] = useState<Record<number, EstadoPagina>>({});
   const estadoRef = useRef(estado);
   estadoRef.current = estado;
@@ -278,7 +285,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
   const salvarPagina = useCallback(async (idPagina: number) => {
     const p = estadoRef.current[idPagina];
     const meta = caderno?.paginas?.find(x => x.id === idPagina);
-    if (!p || !p.itens || !p.sujo || p.salvando || !meta) return;
+    if (soVerRef.current || !p || !p.itens || !p.sujo || p.salvando || !meta) return;
     const enviados = p.itens;
     setEstado(e => ({ ...e, [idPagina]: { ...e[idPagina], salvando: true } }));
     try {
@@ -315,7 +322,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
 
   const aplicar = useCallback((idPagina: number, novos: Item[], guardar = true) => {
     const antes = estadoRef.current[idPagina]?.itens;
-    if (!antes) return;
+    if (!antes || soVerRef.current) return;
     if (guardar) {
       setDesfazer(d => registrar(d, { pagina: idPagina, antes, depois: novos }));
       setRefazer([]);
@@ -417,6 +424,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
   };
 
   const novaPagina = async (fundo: Fundo | null, copiarDe?: number, depoisDe = atual) => {
+    if (soVerRef.current) return;
     setOcupado("pagina");
     try {
       const base = paginas.find(p => p.id === depoisDe);
@@ -433,6 +441,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
   };
 
   const excluirPagina = async (idPagina: number) => {
+    if (soVerRef.current) return;
     if (!window.confirm("Excluir esta página? O desenho dela some.")) return;
     try {
       comCaderno(await servico.excluirPagina(idPagina));
@@ -448,6 +457,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
   const [editandoPagina, setEditandoPagina] = useState<{ id: number; numero: number; imagem: Blob } | null>(null);
   /** A página (papel ou PDF, com o desenho) vira uma imagem e abre no editor de imagens. */
   const editarPagina = async (idPagina: number | null) => {
+    if (soVerRef.current) return;
     if (idPagina === null) return;
     const meta = paginas.find(p => p.id === idPagina);
     if (!meta) return;
@@ -489,6 +499,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
   };
 
   const moverPagina = async (idPagina: number, delta: number) => {
+    if (soVerRef.current) return;
     const ids = paginas.map(p => p.id);
     const de = ids.indexOf(idPagina), para = de + delta;
     if (para < 0 || para >= ids.length) return;
@@ -498,6 +509,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
 
   /** v2: gira a página 90° (o desenho gira junto; o fundo de PDF também). Os passos de desfazer dela ficam para trás. */
   const girarPagina = async (idPagina: number | null, antihorario = false) => {
+    if (soVerRef.current) return;
     if (idPagina === null || !caderno) return;
     const meta = paginas.find(p => p.id === idPagina);
     const itens = estadoRef.current[idPagina]?.itens;
@@ -512,6 +524,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
   };
 
   const trocarFundo = (idPagina: number, fundo: Fundo) => {
+    if (soVerRef.current) return;
     if (!caderno) return;
     setCaderno({ ...caderno, paginas: paginas.map(p => (p.id === idPagina ? { ...p, cdFundo: fundo } : p)) });
     setEstado(e => ({ ...e, [idPagina]: { ...e[idPagina], sujo: true } }));
@@ -521,6 +534,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
 
   /** Insere o arquivo (PDF, imagem, Word, planilha ou texto) depois da página atual. */
   const inserirPdf = async (arquivo: File) => {
+    if (soVerRef.current) return;
     setOcupado("pdf");
     setAviso(`Lendo ${arquivo.name}…`);
     try {
@@ -602,6 +616,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
   };
 
   const inserirImagem = async (arquivo: File) => {
+    if (soVerRef.current) return;
     const alvo = atual ?? paginas[0]?.id;
     const meta = paginas.find(p => p.id === alvo);
     const itens = alvo ? estadoRef.current[alvo]?.itens : null;
@@ -771,24 +786,39 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
           ))}
         </div>
         <div className="flex items-center gap-1">
+          {!soVer && <>
           <button type="button" onClick={() => voltarPasso("desfazer")} disabled={!desfazer.length} title="Desfazer (Ctrl+Z)" aria-label="Desfazer" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-30"><Undo2 className="h-4 w-4" /></button>
           <button type="button" onClick={() => voltarPasso("refazer")} disabled={!refazer.length} title="Refazer (Ctrl+Y)" aria-label="Refazer" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-30"><Redo2 className="h-4 w-4" /></button>
+          </>}
           <button type="button" onClick={() => (modo === "texto" ? mudarZoomTexto(zoomTexto / 1.25) : zoomPara(zoom / 1.25))} title="Diminuir" aria-label="Diminuir zoom" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"><ZoomOut className="h-4 w-4" /></button>
           <button type="button" onClick={() => { if (modo === "texto") setZoomTexto(1); else { setFator(1); setDesloc(0); } }} title="Caber na largura" className="w-12 rounded-lg py-1 text-xs font-bold text-slate-600 hover:bg-slate-100">{Math.round((modo === "texto" ? zoomTexto : zoom) * 100)}%</button>
           <button type="button" onClick={() => (modo === "texto" ? mudarZoomTexto(zoomTexto * 1.25) : zoomPara(zoom * 1.25))} title="Aumentar" aria-label="Aumentar zoom" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"><ZoomIn className="h-4 w-4" /></button>
+          {!soVer && <>
           <button type="button" onClick={() => void girarPagina(atual)} disabled={modo === "texto"} title="Girar a página atual 90°" aria-label="Girar página" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-30"><RotateCw className="h-4 w-4" /></button>
           <button type="button" onClick={() => void editarPagina(atual)} disabled={modo === "texto" || ocupado !== null} title="Editar a página atual no editor de imagens" aria-label="Editar página" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
             {ocupado === "editar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <SquarePen className="h-4 w-4" />}</button>
+          </>}
           <button type="button" onClick={() => setPainel(p => !p)} aria-expanded={painel} title="Páginas" className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100">
             <Layers className="h-4 w-4" /> {numeroAtual}/{paginas.length}
           </button>
           <button type="button" onClick={() => void exportar()} disabled={ocupado !== null} title="Baixar o caderno em PDF" aria-label="Exportar PDF" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40">
             {ocupado === "exportar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
           </button>
+          {ehDono(caderno.cdNivel) && (
+            <button type="button" onClick={() => setCompartilhar(true)} title="Compartilhar com pessoas, equipes ou obras" aria-label="Compartilhar caderno"
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"><Share2 className="h-4 w-4" /></button>
+          )}
         </div>
       </div>
 
-      {modo !== "texto" && posBarra === "cima" && barraFerramentas("cima")}
+      {!soVer && modo !== "texto" && posBarra === "cima" && barraFerramentas("cima")}
+
+      {rotuloAcesso(caderno.nmDono, caderno.cdNivel) && (
+        <p role="status" className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700" data-acesso>
+          {soVer ? <Eye className="h-3.5 w-3.5 shrink-0 text-slate-500" /> : <Share2 className="h-3.5 w-3.5 shrink-0 text-slate-500" />}
+          {rotuloAcesso(caderno.nmDono, caderno.cdNivel)}
+        </p>
+      )}
 
       {(erro || aviso || conflito) && (
         <div className="space-y-1 px-3 pt-2">
@@ -804,11 +834,11 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
       )}
 
       <div ref={areaRef} className="relative flex min-h-0 flex-1">
-      {modo !== "texto" && posBarra === "esquerda" && barraFerramentas("esquerda")}
+      {!soVer && modo !== "texto" && posBarra === "esquerda" && barraFerramentas("esquerda")}
       <div className={`relative flex min-h-0 min-w-0 flex-1 ${modo === "lado" ? "flex-col md:flex-row" : ""}`}>
         {modo !== "desenho" && (
           <div className={`min-h-0 min-w-0 flex-1 ${modo === "lado" ? "border-b border-slate-300 md:border-b-0 md:border-r" : ""}`}>
-            <DocumentoCaderno idCaderno={id} exibicao={exibicao} onExibicao={setExibicao} onHtml={guardarHtml} zoom={zoomTexto} onZoom={mudarZoomTexto} />
+            <DocumentoCaderno idCaderno={id} somenteLeitura={soVer} exibicao={exibicao} onExibicao={setExibicao} onHtml={guardarHtml} zoom={zoomTexto} onZoom={mudarZoomTexto} />
           </div>
         )}
         {modo !== "texto" && (
@@ -829,7 +859,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
           <div className="flex w-max min-w-full flex-col items-center gap-4 px-3"
             style={desloc ? { transform: `translateX(${deslocamentoLateral(desloc, 0, ((rolagemRef.current?.clientWidth ?? 0) - larguraMax * zoom - 24) / 2)}px)` } : undefined}>
             {paginas.map((p, n) => (
-              <PaginaVista key={p.id} pagina={p} numero={n + 1} itens={estado[p.id]?.itens ?? null} zoom={zoom} config={config}
+              <PaginaVista key={p.id} pagina={p} numero={n + 1} itens={estado[p.id]?.itens ?? null} zoom={zoom} config={soVer ? { ...config, ferramenta: "mao" } : config}
                 selecao={selecao?.pagina === p.id ? selecao.ids : VAZIA}
                 onItens={novos => aplicar(p.id, novos)}
                 onSelecao={ids => setSelecao(ids.size ? { pagina: p.id, ids } : null)}
@@ -837,14 +867,14 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
                 onVisivel={fr => aoVisivel(p.id, fr)} />
             ))}
             {/* Na largura da página: mais largo, empurraria a página para o lado no celular. */}
-            <div className="flex flex-wrap justify-center gap-2 pb-10" style={{ width: Math.max(240, larguraMax * zoom) }}>
+            {!soVer && <div className="flex flex-wrap justify-center gap-2 pb-10" style={{ width: Math.max(240, larguraMax * zoom) }}>
               {(["PAUTADO", "QUADRICULADO", "PONTILHADO", "BRANCO"] as const).map(fu => (
                 <button key={fu} type="button" disabled={ocupado !== null} onClick={() => void novaPagina(fu, undefined, paginas[paginas.length - 1]?.id ?? null)}
                   className="inline-flex items-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-blue-300 hover:text-blue-700 disabled:opacity-50">
                   <Plus className="h-3.5 w-3.5" /> {ROTULO_FUNDO[fu]}
                 </button>
               ))}
-            </div>
+            </div>}
           </div>
         </div>
         )}
@@ -855,14 +885,14 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
               <p className="text-sm font-bold text-slate-800">Páginas</p>
               <button type="button" onClick={() => setPainel(false)} aria-label="Fechar páginas" className="rounded-lg p-1 hover:bg-slate-100"><X className="h-4 w-4" /></button>
             </div>
-            <div className="flex flex-wrap gap-2 border-b border-slate-200 p-3">
+            {!soVer && <div className="flex flex-wrap gap-2 border-b border-slate-200 p-3">
               <button type="button" disabled={ocupado !== null} onClick={() => void novaPagina(null)} className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50">
                 <Plus className="h-3.5 w-3.5" /> Página depois da atual
               </button>
               <button type="button" disabled={ocupado !== null} onClick={() => arquivoPdf.current?.click()} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
                 {ocupado === "pdf" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileUp className="h-3.5 w-3.5" />} Inserir arquivo
               </button>
-            </div>
+            </div>}
             <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 px-3 py-2" role="group" aria-label="Baixar páginas">
               <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
                 <input type="checkbox" className="h-4 w-4 accent-blue-600" checked={paginas.length > 0 && marcadas.size === paginas.length}
@@ -887,6 +917,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
                     <input type="checkbox" className="h-4 w-4 shrink-0 accent-blue-600" checked={marcadas.has(p.id)} aria-label={`Marcar a página ${n + 1} para baixar`}
                       onChange={e => setMarcadas(m => { const novo = new Set(m); if (e.target.checked) novo.add(p.id); else novo.delete(p.id); return novo; })} />
                     <button type="button" onClick={() => irPara(p.id)} className="min-w-[5rem] flex-1 whitespace-nowrap text-left text-sm font-bold text-slate-700">Página {n + 1}</button>
+                    {!soVer && <>
                     <button type="button" onClick={() => void moverPagina(p.id, -1)} disabled={n === 0} aria-label={`Subir a página ${n + 1}`} className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5" /></button>
                     <button type="button" onClick={() => void moverPagina(p.id, 1)} disabled={n === paginas.length - 1} aria-label={`Descer a página ${n + 1}`} className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5" /></button>
                     <button type="button" onClick={() => void girarPagina(p.id, true)} aria-label={`Girar a página ${n + 1} para a esquerda`} title="Girar para a esquerda" className="rounded p-1 text-slate-500 hover:bg-slate-100"><RotateCcw className="h-3.5 w-3.5" /></button>
@@ -894,8 +925,9 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
                     <button type="button" onClick={() => void editarPagina(p.id)} disabled={ocupado !== null} aria-label={`Editar a página ${n + 1} no editor de imagens`} title="Editar no editor de imagens" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><SquarePen className="h-3.5 w-3.5" /></button>
                     <button type="button" onClick={() => void novaPagina(null, p.id, p.id)} aria-label={`Duplicar a página ${n + 1}`} title="Duplicar" className="rounded p-1 text-slate-500 hover:bg-slate-100"><Copy className="h-3.5 w-3.5" /></button>
                     <button type="button" onClick={() => void excluirPagina(p.id)} disabled={paginas.length <= 1} aria-label={`Excluir a página ${n + 1}`} title="Excluir" className="rounded p-1 text-red-500 hover:bg-red-50 disabled:opacity-30"><Trash2 className="h-3.5 w-3.5" /></button>
+                    </>}
                   </div>
-                  {p.cdFundo === "PDF" ? <p className="mt-1 text-[11px] text-slate-500">Página de PDF</p> : (
+                  {soVer ? null : p.cdFundo === "PDF" ? <p className="mt-1 text-[11px] text-slate-500">Página de PDF</p> : (
                     <select aria-label={`Papel da página ${n + 1}`} value={p.cdFundo} onChange={e => trocarFundo(p.id, e.target.value as Fundo)} className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600">
                       {(Object.keys(ROTULO_FUNDO) as Array<keyof typeof ROTULO_FUNDO>).map(fu => <option key={fu} value={fu}>{ROTULO_FUNDO[fu]}</option>)}
                     </select>
@@ -906,8 +938,8 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
           </aside>
         )}
       </div>
-      {modo !== "texto" && posBarra === "direita" && barraFerramentas("direita")}
-      {modo !== "texto" && posBarra === "flutuante" && barraFerramentas("flutuante")}
+      {!soVer && modo !== "texto" && posBarra === "direita" && barraFerramentas("direita")}
+      {!soVer && modo !== "texto" && posBarra === "flutuante" && barraFerramentas("flutuante")}
       </div>
 
       {editandoPagina && (
@@ -925,6 +957,7 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
             await inserirImagem(new File([png], "design.png", { type: "image/png" }));
           }} />
       )}
+      {compartilhar && <PainelCompartilhar recurso="CADERNO" idRecurso={id} titulo={caderno.nmTitulo} onFechar={() => setCompartilhar(false)} />}
       <input ref={arquivoPdf} type="file" accept={ACEITA_ARQUIVOS} className="hidden" onChange={e => { const a = e.target.files?.[0]; e.target.value = ""; if (a) void inserirPdf(a); }} />
       <input ref={arquivoImagem} type="file" accept="image/*" className="hidden" onChange={e => { const a = e.target.files?.[0]; e.target.value = ""; if (a) void inserirImagem(a); }} />
     </div>

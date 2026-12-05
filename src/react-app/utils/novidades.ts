@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-05-caderno-compartilhar",
+    data: "2026-12-05",
+    titulo: "Compartilhe um caderno",
+    texto: "No Bloco de notas, o botão de compartilhar de um caderno dá acesso a uma pessoa, a uma equipe ou a todos de uma obra, para ver ou para editar. O que compartilharam com você fica em “Compartilhados comigo”.",
+    onde: { rotulo: "Bloco de notas → Compartilhados comigo", caminho: "/mapeamentos/bloco-notas" },
+  },
+  {
     id: "2026-12-05-lugia-sugestoes",
     data: "2026-12-05",
     titulo: "A Lugia sugere um dia mais livre",
