@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cenaDoIntegrante, duracaoFalaMs, iniciais, limitarFala, nomeCompleto, ordenarEquipe, posicaoValida } from "./cenas.ts";
+import { poseDoAvatar, nomeArquivoDoAvatar, cenaDoIntegrante, duracaoFalaMs, iniciais, limitarFala, nomeCompleto, ordenarEquipe, posicaoValida } from "./cenas.ts";
 import { moduloDaRota, podeAbrirRota } from "../sessao.ts";
 import { GRUPOS_NAVEGACAO } from "../navegacao.ts";
 
@@ -36,4 +36,15 @@ test("Central exige acesso próprio e está na Visão Geral", () => {
   assert.equal(podeAbrirRota([], "/central-equipe"), false);
   assert.equal(podeAbrirRota([{cdModulo:"CENTRAL_EQUIPE",cdAcao:"LEITURA"}], "/central-equipe"), true);
   assert.equal(GRUPOS_NAVEGACAO.find(g=>g.title==="Visão Geral")?.items.some(i=>i.path==="/central-equipe"), true);
+});
+
+test("sprites usam nomes aprovados e a pose corresponde à cena ilustrativa", () => {
+  assert.equal(poseDoAvatar("TRABALHANDO"), "TRABALHANDO");
+  assert.equal(poseDoAvatar("ANALISANDO"), "ANALISANDO");
+  assert.equal(poseDoAvatar("INTERAGINDO"), "ANALISANDO");
+  assert.equal(poseDoAvatar("INTERAGINDO", true), "CONCLUIDO");
+  assert.equal(nomeArquivoDoAvatar("livia-guedes"), "livia.webp");
+  assert.equal(nomeArquivoDoAvatar("tomas-nogueira", "ANALISANDO"), "tomas_analisando.webp");
+  assert.equal(nomeArquivoDoAvatar("clara-sampaio", "CONCLUIDO"), "clara_concluido.webp");
+  assert.equal(nomeArquivoDoAvatar("../estranho", "TRABALHANDO"), null);
 });

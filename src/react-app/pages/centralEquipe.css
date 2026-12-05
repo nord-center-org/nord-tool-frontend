@@ -8,11 +8,12 @@
 .ce-etiqueta{display:inline-flex;align-items:center;border-radius:9999px;padding:.18rem .6rem;background:#e8eef8;color:#29436a;font-size:.7rem;font-weight:700}
 .ce-janela{overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;background:#e6eef2}
 .ce-cena{position:relative;width:calc(100% * var(--ce-zoom,1));min-width:calc(620px * var(--ce-zoom,1));aspect-ratio:3/2}
-.ce-fundo{display:block;width:100%;height:100%}
+.ce-fundo{position:relative;z-index:10;display:block;width:100%;height:100%}
 .ce-marcador{position:absolute;transform:translate(-50%,-53%) scale(var(--ce-escala,1));display:grid;place-items:center;min-width:44px;min-height:44px;padding:2px;border-radius:13px}
 .ce-marcador:hover .ce-boneco,.ce-marcador:focus-visible .ce-boneco{filter:drop-shadow(0 0 5px #1d4ed8a8)}
 .ce-marcador-nome{line-height:1.2;padding:2px 6px;color:#142849;background:#f8fafcf2;border-radius:9px;font-weight:800;font-size:clamp(.63rem,1vw,.79rem);box-shadow:0 2px 4px #24365429}
 .ce-avatar{position:relative;display:inline-grid;place-items:center;width:100px;height:100px;flex:none;user-select:none}
+.ce-boneco-oficial{object-fit:contain}
 .ce-boneco{width:100%;height:100%;overflow:visible;pointer-events:none}
 .ce-marcador .ce-avatar{width:clamp(65px,7.3vw,104px);height:clamp(65px,7.3vw,104px)}
 .ce-boneco-cabeca,.ce-boneco-braco,.ce-boneco-concluido,.ce-boneco-analise{transform-box:fill-box;transform-origin:50% 80%}

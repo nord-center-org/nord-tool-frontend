@@ -1,4 +1,20 @@
 export type Estado = "TRABALHANDO" | "ANALISANDO" | "INTERAGINDO";
+export type PoseAvatar = "TRABALHANDO" | "ANALISANDO" | "CONCLUIDO";
+
+const arquivosAvatar = new Map([
+  ["rodolfo", "rodolfo"], ["livia-guedes", "livia"], ["helena-cifra", "helena"],
+  ["bento-vilar", "bento"], ["tomas-nogueira", "tomas"], ["clara-sampaio", "clara"],
+]);
+
+export function poseDoAvatar(estado: Estado, concluiu = false): PoseAvatar {
+  return concluiu ? "CONCLUIDO" : estado === "TRABALHANDO" ? estado : "ANALISANDO";
+}
+
+export function nomeArquivoDoAvatar(slug: string, pose?: PoseAvatar): string | null {
+  const base = arquivosAvatar.get(slug);
+  return base ? `${base}${pose ? "_" + pose.toLowerCase() : ""}.webp` : null;
+}
+
 export interface Cena { estado: Estado; texto: string; fala?: string; concluiu?: boolean }
 export interface PosicaoCena { top: number; left: number; escala: number; espelhar: boolean }
 

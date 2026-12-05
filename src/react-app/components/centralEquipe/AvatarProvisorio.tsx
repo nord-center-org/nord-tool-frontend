@@ -1,6 +1,6 @@
 import { useId } from "react";
 import type { IntegranteCentral } from "@/react-app/services/CentralEquipeService";
-import type { Estado } from "@/react-app/utils/centralEquipe/cenas";
+import { poseDoAvatar, type Estado } from "@/react-app/utils/centralEquipe/cenas";
 
 type Retrato = { pele: string; sombra: string; cabelo: string; roupa: string; capacete: string; longo?: boolean; oculos?: boolean; barba?: boolean };
 
@@ -20,7 +20,7 @@ export default function AvatarProvisorio({ integrante, estado, animar, concluiu,
 }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const p = retratos.get(integrante.slug) ?? padrao;
-  const pose = concluiu ? "CONCLUIDO" : estado === "TRABALHANDO" ? "TRABALHANDO" : "ANALISANDO";
+  const pose = poseDoAvatar(estado, concluiu);
   const focal = (parte: string) => `url(#${id}-${parte})`;
 
   return (

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
 import { Clapperboard, HardHat, Info, List, Pause, Play, X } from "lucide-react";
-import AvatarProvisorio from "@/react-app/components/centralEquipe/AvatarProvisorio";
+import TeamCharacterSprite from "@/react-app/components/centralEquipe/TeamCharacterSprite";
 import EscritorioFundo from "@/react-app/components/centralEquipe/EscritorioFundo";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import { centralEquipeService, type IntegranteCentral } from "@/react-app/services/CentralEquipeService";
@@ -150,9 +150,9 @@ export default function CentralEquipe() {
                   const pos = i.posicaoCena!;
                   const cena = cenas[i.slug];
                   return <button type="button" key={i.slug} className="ce-marcador" aria-label={nomeCompleto(i)} aria-haspopup="dialog"
-                    style={{ top: `${pos.top}%`, left: `${pos.left}%`, zIndex: Math.round(pos.top), "--ce-escala": pos.escala } as CSSProperties}
+                    style={{ top: `${pos.top}%`, left: `${pos.left}%`, zIndex: cena.fala ? 30 : 20, "--ce-escala": pos.escala } as CSSProperties}
                     onClick={() => setCracha(i)}>
-                    <AvatarProvisorio integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} espelhar={pos.espelhar} />
+                    <TeamCharacterSprite integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} espelhar={pos.espelhar} />
                     <span className="ce-marcador-nome">{i.nome}</span>
                     {cena.fala && <span className="ce-balao">{cena.fala}</span>}
                   </button>;
@@ -164,7 +164,7 @@ export default function CentralEquipe() {
             {equipe.map((i, idx) => {
               const cena = cenas[i.slug];
               return <li key={i.slug}><button type="button" className="ce-card" aria-haspopup="dialog" onClick={() => setCracha(i)} aria-label={`Abrir crachá de ${nomeCompleto(i)}`}>
-                <AvatarProvisorio integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} />
+                <TeamCharacterSprite integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} />
                 <span className="ce-etiqueta">Avatar ilustrativo</span>
                 <strong>{nomeCompleto(i)}</strong>
                 <span>{i.cargo}</span>
@@ -181,7 +181,7 @@ export default function CentralEquipe() {
       </Dialogo>}
       {cracha && <Dialogo titulo={nomeCompleto(cracha)} fechar={() => setCracha(null)}>
         <div className="ce-cracha">
-          <AvatarProvisorio integrante={cracha} estado="TRABALHANDO" animar={false} />
+          <TeamCharacterSprite integrante={cracha} estado="TRABALHANDO" animar={false} />
           <div><p className="font-semibold">{cracha.cargo}</p><p className="text-sm text-slate-600">
             {cracha.natureza === "IA" ? `Integrante de IA · ${cracha.provedor ?? "provedor não informado"}` : "Humano"}
           </p><p className="mt-2 text-xs text-slate-500">Avatar ilustrativo.</p></div>
