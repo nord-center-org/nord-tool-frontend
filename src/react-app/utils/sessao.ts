@@ -34,6 +34,7 @@ export type Modulo =
   | "FVS"
   | "MAPAS_MENTAIS"
   | "FLUXO_ATIVIDADES"
+  | "CENTRAL_EQUIPE"
   | "DIARIO_OBRA"
   | "TELAS_EM_CONSTRUCAO"
   | "SESSAO_CONTINUA"
@@ -110,6 +111,7 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/gestao/casamento", "CASAMENTO"],
   ["/gestao/caixinha", "CAIXINHA"],
   ["/lugia", "LUGIA"],
+  ["/central-equipe", "CENTRAL_EQUIPE"],
   ["/mapeamentos/bloco-notas", "BLOCO_NOTAS"],
   ["/mapeamentos/cubicagem", "CUBICAGEM"],
   ["/mapeamentos/lote-ceramica", "MAPEAMENTOS"],

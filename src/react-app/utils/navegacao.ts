@@ -1,6 +1,6 @@
 import {
   AlertTriangle, BarChart3, Book, BookOpen, Box, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
-  FileCheck, FileText, Gamepad2, GitMerge, GraduationCap, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
+  FileCheck, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
   Music, Network, NotebookPen, Package, PiggyBank, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
 
@@ -20,6 +20,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/", label: "Início", icon: HomeIcon },
       { path: "/lugia", label: "Lugia (IA)", icon: Sparkles },
       { path: "/sac", label: "SAC", icon: LifeBuoy },
+      { path: "/central-equipe", label: "Central da Equipe", icon: HardHat },
     ],
   },
   {

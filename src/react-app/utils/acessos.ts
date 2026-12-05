@@ -39,6 +39,7 @@ export const MODULOS: Record<string, { nome: string; telas: string }> = {
   TREINAMENTOS: { nome: "Treinamentos", telas: "Checklist de treinamentos (TRC) da obra (Ver: checklist e prévia; Editar: modelos e importação)" },
   PROJETOS: { nome: "Controle de projetos", telas: "Folhas de projeto liberadas para a equipe do TRC e reentregas (Ver: histórico e dashboard; Editar: registrar entregas)" },
   FVS: { nome: "Controle de FVs", telas: "FVs de cada ciclo da Escadinha e o que falta abrir no Snag (Ver: visão por ciclo; Editar: configurar ciclos e cadastrar FVs)" },
+  CENTRAL_EQUIPE: { nome: "Central da Equipe", telas: "Escritório ilustrativo e crachás dos integrantes" },
   DIARIO_OBRA: { nome: "Diário de obras", telas: "Fotos do dia com legenda, PDF do dia e do período e vídeo da evolução (Editar: registrar e fechar dias; Admin: reabrir)" },
   TELAS_EM_CONSTRUCAO: { nome: "Telas em construção", telas: "Pendências, RTE" },
   MAPAS_MENTAIS: { nome: "Mapas mentais", telas: "Mapas mentais pessoais em Ferramentas (cada um vê só os seus)" },

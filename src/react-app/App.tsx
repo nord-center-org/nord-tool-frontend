@@ -33,6 +33,7 @@ import { menosMovimentoEfetivo } from "@/react-app/utils/tema";
 
 /** Escadinha 3D carrega three.js: fica num pedaço separado, baixado só quando a tela abre. */
 const Escadinha = lazy(() => import("@/react-app/pages/Escadinha"));
+const CentralEquipe = lazy(() => import("@/react-app/pages/CentralEquipe"));
 const Sac = lazy(() => import("@/react-app/pages/Sac"));
 const Placas = lazy(() => import("@/react-app/pages/Placas"));
 const DiarioObra = lazy(() => import("@/react-app/pages/DiarioObra"));
@@ -102,6 +103,7 @@ export default function App() {
           <Route path="/camera-servico" element={<Suspense fallback={null}><CameraServico /></Suspense>} />
           <Route path="/" element={<RotaProtegida><ObraProvider><Layout /></ObraProvider></RotaProtegida>}>
             <Route index element={<HomePage />} />
+            <Route path="central-equipe" element={<Suspense fallback={<CarregandoTela />}><CentralEquipe /></Suspense>} />
             {/* Entrega numa tela só; os endereços antigos continuam funcionando. */}
             <Route path="entrega" element={<EntregaPage />} />
             <Route path="entregas" element={<Navigate to="/entrega?vista=agenda" replace />} />
