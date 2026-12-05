@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
 import { Activity, Clapperboard, HardHat, Info, List, Pause, Play, X } from "lucide-react";
 import TeamCharacterSprite from "@/react-app/components/centralEquipe/TeamCharacterSprite";
-import EscritorioFundo, { BancadasFrente } from "@/react-app/components/centralEquipe/EscritorioFundo";
+import { ESCRITORIO, OCLUSOES, mascaraOficial, postoOficial } from "@/react-app/utils/centralEquipe/escritorio";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import PainelEntregas from "@/react-app/components/centralEquipe/PainelEntregas";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { centralEquipeService, type IntegranteCentral } from "@/react-app/services/CentralEquipeService";
-import { cenaDoIntegrante, nomeCompleto, ordenarEquipe, posicaoValida } from "@/react-app/utils/centralEquipe/cenas";
+import { cenaDoIntegrante, nomeCompleto, ordenarEquipe } from "@/react-app/utils/centralEquipe/cenas";
 import { menosMovimento } from "@/react-app/utils/movimento";
 import "./centralEquipe.css";
 
@@ -101,6 +101,12 @@ export default function CentralEquipe() {
       : { estado: "TRABALHANDO" as const, texto: "cenas pausadas" }]));
   }, [ativo, equipe, relogio]);
 
+  const postos = useMemo(() => equipe.flatMap(integrante => {
+    const posto = postoOficial(integrante.slug);
+    return posto ? [{ integrante, posto }] : [];
+  }), [equipe]);
+  const fundo = `${import.meta.env.BASE_URL}${ESCRITORIO.arquivo}`;
+
   const primeiraFala = equipe.find(i => cenas[i.slug]?.fala);
   const falaAtual = primeiraFala ? `${nomeCompleto(primeiraFala)}: ${cenas[primeiraFala.slug].fala}` : "";
   useEffect(() => {
@@ -144,31 +150,33 @@ export default function CentralEquipe() {
           {visao === "entregas" ? <PainelEntregas /> : visao === "escritorio" ? <section className="ce-escritorio" aria-label="Escritório isométrico">
             <div className="ce-barra-cena">
               <div><strong>Escritório de engenharia</strong><p>Toque num integrante para ver o crachá.</p></div>
-              <span className="ce-etiqueta">Cena provisória</span>
             </div>
-            <div className="ce-janela" tabIndex={0} aria-label="Cena do escritório; use as setas para rolar"
+            <div className="ce-janela" tabIndex={0} aria-label="Cena do escritório; amplie com gesto de pinça"
               onTouchStart={e => { const d = distancia(e); pinca.current = d ? { distancia: d, zoom } : null; }}
               onTouchMove={e => { const d = distancia(e), inicial = pinca.current; if (d && inicial) setZoom(Math.max(1, Math.min(2, inicial.zoom * d / inicial.distancia))); }}
               onTouchEnd={() => { pinca.current = null; }} onTouchCancel={() => { pinca.current = null; }}>
               <div className="ce-cena" style={{ "--ce-zoom": zoom } as CSSProperties}>
-                <EscritorioFundo className="ce-fundo" />
-                {equipe.filter(i => posicaoValida(i.posicaoCena)).map((i, idx) => {
-                  const pos = i.posicaoCena!;
+                <img className="ce-fundo" src={fundo}
+                  width={ESCRITORIO.largura} height={ESCRITORIO.altura} alt="" draggable={false} />
+                {postos.map(({ integrante: i, posto: pos }, idx) => {
                   const cena = cenas[i.slug];
-                  const posicao = { top: `${pos.top}%`, left: `${pos.left}%` };
+                  const posicao = { top: `${pos.top}%`, left: `${pos.left}%`, width: `${pos.width}%` };
                   return <Fragment key={i.slug}>
                     <button type="button" className="ce-marcador" aria-label={nomeCompleto(i)} aria-haspopup="dialog"
-                      style={{ ...posicao, "--ce-escala": pos.escala } as CSSProperties} onClick={() => setCracha(i)}>
+                      style={posicao} onClick={() => setCracha(i)}>
                       <TeamCharacterSprite integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} espelhar={pos.espelhar} />
                     </button>
-                    <span className="ce-marcador-nome" aria-hidden="true" style={posicao}>{i.nome}</span>
-                    {cena.fala && <span className="ce-balao" style={posicao} aria-hidden="true">{cena.fala}</span>}
+                    <span className="ce-marcador-nome" aria-hidden="true" style={{ left: posicao.left, top: `${pos.top + pos.width * ESCRITORIO.largura / ESCRITORIO.altura * .9}%` }}>{i.nome}</span>
+                    {cena.fala && <span className="ce-balao" style={{ left: posicao.left, top: posicao.top }} aria-hidden="true">{cena.fala}</span>}
                   </Fragment>;
                 })}
-                <BancadasFrente />
+                {OCLUSOES.map((poligono, idx) => (
+                  <img key={idx} src={fundo} alt="" aria-hidden="true" draggable={false}
+                    className="ce-oclusao" style={{ clipPath: mascaraOficial(poligono) }} />
+                ))}
               </div>
             </div>
-            {equipe.some(i => !posicaoValida(i.posicaoCena)) && <p className="p-4 text-sm text-slate-600">Há integrantes sem mesa definida. Veja todos na Lista.</p>}
+            {postos.length !== equipe.length && <p className="p-4 text-sm text-slate-600">Há integrantes sem mesa definida. Veja todos na Lista.</p>}
           </section> : <ul className="ce-lista" aria-label="Lista de integrantes">
             {equipe.map((i, idx) => {
               const cena = cenas[i.slug];
