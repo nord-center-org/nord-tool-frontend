@@ -38,6 +38,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Cronograma semanal", caminho: "/organizacional/cronograma" },
   },
   {
+    id: "2026-12-05-central-equipe-escritorio",
+    data: "2026-12-05",
+    titulo: "O escritório da Lívia chegou à Central da Equipe",
+    texto: "Veja o escritório original da Lívia com a equipe nas bancadas. Toque em um personagem para abrir seu crachá.",
+    onde: { rotulo: "Visão Geral → Central da Equipe", caminho: "/central-equipe" },
+  },
+  {
     id: "2026-12-05-interface-base-toque",
     data: "2026-12-05",
     titulo: "Botões mais fáceis de tocar no celular",

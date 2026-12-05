@@ -23,7 +23,7 @@ export default function TeamCharacterSprite({ integrante, estado, animar, conclu
 
   if (nome) {
     return (
-      <span aria-hidden="true" className="ce-avatar" data-pose={pose} data-anima={animar && nome === ativo}>
+      <span aria-hidden="true" className="ce-avatar" data-espelhar={espelhar} data-pose={pose} data-anima={animar && nome === ativo}>
         <img key={nome} className="ce-boneco ce-boneco-oficial" src={`${import.meta.env.BASE_URL}assets/team/${nome}`}
           width={256} height={256} decoding="async" alt=""
           onError={() => setFalhas(anteriores => new Set([...anteriores, nome]))} />
