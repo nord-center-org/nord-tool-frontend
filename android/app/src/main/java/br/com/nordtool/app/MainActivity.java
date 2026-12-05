@@ -87,6 +87,14 @@ public class MainActivity extends Activity {
             + "})();";
 
     private WebView webView;
+    private final java.util.Map<String, CopiaGaleria> copiasDaGaleria = new java.util.HashMap<>();
+
+    private void cancelarCopiasDaGaleria() {
+        synchronized (copiasDaGaleria) {
+            for (CopiaGaleria copia : copiasDaGaleria.values()) copia.cancelar();
+            copiasDaGaleria.clear();
+        }
+    }
     /** A tela aberta agora: a ponte da página guardada fala sempre com ela (a tela de quando a página abriu pode ter fechado). */
     private static volatile MainActivity atual;
     private ValueCallback<Uri[]> retornoArquivo;
@@ -135,6 +143,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        cancelarCopiasDaGaleria();
         if (atual == this) atual = null;
         super.onDestroy();
     }
@@ -529,6 +538,57 @@ public class MainActivity extends Activity {
             if (api != null && token != null) new Thread(() -> Api.sair(api, token), "nordtool-sair").start();
         }
 
+        /** Galeria: grava direto no destino em partes, sem segunda cópia no cache. */
+        @JavascriptInterface
+        public String iniciarCopiaGaleria(String nome, String tipo, long total) {
+            synchronized (copiasDaGaleria) {
+                if (!noNordTool() || !copiasDaGaleria.isEmpty()) return "";
+                String mime = tipo == null || tipo.isEmpty() ? "application/octet-stream" : tipo.split(";", 2)[0];
+                try {
+                    String id = java.util.UUID.randomUUID().toString();
+                    copiasDaGaleria.put(id, CopiaGaleria.abrir(getContentResolver(), nomeSeguro(nome, mime), mime, total));
+                    return id;
+                } catch (IOException | RuntimeException erro) {
+                    return "";
+                }
+            }
+        }
+
+        @JavascriptInterface
+        public boolean gravarParteGaleria(String id, String base64) {
+            synchronized (copiasDaGaleria) {
+                CopiaGaleria copia = copiasDaGaleria.get(id);
+                if (!noNordTool() || copia == null) return false;
+                try {
+                    if (copia.gravar(base64)) return true;
+                } catch (IOException | RuntimeException erro) { /* limpa apenas esta exportação */ }
+                copiasDaGaleria.remove(id);
+                copia.cancelar();
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean concluirCopiaGaleria(String id) {
+            synchronized (copiasDaGaleria) {
+                CopiaGaleria copia = copiasDaGaleria.remove(id);
+                if (copia == null) return false;
+                try {
+                    if (noNordTool() && copia.concluir()) return true;
+                } catch (IOException | RuntimeException erro) { /* limpa apenas esta exportação */ }
+                copia.cancelar();
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void cancelarCopiaGaleria(String id) {
+            synchronized (copiasDaGaleria) {
+                CopiaGaleria copia = copiasDaGaleria.remove(id);
+                if (copia != null) copia.cancelar();
+            }
+        }
+
         /** Começa um download em pedaços; devolve o id a usar em parteArquivo/fimArquivo ("" se não deu). */
         @JavascriptInterface
         public String inicioArquivo(String nome, String tipo) {
@@ -714,6 +774,8 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageStarted(WebView vista, String url, Bitmap icone) {
+            hostAtual = null;
+            cancelarCopiasDaGaleria();
             hostAtual = Uri.parse(url).getHost();
             vista.evaluateJavascript(SCRIPT_DOWNLOADS, null);
         }

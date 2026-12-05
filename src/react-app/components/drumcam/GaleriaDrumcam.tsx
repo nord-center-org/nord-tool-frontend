@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, Download, Eye, Film, Image as ImageIcon, Layers, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { duracaoTexto, nomeParaBaixar, tamanhoTexto } from "@/react-app/utils/drumcamAoVivo";
+import { baixarCopiaGaleria } from "@/react-app/utils/exportarGaleria";
 import { aoMudarGaleria, galeria, type ItemGaleria } from "./armazenamento";
 import { BotaoIcone, Painel } from "./ui";
 
@@ -15,6 +16,8 @@ type Filtro = "todos" | "video" | "foto" | "movimento";
  */
 export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | null; aoAbrir?: () => void }) {
   const [itens, setItens] = useState<ItemGaleria[]>([]);
+  const [erroGaleria, setErroGaleria] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [aberto, setAberto] = useState<ItemGaleria | null>(null);
   const [editando, setEditando] = useState<ItemGaleria | null>(null);
@@ -22,12 +25,12 @@ export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | nu
 
   useEffect(() => {
     const carregar = () => {
-      void galeria.listar().then(setItens).catch(() => setItens([]));
+      void galeria.listar().then(lista => { setItens(lista); setErroGaleria(false); }).catch(() => setErroGaleria(true));
       void navigator.storage?.estimate?.().then(e => setEspaco({ usado: e.usage ?? 0, total: e.quota ?? 0 })).catch(() => undefined);
     };
     carregar();
     return aoMudarGaleria(carregar);
-  }, []);
+  }, [tentativa]);
   useEffect(() => { if (abrir) { const i = itens.find(x => x.id === abrir); if (i) { setAberto(i); aoAbrir?.(); } } }, [abrir, itens, aoAbrir]);
 
   const lista = useMemo(() => itens.filter(i => filtro === "todos" || (filtro === "movimento" ? i.origem === "movimento" : i.tipo === filtro)), [itens, filtro]);
@@ -40,7 +43,8 @@ export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | nu
             className={`rounded-md px-2.5 py-1 text-xs font-bold ${filtro === f ? "bg-sky-600 text-white" : "bg-white/5 text-slate-300 hover:bg-white/10"}`}>{r}</button>
         ))}
       </div>
-      {lista.length === 0 ? (
+      {erroGaleria && <p role="alert" className="mb-2 rounded bg-amber-900/35 p-2 text-xs text-amber-200">Não foi possível ler a Galeria deste aparelho. Não limpe os dados do app. <button type="button" onClick={() => setTentativa(n => n + 1)} className="font-bold underline">Tentar novamente</button></p>}
+      {lista.length === 0 && erroGaleria ? null : lista.length === 0 ? (
         <p className="grid h-40 place-items-center text-center text-sm text-slate-500">Nada por aqui ainda. As gravações do Estúdio, as fotos e os clipes do Monitoramento aparecem aqui.</p>
       ) : (
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
@@ -75,23 +79,6 @@ export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | nu
   );
 }
 
-/**
- * v7: baixa com um endereço novo a cada clique (o da prévia pode ainda não existir) e nome com a extensão certa.
- * No app Android, o clique no link é entregue ao app, que salva em Downloads em partes (vídeos grandes).
- */
-function baixarDaGaleria(blob: Blob, nome: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nome;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  // O app lê o arquivo depois do clique: só libera o endereço bem depois.
-  setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
-}
-
 /** Assistir (ou ver a foto) aqui mesmo, sem baixar. */
 function Visualizador({ item, fechar, editar }: { item: ItemGaleria; fechar: () => void; editar?: () => void }) {
   // O endereço nasce e morre no mesmo efeito (no modo estrito do React, um useMemo seria revogado e o vídeo não tocaria).
@@ -103,13 +90,34 @@ function Visualizador({ item, fechar, editar }: { item: ItemGaleria; fechar: () 
   }, [item.blob]);
   const [nome, setNome] = useState(item.nome);
   const [editando, setEditando] = useState(false);
+  const ocupado = useRef(false);
+  const [copia, setCopia] = useState<{ texto: string; erro?: boolean } | null>(null);
+  const [percentual, setPercentual] = useState<number | null>(null);
+  const baixar = async () => {
+    if (ocupado.current) return;
+    ocupado.current = true;
+    setCopia(null);
+    setPercentual(0);
+    try {
+      const tipo = item.blob.type || item.mime;
+      const resultado = await baixarCopiaGaleria(item.blob, nomeParaBaixar(item.nome, tipo), tipo, n => setPercentual(Math.min(99, Math.floor(100 * n / item.blob.size))));
+      setCopia({ texto: resultado === "salva" ? "Cópia salva em Downloads. O original continua na Galeria." :
+        resultado === "enviada" ? "Cópia enviada ao Android. Aguarde o aviso do app e confira em Downloads; o original continua na Galeria." :
+        "Download solicitado. Confira a lista de downloads do navegador; o original continua na Galeria." });
+    } catch (erro) {
+      setCopia({ erro: true, texto: `Não foi possível baixar a cópia. O original não foi alterado. ${erro instanceof Error ? erro.message : ""}` });
+    } finally {
+      ocupado.current = false;
+      setPercentual(null);
+    }
+  };
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") fechar(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !ocupado.current) fechar(); };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [fechar]);
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-3" role="dialog" aria-modal aria-label={item.nome} onClick={fechar}>
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-3" role="dialog" aria-modal aria-label={item.nome} onClick={() => { if (!ocupado.current) fechar(); }}>
       <div className="w-full max-w-5xl rounded-lg bg-[#181b22] p-2 ring-1 ring-white/10" onClick={e => e.stopPropagation()}>
         <div className="mb-2 flex items-center gap-1.5">
           {editando ? (
@@ -119,11 +127,13 @@ function Visualizador({ item, fechar, editar }: { item: ItemGaleria; fechar: () 
           <span className="hidden text-[11px] text-slate-400 sm:inline">{tamanhoTexto(item.tamanho)} · {new Date(item.criadoEm).toLocaleString("pt-BR")}</span>
           {editar && <button type="button" onClick={editar} className="inline-flex h-8 items-center gap-1 rounded-md bg-white/10 px-2 text-xs font-bold text-white hover:bg-white/20"><Clapperboard className="h-4 w-4" />Editar</button>}
           <BotaoIcone rotulo="Renomear" onClick={() => { if (editando) void galeria.renomear(item.id, nome); setEditando(e => !e); }}><Pencil className="h-4 w-4" /></BotaoIcone>
-          <button type="button" onClick={() => baixarDaGaleria(item.blob, nomeParaBaixar(nome, item.blob.type || item.mime))} title="Baixar" aria-label="Baixar" data-baixar-galeria
-            className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-2 text-xs font-bold text-white hover:bg-sky-500"><Download className="h-4 w-4" />Baixar</button>
-          <BotaoIcone rotulo="Apagar" onClick={() => { if (confirm(`Apagar "${nome}" deste aparelho?`)) { void galeria.apagar(item.id); fechar(); } }}><Trash2 className="h-4 w-4" /></BotaoIcone>
-          <BotaoIcone rotulo="Fechar" onClick={fechar}><X className="h-4 w-4" /></BotaoIcone>
+          <button type="button" onClick={() => void baixar()} disabled={percentual !== null} title="Baixar" aria-label="Baixar" data-baixar-galeria
+            className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-2 text-xs font-bold text-white hover:bg-sky-500"><Download className="h-4 w-4" />{percentual === null ? "Baixar" : `Copiando ${percentual}%`}</button>
+          <BotaoIcone rotulo="Apagar" onClick={() => { if (!ocupado.current && confirm(`Apagar "${nome}" deste aparelho?`)) { void galeria.apagar(item.id); fechar(); } }}><Trash2 className="h-4 w-4" /></BotaoIcone>
+          <BotaoIcone rotulo="Fechar" onClick={() => { if (!ocupado.current) fechar(); }}><X className="h-4 w-4" /></BotaoIcone>
         </div>
+        {percentual !== null && <p role="status" className="px-2 pb-2 text-xs text-sky-200">Copiando para Downloads… {percentual}%</p>}
+        {copia && <p role={copia.erro ? "alert" : "status"} className={`px-2 pb-2 text-xs ${copia.erro ? "text-amber-200" : "text-sky-200"}`}>{copia.texto}</p>}
         {!url ? null : item.tipo === "video"
           ? <video src={url} controls autoPlay playsInline className="max-h-[75vh] w-full rounded bg-black" />
           : <img src={url} alt={nome} className="mx-auto max-h-[75vh] rounded" />}
