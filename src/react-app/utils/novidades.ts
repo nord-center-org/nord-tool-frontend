@@ -17,6 +17,12 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-05-interface-base-toque",
+    data: "2026-12-05",
+    titulo: "Botões mais fáceis de tocar no celular",
+    texto: "No celular e no tablet, os botões, abas e campos ficaram com pelo menos 40px de altura, inclusive na Mesa do Estúdio. No fim de cada tela sobra espaço para o SAC e o Pix do canto não cobrirem nenhum botão.",
+  },
+  {
     id: "2026-12-04-drumcam-voz-lobby",
     data: "2026-12-04",
     titulo: "Sala de voz sem código",

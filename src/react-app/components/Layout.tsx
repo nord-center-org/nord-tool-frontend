@@ -393,6 +393,8 @@ export default function Layout() {
                 {/* Cada tela entra com o mesmo movimento curto. */}
                 <div key={`${idObra ?? "sem-obra"}:${location.pathname}`} ref={refTela} data-tutorial-tela className="h-full animate-entrada">
                   <Outlet context={{ sidebarOpen }} />
+                  {/* Interface base v2: no celular, espaço livre no fim para o SAC e o Pix do canto não cobrirem o último botão. */}
+                  <div aria-hidden="true" className="h-24 md:hidden" />
                 </div>
               </ExigeModuloDaRota>
             </ErrorBoundary>

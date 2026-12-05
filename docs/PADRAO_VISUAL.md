@@ -19,7 +19,19 @@ Cor nunca é a única informação: status sempre leva texto (e ícone quando co
 - Controles (botão, campo, select): `rounded-xl`, `px-3 py-2` ou `px-4 py-2`, `text-sm`.
 - Cartões e seções: `rounded-2xl border border-slate-200 p-5 shadow-sm`.
 - Painéis grandes e modais: `rounded-3xl` (modal no celular sobe de baixo: `rounded-t-3xl`).
-- Alvo de toque mínimo de 40px de altura no celular.
+- Alvo de toque mínimo de 40px de altura no celular. Desde a interface base v2 isso é automático: no celular e no
+  tablet (ponteiro grosso), `index.css` dá `min-height: 40px` a botão, campo, select, aba e rádio, e `min-width: 40px`
+  ao botão só com ícone. No computador nada muda. Área densa de propósito (teclado do instrumento, régua de pavimentos
+  sobre o 3D, controle de jogo, editor de vídeo) leva `data-denso` no contêiner e fica fora da regra.
+- O fim de cada tela, no celular, tem um espaço livre (no `Layout`) para o SAC e o Pix do canto não cobrirem o último botão.
+
+## Botões e seletores (components/ui)
+
+- `Botao` (`components/ui/Botao.tsx`): `variante` primaria (azul), secundaria (borda), perigo (vermelho) ou fantasma;
+  `tamanho` normal (40px) ou compacto (32px; no celular sobe para 40px); `soIcone` deixa quadrado e exige `aria-label`.
+- `Segmentado` (`components/ui/Segmentado.tsx`): filtros de uma opção por vez ("Todos / Ativos / Inativos"), com
+  semântica de grupo de rádio. Use no lugar de botões `rounded-full` soltos.
+- As classes ficam em `utils/estiloBotao.ts`; tela nova não inventa outro tom de azul nem outro raio para botão.
 
 ## Tipografia
 

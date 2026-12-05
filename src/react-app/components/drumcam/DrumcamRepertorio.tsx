@@ -116,10 +116,11 @@ function Mesa() {
         <p className="mr-2 flex items-center gap-2 text-sm font-black tracking-wide text-white">
           <span className="grid h-7 w-7 place-items-center rounded-md bg-red-600"><Radio className="h-4 w-4" /></span>Gravação
         </p>
-        <nav className="flex flex-1 flex-wrap gap-1 rounded-lg bg-black/30 p-1" role="tablist" aria-label="Gravação">
+        {/* Interface base v2: no celular as 4 abas descem para uma grade 2×2 de largura total (antes empilhavam ao lado do título). */}
+        <nav className="order-last grid w-full grid-cols-2 gap-1 rounded-lg bg-black/30 p-1 sm:order-none sm:flex sm:w-auto sm:flex-1 sm:flex-wrap" role="tablist" aria-label="Gravação">
           {ABAS.map(a => (
             <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => mudar(a.id)}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${aba === a.id ? "bg-[#2a2f3a] text-white shadow" : "text-slate-400 hover:bg-white/5 hover:text-slate-200"}`}>
+              className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition sm:justify-start ${aba === a.id ? "bg-[#2a2f3a] text-white shadow" : "text-slate-400 hover:bg-white/5 hover:text-slate-200"}`}>
               <a.icone className="h-4 w-4" />{a.nome}
             </button>
           ))}
