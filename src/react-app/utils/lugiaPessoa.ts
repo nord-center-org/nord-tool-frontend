@@ -20,6 +20,8 @@ export interface ConversaComPessoa {
   nmPessoa?: string | null;
   naoLidas?: number | null;
   lidaPeloOutroEm?: string | null;
+  /** Lugia v6: conversa com um assistente humano (ex.: "rodolfo"). */
+  assistente?: string | null;
 }
 
 export interface MensagemComAutor {
