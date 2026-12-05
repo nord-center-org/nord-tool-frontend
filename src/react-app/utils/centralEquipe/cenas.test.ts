@@ -84,3 +84,31 @@ test("os 24 sprites WebP têm alfa, 256 px, cadência de 12 fps e cabem no orça
   }
   assert.ok(total <= 2_500_000, `orçamento excedido: ${total} bytes`);
 });
+
+test("usa o JPEG oficial inteiro e preservado byte por byte", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { createHash } = await import("node:crypto");
+  const { ESCRITORIO } = await import("./escritorio.ts");
+  const jpeg = await readFile(`public/${ESCRITORIO.arquivo}`);
+  assert.equal(createHash("sha256").update(jpeg).digest("hex"),
+    "bfa4a60ee00c952410904e08706534b5d4812c25e9d5813136476e9da0ff2eda");
+  assert.deepEqual([ESCRITORIO.largura, ESCRITORIO.altura], [2048, 1143]);
+});
+
+test("os seis postos usam o quadro original e deixam o centro livre", async () => {
+  const { ESCRITORIO, REGUA, postoOficial, OCLUSOES, mascaraOficial } = await import("./escritorio.ts");
+  assert.deepEqual(Object.values(REGUA), [1, .55, .32, .62, 1.2]);
+  const esquerda = ["livia-guedes", "helena-cifra"].map(postoOficial);
+  const direita = ["bento-vilar", "tomas-nogueira", "clara-sampaio"].map(postoOficial);
+  const rodolfo = postoOficial("rodolfo");
+  for (const p of [...esquerda, ...direita, rodolfo]) {
+    assert.ok(p);
+    assert.ok(p.width > 7 && p.left - p.width / 2 > 0 && p.left + p.width / 2 < 100);
+    assert.ok(p.top > 0 && p.top + p.width * ESCRITORIO.largura / ESCRITORIO.altura < 100);
+  }
+  assert.ok(esquerda.every(p => p && p.left < 42));
+  assert.ok(direita.every(p => p && p.left > 55));
+  assert.ok(rodolfo && [...esquerda, ...direita].every(p => p && rodolfo.top > p.top));
+  assert.equal(postoOficial("sem-estacao"), null);
+  assert.ok(OCLUSOES.every(pontos => mascaraOficial(pontos).startsWith("polygon(")));
+});
