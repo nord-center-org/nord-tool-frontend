@@ -489,6 +489,21 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
     ],
   },
+  "/central-equipe": {
+    titulo: "Central da Equipe",
+    passos: [
+      {
+        titulo: "Escritório ou Lista",
+        texto: "Veja a equipe no escritório ilustrado ou em lista; toque num integrante para abrir o crachá. As cenas são ilustrativas.",
+        alvo: { css: '[aria-label="Visualização da equipe"]' },
+      },
+      {
+        titulo: "Entregas ao vivo",
+        texto: "Para ADMIN da Central: \"Entregas\" mostra os PRs abertos e mesclados de cada repositório, com o CI, e as Actions (builds e deploys), lidos do GitHub e atualizados sozinhos a cada 15 segundos. Toque num item para abrir no GitHub.",
+        alvo: [{ css: "button", texto: "Entregas" }, { css: '[aria-label="Visualização da equipe"]' }],
+      },
+    ],
+  },
   "/sac": {
     titulo: "SAC",
     passos: [

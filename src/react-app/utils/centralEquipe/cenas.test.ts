@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+
+// A suíte do módulo também inclui a visão Entregas.
+import "./entregas.test.ts";
 import { poseDoAvatar, nomeArquivoDoAvatar, cenaDoIntegrante, duracaoFalaMs, iniciais, limitarFala, nomeCompleto, ordenarEquipe, posicaoValida } from "./cenas.ts";
 import { moduloDaRota, podeAbrirRota } from "../sessao.ts";
 import { GRUPOS_NAVEGACAO } from "../navegacao.ts";

@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
-import { Clapperboard, HardHat, Info, List, Pause, Play, X } from "lucide-react";
+import { Activity, Clapperboard, HardHat, Info, List, Pause, Play, X } from "lucide-react";
 import TeamCharacterSprite from "@/react-app/components/centralEquipe/TeamCharacterSprite";
 import { ESCRITORIO, OCLUSOES, mascaraOficial, postoOficial } from "@/react-app/utils/centralEquipe/escritorio";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
+import PainelEntregas from "@/react-app/components/centralEquipe/PainelEntregas";
+import { useAuth } from "@/react-app/hooks/useAuth";
 import { centralEquipeService, type IntegranteCentral } from "@/react-app/services/CentralEquipeService";
 import { cenaDoIntegrante, nomeCompleto, ordenarEquipe } from "@/react-app/utils/centralEquipe/cenas";
 import { menosMovimento } from "@/react-app/utils/movimento";
@@ -10,7 +12,7 @@ import "./centralEquipe.css";
 
 const msgCenas = "Os status e animações desta tela são encenados. Eles mostram como a equipe trabalha, mas não indicam o que cada integrante está fazendo agora.";
 const dataSP = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
-type Visao = "escritorio" | "lista";
+type Visao = "escritorio" | "lista" | "entregas";
 
 function useCenas() {
   const area = useRef<HTMLDivElement>(null);
@@ -76,7 +78,10 @@ export default function CentralEquipe() {
   const [anuncio, setAnuncio] = useState("");
   const ultimaFala = useRef({ em: -Infinity, texto: "" });
   const pinca = useRef<{ distancia: number; zoom: number } | null>(null);
-  const visao = preferencia ?? (reduzido ? "lista" : "escritorio");
+  const { pode } = useAuth();
+  // v2: Entregas (PRs e Actions do GitHub) só para ADMIN da Central.
+  const verEntregas = pode("CENTRAL_EQUIPE", "ADMIN");
+  const visao = preferencia === "entregas" && !verEntregas ? "lista" : preferencia ?? (reduzido ? "lista" : "escritorio");
 
   useEffect(() => {
     const abort = new AbortController();
@@ -140,8 +145,9 @@ export default function CentralEquipe() {
           <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Visualização da equipe">
             <button type="button" className="ce-botao" aria-pressed={visao === "escritorio"} onClick={() => mudarVisao("escritorio")}><HardHat size={16} /> Escritório</button>
             <button type="button" className="ce-botao" aria-pressed={visao === "lista"} onClick={() => mudarVisao("lista")}><List size={16} /> Lista</button>
+            {verEntregas && <button type="button" className="ce-botao" aria-pressed={visao === "entregas"} onClick={() => mudarVisao("entregas")}><Activity size={16} /> Entregas</button>}
           </div>
-          {visao === "escritorio" ? <section className="ce-escritorio" aria-label="Escritório isométrico">
+          {visao === "entregas" ? <PainelEntregas /> : visao === "escritorio" ? <section className="ce-escritorio" aria-label="Escritório isométrico">
             <div className="ce-barra-cena">
               <div><strong>Escritório de engenharia</strong><p>Toque num integrante para ver o crachá.</p></div>
             </div>
