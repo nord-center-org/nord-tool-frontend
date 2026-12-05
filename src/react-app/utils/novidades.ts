@@ -17,11 +17,18 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
-    id: "2026-12-05-caderno-compartilhar",
+    id: "2026-12-05-lugia-assistente-rodolfo",
     data: "2026-12-05",
-    titulo: "Compartilhe um caderno",
-    texto: "No Bloco de notas, o botão de compartilhar de um caderno dá acesso a uma pessoa, a uma equipe ou a todos de uma obra, para ver ou para editar. O que compartilharam com você fica em “Compartilhados comigo”.",
-    onde: { rotulo: "Bloco de notas → Compartilhados comigo", caminho: "/mapeamentos/bloco-notas" },
+    titulo: "Rodolfo no chat da Lugia",
+    texto: "Escolha Rodolfo no seletor de assistente, na conversa que você já usa. O histórico fica no mesmo lugar e mostra quem respondeu.",
+    onde: { rotulo: "Lugia", caminho: "/lugia" },
+  },
+  {
+    id: "2026-12-05-lugia-conversa-pessoa",
+    data: "2026-12-05",
+    titulo: "Converse com a equipe dentro da Lugia",
+    texto: "Na Lugia, em Nova conversa, escolha “Conversar com uma pessoa” no lugar do modelo e escreva para alguém da equipe. A conversa aparece para os dois, mostra quando a mensagem foi lida e não passa por nenhuma IA.",
+    onde: { rotulo: "Lugia (IA) → seletor de modelo", caminho: "/lugia" },
   },
   {
     id: "2026-12-05-lugia-sugestoes",
@@ -35,6 +42,13 @@ export const NOVIDADES: Novidade[] = [
     data: "2026-12-05",
     titulo: "Botões mais fáceis de tocar no celular",
     texto: "No celular e no tablet, os botões, abas e campos ficaram com pelo menos 40px de altura, inclusive na Mesa do Estúdio. No fim de cada tela sobra espaço para o SAC e o Pix do canto não cobrirem nenhum botão.",
+  },
+  {
+    id: "2026-12-05-caderno-compartilhar",
+    data: "2026-12-05",
+    titulo: "Compartilhe um caderno",
+    texto: "No Bloco de notas, o botão de compartilhar de um caderno dá acesso a uma pessoa, a uma equipe ou a todos de uma obra, para ver ou para editar. O que compartilharam com você fica em “Compartilhados comigo”.",
+    onde: { rotulo: "Bloco de notas → Compartilhados comigo", caminho: "/mapeamentos/bloco-notas" },
   },
   {
     id: "2026-12-04-drumcam-voz-lobby",

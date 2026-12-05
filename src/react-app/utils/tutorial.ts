@@ -236,6 +236,22 @@ const EM_CONSTRUCAO: Tutorial = {
 };
 
 export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
+  "/lugia": {
+    titulo: "Lugia",
+    passos: [
+      cabecalho("Lugia", "Converse com as IAs (Claude, ChatGPT, Gemini e as gratuitas) e com as pessoas da equipe, com histórico."),
+      {
+        titulo: "Escolher a IA ou uma pessoa",
+        texto: "Escolha o modelo de IA que vai responder. Numa conversa nova, “Conversar com uma pessoa” no fim da lista troca a IA por alguém da equipe: escolha a pessoa ao lado e escreva. Nenhuma IA responde nessa conversa e não há custo.",
+        alvo: { css: 'select[aria-label="Modelo de IA"]' },
+      },
+      {
+        titulo: "Conversas com pessoas",
+        texto: "“Com pessoas” mostra só as conversas com alguém da equipe. O número vermelho conta as mensagens que você ainda não leu; abaixo da sua última mensagem aparece “Enviada” ou “Lida”. A conversa aparece para você e para a pessoa, e as novas chegam sozinhas enquanto ela está aberta.",
+        alvo: { css: '[aria-label="Quais conversas mostrar"]' },
+      },
+    ],
+  },
   "/mapeamentos/pendencias": {
     titulo: "Mapeamento de pendências",
     passos: [

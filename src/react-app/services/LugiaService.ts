@@ -1,8 +1,9 @@
 import { LUGIA_BASE } from "../config/api";
 import { apiFetch, ApiError, getAuthToken } from "./apiClient";
-import { criarLeitorSse, urlLugia, type InfoLugia, type MensagemTela, type ProvedorIa } from "../utils/lugia";
+import { criarLeitorSse, urlLugia, type AssistenteLugia, type InfoLugia, type MensagemTela, type ProvedorIa } from "../utils/lugia";
+import type { ConversaComPessoa, PessoaLugia } from "../utils/lugiaPessoa";
 
-export interface ConversaResumo {
+export interface ConversaResumo extends ConversaComPessoa {
   id: number;
   titulo: string;
   atualizadaEm: string;
@@ -47,11 +48,15 @@ export const lugiaService = {
   renomear: (id: number, titulo: string) =>
     apiFetch<void>(url(`/conversas/${id}`), { method: "PATCH", body: JSON.stringify({ titulo }) }),
   excluir: (id: number) => apiFetch<void>(url(`/conversas/${id}`), { method: "DELETE" }),
+  /** Lugia v5: com quem dá para conversar (usuários ativos e aprovados, menos quem pede). */
+  pessoas: async () => (await apiFetch<PessoaLugia[]>(url("/pessoas"))) ?? [],
 
   /** Envia a mensagem e lê a resposta em tempo real (SSE sobre POST, por isso fetch e não EventSource). */
   async conversar(
     pedido: {
-      idConversa?: number; modelo?: string; modo?: "chat" | "agente"; texto: string; anexos: AnexoEnvio[];
+      assistente?: AssistenteLugia; idConversa?: number; modelo?: string; modo?: "chat" | "agente"; texto: string; anexos: AnexoEnvio[];
+      /** Lugia v5: começa uma conversa com esta pessoa (sem IA). */
+      idPessoa?: number;
       /** Bloco de notas v4: "cadernos" leva o Bloco de notas da pessoa junto, com o item aberto na tela. */
       contexto?: "cadernos"; tipoAberto?: "CADERNO" | "PLANILHA" | "DOCUMENTO"; idAberto?: number;
     },

@@ -1,16 +1,24 @@
 import PainelOrquestracao from "@/react-app/components/lugia/PainelOrquestracao";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
-  Bot, Check, Copy, Crop, ExternalLink, FileText, Hammer, MessagesSquare, Image as ImageIcon, Loader2, MessageSquarePlus, PanelLeft, Paperclip, Pencil, Send, Sparkles, Square, Trash2, X,
+  Bot, Check, CheckCheck, Copy, Crop, ExternalLink, FileText, Hammer, MessagesSquare, Image as ImageIcon, Loader2, MessageSquarePlus, PanelLeft, Paperclip, Pencil, Send, Sparkles, Square, Trash2, Users, X,
 } from "lucide-react";
 
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
+import { useAuth } from "@/react-app/hooks/useAuth";
 import { useCapturaLugia } from "@/react-app/hooks/useCapturaLugia";
 import { lerArquivoBase64, lugiaDisponivel, lugiaService as servico, type AnexoEnvio, type ConversaResumo } from "@/react-app/services/LugiaService";
 import {
-  agruparModelos, lerModeloPreferido, MAX_ANEXOS, modeloInicial, recursosJanelaLateral, rotuloModelo, SITES_IA, ROTULO_PROVEDOR, salvarModeloPreferido, textoDaMensagem, validarArquivo,
-  type MensagemTela, type ModeloIa,
+  agruparModelos, lerModeloPreferido, MAX_ANEXOS, NOME_ASSISTENTE_LUGIA, modeloInicial, recursosJanelaLateral, rotuloModelo, SITES_IA, ROTULO_PROVEDOR, salvarModeloPreferido, textoDaMensagem, ultimoAssistenteLugia, validarArquivo,
+  type AssistenteLugia, type MensagemTela, type ModeloIa,
 } from "@/react-app/utils/lugia";
+import {
+  ehConversaComPessoa, ehMinha, filtrarConversas, indiceUltimaMinha, nomeDoOutro, OPCAO_PESSOA, souDono, statusLeitura, totalNaoLidas,
+  type FiltroConversas, type PessoaLugia,
+} from "@/react-app/utils/lugiaPessoa";
+
+/** Conversa com pessoa aberta: confere se chegou mensagem nova de tempos em tempos (sem IA, só o banco). */
+const INTERVALO_ATUALIZAR_MS = 15_000;
 
 const mensagem = (e: unknown, padrao: string) => (e instanceof Error && e.message ? e.message : padrao);
 const armazenamento = () => (typeof window === "undefined" ? undefined : window.localStorage);
@@ -23,11 +31,14 @@ interface AnexoLocal extends AnexoEnvio {
 export default function LugiaPage() {
   // Conversa e rascunho ficam guardados enquanto a pessoa vai a outra tela tirar um print.
   const captura = useCapturaLugia();
+  const { usuario } = useAuth();
+  const eu = usuario?.id ?? null;
   const { atualizarSessao, consumirPrints, prints } = captura;
   const [orquestrar, setOrquestrar] = useState(false);
   const [modelos, setModelos] = useState<ModeloIa[] | null>(null);
   // Modo Executar: o pedido vai para o agente Claude, que mexe no código do NordTool (só ADMIN do módulo).
   const [agenteDisponivel, setAgenteDisponivel] = useState(false);
+  const [assistente, setAssistente] = useState<AssistenteLugia>("lugia");
   const [modo, setModo] = useState<"chat" | "agente">("chat");
   const [modelo, setModelo] = useState<string | null>(null);
   const [conversas, setConversas] = useState<ConversaResumo[]>([]);
@@ -40,6 +51,10 @@ export default function LugiaPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [listaAberta, setListaAberta] = useState(false);
   const [editando, setEditando] = useState<{ id: number; titulo: string } | null>(null);
+  // Lugia v5: conversa com uma pessoa (escolhida no seletor de modelo), sem passar por IA.
+  const [pessoas, setPessoas] = useState<PessoaLugia[] | null>(null);
+  const [idPessoa, setIdPessoa] = useState<number | null>(null);
+  const [filtro, setFiltro] = useState<FiltroConversas>("todas");
   const cancelar = useRef<AbortController | null>(null);
   const fim = useRef<HTMLDivElement>(null);
   const entradaArquivo = useRef<HTMLInputElement>(null);
@@ -67,7 +82,7 @@ export default function LugiaPage() {
     if (!id || !lugiaDisponivel()) return;
     setCarregandoConversa(true);
     servico.mensagens(id)
-      .then(setMensagens)
+      .then(ms => { setMensagens(ms); setAssistente(ultimoAssistenteLugia(ms)); })
       .catch(e => setErro(mensagem(e, "Não foi possível abrir a conversa.")))
       .finally(() => setCarregandoConversa(false));
     // Só na montagem: depois disso a própria tela controla a conversa.
@@ -95,34 +110,76 @@ export default function LugiaPage() {
   }, [mensagens]);
 
   const grupos = useMemo(() => agruparModelos(modelos ?? []), [modelos]);
+  const conversaAtual = useMemo(() => conversas.find(c => c.id === idConversa) ?? null, [conversas, idConversa]);
+  // Conversa aberta com pessoa, ou conversa nova com "Conversar com uma pessoa" escolhido.
+  const comPessoa = conversaAtual ? ehConversaComPessoa(conversaAtual) : idConversa == null && modelo === OPCAO_PESSOA;
+  const naoLidas = totalNaoLidas(conversas);
+  const visiveis = filtrarConversas(conversas, filtro);
+  const executando = modo === "agente" && agenteDisponivel && !comPessoa && assistente === "lugia";
+  const ultimaMinha = comPessoa ? indiceUltimaMinha(mensagens, eu) : -1;
+
+  const carregarPessoas = useCallback(() => {
+    if (pessoas !== null) return;
+    servico.pessoas()
+      .then(lista => { setPessoas(lista); setIdPessoa(atual => atual ?? lista[0]?.id ?? null); })
+      .catch(e => { setPessoas([]); setErro(mensagem(e, "Não foi possível carregar as pessoas.")); });
+  }, [pessoas]);
 
   const escolherModelo = (id: string) => {
     setModelo(id);
-    salvarModeloPreferido(armazenamento(), id);
+    // "Conversar com uma pessoa" não vira o modelo preferido: a próxima conversa com IA continua no de sempre.
+    if (id === OPCAO_PESSOA) carregarPessoas();
+    else salvarModeloPreferido(armazenamento(), id);
   };
+
+  // Conversa com pessoa: a mensagem do outro lado chega sem recarregar a tela.
+  useEffect(() => {
+    if (!lugiaDisponivel() || enviando) return;
+    const temPessoa = conversas.some(ehConversaComPessoa);
+    if (!temPessoa && !comPessoa) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      servico.conversas().then(setConversas).catch(() => undefined);
+      if (idConversa != null && comPessoa) {
+        servico.mensagens(idConversa)
+          .then(novas => setMensagens(atuais => (JSON.stringify(atuais) === JSON.stringify(novas) ? atuais : novas)))
+          .catch(() => undefined);
+      }
+    }, INTERVALO_ATUALIZAR_MS);
+    return () => window.clearInterval(id);
+  }, [conversas, comPessoa, idConversa, enviando]);
 
   const novaConversa = () => {
     if (enviando) return;
     setIdConversa(null);
     setMensagens([]);
+    setAssistente("lugia");
     setErro(null);
     setListaAberta(false);
   };
 
   const abrirConversa = useCallback(async (id: number) => {
-    if (enviando) return;
+    if (enviando || carregandoConversa) return;
     setListaAberta(false);
     setErro(null);
     setIdConversa(id);
     setCarregandoConversa(true);
+    // Abrindo conversa com IA depois de escolher "pessoa": volta ao modelo de sempre.
+    if (modelo === OPCAO_PESSOA && !ehConversaComPessoa(conversas.find(c => c.id === id)) && modelos) {
+      setModelo(modeloInicial(modelos, lerModeloPreferido(armazenamento())));
+    }
     try {
-      setMensagens(await servico.mensagens(id));
+      const ms = await servico.mensagens(id);
+      setMensagens(ms);
+      setAssistente(ultimoAssistenteLugia(ms));
+      // Abrir conta como leitura: zera o contador desta conversa na lista.
+      setConversas(l => l.map(c => (c.id === id && c.naoLidas ? { ...c, naoLidas: 0 } : c)));
     } catch (e) {
       setErro(mensagem(e, "Não foi possível abrir a conversa."));
     } finally {
       setCarregandoConversa(false);
     }
-  }, [enviando]);
+  }, [enviando, carregandoConversa, modelo, modelos, conversas]);
 
   const excluirConversa = async (id: number) => {
     if (!window.confirm("Excluir esta conversa?")) return;
@@ -170,7 +227,12 @@ export default function LugiaPage() {
 
   const enviar = async (evento?: FormEvent) => {
     evento?.preventDefault();
-    const executar = modo === "agente" && agenteDisponivel;
+    if (carregandoConversa) return;
+    if (comPessoa) {
+      await enviarParaPessoa();
+      return;
+    }
+    const executar = executando;
     if (enviando || (!executar && !modelo) || (!texto.trim() && anexos.length === 0)) return;
     const provedor = executar ? "agente" : modelos?.find(m => m.id === modelo)?.provedor;
     const daVez: MensagemTela = {
@@ -182,11 +244,11 @@ export default function LugiaPage() {
     };
     const pedido = {
       idConversa: idConversa ?? undefined,
-      ...(executar ? { modo: "agente" as const } : { modelo: modelo ?? undefined, modo: "chat" as const }),
+      ...(executar ? { modo: "agente" as const } : { modelo: modelo ?? undefined, modo: "chat" as const, assistente }),
       texto,
       anexos: anexos.map(({ nome, mime, base64 }) => ({ nome, mime, base64 })),
     };
-    setMensagens(l => [...l, daVez, { papel: "assistente", provedor, partes: [{ tipo: "texto", texto: "" }] }]);
+    setMensagens(l => [...l, daVez, { papel: "assistente", provedor, assistente: executar ? "lugia" : assistente, partes: [{ tipo: "texto", texto: "" }] }]);
     setTexto("");
     setAnexos([]);
     setErro(null);
@@ -239,6 +301,50 @@ export default function LugiaPage() {
     }
   };
 
+  /** Lugia v5: grava a mensagem na conversa com a pessoa; nenhuma IA responde. */
+  const enviarParaPessoa = async () => {
+    const nova = idConversa == null;
+    if (enviando || (nova && idPessoa == null) || (!texto.trim() && anexos.length === 0)) return;
+    const pessoa = pessoas?.find(p => p.id === idPessoa);
+    const daVez: MensagemTela = {
+      papel: "pessoa", idAutor: eu, nmAutor: usuario?.nome ?? null,
+      partes: [
+        ...anexos.map(a => (a.mime === "application/pdf" ? { tipo: "pdf" as const, nome: a.nome } : { tipo: "imagem" as const, nome: a.nome, mime: a.mime })),
+        ...(texto.trim() ? [{ tipo: "texto" as const, texto }] : []),
+      ],
+    };
+    const pedido = {
+      ...(nova ? { idPessoa: idPessoa ?? undefined } : { idConversa: idConversa ?? undefined }),
+      texto,
+      anexos: anexos.map(({ nome, mime, base64 }) => ({ nome, mime, base64 })),
+    };
+    setMensagens(l => [...l, daVez]);
+    setTexto("");
+    setAnexos([]);
+    setErro(null);
+    setEnviando(true);
+    let id = idConversa;
+    try {
+      await servico.conversar(pedido, {
+        onConversa: recebido => { id = recebido; if (nova) setIdConversa(recebido); },
+        onTexto: () => undefined,
+        onErro: m => setErro(m),
+      });
+      if (nova && id != null && pessoa) {
+        const titulo = `${pessoa.nome} · ${texto.trim().replace(/\s+/g, " ").slice(0, 60) || anexos[0]?.nome || "Nova conversa"}`;
+        setConversas(l => [{ id: id as number, titulo, atualizadaEm: new Date().toISOString(), idDono: eu, nmDono: usuario?.nome ?? null, idPessoa: pessoa.id, nmPessoa: pessoa.nome, naoLidas: 0 }, ...l.filter(c => c.id !== id)]);
+      }
+      if (id != null) setMensagens(await servico.mensagens(id));
+      servico.conversas().then(setConversas).catch(() => undefined);
+    } catch (e) {
+      setErro(mensagem(e, "Não foi possível enviar a mensagem."));
+      setMensagens(l => l.filter(m => m !== daVez));
+      setTexto(atual => atual || pedido.texto);
+    } finally {
+      setEnviando(false);
+    }
+  };
+
   const teclaNoTexto = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -263,10 +369,24 @@ export default function LugiaPage() {
         className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">
         <MessageSquarePlus className="h-4 w-4" /> Nova conversa
       </button>
+      <div className="mt-2 flex gap-1" role="radiogroup" aria-label="Quais conversas mostrar">
+        {([["todas", "Todas"], ["pessoas", "Com pessoas"]] as const).map(([valor, rotulo]) => (
+          <button key={valor} type="button" role="radio" aria-checked={filtro === valor} onClick={() => setFiltro(valor)}
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold ${
+              filtro === valor ? "bg-slate-800 text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+            {rotulo}
+            {valor === "pessoas" && naoLidas > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[10px] text-white" aria-label={`${naoLidas} não lidas`}>{naoLidas}</span>}
+          </button>
+        ))}
+      </div>
       <p className="mt-2 px-1 text-[11px] font-extrabold uppercase tracking-widest text-slate-400">Histórico</p>
       <ul className="-mx-1 flex-1 space-y-1 overflow-y-auto px-1">
-        {conversas.length === 0 && <li className="px-2 py-1 text-sm text-slate-400">Nenhuma conversa ainda.</li>}
-        {conversas.map(c => (
+        {visiveis.length === 0 && (
+          <li className="px-2 py-1 text-sm text-slate-400">
+            {filtro === "pessoas" ? "Nenhuma conversa com pessoas. Em Nova conversa, escolha “Conversar com uma pessoa” no lugar do modelo." : "Nenhuma conversa ainda."}
+          </li>
+        )}
+        {visiveis.map(c => (
           <li key={c.id} className={`group flex items-center gap-1 rounded-xl ${c.id === idConversa ? "bg-blue-50" : "hover:bg-slate-100"}`}>
             {editando?.id === c.id ? (
               <input autoFocus value={editando.titulo} maxLength={200} aria-label="Título da conversa"
@@ -276,10 +396,18 @@ export default function LugiaPage() {
                 className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
             ) : (
               <button type="button" onClick={() => void abrirConversa(c.id)}
-                className={`min-w-0 flex-1 truncate px-3 py-2 text-left text-sm ${c.id === idConversa ? "font-bold text-blue-700" : "text-slate-700"}`}>
-                {c.titulo}
+                className={`min-w-0 flex-1 px-3 py-2 text-left text-sm ${c.id === idConversa || (c.naoLidas ?? 0) > 0 ? "font-bold text-blue-700" : "text-slate-700"}`}>
+                <span className="flex items-center gap-1.5">
+                  {ehConversaComPessoa(c) && <Users className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />}
+                  <span className="truncate">{c.titulo}</span>
+                  {(c.naoLidas ?? 0) > 0 && (
+                    <span className="ml-auto shrink-0 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white" aria-label={`${c.naoLidas} não lidas`}>{c.naoLidas}</span>
+                  )}
+                </span>
+                {ehConversaComPessoa(c) && <span className="block truncate text-[11px] font-normal text-slate-400">com {nomeDoOutro(c, eu)}</span>}
               </button>
             )}
+            {souDono(c, eu) && <>
             <button type="button" aria-label="Renomear conversa" onClick={() => setEditando({ id: c.id, titulo: c.titulo })}
               className="rounded-lg p-1.5 text-slate-400 opacity-100 hover:text-slate-700 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100">
               <Pencil className="h-3.5 w-3.5" />
@@ -288,6 +416,7 @@ export default function LugiaPage() {
               className="mr-1 rounded-lg p-1.5 text-slate-400 opacity-100 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100">
               <Trash2 className="h-3.5 w-3.5" />
             </button>
+            </>}
           </li>
         ))}
       </ul>
@@ -316,6 +445,7 @@ export default function LugiaPage() {
           <button type="button" onClick={() => setListaAberta(v => !v)} aria-expanded={listaAberta} aria-controls="lugia-conversas"
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 md:hidden">
             <PanelLeft className="h-4 w-4" /> Conversas
+            {naoLidas > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[10px] text-white" aria-label={`${naoLidas} não lidas`}>{naoLidas}</span>}
           </button>
         </>} />
 
@@ -331,16 +461,32 @@ export default function LugiaPage() {
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {conversaAtual && ehConversaComPessoa(conversaAtual) && (
+            <p className="flex items-center gap-2 border-b border-slate-200 px-4 py-2 text-sm text-slate-600">
+              <Users className="h-4 w-4 text-slate-400" aria-hidden />
+              <span>Conversa com <strong className="text-slate-800">{nomeDoOutro(conversaAtual, eu)}</strong>. As mensagens não passam por nenhuma IA.</span>
+            </p>
+          )}
           <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5" aria-live="polite">
             {carregandoConversa && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Abrindo conversa…</p>}
-            {!carregandoConversa && mensagens.length === 0 && (
+            {!carregandoConversa && mensagens.length === 0 && comPessoa && (
+              <div className="flex h-full flex-col items-center justify-center gap-3 text-center animate-surgir">
+                <div className="rounded-2xl bg-blue-50 p-4"><Users className="h-8 w-8 text-blue-600" /></div>
+                <p className="text-lg font-bold text-slate-800">Conversar com uma pessoa</p>
+                <p className="max-w-md text-sm text-slate-500">Escolha a pessoa abaixo e escreva. A conversa fica aqui na Lugia, para você e para ela; ela vê quando abrir a Lugia, e você vê quando ela leu. Nenhuma IA responde nesta conversa.</p>
+              </div>
+            )}
+            {!carregandoConversa && mensagens.length === 0 && !comPessoa && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center animate-surgir">
                 <div className="rounded-2xl bg-blue-50 p-4"><Bot className="h-8 w-8 text-blue-600" /></div>
                 <p className="text-lg font-bold text-slate-800">Como posso ajudar?</p>
                 <p className="max-w-md text-sm text-slate-500">Escolha o modelo abaixo e converse. No Automático, a Lugia troca sozinha entre as IAs gratuitas quando uma atinge o limite. Dá para anexar fotos e PDFs (termos, comprovantes, plantas) e trocar de IA no meio da conversa.</p>
               </div>
             )}
-            {mensagens.map((m, i) => <Balao key={i} mensagem={m} digitando={enviando && i === mensagens.length - 1 && m.papel === "assistente"} />)}
+            {mensagens.map((m, i) => (
+              <Balao key={i} mensagem={m} minha={ehMinha(m, eu)} digitando={enviando && i === mensagens.length - 1 && m.papel === "assistente"}
+                leitura={i === ultimaMinha && m.criadaEm ? statusLeitura(m.criadaEm, conversaAtual?.lidaPeloOutroEm) : undefined} />
+            ))}
             <div ref={fim} />
           </div>
 
@@ -367,7 +513,18 @@ export default function LugiaPage() {
                 ))}
               </ul>
             )}
-            {agenteDisponivel && (
+            {!comPessoa && !executando && (
+              <label className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+                Assistente
+                <select value={assistente} onChange={e => setAssistente(e.target.value === "rodolfo" ? "rodolfo" : "lugia")}
+                  disabled={enviando || carregandoConversa}
+                  className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800">
+                  <option value="lugia">Lugia</option>
+                  <option value="rodolfo">Rodolfo</option>
+                </select>
+              </label>
+            )}
+            {agenteDisponivel && !comPessoa && assistente === "lugia" && (
               <div className="mb-2 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Modo da Lugia">
                 {([["chat", "Conversar", MessagesSquare], ["agente", "Executar no NordTool", Hammer]] as const).map(([valor, rotulo, Icone]) => (
                   <button key={valor} type="button" role="radio" aria-checked={modo === valor} onClick={() => setModo(valor)} disabled={enviando}
@@ -382,21 +539,38 @@ export default function LugiaPage() {
               </div>
             )}
             <textarea value={texto} onChange={e => setTexto(e.target.value)} onKeyDown={teclaNoTexto} rows={2} maxLength={100_000}
-              placeholder={modo === "agente" && agenteDisponivel
+              placeholder={comPessoa
+                ? "Escreva para a pessoa (Enter envia, Shift+Enter quebra linha)"
+                : executando
                 ? "Diga o que mudar no NordTool (dica: anexe um print da tela)"
                 : modelos?.length === 0 ? "Nenhum modelo disponível." : "Escreva sua mensagem (Enter envia, Shift+Enter quebra linha)"}
-              aria-label="Mensagem para a Lugia" disabled={!(modo === "agente" && agenteDisponivel) && !modelo}
+              aria-label={comPessoa ? "Mensagem para a pessoa" : assistente === "rodolfo" ? "Mensagem para Rodolfo" : "Mensagem para a Lugia"} disabled={carregandoConversa || (!comPessoa && !executando && !modelo)}
               className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-blue-400 disabled:bg-slate-50" />
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              {!(modo === "agente" && agenteDisponivel) && <select value={modelo ?? ""} onChange={e => escolherModelo(e.target.value)} disabled={!modelos?.length || enviando} aria-label="Modelo de IA"
+              {!executando && !(conversaAtual && ehConversaComPessoa(conversaAtual)) && <select value={modelo ?? ""} onChange={e => escolherModelo(e.target.value)} disabled={modelos === null || enviando || (modelos.length === 0 && idConversa != null)} aria-label="Modelo de IA"
                 className="min-w-0 max-w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 sm:flex-none">
                 {modelos === null && <option value="">Carregando modelos…</option>}
+                {modelos?.length === 0 && <option value="">Nenhum modelo de IA</option>}
                 {grupos.map(g => (
                   <optgroup key={g.provedor} label={ROTULO_PROVEDOR[g.provedor]}>
                     {g.modelos.map(m => <option key={m.id} value={m.id}>{rotuloModelo(m)}</option>)}
                   </optgroup>
                 ))}
+                {/* Lugia v5: só numa conversa nova; numa conversa com IA, a pessoa não entra. */}
+                {idConversa == null && modelos !== null && (
+                  <optgroup label="Pessoas">
+                    <option value={OPCAO_PESSOA}>Conversar com uma pessoa</option>
+                  </optgroup>
+                )}
               </select>}
+              {comPessoa && idConversa == null && (
+                <select value={idPessoa ?? ""} onChange={e => setIdPessoa(Number(e.target.value) || null)} disabled={!pessoas?.length || enviando} aria-label="Pessoa"
+                  className="min-w-0 max-w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 sm:flex-none">
+                  {pessoas === null && <option value="">Carregando pessoas…</option>}
+                  {pessoas?.length === 0 && <option value="">Ninguém disponível</option>}
+                  {pessoas?.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+              )}
               <input ref={entradaArquivo} type="file" multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" onChange={e => void anexar(e.target.files)} />
               <button type="button" onClick={() => entradaArquivo.current?.click()} disabled={enviando} aria-label="Anexar imagem ou PDF"
                 className="rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:bg-slate-50 disabled:opacity-50">
@@ -414,7 +588,7 @@ export default function LugiaPage() {
                     <Square className="h-4 w-4" /> Parar
                   </button>
                 ) : (
-                  <button type="submit" disabled={(!(modo === "agente" && agenteDisponivel) && !modelo) || (!texto.trim() && anexos.length === 0)}
+                  <button type="submit" disabled={carregandoConversa || (comPessoa ? idConversa == null && idPessoa == null : !executando && !modelo) || (!texto.trim() && anexos.length === 0)}
                     className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">
                     <Send className="h-4 w-4" /> Enviar
                   </button>
@@ -429,10 +603,10 @@ export default function LugiaPage() {
   );
 }
 
-function Balao({ mensagem: m, digitando }: { mensagem: MensagemTela; digitando: boolean }) {
+function Balao({ mensagem: m, minha, digitando, leitura }: { mensagem: MensagemTela; minha: boolean; digitando: boolean; leitura?: "enviada" | "lida" }) {
   const [copiado, setCopiado] = useState(false);
   const texto = textoDaMensagem(m);
-  const doUsuario = m.papel === "usuario";
+  const doUsuario = minha;
   const copiar = async () => {
     try {
       await navigator.clipboard.writeText(texto);
@@ -445,8 +619,15 @@ function Balao({ mensagem: m, digitando }: { mensagem: MensagemTela; digitando: 
   return (
     <div className={`flex ${doUsuario ? "justify-end" : "justify-start"} animate-entrada`}>
       <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm ${doUsuario ? "bg-blue-600 text-white" : "border border-slate-200 bg-slate-50 text-slate-800"}`}>
-        {!doUsuario && m.provedor && (
-          <p className="mb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{ROTULO_PROVEDOR[m.provedor]}</p>
+        {!doUsuario && m.papel === "pessoa" && (
+          <p className="mb-1 text-xs font-bold text-slate-500">{m.nmAutor ?? "Pessoa"}</p>
+        )}
+        {!doUsuario && m.papel === "assistente" && (
+          <p className="mb-1 flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-700">
+            {m.assistente === "rodolfo" && <img src={`${import.meta.env.BASE_URL}assets/team/rodolfo.webp`} alt="" className="h-6 w-6 rounded-full bg-blue-100 object-cover" />}
+            {NOME_ASSISTENTE_LUGIA[m.assistente === "rodolfo" ? "rodolfo" : "lugia"]}
+            {m.provedor && <span className="text-[10px] font-semibold text-slate-500">· {ROTULO_PROVEDOR[m.provedor]}</span>}
+          </p>
         )}
         {m.partes.filter(p => p.tipo !== "texto").map((p, i) => (
           <p key={i} className={`mb-1 flex items-center gap-1.5 text-xs ${doUsuario ? "text-blue-100" : "text-slate-500"}`}>
@@ -464,6 +645,11 @@ function Balao({ mensagem: m, digitando }: { mensagem: MensagemTela; digitando: 
           <p className="flex items-center gap-2 text-xs text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label="Pensando" />
             {m.provedor === "agente" && "O agente está trabalhando. Se sair da tela, a resposta fica salva na conversa."}
+          </p>
+        )}
+        {leitura && (
+          <p className="mt-1 flex items-center justify-end gap-1 text-[11px] text-blue-100">
+            {leitura === "lida" ? <><CheckCheck className="h-3.5 w-3.5" aria-hidden /> Lida</> : <><Check className="h-3.5 w-3.5" aria-hidden /> Enviada</>}
           </p>
         )}
         {!doUsuario && texto && !digitando && (
