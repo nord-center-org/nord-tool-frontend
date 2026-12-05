@@ -9,13 +9,16 @@ import { useAuth } from "@/react-app/hooks/useAuth";
 import { useCapturaLugia } from "@/react-app/hooks/useCapturaLugia";
 import { lerArquivoBase64, lugiaDisponivel, lugiaService as servico, type AnexoEnvio, type ConversaResumo } from "@/react-app/services/LugiaService";
 import {
-  agruparModelos, lerModeloPreferido, MAX_ANEXOS, NOME_ASSISTENTE_LUGIA, modeloInicial, recursosJanelaLateral, rotuloModelo, SITES_IA, ROTULO_PROVEDOR, salvarModeloPreferido, textoDaMensagem, ultimoAssistenteLugia, validarArquivo,
-  type AssistenteLugia, type MensagemTela, type ModeloIa,
+  agruparModelos, lerModeloPreferido, MAX_ANEXOS, modeloInicial, recursosJanelaLateral, rotuloModelo, SITES_IA, ROTULO_PROVEDOR, salvarModeloPreferido, textoDaMensagem, validarArquivo,
+  type MensagemTela, type ModeloIa,
 } from "@/react-app/utils/lugia";
 import {
   ehConversaComPessoa, ehMinha, filtrarConversas, indiceUltimaMinha, nomeDoOutro, OPCAO_PESSOA, souDono, statusLeitura, totalNaoLidas,
   type FiltroConversas, type PessoaLugia,
 } from "@/react-app/utils/lugiaPessoa";
+import {
+  ASSISTENTE_LUGIA, assistentePorCodigo, autorDoBalao, avisoSemLogin, ehAssistenteHumano, faixaDaConversa, opcoesAssistente, type AssistenteLugia,
+} from "@/react-app/utils/lugiaAssistente";
 
 /** Conversa com pessoa aberta: confere se chegou mensagem nova de tempos em tempos (sem IA, só o banco). */
 const INTERVALO_ATUALIZAR_MS = 15_000;
@@ -31,14 +34,14 @@ interface AnexoLocal extends AnexoEnvio {
 export default function LugiaPage() {
   // Conversa e rascunho ficam guardados enquanto a pessoa vai a outra tela tirar um print.
   const captura = useCapturaLugia();
-  const { usuario } = useAuth();
+  const { usuario, pode } = useAuth();
+  const adminLugia = pode("LUGIA", "ADMIN");
   const eu = usuario?.id ?? null;
   const { atualizarSessao, consumirPrints, prints } = captura;
   const [orquestrar, setOrquestrar] = useState(false);
   const [modelos, setModelos] = useState<ModeloIa[] | null>(null);
   // Modo Executar: o pedido vai para o agente Claude, que mexe no código do NordTool (só ADMIN do módulo).
   const [agenteDisponivel, setAgenteDisponivel] = useState(false);
-  const [assistente, setAssistente] = useState<AssistenteLugia>("lugia");
   const [modo, setModo] = useState<"chat" | "agente">("chat");
   const [modelo, setModelo] = useState<string | null>(null);
   const [conversas, setConversas] = useState<ConversaResumo[]>([]);
@@ -55,6 +58,10 @@ export default function LugiaPage() {
   const [pessoas, setPessoas] = useState<PessoaLugia[] | null>(null);
   const [idPessoa, setIdPessoa] = useState<number | null>(null);
   const [filtro, setFiltro] = useState<FiltroConversas>("todas");
+  // Lugia v6: "Falar com" a Lugia (IAs) ou um assistente humano da Central da Equipe, como o Rodolfo.
+  const [assistentes, setAssistentes] = useState<AssistenteLugia[]>([]);
+  const [assistente, setAssistente] = useState<string>(ASSISTENTE_LUGIA);
+  const [ligando, setLigando] = useState<number | null>(null);
   const cancelar = useRef<AbortController | null>(null);
   const fim = useRef<HTMLDivElement>(null);
   const entradaArquivo = useRef<HTMLInputElement>(null);
@@ -63,6 +70,7 @@ export default function LugiaPage() {
     if (!lugiaDisponivel()) return;
     (async () => {
       try {
+        servico.assistentes().then(setAssistentes).catch(() => setAssistentes([]));
         const [m, c] = await Promise.all([servico.modelos(), servico.conversas()]);
         setModelos(m.modelos);
         setAgenteDisponivel(m.agenteDisponivel);
@@ -82,7 +90,7 @@ export default function LugiaPage() {
     if (!id || !lugiaDisponivel()) return;
     setCarregandoConversa(true);
     servico.mensagens(id)
-      .then(ms => { setMensagens(ms); setAssistente(ultimoAssistenteLugia(ms)); })
+      .then(setMensagens)
       .catch(e => setErro(mensagem(e, "Não foi possível abrir a conversa.")))
       .finally(() => setCarregandoConversa(false));
     // Só na montagem: depois disso a própria tela controla a conversa.
@@ -111,11 +119,14 @@ export default function LugiaPage() {
 
   const grupos = useMemo(() => agruparModelos(modelos ?? []), [modelos]);
   const conversaAtual = useMemo(() => conversas.find(c => c.id === idConversa) ?? null, [conversas, idConversa]);
-  // Conversa aberta com pessoa, ou conversa nova com "Conversar com uma pessoa" escolhido.
-  const comPessoa = conversaAtual ? ehConversaComPessoa(conversaAtual) : idConversa == null && modelo === OPCAO_PESSOA;
+  const opcoesFalar = useMemo(() => opcoesAssistente(assistentes), [assistentes]);
+  const assistenteNovo = idConversa == null && ehAssistenteHumano(assistente) ? assistentePorCodigo(assistentes, assistente) ?? null : null;
+  // Conversa aberta com pessoa, ou conversa nova com o Rodolfo (v6) ou com "Conversar com uma pessoa" escolhido.
+  const comPessoa = conversaAtual ? ehConversaComPessoa(conversaAtual) : idConversa == null && (assistenteNovo != null || modelo === OPCAO_PESSOA);
+  const faixa = conversaAtual ? faixaDaConversa(conversaAtual, eu, assistentes) : null;
   const naoLidas = totalNaoLidas(conversas);
   const visiveis = filtrarConversas(conversas, filtro);
-  const executando = modo === "agente" && agenteDisponivel && !comPessoa && assistente === "lugia";
+  const executando = modo === "agente" && agenteDisponivel && !comPessoa;
   const ultimaMinha = comPessoa ? indiceUltimaMinha(mensagens, eu) : -1;
 
   const carregarPessoas = useCallback(() => {
@@ -153,7 +164,6 @@ export default function LugiaPage() {
     if (enviando) return;
     setIdConversa(null);
     setMensagens([]);
-    setAssistente("lugia");
     setErro(null);
     setListaAberta(false);
   };
@@ -169,9 +179,7 @@ export default function LugiaPage() {
       setModelo(modeloInicial(modelos, lerModeloPreferido(armazenamento())));
     }
     try {
-      const ms = await servico.mensagens(id);
-      setMensagens(ms);
-      setAssistente(ultimoAssistenteLugia(ms));
+      setMensagens(await servico.mensagens(id));
       // Abrir conta como leitura: zera o contador desta conversa na lista.
       setConversas(l => l.map(c => (c.id === id && c.naoLidas ? { ...c, naoLidas: 0 } : c)));
     } catch (e) {
@@ -244,11 +252,11 @@ export default function LugiaPage() {
     };
     const pedido = {
       idConversa: idConversa ?? undefined,
-      ...(executar ? { modo: "agente" as const } : { modelo: modelo ?? undefined, modo: "chat" as const, assistente }),
+      ...(executar ? { modo: "agente" as const } : { modelo: modelo ?? undefined, modo: "chat" as const }),
       texto,
       anexos: anexos.map(({ nome, mime, base64 }) => ({ nome, mime, base64 })),
     };
-    setMensagens(l => [...l, daVez, { papel: "assistente", provedor, assistente: executar ? "lugia" : assistente, partes: [{ tipo: "texto", texto: "" }] }]);
+    setMensagens(l => [...l, daVez, { papel: "assistente", provedor, partes: [{ tipo: "texto", texto: "" }] }]);
     setTexto("");
     setAnexos([]);
     setErro(null);
@@ -301,11 +309,24 @@ export default function LugiaPage() {
     }
   };
 
-  /** Lugia v5: grava a mensagem na conversa com a pessoa; nenhuma IA responde. */
+  /** Lugia v6 (ADMIN): liga a ficha do assistente ao login escolhido. */
+  const ligarAssistente = async (codigo: string) => {
+    if (ligando == null) return;
+    try {
+      const atualizado = await servico.ligarAssistente(codigo, ligando);
+      setAssistentes(l => l.map(a => (a.codigo === codigo && atualizado ? atualizado : a)));
+      setLigando(null);
+    } catch (e) {
+      setErro(mensagem(e, "Não foi possível ligar o login."));
+    }
+  };
+
+  /** Lugia v5/v6: grava a mensagem na conversa com a pessoa (ou com o Rodolfo); nenhuma IA responde. */
   const enviarParaPessoa = async () => {
     const nova = idConversa == null;
-    if (enviando || (nova && idPessoa == null) || (!texto.trim() && anexos.length === 0)) return;
-    const pessoa = pessoas?.find(p => p.id === idPessoa);
+    if (enviando || (nova && !assistenteNovo && idPessoa == null) || (nova && assistenteNovo && !assistenteNovo.disponivel)
+      || (!texto.trim() && anexos.length === 0)) return;
+    const pessoa = assistenteNovo ? null : pessoas?.find(p => p.id === idPessoa);
     const daVez: MensagemTela = {
       papel: "pessoa", idAutor: eu, nmAutor: usuario?.nome ?? null,
       partes: [
@@ -314,7 +335,7 @@ export default function LugiaPage() {
       ],
     };
     const pedido = {
-      ...(nova ? { idPessoa: idPessoa ?? undefined } : { idConversa: idConversa ?? undefined }),
+      ...(!nova ? { idConversa: idConversa ?? undefined } : assistenteNovo ? { assistente: assistenteNovo.codigo } : { idPessoa: idPessoa ?? undefined }),
       texto,
       anexos: anexos.map(({ nome, mime, base64 }) => ({ nome, mime, base64 })),
     };
@@ -330,9 +351,13 @@ export default function LugiaPage() {
         onTexto: () => undefined,
         onErro: m => setErro(m),
       });
-      if (nova && id != null && pessoa) {
-        const titulo = `${pessoa.nome} · ${texto.trim().replace(/\s+/g, " ").slice(0, 60) || anexos[0]?.nome || "Nova conversa"}`;
-        setConversas(l => [{ id: id as number, titulo, atualizadaEm: new Date().toISOString(), idDono: eu, nmDono: usuario?.nome ?? null, idPessoa: pessoa.id, nmPessoa: pessoa.nome, naoLidas: 0 }, ...l.filter(c => c.id !== id)]);
+      if (nova && id != null && (pessoa || assistenteNovo)) {
+        const nome = assistenteNovo ? assistenteNovo.nome : pessoa?.nome ?? "";
+        const titulo = `${nome} · ${texto.trim().replace(/\s+/g, " ").slice(0, 60) || anexos[0]?.nome || "Nova conversa"}`;
+        setConversas(l => [{
+          id: id as number, titulo, atualizadaEm: new Date().toISOString(), idDono: eu, nmDono: usuario?.nome ?? null,
+          idPessoa: pessoa?.id ?? -1, nmPessoa: pessoa?.nome ?? nome, naoLidas: 0, assistente: assistenteNovo?.codigo ?? null,
+        }, ...l.filter(c => c.id !== id)]);
       }
       if (id != null) setMensagens(await servico.mensagens(id));
       servico.conversas().then(setConversas).catch(() => undefined);
@@ -404,7 +429,11 @@ export default function LugiaPage() {
                     <span className="ml-auto shrink-0 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white" aria-label={`${c.naoLidas} não lidas`}>{c.naoLidas}</span>
                   )}
                 </span>
-                {ehConversaComPessoa(c) && <span className="block truncate text-[11px] font-normal text-slate-400">com {nomeDoOutro(c, eu)}</span>}
+                {ehConversaComPessoa(c) && (
+                  <span className="block truncate text-[11px] font-normal text-slate-400">
+                    com {c.assistente && souDono(c, eu) ? assistentePorCodigo(assistentes, c.assistente)?.nome ?? nomeDoOutro(c, eu) : nomeDoOutro(c, eu)}
+                  </span>
+                )}
               </button>
             )}
             {souDono(c, eu) && <>
@@ -464,12 +493,25 @@ export default function LugiaPage() {
           {conversaAtual && ehConversaComPessoa(conversaAtual) && (
             <p className="flex items-center gap-2 border-b border-slate-200 px-4 py-2 text-sm text-slate-600">
               <Users className="h-4 w-4 text-slate-400" aria-hidden />
-              <span>Conversa com <strong className="text-slate-800">{nomeDoOutro(conversaAtual, eu)}</strong>. As mensagens não passam por nenhuma IA.</span>
+              {faixa
+                ? <span>{faixa}</span>
+                : <span>Conversa com <strong className="text-slate-800">{nomeDoOutro(conversaAtual, eu)}</strong>. As mensagens não passam por nenhuma IA.</span>}
             </p>
           )}
           <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5" aria-live="polite">
             {carregandoConversa && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Abrindo conversa…</p>}
-            {!carregandoConversa && mensagens.length === 0 && comPessoa && (
+            {!carregandoConversa && mensagens.length === 0 && assistenteNovo && (
+              <div className="flex h-full flex-col items-center justify-center gap-3 text-center animate-surgir">
+                <div className="rounded-2xl p-4" style={{ backgroundColor: `${assistenteNovo.cor ?? "#334155"}1a` }}>
+                  <Users className="h-8 w-8" style={{ color: assistenteNovo.cor ?? "#334155" }} />
+                </div>
+                <p className="text-lg font-bold text-slate-800">Falar com {assistenteNovo.nome}</p>
+                <p className="max-w-md text-sm text-slate-500">
+                  {assistenteNovo.cargo ? `${assistenteNovo.cargo}. ` : ""}A mensagem vai para {assistenteNovo.nome}, que responde aqui mesmo, nesta conversa. Nenhuma IA é chamada.
+                </p>
+              </div>
+            )}
+            {!carregandoConversa && mensagens.length === 0 && comPessoa && !assistenteNovo && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center animate-surgir">
                 <div className="rounded-2xl bg-blue-50 p-4"><Users className="h-8 w-8 text-blue-600" /></div>
                 <p className="text-lg font-bold text-slate-800">Conversar com uma pessoa</p>
@@ -484,7 +526,8 @@ export default function LugiaPage() {
               </div>
             )}
             {mensagens.map((m, i) => (
-              <Balao key={i} mensagem={m} minha={ehMinha(m, eu)} digitando={enviando && i === mensagens.length - 1 && m.papel === "assistente"}
+              <Balao key={i} mensagem={m} minha={ehMinha(m, eu)} autor={m.papel === "pessoa" ? autorDoBalao(m, assistentes) : undefined}
+                cor={m.assistente ? assistentePorCodigo(assistentes, m.assistente)?.cor ?? undefined : undefined} digitando={enviando && i === mensagens.length - 1 && m.papel === "assistente"}
                 leitura={i === ultimaMinha && m.criadaEm ? statusLeitura(m.criadaEm, conversaAtual?.lidaPeloOutroEm) : undefined} />
             ))}
             <div ref={fim} />
@@ -513,18 +556,38 @@ export default function LugiaPage() {
                 ))}
               </ul>
             )}
-            {!comPessoa && !executando && (
-              <label className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
-                Assistente
-                <select value={assistente} onChange={e => setAssistente(e.target.value === "rodolfo" ? "rodolfo" : "lugia")}
-                  disabled={enviando || carregandoConversa}
-                  className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800">
-                  <option value="lugia">Lugia</option>
-                  <option value="rodolfo">Rodolfo</option>
-                </select>
-              </label>
+            {idConversa == null && opcoesFalar.length > 1 && (
+              <div className="mb-2 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Falar com">
+                <span className="text-xs font-semibold text-slate-500">Falar com</span>
+                {opcoesFalar.map(o => (
+                  <button key={o.codigo} type="button" role="radio" aria-checked={assistente === o.codigo} onClick={() => setAssistente(o.codigo)} disabled={enviando}
+                    title={o.cargo ?? undefined}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
+                      assistente === o.codigo ? "bg-blue-600 text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                    {o.codigo === ASSISTENTE_LUGIA ? <Sparkles className="h-3.5 w-3.5" /> : <Users className="h-3.5 w-3.5" />} {o.nome}
+                  </button>
+                ))}
+              </div>
             )}
-            {agenteDisponivel && !comPessoa && assistente === "lugia" && (
+            {assistenteNovo && !assistenteNovo.disponivel && (
+              <div className="mb-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800" role="status">
+                <p>{avisoSemLogin(assistenteNovo.nome, adminLugia)}</p>
+                {adminLugia && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <select value={ligando ?? ""} onChange={e => setLigando(Number(e.target.value) || null)} onFocus={carregarPessoas}
+                      aria-label={`Login que responde como ${assistenteNovo.nome}`} className="min-w-0 max-w-full rounded-lg border border-amber-200 bg-white px-2 py-1.5 text-xs text-slate-700">
+                      <option value="">Escolha o login…</option>
+                      {pessoas?.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                    </select>
+                    <button type="button" onClick={() => void ligarAssistente(assistenteNovo.codigo)} disabled={ligando == null}
+                      className="rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700 disabled:opacity-50">
+                      Ligar login
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            {agenteDisponivel && !comPessoa && (
               <div className="mb-2 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Modo da Lugia">
                 {([["chat", "Conversar", MessagesSquare], ["agente", "Executar no NordTool", Hammer]] as const).map(([valor, rotulo, Icone]) => (
                   <button key={valor} type="button" role="radio" aria-checked={modo === valor} onClick={() => setModo(valor)} disabled={enviando}
@@ -544,10 +607,10 @@ export default function LugiaPage() {
                 : executando
                 ? "Diga o que mudar no NordTool (dica: anexe um print da tela)"
                 : modelos?.length === 0 ? "Nenhum modelo disponível." : "Escreva sua mensagem (Enter envia, Shift+Enter quebra linha)"}
-              aria-label={comPessoa ? "Mensagem para a pessoa" : assistente === "rodolfo" ? "Mensagem para Rodolfo" : "Mensagem para a Lugia"} disabled={carregandoConversa || (!comPessoa && !executando && !modelo)}
+              aria-label={comPessoa ? "Mensagem para a pessoa" : "Mensagem para a Lugia"} disabled={carregandoConversa || (!comPessoa && !executando && !modelo)}
               className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-blue-400 disabled:bg-slate-50" />
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              {!executando && !(conversaAtual && ehConversaComPessoa(conversaAtual)) && <select value={modelo ?? ""} onChange={e => escolherModelo(e.target.value)} disabled={modelos === null || enviando || (modelos.length === 0 && idConversa != null)} aria-label="Modelo de IA"
+              {!executando && !(conversaAtual && ehConversaComPessoa(conversaAtual)) && !assistenteNovo && <select value={modelo ?? ""} onChange={e => escolherModelo(e.target.value)} disabled={modelos === null || enviando || (modelos.length === 0 && idConversa != null)} aria-label="Modelo de IA"
                 className="min-w-0 max-w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 sm:flex-none">
                 {modelos === null && <option value="">Carregando modelos…</option>}
                 {modelos?.length === 0 && <option value="">Nenhum modelo de IA</option>}
@@ -563,7 +626,7 @@ export default function LugiaPage() {
                   </optgroup>
                 )}
               </select>}
-              {comPessoa && idConversa == null && (
+              {comPessoa && idConversa == null && !assistenteNovo && (
                 <select value={idPessoa ?? ""} onChange={e => setIdPessoa(Number(e.target.value) || null)} disabled={!pessoas?.length || enviando} aria-label="Pessoa"
                   className="min-w-0 max-w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 sm:flex-none">
                   {pessoas === null && <option value="">Carregando pessoas…</option>}
@@ -588,7 +651,9 @@ export default function LugiaPage() {
                     <Square className="h-4 w-4" /> Parar
                   </button>
                 ) : (
-                  <button type="submit" disabled={carregandoConversa || (comPessoa ? idConversa == null && idPessoa == null : !executando && !modelo) || (!texto.trim() && anexos.length === 0)}
+                  <button type="submit" disabled={carregandoConversa || (comPessoa
+                    ? idConversa == null && (assistenteNovo ? !assistenteNovo.disponivel : idPessoa == null)
+                    : !executando && !modelo) || (!texto.trim() && anexos.length === 0)}
                     className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">
                     <Send className="h-4 w-4" /> Enviar
                   </button>
@@ -603,7 +668,9 @@ export default function LugiaPage() {
   );
 }
 
-function Balao({ mensagem: m, minha, digitando, leitura }: { mensagem: MensagemTela; minha: boolean; digitando: boolean; leitura?: "enviada" | "lida" }) {
+function Balao({ mensagem: m, minha, digitando, leitura, autor, cor }: {
+  mensagem: MensagemTela; minha: boolean; digitando: boolean; leitura?: "enviada" | "lida"; autor?: string; cor?: string;
+}) {
   const [copiado, setCopiado] = useState(false);
   const texto = textoDaMensagem(m);
   const doUsuario = minha;
@@ -620,14 +687,13 @@ function Balao({ mensagem: m, minha, digitando, leitura }: { mensagem: MensagemT
     <div className={`flex ${doUsuario ? "justify-end" : "justify-start"} animate-entrada`}>
       <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm ${doUsuario ? "bg-blue-600 text-white" : "border border-slate-200 bg-slate-50 text-slate-800"}`}>
         {!doUsuario && m.papel === "pessoa" && (
-          <p className="mb-1 text-xs font-bold text-slate-500">{m.nmAutor ?? "Pessoa"}</p>
-        )}
-        {!doUsuario && m.papel === "assistente" && (
-          <p className="mb-1 flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-700">
-            {m.assistente === "rodolfo" && <img src={`${import.meta.env.BASE_URL}assets/team/rodolfo.webp`} alt="" className="h-6 w-6 rounded-full bg-blue-100 object-cover" />}
-            {NOME_ASSISTENTE_LUGIA[m.assistente === "rodolfo" ? "rodolfo" : "lugia"]}
-            {m.provedor && <span className="text-[10px] font-semibold text-slate-500">· {ROTULO_PROVEDOR[m.provedor]}</span>}
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-bold text-slate-500">
+            {cor && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: cor }} aria-hidden />}
+            {autor ?? m.nmAutor ?? "Pessoa"}
           </p>
+        )}
+        {!doUsuario && m.provedor && (
+          <p className="mb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{ROTULO_PROVEDOR[m.provedor]}</p>
         )}
         {m.partes.filter(p => p.tipo !== "texto").map((p, i) => (
           <p key={i} className={`mb-1 flex items-center gap-1.5 text-xs ${doUsuario ? "text-blue-100" : "text-slate-500"}`}>

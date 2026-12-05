@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ROTULO_PROVEDOR, agruparModelos, criarLeitorSse, modeloInicial, recursosJanelaLateral, rotuloModelo, textoDaMensagem, ultimoAssistenteLugia, urlLugia, validarArquivo, type ModeloIa } from "./lugia.ts";
+import { ROTULO_PROVEDOR, agruparModelos, criarLeitorSse, modeloInicial, recursosJanelaLateral, rotuloModelo, textoDaMensagem, urlLugia, validarArquivo, type ModeloIa } from "./lugia.ts";
 
 test("urlLugia: base relativa usa a origem; absoluta fica como está", () => {
   assert.equal(urlLugia("/api/v1/lugia", "/chat", "http://localhost:5173"), "http://localhost:5173/api/v1/lugia/chat");
@@ -64,18 +64,4 @@ test("rotuloModelo: Automático explica a troca; os demais mostram o id", () => 
 
 test("secretária local tem rótulo no seletor", () => {
   assert.equal(ROTULO_PROVEDOR.ollama, "Secretária local (sua máquina)");
-});
-
-test("restaura o último assistente de IA sem confundir com o provedor ou uma pessoa", () => {
-  assert.equal(ultimoAssistenteLugia([]), "lugia");
-  assert.equal(ultimoAssistenteLugia([{ papel: "assistente", partes: [] }]), "lugia");
-  assert.equal(ultimoAssistenteLugia([
-    { papel: "assistente", assistente: "rodolfo", provedor: "claude", partes: [] },
-    { papel: "usuario", partes: [] },
-    { papel: "pessoa", nmAutor: "Rodolfo Teste", partes: [] },
-  ]), "rodolfo");
-  assert.equal(ultimoAssistenteLugia([
-    { papel: "assistente", assistente: "rodolfo", partes: [] },
-    { papel: "assistente", assistente: "lugia", partes: [] },
-  ]), "lugia");
 });

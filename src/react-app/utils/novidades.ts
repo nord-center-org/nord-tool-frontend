@@ -17,18 +17,11 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
-    id: "2026-12-05-central-entregas",
+    id: "2026-12-05-lugia-rodolfo",
     data: "2026-12-05",
-    titulo: "Entregas ao vivo na Central",
-    texto: "Na Central da Equipe, “Entregas” mostra as implementações entrando: PRs abertos e mesclados de cada repositório, com o CI, e o andamento das Actions (builds e deploys), atualizando sozinho. Só para ADMIN da Central.",
-    onde: { rotulo: "Central da Equipe → Entregas", caminho: "/central-equipe" },
-  },
-  {
-    id: "2026-12-05-lugia-assistente-rodolfo",
-    data: "2026-12-05",
-    titulo: "Rodolfo no chat da Lugia",
-    texto: "Escolha Rodolfo no seletor de assistente, na conversa que você já usa. O histórico fica no mesmo lugar e mostra quem respondeu.",
-    onde: { rotulo: "Lugia", caminho: "/lugia" },
+    titulo: "O Rodolfo dentro da Lugia",
+    texto: "Na Lugia, em Nova conversa, toque em “Falar com: Rodolfo” e escreva. A mensagem vai para o Rodolfo, da coordenação da equipe, que responde na mesma conversa, com o nome dele. Nenhuma IA é chamada.",
+    onde: { rotulo: "Lugia (IA) → Falar com", caminho: "/lugia" },
   },
   {
     id: "2026-12-05-lugia-conversa-pessoa",
@@ -36,6 +29,13 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Converse com a equipe dentro da Lugia",
     texto: "Na Lugia, em Nova conversa, escolha “Conversar com uma pessoa” no lugar do modelo e escreva para alguém da equipe. A conversa aparece para os dois, mostra quando a mensagem foi lida e não passa por nenhuma IA.",
     onde: { rotulo: "Lugia (IA) → seletor de modelo", caminho: "/lugia" },
+  },
+  {
+    id: "2026-12-05-central-entregas",
+    data: "2026-12-05",
+    titulo: "Entregas ao vivo na Central",
+    texto: "Na Central da Equipe, “Entregas” mostra as implementações entrando: PRs abertos e mesclados de cada repositório, com o CI, e o andamento das Actions (builds e deploys), atualizando sozinho. Só para ADMIN da Central.",
+    onde: { rotulo: "Central da Equipe → Entregas", caminho: "/central-equipe" },
   },
   {
     id: "2026-12-05-lugia-sugestoes",

@@ -1,7 +1,8 @@
 import { LUGIA_BASE } from "../config/api";
 import { apiFetch, ApiError, getAuthToken } from "./apiClient";
-import { criarLeitorSse, urlLugia, type AssistenteLugia, type InfoLugia, type MensagemTela, type ProvedorIa } from "../utils/lugia";
+import { criarLeitorSse, urlLugia, type InfoLugia, type MensagemTela, type ProvedorIa } from "../utils/lugia";
 import type { ConversaComPessoa, PessoaLugia } from "../utils/lugiaPessoa";
+import type { AssistenteLugia } from "../utils/lugiaAssistente";
 
 export interface ConversaResumo extends ConversaComPessoa {
   id: number;
@@ -50,13 +51,20 @@ export const lugiaService = {
   excluir: (id: number) => apiFetch<void>(url(`/conversas/${id}`), { method: "DELETE" }),
   /** Lugia v5: com quem dá para conversar (usuários ativos e aprovados, menos quem pede). */
   pessoas: async () => (await apiFetch<PessoaLugia[]>(url("/pessoas"))) ?? [],
+  /** Lugia v6: assistentes humanos (ex.: Rodolfo) para o seletor "Falar com". */
+  assistentes: async () => (await apiFetch<AssistenteLugia[]>(url("/assistentes"))) ?? [],
+  /** Lugia v6 (ADMIN): liga a ficha do assistente ao login que responde por ele (null desliga). */
+  ligarAssistente: (codigo: string, idUsuario: number | null) =>
+    apiFetch<AssistenteLugia>(url(`/assistentes/${encodeURIComponent(codigo)}`), { method: "PUT", body: JSON.stringify({ idUsuario }) }),
 
   /** Envia a mensagem e lê a resposta em tempo real (SSE sobre POST, por isso fetch e não EventSource). */
   async conversar(
     pedido: {
-      assistente?: AssistenteLugia; idConversa?: number; modelo?: string; modo?: "chat" | "agente"; texto: string; anexos: AnexoEnvio[];
+      idConversa?: number; modelo?: string; modo?: "chat" | "agente"; texto: string; anexos: AnexoEnvio[];
       /** Lugia v5: começa uma conversa com esta pessoa (sem IA). */
       idPessoa?: number;
+      /** Lugia v6: começa uma conversa com este assistente humano (ex.: "rodolfo"). */
+      assistente?: string;
       /** Bloco de notas v4: "cadernos" leva o Bloco de notas da pessoa junto, com o item aberto na tela. */
       contexto?: "cadernos"; tipoAberto?: "CADERNO" | "PLANILHA" | "DOCUMENTO"; idAberto?: number;
     },

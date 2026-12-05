@@ -241,6 +241,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       cabecalho("Lugia", "Converse com as IAs (Claude, ChatGPT, Gemini e as gratuitas) e com as pessoas da equipe, com histórico."),
       {
+        titulo: "Falar com a Lugia ou com o Rodolfo",
+        texto: "Numa conversa nova, “Falar com” escolhe quem responde: a Lugia (as IAs) ou o Rodolfo, da coordenação da equipe. Com o Rodolfo, a mensagem vai para ele, que responde aqui mesmo, e a resposta fica com o nome dele. Nenhuma IA é chamada nessa conversa.",
+        alvo: { css: '[aria-label="Falar com"]' },
+      },
+      {
         titulo: "Escolher a IA ou uma pessoa",
         texto: "Escolha o modelo de IA que vai responder. Numa conversa nova, “Conversar com uma pessoa” no fim da lista troca a IA por alguém da equipe: escolha a pessoa ao lado e escreva. Nenhuma IA responde nessa conversa e não há custo.",
         alvo: { css: 'select[aria-label="Modelo de IA"]' },
