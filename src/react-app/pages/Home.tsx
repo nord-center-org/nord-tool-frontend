@@ -11,6 +11,7 @@ import CenaObra from "@/react-app/components/home/CenaObra";
 import LugiaNexus from "@/react-app/components/mascote/LugiaNexus";
 import EquipeNaObra from "@/react-app/components/home/EquipeNaObra";
 import AvisoSacInicio from "@/react-app/components/sac/AvisoSacInicio";
+import SugestoesLugia from "@/react-app/components/lugia/SugestoesLugia";
 import { useMeuAvatar } from "@/react-app/hooks/useMeuAvatar";
 import { useObra } from "@/react-app/hooks/useObra";
 import { avatarService, type AvatarUsuario } from "@/react-app/services/AvatarService";
@@ -98,6 +99,10 @@ export default function HomePage() {
         <EquipeNaObra equipe={naCena} tema={tema} />
         <AvisoSacInicio />
       </section>
+
+      {usuario && podeAbrirRota(usuario.permissoes, "/organizacional/cronograma") && (
+        <SugestoesLugia idUsuario={usuario.id} hoje={hojeIso} />
+      )}
 
       <div data-tutorial="modulos" className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
         {modulos.map((mod, i) => {

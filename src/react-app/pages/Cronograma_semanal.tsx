@@ -26,6 +26,8 @@ import { useAuth } from "../hooks/useAuth";
 import ExportarImagem, { type DemandaExportada, type DiaExportado } from "../components/cronograma/ExportarImagem";
 import { lerPreferenciasCronograma, salvarPreferenciasCronograma, temFiltroAtivo, PREFERENCIAS_PADRAO } from "../utils/preferenciasCronograma";
 import { nomeArquivoImagem, resumoFiltros, type ModoExportacao } from "../utils/exportacaoCronograma";
+import { nomeCurtoDoDia, sugerirOutroDia } from "../utils/lugiaProativa";
+import { hojeSaoPaulo } from "../utils/caixinha";
 
 type Page = "kanban" | "lista" | "rotina";
 type ColunaLista = "status" | "dtPrazo" | "nmCronogramaSemanal" | "nmCategoria" | "nmTag";
@@ -1096,6 +1098,28 @@ export default function NordToolDashboard() {
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-violet-600 disabled:bg-slate-50"
                   />
                 </label>
+                {(() => {
+                  // Lugia v4: dia cheio? Sugere um dia mais livre perto dele (só demanda de um dia).
+                  const dia = draft.dtAgendamento?.slice(0, 10);
+                  if (!dia || (draft.dtFimAgendamento && draft.dtFimAgendamento > dia)) return null;
+                  const dica = sugerirOutroDia(items, dia, hojeSaoPaulo(), { idIgnorar: draft.id, puladas: new Set(ignorados) });
+                  if (!dica) return null;
+                  return (
+                    <p role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-900 sm:col-span-2">
+                      <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        Lugia: {nomeCurtoDoDia(dia)} já tem {dica.carga} demandas. {nomeCurtoDoDia(dica.para, true).replace(/^./, c => c.toUpperCase())} {dica.cargaPara ? `está mais livre (${dica.cargaPara})` : "está livre"}.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDraft({ ...draft, dtAgendamento: `${dica.para}${draft.dtAgendamento!.slice(10)}`, dtFimAgendamento: null })}
+                        className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
+                      >
+                        Usar {nomeCurtoDoDia(dica.para)}
+                      </button>
+                    </p>
+                  );
+                })()}
                 <span className="block text-xs font-normal normal-case text-slate-500 sm:col-span-2">
                   Opcional. Sem início, a demanda fica só no Kanban/Lista; sem fim, vale só o dia do início. Com os dois, ela aparece na Rotina em todos os dias do período.
                 </span>

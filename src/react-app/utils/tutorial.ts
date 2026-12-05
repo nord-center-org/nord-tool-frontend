@@ -123,6 +123,12 @@ export function tutorialGeral({ nome, grupos, variasObras }: OpcoesTourGeral): T
       menu: "fechar",
     },
     {
+      titulo: "Sugestões da Lugia",
+      texto: "Quando um dia dos próximos 7 está cheio no seu Cronograma e outro está livre, a Lugia avisa aqui e oferece mover a demanda. Toque em Mover para aceitar ou em Agora não para ela não sugerir de novo.",
+      alvo: { css: '[aria-labelledby="sugestoes-lugia-titulo"]' },
+      menu: "fechar",
+    },
+    {
       titulo: "Atalhos dos módulos",
       texto: "Cada cartão é um módulo. Clique para abrir a lista das telas dele e ir direto para a que você quer.",
       alvo: { css: '[data-tutorial="modulos"]' },
@@ -766,7 +772,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Nova demanda",
-        texto: "Crie uma demanda com categoria, prazo e observação. Dá para compartilhar com outras pessoas da obra. Uma demanda pode durar vários dias: preencha “Começa em” e “Termina em”, ou na Rotina toque em “Selecionar dias” e depois no primeiro e no último dia no calendário.",
+        texto: "Crie uma demanda com categoria, prazo e observação. Dá para compartilhar com outras pessoas da obra. Uma demanda pode durar vários dias: preencha “Começa em” e “Termina em”, ou na Rotina toque em “Selecionar dias” e depois no primeiro e no último dia no calendário. Se o dia escolhido já estiver cheio, a Lugia mostra um dia mais livre ali perto.",
         alvo: { css: "button", texto: "Nova demanda" },
       },
       {
