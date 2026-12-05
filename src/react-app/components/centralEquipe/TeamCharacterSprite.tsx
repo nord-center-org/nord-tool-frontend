@@ -5,8 +5,11 @@ import { nomeArquivoDoAvatar, poseDoAvatar, type Estado, type PoseAvatar } from 
 
 type Disponibilidade = Readonly<{ poster: boolean; estados: readonly PoseAvatar[] }>;
 
-// Preencher só após receber os WebP revisados. Sem entrada, não há requisição de imagem.
-const arquivosAprovados: ReadonlyMap<string, Disponibilidade> = new Map();
+// Artes da Lívia fornecidas para a Central. Apenas o estado visível é baixado.
+const poses: readonly PoseAvatar[] = ["TRABALHANDO", "ANALISANDO", "CONCLUIDO"];
+const arquivosAprovados: ReadonlyMap<string, Disponibilidade> = new Map([
+  "rodolfo", "livia-guedes", "helena-cifra", "bento-vilar", "tomas-nogueira", "clara-sampaio",
+].map(slug => [slug, { poster: true, estados: poses }]));
 
 export default function TeamCharacterSprite({ integrante, estado, animar, concluiu, espelhar = false }: {
   integrante: IntegranteCentral; estado: Estado; animar: boolean; concluiu?: boolean; espelhar?: boolean;

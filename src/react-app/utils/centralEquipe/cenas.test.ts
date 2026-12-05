@@ -48,3 +48,39 @@ test("sprites usam nomes aprovados e a pose corresponde à cena ilustrativa", ()
   assert.equal(nomeArquivoDoAvatar("clara-sampaio", "CONCLUIDO"), "clara_concluido.webp");
   assert.equal(nomeArquivoDoAvatar("../estranho", "TRABALHANDO"), null);
 });
+
+test("os 24 sprites WebP têm alfa, 256 px, cadência de 12 fps e cabem no orçamento", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const nomes = ["rodolfo", "livia-guedes", "helena-cifra", "bento-vilar", "tomas-nogueira", "clara-sampaio"];
+  const estados = [["TRABALHANDO", 18, 1500], ["ANALISANDO", 30, 2500], ["CONCLUIDO", 14, 1167]] as const;
+  let total = 0;
+  for (const nome of nomes) {
+    for (const [pose, quadros, duracao] of [[undefined, 0, 0] as const, ...estados]) {
+      const path = nomeArquivoDoAvatar(nome, pose);
+      const b = await readFile(new URL(`../../../../public/assets/team/${path}`, import.meta.url));
+      total += b.length;
+      assert.equal(b.toString("ascii", 0, 4), "RIFF", path ?? undefined);
+      assert.equal(b.toString("ascii", 8, 12), "WEBP");
+      let dimensoes = false;
+      const tempos: number[] = [];
+      for (let i = 12; i + 8 <= b.length;) {
+        const tipo = b.toString("ascii", i, i + 4);
+        const tam = b.readUInt32LE(i + 4);
+        assert.ok(i + 8 + tam <= b.length);
+        if (tipo === "VP8X") {
+          assert.equal(b[i + 8] & 0x10, 0x10, path ?? undefined);
+          assert.equal(b.readUIntLE(i + 12, 3) + 1, 256);
+          assert.equal(b.readUIntLE(i + 15, 3) + 1, 256);
+          dimensoes = true;
+        }
+        if (tipo === "ANMF") tempos.push(b.readUIntLE(i + 20, 3));
+        i += 8 + tam + (tam % 2);
+      }
+      assert.ok(dimensoes);
+      assert.equal(tempos.length, quadros, path ?? undefined);
+      assert.ok(tempos.every(t => t === 83 || t === 84));
+      assert.equal(tempos.reduce((soma, t) => soma + t, 0), duracao);
+    }
+  }
+  assert.ok(total <= 2_500_000, `orçamento excedido: ${total} bytes`);
+});

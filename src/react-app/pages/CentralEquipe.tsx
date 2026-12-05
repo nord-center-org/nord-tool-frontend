@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
 import { Clapperboard, HardHat, Info, List, Pause, Play, X } from "lucide-react";
 import TeamCharacterSprite from "@/react-app/components/centralEquipe/TeamCharacterSprite";
 import EscritorioFundo from "@/react-app/components/centralEquipe/EscritorioFundo";
@@ -149,13 +149,15 @@ export default function CentralEquipe() {
                 {equipe.filter(i => posicaoValida(i.posicaoCena)).map((i, idx) => {
                   const pos = i.posicaoCena!;
                   const cena = cenas[i.slug];
-                  return <button type="button" key={i.slug} className="ce-marcador" aria-label={nomeCompleto(i)} aria-haspopup="dialog"
-                    style={{ top: `${pos.top}%`, left: `${pos.left}%`, zIndex: cena.fala ? 30 : 20, "--ce-escala": pos.escala } as CSSProperties}
-                    onClick={() => setCracha(i)}>
-                    <TeamCharacterSprite integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} espelhar={pos.espelhar} />
-                    <span className="ce-marcador-nome">{i.nome}</span>
-                    {cena.fala && <span className="ce-balao">{cena.fala}</span>}
-                  </button>;
+                  const posicao = { top: `${pos.top}%`, left: `${pos.left}%` };
+                  return <Fragment key={i.slug}>
+                    <button type="button" className="ce-marcador" aria-label={nomeCompleto(i)} aria-haspopup="dialog"
+                      style={{ ...posicao, "--ce-escala": pos.escala } as CSSProperties} onClick={() => setCracha(i)}>
+                      <TeamCharacterSprite integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} espelhar={pos.espelhar} />
+                      <span className="ce-marcador-nome">{i.nome}</span>
+                    </button>
+                    {cena.fala && <span className="ce-balao" style={posicao} aria-hidden="true">{cena.fala}</span>}
+                  </Fragment>;
                 })}
               </div>
             </div>
