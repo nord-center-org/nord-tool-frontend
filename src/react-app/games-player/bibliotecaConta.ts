@@ -9,6 +9,7 @@ export const bibliotecaConta = {
   salvar: (arquivo: File) => {
     const form = new FormData();
     form.append("arquivo", arquivo, arquivo.name);
+    form.append("distribuicaoConfirmada", "true");
     return apiFetch<JogoConta>(base, { method: "POST", body: form });
   },
   remover: (id: string) => apiFetch<void>(`${base}/${encodeURIComponent(id)}`, { method: "DELETE" }),

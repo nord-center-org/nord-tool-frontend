@@ -17,10 +17,10 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
-    id: "2026-12-06-games-biblioteca-conta",
+    id: "2026-12-06-games-catalogo-compartilhado",
     data: "2026-12-06",
-    titulo: "Leve seus cartuchos de Super Nintendo para outro aparelho",
-    texto: "Na biblioteca do Nord Games, use Salvar na conta para jogar pela capa em outro dispositivo. A coleção é privada; as ISOs de PS2 e o progresso das partidas continuam locais.",
+    titulo: "Jogos de Super Nintendo no catálogo compartilhado",
+    texto: "Jogos publicados por quem administra o Nord Games aparecem para todos com acesso. Abra o cartucho pela capa; seus saves continuam individuais no navegador.",
     onde: { rotulo: "Nord Games → Biblioteca", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
