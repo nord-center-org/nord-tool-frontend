@@ -48,3 +48,9 @@ O `Caddyfile` precisa entregar COOP/COEP somente na rota do PS2, CSP sem rede
 no SNES, MIME `application/wasm` e 404 (não a SPA) para asset que não existe
 em `/games-player/`. Confira isso na URL de Develop após o deploy; os testes
 locais e o sucesso do build, sozinhos, não confirmam o serviço publicado.
+
+O player SNES usa LakeSnes MIT compilado para WASM sem imports do host.
+O módulo compactado em `lake/bytes.mjs` é regenerável pelo script desta pasta.
+O CSP continua com `connect-src 'none'`: o navegador recebe os bytes por um
+módulo local e não faz download externo nem usa o arquivo do jogo na rede.
+A capa padrão usa nome/plataforma, não faz busca de arte na internet.

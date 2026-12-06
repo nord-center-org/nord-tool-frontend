@@ -1,4 +1,4 @@
-/* Adaptador do NordTool; o núcleo MIT fica separado em runtime/. */
+/* Adaptador do NordTool; o núcleo LakeSnes MIT fica em lake/. */
 function log() {} // A ROM é local; não exibir ou enviar seu conteúdo.
 function getByteRep(n) {return n.toString(16).padStart(2, "0");}
 function getWordRep(n) {return n.toString(16).padStart(4, "0");}
@@ -13,7 +13,7 @@ function clearArray(a) {a.fill(0);}
   const img = ctx?.createImageData(512,480);
   let emu, audio, quadro, chave, revisao = 0, db, ocupado = false;
   const mostrar = mensagem => {estado.textContent = mensagem;};
-  const intervalo = 1000 / 60;
+
   const alvos = [
     ["B","KeyZ",0,"B"], ["Y","KeyA",1,"Y"], ["Select","ShiftLeft",2,"Select"], ["Start","Enter",3,"Start"],
     ["↑","ArrowUp",4,"Cima"], ["↓","ArrowDown",5,"Baixo"], ["←","ArrowLeft",6,"Esquerda"], ["→","ArrowRight",7,"Direita"],
@@ -112,7 +112,7 @@ function clearArray(a) {a.fill(0);}
       audio=undefined;situacao();return;
     }
     try {
-      audio = new AudioHandler();
+      audio = new AudioHandler(emu.pal ? 50 : 60);
       if (!audio.hasAudio) throw Error();
       audio.start();
       void audio.actx.resume().catch(()=>mostrar("Não foi possível ativar o som."));
@@ -122,7 +122,7 @@ function clearArray(a) {a.fill(0);}
     situacao();
   });
   function sair() {
-    cancelAnimationFrame(quadro);soltar();
+    cancelAnimationFrame(quadro);soltar();emu?.close();
     audio?.stop();void audio?.actx?.close().catch(()=>{});
     audio=undefined;emu=undefined;db?.close();db=undefined;chave=undefined;revisao=0;situacao();
   }
@@ -145,10 +145,10 @@ function clearArray(a) {a.fill(0);}
     ocupado=true;situacao();
     try {
       if(!/\.(sfc|smc)$/i.test(arquivo.name)||arquivo.size<32768||arquivo.size>8389120) throw Error("Escolha um arquivo .sfc ou .smc de até 8 MiB.");
-      const {dados,hi}=selecionarCartucho(new Uint8Array(await arquivo.arrayBuffer()));
-      const motor = new Snes();
-      if (!motor.loadRom(dados,hi)) throw Error("O cartucho não foi aceito.");
-      motor.reset(true);
+      const {dados}=selecionarCartucho(new Uint8Array(await arquivo.arrayBuffer()));
+      const {criarMotor}=await import("./lake/motor.mjs");
+      const motor = await criarMotor(dados);
+      const intervalo = 1000 / (motor.pal ? 50 : 60);
       let nota = "";
       if (motor.cart.hasSram) {
         try {
