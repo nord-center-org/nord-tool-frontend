@@ -140,8 +140,7 @@ function clearArray(a) {a.fill(0);}
     catch(e) {mostrar(e.message);}
     finally {ocupado=false;situacao();tela.focus();}
   });
-  jogar.addEventListener("click", async () => {
-    const arquivo = input.files[0];
+  async function iniciar(arquivo, escopo = "") {
     if (!arquivo || ocupado || emu || !ctx) return;
     ocupado=true;situacao();
     try {
@@ -154,7 +153,7 @@ function clearArray(a) {a.fill(0);}
       if (motor.cart.hasSram) {
         try {
           const hash = await crypto.subtle.digest("SHA-256",dados);
-          chave=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+          chave=escopo+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
           db=await abrirBanco();
           const s=await lerSave();
           if(s) {
@@ -182,6 +181,21 @@ function clearArray(a) {a.fill(0);}
       quadro=requestAnimationFrame(desenhar);
     } catch(e) {sair();mostrar(e.message || "Não foi possível abrir esse jogo.");}
     finally {ocupado=false;situacao();}
-  });
+  }
+  jogar.addEventListener("click", () => void iniciar(input.files[0]));
   situacao();
+  const jogo = new URLSearchParams(location.search).get("jogo");
+  if (jogo && ctx) {
+    mostrar("Abrindo a biblioteca…");
+    ocupado=true;situacao();
+    void import("../biblioteca.mjs").then(async b=>{
+      const dono = b.donoDaSessao();
+      const arquivo = await b.abrirDaBiblioteca(jogo,"snes");
+      ocupado=false;
+      return iniciar(arquivo,dono+":");
+    }).catch(e=>{
+      ocupado=false;situacao();
+      mostrar(e.message || "Não foi possível abrir o jogo da biblioteca.");
+    });
+  }
 })();

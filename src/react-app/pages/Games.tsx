@@ -4,6 +4,7 @@ import { Gamepad2, Heart, Home, Joystick, LibraryBig, Lock, Medal, Monitor, Play
 import PainelControles from "@/react-app/components/games/entrada/PainelControles";
 import { gamepadsConectados } from "@/react-app/components/games/entrada/entrada";
 import LauncherGames from "@/react-app/components/games/central/LauncherGames";
+import BibliotecaImportada from "@/react-app/components/games/central/BibliotecaImportada";
 import CapaJogo from "@/react-app/components/games/central/CapaJogo";
 import { CORES_JOGADORES, avatarDaVaga } from "@/react-app/components/games/central/sprites";
 import PainelRecordes from "@/react-app/components/games/central/PainelRecordes";
@@ -624,12 +625,6 @@ export default function GamesPage() {
           <Link to="/gestao/games/controle" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-black uppercase tracking-wide ring-1 ring-white/15 hover:bg-white/20">
             <Smartphone className="h-5 w-5" />Controle
           </Link>
-          <a href="/games-player/ps2/index.html" target="_blank" rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-bold ring-1 ring-white/15 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300">
-            <Gamepad2 className="h-5 w-5" aria-hidden />Abrir ISO de PS2
-            <span className="rounded bg-cyan-300/15 px-1.5 py-0.5 text-xs text-cyan-100">Experimental</span>
-            <span className="sr-only"> (abre o player em outra aba)</span>
-          </a>
           {meuAvatar && (
             <span className="flex items-end gap-2 rounded-2xl bg-white/5 px-3 pt-1 ring-1 ring-white/10">
               <AvatarCorpo config={avatarDaVaga(0, meuAvatar)} altura={48} />
@@ -651,13 +646,6 @@ export default function GamesPage() {
           })}
         </nav>
 
-        <a href="/games-player/snes/index.html" target="_blank" rel="noopener noreferrer"
-          className="inline-flex min-h-11 flex-wrap items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-bold ring-1 ring-white/15 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300">
-          <Gamepad2 className="h-5 w-5" aria-hidden />Abrir jogo de Super Nintendo
-          <span className="text-xs font-medium text-cyan-100">.sfc / .smc · Experimental</span>
-          <span className="sr-only"> (abre em outra aba)</span>
-        </a>
-
         {!biblioteca ? (
           <LauncherGames destaques={DESTAQUES} totalJogos={JOGOS.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={(j, onde) => {
             setJogoAtual(j.id); setOndeJogar(onde); setAberto(j);
@@ -669,6 +657,7 @@ export default function GamesPage() {
               <h2 id="games-biblioteca" className="text-xl font-black text-white">Biblioteca de jogos</h2>
               <p className="text-sm text-white/65" aria-live="polite">{lista.length === JOGOS.length ? `${JOGOS.length} jogos no catálogo` : `${lista.length} de ${JOGOS.length} jogos`}</p>
             </div>
+            <BibliotecaImportada key={usuario?.id ?? 0} dono={usuario?.id ? String(usuario.id) : ""} />
             <section data-tutorial="games-filtros" className="space-y-3 rounded-2xl bg-slate-950/60 p-4 ring-1 ring-white/10 backdrop-blur" aria-label="Filtros">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[12rem] flex-1">
