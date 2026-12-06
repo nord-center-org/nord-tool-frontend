@@ -624,6 +624,12 @@ export default function GamesPage() {
           <Link to="/gestao/games/controle" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-black uppercase tracking-wide ring-1 ring-white/15 hover:bg-white/20">
             <Smartphone className="h-5 w-5" />Controle
           </Link>
+          <a href="/games-player/ps2/index.html" target="_blank" rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-bold ring-1 ring-white/15 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300">
+            <Gamepad2 className="h-5 w-5" aria-hidden />Abrir ISO de PS2
+            <span className="rounded bg-cyan-300/15 px-1.5 py-0.5 text-xs text-cyan-100">Experimental</span>
+            <span className="sr-only"> (abre o player em outra aba)</span>
+          </a>
           {meuAvatar && (
             <span className="flex items-end gap-2 rounded-2xl bg-white/5 px-3 pt-1 ring-1 ring-white/10">
               <AvatarCorpo config={avatarDaVaga(0, meuAvatar)} altura={48} />
