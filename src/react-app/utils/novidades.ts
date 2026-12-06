@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-06-estudio-baixar-video",
+    data: "2026-12-06",
+    titulo: "Baixar vídeo do Estúdio no app",
+    texto: "Na Galeria do Estúdio, “Baixar” agora funciona no app Android: mostra o progresso da cópia e salva em Downloads. O vídeo original continua na Galeria; se der erro, é só tocar em Baixar de novo.",
+    onde: { rotulo: "Estúdio → Gravação → Galeria", caminho: "/gestao/repertorio?aba=gravacao" },
+  },
+  {
     id: "2026-12-05-central-entregas",
     data: "2026-12-05",
     titulo: "Entregas ao vivo na Central",
