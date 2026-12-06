@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-06-games-piloto-snes",
+    data: "2026-12-06",
+    titulo: "Abra jogos de Super Nintendo no Nord Games",
+    texto: "Escolha um arquivo .sfc ou .smc direto do aparelho, sem enviar o jogo ao servidor. Quando o cartucho tem save, dá para guardá-lo neste navegador.",
+    onde: { rotulo: "Nord Games → Abrir jogo de Super Nintendo", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-06-games-piloto-ps2",
     data: "2026-12-06",
     titulo: "Abra uma ISO de PS2 no Nord Games",
