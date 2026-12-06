@@ -1,5 +1,6 @@
-import { Gamepad2, Play, Upload } from "lucide-react";
+import { CloudUpload, Gamepad2, Play, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { bibliotecaConta, type JogoConta } from "@/react-app/games-player/bibliotecaConta";
 import { bibliotecaLocal, type JogoLocal } from "@/react-app/games-player/bibliotecaLocal";
 
 function bytesHumanos(n: number) {
@@ -18,6 +19,10 @@ function ImagemDaCapa({ arquivo }: { arquivo: Blob }) {
 
 export default function BibliotecaImportada({ dono }: { dono: string }) {
   const [jogos, setJogos] = useState<JogoLocal[]>([]);
+  const [sincronizados, setSincronizados] = useState<JogoConta[]>([]);
+  const [statusConta, setStatusConta] = useState<"carregando" | "pronta" | "indisponivel">("carregando");
+  const [operacao, setOperacao] = useState("");
+  const [confirmarNuvem, setConfirmarNuvem] = useState<string | null>(null);
   const [progresso, setProgresso] = useState<number | null>(null);
   const [aviso, setAviso] = useState("");
   const [erro, setErro] = useState("");
@@ -35,6 +40,55 @@ export default function BibliotecaImportada({ dono }: { dono: string }) {
     );
     return () => { ativo = false; };
   }, [dono]);
+
+  useEffect(() => {
+    if (!dono) return;
+    let ativo = true;
+    const ct = new AbortController();
+    void bibliotecaConta.listar(ct.signal).then(itens => {
+      if (ativo) { setSincronizados(itens ?? []); setStatusConta("pronta"); }
+    }).catch(() => { if (ativo) setStatusConta("indisponivel"); });
+    return () => { ativo = false; ct.abort(); };
+  }, [dono]);
+
+  async function operacaoConta(rotulo: string, f: () => Promise<void>) {
+    if (ocupado.current) return;
+    ocupado.current = true;
+    setOperacao(rotulo); setErro(""); setAviso("");
+    try { await f(); }
+    catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível usar a biblioteca da conta."); }
+    finally { ocupado.current = false; setOperacao(""); setProgresso(null); }
+  }
+
+  function sincronizar(jogo: JogoLocal) {
+    void operacaoConta("Salvando cartucho na sua conta…", async () => {
+      const s = await bibliotecaLocal();
+      const arquivo = await s.abrirDaBiblioteca(jogo.id, "snes");
+      const pc = await bibliotecaConta.salvar(arquivo);
+      setSincronizados(atuais => [pc, ...atuais.filter(x => x.id !== pc.id)]);
+      try {
+        await s.vincularConta(dono, jogo.id, pc.id);
+        setJogos(atuais => atuais.map(j => j.id === jogo.id ? { ...j, idConta: pc.id } : j));
+      } catch { /* A cópia na conta já foi salva: a marca neste aparelho é acessória. */ }
+      setAviso("Jogo salvo na sua conta. Ele aparece na biblioteca dos seus outros dispositivos.");
+    });
+  }
+
+  function jogarDaConta(jogo: JogoConta) {
+    void operacaoConta("Preparando o jogo neste aparelho…", async () => {
+      const local = await bibliotecaConta.preparar(dono, jogo, setProgresso);
+      window.location.assign(`/games-player/snes/index.html?jogo=${encodeURIComponent(local.id)}`);
+    });
+  }
+
+  function removerDaConta(jogo: JogoConta) {
+    void operacaoConta("Removendo a cópia na conta…", async () => {
+      await bibliotecaConta.remover(jogo.id);
+      setSincronizados(atuais => atuais.filter(x => x.id !== jogo.id));
+      setConfirmarNuvem(null);
+      setAviso("Removido da conta. As cópias que já estavam nos seus aparelhos não foram apagadas.");
+    });
+  }
 
   async function importar(arquivo: File) {
     if (ocupado.current) return;
@@ -78,7 +132,7 @@ export default function BibliotecaImportada({ dono }: { dono: string }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 id="jogos-local" className="text-lg font-black text-white">Seus jogos importados</h3>
-        <p className="text-sm text-white/70">Importe uma vez e jogue pela capa. Os arquivos ficam neste navegador, sem sincronização.</p>
+        <p className="text-sm text-white/70">Importe uma vez e jogue pela capa. Cartuchos de Super Nintendo podem ser salvos na sua conta; ISOs de PS2 ficam neste navegador.</p>
       </div>
       <button type="button" disabled={!dono || progresso !== null} onClick={() => input.current?.click()}
         className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 font-black text-slate-950 disabled:opacity-50">
@@ -89,6 +143,7 @@ export default function BibliotecaImportada({ dono }: { dono: string }) {
     </div>
     <input ref={capaInput} type="file" hidden aria-label="Imagem da capa" accept="image/png,image/jpeg,image/webp"
       onChange={e => { const imagem = e.target.files?.[0], id = editandoCapa.current; e.target.value = ""; if (imagem && id) void trocarCapa(id, imagem); }} />
+    {operacao && <p role="status" className="text-sm text-cyan-100">{operacao}</p>}
     {progresso !== null && <div role="status" className="text-sm text-cyan-100">Importando… {progresso}% <progress value={progresso} max={100} aria-label="Importação" /></div>}
     {aviso && <p role="status" className="text-sm text-emerald-200">{aviso}</p>}
     {erro && <p role="alert" className="text-sm text-amber-200">{erro}</p>}
@@ -114,11 +169,36 @@ export default function BibliotecaImportada({ dono }: { dono: string }) {
             <button type="button" onClick={() => void remover(j)} className="text-rose-200">Remover cópia</button>
             <button type="button" onClick={() => setConfirmar(null)} className="text-white/70">Cancelar</button>
           </div> : <div className="flex flex-wrap gap-3 px-2 pb-2 text-xs text-white/70">
+            {j.tipo === "snes" && statusConta === "pronta" && (sincronizados.some(x => x.id === j.idConta)
+              ? <span className="font-bold text-cyan-100">Na sua conta</span>
+              : <button type="button" disabled={!!operacao || progresso !== null} onClick={() => sincronizar(j)} className="inline-flex items-center gap-1 hover:text-cyan-200 disabled:opacity-40"><CloudUpload size={14} aria-hidden /> Salvar na conta</button>)}
             <button type="button" aria-label={`Alterar capa de ${titulo}`} onClick={() => { editandoCapa.current = j.id; capaInput.current?.click(); }} className="hover:text-cyan-200">Alterar capa</button>
             <button type="button" aria-label={`Remover ${titulo}`} onClick={() => setConfirmar(j.id)} className="hover:text-rose-200">Remover</button>
           </div>}
         </li>;
       })}
     </ul>
+    <div className="space-y-2 border-t border-white/15 pt-4">
+      <h4 className="text-base font-black text-white">Na sua conta</h4>
+      <p className="text-sm text-white/65">Aparece quando você entra na mesma conta em outro aparelho. Isso guarda a ROM, não seu progresso na partida.</p>
+      {statusConta === "indisponivel" && <p className="text-sm text-white/60">Biblioteca da conta indisponível. Seus arquivos deste aparelho continuam acessíveis.</p>}
+      {statusConta === "pronta" && !sincronizados.length && <p className="text-sm text-white/60">Nenhum cartucho salvo na conta ainda.</p>}
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Jogos na sua conta">
+        {sincronizados.map(jogo => {
+          const titulo = jogo.nome.replace(/\.[^.]+$/, "");
+          return <li key={jogo.id} className="overflow-hidden rounded-xl border border-indigo-300/30 bg-slate-950">
+            <button type="button" disabled={!!operacao || progresso !== null} aria-label={`Jogar ${titulo} da sua conta`} onClick={() => jogarDaConta(jogo)}
+              className="flex min-h-32 w-full flex-col justify-between gap-3 bg-gradient-to-br from-indigo-800 to-slate-950 p-3 text-left text-white disabled:opacity-50">
+              <span className="text-xs font-bold text-indigo-100">NA SUA CONTA · SNES</span>
+              <strong className="break-all">{titulo}</strong>
+              <span className="inline-flex items-center gap-1 text-sm font-bold text-cyan-200"><Play size={14} aria-hidden /> Jogar</span>
+            </button>
+            {confirmarNuvem === jogo.id
+              ? <p className="flex flex-wrap gap-3 p-2 text-xs"><button type="button" disabled={!!operacao} onClick={() => removerDaConta(jogo)} className="text-rose-200">Confirmar remoção da conta</button><button type="button" onClick={() => setConfirmarNuvem(null)}>Cancelar</button></p>
+              : <button type="button" onClick={() => setConfirmarNuvem(jogo.id)} className="p-2 text-xs text-white/65 hover:text-rose-200">Remover da conta</button>}
+          </li>;
+        })}
+      </ul>
+    </div>
   </section>;
 }
