@@ -1,0 +1,22 @@
+<!doctype html><meta charset=utf-8>
+<script type=module>
+import Play from './Play.js';
+const vm = await Play({locateFile:path=>new URL(path, location.href).href, mainScriptUrlOrBlob:new URL('Play.js',location.href).href});
+const paths=["/work/vfs/mc0","/work/vfs/mc1"];
+for(const dir of ['/work','/work/vfs',...paths]) vm.FS.mkdir(dir);
+const root=await navigator.storage.getDirectory();
+const test=await root.getDirectoryHandle('ps2-prova',{create:true});
+for(const [i,dir] of paths.entries()){
+  const key='card'+i+'.bin', virtual=dir+'/sintetico.bin';
+  if(location.hash!=='#restore'){
+    const bytes=new Uint8Array([6,12,i,230]);
+    vm.FS.writeFile(virtual,bytes);
+    const file=await test.getFileHandle(key,{create:true}), out=await file.createWritable();
+    await out.write(vm.FS.readFile(virtual)); await out.close();
+  } else {
+    const file=await (await test.getFileHandle(key)).getFile();
+    vm.FS.writeFile(virtual,new Uint8Array(await file.arrayBuffer()));
+  }
+}
+window.cards=paths.map(dir=>Array.from(vm.FS.readFile(dir+'/sintetico.bin')));
+</script>

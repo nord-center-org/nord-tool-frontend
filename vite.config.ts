@@ -29,10 +29,27 @@ function cspDoBuild(origens: string): Plugin {
   return {
     name: 'nord-csp',
     apply: 'build',
-    transformIndexHtml(html) {
+    transformIndexHtml(html, contexto) {
+      if (path.resolve(contexto.filename) !== path.resolve(__dirname, "index.html")) return html;
       return html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${politica}" />`);
     },
   };
+}
+
+/** O player PS2 é um documento separado; o restante do site não ganha COOP/COEP. */
+function isolamentoPs2(): Plugin {
+  const prepararServidor = (servidor: { middlewares: { use: (middleware: (
+    req: { url?: string }, res: { setHeader: (nome: string, valor: string) => void }, next: () => void,
+  ) => void) => void } }) => {
+    servidor.middlewares.use((req, res, next) => {
+      if ((req.url ?? '').startsWith('/games-player/ps2/')) {
+        res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+        res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+      }
+      next();
+    });
+  };
+  return { name: 'nord-isolamento-ps2', configureServer: prepararServidor, configurePreviewServer: prepararServidor };
 }
 
 export default defineConfig(({ command, mode }) => {
@@ -52,7 +69,15 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     // Games (multiplayer): o WebSocket das salas fica na mesma origem da API, em ws(s)://. Com API relativa, 'self' cobre.
-    plugins: [react(), cspDoBuild([origemApi, origemApi.replace(/^http/, 'ws'), origemLugia].filter(Boolean).join(' '))],
+    plugins: [react(), isolamentoPs2(), cspDoBuild([origemApi, origemApi.replace(/^http/, 'ws'), origemLugia].filter(Boolean).join(' '))],
+    build: {
+      rollupOptions: {
+        input: {
+          app: path.resolve(__dirname, 'index.html'),
+          ps2: path.resolve(__dirname, 'games-player/ps2/index.html'),
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),

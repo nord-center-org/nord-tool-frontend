@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-06-games-piloto-ps2",
+    data: "2026-12-06",
+    titulo: "Abra uma ISO de PS2 no Nord Games",
+    texto: "O player experimental lê uma ISO direto do aparelho, sem enviar o arquivo para o NordTool. É para testar em navegadores compatíveis; nem todo jogo funciona.",
+    onde: { rotulo: "Nord Games → Abrir ISO de PS2", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-06-games-launcher",
     data: "2026-12-06",
     titulo: "Nord Games com início e biblioteca",
