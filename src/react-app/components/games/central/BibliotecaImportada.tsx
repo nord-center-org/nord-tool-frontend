@@ -1,5 +1,6 @@
-import { Gamepad2, Play, Upload } from "lucide-react";
+import { CloudUpload, Gamepad2, Play, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { bibliotecaConta, type JogoConta } from "@/react-app/games-player/bibliotecaConta";
 import { bibliotecaLocal, type JogoLocal } from "@/react-app/games-player/bibliotecaLocal";
 
 function bytesHumanos(n: number) {
@@ -16,15 +17,38 @@ function ImagemDaCapa({ arquivo }: { arquivo: Blob }) {
   return url ? <img src={url} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null;
 }
 
-export default function BibliotecaImportada({ dono }: { dono: string }) {
+function CapaDoCatalogo({ id, revisao }: { id: string; revisao: number }) {
+  const [arquivo, setArquivo] = useState<Blob>();
+  useEffect(() => {
+    let ativo = true;
+    const ct = new AbortController();
+    if (revisao > 0) void bibliotecaConta.capa(id, ct.signal).then(
+      capa => { if (ativo && capa.type === "image/jpeg") setArquivo(capa); },
+      () => { if (ativo) setArquivo(undefined); },
+    );
+    return () => { ativo = false; ct.abort(); };
+  }, [id, revisao]);
+  return arquivo ? <><ImagemDaCapa arquivo={arquivo} /><span className="absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/80" /></> : null;
+}
+
+export default function BibliotecaImportada({ dono, podePublicar }: { dono: string; podePublicar: boolean }) {
   const [jogos, setJogos] = useState<JogoLocal[]>([]);
+  const [sincronizados, setSincronizados] = useState<JogoConta[]>([]);
+  const [statusConta, setStatusConta] = useState<"carregando" | "pronta" | "indisponivel">("carregando");
+  const [operacao, setOperacao] = useState("");
+  const [confirmarNuvem, setConfirmarNuvem] = useState<string | null>(null);
   const [progresso, setProgresso] = useState<number | null>(null);
   const [aviso, setAviso] = useState("");
   const [erro, setErro] = useState("");
   const [confirmar, setConfirmar] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const ocupado = useRef(false);
+  const arquivoPublicoInput = useRef<HTMLInputElement>(null);
+  const [pendente, setPendente] = useState<File | null>(null);
+  const [direitos, setDireitos] = useState(false);
   const capaInput = useRef<HTMLInputElement>(null);
+  const capaCatalogoInput = useRef<HTMLInputElement>(null);
+  const jogoParaCapa = useRef<string | null>(null);
   const editandoCapa = useRef<string | null>(null);
 
   useEffect(() => {
@@ -35,6 +59,62 @@ export default function BibliotecaImportada({ dono }: { dono: string }) {
     );
     return () => { ativo = false; };
   }, [dono]);
+
+  useEffect(() => {
+    if (!dono) return;
+    let ativo = true;
+    const ct = new AbortController();
+    void bibliotecaConta.listar(ct.signal).then(itens => {
+      if (ativo) { setSincronizados(itens ?? []); setStatusConta("pronta"); }
+    }).catch(() => { if (ativo) setStatusConta("indisponivel"); });
+    return () => { ativo = false; ct.abort(); };
+  }, [dono]);
+
+  async function operacaoConta(rotulo: string, f: () => Promise<void>) {
+    if (ocupado.current) return;
+    ocupado.current = true;
+    setOperacao(rotulo); setErro(""); setAviso("");
+    try { await f(); }
+    catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível usar a catálogo compartilhado."); }
+    finally { ocupado.current = false; setOperacao(""); setProgresso(null); }
+  }
+
+  function publicar() {
+    if (!podePublicar || !pendente || !direitos) return;
+    const arquivo = pendente;
+    void operacaoConta("Publicando no catálogo…", async () => {
+      const jogo = await bibliotecaConta.salvar(arquivo);
+      setSincronizados(atuais => [jogo, ...atuais.filter(x => x.id !== jogo.id)]);
+      setPendente(null);
+      setDireitos(false);
+      setAviso("Jogo disponível no catálogo para todos os usuários do Nord Games.");
+    });
+  }
+
+  function jogarDaConta(jogo: JogoConta) {
+    void operacaoConta("Preparando o jogo neste aparelho…", async () => {
+      const local = await bibliotecaConta.preparar(dono, jogo, setProgresso);
+      window.location.assign(`/games-player/snes/index.html?jogo=${encodeURIComponent(local.id)}`);
+    });
+  }
+
+  function capaDoCatalogo(id: string, arquivo: File) {
+    if (!podePublicar) return;
+    void operacaoConta("Atualizando a capa do catálogo…", async () => {
+      const atualizado = await bibliotecaConta.trocarCapa(id, arquivo);
+      setSincronizados(atual => atual.map(j => j.id === atualizado.id ? atualizado : j));
+      setAviso("Capa atualizada para todos no catálogo.");
+    });
+  }
+
+  function removerDaConta(jogo: JogoConta) {
+    void operacaoConta("Retirando do catálogo…", async () => {
+      await bibliotecaConta.remover(jogo.id);
+      setSincronizados(atuais => atuais.filter(x => x.id !== jogo.id));
+      setConfirmarNuvem(null);
+      setAviso("Retirado do catálogo. Cópias já baixadas e saves individuais não foram apagados.");
+    });
+  }
 
   async function importar(arquivo: File) {
     if (ocupado.current) return;
@@ -74,21 +154,55 @@ export default function BibliotecaImportada({ dono }: { dono: string }) {
     finally { ocupado.current = false; setConfirmar(null); }
   }
 
-  return <section aria-labelledby="jogos-local" className="space-y-3 rounded-2xl border border-cyan-300/20 bg-slate-950/75 p-4">
+  return <section aria-labelledby="jogos-catalogo" className="space-y-3 rounded-2xl border border-cyan-300/20 bg-slate-950/75 p-4">
+    <div className="space-y-2 border-b border-white/15 pb-4">
+      <h3 id="jogos-catalogo" className="text-lg font-black text-white">Catálogo compartilhado</h3>
+      <p className="text-sm text-white/65">Todos com acesso ao Nord Games veem os jogos daqui. O progresso de cartucho, quando disponível, fica separado por usuário e navegador.</p>
+      {podePublicar && <>
+        <button type="button" disabled={!!operacao || progresso !== null} onClick={() => arquivoPublicoInput.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-300 px-4 py-2 font-black text-slate-950 disabled:opacity-50"><CloudUpload size={18} aria-hidden /> Publicar jogo no catálogo</button>
+        <input ref={arquivoPublicoInput} type="file" hidden aria-label="Cartucho para o catálogo" accept=".sfc,.smc" onChange={e => { setPendente(e.target.files?.[0] ?? null); setDireitos(false); e.target.value = ""; }} />
+        <input ref={capaCatalogoInput} type="file" hidden aria-label="Imagem da capa do catálogo" accept="image/png,image/jpeg,image/webp" onChange={e => { const imagem = e.target.files?.[0], id = jogoParaCapa.current; e.target.value = ""; jogoParaCapa.current = null; if (imagem && id) capaDoCatalogo(id, imagem); }} />
+        {pendente && <div className="space-y-2 rounded-lg bg-white/10 p-3 text-sm text-white">
+          <p><strong>{pendente.name}</strong> ficará disponível para todos com acesso ao Nord Games.</p>
+          <label className="flex items-start gap-2"><input type="checkbox" checked={direitos} disabled={!!operacao} onChange={e => setDireitos(e.target.checked)} /> Tenho autorização para disponibilizar este jogo aos usuários.</label>
+          <div className="flex gap-3"><button type="button" disabled={!direitos || !!operacao} onClick={publicar} className="rounded-md bg-indigo-300 px-3 py-2 font-bold text-slate-950 disabled:opacity-40">Confirmar publicação</button><button type="button" disabled={!!operacao} onClick={() => { setPendente(null); setDireitos(false); }}>Cancelar</button></div>
+        </div>}
+      </>}
+      {statusConta === "indisponivel" && <p className="text-sm text-white/60">Catálogo indisponível. Seus arquivos deste aparelho continuam acessíveis.</p>}
+      {statusConta === "pronta" && !sincronizados.length && <p className="text-sm text-white/60">Nenhum cartucho publicado ainda.</p>}
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Jogos do catálogo compartilhado">
+        {sincronizados.map(jogo => {
+          const titulo = jogo.nome.replace(/\.[^.]+$/, "");
+          return <li key={jogo.id} className="overflow-hidden rounded-xl border border-indigo-300/30 bg-slate-950">
+            <button type="button" disabled={!!operacao || progresso !== null} aria-label={`Jogar ${titulo} do catálogo`} onClick={() => jogarDaConta(jogo)}
+              className="relative isolate flex min-h-32 w-full flex-col justify-between gap-3 overflow-hidden bg-gradient-to-br from-indigo-800 to-slate-950 p-3 text-left text-white disabled:opacity-50">
+              <CapaDoCatalogo key={jogo.revisaoCapa} id={jogo.id} revisao={jogo.revisaoCapa} />
+              <span className="relative text-xs font-bold text-indigo-100">CATÁLOGO · SNES</span>
+              <strong className="relative break-all">{titulo}</strong>
+              <span className="relative inline-flex items-center gap-1 text-sm font-bold text-cyan-200"><Play size={14} aria-hidden /> Jogar</span>
+            </button>
+            {podePublicar && (confirmarNuvem === jogo.id
+              ? <p className="flex flex-wrap gap-3 p-2 text-xs"><button type="button" disabled={!!operacao} onClick={() => removerDaConta(jogo)} className="text-rose-200">Confirmar retirada do catálogo</button><button type="button" onClick={() => setConfirmarNuvem(null)}>Cancelar</button></p>
+              : <div className="flex gap-2 p-2 text-xs"><button type="button" disabled={!!operacao} aria-label={`Alterar capa de ${titulo} no catálogo`} onClick={() => { jogoParaCapa.current = jogo.id; capaCatalogoInput.current?.click(); }} className="font-bold text-cyan-200">Colocar ou trocar capa</button><button type="button" onClick={() => setConfirmarNuvem(jogo.id)} className="text-white/65 hover:text-rose-200">Retirar do catálogo</button></div>)}
+          </li>;
+        })}
+      </ul>
+    </div>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 id="jogos-local" className="text-lg font-black text-white">Seus jogos importados</h3>
-        <p className="text-sm text-white/70">Importe uma vez e jogue pela capa. Os arquivos ficam neste navegador, sem sincronização.</p>
+        <h3 id="jogos-local" className="text-lg font-black text-white">Jogos neste aparelho</h3>
+        <p className="text-sm text-white/70">Arquivos importados aqui ficam neste navegador. Não são publicados no catálogo.</p>
       </div>
       <button type="button" disabled={!dono || progresso !== null} onClick={() => input.current?.click()}
         className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 font-black text-slate-950 disabled:opacity-50">
-        <Upload size={18} aria-hidden /> Importar jogo
+        <Upload size={18} aria-hidden /> Importar só neste aparelho
       </button>
       <input ref={input} type="file" hidden aria-label="Arquivo de jogo" accept=".sfc,.smc,.iso"
         onChange={e => { const arquivo = e.target.files?.[0]; e.target.value = ""; if (arquivo) void importar(arquivo); }} />
     </div>
     <input ref={capaInput} type="file" hidden aria-label="Imagem da capa" accept="image/png,image/jpeg,image/webp"
       onChange={e => { const imagem = e.target.files?.[0], id = editandoCapa.current; e.target.value = ""; if (imagem && id) void trocarCapa(id, imagem); }} />
+    {operacao && <p role="status" className="text-sm text-cyan-100">{operacao}</p>}
     {progresso !== null && <div role="status" className="text-sm text-cyan-100">Importando… {progresso}% <progress value={progresso} max={100} aria-label="Importação" /></div>}
     {aviso && <p role="status" className="text-sm text-emerald-200">{aviso}</p>}
     {erro && <p role="alert" className="text-sm text-amber-200">{erro}</p>}
@@ -120,5 +234,6 @@ export default function BibliotecaImportada({ dono }: { dono: string }) {
         </li>;
       })}
     </ul>
+
   </section>;
 }

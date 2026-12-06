@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-06-games-catalogo-compartilhado",
+    data: "2026-12-06",
+    titulo: "Jogos de Super Nintendo no catálogo compartilhado",
+    texto: "Jogos publicados por quem administra o Nord Games aparecem para todos com acesso. Abra o cartucho pela capa; seus saves continuam individuais no navegador.",
+    onde: { rotulo: "Nord Games → Biblioteca", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-06-games-piloto-snes",
     data: "2026-12-06",
     titulo: "Abra jogos de Super Nintendo no Nord Games",

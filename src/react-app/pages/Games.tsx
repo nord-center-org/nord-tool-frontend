@@ -19,6 +19,7 @@ import { ClienteSala, type EstadoConexao } from "@/react-app/components/games/re
 import type { FaseBombas, ResultadoBombas, VagaBombas } from "@/react-app/components/games/jogos/bombas/BombasTaticas";
 import { som } from "@/react-app/components/games/audio/sintetizador";
 import { useAuth } from "@/react-app/hooks/useAuth";
+import { podeAcessar } from "@/react-app/utils/sessao";
 import { avatarService } from "@/react-app/services/AvatarService";
 import { gamesService, salasService, type GameRegistro } from "@/react-app/services/GamesService";
 import { EntradasRemotas, type JogadorSala, type MaoPrivada } from "@/react-app/utils/games/sala";
@@ -657,7 +658,7 @@ export default function GamesPage() {
               <h2 id="games-biblioteca" className="text-xl font-black text-white">Biblioteca de jogos</h2>
               <p className="text-sm text-white/65" aria-live="polite">{lista.length === JOGOS.length ? `${JOGOS.length} jogos no catálogo` : `${lista.length} de ${JOGOS.length} jogos`}</p>
             </div>
-            <BibliotecaImportada key={usuario?.id ?? 0} dono={usuario?.id ? String(usuario.id) : ""} />
+            <BibliotecaImportada key={usuario?.id ?? 0} dono={usuario?.id ? String(usuario.id) : ""} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")} />
             <section data-tutorial="games-filtros" className="space-y-3 rounded-2xl bg-slate-950/60 p-4 ring-1 ring-white/10 backdrop-blur" aria-label="Filtros">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[12rem] flex-1">

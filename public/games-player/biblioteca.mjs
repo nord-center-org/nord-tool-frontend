@@ -127,3 +127,10 @@ export async function trocarCapa(dono, id, imagem) {
   await transacao('readwrite', t => t.put({...atual,capa}));
   return capa;
 }
+
+export async function vincularConta(dono, id, idConta) {
+  if (!dono || dono !== donoDaSessao() || !uuid.test(id) || !uuid.test(idConta)) throw Error('Jogo inválido.');
+  const r = await transacao('readonly', t => t.get(id));
+  if (!r || r.dono !== dono || r.tipo !== 'snes' || dono !== donoDaSessao()) throw Error('Jogo não encontrado neste aparelho.');
+  await transacao('readwrite', t => t.put({...r,idConta}));
+}

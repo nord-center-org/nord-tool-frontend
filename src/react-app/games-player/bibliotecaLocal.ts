@@ -4,6 +4,7 @@ export type JogoLocal = {
   nome: string;
   bytes: number;
   capa?: Blob;
+  idConta?: string;
 };
 
 type BibliotecaLocal = {
@@ -11,6 +12,7 @@ type BibliotecaLocal = {
   importar(dono: string, arquivo: File, progresso?: (pct: number) => void): Promise<JogoLocal>;
   abrirDaBiblioteca(id: string, tipo: JogoLocal["tipo"]): Promise<File>;
   trocarCapa(dono: string, id: string, imagem: File): Promise<Blob>;
+  vincularConta(dono: string, id: string, idConta: string): Promise<void>;
   remover(dono: string, id: string): Promise<void>;
 };
 
