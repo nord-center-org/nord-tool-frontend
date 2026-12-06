@@ -989,7 +989,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Editar as gravações",
-        texto: "Em \"Gravação\" → \"Galeria\", clicar num vídeo abre a prévia, com Editar, Renomear, Baixar e Apagar (a claquete no canto vai direto ao editor). No editor: corte, apare, mude a ordem, ponha transições, legendas e textos. Se a gravação guardou cada câmera separada, refaça o layout por trecho (uma câmera menor em cima ou embaixo da principal, lado a lado…), destaque o áudio de uma câmera num trecho (o solo de guitarra) e volte ao normal no fim, trate o áudio (ronco, chiado, equalizador, compressor, ganho) e importe o áudio da mesa, que se encaixa sozinho no vídeo (com ajuste fino em milissegundos). \"Exportar\" grava o vídeo final na Galeria.",
+        texto: "Em \"Gravação\" → \"Galeria\", clicar num vídeo abre a prévia, com Editar, Renomear, Baixar e Apagar (a claquete no canto vai direto ao editor). “Baixar” salva uma cópia em Downloads mostrando o progresso; o original continua na Galeria, e se der erro é só tentar de novo. No editor: corte, apare, mude a ordem, ponha transições, legendas e textos. Se a gravação guardou cada câmera separada, refaça o layout por trecho (uma câmera menor em cima ou embaixo da principal, lado a lado…), destaque o áudio de uma câmera num trecho (o solo de guitarra) e volte ao normal no fim, trate o áudio (ronco, chiado, equalizador, compressor, ganho) e importe o áudio da mesa, que se encaixa sozinho no vídeo (com ajuste fino em milissegundos). \"Exportar\" grava o vídeo final na Galeria.",
         alvo: { css: '[role="tab"]', texto: "Gravação" },
       },
       {
