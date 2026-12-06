@@ -17,11 +17,18 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
-    id: "2026-12-05-lugia-tempo-real",
-    data: "2026-12-05",
+    id: "2026-12-06-lugia-tempo-real",
+    data: "2026-12-06",
     titulo: "Chat da Lugia em tempo real",
     texto: "Nas conversas com pessoas (como o Rodolfo), a mensagem chega na hora para quem está com a Lugia aberta. Quem não está recebe uma notificação com o nome e o começo da mensagem; tocar nela abre a conversa.",
     onde: { rotulo: "Lugia → Com pessoas", caminho: "/lugia" },
+  },
+  {
+    id: "2026-12-06-estudio-baixar-video",
+    data: "2026-12-06",
+    titulo: "Baixar vídeo do Estúdio no app",
+    texto: "Na Galeria do Estúdio, “Baixar” agora funciona no app Android: mostra o progresso da cópia e salva em Downloads. O vídeo original continua na Galeria; se der erro, é só tocar em Baixar de novo.",
+    onde: { rotulo: "Estúdio → Gravação → Galeria", caminho: "/gestao/repertorio?aba=gravacao" },
   },
   {
     id: "2026-12-05-central-entregas",
