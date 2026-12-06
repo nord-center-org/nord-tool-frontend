@@ -1,0 +1,36 @@
+import binario from './bytes.mjs';
+
+let compilado;
+async function modulo() {
+  const bytes=Uint8Array.from(atob(binario),c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return WebAssembly.compile(await new Response(stream).arrayBuffer());
+}
+
+export async function criarMotor(dados) {
+  compilado ??= modulo();
+  const m=(await WebAssembly.instantiate(await compilado, {})).exports;
+  m._initialize();
+  const ptr=m.malloc(dados.length);
+  if (!ptr) throw Error('O aparelho não tem memória suficiente para este cartucho.');
+  try {
+    new Uint8Array(m.memory.buffer,ptr,dados.length).set(dados);
+    if(!m.nord_load(ptr,dados.length)) throw Error('O emulador não aceitou este cartucho.');
+  } finally {m.free(ptr);}
+  const view=()=>new Uint8Array(m.memory.buffer,m.nord_battery(),m.nord_battery_size());
+  return {
+    pal:Boolean(m.nord_pal()),
+    cart:{hasSram:m.nord_battery_size()>0,get sram(){return view();}},
+    close:()=>m.nord_close(),
+    runFrame:()=>m.nord_tick(),
+    setPixels:(destino)=>destino.set(new Uint8Array(m.memory.buffer,m.nord_frame(),destino.length)),
+    setPad1ButtonPressed:(i)=>m.nord_button(i,1),
+    setPad1ButtonReleased:(i)=>m.nord_button(i,0),
+    setSamples:(esq,dir,n)=>{
+      const qtd=Math.floor(n);
+      if(qtd<=0||qtd>1024)return;
+      const origem=new Int16Array(m.memory.buffer,m.nord_samples(qtd),2*qtd);
+      for(let i=0;i<qtd;i++){esq[i]=origem[2*i]/32768;dir[i]=origem[2*i+1]/32768;}
+    },
+  };
+}

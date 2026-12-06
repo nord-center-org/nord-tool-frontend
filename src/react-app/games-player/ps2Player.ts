@@ -1,4 +1,5 @@
 import "./ps2Player.css";
+import { bibliotecaLocal } from "./bibliotecaLocal";
 import { DiscoPs2, validarDiscoPs2 } from "./discoPs2";
 
 type VmPs2 = {
@@ -175,7 +176,7 @@ document.addEventListener("visibilitychange", () => {
 trocar.addEventListener("click", () => {
   if (!jogoAberto || window.confirm("Trocar o disco encerra esta sessão. O piloto não guarda os saves ao sair.")) {
     jogoAberto = false; // A pessoa já confirmou a troca; evite um segundo aviso nativo.
-    window.location.reload();
+    window.location.assign("/gestao/games?aba=biblioteca");
   }
 });
 window.addEventListener("beforeunload", (ev) => {
@@ -192,6 +193,19 @@ tela.addEventListener("webglcontextlost", () => falha("O navegador perdeu o aces
 if (verificarNavegador()) {
   estado.textContent = "Pronto para escolher um arquivo.";
   input.disabled = false;
+  const jogo = new URLSearchParams(window.location.search).get("jogo");
+  if (jogo) {
+    estado.textContent = "Abrindo a biblioteca…";
+    input.disabled = true;
+    void bibliotecaLocal().then(b => b.abrirDaBiblioteca(jogo, "ps2")).then(arquivo => {
+      input.disabled = false;
+      void abrir(arquivo);
+    }).catch(e => {
+      input.disabled = false;
+      estado.textContent = "Volte à biblioteca ou escolha outro disco.";
+      falha(e instanceof Error ? e.message : "Não foi possível abrir o jogo da biblioteca.");
+    });
+  }
 } else {
   estado.textContent = "Navegador incompatível com este piloto.";
   falha("O PS2 precisa de WebGL 2, WebAssembly, workers e isolamento de origem. Tente no Chrome ou Firefox atualizado em um computador; o app Android não foi validado.");

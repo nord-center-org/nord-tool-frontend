@@ -1,4 +1,4 @@
-/* Adaptador do NordTool; o núcleo MIT fica separado em runtime/. */
+/* Adaptador do NordTool; o núcleo LakeSnes MIT fica em lake/. */
 function log() {} // A ROM é local; não exibir ou enviar seu conteúdo.
 function getByteRep(n) {return n.toString(16).padStart(2, "0");}
 function getWordRep(n) {return n.toString(16).padStart(4, "0");}
@@ -13,7 +13,7 @@ function clearArray(a) {a.fill(0);}
   const img = ctx?.createImageData(512,480);
   let emu, audio, quadro, chave, revisao = 0, db, ocupado = false;
   const mostrar = mensagem => {estado.textContent = mensagem;};
-  const intervalo = 1000 / 60;
+
   const alvos = [
     ["B","KeyZ",0,"B"], ["Y","KeyA",1,"Y"], ["Select","ShiftLeft",2,"Select"], ["Start","Enter",3,"Start"],
     ["↑","ArrowUp",4,"Cima"], ["↓","ArrowDown",5,"Baixo"], ["←","ArrowLeft",6,"Esquerda"], ["→","ArrowRight",7,"Direita"],
@@ -112,7 +112,7 @@ function clearArray(a) {a.fill(0);}
       audio=undefined;situacao();return;
     }
     try {
-      audio = new AudioHandler();
+      audio = new AudioHandler(emu.pal ? 50 : 60);
       if (!audio.hasAudio) throw Error();
       audio.start();
       void audio.actx.resume().catch(()=>mostrar("Não foi possível ativar o som."));
@@ -122,7 +122,7 @@ function clearArray(a) {a.fill(0);}
     situacao();
   });
   function sair() {
-    cancelAnimationFrame(quadro);soltar();
+    cancelAnimationFrame(quadro);soltar();emu?.close();
     audio?.stop();void audio?.actx?.close().catch(()=>{});
     audio=undefined;emu=undefined;db?.close();db=undefined;chave=undefined;revisao=0;situacao();
   }
@@ -140,21 +140,20 @@ function clearArray(a) {a.fill(0);}
     catch(e) {mostrar(e.message);}
     finally {ocupado=false;situacao();tela.focus();}
   });
-  jogar.addEventListener("click", async () => {
-    const arquivo = input.files[0];
+  async function iniciar(arquivo, escopo = "") {
     if (!arquivo || ocupado || emu || !ctx) return;
     ocupado=true;situacao();
     try {
       if(!/\.(sfc|smc)$/i.test(arquivo.name)||arquivo.size<32768||arquivo.size>8389120) throw Error("Escolha um arquivo .sfc ou .smc de até 8 MiB.");
-      const {dados,hi}=selecionarCartucho(new Uint8Array(await arquivo.arrayBuffer()));
-      const motor = new Snes();
-      if (!motor.loadRom(dados,hi)) throw Error("O cartucho não foi aceito.");
-      motor.reset(true);
+      const {dados}=selecionarCartucho(new Uint8Array(await arquivo.arrayBuffer()));
+      const {criarMotor}=await import("./lake/motor.mjs");
+      const motor = await criarMotor(dados);
+      const intervalo = 1000 / (motor.pal ? 50 : 60);
       let nota = "";
       if (motor.cart.hasSram) {
         try {
           const hash = await crypto.subtle.digest("SHA-256",dados);
-          chave=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+          chave=escopo+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
           db=await abrirBanco();
           const s=await lerSave();
           if(s) {
@@ -182,6 +181,21 @@ function clearArray(a) {a.fill(0);}
       quadro=requestAnimationFrame(desenhar);
     } catch(e) {sair();mostrar(e.message || "Não foi possível abrir esse jogo.");}
     finally {ocupado=false;situacao();}
-  });
+  }
+  jogar.addEventListener("click", () => void iniciar(input.files[0]));
   situacao();
+  const jogo = new URLSearchParams(location.search).get("jogo");
+  if (jogo && ctx) {
+    mostrar("Abrindo a biblioteca…");
+    ocupado=true;situacao();
+    void import("../biblioteca.mjs").then(async b=>{
+      const dono = b.donoDaSessao();
+      const arquivo = await b.abrirDaBiblioteca(jogo,"snes");
+      ocupado=false;
+      return iniciar(arquivo,dono+":");
+    }).catch(e=>{
+      ocupado=false;situacao();
+      mostrar(e.message || "Não foi possível abrir o jogo da biblioteca.");
+    });
+  }
 })();
