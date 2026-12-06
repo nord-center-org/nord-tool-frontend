@@ -359,8 +359,8 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       cabecalho("Games", "A Central de jogos do NordTool: tudo (capas, cenários, personagens e sons) é gerado por código, sem baixar nada."),
       {
         titulo: "Ache o jogo",
-        texto: "Busque pelo nome, filtre por categoria, quantidade de jogadores (1P a 8P), 2D ou 3D, e veja só os disponíveis ou os seus favoritos (♥ na capa).",
-        alvo: { css: '[data-tutorial="games-filtros"]' },
+        texto: "No Início, navegue pelas sugestões em destaque. Abra Biblioteca para ver todos os jogos, buscar pelo nome ou filtrar por categoria, jogadores, 2D, 3D e favoritos.",
+        alvo: [{ css: '[data-tutorial="games-filtros"]' }, { css: '[data-tutorial="games-biblioteca"]' }],
       },
       {
         titulo: "Escolha na grade",

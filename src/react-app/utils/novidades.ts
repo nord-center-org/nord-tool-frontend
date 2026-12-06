@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-06-games-launcher",
+    data: "2026-12-06",
+    titulo: "Nord Games com início e biblioteca",
+    texto: "Passe pelos jogos em destaque no carrossel ou abra Biblioteca para ver todos os títulos e filtrar seus favoritos.",
+    onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-06-estudio-baixar-video",
     data: "2026-12-06",
     titulo: "Baixar vídeo do Estúdio no app",
