@@ -2,7 +2,28 @@ import { apiBlob, apiFetch } from "@/react-app/services/apiClient";
 import { bibliotecaLocal } from "./bibliotecaLocal";
 
 const base = "/games/biblioteca";
-export type JogoConta = { id: string; nome: string; bytes: number; sha256: string; criadoEm: string };
+export type JogoConta = { id: string; nome: string; bytes: number; sha256: string; criadoEm: string; revisaoCapa: number };
+
+async function prepararCapa(arquivo: File): Promise<Blob> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type) || arquivo.size > 8 * 1024 * 1024) {
+    throw new Error("Escolha uma imagem JPG, PNG ou WebP de até 8 MiB.");
+  }
+  const imagem = await createImageBitmap(arquivo);
+  try {
+    const escala = Math.min(1, 512 / Math.max(imagem.width, imagem.height));
+    const tela = document.createElement("canvas");
+    tela.width = Math.max(1, Math.round(imagem.width * escala));
+    tela.height = Math.max(1, Math.round(imagem.height * escala));
+    const ctx = tela.getContext("2d");
+    if (!ctx) throw new Error("O navegador não conseguiu preparar a capa.");
+    ctx.fillStyle = "#10162b";
+    ctx.fillRect(0, 0, tela.width, tela.height);
+    ctx.drawImage(imagem, 0, 0, tela.width, tela.height);
+    const jpg = await new Promise<Blob | null>(resolve => tela.toBlob(resolve, "image/jpeg", 0.8));
+    if (!jpg || jpg.type !== "image/jpeg" || jpg.size > 256 * 1024) throw new Error("Não foi possível preparar essa imagem.");
+    return jpg;
+  } finally { imagem.close(); }
+}
 
 export const bibliotecaConta = {
   listar: (signal?: AbortSignal) => apiFetch<JogoConta[]>(base, { cache: "no-store", signal }),
@@ -11,6 +32,12 @@ export const bibliotecaConta = {
     form.append("arquivo", arquivo, arquivo.name);
     form.append("distribuicaoConfirmada", "true");
     return apiFetch<JogoConta>(base, { method: "POST", body: form });
+  },
+  capa: (id: string, signal?: AbortSignal) => apiBlob(`${base}/${encodeURIComponent(id)}/capa`, { cache: "no-store", signal }),
+  trocarCapa: async (id: string, arquivo: File) => {
+    const form = new FormData();
+    form.append("imagem", await prepararCapa(arquivo), "capa.jpg");
+    return apiFetch<JogoConta>(`${base}/${encodeURIComponent(id)}/capa`, { method: "PUT", body: form });
   },
   remover: (id: string) => apiFetch<void>(`${base}/${encodeURIComponent(id)}`, { method: "DELETE" }),
   async preparar(dono: string, jogo: JogoConta, progresso: (p: number) => void) {

@@ -17,6 +17,20 @@ function ImagemDaCapa({ arquivo }: { arquivo: Blob }) {
   return url ? <img src={url} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null;
 }
 
+function CapaDoCatalogo({ id, revisao }: { id: string; revisao: number }) {
+  const [arquivo, setArquivo] = useState<Blob>();
+  useEffect(() => {
+    let ativo = true;
+    const ct = new AbortController();
+    if (revisao > 0) void bibliotecaConta.capa(id, ct.signal).then(
+      capa => { if (ativo && capa.type === "image/jpeg") setArquivo(capa); },
+      () => { if (ativo) setArquivo(undefined); },
+    );
+    return () => { ativo = false; ct.abort(); };
+  }, [id, revisao]);
+  return arquivo ? <><ImagemDaCapa arquivo={arquivo} /><span className="absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/80" /></> : null;
+}
+
 export default function BibliotecaImportada({ dono, podePublicar }: { dono: string; podePublicar: boolean }) {
   const [jogos, setJogos] = useState<JogoLocal[]>([]);
   const [sincronizados, setSincronizados] = useState<JogoConta[]>([]);
@@ -33,6 +47,8 @@ export default function BibliotecaImportada({ dono, podePublicar }: { dono: stri
   const [pendente, setPendente] = useState<File | null>(null);
   const [direitos, setDireitos] = useState(false);
   const capaInput = useRef<HTMLInputElement>(null);
+  const capaCatalogoInput = useRef<HTMLInputElement>(null);
+  const jogoParaCapa = useRef<string | null>(null);
   const editandoCapa = useRef<string | null>(null);
 
   useEffect(() => {
@@ -79,6 +95,15 @@ export default function BibliotecaImportada({ dono, podePublicar }: { dono: stri
     void operacaoConta("Preparando o jogo neste aparelho…", async () => {
       const local = await bibliotecaConta.preparar(dono, jogo, setProgresso);
       window.location.assign(`/games-player/snes/index.html?jogo=${encodeURIComponent(local.id)}`);
+    });
+  }
+
+  function capaDoCatalogo(id: string, arquivo: File) {
+    if (!podePublicar) return;
+    void operacaoConta("Atualizando a capa do catálogo…", async () => {
+      const atualizado = await bibliotecaConta.trocarCapa(id, arquivo);
+      setSincronizados(atual => atual.map(j => j.id === atualizado.id ? atualizado : j));
+      setAviso("Capa atualizada para todos no catálogo.");
     });
   }
 
@@ -136,6 +161,7 @@ export default function BibliotecaImportada({ dono, podePublicar }: { dono: stri
       {podePublicar && <>
         <button type="button" disabled={!!operacao || progresso !== null} onClick={() => arquivoPublicoInput.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-300 px-4 py-2 font-black text-slate-950 disabled:opacity-50"><CloudUpload size={18} aria-hidden /> Publicar jogo no catálogo</button>
         <input ref={arquivoPublicoInput} type="file" hidden aria-label="Cartucho para o catálogo" accept=".sfc,.smc" onChange={e => { setPendente(e.target.files?.[0] ?? null); setDireitos(false); e.target.value = ""; }} />
+        <input ref={capaCatalogoInput} type="file" hidden aria-label="Imagem da capa do catálogo" accept="image/png,image/jpeg,image/webp" onChange={e => { const imagem = e.target.files?.[0], id = jogoParaCapa.current; e.target.value = ""; jogoParaCapa.current = null; if (imagem && id) capaDoCatalogo(id, imagem); }} />
         {pendente && <div className="space-y-2 rounded-lg bg-white/10 p-3 text-sm text-white">
           <p><strong>{pendente.name}</strong> ficará disponível para todos com acesso ao Nord Games.</p>
           <label className="flex items-start gap-2"><input type="checkbox" checked={direitos} disabled={!!operacao} onChange={e => setDireitos(e.target.checked)} /> Tenho autorização para disponibilizar este jogo aos usuários.</label>
@@ -149,14 +175,15 @@ export default function BibliotecaImportada({ dono, podePublicar }: { dono: stri
           const titulo = jogo.nome.replace(/\.[^.]+$/, "");
           return <li key={jogo.id} className="overflow-hidden rounded-xl border border-indigo-300/30 bg-slate-950">
             <button type="button" disabled={!!operacao || progresso !== null} aria-label={`Jogar ${titulo} do catálogo`} onClick={() => jogarDaConta(jogo)}
-              className="flex min-h-32 w-full flex-col justify-between gap-3 bg-gradient-to-br from-indigo-800 to-slate-950 p-3 text-left text-white disabled:opacity-50">
-              <span className="text-xs font-bold text-indigo-100">CATÁLOGO · SNES</span>
-              <strong className="break-all">{titulo}</strong>
-              <span className="inline-flex items-center gap-1 text-sm font-bold text-cyan-200"><Play size={14} aria-hidden /> Jogar</span>
+              className="relative isolate flex min-h-32 w-full flex-col justify-between gap-3 overflow-hidden bg-gradient-to-br from-indigo-800 to-slate-950 p-3 text-left text-white disabled:opacity-50">
+              <CapaDoCatalogo key={jogo.revisaoCapa} id={jogo.id} revisao={jogo.revisaoCapa} />
+              <span className="relative text-xs font-bold text-indigo-100">CATÁLOGO · SNES</span>
+              <strong className="relative break-all">{titulo}</strong>
+              <span className="relative inline-flex items-center gap-1 text-sm font-bold text-cyan-200"><Play size={14} aria-hidden /> Jogar</span>
             </button>
             {podePublicar && (confirmarNuvem === jogo.id
               ? <p className="flex flex-wrap gap-3 p-2 text-xs"><button type="button" disabled={!!operacao} onClick={() => removerDaConta(jogo)} className="text-rose-200">Confirmar retirada do catálogo</button><button type="button" onClick={() => setConfirmarNuvem(null)}>Cancelar</button></p>
-              : <button type="button" onClick={() => setConfirmarNuvem(jogo.id)} className="p-2 text-xs text-white/65 hover:text-rose-200">Retirar do catálogo</button>)}
+              : <div className="flex gap-2 p-2 text-xs"><button type="button" disabled={!!operacao} aria-label={`Alterar capa de ${titulo} no catálogo`} onClick={() => { jogoParaCapa.current = jogo.id; capaCatalogoInput.current?.click(); }} className="font-bold text-cyan-200">Colocar ou trocar capa</button><button type="button" onClick={() => setConfirmarNuvem(jogo.id)} className="text-white/65 hover:text-rose-200">Retirar do catálogo</button></div>)}
           </li>;
         })}
       </ul>
