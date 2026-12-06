@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FILTROS_CENTRAL, JOGOS, filtrarJogos } from "./catalogo.ts";
+import { FILTROS_CENTRAL, JOGOS, destaquesDaCentral, filtrarJogos } from "./catalogo.ts";
 
 test("32 jogos, ids únicos, 1 a 8 jogadores", () => {
   assert.equal(JOGOS.length, 32);
@@ -42,4 +42,18 @@ test("nada de arquivo de imagem ou som nos jogos: tudo é gerado por código", (
   };
   raizes.forEach(andar);
   assert.deepEqual(achados, []);
+});
+
+test("a biblioteca sem filtros mantém todos os títulos e a curadoria não altera o catálogo", () => {
+  const ordem = JOGOS.map(j => j.id);
+  const escolhidos = destaquesDaCentral(JOGOS);
+  assert.deepEqual(escolhidos.map(j => j.id), ["bombas", "kart", "cozinha", "hexagonos", "encaixe"]);
+  assert.deepEqual(JOGOS.map(j => j.id), ordem);
+  assert.equal(filtrarJogos(JOGOS, FILTROS_CENTRAL, new Set()).length, JOGOS.length);
+});
+
+test("a curadoria nunca recomenda um título ausente ou indisponível", () => {
+  const reduzido = JOGOS.filter(j => j.id !== "bombas").map(j => j.id === "kart" ? { ...j, disponivel: false } : j);
+  assert.deepEqual(destaquesDaCentral(reduzido).map(j => j.id), ["cozinha", "hexagonos", "encaixe"]);
+  assert.deepEqual(destaquesDaCentral([]), []);
 });

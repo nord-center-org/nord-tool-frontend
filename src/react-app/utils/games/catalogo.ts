@@ -258,3 +258,10 @@ export function filtrarJogos(lista: Jogo[], f: FiltrosCentral, favoritos: Set<st
 }
 
 export const CATEGORIAS = [...new Set(JOGOS.map(j => j.categoria))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+/** Curadoria editorial enquanto a API não fornece contagem global de partidas por jogo. */
+export function destaquesDaCentral(catalogo: readonly Jogo[]): Jogo[] {
+  const ids = ["bombas", "kart", "cozinha", "hexagonos", "encaixe"];
+  const disponiveis = new Map(catalogo.filter(j => j.disponivel).map(j => [j.id, j]));
+  return ids.flatMap(id => disponiveis.has(id) ? [disponiveis.get(id)!] : []);
+}
