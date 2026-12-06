@@ -24,6 +24,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Gestão Individual → Games", caminho: "/gestao/games" },
   },
   {
+    id: "2026-12-06-lugia-tempo-real",
+    data: "2026-12-06",
+    titulo: "Chat da Lugia em tempo real",
+    texto: "Nas conversas com pessoas (como o Rodolfo), a mensagem chega na hora para quem está com a Lugia aberta. Quem não está recebe uma notificação com o nome e o começo da mensagem; tocar nela abre a conversa.",
+    onde: { rotulo: "Lugia → Com pessoas", caminho: "/lugia" },
+  },
+  {
     id: "2026-12-06-estudio-baixar-video",
     data: "2026-12-06",
     titulo: "Baixar vídeo do Estúdio no app",
