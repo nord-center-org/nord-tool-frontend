@@ -645,6 +645,13 @@ export default function GamesPage() {
           })}
         </nav>
 
+        <a href="/games-player/snes/index.html" target="_blank" rel="noopener noreferrer"
+          className="inline-flex min-h-11 flex-wrap items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-bold ring-1 ring-white/15 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300">
+          <Gamepad2 className="h-5 w-5" aria-hidden />Abrir jogo de Super Nintendo
+          <span className="text-xs font-medium text-cyan-100">.sfc / .smc · Experimental</span>
+          <span className="sr-only"> (abre em outra aba)</span>
+        </a>
+
         {!biblioteca ? (
           <LauncherGames destaques={DESTAQUES} totalJogos={JOGOS.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={(j, onde) => {
             setJogoAtual(j.id); setOndeJogar(onde); setAberto(j);
