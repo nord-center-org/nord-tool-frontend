@@ -25,7 +25,9 @@ self.addEventListener("notificationclick", evento => {
   evento.waitUntil((async () => {
     const janelas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const janela of janelas) {
-      if (new URL(janela.url).origin === self.location.origin) {
+      const url = new URL(janela.url);
+      // A sessão do emulador roda noutra aba e não deve ser interrompida por um aviso.
+      if (url.origin === self.location.origin && !url.pathname.startsWith("/games-player/")) {
         await janela.focus();
         if ("navigate" in janela) { try { await janela.navigate(destino); } catch (e) { /* abre pela janela atual */ } }
         return;

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>PS2 no navegador · Nord Games</title>
+    <script type="module" src="/src/react-app/games-player/ps2Player.ts"></script>
+  </head>
+  <body>
+    <main>
+      <a href="/gestao/games">← Voltar ao Nord Games</a>
+      <header>
+        <p class="eyebrow">Nord Games · Experimental</p>
+        <h1>PS2 no navegador</h1>
+        <p>Abra uma ISO da sua própria mídia. O navegador lê só o trecho necessário; o arquivo não é enviado ao NordTool.</p>
+      </header>
+      <section aria-labelledby="iniciar">
+        <h2 id="iniciar">Disco local</h2>
+        <label for="iso">Escolher arquivo .iso</label>
+        <input id="iso" type="file" accept=".iso,application/x-iso9660-image" disabled>
+        <p id="estado" role="status" aria-live="polite">Verificando o suporte do navegador…</p>
+        <p id="aviso" role="alert" hidden></p>
+        <button type="button" id="trocar" hidden>Escolher outro disco</button>
+      </section>
+      <section aria-labelledby="jogo">
+        <h2 id="jogo">Tela</h2>
+        <canvas id="outputCanvas" width="640" height="480" tabindex="0" aria-label="Tela do emulador PlayStation 2"></canvas>
+        <p id="fps" aria-live="off"></p>
+        <details id="instrucoes">
+          <summary>Controles</summary>
+          <p>Com a tela em foco: setas, A (quadrado), Z (cruz), S (triângulo), X (círculo), Enter (Start), Backspace (Select). Analógicos: F/H/T/G e J/L/I/K; ombros: 1/2/3 e 8/9/0.</p>
+          <div id="toque" aria-label="Controle de toque"></div>
+        </details>
+      </section>
+      <aside>
+        <h2>Limites do piloto</h2>
+        <p>Nem toda ISO funciona. O desempenho varia por aparelho; o app Android ainda não foi validado. Nesta versão, saves não são preservados ao sair ou trocar o disco.</p>
+        <a href="./runtime/LICENSE.txt">Licença do núcleo Play!</a>
+      </aside>
+    </main>
+    <noscript>Ative JavaScript para usar o emulador.</noscript>
+  </body>
+</html>
