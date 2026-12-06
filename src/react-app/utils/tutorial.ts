@@ -255,6 +255,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         texto: "“Com pessoas” mostra só as conversas com alguém da equipe. O número vermelho conta as mensagens que você ainda não leu; abaixo da sua última mensagem aparece “Enviada” ou “Lida”. A conversa aparece para você e para a pessoa, e as novas chegam sozinhas enquanto ela está aberta.",
         alvo: { css: '[aria-label="Quais conversas mostrar"]' },
       },
+      {
+        titulo: "Mensagem na hora e aviso no celular",
+        texto: "Com a bolinha verde, a mensagem de quem conversa com você aparece na hora, sem recarregar. Se você não estiver na tela, chega uma notificação com o nome e o começo da mensagem; tocar nela abre a conversa. Para receber no celular ou no computador, ative as notificações em Configurações.",
+        alvo: { css: '[aria-label="Mensagens em tempo real"]' },
+      },
     ],
   },
   "/mapeamentos/pendencias": {
