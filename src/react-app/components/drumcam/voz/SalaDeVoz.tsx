@@ -19,7 +19,7 @@ const pedirEntrada = (codigo: string, corpo: { nome: string; retomar?: string })
  * Drumcam v8 — Sala de Voz (call em áudio entre músicos, em malha WebRTC). O servidor só apresenta os participantes
  * e repassa o sinal; o áudio vai direto entre os aparelhos. Fica montada ao trocar de aba do Drumcam: a call não cai.
  */
-export default function SalaDeVoz({ ativa = true }: { ativa?: boolean }) {
+export default function SalaDeVoz({ ativa = true, aoMudarEstado }: { ativa?: boolean; aoMudarEstado?: (conectada: boolean) => void }) {
   const nome = useMemo(nomeDaSessao, []);
   const chamada = useMemo(() => new ChamadaDeVoz({ urlDoSocket, reentrar: (codigo, retomar) => pedirEntrada(codigo, { nome, retomar }) }, nome), [nome]);
   const [, redesenhar] = useReducer((n: number) => n + 1, 0);
@@ -34,15 +34,18 @@ export default function SalaDeVoz({ ativa = true }: { ativa?: boolean }) {
   useEffect(() => chamada.aoMudar(redesenhar), [chamada]);
   useEffect(() => () => chamada.sair(), [chamada]);
 
+  const pedidoSalas = useRef(0);
   const atualizarSalas = useCallback(async (signal?: AbortSignal) => {
+    const pedido = ++pedidoSalas.current;
     try {
       const novas = await listarSalas(signal);
-      if (!signal?.aborted) { setSalas(novas ?? []); setErroLista(false); }
+      if (!signal?.aborted && pedido === pedidoSalas.current) { setSalas(novas ?? []); setErroLista(false); }
     } catch {
-      if (!signal?.aborted) { setSalas(null); setErroLista(true); }
+      if (!signal?.aborted && pedido === pedidoSalas.current) { setSalas(null); setErroLista(true); }
     }
   }, []);
   const estadoAtual = chamada.estado;
+  useEffect(() => { aoMudarEstado?.(estadoAtual === "conectado"); }, [aoMudarEstado, estadoAtual]);
   useEffect(() => {
     if (!ativa || estadoAtual !== "desconectado") return;
     const ctl = new AbortController();

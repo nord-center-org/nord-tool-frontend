@@ -1,7 +1,7 @@
 import {
-  AlertTriangle, BarChart3, Book, BookOpen, Box, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
+  AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
   FileCheck, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
-  Music, Network, NotebookPen, Package, PiggyBank, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wrench, type LucideIcon,
+  Film, Music, Network, NotebookPen, Package, PiggyBank, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -74,6 +74,8 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
     items: [
       { path: "/ferramentas/mapas-mentais", label: "Mapas mentais", icon: Network },
       { path: "/ferramentas/editor-imagem", label: "Editor de imagem", icon: ImagePlus },
+      { path: "/ferramentas/editor-video", label: "Editor de vídeo", icon: Film },
+      { path: "/ferramentas/editor-audio", label: "Editor de áudio", icon: AudioLines },
       { path: "/ferramentas/design", label: "Design livre", icon: Shapes },
     ],
   },

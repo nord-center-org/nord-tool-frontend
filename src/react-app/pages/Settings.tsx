@@ -26,6 +26,7 @@ import AppAndroidConfig from "../components/appAndroid/AppAndroidConfig";
 import { infoDoApp } from "../utils/appAndroid";
 import PixConfig from "../components/configuracoes/PixConfig";
 import BuscaConfiguracoes from "../components/configuracoes/BuscaConfiguracoes";
+import SessaoAtivaConfig from "../components/configuracoes/SessaoAtivaConfig";
 import { CATEGORIAS_CONFIG, OPCOES_CONFIG, categoriasVisiveis, type CategoriaConfig } from "../utils/buscaConfiguracoes";
 
 type AbaCadastro = "empresas" | "cargos" | "permissoes" | "ferramentas";
@@ -39,10 +40,10 @@ const ROTULOS_OBRAS_CONTROLE_CHAVES: Record<string, string> = {
 const normalizarIdObraControleChaves = (id: unknown): string =>
   typeof id === "string" && Object.prototype.hasOwnProperty.call(ROTULOS_OBRAS_CONTROLE_CHAVES, id) ? id : "";
 
-function Grupo({ categoria, children }: { categoria: CategoriaConfig; children: ReactNode }) {
+function Grupo({ categoria, ativo, children }: { categoria: CategoriaConfig; ativo: boolean; children: ReactNode }) {
   const titulo = CATEGORIAS_CONFIG.find(c => c.id === categoria)?.titulo;
   return (
-    <div id={`cat-${categoria}`} data-categoria={categoria} className="scroll-mt-4 space-y-4" aria-labelledby={`titulo-cat-${categoria}`} role="group">
+    <div id={`cat-${categoria}`} hidden={!ativo} className="scroll-mt-4 space-y-4" aria-labelledby={`titulo-cat-${categoria}`} role="group">
       <h2 id={`titulo-cat-${categoria}`} className="text-xs font-bold uppercase tracking-wider text-slate-400">{titulo}</h2>
       {children}
     </div>
@@ -51,7 +52,7 @@ function Grupo({ categoria, children }: { categoria: CategoriaConfig; children: 
 
 function Item({ id, destacado, children }: { id: string; destacado: string | null; children: ReactNode }) {
   return (
-    <div id={`opt-${id}`} data-opcao={id} data-destacado={destacado === id ? "true" : undefined}
+    <div id={`opt-${id}`} data-opcao={id} tabIndex={-1} data-destacado={destacado === id ? "true" : undefined}
       className={`scroll-mt-4 rounded-2xl transition-shadow duration-300 ${destacado === id ? "ring-4 ring-amber-300 ring-offset-2" : ""}`}>
       {children}
     </div>
@@ -67,8 +68,7 @@ export default function SettingsPage() {
   const [categoriaAtiva, setCategoriaAtiva] = useState<CategoriaConfig>("conta");
   const [destacado, setDestacado] = useState<string | null>(null);
   const tempoDestaque = useRef<number | undefined>(undefined);
-  // Depois de um salto (menu ou busca), a rolagem suave não troca a categoria escolhida.
-  const travaMenuAte = useRef(0);
+  const categoriaVisivel = categorias.some(c => c.id === categoriaAtiva) ? categoriaAtiva : "conta";
   const { fases: fasesDaObra, obra: obraAtual } = useObra();
   const [obrasAberto, setObrasAberto] = useState(false);
   const [equipeAberto, setEquipeAberto] = useState(false);
@@ -91,8 +91,8 @@ export default function SettingsPage() {
 
   const irParaCategoria = (c: CategoriaConfig) => {
     setCategoriaAtiva(c);
-    travaMenuAte.current = Date.now() + 1200;
-    document.getElementById(`cat-${c}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setDestacado(null);
+    window.clearTimeout(tempoDestaque.current);
   };
 
   // Busca: abre a seção recolhida, rola até a opção e a destaca por alguns segundos.
@@ -103,33 +103,17 @@ export default function SettingsPage() {
     if (id === "unidades") setShowApartmentList(true);
     const c = OPCOES_CONFIG.find(o => o.id === id)?.categoria;
     if (c) setCategoriaAtiva(c);
-    travaMenuAte.current = Date.now() + 1200;
     setDestacado(id);
     window.clearTimeout(tempoDestaque.current);
     tempoDestaque.current = window.setTimeout(() => setDestacado(null), 2600);
-    window.requestAnimationFrame(() => document.getElementById(`opt-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
   }, []);
   useEffect(() => () => window.clearTimeout(tempoDestaque.current), []);
-
-  // O menu acompanha a rolagem: fica ativa a última categoria cujo topo já chegou perto do alto da tela.
   useEffect(() => {
-    if (loading) return;
-    let quadro = 0;
-    const medir = () => {
-      cancelAnimationFrame(quadro);
-      if (Date.now() < travaMenuAte.current) return;
-      quadro = requestAnimationFrame(() => {
-        const limite = Math.min(window.innerHeight * 0.3, 140);
-        let atual: CategoriaConfig | null = null;
-        document.querySelectorAll<HTMLElement>("[data-categoria]").forEach(e => {
-          if (e.getBoundingClientRect().top <= limite) atual = e.dataset.categoria as CategoriaConfig;
-        });
-        if (atual) setCategoriaAtiva(atual);
-      });
-    };
-    document.addEventListener("scroll", medir, { capture: true, passive: true });
-    return () => { document.removeEventListener("scroll", medir, { capture: true }); cancelAnimationFrame(quadro); };
-  }, [loading]);
+    if (!destacado) return;
+    const alvo = document.getElementById(`opt-${destacado}`);
+    alvo?.focus({ preventScroll: true });
+    alvo?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
+  }, [destacado]);
   const [showFilters, setShowFilters] = useState(false);
 
   const [preCarregamento, setPreCarregamento] = useState<PreCarregamento>(() => lerPreCarregamento(localStorage));
@@ -256,13 +240,13 @@ export default function SettingsPage() {
       <div className="flex flex-col gap-4 md:flex-row md:items-start">
         <nav aria-label="Categorias das configurações" className="-mx-1 flex shrink-0 gap-1 overflow-x-auto px-1 pb-1 md:sticky md:top-4 md:w-56 md:flex-col md:overflow-visible">
           {categorias.map(c => (
-            <button key={c.id} type="button" onClick={() => irParaCategoria(c.id)} aria-current={categoriaAtiva === c.id ? "true" : undefined}
-              className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-bold transition-colors ${categoriaAtiva === c.id ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{c.titulo}</button>
+            <button key={c.id} type="button" id={`config-nav-${c.id}`} onClick={() => irParaCategoria(c.id)} aria-controls={`cat-${c.id}`} aria-current={categoriaVisivel === c.id ? "true" : undefined}
+              className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-bold transition-colors ${categoriaVisivel === c.id ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{c.titulo}</button>
           ))}
         </nav>
 
         <div className="min-w-0 flex-1 space-y-8 rounded-3xl border border-slate-200/60 bg-white p-4 shadow-sm md:p-6">
-          <Grupo categoria="conta">
+          <Grupo categoria="conta" ativo={categoriaVisivel === "conta"}>
             <Item id="conta" destacado={destacado}>
               {usuario && (
                 <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 p-5 shadow-sm" aria-labelledby="config-conta">
@@ -294,8 +278,13 @@ export default function SettingsPage() {
               )}
 
             </Item>
+            {ehAdmin && (
+              <Item id="sessao-ativa" destacado={destacado}>
+                <SessaoAtivaConfig />
+              </Item>
+            )}
           </Grupo>
-          <Grupo categoria="obra">
+          <Grupo categoria="obra" ativo={categoriaVisivel === "obra"}>
             <Item id="controle-chaves" destacado={destacado}>
               <section className="rounded-2xl border border-slate-200 p-5 shadow-sm" aria-labelledby="config-controle-chaves">
                 <div className="flex items-start gap-4">
@@ -595,24 +584,24 @@ export default function SettingsPage() {
             </button>
           </div>
           </Grupo>
-          <Grupo categoria="aparencia">
+          <Grupo categoria="aparencia" ativo={categoriaVisivel === "aparencia"}>
             <Item id="aparencia" destacado={destacado}>
               <AparenciaConfig />
             </Item>
           </Grupo>
-          <Grupo categoria="notificacoes">
+          <Grupo categoria="notificacoes" ativo={categoriaVisivel === "notificacoes"}>
             <Item id="notificacoes" destacado={destacado}>
               <NotificacoesConfig />
             </Item>
           </Grupo>
           {ehAdmin && (
             <>
-              <Grupo categoria="integracoes">
+              <Grupo categoria="integracoes" ativo={categoriaVisivel === "integracoes"}>
                 <Item id="pix" destacado={destacado}>
                   <PixConfig />
                 </Item>
               </Grupo>
-              <Grupo categoria="administracao">
+              <Grupo categoria="administracao" ativo={categoriaVisivel === "administracao"}>
                 <Item id="administracao" destacado={destacado}>
                     <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 p-5 shadow-sm" aria-labelledby="config-administracao">
                       <div className="flex items-start gap-4">
@@ -639,7 +628,7 @@ export default function SettingsPage() {
             </>
           )}
           {noApp && (
-            <Grupo categoria="sobre">
+            <Grupo categoria="sobre" ativo={categoriaVisivel === "sobre"}>
               <Item id="app-android" destacado={destacado}>
                 <AppAndroidConfig />
               </Item>

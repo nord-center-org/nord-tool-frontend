@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { GravacaoEstudioProvider } from "@/react-app/components/drumcam/GravacaoEstudioProvider";
 import { Outlet, NavLink, useLocation, useNavigate } from "react-router";
 import ErrorBoundary from "@/react-app/components/ErrorBoundary";
 import GatinhoSecreto from "@/react-app/components/davi/GatinhoSecreto";
@@ -387,6 +388,7 @@ export default function Layout() {
         {/* Games e Estúdio: a área toda fica escura, cada um com o seu ambiente (sem moldura clara em volta). */}
         <div className={`flex-1 overflow-auto h-full ${location.pathname.startsWith("/gestao/games") ? "bg-[#05060f]" : location.pathname.startsWith("/gestao/repertorio") ? "nt-estudio nt-estudio-fundo" : ""}`}>
           <div className={`transition-all duration-300 h-full px-3 pb-6 pt-16 sm:px-4 ${!sidebarOpen ? "md:pl-20 md:pr-20 md:pt-6" : "md:p-8 md:pr-20"}`}>
+            <GravacaoEstudioProvider>
             <ErrorBoundary resetKey={location.pathname}>
               <ExigeModuloDaRota>
                 {/* Trocar de obra recarrega a tela com os dados da nova obra. */}
@@ -398,6 +400,7 @@ export default function Layout() {
                 </div>
               </ExigeModuloDaRota>
             </ErrorBoundary>
+            </GravacaoEstudioProvider>
           </div>
         </div>
       </main>

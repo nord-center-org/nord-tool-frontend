@@ -331,13 +331,14 @@ const hora = (s: number) => {
 
 /** Legendas do vídeo editado em SRT (as que caíram num trecho cortado ficam de fora). */
 export function paraSrt(p: Pick<ProjetoEdicao, "textos" | "cortes">): string {
-  const itens = p.textos
-    .filter(t => t.estilo === "legenda" && t.texto.trim())
-    .map(t => ({ t, a: paraEditado(p.cortes, t.inicio), b: paraEditado(p.cortes, t.fim) }))
-    .filter(x => x.a !== null)
-    .map(x => ({ ...x, b: x.b ?? (x.a as number) + (x.t.fim - x.t.inicio) }))
-    .sort((x, y) => (x.a as number) - (y.a as number));
-  return itens.map((x, i) => `${i + 1}\n${hora(x.a as number)} --> ${hora(x.b)}\n${x.t.texto.trim()}\n`).join("\n");
+  const inicios = iniciosEditados(p.cortes);
+  const itens = p.textos.filter(t => t.estilo === "legenda" && t.texto.trim()).flatMap(t =>
+    p.cortes.flatMap((c, i) => {
+      const a = Math.max(t.inicio, c.inicio), b = Math.min(t.fim, c.fim);
+      if (Math.round(b * 1000) <= Math.round(a * 1000)) return [];
+      return [{ t, a: inicios[i] + a - c.inicio, b: inicios[i] + b - c.inicio }];
+    })).sort((x, y) => x.a - y.a);
+  return itens.map((x, i) => `${i + 1}\n${hora(x.a)} --> ${hora(x.b)}\n${x.t.texto.trim()}\n`).join("\n");
 }
 
 /** Lê legendas SRT (no tempo do vídeo editado) e devolve textos presos na gravação. */
