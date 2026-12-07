@@ -9,6 +9,9 @@ export type ModoPdf = "uma" | "continuo" | "duas";
 export type EstadoRascunhoPdf = { paginas: PaginaPdf[]; indice: number; alteracoes: Alteracoes; modo: ModoPdf; zoom: number };
 export type ResumoRascunhoPdf = { id: string; nome: string; atualizado: number };
 
+type RegistroRascunho = ResumoRascunhoPdf & { revisao?: string };
+type Gravacao = { original: Blob } | { revisaoEsperada: string | null };
+export class ConflitoRascunhoPdf extends Error {}
 const ORIGINAL = "originais";
 const ESTADO = "estados";
 const LISTA = "lista";
@@ -42,24 +45,34 @@ export function rascunhosPdfLocais(conta: number) {
       const req = tx.objectStore(LISTA).getAll() as IDBRequest<ResumoRascunhoPdf[]>;
       return () => req.result.sort((a, b) => b.atualizado - a.atualizado);
     }),
-    ler: (id: string) => operar([ORIGINAL, ESTADO], "readonly", tx => {
+    ler: (id: string) => operar([ORIGINAL, ESTADO, LISTA], "readonly", tx => {
       const original = tx.objectStore(ORIGINAL).get(id) as IDBRequest<Blob | undefined>;
       const estado = tx.objectStore(ESTADO).get(id) as IDBRequest<EstadoRascunhoPdf | undefined>;
-      return () => estado.result && original.result ? { estado: estado.result, original: original.result } : null;
+      const registro = tx.objectStore(LISTA).get(id) as IDBRequest<RegistroRascunho | undefined>;
+      return () => estado.result && original.result && registro.result ? { estado: estado.result, original: original.result, revisao: registro.result.revisao ?? null } : null;
     }),
-    guardar: (resumo: ResumoRascunhoPdf, estado: EstadoRascunhoPdf, original?: Blob) =>
-      operar([ORIGINAL, ESTADO, LISTA], "readwrite", tx => {
-        const originais = tx.objectStore(ORIGINAL);
-        if (original) originais.put(original, resumo.id);
-        else {
-          const existe = originais.getKey(resumo.id);
-          // Nunca recriar um rascunho que foi apagado em outra aba.
-          existe.onsuccess = () => { if (existe.result === undefined) tx.abort(); };
-        }
-        tx.objectStore(ESTADO).put(estado, resumo.id);
-        tx.objectStore(LISTA).put(resumo, resumo.id);
-        return () => undefined;
-      }),
+    async guardar(resumo: ResumoRascunhoPdf, estado: EstadoRascunhoPdf, op: Gravacao) {
+      const revisao = crypto.randomUUID();
+      let conflito = false;
+      try {
+        return await operar([ORIGINAL, ESTADO, LISTA], "readwrite", tx => {
+          const lista = tx.objectStore(LISTA);
+          const atual = lista.get(resumo.id) as IDBRequest<RegistroRascunho | undefined>;
+          atual.onsuccess = () => {
+            const valido = "original" in op ? !atual.result
+              : atual.result && (atual.result.revisao ?? null) === op.revisaoEsperada;
+            if (!valido) { conflito = true; tx.abort(); return; }
+            if ("original" in op) tx.objectStore(ORIGINAL).put(op.original, resumo.id);
+            tx.objectStore(ESTADO).put(estado, resumo.id);
+            lista.put({ ...resumo, revisao }, resumo.id);
+          };
+          return () => revisao;
+        });
+      } catch (erro) {
+        if (conflito) throw new ConflitoRascunhoPdf("O rascunho mudou em outra aba.");
+        throw erro;
+      }
+    },
     excluir: (id: string) => operar([ORIGINAL, ESTADO, LISTA], "readwrite", tx => {
       for (const loja of [ORIGINAL, ESTADO, LISTA]) tx.objectStore(loja).delete(id);
       return () => undefined;

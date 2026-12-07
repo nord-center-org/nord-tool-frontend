@@ -14,7 +14,7 @@ import { aplicarTextosPdf, listarTextosPdf } from "@/react-app/utils/editarTexto
 import { aplicarImagensPdf, listarImagensPdf } from "@/react-app/utils/editarImagensPdf";
 
 import { useAuth } from "@/react-app/hooks/useAuth";
-import { rascunhosPdfLocais } from "@/react-app/utils/rascunhosPdf";
+import { ConflitoRascunhoPdf, rascunhosPdfLocais } from "@/react-app/utils/rascunhosPdf";
 import type { Alteracoes, ModoPdf, ResumoRascunhoPdf } from "@/react-app/utils/rascunhosPdf";
 
 const ZOOM_MAX_PDF = 10;
@@ -245,8 +245,10 @@ function EditorPdf({ conta }: { conta: number }) {
 
   const banco = useMemo(() => conta > 0 ? rascunhosPdfLocais(conta) : null, [conta]);
   const [rascunhos, setRascunhos] = useState<ResumoRascunhoPdf[]>([]);
-  const [salvarEstado, setSalvarEstado] = useState<"pendente" | "salvo" | "falhou">("pendente");
+  const [salvarEstado, setSalvarEstado] = useState<"pendente" | "salvo" | "falhou" | "conflito">("pendente");
   const versaoSalva = useRef(0);
+  const filas = useRef(new Map<string, { revisao: string | null; fila: Promise<void> }>());
+  const ultimoEstado = useRef<{ id: string; paginas: PaginaPdf[]; alteracoes: Alteracoes } | null>(null);
   const idAtivo = fonte?.rascunhoId;
   const nomeAtivo = fonte?.nome;
   useEffect(() => {
@@ -259,16 +261,27 @@ function EditorPdf({ conta }: { conta: number }) {
   }, [banco]);
   useEffect(() => {
     if (!banco || !idAtivo || !nomeAtivo || !paginas.length) return;
+    const trabalho = filas.current.get(idAtivo);
+    if (!trabalho) return;
+    // Abrir ou apenas navegar não deve gravar uma cópia das edições.
+    const anterior = ultimoEstado.current;
+    if (anterior?.id === idAtivo && anterior.paginas === paginas && anterior.alteracoes === alteracoes) return;
+    ultimoEstado.current = { id: idAtivo, paginas, alteracoes };
     const versao = ++versaoSalva.current;
     const resumo = { id: idAtivo, nome: nomeAtivo, atualizado: Date.now() };
-    let ativo = true;
     setSalvarEstado("pendente");
-    void banco.guardar(resumo, { paginas, indice, alteracoes, modo, zoom }).then(() => {
-      if (!ativo || versao !== versaoSalva.current) return;
-      setSalvarEstado("salvo");
-      setRascunhos(lista => [resumo, ...lista.filter(r => r.id !== resumo.id)]);
-    }).catch(() => { if (ativo) setSalvarEstado("falhou"); });
-    return () => { ativo = false; };
+    const gravar = async () => {
+      try {
+        trabalho.revisao = await banco.guardar(resumo, { paginas, indice, alteracoes, modo, zoom }, { revisaoEsperada: trabalho.revisao });
+        if (!montado.current || versao !== versaoSalva.current) return;
+        setSalvarEstado("salvo");
+        setRascunhos(lista => [resumo, ...lista.filter(r => r.id !== resumo.id)]);
+      } catch (erro) {
+        if (montado.current && versao === versaoSalva.current) setSalvarEstado(erro instanceof ConflitoRascunhoPdf ? "conflito" : "falhou");
+      }
+    };
+    // Uma edição desta aba usa a revisão confirmada pela edição anterior.
+    trabalho.fila = trabalho.fila.then(gravar);
   }, [banco, idAtivo, nomeAtivo, paginas, indice, alteracoes, modo, zoom]);
 
   useEffect(() => {
@@ -282,6 +295,7 @@ function EditorPdf({ conta }: { conta: number }) {
     setOcupado(true); setErro("");
     try {
       if (arquivo && arquivo.size > LIMITE_PDF) throw new Error("Escolha um PDF de até 48 MB.");
+      if (resumo) await filas.current.get(resumo.id)?.fila;
       const recuperado = resumo ? await banco?.ler(resumo.id) : null;
       const original = arquivo ?? recuperado?.original;
       if (!original) throw new Error("Rascunho não encontrado.");
@@ -294,11 +308,19 @@ function EditorPdf({ conta }: { conta: number }) {
       const { editado, visual } = await reconstruirPdf(origem, bytes, estado.alteracoes);
       const nome = resumo?.nome ?? arquivo?.name ?? "documento.pdf";
       const rascunhoId = resumo?.id ?? crypto.randomUUID();
+      let revisao: string | null = recuperado?.revisao ?? null;
+      let guardado = !!recuperado;
+      const item = { id: rascunhoId, nome, atualizado: Date.now() };
       if (arquivo && banco) {
-        try { await banco.guardar({ id: rascunhoId, nome, atualizado: Date.now() }, estado, arquivo); }
-        catch { /* Mantém o editor utilizável; a próxima gravação exibe a falha de persistência. */ }
+        try { revisao = await banco.guardar(item, estado, { original: arquivo }); guardado = true; }
+        catch { /* O arquivo aberto continua editável, mesmo sem espaço para o rascunho. */ }
       }
       if (!montado.current) { void visual.destroy().catch(() => {}); return; }
+      ++versaoSalva.current;
+      if (guardado) filas.current.set(rascunhoId, { revisao, fila: Promise.resolve() });
+      ultimoEstado.current = { id: rascunhoId, paginas: estado.paginas, alteracoes: estado.alteracoes };
+      setSalvarEstado(guardado ? "salvo" : "falhou");
+      if (arquivo && guardado) setRascunhos(lista => [item, ...lista.filter(r => r.id !== item.id)]);
       setFonte({ origem, editado, bytes, visual, nome, rascunhoId });
       setAlteracoes(estado.alteracoes); setSelecao(null);
       setPaginas(estado.paginas);
@@ -465,7 +487,8 @@ function EditorPdf({ conta }: { conta: number }) {
       {erro && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{erro}</p>}
       {ocupado && <p role="status" className="mb-3 text-sm text-slate-600">Processando no seu aparelho…</p>}
       {fonte && <p aria-live="polite" className="mb-3 text-xs text-slate-600">
-        {!banco || salvarEstado === "falhou" ? "Não foi possível salvar o rascunho neste navegador. Baixe uma cópia antes de sair."
+        {salvarEstado === "conflito" ? "Este rascunho mudou em outra aba. Suas alterações desta aba não foram salvas. Baixe uma cópia antes de sair."
+          : !banco || salvarEstado === "falhou" ? "Não foi possível salvar o rascunho neste navegador. Baixe uma cópia antes de sair."
           : salvarEstado === "pendente" ? "Salvando rascunho…" : "Rascunho salvo neste navegador."}
       </p>}
       {!!rascunhos.length && <details className="mb-3 rounded-xl border border-slate-200 bg-white p-3" open={!fonte || undefined}>
