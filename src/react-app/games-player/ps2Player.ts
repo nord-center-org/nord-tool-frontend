@@ -168,6 +168,12 @@ for (const [rotulo, codigo, nome] of controles) {
   });
   toque.appendChild(botao);
 }
+const aplicarAjustes = "/games-player/ajustes.mjs";
+void import(/* @vite-ignore */ aplicarAjustes).then(({ instalarAjustes }) => instalarAjustes({
+  chave: "@NordGames:ps2:ajustes", tela, painel: elemento<HTMLDialogElement>("ajustes"),
+  botao: elemento<HTMLButtonElement>("abrir-ajustes"), toque,
+  soltar: () => soltarTodos.forEach((soltar) => soltar()),
+})).catch(() => { elemento<HTMLButtonElement>("abrir-ajustes").hidden = true; });
 window.addEventListener("blur", () => soltarTodos.forEach((soltar) => soltar()));
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) soltarTodos.forEach((soltar) => soltar());

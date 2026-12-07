@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-07-games-ajustes",
+    data: "2026-12-07",
+    titulo: "Ajustes ao lado da partida",
+    texto: "Abra a engrenagem para mudar o tamanho da tela, ver o modo de jogo e ajustar os controles, sem fechar a partida.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-06-games-catalogo-compartilhado",
     data: "2026-12-06",
     titulo: "Jogos de Super Nintendo no catálogo compartilhado",

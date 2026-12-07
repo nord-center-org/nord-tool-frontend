@@ -19,3 +19,14 @@ canvas{display:block;width:100%;max-width:640px;height:auto;background:#02040a;b
 #toque button{touch-action:none;user-select:none;min-width:2.75rem;min-height:2.75rem}
 #toque button[data-pressionado]{background:#4e73ad}
 details{margin:.5rem 0}
+.topo-jogo{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.5rem}
+.topo-jogo h2{margin:0}
+.topo-jogo button{min-height:44px;font-size:1.35rem}
+#ajustes{background:#101b33;color:#e7f0ff;border:1px solid #4c6d94;border-radius:1rem;width:min(32rem,94vw);max-height:85dvh;padding:1rem}
+#ajustes::backdrop{background:#0009}
+#ajustes fieldset{margin:.65rem 0;border:1px solid #4c6d94;border-radius:.5rem;min-width:0}
+#ajustes select{font:inherit;max-width:100%;color:#fff;background:#203758;padding:.3rem}
+#outputCanvas[data-video="amplo"]{max-width:none;max-height:80dvh;object-fit:contain}
+#outputCanvas[data-video="4:3"],#outputCanvas[data-video="16:9"]{max-width:none;width:min(100%,calc(70dvh * var(--proporcao)));height:auto;aspect-ratio:var(--proporcao);object-fit:fill}
+#outputCanvas[data-video="4:3"]{--proporcao:1.3333333}
+#outputCanvas[data-video="16:9"]{--proporcao:1.7777778}
