@@ -4,7 +4,7 @@ export const LIMITE_PDF = 48 * 1024 * 1024;
 export const LIMITE_ASSINATURA = 3 * 1024 * 1024;
 export const LIMITE_PAGINAS = 300;
 export type ImagemAssinatura = { bytes: Uint8Array; tipo: "png" | "jpg"; url: string; proporcao: number };
-export type AssinaturaPdf = { imagem: ImagemAssinatura; x: number; y: number; largura: number };
+export type AssinaturaPdf = { imagem: ImagemAssinatura; x: number; y: number; largura: number; giro?: number };
 export type PaginaPdf = { indice: number; giro: number; assinaturas: AssinaturaPdf[] };
 
 export const anguloPdf = (angulo: number) => ((angulo % 360) + 360) % 360;
@@ -29,20 +29,43 @@ export function caixaAssinatura(x: number, y: number, largura: number, aspecto: 
   };
 }
 
+/** Caixa da imagem não girada, centrada para manter a assinatura inteira após girar. */
+export function layoutAssinatura(a: AssinaturaPdf, aspecto: number) {
+  const giro = anguloPdf(a.giro ?? 0);
+  if (giro % 180 === 0) return caixaAssinatura(a.x, a.y, a.largura, a.imagem.proporcao, aspecto);
+  const caixa = caixaAssinatura(a.x, a.y, a.largura / a.imagem.proporcao, 1 / a.imagem.proporcao, aspecto);
+  const w = caixa.h / aspecto;
+  const h = caixa.w * aspecto;
+  return { x: caixa.x + (caixa.w - w) / 2, y: caixa.y + (caixa.h - h) / 2, w, h };
+}
+
+export function girarPaginaComAssinaturas(pagina: PaginaPdf, aspecto: number): PaginaPdf {
+  return { ...pagina, giro: anguloPdf(pagina.giro + 90), assinaturas: pagina.assinaturas.map(a => {
+    const c = layoutAssinatura(a, aspecto);
+    return { ...a, x: 1 - (c.y + c.h / 2), y: c.x + c.w / 2, largura: c.w * aspecto, giro: anguloPdf((a.giro ?? 0) + 90) };
+  }) };
+}
+
 export function desenhoAssinatura(dimensoes: { x: number; y: number; width: number; height: number }, rotacao: number, a: AssinaturaPdf) {
   const { x, y, width, height } = dimensoes;
   const giro = anguloPdf(rotacao);
   const invertida = giro === 90 || giro === 270;
   const w = invertida ? height : width;
   const h = invertida ? width : height;
-  const caixa = caixaAssinatura(a.x, a.y, a.largura, a.imagem.proporcao, w / h);
-  const u = caixa.x;
-  const v = caixa.y + caixa.h;
+  const caixa = layoutAssinatura(a, w / h);
+  const assinaturaGiro = anguloPdf(a.giro ?? 0);
+  // A origem do drawImage é o canto inferior esquerdo antes da rotação.
+  const u = assinaturaGiro === 90 ? caixa.x + (caixa.w - caixa.h * h / w) / 2
+    : assinaturaGiro === 180 ? caixa.x + caixa.w
+      : assinaturaGiro === 270 ? caixa.x + (caixa.w + caixa.h * h / w) / 2 : caixa.x;
+  const v = assinaturaGiro === 90 ? caixa.y + (caixa.h - caixa.w * w / h) / 2
+    : assinaturaGiro === 180 ? caixa.y
+      : assinaturaGiro === 270 ? caixa.y + (caixa.h + caixa.w * w / h) / 2 : caixa.y + caixa.h;
   const pos = giro === 90 ? [v * width, u * height]
     : giro === 180 ? [(1 - u) * width, v * height]
       : giro === 270 ? [(1 - v) * width, (1 - u) * height]
         : [u * width, (1 - v) * height];
-  return { x: x + pos[0], y: y + pos[1], width: caixa.w * w, height: caixa.h * h, rotate: degrees(giro) };
+  return { x: x + pos[0], y: y + pos[1], width: caixa.w * w, height: caixa.h * h, rotate: degrees(anguloPdf(giro - assinaturaGiro)) };
 }
 
 export async function lerPdfEditor(bytes: Uint8Array): Promise<PDFDocument> {

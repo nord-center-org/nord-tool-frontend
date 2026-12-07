@@ -8,22 +8,23 @@ import type { PDFDocument } from "pdf-lib";
 import workerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import { baixarArquivo, nomeDeArquivo } from "@/react-app/utils/baixarArquivo";
-import { anguloPdf, caixaAssinatura, exportarPdfEditado, lerPdfEditor, LIMITE_ASSINATURA, LIMITE_PDF, moverPaginaPdf } from "@/react-app/utils/editorPdf";
+import { anguloPdf, girarPaginaComAssinaturas, layoutAssinatura, exportarPdfEditado, lerPdfEditor, LIMITE_ASSINATURA, LIMITE_PDF, moverPaginaPdf } from "@/react-app/utils/editorPdf";
 import type { AssinaturaPdf, ImagemAssinatura, PaginaPdf } from "@/react-app/utils/editorPdf";
 import { aplicarTextosPdf, listarTextosPdf } from "@/react-app/utils/editarTextoPdf";
 import { aplicarImagensPdf, listarImagensPdf } from "@/react-app/utils/editarImagensPdf";
 
+import { useAuth } from "@/react-app/hooks/useAuth";
+import { rascunhosPdfLocais } from "@/react-app/utils/rascunhosPdf";
+import type { Alteracoes, ModoPdf, ResumoRascunhoPdf } from "@/react-app/utils/rascunhosPdf";
+
+const ZOOM_MAX_PDF = 10;
 const botao = "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40";
 const primaria = "inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-40";
-type Fonte = { origem: PDFDocument; editado: PDFDocument; bytes: Uint8Array<ArrayBuffer>; visual: PDFDocumentProxy; nome: string };
-type AlteracaoImagem = { bytes: Uint8Array; tipo: "png" | "jpg" } | { remover: true };
-type AlteracaoTexto = {texto: string; escala: number};
-type Alteracoes = Record<number, { textos: Record<string, AlteracaoTexto>; imagens: Record<string, AlteracaoImagem> }>;
+type Fonte = { origem: PDFDocument; editado: PDFDocument; bytes: Uint8Array<ArrayBuffer>; visual: PDFDocumentProxy; nome: string; rascunhoId: string };
 type CaixaPdf = { x: number; y: number; largura: number; altura: number };
 type AlvoPdf = { id: string; nome: string; caixa: CaixaPdf };
 type CaixaTela = { left: number; top: number; width: number; height: number };
 type SelecaoPdf = { id: string; tipo: "texto" | "imagem" | "assinatura" };
-type ModoPdf = "uma" | "continuo" | "duas";
 const semAlvos = { textos: [], imagens: [] };
 const semAlteracoes: Alteracoes[number] = { textos: {}, imagens: {} };
 async function abrirPrevia(bytes: Uint8Array<ArrayBuffer>) {
@@ -119,8 +120,8 @@ function Pagina({ documento, pagina, inserir, alvos, selecionar, selecao, adiar,
       <div className="relative overflow-hidden rounded-lg bg-white shadow" style={{ aspectRatio: aspecto }}>
         {(!adiar || perto) && <canvas ref={canvas} aria-label={`Prévia da página original ${indice + 1}`} className={`block h-full w-full ${estado === "pronta" ? "" : "invisible"}`} />}
         {(!adiar || perto) && estado === "pronta" && pagina.assinaturas.map((a, i) => {
-          const c = caixaAssinatura(a.x, a.y, a.largura, a.imagem.proporcao, aspecto);
-          const pos = { left: (100 * c.x) + "%", top: (100 * c.y) + "%", width: (100 * c.w) + "%", height: (100 * c.h) + "%" };
+          const c = layoutAssinatura(a, aspecto);
+          const pos = { transform: "rotate(" + (a.giro ?? 0) + "deg)", left: (100 * c.x) + "%", top: (100 * c.y) + "%", width: (100 * c.w) + "%", height: (100 * c.h) + "%" };
           return <span key={i}>
             <img src={a.imagem.url} alt="" draggable={false} className="pointer-events-none absolute z-[2]" style={pos} />
             {!inserir && <button type="button" aria-label={"Editar assinatura " + (i + 1)} onClick={() => selecionar({tipo:"assinatura", id:String(i)})} style={pos}
@@ -145,6 +146,21 @@ function Pagina({ documento, pagina, inserir, alvos, selecionar, selecao, adiar,
 }
 
 export default function FerramentaEditorPdf() {
+  const { usuario } = useAuth();
+  return <EditorPdf key={usuario?.id ?? 0} conta={usuario?.id ?? 0} />;
+}
+
+async function reconstruirPdf(origem: PDFDocument, bytes: Uint8Array<ArrayBuffer>, alteracoes: Alteracoes) {
+  if (!Object.keys(alteracoes).length) return { editado: origem, visual: await abrirPrevia(bytes) };
+  const editado = await lerPdfEditor(bytes);
+  for (const [idx, patch] of Object.entries(alteracoes)) {
+    aplicarTextosPdf(editado, Number(idx), patch.textos);
+    await aplicarImagensPdf(editado, Number(idx), patch.imagens);
+  }
+  return { editado, visual: await abrirPrevia(new Uint8Array(await editado.save())) };
+}
+
+function EditorPdf({ conta }: { conta: number }) {
   const [fonte, setFonte] = useState<Fonte | null>(null);
   const [paginas, setPaginas] = useState<PaginaPdf[]>([]);
   const [indice, setIndice] = useState(0);
@@ -197,7 +213,7 @@ export default function FerramentaEditorPdf() {
         return;
       }
       e.preventDefault();
-      const proximo = Math.max(.5, Math.min(4, zoom * Math.exp(-Math.max(-200, Math.min(200, delta)) * .002)));
+      const proximo = Math.max(.5, Math.min(ZOOM_MAX_PDF, zoom * Math.exp(-Math.max(-200, Math.min(200, delta)) * .002)));
       if (proximo === zoom) return;
       const antes = pagina.getBoundingClientRect();
       if (!antes.width || !antes.height) return;
@@ -227,24 +243,81 @@ export default function FerramentaEditorPdf() {
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
   useEffect(() => () => { if (fonte) void fonte.visual.destroy().catch(() => {}); }, [fonte]);
 
-  async function abrir(arquivo: File) {
+  const banco = useMemo(() => conta > 0 ? rascunhosPdfLocais(conta) : null, [conta]);
+  const [rascunhos, setRascunhos] = useState<ResumoRascunhoPdf[]>([]);
+  const [salvarEstado, setSalvarEstado] = useState<"pendente" | "salvo" | "falhou">("pendente");
+  const versaoSalva = useRef(0);
+  const idAtivo = fonte?.rascunhoId;
+  const nomeAtivo = fonte?.nome;
+  useEffect(() => {
+    if (!banco) return;
+    let ativo = true;
+    banco.listar().then(lista => {
+      if (ativo) setRascunhos(lista);
+    }).catch(() => { if (ativo) setSalvarEstado("falhou"); });
+    return () => { ativo = false; };
+  }, [banco]);
+  useEffect(() => {
+    if (!banco || !idAtivo || !nomeAtivo || !paginas.length) return;
+    const versao = ++versaoSalva.current;
+    const resumo = { id: idAtivo, nome: nomeAtivo, atualizado: Date.now() };
+    let ativo = true;
+    setSalvarEstado("pendente");
+    void banco.guardar(resumo, { paginas, indice, alteracoes, modo, zoom }).then(() => {
+      if (!ativo || versao !== versaoSalva.current) return;
+      setSalvarEstado("salvo");
+      setRascunhos(lista => [resumo, ...lista.filter(r => r.id !== resumo.id)]);
+    }).catch(() => { if (ativo) setSalvarEstado("falhou"); });
+    return () => { ativo = false; };
+  }, [banco, idAtivo, nomeAtivo, paginas, indice, alteracoes, modo, zoom]);
+
+  useEffect(() => {
+    if (!idAtivo || salvarEstado === "salvo") return;
+    const avisar = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", avisar);
+    return () => window.removeEventListener("beforeunload", avisar);
+  }, [idAtivo, salvarEstado]);
+
+  async function abrir(arquivo?: File, resumo?: ResumoRascunhoPdf) {
     setOcupado(true); setErro("");
     try {
-      if (arquivo.size > LIMITE_PDF) throw new Error("Escolha um PDF de até 48 MB.");
-      const bytes = new Uint8Array(await arquivo.arrayBuffer());
+      if (arquivo && arquivo.size > LIMITE_PDF) throw new Error("Escolha um PDF de até 48 MB.");
+      const recuperado = resumo ? await banco?.ler(resumo.id) : null;
+      const original = arquivo ?? recuperado?.original;
+      if (!original) throw new Error("Rascunho não encontrado.");
+      const bytes = new Uint8Array(await original.arrayBuffer());
       const origem = await lerPdfEditor(bytes);
-      const visual = await abrirPrevia(bytes);
+      const estado = recuperado?.estado ?? {
+        alteracoes: {}, paginas: origem.getPages().map((_, i) => ({ indice: i, giro: 0, assinaturas: [] })),
+        indice: 0, zoom: 1, modo: "uma" as const,
+      };
+      const { editado, visual } = await reconstruirPdf(origem, bytes, estado.alteracoes);
+      const nome = resumo?.nome ?? arquivo?.name ?? "documento.pdf";
+      const rascunhoId = resumo?.id ?? crypto.randomUUID();
+      if (arquivo && banco) {
+        try { await banco.guardar({ id: rascunhoId, nome, atualizado: Date.now() }, estado, arquivo); }
+        catch { /* Mantém o editor utilizável; a próxima gravação exibe a falha de persistência. */ }
+      }
       if (!montado.current) { void visual.destroy().catch(() => {}); return; }
-      setFonte({ origem, editado: origem, bytes, visual, nome: arquivo.name });
-      setAlteracoes({}); setSelecao(null);
-      setPaginas(origem.getPages().map((_, i) => ({ indice: i, giro: 0, assinaturas: [] })));
-      setIndice(0); setImagem(null); setZoom(1);
+      setFonte({ origem, editado, bytes, visual, nome, rascunhoId });
+      setAlteracoes(estado.alteracoes); setSelecao(null);
+      setPaginas(estado.paginas);
+      setImagem(null); setZoom(estado.zoom); setModo(estado.modo);
+      mostrarPagina(estado.indice, estado.modo);
     } catch (causa) {
       if (montado.current) {
         const mensagem = causa instanceof Error ? causa.message : "";
-        setErro(mensagem.startsWith("Escolha um PDF") ? mensagem : "Não consegui abrir este PDF. Use um arquivo válido, sem senha.");
+        setErro(resumo ? "Não consegui recuperar este rascunho. Ele não foi apagado." : mensagem.startsWith("Escolha um PDF") ? mensagem : "Não consegui abrir este PDF. Use um arquivo válido, sem senha.");
       }
     } finally { if (montado.current) setOcupado(false); }
+  }
+
+  async function excluirRascunho(resumo: ResumoRascunhoPdf) {
+    if (!banco || !window.confirm("Excluir o rascunho local de " + resumo.nome + "? O PDF original não será alterado.")) return;
+    try {
+      await banco.excluir(resumo.id);
+      if (montado.current) setRascunhos(lista => lista.filter(r => r.id !== resumo.id));
+    } catch { if (montado.current) setErro("Não consegui excluir o rascunho."); }
   }
 
   async function carregarImagem(arquivo: File) {
@@ -316,12 +389,7 @@ export default function FerramentaEditorPdf() {
     if (!fonte || ocupado) return;
     setOcupado(true); setErro("");
     try {
-      const editado = await lerPdfEditor(fonte.bytes);
-      for (const [idx, patch] of Object.entries(proximas)) {
-        aplicarTextosPdf(editado, Number(idx), patch.textos);
-        await aplicarImagensPdf(editado, Number(idx), patch.imagens);
-      }
-      const visual = await abrirPrevia(new Uint8Array(await editado.save()));
+      const { editado, visual } = await reconstruirPdf(fonte.origem, fonte.bytes, proximas);
       if (!montado.current) { void visual.destroy().catch(() => {}); return; }
       setAlteracoes(proximas);
       setFonte({ ...fonte, editado, visual });
@@ -377,9 +445,11 @@ export default function FerramentaEditorPdf() {
   }
   const modificar = (fn: (p: PaginaPdf) => PaginaPdf) => setPaginas(ps => ps.map(p => p.indice === indice ? fn(p) : p));
   const inserir = (x: number, y: number) => {
-    if (!imagem || ocupado) return;
+    if (!imagem || !atual || ocupado) return;
     const assinatura: AssinaturaPdf = { imagem, x, y, largura };
     modificar(p => ({ ...p, assinaturas: [...p.assinaturas, assinatura] }));
+    setImagem(null);
+    setSelecao({ tipo: "assinatura", id: String(atual.assinaturas.length) });
   };
   return (
     <>
@@ -394,6 +464,21 @@ export default function FerramentaEditorPdf() {
       <input ref={imagemOriginalInput} type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" className="hidden" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void substituirImagem(f); }} />
       {erro && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{erro}</p>}
       {ocupado && <p role="status" className="mb-3 text-sm text-slate-600">Processando no seu aparelho…</p>}
+      {fonte && <p aria-live="polite" className="mb-3 text-xs text-slate-600">
+        {!banco || salvarEstado === "falhou" ? "Não foi possível salvar o rascunho neste navegador. Baixe uma cópia antes de sair."
+          : salvarEstado === "pendente" ? "Salvando rascunho…" : "Rascunho salvo neste navegador."}
+      </p>}
+      {!!rascunhos.length && <details className="mb-3 rounded-xl border border-slate-200 bg-white p-3" open={!fonte || undefined}>
+        <summary className="cursor-pointer text-sm font-semibold">Rascunhos neste aparelho ({rascunhos.length})</summary>
+        <ul className="mt-2 max-h-64 space-y-1 overflow-auto">
+          {rascunhos.map(r => <li key={r.id} className="flex items-center gap-2">
+            <button type="button" className={botao + " min-w-0 break-all text-left"} disabled={ocupado || r.id === idAtivo}
+              onClick={() => void abrir(undefined, r)}>{r.nome}{r.id === idAtivo ? " (aberto)" : ""}</button>
+            {r.id !== idAtivo && <button type="button" className={botao} disabled={ocupado} aria-label={"Excluir rascunho: " + r.nome}
+              onClick={() => void excluirRascunho(r)}><Trash2 className="h-4 w-4" /></button>}
+          </li>)}
+        </ul>
+      </details>}
       {!fonte || !atual ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">Abra um PDF do aparelho para começar. Seu arquivo original fica intacto.</div> : (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]">
           <aside className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
@@ -407,7 +492,12 @@ export default function FerramentaEditorPdf() {
             <div role="group" aria-label="Organizar páginas" className="flex flex-wrap gap-1">
               <button type="button" className={botao} aria-label="Mover página para cima" title="Mover para cima" disabled={ocupado || posicao <= 0} onClick={() => setPaginas(ps => moverPaginaPdf(ps, indice, -1))}><ArrowUp className="h-4 w-4" /></button>
               <button type="button" className={botao} aria-label="Mover página para baixo" title="Mover para baixo" disabled={ocupado || posicao >= paginas.length - 1} onClick={() => setPaginas(ps => moverPaginaPdf(ps, indice, 1))}><ArrowDown className="h-4 w-4" /></button>
-              <button type="button" className={botao} aria-label="Girar página 90 graus" title="Girar 90 graus" disabled={ocupado || atual.assinaturas.length > 0} onClick={() => modificar(p => ({ ...p, giro: anguloPdf(p.giro + 90) }))}><RotateCw className="h-4 w-4" /></button>
+              <button type="button" className={botao} aria-label="Girar página 90 graus" title="Girar 90 graus" disabled={ocupado} onClick={() => modificar(p => {
+                const pg = fonte.origem.getPage(p.indice);
+                const { width, height } = pg.getCropBox();
+                const vertical = anguloPdf(pg.getRotation().angle + p.giro) % 180 === 0;
+                return girarPaginaComAssinaturas(p, vertical ? width / height : height / width);
+              })}><RotateCw className="h-4 w-4" /></button>
               <button type="button" className={botao} aria-label="Remover página da cópia" title="Remover da cópia" disabled={ocupado || paginas.length <= 1} onClick={() => {
                 const proximas = paginas.filter(p => p.indice !== indice);
                 setPaginas(proximas); setIndice(proximas[Math.min(posicao, proximas.length - 1)].indice); setSelecao(null);
@@ -469,6 +559,9 @@ export default function FerramentaEditorPdf() {
                     const v = Number(e.target.value); modificar(p => ({...p, assinaturas:p.assinaturas.map((a, i) => i === assinaturaIdx ? {...a,[campo]:v} : a)}));
                   }} />
                 </label>)}
+                <button className={botao} type="button" disabled={ocupado} onClick={() =>
+                  modificar(p => ({ ...p, assinaturas: p.assinaturas.map((a, i) => i === assinaturaIdx ? { ...a, giro: anguloPdf((a.giro ?? 0) + 90) } : a) }))
+                }><RotateCw className="h-4 w-4" /> Girar assinatura 90°</button>
                 <button className={botao} type="button" disabled={ocupado} onClick={() => imagemInput.current?.click()}>Substituir assinatura</button>
                 <button className={botao} type="button" disabled={ocupado} onClick={() => {modificar(p => ({...p, assinaturas:p.assinaturas.filter((_, i) => i !== assinaturaIdx)}));setSelecao(null);}}>Remover assinatura</button>
               </div>}
@@ -478,7 +571,7 @@ export default function FerramentaEditorPdf() {
               </label>}
               {imagem && <p className="text-xs text-slate-600">Clique ou toque na prévia onde quer colocar a assinatura. Pelo teclado, foque a prévia e pressione Enter para inserir no centro.</p>}
               {atual.assinaturas.length > 0 && <button type="button" className={botao} disabled={ocupado} onClick={() => modificar(p => ({ ...p, assinaturas: p.assinaturas.slice(0, -1) }))}>Remover última assinatura</button>}
-              <p className="text-xs text-slate-500">Gire antes de inserir uma assinatura. A assinatura é uma imagem, não uma assinatura digital com certificado. A cópia não preserva anotações, links, campos de formulário nem assinaturas por certificado.</p>
+              <p className="text-xs text-slate-500">A assinatura é uma imagem, não uma assinatura digital com certificado. A cópia não preserva anotações, links, campos de formulário nem assinaturas por certificado.</p>
             </div>
           </aside>
           <section ref={quadroPdf} aria-label="Prévia editável" className="min-w-0 rounded-xl bg-slate-200 p-2 sm:p-3">
@@ -493,7 +586,7 @@ export default function FerramentaEditorPdf() {
             <div role="group" aria-label="Zoom do PDF" className="mb-2 flex flex-wrap items-center justify-center gap-2">
               <button type="button" className={botao} aria-label="Diminuir zoom do PDF" disabled={zoom <= .5} onClick={() => setZoom(z => Math.max(.5, z / 1.2))}>−</button>
               <button type="button" className={botao} title="Redefinir zoom" aria-label="Redefinir zoom do PDF" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
-              <button type="button" className={botao} aria-label="Aumentar zoom do PDF" disabled={zoom >= 4} onClick={() => setZoom(z => Math.min(4, z * 1.2))}>+</button>
+              <button type="button" className={botao} aria-label="Aumentar zoom do PDF" disabled={zoom >= ZOOM_MAX_PDF} onClick={() => setZoom(z => Math.min(ZOOM_MAX_PDF, z * 1.2))}>+</button>
               <button type="button" className={botao} aria-pressed={mostrarContornos} onClick={() => setMostrarContornos(v => !v)}>{mostrarContornos ? "Ocultar contornos" : "Mostrar contornos"}</button>
               <span className="text-xs text-slate-600">Rodinha navega no visor cinza. Segure Ctrl para dar zoom.</span>
             </div>

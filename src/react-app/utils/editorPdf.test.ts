@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { degrees, PDFDocument, PDFName } from "pdf-lib";
-import { caixaAssinatura, desenhoAssinatura, exportarPdfEditado, lerPdfEditor, moverPaginaPdf } from "./editorPdf.ts";
+import { caixaAssinatura, desenhoAssinatura, exportarPdfEditado, girarPaginaComAssinaturas, layoutAssinatura, lerPdfEditor, moverPaginaPdf } from "./editorPdf.ts";
 import type { AssinaturaPdf, PaginaPdf } from "./editorPdf.ts";
 import { aplicarTextosPdf, listarTextosPdf } from "./editarTextoPdf.ts";
 import { aplicarImagensPdf, listarImagensPdf } from "./editarImagensPdf.ts";
@@ -69,4 +69,33 @@ test("exporta texto nativo alterado e imagem removida, sem tocar no arquivo orig
   const intacto = await lerPdfEditor(bytes);
   assert.equal(listarTextosPdf(intacto, 0)[0].texto, "Memorial original");
   assert.equal(listarImagensPdf(intacto, 0).length, 1);
+});
+test("gira a página com a assinatura sem mudar sua posição na folha", () => {
+  const dim = { x: 20, y: 30, width: 200, height: 400 };
+  const a = { ...assinatura, x: 0.28, y: 0.71, imagem: { ...assinatura.imagem, proporcao: 2 } };
+  const original = desenhoAssinatura(dim, 0, a);
+  let pagina = { ...p(0), assinaturas: [a] };
+  let aspecto = dim.width / dim.height;
+  for (let i = 0; i < 4; i++) {
+    pagina = girarPaginaComAssinaturas(pagina, aspecto);
+    aspecto = 1 / aspecto;
+    const novo = desenhoAssinatura(dim, pagina.giro, pagina.assinaturas[0]);
+    for (const chave of ["x", "y", "width", "height"] as const) {
+      assert.ok(Math.abs(original[chave] - novo[chave]) < 1e-8, chave);
+    }
+    assert.deepEqual(novo.rotate, original.rotate);
+  }
+});
+
+test("gira a assinatura separadamente, com a imagem dentro das bordas", () => {
+  const a = { ...assinatura, x: 0, y: 1, largura: 0.6, giro: 90, imagem: { ...assinatura.imagem, proporcao: 2 } };
+  const c = layoutAssinatura(a, 0.5);
+  const wGirada = c.h / 0.5;
+  const hGirada = c.w * 0.5;
+  assert.ok(Math.abs(c.x + (c.w - wGirada) / 2) < 1e-8);
+  assert.ok(Math.abs(c.y + (c.h + hGirada) / 2 - 1) < 1e-8);
+  const desenho = desenhoAssinatura({ x: 0, y: 0, width: 200, height: 400 }, 0, a);
+  assert.deepEqual(desenho.rotate, degrees(270));
+  assert.ok(Math.abs(desenho.x) < 1e-8);
+  assert.ok(Math.abs(desenho.y - desenho.width) < 1e-8);
 });
