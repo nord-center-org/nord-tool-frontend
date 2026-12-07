@@ -1,5 +1,7 @@
 import { decodePDFRawStream, PDFArray, PDFContentStream, PDFDict, PDFName, PDFRawStream, StandardFontEmbedder } from "pdf-lib";
-import type { PDFDocument, PDFObject, PDFPage, StandardFonts } from "pdf-lib";
+import type { PDFDocument, PDFObject, PDFPage } from "pdf-lib";
+
+type NomeFontePadrao = Parameters<typeof StandardFontEmbedder.for>[0];
 
 export type TextoEditavelPdf = { id: string; texto: string };
 type Faixa = { inicio: number; fim: number };
@@ -144,18 +146,18 @@ function fonteSuportada(pagina: PDFPage, nome: string) {
   if (!(f instanceof PDFDict) || f.has(N("ToUnicode")) || f.has(N("FontDescriptor")) || f.has(N("Widths"))) return;
   const base = f.lookup(N("BaseFont"));
   return base instanceof PDFName && fontes.has(base.decodeText())
-    && f.lookup(N("Subtype")) === N("Type1") && f.lookup(N("Encoding")) === N("WinAnsiEncoding") ? base.decodeText() as StandardFonts : undefined;
+    && f.lookup(N("Subtype")) === N("Type1") && f.lookup(N("Encoding")) === N("WinAnsiEncoding") ? base.decodeText() as NomeFontePadrao : undefined;
 }
 
 function lerOcorrencias(pagina: PDFPage, bytes: Uint8Array, iFluxo: number): Ocorrencia[] {
   let bt = false;
-  let fonte: StandardFonts | undefined;
+  let fonte: NomeFontePadrao | undefined;
   let tamanhoPt = 0, espacoCaractere = 0, espacoPalavra = 0;
   let modo = 0;
   let seq = 0;
   let args: Token[] = [];
   const marcacoes: boolean[] = [];
-  const pilha: [StandardFonts | undefined, number, number, number, number][] = [];
+  const pilha: [NomeFontePadrao | undefined, number, number, number, number][] = [];
   const resultado: Ocorrencia[] = [];
   for (const t of tokenizar(bytes)) {
     if (t.tipo !== "palavra") { args.push(t); continue; }
