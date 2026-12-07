@@ -26,6 +26,8 @@ function AudioHandler(fps = 60) {
     this.inputReadPos = 0;
 
     this.scriptNode = undefined;
+    this.gain = this.actx.createGain();
+    this.gain.connect(this.actx.destination);
   }
 
   this.resume = function() {
@@ -33,6 +35,10 @@ function AudioHandler(fps = 60) {
     if(this.hasAudio) {
       this.actx.resume();
     }
+  }
+
+  this.definirVolume = function(valor) {
+    if (this.gain) this.gain.gain.setTargetAtTime(Math.max(0, Math.min(1, valor)), this.actx.currentTime, 0.015);
   }
 
   this.start = function() {
@@ -44,7 +50,7 @@ function AudioHandler(fps = 60) {
         that.process(e);
       }
 
-      this.scriptNode.connect(this.actx.destination);
+      this.scriptNode.connect(this.gain);
 
     }
   }

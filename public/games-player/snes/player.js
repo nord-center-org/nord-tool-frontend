@@ -52,6 +52,12 @@ function clearArray(a) {a.fill(0);}
   tela.addEventListener("blur",soltar);
   window.addEventListener("blur",soltar);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)soltar();});
+  let volumePreferido = 1;
+  void import("../ajustes.mjs").then(({ instalarAjustes }) => instalarAjustes({
+    chave: "@NordGames:snes:ajustes", tela, painel: el("ajustes"), botao: el("abrir-ajustes"),
+    toque: el("controles"), soltar,
+    volume: valor => { volumePreferido = valor; audio?.definirVolume(valor); },
+  })).catch(() => { el("abrir-ajustes").hidden = true; });
 
   function situacao() {
     jogar.disabled = !input.files.length || !!emu || ocupado || !ctx;
@@ -114,7 +120,7 @@ function clearArray(a) {a.fill(0);}
     try {
       audio = new AudioHandler(emu.pal ? 50 : 60);
       if (!audio.hasAudio) throw Error();
-      audio.start();
+      audio.definirVolume(volumePreferido);audio.start();
       void audio.actx.resume().catch(()=>mostrar("Não foi possível ativar o som."));
     } catch {
       audio=undefined;mostrar("Som indisponível neste navegador.");

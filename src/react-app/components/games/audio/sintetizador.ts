@@ -10,6 +10,7 @@ class Sintetizador {
   private ruido: AudioBuffer | null = null;
   private musica: { parar: () => void; bpm: number; definirBpm: (b: number) => void } | null = null;
   mudo = false;
+  private volume = 1;
 
   private iniciar(): AudioContext | null {
     if (this.mudo) return null;
@@ -18,7 +19,7 @@ class Sintetizador {
       if (!C) return null;
       this.ctx = new C();
       this.mestre = this.ctx.createGain();
-      this.mestre.gain.value = 0.35;
+      this.mestre.gain.value = this.volume * 0.35;
       const comp = this.ctx.createDynamicsCompressor();
       this.mestre.connect(comp).connect(this.ctx.destination);
       const n = this.ctx.sampleRate;
@@ -33,6 +34,11 @@ class Sintetizador {
   /** Chamado num toque ou tecla: libera o áudio no navegador. */
   destravar() {
     this.iniciar();
+  }
+
+  definirVolume(volume: number) {
+    this.volume = Math.min(1, Math.max(0, volume));
+    if (this.mestre && this.ctx) this.mestre.gain.setTargetAtTime(this.volume * 0.35, this.ctx.currentTime, 0.015);
   }
 
   definirMudo(m: boolean) {
