@@ -1,7 +1,7 @@
 import { apiFetch } from "./apiClient";
 
-/** Arquivos que podem ser compartilhados (fase 1: só o caderno). */
-export type RecursoCompartilhado = "CADERNO";
+/** Arquivos que podem ser compartilhados: o caderno (fase 1) e, desde a v2, planilhas e documentos do Bloco. */
+export type RecursoCompartilhado = "CADERNO" | "ARQUIVO_BLOCO";
 export type AlcanceCompartilhamento = "USUARIO" | "EQUIPE" | "OBRA";
 export type NivelCompartilhamento = "VER" | "EDITAR";
 export type MeuNivelArquivo = NivelCompartilhamento | "DONO";

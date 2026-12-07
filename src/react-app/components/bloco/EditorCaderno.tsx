@@ -838,7 +838,8 @@ export default function EditorCaderno({ id, onVoltar, onAlterado, paginaInicial,
       <div className={`relative flex min-h-0 min-w-0 flex-1 ${modo === "lado" ? "flex-col md:flex-row" : ""}`}>
         {modo !== "desenho" && (
           <div className={`min-h-0 min-w-0 flex-1 ${modo === "lado" ? "border-b border-slate-300 md:border-b-0 md:border-r" : ""}`}>
-            <DocumentoCaderno idCaderno={id} somenteLeitura={soVer} exibicao={exibicao} onExibicao={setExibicao} onHtml={guardarHtml} zoom={zoomTexto} onZoom={mudarZoomTexto} />
+            <DocumentoCaderno idCaderno={id} somenteLeitura={soVer} exibicao={exibicao} onExibicao={setExibicao} onHtml={guardarHtml} zoom={zoomTexto} onZoom={mudarZoomTexto}
+              versoes={caderno ? { recurso: "DOCUMENTO_CADERNO", id, titulo: caderno.nmTitulo } : undefined} />
           </div>
         )}
         {modo !== "texto" && (

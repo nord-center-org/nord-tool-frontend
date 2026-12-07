@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-07-bloco-compartilhar-versoes",
+    data: "2026-12-07",
+    titulo: "Planilhas e documentos compartilháveis, com versões",
+    texto: "Agora dá para compartilhar planilhas e documentos do Bloco de notas, como os cadernos, e eles aparecem em “Compartilhados comigo”. E nada se perde: em “Versões” ficam os textos de antes de alguém salvar por cima, e um texto que não chegou a ser salvo fica guardado no aparelho para você recuperar.",
+    onde: { rotulo: "Bloco de notas", caminho: "/bloco" },
+  },
+  {
     id: "2026-12-07-games-ajustes",
     data: "2026-12-07",
     titulo: "Ajustes ao lado da partida",

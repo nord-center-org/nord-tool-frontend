@@ -301,8 +301,13 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: "button", texto: "Escreva à mão" },
       },
       {
-        titulo: "Compartilhar um caderno",
-        texto: "No caderno, o botão de compartilhar (no cartão ou no alto do caderno aberto) abre a lista de quem tem acesso. Busque uma pessoa, uma equipe ou uma obra e escolha “Pode ver” ou “Pode editar”; dá para mudar o nível ou tirar o acesso a qualquer hora, e o histórico mostra quem mudou o quê. Quem pode ver só lê e baixa; quem pode editar escreve e mexe nas páginas. Renomear, excluir e compartilhar continuam só com o dono. O que compartilharam com você aparece em “Compartilhados comigo”.",
+        titulo: "Compartilhar um caderno, planilha ou documento",
+        texto: "Em qualquer caderno, planilha ou documento, o botão de compartilhar (no cartão ou no alto do arquivo aberto) abre a lista de quem tem acesso. Busque uma pessoa, uma equipe ou uma obra e escolha “Pode ver” ou “Pode editar”; dá para mudar o nível ou tirar o acesso a qualquer hora, e o histórico mostra quem mudou o quê. Quem pode ver só lê e baixa; quem pode editar escreve e mexe nas páginas. Renomear, excluir e compartilhar continuam só com o dono. O que compartilharam com você aparece em “Compartilhados comigo”.",
+        alvo: { css: "button", texto: "Compartilhados comigo" },
+      },
+      {
+        titulo: "Nada se perde: versões e texto guardado",
+        texto: "Antes de alguém salvar por cima de um documento ou planilha, o NordTool guarda a versão anterior. No arquivo aberto, “Versões” lista o que foi guardado, com a hora, o tamanho e quem salvou por cima; abra uma para ver, restaure (a atual também fica guardada) ou salve como um arquivo novo. Se um texto não chegar ao servidor (sem internet, outra pessoa salvou antes ou o salvamento foi recusado), ele fica guardado no aparelho e, ao abrir de novo, você escolhe: usar, salvar como novo documento ou descartar.",
         alvo: { css: "button", texto: "Compartilhados comigo" },
       },
       {
