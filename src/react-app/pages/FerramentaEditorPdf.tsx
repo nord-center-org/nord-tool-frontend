@@ -125,7 +125,7 @@ export default function FerramentaEditorPdf() {
     if (!temPdf || !area) return;
     const rodinha = (e: WheelEvent) => {
       const pagina = folha.current;
-      if (!pagina || !(e.target instanceof Node) || !pagina.contains(e.target) || e.shiftKey || !e.deltaY || !e.cancelable) return;
+      if (!pagina || !(e.target instanceof Node) || !pagina.contains(e.target) || !e.ctrlKey || e.shiftKey || !e.deltaY || !e.cancelable) return;
       e.preventDefault();
       const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? area.clientHeight : 1);
       const proximo = Math.max(.5, Math.min(4, zoom * Math.exp(-Math.max(-200, Math.min(200, delta)) * .002)));
@@ -355,7 +355,7 @@ export default function FerramentaEditorPdf() {
               <button type="button" className={botao} aria-label="Diminuir zoom do PDF" disabled={zoom <= .5} onClick={() => setZoom(z => Math.max(.5, z / 1.2))}>−</button>
               <button type="button" className={botao} title="Redefinir zoom" aria-label="Redefinir zoom do PDF" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
               <button type="button" className={botao} aria-label="Aumentar zoom do PDF" disabled={zoom >= 4} onClick={() => setZoom(z => Math.min(4, z * 1.2))}>+</button>
-              <span className="text-xs text-slate-600">Use a rodinha sobre a folha.</span>
+              <span className="text-xs text-slate-600">Segure Ctrl e use a rodinha sobre a folha.</span>
             </div>
             <div ref={visor} tabIndex={0} aria-label="Área rolável da folha" className="max-h-[74vh] min-h-48 overflow-auto p-2 focus-visible:outline-blue-600" style={{overflowAnchor:"none"}}>
               <div ref={folha} className="mx-auto" style={{width:"min("+(100*zoom)+"%, "+(42*zoom)+"rem)"}}>
