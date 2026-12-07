@@ -1,6 +1,7 @@
 import { useArquivoSoltoNoEditor } from "@/react-app/hooks/useArquivoSoltoNoEditor";
 import { ROTAS_EDICAO } from "@/react-app/utils/soltarNoEditor";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowDown, ArrowUp, Download, FilePenLine, FileUp, RotateCw, Trash2 } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import type { PDFDocument } from "pdf-lib";
@@ -83,7 +84,7 @@ function Pagina({ documento, pagina, inserir, alvos, selecionar, selecao }: {
   }, [documento, indice, giro, alvos]);
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="w-full">
       <div className="relative overflow-hidden rounded-lg bg-white shadow" style={{ aspectRatio: aspecto }}>
         <canvas ref={canvas} aria-label={`Prévia da página original ${indice + 1}`} className={`block h-full w-full ${estado === "pronta" ? "" : "invisible"}`} />
         {estado === "pronta" && pagina.assinaturas.map((a, i) => {
@@ -115,6 +116,33 @@ export default function FerramentaEditorPdf() {
   const [largura, setLargura] = useState(0.25);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
+  const [zoom, setZoom] = useState(1);
+  const visor = useRef<HTMLDivElement>(null);
+  const folha = useRef<HTMLDivElement>(null);
+  const temPdf = Boolean(fonte);
+  useEffect(() => {
+    const area = visor.current;
+    if (!temPdf || !area) return;
+    const rodinha = (e: WheelEvent) => {
+      const pagina = folha.current;
+      if (!pagina || !(e.target instanceof Node) || !pagina.contains(e.target) || e.shiftKey || !e.deltaY || !e.cancelable) return;
+      e.preventDefault();
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? area.clientHeight : 1);
+      const proximo = Math.max(.5, Math.min(4, zoom * Math.exp(-Math.max(-200, Math.min(200, delta)) * .002)));
+      if (proximo === zoom) return;
+      const antes = pagina.getBoundingClientRect();
+      if (!antes.width || !antes.height) return;
+      const x = (e.clientX - antes.left) / antes.width;
+      const y = (e.clientY - antes.top) / antes.height;
+      // Mantém o ponto sob o cursor enquanto apenas a folha muda de tamanho.
+      flushSync(() => setZoom(proximo));
+      const depois = pagina.getBoundingClientRect();
+      area.scrollLeft += depois.left + x * depois.width - e.clientX;
+      area.scrollTop += depois.top + y * depois.height - e.clientY;
+    };
+    area.addEventListener("wheel", rodinha, { passive: false });
+    return () => area.removeEventListener("wheel", rodinha);
+  }, [temPdf, zoom]);
   const [alteracoes, setAlteracoes] = useState<Alteracoes>({});
   const [selecao, setSelecao] = useState<SelecaoPdf | null>(null);
   const [textoNovo, setTextoNovo] = useState("");
@@ -136,7 +164,7 @@ export default function FerramentaEditorPdf() {
       setFonte({ origem, editado: origem, bytes, visual, nome: arquivo.name });
       setAlteracoes({}); setSelecao(null);
       setPaginas(origem.getPages().map((_, i) => ({ indice: i, giro: 0, assinaturas: [] })));
-      setIndice(0); setImagem(null);
+      setIndice(0); setImagem(null); setZoom(1);
     } catch (causa) {
       if (montado.current) {
         const mensagem = causa instanceof Error ? causa.message : "";
@@ -322,8 +350,18 @@ export default function FerramentaEditorPdf() {
               <p className="text-xs text-slate-500">Gire antes de inserir uma assinatura. A assinatura é uma imagem, não uma assinatura digital com certificado. A cópia não preserva anotações, links, campos de formulário nem assinaturas por certificado.</p>
             </div>
           </aside>
-          <section aria-label="Prévia editável" className="min-w-0 rounded-xl bg-slate-200 p-3 sm:p-5">
+          <section aria-label="Prévia editável" className="min-w-0 rounded-xl bg-slate-200 p-2 sm:p-3">
+            <div role="group" aria-label="Zoom do PDF" className="mb-2 flex flex-wrap items-center justify-center gap-2">
+              <button type="button" className={botao} aria-label="Diminuir zoom do PDF" disabled={zoom <= .5} onClick={() => setZoom(z => Math.max(.5, z / 1.2))}>−</button>
+              <button type="button" className={botao} title="Redefinir zoom" aria-label="Redefinir zoom do PDF" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+              <button type="button" className={botao} aria-label="Aumentar zoom do PDF" disabled={zoom >= 4} onClick={() => setZoom(z => Math.min(4, z * 1.2))}>+</button>
+              <span className="text-xs text-slate-600">Use a rodinha sobre a folha.</span>
+            </div>
+            <div ref={visor} tabIndex={0} aria-label="Área rolável da folha" className="max-h-[74vh] min-h-48 overflow-auto p-2 focus-visible:outline-blue-600" style={{overflowAnchor:"none"}}>
+              <div ref={folha} className="mx-auto" style={{width:"min("+(100*zoom)+"%, "+(42*zoom)+"rem)"}}>
             <Pagina key={`${fonte.nome}-${atual.indice}-${atual.giro}`} documento={fonte.visual} pagina={atual} alvos={alvos} selecionar={selecionar} selecao={selecao} inserir={imagem && !ocupado ? inserir : undefined} />
+              </div>
+            </div>
           </section>
         </div>
       )}
