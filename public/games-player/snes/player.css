@@ -1,0 +1,14 @@
+*{box-sizing:border-box}body{margin:0;color:#e9f2ff;background:#081223;font:16px system-ui,sans-serif}main{width:min(900px,100%);margin:auto;padding:1rem;display:grid;gap:.7rem}h1,p{margin:0}a{color:#8ce7ff}.acoes,#controles{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}input{max-width:100%}button{border:1px solid #4c84b4;border-radius:.65rem;background:#153358;color:white;padding:.65rem .85rem;min-height:44px;font-weight:700;touch-action:none}button:disabled{opacity:.45}button[data-held]{background:#39bded;color:#061323}button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid #6fe5ff;outline-offset:2px}canvas{background:#000;width:min(680px,100%);height:auto;image-rendering:pixelated;border-radius:.8rem;max-height:66vh;object-fit:contain}#estado{min-height:1.5em}
+
+[hidden]{display:none!important}
+.topo-jogo{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.topo-jogo button{font-size:1.35rem}
+#ajustes{background:#0e213a;color:#e9f2ff;border:1px solid #4c84b4;border-radius:1rem;width:min(32rem,94vw);max-height:85dvh;padding:1rem}
+#ajustes::backdrop{background:#0009}
+#ajustes fieldset{margin:.65rem 0;border:1px solid #4c84b4;border-radius:.5rem;min-width:0}
+#ajustes label{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+#ajustes select{font:inherit;max-width:100%;color:#fff;background:#153358;padding:.3rem}
+#output[data-video="amplo"]{width:100%;max-height:80dvh}
+#output[data-video="4:3"],#output[data-video="16:9"]{width:min(100%,calc(66dvh * var(--proporcao)));height:auto;aspect-ratio:var(--proporcao);object-fit:fill}
+#output[data-video="4:3"]{--proporcao:1.3333333}
+#output[data-video="16:9"]{--proporcao:1.7777778}

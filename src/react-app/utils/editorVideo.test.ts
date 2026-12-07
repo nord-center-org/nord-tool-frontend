@@ -326,3 +326,9 @@ test("uma falha ao salvar é comunicada e permite repetir o mesmo salvamento", a
   await salvar.guardar("corte novo");
   assert.equal(tentativas, 2);
 });
+
+test("SRT divide e ordena legenda que cruza cortes reordenados", () => {
+  const cortes = [{ id: "b", inicio: 8, fim: 11 }, { id: "a", inicio: 3, fim: 5 }];
+  const textos = [novoTexto("id", 2, 9, "legenda", "Refrão")];
+  assert.equal(paraSrt({ cortes, textos }), "1\n00:00:00,000 --> 00:00:01,000\nRefrão\n\n2\n00:00:03,000 --> 00:00:05,000\nRefrão\n");
+});

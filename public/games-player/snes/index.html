@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+    <link rel="icon" href="/icones/icone-32.png?v=7" type="image/png" sizes="32x32"><title>Super Nintendo · Nord Games</title>
+<link rel="stylesheet" href="./player.css"><script src="./runtime/audio-player.js" defer></script><script src="./player.js" defer></script></head>
+<body><main>
+<a href="/gestao/games?aba=biblioteca">← Voltar à biblioteca</a>
+<div class="topo-jogo"><h1>Super Nintendo</h1><button type="button" id="abrir-ajustes" aria-label="Configurações do jogo" title="Configurações do jogo"><span aria-hidden="true">⚙</span></button></div>
+<dialog id="ajustes" aria-labelledby="tit-ajustes">
+<form method="dialog">
+<h2 id="tit-ajustes">Configurações do jogo</h2>
+<fieldset><legend>Ambiente online</legend><p id="ajustes-online">Partida local neste aparelho. Salas, quando disponíveis, abrem na biblioteca do Nord Games.</p></fieldset>
+<fieldset><legend>Áudio</legend><label>Volume <input type="range" min="0" max="100" step="5" value="100" data-volume></label><p>Use “Ativar som” na tela do jogo para liberar o áudio.</p></fieldset>
+<fieldset><legend>Vídeo</legend><label>Tamanho da tela <select data-video><option value="original">Ajustar sem cortar</option><option value="amplo">Tela maior sem cortar</option><option value="4:3">Formato 4:3</option><option value="16:9">Esticar para 16:9</option></select></label></fieldset>
+<fieldset><legend>Controles</legend><label><input type="checkbox" data-toque checked> Mostrar controle virtual</label></fieldset>
+<button>Voltar ao jogo</button>
+</form></dialog>
+<p>Cartuchos <strong>.sfc</strong> e <strong>.smc</strong> são tocados a partir deste aparelho. Nenhum arquivo é enviado ao servidor.</p>
+<label for="rom">Escolher jogo local</label>
+<div class="acoes"><input type="file" id="rom" accept=".sfc,.smc"><button id="jogar" disabled>Jogar</button>
+<button id="som" disabled>Ativar som</button><button id="guardar" disabled>Guardar save</button><button id="parar" disabled>Parar</button></div>
+<p id="estado" role="status" aria-live="polite">Escolha um arquivo de Super Nintendo.</p>
+<canvas id="output" width="512" height="480" tabindex="0" aria-label="Tela do Super Nintendo"></canvas>
+<p>Use as setas, Z/X/A/S, D/C, Enter e Shift ou os controles na tela.</p>
+<div id="controles" aria-label="Controles"></div>
+<p>Experimental: aceita LoROM e HiROM sem chips especiais. O save de cartucho, quando disponível, fica só neste navegador. Limpar os dados do site pode apagá-lo. Não é save instantâneo.</p>
+<a href="./lake/LICENSE.txt">Licença do emulador</a> · <a href="./runtime/LICENSE.txt">Licença do áudio</a>
+</main></body></html>

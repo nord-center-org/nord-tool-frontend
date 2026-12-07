@@ -1,8 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
-import { Gamepad2, Heart, Joystick, Lock, Medal, Monitor, Play, Search, Smartphone, Sparkles, Users, X } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { Gamepad2, Heart, Home, Joystick, LibraryBig, Lock, Medal, Monitor, Play, Search, Smartphone, Users, X } from "lucide-react";
 import PainelControles from "@/react-app/components/games/entrada/PainelControles";
 import { gamepadsConectados } from "@/react-app/components/games/entrada/entrada";
+import LauncherGames from "@/react-app/components/games/central/LauncherGames";
+import BibliotecaImportada from "@/react-app/components/games/central/BibliotecaImportada";
 import CapaJogo from "@/react-app/components/games/central/CapaJogo";
 import { CORES_JOGADORES, avatarDaVaga } from "@/react-app/components/games/central/sprites";
 import PainelRecordes from "@/react-app/components/games/central/PainelRecordes";
@@ -17,6 +19,7 @@ import { ClienteSala, type EstadoConexao } from "@/react-app/components/games/re
 import type { FaseBombas, ResultadoBombas, VagaBombas } from "@/react-app/components/games/jogos/bombas/BombasTaticas";
 import { som } from "@/react-app/components/games/audio/sintetizador";
 import { useAuth } from "@/react-app/hooks/useAuth";
+import { podeAcessar } from "@/react-app/utils/sessao";
 import { avatarService } from "@/react-app/services/AvatarService";
 import { gamesService, salasService, type GameRegistro } from "@/react-app/services/GamesService";
 import { EntradasRemotas, type JogadorSala, type MaoPrivada } from "@/react-app/utils/games/sala";
@@ -25,7 +28,7 @@ import { TransmissorEspelho } from "@/react-app/components/games/rede/Espelho";
 import { lerAvatar } from "@/react-app/utils/avatar";
 import { classificacao, colocacoes, novaCopa, registrarPartida, resumoDaCopa, terminou, type Copa } from "@/react-app/utils/games/copa";
 import { pontosBombas } from "@/react-app/utils/games/pontuacao";
-import { CATEGORIAS, FILTROS_CENTRAL, JOGOS, filtrarJogos, type FiltrosCentral, type Jogo } from "@/react-app/utils/games/catalogo";
+import { CATEGORIAS, FILTROS_CENTRAL, JOGOS, destaquesDaCentral, filtrarJogos, type FiltrosCentral, type Jogo } from "@/react-app/utils/games/catalogo";
 import type { Bioma, Dificuldade } from "@/react-app/utils/games/bombas";
 import type { ModoHex } from "@/react-app/utils/games/hexagonos";
 import type { CenarioHex } from "@/react-app/components/games/jogos/hexagonos/motorHexagonos";
@@ -97,6 +100,7 @@ const FugaMasmorra = lazy(() => import("@/react-app/components/games/jogos/masmo
 const HordaZumbi = lazy(() => import("@/react-app/components/games/jogos/horda/HordaZumbi"));
 const GuerraNaval = lazy(() => import("@/react-app/components/games/jogos/naval/GuerraNaval"));
 
+const DESTAQUES = destaquesDaCentral(JOGOS);
 const CHAVE_FAVORITOS = "@NordTool:games:favoritos";
 
 function lerFavoritos(): Set<string> {
@@ -136,6 +140,14 @@ function AvisoRegistro({ registro }: { registro: Registro | null }) {
 /** Individual → Games: a Central de Jogos (estilo launcher de console) e as partidas. */
 export default function GamesPage() {
   const { usuario } = useAuth();
+  const [buscaUrl] = useSearchParams();
+  const biblioteca = buscaUrl.get("aba") === "biblioteca";
+  const abaUrl = (qual: "inicio" | "biblioteca") => {
+    const params = new URLSearchParams(buscaUrl);
+    if (qual === "biblioteca") params.set("aba", "biblioteca"); else params.delete("aba");
+    const busca = params.toString();
+    return `/gestao/games${busca ? `?${busca}` : ""}`;
+  };
   const [filtros, setFiltros] = useState<FiltrosCentral>(FILTROS_CENTRAL);
   const [favoritos, setFavoritos] = useState<Set<string>>(lerFavoritos);
   const [aberto, setAberto] = useState<Jogo | null>(null);
@@ -204,8 +216,6 @@ export default function GamesPage() {
   }, []);
 
   const lista = useMemo(() => filtrarJogos(JOGOS, filtros, favoritos), [filtros, favoritos]);
-  // Em destaque: o jogo jogável mais novo.
-  const destaque = JOGOS.filter(j => j.disponivel).sort((a, b) => b.fase - a.fase)[0] ?? JOGOS[0];
 
   const alternarFavorito = (id: string) => {
     const novo = new Set(favoritos);
@@ -624,76 +634,80 @@ export default function GamesPage() {
           )}
         </header>
 
-        <section aria-label="Em destaque" className="grid overflow-hidden rounded-3xl bg-slate-950/70 ring-1 ring-fuchsia-400/30 backdrop-blur md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <div className="relative h-52 overflow-hidden sm:h-64 md:h-auto">
-            <CapaJogo jogo={destaque} className="w-full md:h-full" />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent md:bg-gradient-to-r md:from-transparent md:via-transparent md:to-slate-950/90" />
-          </div>
-          <div className="flex flex-col justify-center gap-3 p-5 sm:p-8">
-            <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-lime-400/15 px-3 py-1 text-[11px] font-black uppercase tracking-[0.25em] text-lime-300 ring-1 ring-lime-300/40"><Sparkles className="h-3.5 w-3.5" />Em destaque</p>
-            <h2 className="text-4xl font-black uppercase italic leading-none tracking-tight drop-shadow-[0_0_18px_rgba(236,72,153,.5)] sm:text-5xl">{destaque.nome}</h2>
-            <p className="max-w-xl text-white/75">{destaque.resumo}</p>
-            <ul className="flex flex-wrap gap-1.5">
-              {destaque.modos.map(m => <li key={m} className="rounded-lg bg-white/10 px-2 py-1 text-xs font-bold text-white/80">{m}</li>)}
-              <li className="flex items-center gap-1 rounded-lg bg-cyan-400/15 px-2 py-1 text-xs font-bold text-cyan-200"><Users className="h-3.5 w-3.5" />1–8 jogadores</li>
+        <nav aria-label="Seções do Nord Games" className="flex flex-wrap gap-1.5 border-b border-white/10 pb-2">
+          {([{ id: "inicio", titulo: "Início", Icone: Home }, { id: "biblioteca", titulo: "Biblioteca", Icone: LibraryBig }] as const).map(({ id, titulo, Icone }) => {
+            const atual = biblioteca === (id === "biblioteca");
+            return (
+              <Link key={id} to={abaUrl(id)} aria-current={atual ? "page" : undefined}
+                data-tutorial={id === "biblioteca" ? "games-biblioteca" : undefined}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 font-bold focus-visible:ring-2 focus-visible:ring-cyan-300 ${atual ? "bg-cyan-300 text-slate-950" : "text-white/80 hover:bg-white/10"}`}>
+                <Icone className="h-5 w-5" aria-hidden />{titulo}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {!biblioteca ? (
+          <LauncherGames destaques={DESTAQUES} totalJogos={JOGOS.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={(j, onde) => {
+            setJogoAtual(j.id); setOndeJogar(onde); setAberto(j);
+            if (onde === "celulares" && !sala) void abrirSala(j.id);
+          }} />
+        ) : (
+          <section aria-labelledby="games-biblioteca" className="space-y-4">
+            <div>
+              <h2 id="games-biblioteca" className="text-xl font-black text-white">Biblioteca de jogos</h2>
+              <p className="text-sm text-white/65" aria-live="polite">{lista.length === JOGOS.length ? `${JOGOS.length} jogos no catálogo` : `${lista.length} de ${JOGOS.length} jogos`}</p>
+            </div>
+            <BibliotecaImportada key={usuario?.id ?? 0} dono={usuario?.id ? String(usuario.id) : ""} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")} />
+            <section data-tutorial="games-filtros" className="space-y-3 rounded-2xl bg-slate-950/60 p-4 ring-1 ring-white/10 backdrop-blur" aria-label="Filtros">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[12rem] flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cyan-300/70" />
+                  <input type="search" value={filtros.busca} onChange={e => setFiltros({ ...filtros, busca: e.target.value })} placeholder="Buscar jogo, modo ou categoria" aria-label="Buscar jogo"
+                    className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2 pl-9 pr-3 text-sm text-white placeholder:text-white/40 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/30" />
+                </div>
+                {chip(filtros.soDisponiveis, "Disponíveis", () => setFiltros({ ...filtros, soDisponiveis: !filtros.soDisponiveis }))}
+                {chip(filtros.soFavoritos, "♥ Favoritos", () => setFiltros({ ...filtros, soFavoritos: !filtros.soFavoritos }))}
+                {chip(filtros.dimensao === "2D", "2D", () => setFiltros({ ...filtros, dimensao: filtros.dimensao === "2D" ? "" : "2D" }))}
+                {chip(filtros.dimensao === "3D", "3D", () => setFiltros({ ...filtros, dimensao: filtros.dimensao === "3D" ? "" : "3D" }))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select aria-label="Categoria" value={filtros.categoria} onChange={e => setFiltros({ ...filtros, categoria: e.target.value })}
+                  className="rounded-xl border border-white/10 bg-slate-900/80 px-3 py-1.5 text-sm font-bold text-white">
+                  <option value="">Todas as categorias</option>
+                  {CATEGORIAS.map(c => <option key={c}>{c}</option>)}
+                </select>
+                <span className="ml-2 flex items-center gap-1 text-xs font-black uppercase tracking-wide text-white/60"><Users className="h-4 w-4" />Jogadores:</span>
+                {[null, 1, 2, 4, 8].map(n => <span key={String(n)}>{chip(filtros.jogadores === n, n === null ? "Todos" : `${n}P`, () => setFiltros({ ...filtros, jogadores: n }))}</span>)}
+              </div>
+            </section>
+
+            <ul data-tutorial="games-grade" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-label="Jogos">
+              {lista.map(j => (
+                <li key={j.id} className="group relative">
+                  <button type="button" onClick={() => { setOndeJogar("tela"); if (ehJogavel(j.id)) setJogoAtual(j.id); setAberto(j); }} aria-label={`${j.nome}${j.disponivel ? "" : " (em breve)"}`}
+                    className="block w-full overflow-hidden rounded-2xl text-left ring-1 ring-white/10 transition duration-200 hover:-translate-y-1.5 hover:ring-2 hover:ring-cyan-300 hover:shadow-[0_0_34px_rgba(34,211,238,.45)] focus-visible:ring-4 focus-visible:ring-cyan-300">
+                    <CapaJogo jogo={j} className={j.disponivel ? "" : "opacity-60 grayscale-[45%]"} />
+                    <span className="absolute left-2 top-2 flex gap-1">
+                      <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-black text-cyan-200">{j.dimensao}</span>
+                      <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-black text-white">1–8P</span>
+                    </span>
+                    {!j.disponivel && <span className="absolute right-2 top-2 flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200"><Lock className="h-3 w-3" />Fase {j.fase}</span>}
+                    {j.disponivel && <span className="absolute right-2 top-2 rounded-md bg-lime-400 px-1.5 py-0.5 text-[10px] font-black uppercase text-slate-950 shadow-[0_0_14px_rgba(163,230,53,.8)]">Jogar</span>}
+                  </button>
+                  <button type="button" onClick={() => alternarFavorito(j.id)} aria-label={favoritos.has(j.id) ? `Tirar ${j.nome} dos favoritos` : `Favoritar ${j.nome}`} aria-pressed={favoritos.has(j.id)}
+                    className={`absolute bottom-2 right-2 rounded-full p-1.5 shadow ${favoritos.has(j.id) ? "bg-pink-500 text-white shadow-[0_0_14px_rgba(236,72,153,.8)]" : "bg-black/60 text-white/80 hover:bg-black/90 focus-visible:ring-2 focus-visible:ring-cyan-300"}`}>
+                    <Heart className="h-4 w-4" fill={favoritos.has(j.id) ? "currentColor" : "none"} />
+                  </button>
+                </li>
+              ))}
+              {lista.length === 0 && <li className="col-span-full rounded-2xl border border-dashed border-white/20 p-8 text-center text-sm text-white/60">
+                  Nenhum jogo com esses filtros.
+                  <button type="button" onClick={() => setFiltros(FILTROS_CENTRAL)} className="mx-auto mt-3 block rounded-lg bg-white/10 px-3 py-2 font-bold text-cyan-200 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300">Limpar filtros</button>
+                </li>}
             </ul>
-            <div className="mt-1 flex flex-wrap gap-2">
-              <button type="button" onClick={() => { setOndeJogar("tela"); setJogoAtual(destaque.id); setAberto(destaque); }}
-                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-orange-400 px-6 py-3 text-lg font-black uppercase italic tracking-wider shadow-[0_0_30px_rgba(236,72,153,.55)] transition hover:scale-[1.03]">
-                <Play className="h-6 w-6" fill="currentColor" />Jogar
-              </button>
-              <button type="button" onClick={() => { setOndeJogar("celulares"); setJogoAtual(destaque.id); setAberto(destaque); if (!sala) void abrirSala(destaque.id); }}
-                className="inline-flex items-center gap-2 rounded-2xl bg-white/10 px-5 py-3 font-black uppercase tracking-wide ring-1 ring-white/20 hover:bg-white/20">
-                <Smartphone className="h-5 w-5" />Com celulares
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section data-tutorial="games-filtros" className="space-y-3 rounded-2xl bg-slate-950/60 p-4 ring-1 ring-white/10 backdrop-blur" aria-label="Filtros">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[12rem] flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cyan-300/70" />
-              <input value={filtros.busca} onChange={e => setFiltros({ ...filtros, busca: e.target.value })} placeholder="Buscar jogo, modo ou categoria" aria-label="Buscar jogo"
-                className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2 pl-9 pr-3 text-sm text-white placeholder:text-white/40 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/30" />
-            </div>
-            {chip(filtros.soDisponiveis, "Disponíveis", () => setFiltros({ ...filtros, soDisponiveis: !filtros.soDisponiveis }))}
-            {chip(filtros.soFavoritos, "♥ Favoritos", () => setFiltros({ ...filtros, soFavoritos: !filtros.soFavoritos }))}
-            {chip(filtros.dimensao === "2D", "2D", () => setFiltros({ ...filtros, dimensao: filtros.dimensao === "2D" ? "" : "2D" }))}
-            {chip(filtros.dimensao === "3D", "3D", () => setFiltros({ ...filtros, dimensao: filtros.dimensao === "3D" ? "" : "3D" }))}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="Categoria" value={filtros.categoria} onChange={e => setFiltros({ ...filtros, categoria: e.target.value })}
-              className="rounded-xl border border-white/10 bg-slate-900/80 px-3 py-1.5 text-sm font-bold text-white">
-              <option value="">Todas as categorias</option>
-              {CATEGORIAS.map(c => <option key={c}>{c}</option>)}
-            </select>
-            <span className="ml-2 flex items-center gap-1 text-xs font-black uppercase tracking-wide text-white/60"><Users className="h-4 w-4" />Jogadores:</span>
-            {[null, 1, 2, 4, 8].map(n => <span key={String(n)}>{chip(filtros.jogadores === n, n === null ? "Todos" : `${n}P`, () => setFiltros({ ...filtros, jogadores: n }))}</span>)}
-          </div>
-        </section>
-
-        <ul data-tutorial="games-grade" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-label="Jogos">
-          {lista.map(j => (
-            <li key={j.id} className="group relative">
-              <button type="button" onClick={() => { setOndeJogar("tela"); if (ehJogavel(j.id)) setJogoAtual(j.id); setAberto(j); }} aria-label={`${j.nome}${j.disponivel ? "" : " (em breve)"}`}
-                className="block w-full overflow-hidden rounded-2xl text-left ring-1 ring-white/10 transition duration-200 hover:-translate-y-1.5 hover:ring-2 hover:ring-cyan-300 hover:shadow-[0_0_34px_rgba(34,211,238,.45)] focus-visible:ring-4 focus-visible:ring-cyan-300">
-                <CapaJogo jogo={j} className={j.disponivel ? "" : "opacity-60 grayscale-[45%]"} />
-                <span className="absolute left-2 top-2 flex gap-1">
-                  <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-black text-cyan-200">{j.dimensao}</span>
-                  <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-black text-white">1–8P</span>
-                </span>
-                {!j.disponivel && <span className="absolute right-2 top-2 flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200"><Lock className="h-3 w-3" />Fase {j.fase}</span>}
-                {j.disponivel && <span className="absolute right-2 top-2 rounded-md bg-lime-400 px-1.5 py-0.5 text-[10px] font-black uppercase text-slate-950 shadow-[0_0_14px_rgba(163,230,53,.8)]">Jogar</span>}
-              </button>
-              <button type="button" onClick={() => alternarFavorito(j.id)} aria-label={favoritos.has(j.id) ? `Tirar ${j.nome} dos favoritos` : `Favoritar ${j.nome}`} aria-pressed={favoritos.has(j.id)}
-                className={`absolute bottom-2 right-2 rounded-full p-1.5 shadow ${favoritos.has(j.id) ? "bg-pink-500 text-white shadow-[0_0_14px_rgba(236,72,153,.8)]" : "bg-black/60 text-white/80 opacity-0 group-hover:opacity-100 focus:opacity-100"}`}>
-                <Heart className="h-4 w-4" fill={favoritos.has(j.id) ? "currentColor" : "none"} />
-              </button>
-            </li>
-          ))}
-          {lista.length === 0 && <li className="col-span-full rounded-2xl border border-dashed border-white/20 p-8 text-center text-sm text-white/60">Nenhum jogo com esses filtros.</li>}
-        </ul>
+          </section>
+        )}
       </div>
 
       {aberto && (

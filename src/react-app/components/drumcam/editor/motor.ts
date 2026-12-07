@@ -13,6 +13,17 @@ export interface FonteEdicao { camera: string; blob: Blob; /** Segundo do arquiv
  * passo põe o layout, os ganhos (com os destaques) e os textos do instante; e grava o vídeo final na exportação.
  * O áudio passa pelo tratamento (filtros, equalizador, compressor, ganho e limitador) antes de sair.
  */
+function esperarAudio(el: HTMLAudioElement, mensagem: string): Promise<void> {
+  if (el.readyState >= 2) return Promise.resolve();
+  return new Promise((ok, erro) => {
+    const limpar = () => { clearTimeout(timer); el.onloadeddata = null; el.onerror = null; };
+    const falha = () => { limpar(); erro(new Error(mensagem)); };
+    const timer = setTimeout(falha, 12_000);
+    el.onloadeddata = () => { limpar(); ok(); };
+    el.onerror = falha;
+  });
+}
+
 export class MotorEdicao {
   readonly comp: Compositor;
   private videos = new Map<string, { el: HTMLVideoElement; inicio: number; url: string }>();
@@ -113,15 +124,20 @@ export class MotorEdicao {
     c.ganho.gain.setTargetAtTime(dbParaLinear(m.ganhoDb + (m.nivelar ? 6 : 0)), t, 0.05);
   }
 
+  private geracaoExterno = 0;
+
   /** Liga (ou troca) o áudio externo importado. */
   async ligarExterno(faixaId: string, blob: Blob | null) {
     if (this.externo?.faixaId === faixaId) return;
     this.desligarExterno();
+    const geracao = this.geracaoExterno;
     if (!blob) return;
     const el = document.createElement("audio");
     const url = URL.createObjectURL(blob);
     el.src = url; el.preload = "auto";
-    await new Promise<void>((ok, erro) => { el.onloadeddata = () => ok(); el.onerror = () => erro(new Error("O áudio importado não abriu neste navegador.")); });
+    try { await esperarAudio(el, "O áudio importado não abriu neste navegador."); }
+    catch (erro) { URL.revokeObjectURL(url); throw erro; }
+    if (geracao !== this.geracaoExterno) { URL.revokeObjectURL(url); return; }
     const ganho = this.comp.audioExtra(el);
     ganho.gain.value = ganhosNoTempo(this.p, this.tempoNaGravacao()).externo ?? 0;
     this.externo = { el, ganho, url, faixaId };
@@ -129,6 +145,7 @@ export class MotorEdicao {
   }
 
   desligarExterno() {
+    this.geracaoExterno++;
     if (!this.externo) return;
     this.externo.el.pause();
     this.externo.ganho.disconnect();
@@ -142,7 +159,8 @@ export class MotorEdicao {
     const el = document.createElement("audio");
     const url = URL.createObjectURL(blob);
     el.src = url; el.preload = "auto";
-    await new Promise<void>((ok, erro) => { el.onloadeddata = () => ok(); el.onerror = () => erro(new Error(`A trilha ${faixa.nome} não abriu.`)); });
+    try { await esperarAudio(el, `A trilha ${faixa.nome} não abriu.`); }
+    catch (erro) { URL.revokeObjectURL(url); throw erro; }
     const ganho = this.comp.audioExtra(el);
     ganho.gain.value = dbParaLinear(faixa.ganhoDb);
     this.audios.set(faixa.id, { el, ganho, url, inicio: faixa.inicio });

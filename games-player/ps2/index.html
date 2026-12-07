@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <link rel="icon" href="/icones/icone-32.png?v=7" type="image/png" sizes="32x32">
+    <title>PS2 no navegador · Nord Games</title>
+    <script type="module" src="/src/react-app/games-player/ps2Player.ts"></script>
+  </head>
+  <body>
+    <main>
+      <a href="/gestao/games?aba=biblioteca">← Voltar à biblioteca</a>
+      <header>
+        <p class="eyebrow">Nord Games · Experimental</p>
+        <h1>PS2 no navegador</h1>
+        <p>Abra uma ISO da sua própria mídia. O navegador lê só o trecho necessário; o arquivo não é enviado ao NordTool.</p>
+      </header>
+      <section aria-labelledby="iniciar">
+        <h2 id="iniciar">Disco local</h2>
+        <label for="iso">Escolher arquivo .iso</label>
+        <input id="iso" type="file" accept=".iso,application/x-iso9660-image" disabled>
+        <p id="estado" role="status" aria-live="polite">Verificando o suporte do navegador…</p>
+        <p id="aviso" role="alert" hidden></p>
+        <button type="button" id="trocar" hidden>Voltar à biblioteca</button>
+      </section>
+      <section aria-labelledby="jogo">
+        <div class="topo-jogo"><h2 id="jogo">Tela</h2><button type="button" id="abrir-ajustes" aria-label="Configurações do jogo" title="Configurações do jogo"><span aria-hidden="true">⚙</span></button></div>
+        <dialog id="ajustes" aria-labelledby="tit-ajustes"><form method="dialog">
+          <h2 id="tit-ajustes">Configurações do jogo</h2>
+          <fieldset><legend>Ambiente online</legend><p>Sessão local. O piloto PS2 não tem partida online.</p></fieldset>
+          <fieldset><legend>Áudio</legend><p>O volume deste emulador é ajustado no aparelho.</p></fieldset>
+          <fieldset><legend>Vídeo</legend><label>Tamanho da tela <select data-video><option value="original">Ajustar sem cortar</option><option value="amplo">Tela maior sem cortar</option><option value="4:3">Formato 4:3</option><option value="16:9">Esticar para 16:9</option></select></label></fieldset>
+          <fieldset><legend>Controles</legend><label><input type="checkbox" data-toque checked> Mostrar controle virtual</label></fieldset>
+          <button>Voltar ao jogo</button>
+        </form></dialog>
+        <canvas id="outputCanvas" width="640" height="480" tabindex="0" aria-label="Tela do emulador PlayStation 2"></canvas>
+        <p id="fps" aria-live="off"></p>
+        <details id="instrucoes" open>
+          <summary>Controles</summary>
+          <p>Com a tela em foco: setas, A (quadrado), Z (cruz), S (triângulo), X (círculo), Enter (Start), Backspace (Select). Analógicos: F/H/T/G e J/L/I/K; ombros: 1/2/3 e 8/9/0.</p>
+          <div id="toque" aria-label="Controle de toque"></div>
+        </details>
+      </section>
+      <aside>
+        <h2>Limites do piloto</h2>
+        <p>Nem toda ISO funciona. O desempenho varia por aparelho; o app Android ainda não foi validado. Nesta versão, saves não são preservados ao sair ou trocar o disco.</p>
+        <a href="./runtime/LICENSE.txt">Licença do núcleo Play!</a>
+      </aside>
+    </main>
+    <noscript>Ative JavaScript para usar o emulador.</noscript>
+  </body>
+</html>

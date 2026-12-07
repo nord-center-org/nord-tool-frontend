@@ -38,6 +38,7 @@ export default function CameraAoVivoTela({ sair }: { sair: () => void }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- a câmera nasce uma vez; o nome muda por renomear()
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(t); }, []);
 
+  const ajustar = (acao: Promise<void> | undefined) => { setErro(null); void acao?.catch(e => setErro(e instanceof Error ? e.message : "Não foi possível ajustar a câmera.")); };
   const fator = estado ? estado.lentes.find(l => l.id === estado.lente)?.fator ?? 1 : 1;
   const zoomAtual = fator * (estado?.zoom?.valor ?? 1);
 
@@ -57,7 +58,7 @@ export default function CameraAoVivoTela({ sair }: { sair: () => void }) {
         {erro && <p className="absolute inset-x-4 top-16 rounded-lg bg-red-600/90 p-3 text-sm">{erro}</p>}
         {!erro && estado?.audio && estado.audio !== "ok" && (
           <p role="alert" className="absolute inset-x-4 top-16 rounded-lg bg-amber-500/90 p-2 text-xs font-semibold text-black">
-            {estado.audio === "negado" ? "Microfone sem permissão: a câmera vai sem som. Libere o microfone para o NordTool e abra a câmera de novo." : "O microfone não abriu: a câmera vai sem som."}
+            {estado.audio === "negado" ? "Microfone sem permissão: a câmera vai sem som. Libere o microfone para o NordTool e toque em Tentar microfone." : "O microfone não abriu: a câmera vai sem som."}
           </p>
         )}
         {!erro && camera && (
@@ -71,7 +72,7 @@ export default function CameraAoVivoTela({ sair }: { sair: () => void }) {
           <div className="absolute inset-x-0 bottom-3 flex justify-center">
             <span className="flex gap-1 rounded-full bg-black/60 p-1">
               {botoesDeZoom(estado.zoom, estado.lentes).map(z => (
-                <button key={z} type="button" onClick={() => void camera?.zoom(z)}
+                <button key={z} type="button" onClick={() => ajustar(camera?.zoom(z))}
                   className={`h-9 min-w-10 rounded-full px-2 text-sm font-black ${Math.abs(zoomAtual - z) < 0.05 ? "bg-yellow-400 text-black" : "text-white hover:bg-white/15"}`}>
                   {String(z).replace(".", ",")}×
                 </button>
@@ -94,10 +95,11 @@ export default function CameraAoVivoTela({ sair }: { sair: () => void }) {
           </button>
         )}
         {estado && estado.lentes.length > 1 && (
-          <select value={estado.lente} onChange={e => void camera?.abrir(e.target.value)} aria-label="Lente" className="h-8 rounded-md bg-white/10 px-2 text-xs">
+          <select value={estado.lente} onChange={e => ajustar(camera?.abrir(e.target.value))} aria-label="Lente" className="h-8 rounded-md bg-white/10 px-2 text-xs">
             {estado.lentes.map(l => <option key={l.id} value={l.id} className="bg-slate-900">{l.nome}</option>)}
           </select>
         )}
+        {estado && estado.audio !== "ok" && estado.microfone && <button type="button" className="rounded bg-white/10 px-2 py-1 text-xs" onClick={() => void camera?.recuperarAudio()}>Tentar microfone</button>}
         {estado && <BotaoIcone rotulo={estado.microfone ? "Desligar microfone" : "Ligar microfone"} ativo={estado.microfone} onClick={() => camera?.ligarMicrofone(!estado.microfone)}>{estado.microfone ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}</BotaoIcone>}
         {estado?.lanterna !== null && estado?.lanterna !== undefined && <BotaoIcone rotulo="Lanterna" ativo={estado.lanterna} onClick={() => void camera?.alternarLanterna(!estado.lanterna)}><Flashlight className="h-4 w-4" /></BotaoIcone>}
         <BotaoIcone rotulo="Escurecer a tela (a câmera continua)" onClick={() => setEscura(true)}><Moon className="h-4 w-4" /></BotaoIcone>

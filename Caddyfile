@@ -1,0 +1,53 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+	log {
+		format json
+	}
+	servers {
+		trusted_proxies static private_ranges 100.0.0.0/8
+	}
+}
+
+:{$PORT:80} {
+	log {
+		format json
+	}
+	respond /health 200
+	header {
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	root * {{.DIST_DIR}}
+	encode gzip zstd
+
+	handle /games-player/snes/* {
+		header {
+			Referrer-Policy no-referrer
+			Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+		}
+		file_server
+	}
+	handle /games-player/ps2/* {
+		header {
+			Cross-Origin-Opener-Policy same-origin
+			Cross-Origin-Embedder-Policy require-corp
+			Cross-Origin-Resource-Policy same-origin
+			Referrer-Policy no-referrer
+			Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; worker-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+		}
+		file_server
+	}
+	handle /games-player/* {
+		file_server
+	}
+
+	handle {
+		try_files {path} {path}.html {path}/index.html{{if .IndexFallback}} /index.html{{end}}
+		file_server {
+			hide .git
+			hide .env*
+		}
+	}
+}

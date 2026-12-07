@@ -3,7 +3,7 @@ import { drumcamService } from "@/react-app/services/DrumcamService";
 import { esperaDoRele, urlDoReleDrumcam } from "@/react-app/utils/drumcam";
 
 export type EstadoRele = "conectando" | "conectado" | "caiu";
-export interface CameraNaLista { id: string; nome: string; tipo: "app" | "aovivo" }
+export interface CameraNaLista { id: string; nome: string; tipo: "app" | "aovivo"; previaTemporaria?: boolean }
 
 interface Ouvintes {
   estado?: (e: EstadoRele) => void;
@@ -13,6 +13,7 @@ interface Ouvintes {
   sinal?: (de: string, dados: unknown) => void;
   /** Papel "camera": o id desta câmera no relé (muda a cada conexão). */
   conectado?: (id: string) => void;
+  pedidoPrevia?: (ativo: boolean) => void;
 }
 
 /**
@@ -54,7 +55,7 @@ export class ReleDrumcam {
       s.onopen = () => {
         this.tentativa = 0;
         this.mudar("conectado");
-        if (this.papel === "camera") s.send(JSON.stringify({ t: "info", nome: this.nome, tipo: this.tipo }));
+        if (this.papel === "camera") this.anunciar(s);
         this.ping = setInterval(() => { if (s.readyState === WebSocket.OPEN) s.send('{"t":"ping"}'); }, 25_000);
       };
       s.onmessage = ev => this.receber(String(ev.data));
@@ -84,8 +85,10 @@ export class ReleDrumcam {
     }
     else if (m.t === "cameras" && Array.isArray(m.lista)) {
       this.ouvintes.cameras?.(m.lista
-        .filter((c): c is { id: string; nome: string; tipo?: string } => !!c && typeof c.id === "string" && typeof c.nome === "string")
-        .map(c => ({ id: c.id, nome: c.nome, tipo: c.tipo === "aovivo" ? "aovivo" : "app" })));
+        .filter((c): c is { id: string; nome: string; tipo?: string; previaTemporaria?: boolean } => !!c && typeof c.id === "string" && typeof c.nome === "string")
+        .map(c => ({ id: c.id, nome: c.nome, tipo: c.tipo === "aovivo" ? "aovivo" : "app", previaTemporaria: c.previaTemporaria === true })));
+    } else if (m.t === "pedido-previa-camera" && this.papel === "camera" && typeof m.ativo === "boolean") {
+      this.ouvintes.pedidoPrevia?.(m.ativo);
     } else if (m.t === "sinal") {
       const de = typeof m.de === "string" ? m.de : typeof m.camera === "string" ? m.camera : "";
       if (de) this.ouvintes.sinal?.(de, m.dados);
@@ -100,10 +103,21 @@ export class ReleDrumcam {
     return true;
   }
 
+  previaCamera(jpeg: string) {
+    const s = this.ws;
+    if (this.papel === "camera" && s?.readyState === WebSocket.OPEN && s.bufferedAmount < 128_000) {
+      s.send(JSON.stringify({ t: "previa-camera", jpeg }));
+    }
+  }
+
+  private anunciar(s: WebSocket) {
+    s.send(JSON.stringify({ t: "info", nome: this.nome, tipo: this.tipo, previaTemporaria: !!this.ouvintes.pedidoPrevia }));
+  }
+
   /** A câmera troca o nome (aparece na lista de todos os painéis). */
   renomear(nome: string) {
     this.nome = nome;
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: "info", nome, tipo: this.tipo }));
+    if (this.ws?.readyState === WebSocket.OPEN) this.anunciar(this.ws);
   }
 
   fechar() {

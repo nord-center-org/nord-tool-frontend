@@ -148,8 +148,10 @@ export default function BlocoNotasPage() {
   const [cadernos, setCadernos] = useState<Caderno[] | null>(null);
   /** Cadernos de outras pessoas compartilhados com você. */
   const [comigo, setComigo] = useState<Caderno[] | null>(null);
+  /** Compartilhamento v2: planilhas e documentos de outras pessoas compartilhados com você. */
+  const [arquivosComigo, setArquivosComigo] = useState<ArquivoBloco[] | null>(null);
   const [origem, setOrigem] = useState<"MEUS" | "COMIGO">("MEUS");
-  const [compartilhando, setCompartilhando] = useState<{ id: number; titulo: string } | null>(null);
+  const [compartilhando, setCompartilhando] = useState<{ recurso: "CADERNO" | "ARQUIVO_BLOCO"; id: number; titulo: string } | null>(null);
   const [arquivos, setArquivos] = useState<ArquivoBloco[] | null>(null);
   const [aberto, setAberto] = useState<Aberto>(null);
   const [modal, setModal] = useState<"novo" | Caderno | null>(null);
@@ -178,18 +180,24 @@ export default function BlocoNotasPage() {
   const carregar = useCallback(async () => {
     setErro(null);
     try {
-      const [c, a, m] = await Promise.all([servico.cadernos(), arquivosBlocoService.listar(), servico.cadernosComigo().catch(() => [] as Caderno[])]);
-      setCadernos(c); setArquivos(a); setComigo(m);
+      const [c, a, m, am] = await Promise.all([servico.cadernos(), arquivosBlocoService.listar(), servico.cadernosComigo().catch(() => [] as Caderno[]),
+        arquivosBlocoService.listarComigo().catch(() => [] as ArquivoBloco[])]);
+      setCadernos(c); setArquivos(a); setComigo(m); setArquivosComigo(am);
     } catch (e) { setErro(mensagem(e, "Não foi possível carregar o bloco de notas.")); }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
   const escolherFiltro = (f: FiltroBloco) => { setFiltro(f); try { localStorage.setItem(CHAVE_FILTRO, f); } catch { /* sem armazenamento */ } };
   const deOutros = origem === "COMIGO";
-  const itens = useMemo(() => (deOutros ? itensDoBloco(comigo ?? [], [], filtro, busca) : itensDoBloco(cadernos ?? [], arquivos ?? [], filtro, busca)),
-    [deOutros, comigo, cadernos, arquivos, filtro, busca]);
-  const total = deOutros ? (comigo?.length ?? 0) : (cadernos?.length ?? 0) + (arquivos?.length ?? 0);
-  const compartilhadoComigo = useMemo(() => new Map((comigo ?? []).map(c => [c.id, c])), [comigo]);
+  const itens = useMemo(() => (deOutros ? itensDoBloco(comigo ?? [], arquivosComigo ?? [], filtro, busca) : itensDoBloco(cadernos ?? [], arquivos ?? [], filtro, busca)),
+    [deOutros, comigo, arquivosComigo, cadernos, arquivos, filtro, busca]);
+  const qtComigo = (comigo?.length ?? 0) + (arquivosComigo?.length ?? 0);
+  const total = deOutros ? qtComigo : (cadernos?.length ?? 0) + (arquivos?.length ?? 0);
+  // A chave leva o tipo: caderno e documento podem ter o mesmo id.
+  const compartilhadoComigo = useMemo(() => new Map<string, { nmDono?: string | null; cdNivel?: string }>([
+    ...(comigo ?? []).map(c => [`CADERNO-${c.id}`, c] as const),
+    ...(arquivosComigo ?? []).map(a => [`${a.cdTipo}-${a.id}`, a] as const),
+  ]), [comigo, arquivosComigo]);
   const recentes = useMemo(() => recentesDoBloco(itensDoBloco(cadernos ?? [], arquivos ?? [], "TODOS", ""), usos), [cadernos, arquivos, usos]);
 
   const salvar = async (titulo: string, cor: string, papel: Papel): Promise<string | null> => {
@@ -442,7 +450,7 @@ export default function BlocoNotasPage() {
       <section aria-label={deOutros ? "Compartilhados comigo" : "Meus arquivos"}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="mr-auto flex gap-1 rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="De quem">
-            {([["MEUS", "Meus arquivos"], ["COMIGO", `Compartilhados comigo${comigo?.length ? ` (${comigo.length})` : ""}`]] as const).map(([valor, rotulo]) => (
+            {([["MEUS", "Meus arquivos"], ["COMIGO", `Compartilhados comigo${qtComigo ? ` (${qtComigo})` : ""}`]] as const).map(([valor, rotulo]) => (
               <button key={valor} type="button" role="radio" aria-checked={origem === valor} onClick={() => setOrigem(valor)}
                 className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold ${origem === valor ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{rotulo}</button>
             ))}
@@ -464,13 +472,13 @@ export default function BlocoNotasPage() {
           !erro && <div className="flex justify-center p-10"><Loader2 className="h-8 w-8 animate-spin text-blue-500" aria-label="Carregando" /></div>
         ) : itens.length === 0 ? (
           <div className="animate-surgir rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
-            {total === 0 ? (deOutros ? "Ninguém compartilhou um caderno com você ainda. Quando alguém compartilhar, ele aparece aqui." : "Nada aqui ainda. Comece criando um caderno, uma planilha ou um documento, ou abra um arquivo.") : busca.trim() ? "Nada com esse nome." : "Nada deste tipo ainda."}
+            {total === 0 ? (deOutros ? "Ninguém compartilhou um caderno, planilha ou documento com você ainda. Quando alguém compartilhar, aparece aqui." : "Nada aqui ainda. Comece criando um caderno, uma planilha ou um documento, ou abra um arquivo.") : busca.trim() ? "Nada com esse nome." : "Nada deste tipo ainda."}
           </div>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Arquivos">
             {itens.map(item => {
               const Icone = ICONE[item.tipo];
-              const deOutro = deOutros ? compartilhadoComigo.get(item.id) : undefined;
+              const deOutro = deOutros ? compartilhadoComigo.get(`${item.tipo}-${item.id}`) : undefined;
               return (
                 <li key={`${item.tipo}-${item.id}`} className="group relative">
                   <button type="button" onClick={() => setAberto({ tipo: item.tipo, id: item.id })} aria-label={`Abrir ${NOME_TIPO[item.tipo].toLowerCase()} ${item.titulo}`}
@@ -502,10 +510,8 @@ export default function BlocoNotasPage() {
                     <span className="px-3 py-2 text-[11px] text-slate-500">{item.materia && <span className="mb-1 block w-fit max-w-full truncate rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700" data-materia>{item.materia}</span>}{NOME_TIPO[item.tipo]}{item.detalhe ? ` · ${item.detalhe}` : ""} · {quando(item.alteracao)}</span>
                   </button>
                   {!deOutros && <div className="absolute right-2 top-2 flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                    {item.tipo === "CADERNO" && (
-                      <button type="button" onClick={() => setCompartilhando({ id: item.id, titulo: item.titulo })} aria-label={`Compartilhar ${item.titulo}`} title="Compartilhar"
-                        className="rounded-lg bg-white/90 p-1.5 text-slate-700 shadow hover:bg-white"><Share2 className="h-3.5 w-3.5" /></button>
-                    )}
+                    <button type="button" onClick={() => setCompartilhando({ recurso: item.tipo === "CADERNO" ? "CADERNO" : "ARQUIVO_BLOCO", id: item.id, titulo: item.titulo })}
+                      aria-label={`Compartilhar ${item.titulo}`} title="Compartilhar" className="rounded-lg bg-white/90 p-1.5 text-slate-700 shadow hover:bg-white"><Share2 className="h-3.5 w-3.5" /></button>
                     <button type="button" onClick={() => (item.tipo === "CADERNO" ? setModal((cadernos ?? []).find(c => c.id === item.id) ?? null) : setRenomeando(item))}
                       aria-label={`Renomear ${item.titulo}`} title="Renomear" className="rounded-lg bg-white/90 p-1.5 text-slate-700 shadow hover:bg-white"><Pencil className="h-3.5 w-3.5" /></button>
                     <button type="button" onClick={() => void excluir(item)} aria-label={`Excluir ${item.titulo}`} title="Excluir" className="rounded-lg bg-white/90 p-1.5 text-red-600 shadow hover:bg-white"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -520,7 +526,7 @@ export default function BlocoNotasPage() {
       <p className="mt-6 text-center text-[11px] text-slate-400">Seus arquivos são só seus até você compartilhar, e tudo é salvo sozinho enquanto você trabalha. Dúvidas? Toque no “?” no alto da tela.</p>
 
       {modal && <CadernoModal caderno={modal === "novo" ? null : modal} onSalvar={salvar} onFechar={() => setModal(null)} />}
-      {compartilhando && <PainelCompartilhar recurso="CADERNO" idRecurso={compartilhando.id} titulo={compartilhando.titulo} onFechar={() => setCompartilhando(null)} />}
+      {compartilhando && <PainelCompartilhar recurso={compartilhando.recurso} idRecurso={compartilhando.id} titulo={compartilhando.titulo} onFechar={() => setCompartilhando(null)} />}
       {renomeando && <RenomearModal item={renomeando} onSalvar={renomear} onFechar={() => setRenomeando(null)} />}
       <input ref={arquivoPdf} type="file" accept={ACEITA_ARQUIVOS} className="hidden" aria-label="Arquivo para abrir"
         onChange={e => { const a = e.target.files?.[0]; e.target.value = ""; if (a) void importar(a); }} />

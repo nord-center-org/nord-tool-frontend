@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, Download, Eye, Film, Image as ImageIcon, Layers, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { duracaoTexto, nomeParaBaixar, tamanhoTexto } from "@/react-app/utils/drumcamAoVivo";
+import { videoSignificativamenteMaisCurto } from "@/react-app/utils/duracaoWebm";
 import { baixarCopiaGaleria } from "@/react-app/utils/exportarGaleria";
 import { aoMudarGaleria, galeria, type ItemGaleria } from "./armazenamento";
 import { BotaoIcone, Painel } from "./ui";
@@ -24,12 +25,15 @@ export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | nu
   const [espaco, setEspaco] = useState<{ usado: number; total: number } | null>(null);
 
   useEffect(() => {
+    let pedidoAtual = 0;
     const carregar = () => {
-      void galeria.listar().then(lista => { setItens(lista); setErroGaleria(false); }).catch(() => setErroGaleria(true));
+      const pedido = ++pedidoAtual;
+      void galeria.listar().then(lista => { if (pedido === pedidoAtual) { setItens(lista); setErroGaleria(false); } }).catch(() => { if (pedido === pedidoAtual) setErroGaleria(true); });
       void navigator.storage?.estimate?.().then(e => setEspaco({ usado: e.usage ?? 0, total: e.quota ?? 0 })).catch(() => undefined);
     };
     carregar();
-    return aoMudarGaleria(carregar);
+    const sair = aoMudarGaleria(carregar);
+    return () => { pedidoAtual++; sair(); };
   }, [tentativa]);
   useEffect(() => { if (abrir) { const i = itens.find(x => x.id === abrir); if (i) { setAberto(i); aoAbrir?.(); } } }, [abrir, itens, aoAbrir]);
 
@@ -88,11 +92,20 @@ function Visualizador({ item, fechar, editar }: { item: ItemGaleria; fechar: () 
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [item.blob]);
+  const [duracaoLida, setDuracaoLida] = useState<number>(NaN);
+  const curto = videoSignificativamenteMaisCurto(item.duracao, duracaoLida);
   const [nome, setNome] = useState(item.nome);
   const [editando, setEditando] = useState(false);
   const ocupado = useRef(false);
   const [copia, setCopia] = useState<{ texto: string; erro?: boolean } | null>(null);
   const [percentual, setPercentual] = useState<number | null>(null);
+  const apagar = async () => {
+    if (ocupado.current || !confirm(`Apagar "${nome}" deste aparelho?`)) return;
+    ocupado.current = true;
+    try { await galeria.apagar(item.id); fechar(); }
+    catch { setCopia({ erro: true, texto: "Não foi possível apagar. O vídeo e as faixas foram preservados." }); }
+    finally { ocupado.current = false; }
+  };
   const baixar = async () => {
     if (ocupado.current) return;
     ocupado.current = true;
@@ -127,15 +140,16 @@ function Visualizador({ item, fechar, editar }: { item: ItemGaleria; fechar: () 
           <span className="hidden text-[11px] text-slate-400 sm:inline">{tamanhoTexto(item.tamanho)} · {new Date(item.criadoEm).toLocaleString("pt-BR")}</span>
           {editar && <button type="button" onClick={editar} className="inline-flex h-8 items-center gap-1 rounded-md bg-white/10 px-2 text-xs font-bold text-white hover:bg-white/20"><Clapperboard className="h-4 w-4" />Editar</button>}
           <BotaoIcone rotulo="Renomear" onClick={() => { if (editando) void galeria.renomear(item.id, nome); setEditando(e => !e); }}><Pencil className="h-4 w-4" /></BotaoIcone>
-          <button type="button" onClick={() => void baixar()} disabled={percentual !== null} title="Baixar" aria-label="Baixar" data-baixar-galeria
-            className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-2 text-xs font-bold text-white hover:bg-sky-500"><Download className="h-4 w-4" />{percentual === null ? "Baixar" : `Copiando ${percentual}%`}</button>
-          <BotaoIcone rotulo="Apagar" onClick={() => { if (!ocupado.current && confirm(`Apagar "${nome}" deste aparelho?`)) { void galeria.apagar(item.id); fechar(); } }}><Trash2 className="h-4 w-4" /></BotaoIcone>
+          <button type="button" onClick={() => void baixar()} disabled={percentual !== null} title="Baixar" aria-label={curto ? "Baixar cópia parcial" : "Baixar"} data-baixar-galeria
+            className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-2 text-xs font-bold text-white hover:bg-sky-500"><Download className="h-4 w-4" />{percentual === null ? (curto ? "Baixar parcial" : "Baixar") : `Copiando ${percentual}%`}</button>
+          <BotaoIcone rotulo="Apagar" onClick={() => void apagar()}><Trash2 className="h-4 w-4" /></BotaoIcone>
           <BotaoIcone rotulo="Fechar" onClick={() => { if (!ocupado.current) fechar(); }}><X className="h-4 w-4" /></BotaoIcone>
         </div>
         {percentual !== null && <p role="status" className="px-2 pb-2 text-xs text-sky-200">Copiando para Downloads… {percentual}%</p>}
         {copia && <p role={copia.erro ? "alert" : "status"} className={`px-2 pb-2 text-xs ${copia.erro ? "text-amber-200" : "text-sky-200"}`}>{copia.texto}</p>}
+        {curto && <p role="alert" className="px-2 pb-2 text-xs text-amber-200">O arquivo abriu com {duracaoTexto(duracaoLida)}, mas a Galeria esperava {duracaoTexto(item.duracao ?? 0)}. A cópia pode estar incompleta; confira antes de compartilhar.</p>}
         {!url ? null : item.tipo === "video"
-          ? <video src={url} controls autoPlay playsInline className="max-h-[75vh] w-full rounded bg-black" />
+          ? <video src={url} onDurationChange={e => setDuracaoLida(e.currentTarget.duration)} controls autoPlay playsInline className="max-h-[75vh] w-full rounded bg-black" />
           : <img src={url} alt={nome} className="mx-auto max-h-[75vh] rounded" />}
       </div>
     </div>

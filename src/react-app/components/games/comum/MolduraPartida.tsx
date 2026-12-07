@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Gamepad2, Pause, Play, RotateCcw, Smartphone, Volume2, VolumeX, X } from "lucide-react";
+import { BookOpen, Gamepad2, Pause, Play, RotateCcw, Settings, Smartphone, Volume2, VolumeX, X } from "lucide-react";
 import Avatar from "@/react-app/components/avatar/Avatar";
 import type { AvatarConfig } from "@/react-app/utils/avatar";
 import type { Dificuldade, Entrada } from "@/react-app/utils/games/bombas";
@@ -118,6 +118,24 @@ export default function MolduraPartida({
   const ultimoRef = useRef<FimRodada | null>(null);
   const [toque, setToque] = useState(() => mostrarControleNaTela());
   const [painel, setPainel] = useState(false);
+  const ajustes = useRef<HTMLDialogElement>(null);
+  const [tamanho, setTamanho] = useState(() => {
+    try {
+      const valor = Number(localStorage.getItem("@NordGames:arena:tamanho") ?? "100");
+      return [65, 85, 100].includes(valor) ? valor : 100;
+    } catch { return 100; }
+  });
+  const [volume, setVolume] = useState(() => {
+    try {
+      const valor = Number(localStorage.getItem("@NordGames:arena:volume") ?? "100");
+      return Number.isFinite(valor) && valor >= 0 && valor <= 100 ? valor : 100;
+    } catch { return 100; }
+  });
+  useEffect(() => { som.definirVolume(volume / 100); }, [volume]);
+  const mudarMedida = (tipo: "tamanho" | "volume", valor: number) => {
+    if (tipo === "tamanho") setTamanho(valor); else setVolume(valor);
+    try { localStorage.setItem(`@NordGames:arena:${tipo}`, String(valor)); } catch { /* vale nesta sessão */ }
+  };
   const onFimRef = useRef(onFim);
   onFimRef.current = onFim;
   const onFaseRef = useRef(onFase);
@@ -306,9 +324,9 @@ export default function MolduraPartida({
         <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); if (mudo && fase === "jogando" && bpm > 0) som.tocarMusica(bpm); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2 hover:bg-white/20">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
-        <button type="button" aria-label="Controles" title="Controles (teclas, toque e controle de videogame)"
-          onClick={() => { if (faseRef.current === "jogando" && !pausadoRef.current) alternarPausa(); setPainel(true); }}
-          className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><Gamepad2 className="h-5 w-5" /></button>
+        <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog" title="Configurações do jogo"
+          onClick={() => ajustes.current?.showModal()}
+          className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><Settings className="h-5 w-5" /></button>
         <button type="button" onClick={alternarPausa} disabled={fase !== "jogando"} aria-label={pausado ? "Continuar" : "Pausar"} className="rounded-xl bg-white/10 p-2 hover:bg-white/20 disabled:opacity-40">
           {pausado ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
         </button>
@@ -329,7 +347,8 @@ export default function MolduraPartida({
         })}
       </ul>
 
-      <div ref={caixa} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-2">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-2">
+        <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: `${tamanho}%`, height: `${tamanho}%` }} />
         {fase === "contagem" && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <span key={contagem} className="animate-[ping_0.7s_ease-out] text-8xl font-black drop-shadow-[0_6px_0_rgba(0,0,0,.6)]">{contagem > 0 ? contagem : "JÁ!"}</span>
@@ -393,6 +412,25 @@ export default function MolduraPartida({
       ) : (
         <p className="px-4 py-2 text-center text-xs text-white/50">{ajudaTeclado}</p>
       )}
+      <dialog ref={ajustes} data-sem-atalho aria-labelledby="tit-ajustes-arena" style={{ colorScheme: "dark" }}
+        className="m-auto max-h-[85dvh] w-[min(94vw,480px)] rounded-2xl border border-white/20 bg-slate-950 p-5 text-white backdrop:bg-slate-950/80">
+        <h2 id="tit-ajustes-arena" className="mb-4 font-black">Configurações do jogo</h2>
+        <div className="space-y-4 text-sm">
+          <section aria-label="Ambiente online"><h3 className="font-bold">Ambiente online</h3>
+            <p>{remotas ? "Sala de celulares conectada. Seus ajustes valem só nesta tela." : "Nesta partida você joga no modo local."}</p>
+            {!remotas && onCoopLocal && <button type="button" onClick={() => { ajustes.current?.close(); onCoopLocal(); }} className="mt-2 rounded-lg bg-white/15 p-2">Configurar celulares como controle</button>}
+          </section>
+          <label className="block"><span className="font-bold">Áudio · volume {volume}%</span><input className="block w-full" type="range" min="0" max="100" step="5" value={volume} onChange={e => mudarMedida("volume", Number(e.target.value))} /></label>
+          <label className="block"><span className="font-bold">Vídeo · tamanho da tela</span>
+            <select value={tamanho} onChange={e => mudarMedida("tamanho", Number(e.target.value))} className="block w-full rounded-lg bg-slate-800 p-2">
+              <option value={100}>Ajustar ao espaço disponível</option><option value={85}>Compacta (85%)</option><option value={65}>Reduzida (65%)</option>
+            </select>
+          </label>
+          <button type="button" onClick={() => { ajustes.current?.close(); if (faseRef.current === "jogando" && !pausadoRef.current) alternarPausa(); setPainel(true); }}
+            className="flex items-center gap-2 rounded-lg bg-white/15 p-2"><Gamepad2 className="h-4 w-4" /> Configurar controles</button>
+          <form method="dialog"><button className="w-full rounded-lg bg-cyan-300 p-2 font-bold text-slate-950">Voltar ao jogo</button></form>
+        </div>
+      </dialog>
       {painel && <PainelControles onFechar={() => { setPainel(false); setToque(mostrarControleNaTela()); }} />}
       {guia && (
         <dialog ref={dialogoGuia} aria-labelledby="titulo-guia-jogo" onCancel={e => { e.preventDefault(); fecharGuia(); }}

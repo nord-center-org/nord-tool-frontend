@@ -23,6 +23,7 @@ export const CATEGORIAS_CONFIG: { id: CategoriaConfig; titulo: string; soAdmin?:
 
 export const OPCOES_CONFIG: OpcaoConfig[] = [
   { id: "conta", titulo: "Minha conta", categoria: "conta", palavras: "perfil dados nome avatar email e-mail senha sair logout foto" },
+  { id: "sessao-ativa", titulo: "Manter esta sessão ativa", categoria: "conta", palavras: "login inatividade nunca cair desconectar navegador segurança", soAdmin: true },
   { id: "controle-chaves", titulo: "Controle de Chaves", categoria: "obra", palavras: "obra condominio chaves dashboard retiradas historico nord energy" },
   { id: "cadastros", titulo: "Cadastros", categoria: "obra", palavras: "empresas cargos permissoes ferramentas cadastro" },
   { id: "filtros", titulo: "Pré-carregamento de filtros", categoria: "obra", palavras: "filtros agenda entregas banco de dados condominio horario padrao" },

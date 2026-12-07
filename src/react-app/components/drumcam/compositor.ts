@@ -2,6 +2,7 @@ import {
   CANAL_PADRAO, DIMENSOES, FILTRO_NEUTRO, cssDoFiltro, formatoDeGravacao, ganhoEfetivo, nivelDoMedidor, retanguloDeDesenho,
   type Camada, type Canal, type Filtro, type Formato,
 } from "@/react-app/utils/drumcamAoVivo";
+import { completarDuracaoWebm, tempoContinuoParaWebm } from "@/react-app/utils/duracaoWebm";
 import { dimensoesGiradas, recorteComZoom, type AjusteCamera, type Deslocamento } from "@/react-app/utils/ajusteCamera";
 
 /**
@@ -51,6 +52,7 @@ export class Compositor {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private gravador: MediaRecorder | null = null;
   private partes: Blob[] = [];
+  private ultimoTimecode = -1;
   /** Drumcam v5: cada câmera gravada separada também (para o editor refazer o layout e a mixagem depois). */
   private separados = new Map<string, { rec: MediaRecorder; partes: Blob[] }>();
   private audioSeparados = new Map<string, { destino: MediaStreamAudioDestinationNode; nome: string; tipo: TipoTrilha }>();
@@ -253,7 +255,7 @@ export class Compositor {
     const t = this.audioSeparados.get(id);
     if (!t) return;
     try {
-      const rec = new MediaRecorder(t.destino.stream, { mimeType: this.mime || undefined, audioBitsPerSecond: 128_000 });
+      const rec = new MediaRecorder(t.destino.stream, { mimeType: this.mime || undefined, audioBitsPerSecond: 192_000 });
       const inicio = this.gravandoDesde ? Math.max(0, (Date.now() - this.gravandoDesde) / 1000) : 0;
       // Cada entrada vira um arquivo; quem sai e volta ganha outro, no ponto em que voltou.
       const item: GravadorTrilha = { rec, partes: [], nome: t.nome, tipo: t.tipo, inicio, id: inicio > 0 ? `${id}@${Math.round(inicio * 1000)}` : id };
@@ -287,6 +289,13 @@ export class Compositor {
 
   /** Ouvir a mistura neste aparelho (fone). Desligado por padrão, para não microfonar. */
   ouvir(ligado: boolean) { this.escuta.gain.setTargetAtTime(ligado ? 1 : 0, this.audio.currentTime, 0.02); }
+
+  /** Próximo do teto digital: é um alerta de pico, não um diagnóstico de chiado. */
+  picoMestre(): boolean {
+    const amostras = new Float32Array(this.medidorMestre.fftSize);
+    this.medidorMestre.getFloatTimeDomainData(amostras);
+    return amostras.some(a => Math.abs(a) >= 0.988);
+  }
 
   /** Níveis dos medidores (0 a 1) de cada câmera e do mestre. */
   niveis(): { mestre: number; canais: Record<string, number> } {
@@ -369,7 +378,10 @@ export class Compositor {
     for (const t of this.destino.stream.getAudioTracks()) stream.addTrack(t);
     const rec = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000, ...QUADRO_CHAVE });
     this.partes = [];
-    rec.ondataavailable = ev => { if (ev.data.size) this.partes.push(ev.data); };
+    this.ultimoTimecode = -1;
+    rec.ondataavailable = ev => {
+      if (ev.data.size) { this.partes.push(ev.data); this.ultimoTimecode = ev.timecode; }
+    };
     rec.start(1000);
     this.gravador = rec;
     this.separados.clear();
@@ -403,6 +415,7 @@ export class Compositor {
       if (s.rec.state === "inactive") s.rec.onstop(new Event("stop")); else s.rec.stop();
     }));
     const parandoAudio = [...this.gravadoresAudio.values()].map(g => this.pararTrilha(g));
+    const pararEm = Date.now();
     try {
       await new Promise<void>((ok, erro) => {
         rec.onstop = () => ok();
@@ -412,8 +425,11 @@ export class Compositor {
       });
       const separadas = (await Promise.all(parando)).filter(s => s.blob.size > 0);
       const separadasAudio = [...this.trilhasProntas, ...(await Promise.all(parandoAudio))].filter(s => s.blob.size > 0);
-      const duracao = (Date.now() - (this.gravandoDesde ?? Date.now())) / 1000;
-      return { blob: new Blob(this.partes, { type: rec.mimeType || "video/webm" }), duracao, separadas, separadasAudio };
+      const duracao = (pararEm - (this.gravandoDesde ?? pararEm)) / 1000;
+      const original = new Blob(this.partes, { type: rec.mimeType || "video/webm" });
+      const blob = tempoContinuoParaWebm(duracao, this.ultimoTimecode)
+        ? await completarDuracaoWebm(original, duracao).catch(() => original) : original;
+      return { blob, duracao, separadas, separadasAudio };
     } finally {
       this.trilhasProntas = [];
       this.separados.clear();

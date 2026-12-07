@@ -255,6 +255,11 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         texto: "“Com pessoas” mostra só as conversas com alguém da equipe. O número vermelho conta as mensagens que você ainda não leu; abaixo da sua última mensagem aparece “Enviada” ou “Lida”. A conversa aparece para você e para a pessoa, e as novas chegam sozinhas enquanto ela está aberta.",
         alvo: { css: '[aria-label="Quais conversas mostrar"]' },
       },
+      {
+        titulo: "Mensagem na hora e aviso no celular",
+        texto: "Com a bolinha verde, a mensagem de quem conversa com você aparece na hora, sem recarregar. Se você não estiver na tela, chega uma notificação com o nome e o começo da mensagem; tocar nela abre a conversa. Para receber no celular ou no computador, ative as notificações em Configurações.",
+        alvo: { css: '[aria-label="Mensagens em tempo real"]' },
+      },
     ],
   },
   "/mapeamentos/pendencias": {
@@ -296,8 +301,13 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         alvo: { css: "button", texto: "Escreva à mão" },
       },
       {
-        titulo: "Compartilhar um caderno",
-        texto: "No caderno, o botão de compartilhar (no cartão ou no alto do caderno aberto) abre a lista de quem tem acesso. Busque uma pessoa, uma equipe ou uma obra e escolha “Pode ver” ou “Pode editar”; dá para mudar o nível ou tirar o acesso a qualquer hora, e o histórico mostra quem mudou o quê. Quem pode ver só lê e baixa; quem pode editar escreve e mexe nas páginas. Renomear, excluir e compartilhar continuam só com o dono. O que compartilharam com você aparece em “Compartilhados comigo”.",
+        titulo: "Compartilhar um caderno, planilha ou documento",
+        texto: "Em qualquer caderno, planilha ou documento, o botão de compartilhar (no cartão ou no alto do arquivo aberto) abre a lista de quem tem acesso. Busque uma pessoa, uma equipe ou uma obra e escolha “Pode ver” ou “Pode editar”; dá para mudar o nível ou tirar o acesso a qualquer hora, e o histórico mostra quem mudou o quê. Quem pode ver só lê e baixa; quem pode editar escreve e mexe nas páginas. Renomear, excluir e compartilhar continuam só com o dono. O que compartilharam com você aparece em “Compartilhados comigo”.",
+        alvo: { css: "button", texto: "Compartilhados comigo" },
+      },
+      {
+        titulo: "Nada se perde: versões e texto guardado",
+        texto: "Antes de alguém salvar por cima de um documento ou planilha, o NordTool guarda a versão anterior. No arquivo aberto, “Versões” lista o que foi guardado, com a hora, o tamanho e quem salvou por cima; abra uma para ver, restaure (a atual também fica guardada) ou salve como um arquivo novo. Se um texto não chegar ao servidor (sem internet, outra pessoa salvou antes ou o salvamento foi recusado), ele fica guardado no aparelho e, ao abrir de novo, você escolhe: usar, salvar como novo documento ou descartar.",
         alvo: { css: "button", texto: "Compartilhados comigo" },
       },
       {
@@ -359,8 +369,8 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       cabecalho("Games", "A Central de jogos do NordTool: tudo (capas, cenários, personagens e sons) é gerado por código, sem baixar nada."),
       {
         titulo: "Ache o jogo",
-        texto: "Busque pelo nome, filtre por categoria, quantidade de jogadores (1P a 8P), 2D ou 3D, e veja só os disponíveis ou os seus favoritos (♥ na capa).",
-        alvo: { css: '[data-tutorial="games-filtros"]' },
+        texto: "No Início, navegue pelas sugestões em destaque. Abra Biblioteca para ver todos os jogos, buscar pelo nome ou filtrar por categoria, jogadores, 2D, 3D e favoritos.",
+        alvo: [{ css: '[data-tutorial="games-filtros"]' }, { css: '[data-tutorial="games-biblioteca"]' }],
       },
       {
         titulo: "Escolha na grade",
@@ -668,7 +678,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       {
         titulo: "Editor de imagem",
-        texto: "Abra uma imagem do aparelho (ou comece uma em branco) e edite com camadas, pincel, borracha, formas, texto, seleção e ajustes de cor. Baixe o resultado em PNG ou JPG. É o mesmo editor do relatório fotográfico, das placas e do bloco de notas.",
+        texto: "Abra uma imagem (ou comece em branco) e toque em Adicionar camada para desenhar por cima sem mexer no fundo. Use Camadas no celular para mostrar, esconder e ordenar. Baixe o resultado em PNG ou JPG. É o mesmo editor do relatório fotográfico, das placas e do bloco de notas.",
       },
       ajudaNoCanto("Editor de imagem"),
     ],
@@ -989,7 +999,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Editar as gravações",
-        texto: "Em \"Gravação\" → \"Galeria\", clicar num vídeo abre a prévia, com Editar, Renomear, Baixar e Apagar (a claquete no canto vai direto ao editor). No editor: corte, apare, mude a ordem, ponha transições, legendas e textos. Se a gravação guardou cada câmera separada, refaça o layout por trecho (uma câmera menor em cima ou embaixo da principal, lado a lado…), destaque o áudio de uma câmera num trecho (o solo de guitarra) e volte ao normal no fim, trate o áudio (ronco, chiado, equalizador, compressor, ganho) e importe o áudio da mesa, que se encaixa sozinho no vídeo (com ajuste fino em milissegundos). \"Exportar\" grava o vídeo final na Galeria.",
+        texto: "Em \"Gravação\" → \"Galeria\", clicar num vídeo abre a prévia, com Editar, Renomear, Baixar e Apagar (a claquete no canto vai direto ao editor). “Baixar” salva uma cópia em Downloads mostrando o progresso; o original continua na Galeria, e se der erro é só tentar de novo. No editor: corte, apare, mude a ordem, ponha transições, legendas e textos. Se a gravação guardou cada câmera separada, refaça o layout por trecho (uma câmera menor em cima ou embaixo da principal, lado a lado…), destaque o áudio de uma câmera num trecho (o solo de guitarra) e volte ao normal no fim, trate o áudio (ronco, chiado, equalizador, compressor, ganho) e importe o áudio da mesa, que se encaixa sozinho no vídeo (com ajuste fino em milissegundos). \"Exportar\" grava o vídeo final na Galeria.",
         alvo: { css: '[role="tab"]', texto: "Gravação" },
       },
       {

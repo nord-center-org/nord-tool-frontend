@@ -79,6 +79,8 @@ export interface ArquivoBloco {
   id: number; cdTipo: TipoArquivoBloco; nmTitulo: string; cdCor: string; nrVersao: number; dhCriacao: string; dhAlteracao: string;
   /** Acadêmico: a matéria a que pertence (só na lista). */
   idMateria?: number | null; nmMateria?: string | null;
+  /** Compartilhamento v2: false quando é de outra pessoa; o nível que você tem (DONO, EDITAR ou VER). */
+  flProprio?: boolean; nmDono?: string | null; cdNivel?: "DONO" | "EDITAR" | "VER";
   /** Só com o arquivo aberto: JSON das abas (planilha) ou HTML (documento). */
   conteudo?: string;
 }
@@ -86,10 +88,33 @@ export interface ArquivoBloco {
 const ARQ = "/blocos-notas/arquivos";
 export const arquivosBlocoService = {
   listar: async () => (await apiFetch<ArquivoBloco[]>(ARQ)) ?? [],
+  /** Compartilhamento v2: planilhas e documentos de outras pessoas compartilhados com você. */
+  listarComigo: async () => (await apiFetch<ArquivoBloco[]>(`${ARQ}?escopo=comigo`)) ?? [],
   abrir: (id: number) => apiFetch<ArquivoBloco>(`${ARQ}/${id}`),
   criar: (cdTipo: TipoArquivoBloco, nmTitulo: string, conteudo?: string) =>
     apiFetch<ArquivoBloco>(ARQ, { method: "POST", body: JSON.stringify({ cdTipo, nmTitulo, conteudo }) }),
   salvar: (id: number, nrVersao: number, dados: { nmTitulo?: string; cdCor?: string; conteudo?: string }) =>
     apiFetch<ArquivoBloco>(`${ARQ}/${id}`, { method: "PUT", body: JSON.stringify({ ...dados, nrVersao }) }),
   excluir: async (id: number) => { await apiFetch(`${ARQ}/${id}`, { method: "DELETE" }); },
+};
+
+/**
+ * Compartilhamento v2: versões anteriores do texto. Antes de um salvamento substituir o texto, o servidor guarda o que
+ * estava salvo (sempre que o texto encolhe ou outra pessoa salva por cima, e de tempos em tempos).
+ */
+export type RecursoVersao = "DOCUMENTO_CADERNO" | "ARQUIVO_BLOCO";
+export interface VersaoBloco {
+  id: number; cdRecurso: RecursoVersao; idRecurso: number; nrVersao: number; nrTamanho: number;
+  nmAutor: string | null; dhRegistro: string;
+  /** Só ao abrir uma versão. */
+  conteudo?: string;
+}
+
+const VER = "/blocos-notas/versoes";
+export const versoesBlocoService = {
+  listar: async (recurso: RecursoVersao, id: number) => (await apiFetch<VersaoBloco[]>(`${VER}?recurso=${recurso}&id=${id}`)) ?? [],
+  abrir: (idVersao: number) => apiFetch<VersaoBloco>(`${VER}/${idVersao}`),
+  /** Devolve a nova versão do arquivo (a que estava na tela vira mais uma versão anterior). */
+  restaurar: async (idVersao: number, nrVersao: number) =>
+    (await apiFetch<{ nrVersao: number }>(`${VER}/${idVersao}/restaurar`, { method: "POST", body: JSON.stringify({ nrVersao }) }))?.nrVersao ?? nrVersao,
 };

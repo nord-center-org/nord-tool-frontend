@@ -10,13 +10,14 @@ import { MAX_AUDIO_CONTA, textoDoUso } from "@/react-app/utils/musica/repertorio
 import { tomExibido } from "@/react-app/utils/musica/notacao";
 import { useNotacao } from "@/react-app/components/repertorio/useNotacao";
 import { textoAutoria, type Autoria } from "@/react-app/utils/musica/repertorioConta";
+import { EncaixeGravacaoEstudio } from "@/react-app/components/drumcam/GravacaoEstudioProvider";
 import { repertorioService } from "@/react-app/services/RepertorioService";
 
 const PlayerRepertorio = lazy(() => import("@/react-app/components/repertorio/PlayerRepertorio"));
 const EstudioRepertorio = lazy(() => import("@/react-app/components/repertorio/EstudioRepertorio"));
 const PainelInstrumentoOnline = lazy(() => import("@/react-app/components/repertorio/PainelInstrumentoOnline"));
 const CifrasRecebidas = lazy(() => import("@/react-app/components/repertorio/CifrasRecebidas"));
-const DrumcamRepertorio = lazy(() => import("@/react-app/components/drumcam/DrumcamRepertorio"));
+
 
 const relogio = (s: number) => { const t = Math.max(0, Math.floor(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 
@@ -160,9 +161,7 @@ export default function RepertorioPage() {
       </div>
       {instrumentoOnline && <Suspense fallback={null}><PainelInstrumentoOnline onFechar={() => setInstrumentoOnline(false)} /></Suspense>}
       {aba === "drumcam" ? (
-        <Suspense fallback={<p className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Abrindo…</p>}>
-          <div data-tema-fixo><DrumcamRepertorio /></div>
-        </Suspense>
+        <EncaixeGravacaoEstudio />
       ) : aba === "criar" ? (
         <Suspense fallback={<p className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Abrindo o estúdio…</p>}>
           <EstudioRepertorio onMandado={(m, arquivo) => { mudarAba("musicas"); setAberta({ musica: m, arquivo }); }} />
