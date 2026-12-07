@@ -33,7 +33,7 @@ export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCf
             <h1 className="bg-gradient-to-r from-cyan-300 via-fuchsia-400 to-lime-300 bg-clip-text text-3xl font-black uppercase italic tracking-tight text-transparent sm:text-4xl">Coop local</h1>
             <p className="text-sm text-white/60">O jogo fica nesta tela. Cada celular vira um joystick com direcional e botões.</p>
           </div>
-          <button type="button" onClick={onSair} className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-bold ring-1 ring-white/15 hover:bg-white/20"><LogOut className="h-4 w-4" />Sair do Modo Tela</button>
+          <button type="button" data-voltar-fechar onClick={onSair} className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-bold ring-1 ring-white/15 hover:bg-white/20"><LogOut className="h-4 w-4" />Sair do Modo Tela</button>
         </header>
 
         <div className="grid flex-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

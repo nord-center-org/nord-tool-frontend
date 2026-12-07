@@ -17,7 +17,7 @@ function controleDeFechar(painel: HTMLElement) {
     .filter(b => b.closest(SELETOR) === painel && visivel(b) && !b.disabled
       && !(b.form && b.type === "submit"));
   return controles.find(b => b.hasAttribute("data-voltar-fechar"))
-    ?? controles.find(b => /^fechar(?:\s+(?:menu|painel|(?:o |a )?(?:modal|janela|editor)|pr[ée]via))?$/i
+    ?? controles.find(b => /^fechar(?:\s+(?:menu|painel|controles|(?:o |a )?(?:modal|janela|editor)|pr[ée]via))?(?: \(Esc\))?$/i
       .test((b.getAttribute("aria-label") ?? b.title).trim()));
 }
 
@@ -30,13 +30,14 @@ function paineisAbertos() {
       if (el instanceof HTMLDialogElement && el.open) return {
         el,
         fechar: () => {
-          if (typeof el.requestClose === "function") el.requestClose();
+          const dialogo = el as HTMLDialogElement & { requestClose?: () => void };
+          if (typeof dialogo.requestClose === "function") dialogo.requestClose();
           else if (el.dispatchEvent(new Event("cancel", { cancelable: true }))) el.close();
         },
       };
-      return null;
-    })
-    .filter(item => item !== null);
+      return { el, fechar: undefined };
+    });
+
   // Um diálogo modal nativo fica no top layer, à frente de qualquer z-index.
   return itens.filter(item => {
     try { return item.el.matches(":modal"); }
@@ -89,7 +90,7 @@ export default function VoltarSobreposicao() {
       if (acao === "rota") return;
       e.stopImmediatePropagation();
       armada = false;
-      if (acao === "fechar") paineisAbertos()?.fechar();
+      if (acao === "fechar") paineisAbertos()?.fechar?.();
       limpando = false;
       agendar();
     };
