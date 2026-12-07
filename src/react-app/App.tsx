@@ -26,7 +26,9 @@ import AlterarEmailPage from "@/react-app/pages/AlterarEmail";
 import MeusDadosPage from "@/react-app/pages/MeusDados";
 import MeuAvatarPage from "@/react-app/pages/MeuAvatar";
 import RotaProtegida from "@/react-app/components/RotaProtegida";
+import VoltarSobreposicao from "@/react-app/components/VoltarSobreposicao";
 import AuthProvider from "@/react-app/components/AuthProvider";
+import ArquivoSoltoNoEditor from "@/react-app/components/ArquivoSoltoNoEditor";
 import TemaProvider from "@/react-app/components/tema/TemaProvider";
 import { useTema } from "@/react-app/hooks/useTema";
 import { menosMovimentoEfetivo } from "@/react-app/utils/tema";
@@ -97,7 +99,9 @@ export default function App() {
   return (
     <AuthProvider>
       <Router>
+        <VoltarSobreposicao />
         <TemaProvider>
+        <ArquivoSoltoNoEditor />
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/cadastro" element={<CadastroPage />} />

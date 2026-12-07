@@ -1,3 +1,5 @@
+import { useArquivoSoltoNoEditor } from "@/react-app/hooks/useArquivoSoltoNoEditor";
+import { ROTAS_EDICAO } from "@/react-app/utils/soltarNoEditor";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Download, FilePenLine, FileUp, RotateCw, Trash2 } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
@@ -135,6 +137,8 @@ export default function FerramentaEditorPdf() {
     } catch { if (montado.current) setErro("Não consegui gerar a cópia. O arquivo original não foi alterado."); }
     finally { if (montado.current) setOcupado(false); }
   }
+
+  useArquivoSoltoNoEditor(ROTAS_EDICAO.pdf, arquivo => { if (!ocupado) void abrir(arquivo); });
 
   const atual = paginas.find(p => p.indice === indice);
   const posicao = paginas.findIndex(p => p.indice === indice);

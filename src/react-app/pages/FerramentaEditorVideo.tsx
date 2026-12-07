@@ -1,3 +1,5 @@
+import { useArquivoSoltoNoEditor } from "@/react-app/hooks/useArquivoSoltoNoEditor";
+import { ROTAS_EDICAO } from "@/react-app/utils/soltarNoEditor";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Film, FileVideo, Loader2 } from "lucide-react";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
@@ -93,6 +95,8 @@ export default function FerramentaEditorVideo() {
       if (ativo.current) setOcupado(false);
     }
   }
+
+  useArquivoSoltoNoEditor(ROTAS_EDICAO.video, arquivo => { if (!ocupado) void abrir(arquivo); });
 
   return (
     <div className="mx-auto max-w-4xl">
