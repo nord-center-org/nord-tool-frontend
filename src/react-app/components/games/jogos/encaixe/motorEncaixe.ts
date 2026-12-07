@@ -43,7 +43,7 @@ function miniPeca(ctx: CanvasRenderingContext2D, tipo: TipoPeca, cx: number, cy:
  * Motor do Encaixe Versus (canvas 2D): até 8 tabuleiros lado a lado, cada um com o avatar de corpo inteiro, a peça
  * guardada, as próximas, o fantasma, a barra de lixo chegando, o flash das linhas limpas e o "K.O." de quem caiu.
  */
-export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoEncaixe, tema: TemaEncaixe, ganchos: GanchosMotor): MotorJogo {
+export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoEncaixe, tema: TemaEncaixe, ganchos: GanchosMotor, segundos?: number): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Tabuleiros do Encaixe Versus");
   canvas.className = "rounded-lg";
@@ -191,7 +191,7 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
 
   return {
     iniciarRodada() {
-      estado = novaPartidaEncaixe({ modo, jogadores: vagas.map(v => ({ bot: v.bot })) });
+      estado = novaPartidaEncaixe({ modo, segundos, jogadores: vagas.map(v => ({ bot: v.bot })) });
       flashes.length = 0;
       ordemNocaute.length = 0;
       pendentes = [];

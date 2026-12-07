@@ -90,6 +90,7 @@ interface Props {
   onGuiaFechado?: () => void;
   onCoopLocal?: () => void;
   cooperativoContinuo?: boolean;
+  umaRodada?: boolean;
 }
 
 
@@ -97,7 +98,7 @@ interface Props {
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, criarMotor, onSair, onFim, avisoFim, acaoFim,
   subtitulo, remotas, onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
-  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false,
+  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorJogo | null>(null);
@@ -119,6 +120,14 @@ export default function MolduraPartida({
   const [toque, setToque] = useState(() => mostrarControleNaTela());
   const [painel, setPainel] = useState(false);
   const ajustes = useRef<HTMLDialogElement>(null);
+  const [buscaAjustes, setBuscaAjustes] = useState("");
+  const normalizarAjustes = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  const busca = normalizarAjustes(buscaAjustes).trim().split(/\s+/).filter(Boolean);
+  const incluiAjuste = (texto: string) => busca.every(t => normalizarAjustes(texto).includes(t));
+  const mostrarOnline = incluiAjuste("Ambiente online partida sala celulares coop local");
+  const mostrarAudio = incluiAjuste("Áudio volume som mudo ativar");
+  const mostrarVideo = incluiAjuste("Vídeo resolução tamanho tela escala");
+  const mostrarControles = incluiAjuste("Controles gamepad teclado joystick touch controle físico virtual");
   const [tamanho, setTamanho] = useState(() => {
     try {
       const valor = Number(localStorage.getItem("@NordGames:arena:tamanho") ?? "100");
@@ -269,7 +278,7 @@ export default function MolduraPartida({
       else if (fim.vencedor !== null) novo[fim.vencedor] += 1;
       vitoriasRef.current = novo;
       setVitorias(novo);
-      if (fim.definitiva || novo.some(n => n >= metaVitorias) || solo) {
+      if (umaRodada || fim.definitiva || novo.some(n => n >= metaVitorias) || solo) {
         if (fim.vencedor !== null || (fim.time !== null && fim.time !== undefined)) som.vitoria(); else som.morte();
         mudarFase("fimPartida");
         const campeao = novo.findIndex(n => n >= metaVitorias);
@@ -291,7 +300,7 @@ export default function MolduraPartida({
     };
     const laco = iniciarLaco(atualizar, desenhar);
     return () => { laco.parar(); controles.desligar(); };
-  }, [controles, vagas, remotas, local, metaVitorias, bpm, solo, mudarFase]);
+  }, [controles, vagas, remotas, local, metaVitorias, bpm, solo, mudarFase, umaRodada]);
 
   const proximaRodada = () => { rodadaRef.current += 1; setRodada(rodadaRef.current); novaRodada(); };
   const revanche = () => {
@@ -325,7 +334,7 @@ export default function MolduraPartida({
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
         <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog" title="Configurações do jogo"
-          onClick={() => ajustes.current?.showModal()}
+          onClick={() => { setBuscaAjustes(""); ajustes.current?.showModal(); }}
           className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><Settings className="h-5 w-5" /></button>
         <button type="button" onClick={alternarPausa} disabled={fase !== "jogando"} aria-label={pausado ? "Continuar" : "Pausar"} className="rounded-xl bg-white/10 p-2 hover:bg-white/20 disabled:opacity-40">
           {pausado ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
@@ -413,21 +422,35 @@ export default function MolduraPartida({
         <p className="px-4 py-2 text-center text-xs text-white/50">{ajudaTeclado}</p>
       )}
       <dialog ref={ajustes} data-sem-atalho aria-labelledby="tit-ajustes-arena" style={{ colorScheme: "dark" }}
-        className="m-auto max-h-[85dvh] w-[min(94vw,480px)] rounded-2xl border border-white/20 bg-slate-950 p-5 text-white backdrop:bg-slate-950/80">
-        <h2 id="tit-ajustes-arena" className="mb-4 font-black">Configurações do jogo</h2>
-        <div className="space-y-4 text-sm">
-          <section aria-label="Ambiente online"><h3 className="font-bold">Ambiente online</h3>
-            <p>{remotas ? "Sala de celulares conectada. Seus ajustes valem só nesta tela." : "Nesta partida você joga no modo local."}</p>
-            {!remotas && onCoopLocal && <button type="button" onClick={() => { ajustes.current?.close(); onCoopLocal(); }} className="mt-2 rounded-lg bg-white/15 p-2">Configurar celulares como controle</button>}
-          </section>
-          <label className="block"><span className="font-bold">Áudio · volume {volume}%</span><input className="block w-full" type="range" min="0" max="100" step="5" value={volume} onChange={e => mudarMedida("volume", Number(e.target.value))} /></label>
-          <label className="block"><span className="font-bold">Vídeo · tamanho da tela</span>
-            <select value={tamanho} onChange={e => mudarMedida("tamanho", Number(e.target.value))} className="block w-full rounded-lg bg-slate-800 p-2">
-              <option value={100}>Ajustar ao espaço disponível</option><option value={85}>Compacta (85%)</option><option value={65}>Reduzida (65%)</option>
-            </select>
-          </label>
-          <button type="button" onClick={() => { ajustes.current?.close(); if (faseRef.current === "jogando" && !pausadoRef.current) alternarPausa(); setPainel(true); }}
-            className="flex items-center gap-2 rounded-lg bg-white/15 p-2"><Gamepad2 className="h-4 w-4" /> Configurar controles</button>
+        className="m-auto max-h-[85dvh] w-[min(94vw,540px)] overflow-y-auto rounded-2xl border border-white/20 bg-slate-950 p-0 text-white backdrop:bg-slate-950/80">
+        <div className="sticky top-0 z-10 space-y-3 border-b border-white/10 bg-slate-950 p-4">
+          <div className="flex items-center justify-between gap-3"><h2 id="tit-ajustes-arena" className="text-lg font-black">Configurações do jogo</h2>
+            <button type="button" onClick={() => ajustes.current?.close()} aria-label="Fechar configurações" className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><X size={20} aria-hidden /></button></div>
+          <input type="search" aria-label="Buscar configurações" placeholder="Buscar configurações" value={buscaAjustes}
+            onChange={e => setBuscaAjustes(e.target.value)} className="min-h-10 w-full rounded-xl border border-white/15 bg-slate-900 px-3 text-sm focus-visible:outline-cyan-300" />
+        </div>
+        <div className="space-y-3 p-4 text-sm">
+          {mostrarOnline && <section aria-label="Ambiente online" className="space-y-2 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
+            <h3 className="font-bold text-cyan-200">Ambiente online</h3>
+            <p className="text-white/70">{remotas ? "Celulares conectados como controles. Seus ajustes valem só nesta tela." : "Esta partida está no modo local."}</p>
+            {!remotas && onCoopLocal && <button type="button" onClick={() => { ajustes.current?.close(); onCoopLocal(); }} className="rounded-lg bg-white/15 px-3 py-2">Configurar celulares como controle</button>}
+          </section>}
+          {mostrarAudio && <section aria-label="Áudio" className="space-y-2 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
+            <h3 className="font-bold text-cyan-200">Áudio</h3>
+            <label className="block">Volume {volume}%<input className="block w-full" type="range" min="0" max="100" step="5" value={volume} onChange={e => mudarMedida("volume", Number(e.target.value))} /></label>
+          </section>}
+          {mostrarVideo && <section aria-label="Vídeo" className="space-y-2 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
+            <h3 className="font-bold text-cyan-200">Vídeo</h3>
+            <label className="grid gap-2">Tamanho da tela<select className="rounded-lg bg-slate-900 p-2 ring-1 ring-white/15" value={tamanho} onChange={e => mudarMedida("tamanho", Number(e.target.value))}>
+              <option value={100}>Preencher área disponível</option><option value={85}>85%</option><option value={65}>65%</option>
+            </select></label>
+          </section>}
+          {mostrarControles && <section aria-label="Controles" className="space-y-2 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
+            <h3 className="font-bold text-cyan-200">Controles</h3>
+            <button type="button" onClick={() => { ajustes.current?.close(); if (faseRef.current === "jogando" && !pausadoRef.current) alternarPausa(); setPainel(true); }}
+              className="flex items-center gap-2 rounded-lg bg-white/15 px-3 py-2"><Gamepad2 className="h-4 w-4" /> Teclado, toque e gamepad</button>
+          </section>}
+          {!mostrarOnline && !mostrarAudio && !mostrarVideo && !mostrarControles && <p role="status" className="py-3 text-center text-slate-300">Nenhuma configuração encontrada.</p>}
           <form method="dialog"><button className="w-full rounded-lg bg-cyan-300 p-2 font-bold text-slate-950">Voltar ao jogo</button></form>
         </div>
       </dialog>

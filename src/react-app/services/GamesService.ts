@@ -27,10 +27,18 @@ export const gamesService = {
   copas: async () => (await apiFetch<GameCopa[]>("/games/copas")) ?? [],
 };
 
-export interface GameSala { codigo: string; jogo: string; vaga: number; anfitriao: boolean; bilhete: string }
+export interface GameSala { codigo: string; jogo: string; vaga: number; anfitriao: boolean; bilhete: string; espectador?: boolean }
+
+export interface ReplaySnes { geracao: number; quadros: unknown[]; disponivel: boolean; ate: number }
+
+export interface SalaSnesPublica { codigo: string; jogo: string; jogadores: number; espectadores: number; anfitriaoConectado: boolean; emPartida: boolean; anfitriaoNome?: string }
 
 /** Salas do multiplayer (celular como controle). */
 export const salasService = {
   criar: (jogo: string) => apiFetch<GameSala>("/games/salas", { method: "POST", body: JSON.stringify({ jogo }) }),
+  listarSnes: (signal?: AbortSignal) => apiFetch<SalaSnesPublica[]>("/games/salas/snes", { cache: "no-store", signal }),
+  quadrosSnes: (codigo: string, desde: number, signal?: AbortSignal) => apiFetch<ReplaySnes>(`/games/salas/snes/${encodeURIComponent(codigo)}/quadros?desde=${desde}`, { cache: "no-store", signal }),
+  encerrarSnes: (codigo: string) => apiFetch<void>(`/games/salas/snes/${encodeURIComponent(codigo)}`, { method: "DELETE" }),
+  entrarSnes: (codigo: string) => apiFetch<GameSala>(`/games/salas/snes/${encodeURIComponent(codigo)}/entrar`, { method: "POST" }),
   entrar: (codigo: string) => apiFetch<GameSala>(`/games/salas/${encodeURIComponent(codigo)}/entrar`, { method: "POST" }),
 };

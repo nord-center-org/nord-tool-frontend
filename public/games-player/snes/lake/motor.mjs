@@ -18,14 +18,21 @@ export async function criarMotor(dados) {
     if(!m.nord_load(ptr,dados.length)) throw Error('O emulador não aceitou este cartucho.');
   } finally {m.free(ptr);}
   const view=()=>new Uint8Array(m.memory.buffer,m.nord_battery(),m.nord_battery_size());
+  const botao=(pad,i,pressed)=>{
+    if ((pad===1 || pad===2) && Number.isInteger(i) && i>=0 && i<12) {
+      m.nord_button((pad-1)*12+i,pressed);
+    }
+  };
   return {
     pal:Boolean(m.nord_pal()),
     cart:{hasSram:m.nord_battery_size()>0,get sram(){return view();}},
     close:()=>m.nord_close(),
     runFrame:()=>m.nord_tick(),
     setPixels:(destino)=>destino.set(new Uint8Array(m.memory.buffer,m.nord_frame(),destino.length)),
-    setPad1ButtonPressed:(i)=>m.nord_button(i,1),
-    setPad1ButtonReleased:(i)=>m.nord_button(i,0),
+    setPadButtonPressed:(pad,i)=>botao(pad,i,1),
+    setPadButtonReleased:(pad,i)=>botao(pad,i,0),
+    setPad1ButtonPressed:(i)=>botao(1,i,1),
+    setPad1ButtonReleased:(i)=>botao(1,i,0),
     setSamples:(esq,dir,n)=>{
       const qtd=Math.floor(n);
       if(qtd<=0||qtd>1024)return;

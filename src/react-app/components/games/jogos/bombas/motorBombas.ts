@@ -1,3 +1,4 @@
+import { NOME_BOMBAS } from "@/react-app/utils/games/nomeBombas";
 import { novaCampanha, passoCampanha, entrarCampanha, ETAPAS_CAMPANHA } from "@/react-app/utils/games/campanhaBombas";
 import { posicaoRevanche, type ModoBombas } from "@/react-app/utils/games/bombas";
 import { PassadaBombas } from "@/react-app/utils/games/passadaBombas";
@@ -19,7 +20,7 @@ import { lerPreferencia, menosMovimentoEfetivo } from "@/react-app/utils/tema";
  */
 export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoBombas, bioma: Bioma, ganchos: GanchosMotor, etapaInicial = 0): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Arena do Bombas Táticas");
+  canvas.setAttribute("aria-label", "Arena do " + NOME_BOMBAS);
   canvas.className = "rounded-2xl shadow-2xl ring-4 ring-white/10";
   canvas.style.marginTop = "52px";
   caixa.appendChild(canvas);

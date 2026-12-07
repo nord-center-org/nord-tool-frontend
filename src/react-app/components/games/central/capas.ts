@@ -50,8 +50,9 @@ export function desenharCapa(ctx: CanvasRenderingContext2D, jogo: Jogo, w: numbe
     ctx.strokeStyle = escuro;
     ctx.strokeText(l, w * 0.07, y);
     ctx.fillStyle = claro;
-    ctx.fillText(l, w * 0.07, y);
+    ctx.fillText(l, w * 0.07, y, w * 0.86);
   });
+
 }
 
 function motivo(ctx: CanvasRenderingContext2D, jogo: Jogo, w: number, h: number, r: () => number) {

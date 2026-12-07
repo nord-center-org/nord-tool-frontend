@@ -1,7 +1,19 @@
-import { CloudUpload, Gamepad2, Play, Upload } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { CloudUpload, FileUp, Gamepad2, List, MoreHorizontal, Search, SlidersHorizontal, Upload, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { bibliotecaConta, type JogoConta } from "@/react-app/games-player/bibliotecaConta";
+import { catalogoIso, type IsoCatalogo } from "@/react-app/games-player/catalogoIso";
 import { bibliotecaLocal, type JogoLocal } from "@/react-app/games-player/bibliotecaLocal";
+
+import FichaJogo from "./FichaJogo";
+import ArteConsole from "./ArteConsole";
+import SalaSnesOnline, { SNES_ONLINE_HABILITADO } from "../rede/SalaSnesOnline";
+import type { FiltrosCentral, Jogo } from "@/react-app/utils/games/catalogo";
+
+function MarcaImportado({ compartilhado = false }: { compartilhado?: boolean }) {
+  return <span title={compartilhado ? "Jogo importado, compartilhado" : "Jogo importado, neste aparelho"} className="inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-950/80 p-1.5 text-cyan-200"><FileUp size={16} aria-hidden /><span className="sr-only">Jogo importado</span></span>;
+}
+const tituloDe = (nome: string) => nome.replace(/\.(?:sfc|smc|iso)$/i, "");
+type JogoDaNuvem = (JogoConta & { tipo: "snes" }) | (IsoCatalogo & { tipo: "ps2" });
 
 function bytesHumanos(n: number) {
   return n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GiB` : `${(n / 1024 ** 2).toFixed(1)} MiB`;
@@ -28,12 +40,15 @@ function CapaDoCatalogo({ id, revisao }: { id: string; revisao: number }) {
     );
     return () => { ativo = false; ct.abort(); };
   }, [id, revisao]);
-  return arquivo ? <><ImagemDaCapa arquivo={arquivo} /><span className="absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/80" /></> : null;
+  return arquivo ? <ImagemDaCapa arquivo={arquivo} /> : <ArteConsole tipo="snes" />;
 }
 
-export default function BibliotecaImportada({ dono, podePublicar }: { dono: string; podePublicar: boolean }) {
+export default function BibliotecaImportada({ dono, podePublicar, filtros, filtrosVisuais, jogosNativos, abrirNativo, buscar, renderNativo, limpar }: { dono: string; podePublicar: boolean; filtros: FiltrosCentral; filtrosVisuais: ReactNode; jogosNativos: Jogo[]; abrirNativo: (id: string) => void; buscar: (texto: string) => void; renderNativo: (jogo: Jogo) => ReactNode; limpar: () => void }) {
   const [jogos, setJogos] = useState<JogoLocal[]>([]);
   const [sincronizados, setSincronizados] = useState<JogoConta[]>([]);
+  const [isos, setIsos] = useState<IsoCatalogo[] | null>(null);
+  const [envioIso, setEnvioIso] = useState<string | null>(null);
+  const [isoIndisponivel, setIsoIndisponivel] = useState(false);
   const [statusConta, setStatusConta] = useState<"carregando" | "pronta" | "indisponivel">("carregando");
   const [operacao, setOperacao] = useState("");
   const [confirmarNuvem, setConfirmarNuvem] = useState<string | null>(null);
@@ -43,9 +58,20 @@ export default function BibliotecaImportada({ dono, podePublicar }: { dono: stri
   const [confirmar, setConfirmar] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const ocupado = useRef(false);
+  const menuImportar = useRef<HTMLDetailsElement>(null);
+  const dialogoFiltros = useRef<HTMLDialogElement>(null);
+  const idFiltros = useId();
+  const [origem, setOrigem] = useState<"" | "nativo" | "catalogo" | "local">("");
+  const filtrosAtivos = Object.entries(filtros).filter(([chave, valor]) => chave !== "busca" && Boolean(valor)).length + Number(!!origem);
+  const [ordem, setOrdem] = useState<"az" | "za" | "plataforma">("az");
+  const [listaCelular, setListaCelular] = useState(false);
+  const [ficha, setFicha] = useState<string | null>(null);
+  const [edicao, setEdicao] = useState<{ id: string; tipo: "snes" | "ps2" | "local"; nome: string } | null>(null);
   const arquivoPublicoInput = useRef<HTMLInputElement>(null);
   const [pendente, setPendente] = useState<File | null>(null);
   const [direitos, setDireitos] = useState(false);
+  const isoInput = useRef<HTMLInputElement>(null);
+  const jogoParaIso = useRef<string | null>(null);
   const capaInput = useRef<HTMLInputElement>(null);
   const capaCatalogoInput = useRef<HTMLInputElement>(null);
   const jogoParaCapa = useRef<string | null>(null);
@@ -64,6 +90,9 @@ export default function BibliotecaImportada({ dono, podePublicar }: { dono: stri
     if (!dono) return;
     let ativo = true;
     const ct = new AbortController();
+    void catalogoIso.listar(ct.signal).then(itens => {
+      if (ativo) { setIsos(itens); setIsoIndisponivel(false); }
+    }).catch(() => { if (ativo) setIsoIndisponivel(true); });
     void bibliotecaConta.listar(ct.signal).then(itens => {
       if (ativo) { setSincronizados(itens ?? []); setStatusConta("pronta"); }
     }).catch(() => { if (ativo) setStatusConta("indisponivel"); });
@@ -83,18 +112,25 @@ export default function BibliotecaImportada({ dono, podePublicar }: { dono: stri
     if (!podePublicar || !pendente || !direitos) return;
     const arquivo = pendente;
     void operacaoConta("Publicando no catálogo…", async () => {
-      const jogo = await bibliotecaConta.salvar(arquivo);
-      setSincronizados(atuais => [jogo, ...atuais.filter(x => x.id !== jogo.id)]);
+      if (/\.iso$/i.test(arquivo.name)) {
+        if (!isos) throw new Error("O servidor ainda não aceita publicação de ISO.");
+        const jogo = await catalogoIso.enviar(arquivo, setProgresso, setEnvioIso);
+        setIsos(atuais => [jogo, ...(atuais ?? []).filter(x => x.id !== jogo.id)]);
+        setEnvioIso(null);
+      } else {
+        const jogo = await bibliotecaConta.salvar(arquivo);
+        setSincronizados(atuais => [jogo, ...atuais.filter(x => x.id !== jogo.id)]);
+      }
       setPendente(null);
       setDireitos(false);
       setAviso("Jogo disponível no catálogo para todos os usuários do Nord Games.");
     });
   }
 
-  function jogarDaConta(jogo: JogoConta) {
+  function jogarDaConta(jogo: JogoDaNuvem) {
     void operacaoConta("Preparando o jogo neste aparelho…", async () => {
-      const local = await bibliotecaConta.preparar(dono, jogo, setProgresso);
-      window.location.assign(`/games-player/snes/index.html?jogo=${encodeURIComponent(local.id)}`);
+      const local = jogo.tipo === "ps2" ? await catalogoIso.preparar(dono, jogo, setProgresso) : await bibliotecaConta.preparar(dono, jogo, setProgresso);
+      window.location.assign("/games-player/"+local.tipo+"/index.html?jogo="+encodeURIComponent(local.id));
     });
   }
 
@@ -130,6 +166,14 @@ export default function BibliotecaImportada({ dono, podePublicar }: { dono: stri
     } finally { ocupado.current = false; setProgresso(null); }
   }
 
+  function trocarIso(id: string, arquivo: File) {
+    void operacaoConta("Trocando a ISO…", async () => {
+      const item = await (await bibliotecaLocal()).trocarIso(dono, id, arquivo, setProgresso);
+      setJogos(atuais => atuais.map(j => j.id === item.id ? item : j));
+      setAviso("ISO trocada neste aparelho. Nome e capa mantidos.");
+    });
+  }
+
   async function trocarCapa(id: string, imagem: File) {
     if (ocupado.current) return;
     ocupado.current = true;
@@ -154,86 +198,238 @@ export default function BibliotecaImportada({ dono, podePublicar }: { dono: stri
     finally { ocupado.current = false; setConfirmar(null); }
   }
 
-  return <section aria-labelledby="jogos-catalogo" className="space-y-3 rounded-2xl border border-cyan-300/20 bg-slate-950/75 p-4">
-    <div className="space-y-2 border-b border-white/15 pb-4">
-      <h3 id="jogos-catalogo" className="text-lg font-black text-white">Catálogo compartilhado</h3>
-      <p className="text-sm text-white/65">Todos com acesso ao Nord Games veem os jogos daqui. O progresso de cartucho, quando disponível, fica separado por usuário e navegador.</p>
-      {podePublicar && <>
-        <button type="button" disabled={!!operacao || progresso !== null} onClick={() => arquivoPublicoInput.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-300 px-4 py-2 font-black text-slate-950 disabled:opacity-50"><CloudUpload size={18} aria-hidden /> Publicar jogo no catálogo</button>
-        <input ref={arquivoPublicoInput} type="file" hidden aria-label="Cartucho para o catálogo" accept=".sfc,.smc" onChange={e => { setPendente(e.target.files?.[0] ?? null); setDireitos(false); e.target.value = ""; }} />
+  const normalizar = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
+  const busca = normalizar(filtros.busca);
+  const corresponde = (nome: string, tipo: "snes" | "ps2") => (!filtros.plataforma || filtros.plataforma === tipo) && !filtros.soFavoritos && !filtros.categoria && !filtros.dimensao &&
+    filtros.jogadores === null && normalizar(nome + (tipo === "ps2" ? " PS2 PlayStation 2" : " SNES Super Nintendo")).includes(busca);
+  const comuns: JogoDaNuvem[] = [
+    ...sincronizados.map(jogo => ({ ...jogo, tipo: "snes" as const })),
+    ...(isos ?? []).map(jogo => ({ ...jogo, tipo: "ps2" as const })),
+  ];
+  const visiveisCompartilhados = comuns.filter(jogo => corresponde(jogo.nome, jogo.tipo));
+  const idsCompartilhados = new Set(comuns.map(jogo => jogo.id));
+  const visiveisLocais = jogos.filter(jogo => (!jogo.idConta || !idsCompartilhados.has(jogo.idConta)) && corresponde(jogo.titulo ?? jogo.nome, jogo.tipo));
+  const nomes = [
+    ...jogosNativos.map(jogo => ({ chave: "nativo-"+jogo.id, nome: jogo.nome, origem: "nativo" as const, plataforma: 0, jogo })),
+    ...visiveisCompartilhados.map(jogo => ({ chave: "catalogo-"+jogo.id, nome: tituloDe(jogo.nome), origem: "catalogo" as const, plataforma: jogo.tipo === "snes" ? 1 : 2, jogo })),
+    ...visiveisLocais.map(jogo => ({ chave: "local-"+jogo.id, nome: jogo.titulo ?? tituloDe(jogo.nome), origem: "local" as const, plataforma: jogo.tipo === "snes" ? 1 : 2, jogo })),
+  ].filter(item => !origem || item.origem === origem).sort((a, b) => {
+    if (ordem === "plataforma" && a.plataforma !== b.plataforma) return a.plataforma - b.plataforma;
+    const nome = a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base", numeric: true });
+    return (ordem === "za" ? -nome : nome) || a.chave.localeCompare(b.chave);
+  });
+  const quantidade = nomes.length;
+  const fichaNuvem = comuns.find(j => "catalogo-" + j.id === ficha);
+  const fichaLocal = jogos.find(j => "local-" + j.id === ficha);
+  const jogoDaFicha = fichaNuvem ?? fichaLocal;
+  const snesOnline = SNES_ONLINE_HABILITADO && dono && fichaNuvem?.tipo === "snes" ? fichaNuvem : null;
+  function abrirFicha(chave: string) {
+    if (chave.startsWith("nativo-")) abrirNativo(chave.slice("nativo-".length));
+    else { setErro(""); setFicha(chave); setEdicao(null); }
+  }
+  function renomear(jogo: NonNullable<typeof edicao>, nome: string) {
+    if (!podePublicar || !nome.trim()) return;
+    void operacaoConta("Atualizando o nome.", async () => {
+      if (jogo.tipo === "local") {
+        const item = await (await bibliotecaLocal()).renomear(dono, jogo.id, nome.trim());
+        setJogos(atuais => atuais.map(j => j.id === item.id ? item : j));
+        setEdicao(null);
+        setAviso("Nome atualizado neste aparelho.");
+        return;
+      }
+      if (jogo.tipo === "snes") {
+        const item = await bibliotecaConta.renomear(jogo.id, nome.trim());
+        if (!item?.id) throw new Error("O catálogo não confirmou o nome.");
+        setSincronizados(atuais => atuais.map(j => j.id === item.id ? item : j));
+      } else {
+        const item = await catalogoIso.renomear(jogo.id, nome.trim());
+        if (!item?.id) throw new Error("O catálogo não confirmou o nome.");
+        setIsos(atuais => atuais?.map(j => j.id === item.id ? item : j) ?? null);
+      }
+      setEdicao(null);
+      setAviso("Nome atualizado no catálogo.");
+    });
+  }
+  function selecionarArquivo(campo: HTMLInputElement | null) {
+    if (menuImportar.current) menuImportar.current.open = false;
+    campo?.click();
+  }
+  function renderCatalogo(jogo: JogoDaNuvem) {
+        const titulo = tituloDe(jogo.nome);
+        return <li key={"catalogo-"+jogo.id} data-biblioteca-chave={"catalogo-"+jogo.id} className="relative self-start">
+          <button type="button" disabled={!!operacao || progresso !== null} aria-label={"Ver " + titulo} onClick={() => abrirFicha("catalogo-"+jogo.id)}
+            className="relative isolate flex aspect-[3/4] w-full flex-col justify-between gap-2 overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-800 via-slate-950 to-violet-900 p-3 text-left text-white ring-1 ring-white/15 hover:ring-2 hover:ring-cyan-300 disabled:opacity-50">
+            {jogo.tipo === "snes" ? <CapaDoCatalogo key={jogo.revisaoCapa} id={jogo.id} revisao={jogo.revisaoCapa} /> : <ArteConsole tipo="ps2" />}
+            <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-transparent to-black/40" />
+            <span className="relative flex items-center justify-between gap-2"><span className="rounded-md bg-black/65 px-1.5 py-1 text-xs font-bold text-cyan-100">{jogo.tipo === "snes" ? "SNES" : "PS2"}</span><MarcaImportado compartilhado /></span>
+            <strong title={jogo.nome} className={"relative line-clamp-3 break-words text-base font-black uppercase leading-tight text-white sm:text-xl "+(podePublicar ? "pr-8" : "")}>{titulo}</strong>
+          </button>
+          {podePublicar && <details className="absolute bottom-2 right-2 z-10 open:z-30">
+            <summary className="flex cursor-pointer list-none rounded-lg bg-slate-950/90 p-1.5 text-white ring-1 ring-white/25 [&::-webkit-details-marker]:hidden" aria-label={"Opções de "+titulo}><MoreHorizontal size={17} aria-hidden /></summary>
+            <div className="absolute bottom-full right-0 mb-1 grid w-44 gap-1 rounded-lg border border-white/20 bg-slate-950 p-2 text-xs text-white shadow-xl">
+               <button type="button" onClick={() => { abrirFicha("catalogo-"+jogo.id); setEdicao({ id: jogo.id, tipo: jogo.tipo, nome: titulo }); }} className="rounded-md p-1.5 text-left hover:bg-white/10">Alterar nome</button>
+               {jogo.tipo === "snes" && (confirmarNuvem === jogo.id ? <><button type="button" disabled={!!operacao} onClick={() => removerDaConta(jogo)} className="rounded-md p-1.5 text-left text-rose-200 hover:bg-white/10">Confirmar retirada</button><button type="button" onClick={() => setConfirmarNuvem(null)} className="rounded-md p-1.5 text-left hover:bg-white/10">Cancelar</button></> : <>
+                 <button type="button" disabled={!!operacao} onClick={() => { jogoParaCapa.current = jogo.id; capaCatalogoInput.current?.click(); }} className="rounded-md p-1.5 text-left hover:bg-white/10">Colocar ou trocar capa</button>
+                 <button type="button" onClick={() => setConfirmarNuvem(jogo.id)} className="rounded-md p-1.5 text-left text-rose-200 hover:bg-white/10">Retirar do catálogo</button>
+               </>)}
+            </div>
+          </details>}
+        </li>;
+  }
+  function renderLocal(j: JogoLocal) {
+        const titulo = j.titulo ?? tituloDe(j.nome);
+        return <li key={"local-"+j.id} data-biblioteca-chave={"local-"+j.id} className="relative self-start">
+          <button type="button" onClick={() => abrirFicha("local-"+j.id)} aria-label={"Ver "+titulo}
+            className={"relative isolate flex aspect-[3/4] w-full flex-col justify-between gap-2 overflow-hidden rounded-2xl bg-gradient-to-br p-3 text-left text-white ring-1 ring-white/15 hover:ring-2 hover:ring-cyan-300 "+(j.tipo === "ps2" ? "from-indigo-800 via-slate-950 to-blue-900" : "from-fuchsia-700 via-slate-950 to-violet-900")}>
+            {j.capa ? <ImagemDaCapa arquivo={j.capa} /> : <ArteConsole tipo={j.tipo} />}
+            <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-transparent to-black/40" />
+            <span className="relative flex items-center justify-between gap-2"><span className="rounded-md bg-black/65 px-1.5 py-1 text-xs font-bold text-cyan-100">{j.tipo === "snes" ? "SNES" : "PS2"}</span><MarcaImportado /></span>
+            <strong title={j.nome} className="relative line-clamp-3 break-words pr-8 text-base font-black uppercase leading-tight text-white sm:text-xl">{titulo}</strong>
+          </button>
+          <details className="absolute bottom-2 right-2 z-10 open:z-30">
+            <summary className="flex cursor-pointer list-none rounded-lg bg-slate-950/90 p-1.5 text-white ring-1 ring-white/25 [&::-webkit-details-marker]:hidden" aria-label={"Opções de "+titulo}><MoreHorizontal size={17} aria-hidden /></summary>
+            <div className="absolute bottom-full right-0 mb-1 grid w-44 gap-1 rounded-lg border border-white/20 bg-slate-950 p-2 text-xs text-white shadow-xl">
+              <p className="px-1.5 text-white/60">Neste aparelho · {bytesHumanos(j.bytes)}</p>
+              {confirmar === j.id ? <><button type="button" onClick={() => void remover(j)} className="rounded-md p-1.5 text-left text-rose-200 hover:bg-white/10">Remover cópia</button><button type="button" onClick={() => setConfirmar(null)} className="rounded-md p-1.5 text-left hover:bg-white/10">Cancelar</button></> : <>
+                {podePublicar && !j.idConta && <button type="button" onClick={() => { abrirFicha("local-"+j.id); setEdicao({ id: j.id, tipo: "local", nome: titulo }); }} className="rounded-md p-1.5 text-left hover:bg-white/10">Alterar nome</button>}
+                {j.tipo === "ps2" && !j.idConta && <button type="button" disabled={!!operacao || progresso !== null} onClick={e => { jogoParaIso.current = j.id; const menu = e.currentTarget.closest("details"); if (menu) menu.open = false; isoInput.current?.click(); }} className="rounded-md p-1.5 text-left hover:bg-white/10 disabled:opacity-50">Trocar ISO</button>}
+                <button type="button" onClick={() => { editandoCapa.current = j.id; capaInput.current?.click(); }} className="rounded-md p-1.5 text-left hover:bg-white/10">Alterar capa</button>
+                <button type="button" onClick={() => setConfirmar(j.id)} className="rounded-md p-1.5 text-left text-rose-200 hover:bg-white/10">Remover</button>
+              </>}
+            </div>
+          </details>
+        </li>;
+  }
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h2 id="games-biblioteca" className="text-xl font-black text-white">Biblioteca de jogos</h2>
+        <p className="text-sm text-white/65" aria-live="polite">{quantidade} {quantidade === 1 ? "jogo" : "jogos"}</p></div>
+      {podePublicar ? <details ref={menuImportar} className="relative z-20">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 font-black text-slate-950 [&::-webkit-details-marker]:hidden"><Upload size={18} aria-hidden /> Importar jogo</summary>
+        <div className="absolute right-0 top-full mt-2 grid min-w-56 gap-1 rounded-xl border border-white/20 bg-slate-950 p-2 text-sm text-white shadow-xl">
+          <button type="button" disabled={!!operacao || progresso !== null || (statusConta !== "pronta" && !isos)} onClick={() => selecionarArquivo(arquivoPublicoInput.current)} className="flex items-center gap-2 rounded-lg p-2 text-left hover:bg-white/15 disabled:opacity-40"><CloudUpload size={16} aria-hidden /> Publicar para todos</button>
+          <button type="button" disabled={!!operacao || progresso !== null} onClick={() => selecionarArquivo(input.current)} className="rounded-lg p-2 text-left hover:bg-white/15 disabled:opacity-40">Testar neste aparelho</button>
+        </div>
+      </details> : <button type="button" disabled={!dono || !!operacao || progresso !== null} onClick={() => selecionarArquivo(input.current)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 font-black text-slate-950 disabled:opacity-50"><Upload size={18} aria-hidden /> Importar jogo</button>}
+    </div>
+    {podePublicar && <>
+        <input ref={arquivoPublicoInput} type="file" hidden aria-label="Cartucho para o catálogo" accept={isos ? ".sfc,.smc,.iso" : ".sfc,.smc"} onChange={e => { setPendente(e.target.files?.[0] ?? null); setDireitos(false); e.target.value = ""; }} />
         <input ref={capaCatalogoInput} type="file" hidden aria-label="Imagem da capa do catálogo" accept="image/png,image/jpeg,image/webp" onChange={e => { const imagem = e.target.files?.[0], id = jogoParaCapa.current; e.target.value = ""; jogoParaCapa.current = null; if (imagem && id) capaDoCatalogo(id, imagem); }} />
         {pendente && <div className="space-y-2 rounded-lg bg-white/10 p-3 text-sm text-white">
           <p><strong>{pendente.name}</strong> ficará disponível para todos com acesso ao Nord Games.</p>
           <label className="flex items-start gap-2"><input type="checkbox" checked={direitos} disabled={!!operacao} onChange={e => setDireitos(e.target.checked)} /> Tenho autorização para disponibilizar este jogo aos usuários.</label>
           <div className="flex gap-3"><button type="button" disabled={!direitos || !!operacao} onClick={publicar} className="rounded-md bg-indigo-300 px-3 py-2 font-bold text-slate-950 disabled:opacity-40">Confirmar publicação</button><button type="button" disabled={!!operacao} onClick={() => { setPendente(null); setDireitos(false); }}>Cancelar</button></div>
         </div>}
-      </>}
-      {statusConta === "indisponivel" && <p className="text-sm text-white/60">Catálogo indisponível. Seus arquivos deste aparelho continuam acessíveis.</p>}
-      {statusConta === "pronta" && !sincronizados.length && <p className="text-sm text-white/60">Nenhum cartucho publicado ainda.</p>}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Jogos do catálogo compartilhado">
-        {sincronizados.map(jogo => {
-          const titulo = jogo.nome.replace(/\.[^.]+$/, "");
-          return <li key={jogo.id} className="overflow-hidden rounded-xl border border-indigo-300/30 bg-slate-950">
-            <button type="button" disabled={!!operacao || progresso !== null} aria-label={`Jogar ${titulo} do catálogo`} onClick={() => jogarDaConta(jogo)}
-              className="relative isolate flex min-h-32 w-full flex-col justify-between gap-3 overflow-hidden bg-gradient-to-br from-indigo-800 to-slate-950 p-3 text-left text-white disabled:opacity-50">
-              <CapaDoCatalogo key={jogo.revisaoCapa} id={jogo.id} revisao={jogo.revisaoCapa} />
-              <span className="relative text-xs font-bold text-indigo-100">CATÁLOGO · SNES</span>
-              <strong className="relative break-all">{titulo}</strong>
-              <span className="relative inline-flex items-center gap-1 text-sm font-bold text-cyan-200"><Play size={14} aria-hidden /> Jogar</span>
-            </button>
-            {podePublicar && (confirmarNuvem === jogo.id
-              ? <p className="flex flex-wrap gap-3 p-2 text-xs"><button type="button" disabled={!!operacao} onClick={() => removerDaConta(jogo)} className="text-rose-200">Confirmar retirada do catálogo</button><button type="button" onClick={() => setConfirmarNuvem(null)}>Cancelar</button></p>
-              : <div className="flex gap-2 p-2 text-xs"><button type="button" disabled={!!operacao} aria-label={`Alterar capa de ${titulo} no catálogo`} onClick={() => { jogoParaCapa.current = jogo.id; capaCatalogoInput.current?.click(); }} className="font-bold text-cyan-200">Colocar ou trocar capa</button><button type="button" onClick={() => setConfirmarNuvem(jogo.id)} className="text-white/65 hover:text-rose-200">Retirar do catálogo</button></div>)}
-          </li>;
-        })}
-      </ul>
-    </div>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h3 id="jogos-local" className="text-lg font-black text-white">Jogos neste aparelho</h3>
-        <p className="text-sm text-white/70">Arquivos importados aqui ficam neste navegador. Não são publicados no catálogo.</p>
-      </div>
-      <button type="button" disabled={!dono || progresso !== null} onClick={() => input.current?.click()}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 font-black text-slate-950 disabled:opacity-50">
-        <Upload size={18} aria-hidden /> Importar só neste aparelho
-      </button>
+    </>}
       <input ref={input} type="file" hidden aria-label="Arquivo de jogo" accept=".sfc,.smc,.iso"
         onChange={e => { const arquivo = e.target.files?.[0]; e.target.value = ""; if (arquivo) void importar(arquivo); }} />
-    </div>
+    <input ref={isoInput} type="file" hidden aria-label="Nova ISO de PlayStation 2" accept=".iso,application/x-iso9660-image"
+      onChange={e => { const arquivo = e.target.files?.[0], id = jogoParaIso.current; jogoParaIso.current = null; e.target.value = ""; if (arquivo && id) trocarIso(id, arquivo); }} />
     <input ref={capaInput} type="file" hidden aria-label="Imagem da capa" accept="image/png,image/jpeg,image/webp"
       onChange={e => { const imagem = e.target.files?.[0], id = editandoCapa.current; e.target.value = ""; if (imagem && id) void trocarCapa(id, imagem); }} />
     {operacao && <p role="status" className="text-sm text-cyan-100">{operacao}</p>}
     {progresso !== null && <div role="status" className="text-sm text-cyan-100">Importando… {progresso}% <progress value={progresso} max={100} aria-label="Importação" /></div>}
     {aviso && <p role="status" className="text-sm text-emerald-200">{aviso}</p>}
     {erro && <p role="alert" className="text-sm text-amber-200">{erro}</p>}
-    {!jogos.length && <p className="rounded-xl border border-dashed border-white/20 px-3 py-5 text-sm text-white/65">Sua coleção começa aqui. Selecione um jogo de Super Nintendo (.sfc ou .smc) ou PS2 (.iso, experimental).</p>}
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Meus jogos">
-      {jogos.map(j => {
-        const titulo = j.nome.replace(/\.[^.]+$/, "");
-        return <li key={j.id} className="overflow-hidden rounded-xl border border-white/15 bg-slate-950">
-          <a href={`/games-player/${j.tipo}/index.html?jogo=${j.id}`} aria-label={`Jogar ${titulo}`}
-             className="group block h-full max-h-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
-            <div className={`relative flex aspect-[4/3] flex-col justify-between overflow-hidden bg-gradient-to-br p-3 ${j.tipo === "ps2" ? "from-indigo-700 via-slate-950 to-blue-900" : "from-fuchsia-700 via-slate-950 to-violet-900"}`}>
-              {j.capa && <ImagemDaCapa arquivo={j.capa} />}
-              {j.capa && <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-black/65" />}
-              {!j.capa && <Gamepad2 aria-hidden className="pointer-events-none absolute -right-3 -top-6 h-28 w-28 rotate-12 text-white/15" />}
-              <span className="relative text-xs font-black uppercase text-cyan-100">{j.tipo === "snes" ? "Super Nintendo" : "PS2 · Experimental"}</span>
-              <strong title={j.nome} className="relative line-clamp-4 break-words text-base font-black uppercase leading-tight text-white sm:text-xl">{titulo}</strong>
-            </div>
-            <div className="flex items-center justify-between gap-2 p-2 text-xs text-white/65">
-              <span>{bytesHumanos(j.bytes)}</span><span className="inline-flex items-center gap-1 rounded-md bg-cyan-300 px-2 py-1 font-black text-slate-950 group-hover:bg-white"><Play size={12} aria-hidden /> Jogar</span>
-            </div>
-          </a>
-          {confirmar === j.id ? <div className="flex flex-wrap gap-2 p-2 text-xs">
-            <button type="button" onClick={() => void remover(j)} className="text-rose-200">Remover cópia</button>
-            <button type="button" onClick={() => setConfirmar(null)} className="text-white/70">Cancelar</button>
-          </div> : <div className="flex flex-wrap gap-3 px-2 pb-2 text-xs text-white/70">
-            <button type="button" aria-label={`Alterar capa de ${titulo}`} onClick={() => { editandoCapa.current = j.id; capaInput.current?.click(); }} className="hover:text-cyan-200">Alterar capa</button>
-            <button type="button" aria-label={`Remover ${titulo}`} onClick={() => setConfirmar(j.id)} className="hover:text-rose-200">Remover</button>
-          </div>}
-        </li>;
-      })}
-    </ul>
-
-  </section>;
+    {envioIso && !operacao && <button type="button" className="text-xs font-bold text-amber-200 underline" onClick={() => {
+      const id = envioIso;
+      void operacaoConta("Cancelando envio.", async () => { await catalogoIso.cancelar(id); setEnvioIso(null); setPendente(null); setDireitos(false); });
+    }}>Descartar envio incompleto</button>}
+    {isoIndisponivel && <p role="status" className="text-xs text-white/65">Não foi possível carregar as ISOs compartilhadas.</p>}
+    {statusConta === "indisponivel" && <p role="status" className="text-xs text-white/65">Jogos compartilhados indisponíveis agora. As cópias neste aparelho não foram alteradas.</p>}
+    <div className="grid gap-4 lg:grid-cols-[minmax(10rem,16rem)_minmax(0,1fr)]">
+      <aside aria-label="Lista da biblioteca" className="sticky top-3 z-20 min-w-0 self-start rounded-2xl bg-slate-950/95 p-2.5 ring-1 ring-white/10 lg:top-4">
+        <div className="flex items-center gap-2">
+        <label className="relative block min-w-0 flex-1">
+          <Search size={16} className="pointer-events-none absolute left-2.5 top-3 text-cyan-300/80" aria-hidden />
+          <input type="search" value={filtros.busca} onChange={e => buscar(e.target.value)} placeholder="Buscar na biblioteca" aria-label="Buscar na biblioteca"
+            className="w-full min-w-0 rounded-lg border border-white/15 bg-slate-900 py-2 pl-8 pr-2 text-sm text-white focus:border-cyan-300 focus:outline-none" />
+        </label>
+          <button type="button" aria-haspopup="dialog" aria-label={filtrosAtivos ? `Filtros e ordenação (${filtrosAtivos} ativos)` : "Filtros e ordenação"} title="Filtros e ordenação" onClick={() => dialogoFiltros.current?.showModal()}
+            className="relative grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 bg-slate-900 text-cyan-200 hover:bg-slate-800 focus-visible:outline-cyan-300">
+            <SlidersHorizontal size={17} aria-hidden />
+            {filtrosAtivos > 0 && <span aria-hidden className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-cyan-300 px-0.5 text-[10px] font-black text-slate-950">{filtrosAtivos}</span>}
+          </button>
+        </div>
+        <div className="lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain">
+          <button type="button" aria-expanded={listaCelular} onClick={() => setListaCelular(v => !v)} className="mt-2 flex w-full items-center gap-2 rounded-md p-2 text-left text-xs font-bold text-cyan-100 hover:bg-white/10 lg:hidden"><List size={16} aria-hidden /> {listaCelular ? "Ocultar lista" : "Mostrar lista de jogos"}</button>
+          <div className={(listaCelular ? "block" : "hidden")+" lg:block"}>
+            <p className="px-2 pb-1 pt-3 text-[11px] font-black uppercase tracking-wider text-white/55">Jogos · {quantidade}</p>
+            <ul className="max-h-[35dvh] space-y-0.5 overflow-y-auto overscroll-contain pr-1 lg:max-h-none lg:overflow-visible" aria-label="Jogos na lista lateral">
+              {nomes.map(j => <li key={j.chave}>
+                <button type="button" title={j.nome} onClick={() => abrirFicha(j.chave)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
+                  {j.origem !== "nativo" ? <FileUp size={14} className="shrink-0 text-cyan-300" aria-label="Importado" /> : <Gamepad2 size={14} className="shrink-0 text-white/40" aria-hidden />}
+                  <span className="truncate">{j.nome}</span>
+                </button>
+              </li>)}
+              {nomes.length === 0 && <li className="p-2 text-xs text-white/60">Sem resultados</li>}
+            </ul>
+          </div>
+        </div>
+      </aside>
+      <div className="min-w-0 space-y-3">
+        <ul data-tutorial="games-grade" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-label="Jogos">
+          {nomes.map(item => item.origem === "nativo" ? renderNativo(item.jogo)
+            : item.origem === "catalogo" ? renderCatalogo(item.jogo) : renderLocal(item.jogo))}
+      {quantidade === 0 && <li className="col-span-full rounded-2xl border border-dashed border-white/20 p-8 text-center text-sm text-white/60">
+        Nenhum jogo com esses filtros.
+      </li>}
+        </ul>
+      </div>
+    </div>
+    <dialog ref={dialogoFiltros} aria-labelledby={idFiltros}
+      className="m-auto max-h-[88dvh] w-[min(92vw,25rem)] overflow-y-auto rounded-2xl border border-white/15 bg-slate-950 p-0 text-white shadow-2xl backdrop:bg-black/65">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-slate-950 px-4 py-2">
+        <h3 id={idFiltros} className="text-lg font-black">Filtros e ordenação</h3>
+        <button type="button" aria-label="Fechar filtros" onClick={() => dialogoFiltros.current?.close()} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white/10 focus-visible:outline-cyan-300"><X size={19} aria-hidden /></button>
+      </div>
+      <div className="space-y-3 px-4 py-3">
+        <div className="grid grid-cols-2 gap-2">
+        <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-300">
+          <span>Ordenar por</span>
+          <select aria-label="Ordenar jogos" value={ordem} onChange={e => {
+            const valor = e.currentTarget.value;
+            if (valor === "az" || valor === "za" || valor === "plataforma") setOrdem(valor);
+          }} className="min-h-10 min-w-0 rounded-lg border border-white/15 bg-slate-900 px-2 text-sm text-white focus-visible:outline-cyan-300">
+            <option value="az">Nome: A a Z</option>
+            <option value="za">Nome: Z a A</option>
+            <option value="plataforma">Plataforma</option>
+          </select>
+        </label>
+          <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-300">Origem
+            <select value={origem} onChange={e => {
+              const valor = e.currentTarget.value;
+              if (valor === "" || valor === "nativo" || valor === "catalogo" || valor === "local") setOrigem(valor);
+            }} className="min-h-10 min-w-0 rounded-lg border border-white/15 bg-slate-900 px-2 text-sm text-white">
+              <option value="">Todas</option><option value="nativo">Nord Games</option><option value="catalogo">Compartilhados</option><option value="local">Neste aparelho</option>
+            </select>
+          </label>
+        </div>
+        {filtrosVisuais}
+      </div>
+      <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-slate-950 px-4 py-3">
+        <button type="button" disabled={!filtrosAtivos && !filtros.busca} onClick={() => { limpar(); setOrigem(""); }}
+          className="min-h-10 rounded-lg px-2 text-sm font-bold text-cyan-200 hover:underline disabled:opacity-40">Limpar filtros</button>
+        <button type="button" onClick={() => dialogoFiltros.current?.close()}
+          className="min-h-10 rounded-lg bg-cyan-300 px-3 text-sm font-black text-slate-950">Ver {quantidade} {quantidade === 1 ? "jogo" : "jogos"}</button>
+      </div>
+    </dialog>
+    {jogoDaFicha && <FichaJogo key={ficha} nome={fichaLocal?.titulo ?? tituloDe(jogoDaFicha.nome)}
+      subtitulo={jogoDaFicha.tipo === "snes" ? "Super Nintendo" : "PlayStation 2"}
+      descricao={fichaNuvem ? "Jogo importado do catálogo compartilhado." : "Jogo importado e disponível neste aparelho."}
+      capa={fichaNuvem?.tipo === "snes" ? <CapaDoCatalogo id={fichaNuvem.id} revisao={fichaNuvem.revisaoCapa} /> : fichaLocal?.capa ? <ImagemDaCapa arquivo={fichaLocal.capa} /> : <ArteConsole tipo={jogoDaFicha.tipo} />}
+      aoFechar={() => { setFicha(null); setEdicao(null); }}
+      aoJogar={snesOnline ? undefined : () => {
+        if (fichaNuvem) jogarDaConta(fichaNuvem);
+        else if (fichaLocal) window.location.assign("/games-player/"+fichaLocal.tipo+"/index.html?jogo="+encodeURIComponent(fichaLocal.id));
+      }} bloqueado={!!operacao || progresso !== null}>
+      {edicao && podePublicar && <form className="space-y-2 rounded-xl border border-white/15 p-3" onSubmit={e => { e.preventDefault(); renomear(edicao, edicao.nome); }}>
+        <label className="grid gap-1 text-sm font-bold">Nome do jogo<input autoFocus value={edicao.nome} maxLength={120} required onChange={e => setEdicao({ ...edicao, nome: e.target.value })} className="min-h-10 rounded-lg border border-white/20 bg-slate-900 px-2 font-normal text-white" /></label>
+        <div className="flex gap-3"><button disabled={!!operacao || !edicao.nome.trim()} className="font-bold text-cyan-200 disabled:opacity-50">Salvar nome</button><button type="button" onClick={() => setEdicao(null)} className="text-slate-300">Cancelar</button></div>
+      </form>}
+      {snesOnline && <SalaSnesOnline dono={dono} jogo={snesOnline} aoJogarLocal={() => jogarDaConta(snesOnline)} ocupado={!!operacao} />}
+      {operacao && <p role="status" className="text-sm text-cyan-100">{operacao} {progresso !== null ? `${progresso}%` : ""}</p>}
+      {erro && <p role="alert" className="text-sm text-amber-200">{erro}</p>}
+    </FichaJogo>}
+  </div>;
 }

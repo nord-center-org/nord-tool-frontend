@@ -12,3 +12,85 @@
 #output[data-video="4:3"],#output[data-video="16:9"]{width:min(100%,calc(66dvh * var(--proporcao)));height:auto;aspect-ratio:var(--proporcao);object-fit:fill}
 #output[data-video="4:3"]{--proporcao:1.3333333}
 #output[data-video="16:9"]{--proporcao:1.7777778}
+
+
+.preparo { display: grid; gap: .7rem; }
+.palco { position: relative; margin: 0; }
+.palco > canvas, .palco > #controles { display: none; }
+#abrir-ajustes {
+  display: grid; place-items: center; padding: 0; width: 44px; height: 44px;
+}
+.jogando { position: fixed; inset: 0; width: 100%; margin: 0; padding: 0; display: block; background: #000; }
+.jogando .preparo { display: none; }
+.jogando .palco {
+  width: 100%; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: #000;
+}
+.jogando #output {
+  display: block; align-self: center; justify-self: center; width: 100%; height: 100%;
+  max-width: none; max-height: none; border-radius: 0; object-fit: contain;
+}
+.jogando #output[data-video="4:3"], .jogando #output[data-video="16:9"] {
+  width: auto; height: 100%; max-width: 100%; aspect-ratio: var(--proporcao); object-fit: fill;
+}
+.jogando #abrir-ajustes {
+  position: absolute; z-index: 2;
+  inset-block-start: max(.5rem, env(safe-area-inset-top));
+  inset-inline-end: max(.5rem, env(safe-area-inset-right));
+  color: #fff; background: #101827c9; border-color: #8a9cb4;
+}
+.jogando.mostrar-controle #controles:not([hidden]) {
+  display: flex; justify-content: center; align-content: center;
+  gap: .3rem; max-height: 46dvh; overflow-y: auto;
+  padding: .35rem .5rem max(.35rem, env(safe-area-inset-bottom));
+  background: #101827;
+}
+#controles button { min-width: 44px; min-height: 44px; padding: .25rem .4rem; }
+#ajustes { overflow: auto; }
+#ajustes h2 { margin-top: 0; }
+#ajustes p { margin: .4rem 0; }
+#ajustes .acoes-menu { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .7rem; }
+#ajustes legend { font-weight: 700; }
+@media (max-height: 400px) and (pointer: coarse) {
+  .jogando.mostrar-controle #controles:not([hidden]) { max-height: 38dvh; }
+}
+
+@media (pointer: coarse) { .jogando.gamepad-conectado.mostrar-controle #controles:not([hidden]) { display: none; } }
+
+.barra-palco { display: flex; align-items: center; gap: .4rem; }
+.jogando .barra-palco {
+  position: absolute; z-index: 2;
+  inset-block-start: max(.5rem, env(safe-area-inset-top));
+  inset-inline-end: max(.5rem, env(safe-area-inset-right));
+}
+.jogando .barra-palco #abrir-ajustes { position: static; }
+.botao-icone {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  padding: 0; font: 600 1.7rem/1 system-ui, sans-serif; cursor: pointer;
+}
+#sair-jogo { color: #fff; background: #101827e8; border-color: #8a9cb4; }
+#sair-jogo:hover, .botao-icone:hover { background: #30415a; }
+
+#ajustes { padding: 0; overscroll-behavior: contain; }
+#ajustes form { padding: 0 1rem 1rem; }
+#ajustes .ajustes-topo {
+  position: sticky; z-index: 1; inset-block-start: 0;
+  display: grid; gap: .55rem; background: #101b33;
+  border-bottom: 1px solid #354861; padding: .8rem 1rem;
+  margin: 0 -1rem .8rem;
+}
+#ajustes .ajustes-titulo { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+#ajustes .ajustes-titulo h2 { margin: 0; font-size: 1.15rem; }
+#ajustes .busca-ajustes { display: grid; gap: .35rem; font-weight: 600; }
+#ajustes [data-settings-search] {
+  width: 100%; border: 1px solid #8093af; border-radius: .5rem;
+  background: #0b1425; color: #fff; padding: .62rem .7rem; margin: 0; font: inherit;
+}
+#ajustes [data-settings-search]::placeholder { color: #aebbd1; }
+#ajustes [data-settings-search]:focus-visible { outline: 2px solid #80dcff; outline-offset: 2px; }
+#ajustes .grupo-ajustes { margin: .6rem 0; padding: .75rem; border: 1px solid #354861; border-radius: .7rem; background: #111e34; }
+#ajustes .grupo-ajustes h3 { margin: 0 0 .45rem; font-size: .95rem; color: #a2eaff; }
+#ajustes .grupo-ajustes select, #ajustes .grupo-ajustes button { margin-block: .25rem; }
+#ajustes [data-settings-empty] { padding: .85rem .6rem; color: #c8d8f1; }
+
+.jogando.assistindo.mostrar-controle #controles:not([hidden]) { display: none; }
