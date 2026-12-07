@@ -255,7 +255,7 @@ export class Compositor {
     const t = this.audioSeparados.get(id);
     if (!t) return;
     try {
-      const rec = new MediaRecorder(t.destino.stream, { mimeType: this.mime || undefined, audioBitsPerSecond: 128_000 });
+      const rec = new MediaRecorder(t.destino.stream, { mimeType: this.mime || undefined, audioBitsPerSecond: 192_000 });
       const inicio = this.gravandoDesde ? Math.max(0, (Date.now() - this.gravandoDesde) / 1000) : 0;
       // Cada entrada vira um arquivo; quem sai e volta ganha outro, no ponto em que voltou.
       const item: GravadorTrilha = { rec, partes: [], nome: t.nome, tipo: t.tipo, inicio, id: inicio > 0 ? `${id}@${Math.round(inicio * 1000)}` : id };
@@ -289,6 +289,13 @@ export class Compositor {
 
   /** Ouvir a mistura neste aparelho (fone). Desligado por padrão, para não microfonar. */
   ouvir(ligado: boolean) { this.escuta.gain.setTargetAtTime(ligado ? 1 : 0, this.audio.currentTime, 0.02); }
+
+  /** Próximo do teto digital: é um alerta de pico, não um diagnóstico de chiado. */
+  picoMestre(): boolean {
+    const amostras = new Float32Array(this.medidorMestre.fftSize);
+    this.medidorMestre.getFloatTimeDomainData(amostras);
+    return amostras.some(a => Math.abs(a) >= 0.988);
+  }
 
   /** Níveis dos medidores (0 a 1) de cada câmera e do mestre. */
   niveis(): { mestre: number; canais: Record<string, number> } {

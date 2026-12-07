@@ -12,6 +12,8 @@ export interface AuthContexto {
   sair(): void;
   /** Substitui a sessão (ex.: após trocar a senha, o backend devolve um token novo). */
   atualizarSessao(sessao: Sessao): void;
+  semInatividade: boolean;
+  definirSemInatividade(valor: boolean): Promise<void>;
   pode(modulo: Modulo, acao?: Acao): boolean;
 }
 

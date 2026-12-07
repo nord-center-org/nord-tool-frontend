@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-07-configuracoes-abas-editores",
+    data: "2026-12-07",
+    titulo: "Configurações em abas e novos atalhos de edição",
+    texto: "Abra só a categoria de configurações que quer ver. Em Ferramentas, edite imagem, vídeo e áudio sem sair do NordTool, conforme seu acesso.",
+    onde: { rotulo: "Configurações", caminho: "/configuracoes" },
+  },
+  {
     id: "2026-12-07-bloco-compartilhar-versoes",
     data: "2026-12-07",
     titulo: "Planilhas e documentos compartilháveis, com versões",

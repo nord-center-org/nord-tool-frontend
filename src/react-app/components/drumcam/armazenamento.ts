@@ -78,12 +78,25 @@ async function loja(nome: "galeria" | "partes" | "faixas" | "edicoes", modo: IDB
   return (await banco()).transaction(nome, modo).objectStore(nome);
 }
 
+function confirmarTransacao(tx: IDBTransaction): Promise<void> {
+  return new Promise((ok, erro) => {
+    tx.oncomplete = () => ok();
+    tx.onabort = () => erro(tx.error ?? new Error("Transação interrompida."));
+  });
+}
+
 export const galeria = {
   async listar(): Promise<ItemGaleria[]> {
     const itens = await pedido((await loja("galeria", "readonly")).getAll()) as ItemGaleria[];
     return itens.sort((a, b) => b.criadoEm - a.criadoEm);
   },
-  async salvar(item: ItemGaleria) { await pedido((await loja("galeria", "readwrite")).put(item)); notificar(); },
+  async salvar(item: ItemGaleria) {
+    const tx = (await banco()).transaction("galeria", "readwrite");
+    const fim = confirmarTransacao(tx);
+    tx.objectStore("galeria").put(item);
+    await fim;
+    notificar();
+  },
   async renomear(id: string, nome: string) {
     const l = await loja("galeria", "readwrite");
     const item = await pedido(l.get(id)) as ItemGaleria | undefined;
@@ -93,12 +106,21 @@ export const galeria = {
   async ler(id: string): Promise<ItemGaleria | undefined> { return await pedido((await loja("galeria", "readonly")).get(id)) as ItemGaleria | undefined; },
   /** Apaga o item e o que é só dele: as câmeras separadas, o projeto do editor e o áudio importado nele. */
   async apagar(id: string) {
-    const item = await galeria.ler(id);
-    const edicao = await edicoes.ler(id);
-    const ids = [...(item?.multicam?.faixas.map(f => f.faixaId) ?? []), ...(item?.multicam?.audios?.map(f => f.faixaId) ?? []), ...(item?.multicam?.musica ? [item.multicam.musica.faixaId] : []), ...(edicao?.faixas ?? [])];
-    for (const f of ids) await faixas.apagar(f);
-    await edicoes.apagar(id);
-    await pedido((await loja("galeria", "readwrite")).delete(id));
+    const tx = (await banco()).transaction(["galeria", "edicoes", "faixas"], "readwrite");
+    const fim = confirmarTransacao(tx);
+    const g = tx.objectStore("galeria"), e = tx.objectStore("edicoes"), f = tx.objectStore("faixas");
+    const item = g.get(id), edicao = e.get(id);
+    edicao.onsuccess = () => {
+      const take = item.result as ItemGaleria | undefined;
+      const salvo = edicao.result as EdicaoGuardada | undefined;
+      const ids = new Set([...(take?.multicam?.faixas.map(x => x.faixaId) ?? []),
+        ...(take?.multicam?.audios?.map(x => x.faixaId) ?? []),
+        ...(take?.multicam?.musica ? [take.multicam.musica.faixaId] : []), ...(salvo?.faixas ?? [])]);
+      ids.forEach(faixaId => f.delete(faixaId));
+      e.delete(id);
+      g.delete(id);
+    };
+    await fim;
     notificar();
   },
 };
@@ -133,7 +155,12 @@ export function aoMudarGaleria(f: () => void) { ouvintes.add(f); return () => { 
 
 /** Partes da gravação em alta qualidade, na câmera. */
 export const partes = {
-  async guardar(sessao: string, n: number, blob: Blob) { await pedido((await loja("partes", "readwrite")).put({ sessao, n, blob })); },
+  async guardar(sessao: string, n: number, blob: Blob) {
+    const tx = (await banco()).transaction("partes", "readwrite");
+    const fim = confirmarTransacao(tx);
+    tx.objectStore("partes").put({ sessao, n, blob });
+    await fim;
+  },
   async juntar(sessao: string, mime: string): Promise<Blob> {
     const faixa = IDBKeyRange.bound([sessao, 0], [sessao, Number.MAX_SAFE_INTEGER]);
     const lista = await pedido((await loja("partes", "readonly")).getAll(faixa)) as { n: number; blob: Blob }[];

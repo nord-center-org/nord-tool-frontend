@@ -25,12 +25,15 @@ export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | nu
   const [espaco, setEspaco] = useState<{ usado: number; total: number } | null>(null);
 
   useEffect(() => {
+    let pedidoAtual = 0;
     const carregar = () => {
-      void galeria.listar().then(lista => { setItens(lista); setErroGaleria(false); }).catch(() => setErroGaleria(true));
+      const pedido = ++pedidoAtual;
+      void galeria.listar().then(lista => { if (pedido === pedidoAtual) { setItens(lista); setErroGaleria(false); } }).catch(() => { if (pedido === pedidoAtual) setErroGaleria(true); });
       void navigator.storage?.estimate?.().then(e => setEspaco({ usado: e.usage ?? 0, total: e.quota ?? 0 })).catch(() => undefined);
     };
     carregar();
-    return aoMudarGaleria(carregar);
+    const sair = aoMudarGaleria(carregar);
+    return () => { pedidoAtual++; sair(); };
   }, [tentativa]);
   useEffect(() => { if (abrir) { const i = itens.find(x => x.id === abrir); if (i) { setAberto(i); aoAbrir?.(); } } }, [abrir, itens, aoAbrir]);
 
@@ -96,6 +99,13 @@ function Visualizador({ item, fechar, editar }: { item: ItemGaleria; fechar: () 
   const ocupado = useRef(false);
   const [copia, setCopia] = useState<{ texto: string; erro?: boolean } | null>(null);
   const [percentual, setPercentual] = useState<number | null>(null);
+  const apagar = async () => {
+    if (ocupado.current || !confirm(`Apagar "${nome}" deste aparelho?`)) return;
+    ocupado.current = true;
+    try { await galeria.apagar(item.id); fechar(); }
+    catch { setCopia({ erro: true, texto: "Não foi possível apagar. O vídeo e as faixas foram preservados." }); }
+    finally { ocupado.current = false; }
+  };
   const baixar = async () => {
     if (ocupado.current) return;
     ocupado.current = true;
@@ -132,7 +142,7 @@ function Visualizador({ item, fechar, editar }: { item: ItemGaleria; fechar: () 
           <BotaoIcone rotulo="Renomear" onClick={() => { if (editando) void galeria.renomear(item.id, nome); setEditando(e => !e); }}><Pencil className="h-4 w-4" /></BotaoIcone>
           <button type="button" onClick={() => void baixar()} disabled={percentual !== null} title="Baixar" aria-label={curto ? "Baixar cópia parcial" : "Baixar"} data-baixar-galeria
             className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-2 text-xs font-bold text-white hover:bg-sky-500"><Download className="h-4 w-4" />{percentual === null ? (curto ? "Baixar parcial" : "Baixar") : `Copiando ${percentual}%`}</button>
-          <BotaoIcone rotulo="Apagar" onClick={() => { if (!ocupado.current && confirm(`Apagar "${nome}" deste aparelho?`)) { void galeria.apagar(item.id); fechar(); } }}><Trash2 className="h-4 w-4" /></BotaoIcone>
+          <BotaoIcone rotulo="Apagar" onClick={() => void apagar()}><Trash2 className="h-4 w-4" /></BotaoIcone>
           <BotaoIcone rotulo="Fechar" onClick={() => { if (!ocupado.current) fechar(); }}><X className="h-4 w-4" /></BotaoIcone>
         </div>
         {percentual !== null && <p role="status" className="px-2 pb-2 text-xs text-sky-200">Copiando para Downloads… {percentual}%</p>}
