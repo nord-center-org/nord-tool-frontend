@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, CheckCircle2, Highlighter, IndentDecrease, IndentIncrease, Italic, List, ListOrdered,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, CheckCircle2, Highlighter, History, IndentDecrease, IndentIncrease, Italic, List, ListOrdered,
   Loader2, Minus, Redo2, RemoveFormatting, Strikethrough, Underline, Undo2,
 } from "lucide-react";
 
 import { ESTILO_DOCUMENTO, sanitizarHtml } from "@/react-app/components/bloco/documento";
 import { useGestosToque } from "@/react-app/components/bloco/useGestosToque";
 import { ApiError } from "@/react-app/services/apiClient";
-import { blocoNotasService as servico } from "@/react-app/services/BlocoNotasService";
+import { arquivosBlocoService, blocoNotasService as servico, type RecursoVersao } from "@/react-app/services/BlocoNotasService";
+import PainelVersoes from "@/react-app/components/bloco/PainelVersoes";
+import { apagarRascunho, guardarRascunho, lerRascunho, rascunhoParaRecuperar, type RascunhoBloco } from "@/react-app/utils/rascunhoBloco";
 import { CORES, CORES_MARCA, PAGINA_DOCUMENTO, zoomDaRoda } from "@/react-app/utils/blocoNotas";
 
 export type ExibicaoDocumento = "paginas" | "continuo";
@@ -16,6 +18,8 @@ export type ExibicaoDocumento = "paginas" | "continuo";
 export interface FonteDocumento {
   carregar: () => Promise<{ html: string; nrVersao: number }>;
   salvar: (html: string, nrVersao: number) => Promise<{ nrVersao: number }>;
+  /** A versão do arquivo agora (o nome também a muda, no documento avulso). */
+  versaoAtual?: () => number;
 }
 
 interface Props {
@@ -33,6 +37,10 @@ interface Props {
   onZoom?: (z: number) => void;
   /** Compartilhamento: quem só pode ver lê o documento, sem formatar nem salvar. */
   somenteLeitura?: boolean;
+  /** Compartilhamento v2: onde fica o rascunho local (padrão: o documento do caderno). */
+  chaveRascunho?: string;
+  /** Compartilhamento v2: versões anteriores (o botão "Versões" só aparece com isto). */
+  versoes?: { recurso: RecursoVersao; id: number; titulo: string };
 }
 
 const ESTILOS_BLOCO = [
@@ -46,7 +54,8 @@ const TAMANHOS = [{ v: "2", r: "Pequeno" }, { v: "3", r: "Normal" }, { v: "4", r
  * cor, marca-texto, tamanho, alinhamento, listas, recuo e linha. Em "páginas" o texto aparece em folhas A4 (com as
  * quebras marcadas); em "contínuo", numa coluna só. Salva sozinho, com controle de versão.
  */
-export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibicao, onHtml, zoom = 1, onZoom, somenteLeitura = false }: Props) {
+export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibicao, onHtml, zoom = 1, onZoom, somenteLeitura = false, chaveRascunho, versoes }: Props) {
+  const chave = somenteLeitura ? null : chaveRascunho ?? (idCaderno ? `caderno-${idCaderno}` : null);
   const origem = useMemo<FonteDocumento>(() => fonte ?? {
     carregar: () => servico.documento(idCaderno ?? 0),
     salvar: (html, v) => servico.salvarDocumento(idCaderno ?? 0, html, v),
@@ -59,6 +68,11 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
   const [largura, setLargura] = useState<number>(PAGINA_DOCUMENTO.largura);
   const [paginas, setPaginas] = useState(1);
   const timer = useRef<number | null>(null);
+  /** v2: texto guardado neste aparelho que não chegou ao servidor; até a pessoa decidir, o editor espera. */
+  const [recuperar, setRecuperar] = useState<RascunhoBloco | null>(null);
+  const [erroSalvar, setErroSalvar] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [vendoVersoes, setVendoVersoes] = useState(false);
   // Guardado em ref: um onHtml novo a cada render não pode recarregar o documento (apagaria o que acabou de ser escrito).
   const avisarHtml = useRef(onHtml);
   avisarHtml.current = onHtml;
@@ -66,11 +80,15 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
   const carregar = useCallback(async () => {
     const d = await origem.carregar();
     versao.current = d.nrVersao;
-    if (editor.current) editor.current.innerHTML = sanitizarHtml(d.html);
+    const html = sanitizarHtml(d.html);
+    if (editor.current) editor.current.innerHTML = html;
     avisarHtml.current?.(editor.current?.innerHTML ?? "");
+    // Um texto que não chegou ao servidor (recusado, em conflito ou a aba fechou antes) nunca é jogado fora sozinho.
+    if (chave) setRecuperar(rascunhoParaRecuperar(lerRascunho(chave), editor.current?.innerHTML ?? html));
     setCarregado(true);
     setEstado("salvo");
-  }, [origem]);
+    setErroSalvar(null);
+  }, [origem, chave]);
   useEffect(() => { void carregar().catch(() => setEstado("erro")); }, [carregar]);
 
   // Largura: a folha A4 cabe na tela (no celular ela encolhe junto com o texto).
@@ -130,14 +148,20 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
     try {
       const r = await origem.salvar(html, versao.current);
       versao.current = r.nrVersao;
+      // O rascunho só sai quando o que está na tela é o que foi salvo.
+      if (chave && editor.current && sanitizarHtml(editor.current.innerHTML) === html) apagarRascunho(chave);
+      setErroSalvar(null);
       setEstado(s => (s === "salvando" ? "salvo" : s));
     } catch (e) {
-      setEstado(e instanceof ApiError && e.status === 409 ? "conflito" : "erro");
+      const conflito = e instanceof ApiError && e.status === 409;
+      setErroSalvar(conflito ? null : e instanceof Error && e.message ? e.message : "Erro ao salvar");
+      setEstado(conflito ? "conflito" : "erro");
     }
-  }, [origem, somenteLeitura]);
+  }, [origem, somenteLeitura, chave]);
 
   const mudou = () => {
     if (somenteLeitura) return;
+    if (chave && editor.current) guardarRascunho(chave, editor.current.innerHTML, versao.current);
     setEstado("sujo");
     onHtml?.(editor.current?.innerHTML ?? "");
     if (editor.current) setPaginas(Math.max(1, Math.ceil(editor.current.scrollHeight / alturaPagina)));
@@ -146,6 +170,37 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
   };
   // Salva o que faltar ao sair.
   useEffect(() => () => { if (timer.current) { window.clearTimeout(timer.current); void salvar(); } }, [salvar]);
+  // v2: fechar a aba com texto não salvo pede confirmação (e o rascunho fica no aparelho de qualquer jeito).
+  useEffect(() => {
+    if (somenteLeitura || estado === "salvo") return;
+    const avisar = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", avisar);
+    return () => window.removeEventListener("beforeunload", avisar);
+  }, [estado, somenteLeitura]);
+
+  const usarRascunho = () => {
+    if (!recuperar || !editor.current) return;
+    editor.current.innerHTML = sanitizarHtml(recuperar.conteudo);
+    setRecuperar(null);
+    mudou();
+  };
+  const rascunhoComoNovo = async () => {
+    if (!recuperar || !chave) return;
+    const nome = `${(versoes?.titulo ?? "Documento").slice(0, 100)} (texto recuperado)`;
+    try {
+      await arquivosBlocoService.criar("DOCUMENTO", nome, sanitizarHtml(recuperar.conteudo));
+      apagarRascunho(chave);
+      setRecuperar(null);
+      setAviso(`Pronto: “${nome}” está em Meus arquivos.`);
+    } catch (e) {
+      setAviso(e instanceof Error && e.message ? `Não foi possível criar o documento: ${e.message}` : "Não foi possível criar o documento.");
+    }
+  };
+  const descartarRascunho = () => {
+    if (!chave || !window.confirm("Descartar o texto guardado neste aparelho? Ele não volta mais.")) return;
+    apagarRascunho(chave);
+    setRecuperar(null);
+  };
   useEffect(() => { if (editor.current) setPaginas(Math.max(1, Math.ceil(editor.current.scrollHeight / alturaPagina))); }, [alturaPagina, carregado, exibicao]);
 
   const cmd = (nome: string, valor?: string) => {
@@ -208,6 +263,12 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
             </button>
           ))}
         </div>
+        {versoes && (
+          <button type="button" onClick={() => setVendoVersoes(true)} title="Versões anteriores do texto"
+            className="ml-1 inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-bold text-slate-600 hover:bg-slate-100">
+            <History className="h-4 w-4" />Versões
+          </button>
+        )}
         <span className="ml-2 inline-flex shrink-0 items-center gap-1 text-xs text-slate-500" role="status">
           {somenteLeitura ? "Só leitura" : estado === "salvando" ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Salvando…</>
             : estado === "sujo" ? "Alterado"
@@ -216,6 +277,32 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
                   : <><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Salvo</>}
         </span>
       </div>
+      {estado === "conflito" && !somenteLeitura && (
+        <p role="alert" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Outra pessoa ou outro aparelho salvou este documento enquanto você escrevia. Ao recarregar, o seu texto continua guardado neste aparelho e você escolhe o que fazer com ele.
+        </p>
+      )}
+      {estado === "erro" && erroSalvar && (
+        <p role="alert" className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          Não salvou: {erroSalvar}. O texto continua guardado neste aparelho.
+        </p>
+      )}
+      {recuperar && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-recuperar>
+          <span className="min-w-0 flex-1">
+            Este aparelho guardou um texto deste documento que não chegou a ser salvo ({new Date(recuperar.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}). Escolha o que fazer antes de continuar.
+          </span>
+          <button type="button" onClick={usarRascunho} className="rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700">Usar o texto guardado</button>
+          <button type="button" onClick={() => void rascunhoComoNovo()} className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold text-amber-900 hover:bg-amber-100">Salvar como novo documento</button>
+          <button type="button" onClick={descartarRascunho} className="rounded-lg px-3 py-1.5 font-bold text-amber-800 underline">Descartar</button>
+        </div>
+      )}
+      {aviso && <p role="status" className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{aviso}</p>}
+      {vendoVersoes && versoes && (
+        <PainelVersoes recurso={versoes.recurso} idRecurso={versoes.id} tipo="DOCUMENTO" titulo={versoes.titulo}
+          tamanhoAtual={editor.current?.innerHTML.length ?? 0} nrVersaoAtual={() => origem.versaoAtual?.() ?? versao.current} podeEditar={!somenteLeitura}
+          onRestaurado={() => void carregar()} onFechar={() => setVendoVersoes(false)} />
+      )}
 
       <div ref={caixa} className="min-h-0 flex-1 overflow-auto bg-slate-100 py-4" style={onZoom ? { touchAction: "none" } : undefined}>
         {!carregado && <div className="flex justify-center p-6"><Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-label="Carregando documento" /></div>}
@@ -231,7 +318,7 @@ export default function DocumentoCaderno({ idCaderno, fonte, exibicao, onExibica
               ))}
             </div>
           )}
-          <div ref={editor} contentEditable={carregado && !somenteLeitura} suppressContentEditableWarning aria-readonly={somenteLeitura || undefined} role="textbox" aria-multiline="true" aria-label="Documento do caderno"
+          <div ref={editor} contentEditable={carregado && !somenteLeitura && !recuperar} suppressContentEditableWarning aria-readonly={somenteLeitura || undefined} role="textbox" aria-multiline="true" aria-label="Documento do caderno"
             onInput={mudou} onBlur={() => { if (estado === "sujo") void salvar(); }}
             className={`relative outline-none [&_blockquote]:border-l-4 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_blockquote]:text-slate-600 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:text-xl [&_h3]:font-bold [&_hr]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 ${exibicao === "continuo" ? "min-h-[60vh] rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-10" : ""}`}
             style={exibicao === "paginas"

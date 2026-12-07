@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, FileDown, FileText, Loader2 } from "lucide-react";
+import { ArrowLeft, FileDown, FileText, Loader2, Lock, Share2 } from "lucide-react";
 
 import DocumentoCaderno, { type ExibicaoDocumento, type FonteDocumento } from "@/react-app/components/bloco/DocumentoCaderno";
 import { exportarPdf } from "@/react-app/components/bloco/pdfBloco";
+import PainelCompartilhar from "@/react-app/components/compartilhamento/PainelCompartilhar";
 import { arquivosBlocoService as servico, type ArquivoBloco } from "@/react-app/services/BlocoNotasService";
 import { nomeDeArquivo } from "@/react-app/utils/baixarArquivo";
 import { documentoVazio } from "@/react-app/utils/blocoNotas";
@@ -22,6 +23,7 @@ export default function EditorDocumentoAvulso({ id, onVoltar, onAlterado, extra 
   const [baixando, setBaixando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const versao = useRef(1);
+  const [compartilhando, setCompartilhando] = useState(false);
   const html = useRef("");
   const primeiro = useRef<Promise<ArquivoBloco> | null>(null);
 
@@ -42,6 +44,7 @@ export default function EditorDocumentoAvulso({ id, onVoltar, onAlterado, extra 
     },
     // A versão é a do arquivo (o nome também a muda), não a que o editor guardou.
     salvar: async conteudo => { const r = await servico.salvar(id, versao.current, { conteudo }); versao.current = r.nrVersao; onAlterado?.(r); return { nrVersao: r.nrVersao }; },
+    versaoAtual: () => versao.current,
   }), [id, onAlterado]);
 
   const renomear = async () => {
@@ -76,6 +79,9 @@ export default function EditorDocumentoAvulso({ id, onVoltar, onAlterado, extra 
     }
   };
 
+  const dono = !arquivo || arquivo.cdNivel === undefined || arquivo.cdNivel === "DONO";
+  const soVer = arquivo?.cdNivel === "VER";
+
   if (!arquivo) return erro
     ? <div className="p-4"><p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{erro}</p><button type="button" className={`${botao} mt-3`} onClick={onVoltar}><ArrowLeft className="h-4 w-4" />Voltar</button></div>
     : <div className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Abrindo o documento…</div>;
@@ -85,19 +91,32 @@ export default function EditorDocumentoAvulso({ id, onVoltar, onAlterado, extra 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={botao} onClick={onVoltar}><ArrowLeft className="h-4 w-4" />Bloco de notas</button>
         <FileText className="h-5 w-5 shrink-0 text-blue-600" aria-hidden="true" />
-        <input value={titulo} maxLength={120} aria-label="Nome do documento" onChange={e => setTitulo(e.target.value)} onBlur={() => void renomear()}
+        <input value={titulo} maxLength={120} aria-label="Nome do documento" readOnly={!dono} onChange={e => setTitulo(e.target.value)} onBlur={() => { if (dono) void renomear(); }}
           onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
           className="order-last w-full min-w-0 rounded-lg border border-transparent bg-transparent px-2 py-1 text-lg font-bold text-slate-800 hover:border-slate-200 focus:border-blue-500 focus:outline-none sm:order-none sm:w-auto sm:flex-1" />
+        {!dono && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700" data-dono>
+            {soVer && <Lock className="h-3 w-3" aria-hidden="true" />}de {arquivo.nmDono ?? "outra pessoa"} · {soVer ? "só ver" : "pode editar"}
+          </span>
+        )}
         {extra}
+        {dono && (
+          <button type="button" className={botao} onClick={() => setCompartilhando(true)} title="Compartilhar com pessoas, equipes ou a obra">
+            <Share2 className="h-3.5 w-3.5" />Compartilhar
+          </button>
+        )}
         <button type="button" className={`${botao} ml-auto sm:ml-0`} onClick={() => void baixarPdf()} disabled={baixando}>
           {baixando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}Baixar PDF
         </button>
       </div>
       {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+      {soVer && <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-700">Documento de {arquivo.nmDono ?? "outra pessoa"}. Você só pode ver; peça para o dono liberar a edição.</p>}
       <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <DocumentoCaderno fonte={fonte} exibicao={exibicao} onHtml={h => { html.current = h; }}
+        <DocumentoCaderno fonte={fonte} exibicao={exibicao} onHtml={h => { html.current = h; }} somenteLeitura={soVer}
+          chaveRascunho={`arquivo-${id}`} versoes={{ recurso: "ARQUIVO_BLOCO", id, titulo: arquivo.nmTitulo }}
           onExibicao={e => { setExibicao(e); try { localStorage.setItem(CHAVE_EXIBICAO, e); } catch { /* sem armazenamento */ } }} />
       </div>
+      {compartilhando && <PainelCompartilhar recurso="ARQUIVO_BLOCO" idRecurso={id} titulo={arquivo.nmTitulo} onFechar={() => setCompartilhando(false)} />}
     </div>
   );
 }

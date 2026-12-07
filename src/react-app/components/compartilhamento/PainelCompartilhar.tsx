@@ -150,7 +150,9 @@ export default function PainelCompartilhar({ recurso, idRecurso, titulo, onFecha
           </ul>
           {itens.length === 0 && <p className="mt-2 text-sm text-slate-500">Só você tem acesso. {dono ? "Busque um nome acima para compartilhar." : ""}</p>}
           {acesso.cdMeuNivel === "DONO" && (
-            <p className="mt-3 text-xs text-slate-500">Quem pode ver abre e baixa o caderno. Quem pode editar também escreve, desenha e mexe nas páginas. Renomear, excluir e compartilhar continuam só com você.</p>
+            <p className="mt-3 text-xs text-slate-500">{recurso === "CADERNO"
+              ? "Quem pode ver abre e baixa o caderno. Quem pode editar também escreve, desenha e mexe nas páginas."
+              : "Quem pode ver abre o arquivo sem mudar nada. Quem pode editar também muda o conteúdo, e o texto de antes fica guardado em Versões."} Renomear, excluir e compartilhar continuam só com você.</p>
           )}
         </section>
       )}

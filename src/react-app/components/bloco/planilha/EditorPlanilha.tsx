@@ -3,9 +3,11 @@ import type { Sheet as AbaEditor } from "@fortune-sheet/core";
 import { Workbook, type WorkbookInstance } from "@fortune-sheet/react";
 import "@fortune-sheet/react/dist/index.css";
 import * as XLSX from "xlsx";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleHelp, Download, Loader2, Sheet } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleHelp, CopyPlus, Download, History, Loader2, Lock, Share2, Sheet } from "lucide-react";
 
 import AjudaFormulas from "@/react-app/components/bloco/planilha/AjudaFormulas";
+import PainelVersoes from "@/react-app/components/bloco/PainelVersoes";
+import PainelCompartilhar from "@/react-app/components/compartilhamento/PainelCompartilhar";
 import { aplicarPortugues } from "@/react-app/components/bloco/planilha/idiomaPlanilha";
 import { baixarArquivo, nomeDeArquivo } from "@/react-app/utils/baixarArquivo";
 import { LARGURA_PADRAO, alturaIdeal, colunaDaBorda, larguraIdeal } from "@/react-app/utils/larguraColuna";
@@ -52,6 +54,10 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
   const [ajuda, setAjuda] = useState(false);
   const selecaoAntes = useRef<{ row: number[]; column: number[] } | null>(null);
   const [funcaoAtual, setFuncaoAtual] = useState<string | null>(null);
+  const [painel, setPainel] = useState<"versoes" | "compartilhar" | null>(null);
+  const [erroSalvar, setErroSalvar] = useState<string | null>(null);
+  const [copia, setCopia] = useState<string | null>(null);
+  const [recarga, setRecarga] = useState(0);
   const zoomAtual = () => Number((wb.current?.getSheet() as { zoomRatio?: number } | undefined)?.zoomRatio) || 1;
 
   useEffect(() => {
@@ -66,7 +72,7 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
       setInicial(abas);
     }).catch(e => vivo && setErro(mensagem(e, "Não foi possível abrir a planilha.")));
     return () => { vivo = false; };
-  }, [id]);
+  }, [id, recarga]);
 
   // v4: fórmulas sem resultado (planilha criada pelo chat dos cadernos): calcula ao abrir, aba por aba.
   useEffect(() => {
@@ -81,7 +87,9 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
     return () => window.clearTimeout(t);
   }, [inicial]);
 
+  const soVerRef = useRef(false);
   const salvar = useCallback(async (extra?: { nmTitulo?: string }) => {
+    if (soVerRef.current) return;
     if (salvando.current) { pendente.current = true; return; }
     const abas = atual.current;
     if (!abas) return;
@@ -96,9 +104,12 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
       versao.current = r.nrVersao;
       ultimoSalvo.current = conteudo;
       onAlterado?.(r);
+      setErroSalvar(null);
       setEstado(pendente.current ? "sujo" : "salvo");
     } catch (e) {
-      setEstado(e instanceof ApiError && e.status === 409 ? "conflito" : "erro");
+      const conflito = e instanceof ApiError && e.status === 409;
+      setErroSalvar(conflito ? null : e instanceof Error && e.message ? e.message : null);
+      setEstado(conflito ? "conflito" : "erro");
     } finally {
       salvando.current = false;
       if (pendente.current) { pendente.current = false; void salvar(); }
@@ -510,6 +521,27 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
     void salvar({ nmTitulo: t });
   };
 
+  const dono = !arquivo || arquivo.cdNivel === undefined || arquivo.cdNivel === "DONO";
+  const soVer = arquivo?.cdNivel === "VER";
+  soVerRef.current = soVer;
+
+  /** v2: em conflito, o que a pessoa mudou vira uma planilha nova (nada se perde). */
+  const salvarComoCopia = async () => {
+    if (!atual.current || !arquivo) return;
+    try {
+      const nome = `${arquivo.nmTitulo.slice(0, 100)} (minhas mudanças)`;
+      await servico.criar("PLANILHA", nome, JSON.stringify(abasParaSalvar(atual.current)));
+      setCopia(`Pronto: “${nome}” está em Meus arquivos.`);
+    } catch (e) {
+      setCopia(mensagem(e, "Não foi possível criar a cópia."));
+    }
+  };
+  const recarregar = () => {
+    if (timer.current) window.clearTimeout(timer.current);
+    pendente.current = false;
+    setInicial(null); setArquivo(null); setEstado("salvo"); setRecarga(n => n + 1);
+  };
+
   if (erro) return <div className="p-4"><p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{erro}</p><button type="button" className={`${botao} mt-3`} onClick={onVoltar}><ArrowLeft className="h-4 w-4" />Voltar</button></div>;
   if (!arquivo || !inicial) return <div className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Abrindo a planilha…</div>;
 
@@ -517,7 +549,7 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
     salvo: <span className="inline-flex items-center gap-1 text-emerald-700"><Check className="h-3.5 w-3.5" />Salvo</span>,
     sujo: <span className="text-slate-400">Alterado…</span>,
     salvando: <span className="inline-flex items-center gap-1 text-slate-500"><Loader2 className="h-3.5 w-3.5 animate-spin" />Salvando</span>,
-    erro: <button type="button" className="font-bold text-red-600 underline" onClick={() => void salvar()}>Não salvou. Tentar de novo</button>,
+    erro: <button type="button" className="font-bold text-red-600 underline" title={erroSalvar ?? undefined} onClick={() => void salvar()}>Não salvou. Tentar de novo</button>,
     conflito: <span className="text-red-600">Mudou em outro aparelho</span>,
     grande: <span className="text-red-600">Passou de 5 MB: apague algo para salvar</span>,
   };
@@ -527,11 +559,18 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={botao} onClick={onVoltar}><ArrowLeft className="h-4 w-4" />Bloco de notas</button>
         <Sheet className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
-        <input value={titulo} maxLength={120} aria-label="Nome da planilha" onChange={e => setTitulo(e.target.value)} onBlur={renomear}
+        <input value={titulo} maxLength={120} aria-label="Nome da planilha" readOnly={!dono} onChange={e => setTitulo(e.target.value)} onBlur={() => { if (dono) renomear(); }}
           onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
           className="order-last w-full min-w-0 rounded-lg border border-transparent bg-transparent px-2 py-1 text-lg font-bold text-slate-800 hover:border-slate-200 focus:border-blue-500 focus:outline-none sm:order-none sm:w-auto sm:flex-1" />
-        <span className="ml-auto text-xs font-bold sm:ml-0" aria-live="polite">{rotulo[estado]}</span>
+        <span className="ml-auto text-xs font-bold sm:ml-0" aria-live="polite">{soVer ? <span className="text-slate-500">Só leitura</span> : rotulo[estado]}</span>
+        {!dono && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700" data-dono>
+            {soVer && <Lock className="h-3 w-3" aria-hidden="true" />}de {arquivo.nmDono ?? "outra pessoa"} · {soVer ? "só ver" : "pode editar"}
+          </span>
+        )}
         {extra}
+        <button type="button" className={botao} onClick={() => setPainel("versoes")} title="Versões anteriores da planilha"><History className="h-3.5 w-3.5" />Versões</button>
+        {dono && <button type="button" className={botao} onClick={() => setPainel("compartilhar")} title="Compartilhar com pessoas, equipes ou a obra"><Share2 className="h-3.5 w-3.5" />Compartilhar</button>}
         <div className="flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="Mover linhas e colunas">
           <span className="px-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Mover</span>
           {([["linha", "antes", ArrowUp, "Mover linha para cima (Alt+Shift+↑)"], ["linha", "depois", ArrowDown, "Mover linha para baixo (Alt+Shift+↓)"],
@@ -547,16 +586,25 @@ export default function EditorPlanilha({ id, onVoltar, onAlterado, extra }: { id
       </div>
       {estado === "conflito" && (
         <p role="alert" className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Esta planilha foi alterada em outro aparelho e o que você mudou aqui não foi salvo.
-          <button type="button" className={botao} onClick={() => window.location.reload()}>Ver a versão mais nova</button>
+          Esta planilha foi alterada em outro aparelho e o que você mudou aqui ainda não foi salvo.
+          <button type="button" className={botao} onClick={() => void salvarComoCopia()}><CopyPlus className="h-3.5 w-3.5" />Salvar minhas mudanças como nova planilha</button>
+          <button type="button" className={botao} onClick={recarregar}>Ver a versão mais nova</button>
         </p>
       )}
+      {estado === "erro" && erroSalvar && <p role="alert" className="rounded-xl bg-red-50 px-3 py-1.5 text-xs text-red-700">Não salvou: {erroSalvar}</p>}
+      {copia && <p role="status" className="rounded-xl bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800">{copia}</p>}
+      {soVer && <p className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs text-slate-700">Planilha de {arquivo.nmDono ?? "outra pessoa"}. Você só pode ver; peça para o dono liberar a edição.</p>}
       {aviso && <p role="alert" className="rounded-xl bg-amber-50 px-3 py-1.5 text-xs text-amber-800">{aviso}</p>}
       <div ref={caixa} className="planilha-bloco relative min-h-[20rem] flex-1 overflow-hidden rounded-xl border border-slate-200 bg-white" data-planilha="">
-        <Workbook ref={wb} data={inicial as unknown as AbaEditor[]} lang="en" currency="R$" hooks={hooks} row={LINHAS_NOVA} column={COLUNAS_NOVA} addRows={100}
+        <Workbook key={recarga} ref={wb} data={inicial as unknown as AbaEditor[]} lang="en" currency="R$" hooks={hooks} allowEdit={!soVer} row={LINHAS_NOVA} column={COLUNAS_NOVA} addRows={100}
           onChange={dados => { atual.current = dados as unknown as AbaFs[]; agendar(); }} />
         {ajuda && <AjudaFormulas atual={funcaoAtual} onFechar={() => setAjuda(false)} />}
       </div>
+      {painel === "versoes" && (
+        <PainelVersoes recurso="ARQUIVO_BLOCO" idRecurso={id} tipo="PLANILHA" titulo={arquivo.nmTitulo} tamanhoAtual={ultimoSalvo.current.length}
+          nrVersaoAtual={() => versao.current} podeEditar={!soVer} onRestaurado={recarregar} onFechar={() => setPainel(null)} />
+      )}
+      {painel === "compartilhar" && <PainelCompartilhar recurso="ARQUIVO_BLOCO" idRecurso={id} titulo={arquivo.nmTitulo} onFechar={() => setPainel(null)} />}
     </div>
   );
 }
