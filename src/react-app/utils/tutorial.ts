@@ -678,7 +678,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       {
         titulo: "Editor de imagem",
-        texto: "Abra uma imagem do aparelho (ou comece uma em branco) e edite com camadas, pincel, borracha, formas, texto, seleção e ajustes de cor. Baixe o resultado em PNG ou JPG. É o mesmo editor do relatório fotográfico, das placas e do bloco de notas.",
+        texto: "Abra uma imagem (ou comece em branco) e toque em Adicionar camada para desenhar por cima sem mexer no fundo. Use Camadas no celular para mostrar, esconder e ordenar. Baixe o resultado em PNG ou JPG. É o mesmo editor do relatório fotográfico, das placas e do bloco de notas.",
       },
       ajudaNoCanto("Editor de imagem"),
     ],
