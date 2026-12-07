@@ -55,6 +55,10 @@ public class MainActivity extends Activity {
     private static final int PEDIDO_CAMERA = 3;
     /** App 11.0: permissões da câmera em segundo plano, antes de ligar o serviço. */
     private static final int PEDIDO_CAMERA_SERVICO = 4;
+    private static final int PEDIDO_DOWNLOAD_GALERIA = 5;
+    private static final String WRITE_DOWNLOAD_GALERIA = android.Manifest.permission.WRITE_EXTERNAL_STORAGE;
+    /** Manipulado somente na thread da interface. */
+    private boolean pedindoPermissaoDownloadGaleria;
     /** Câmera em segundo plano esperando a permissão (câmera/microfone ou "Aparecer sobre outros apps"). */
     private String[] cameraPendente;
     /** Pedido de câmera/microfone da página (Drumcam ao vivo) esperando a permissão do Android. */
@@ -87,6 +91,14 @@ public class MainActivity extends Activity {
             + "})();";
 
     private WebView webView;
+    private final java.util.Map<String, CopiaGaleria> copiasDaGaleria = new java.util.HashMap<>();
+
+    private void cancelarCopiasDaGaleria() {
+        synchronized (copiasDaGaleria) {
+            for (CopiaGaleria copia : copiasDaGaleria.values()) copia.cancelar();
+            copiasDaGaleria.clear();
+        }
+    }
     /** A tela aberta agora: a ponte da página guardada fala sempre com ela (a tela de quando a página abriu pode ter fechado). */
     private static volatile MainActivity atual;
     private ValueCallback<Uri[]> retornoArquivo;
@@ -135,6 +147,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        cancelarCopiasDaGaleria();
         if (atual == this) atual = null;
         super.onDestroy();
     }
@@ -529,6 +542,71 @@ public class MainActivity extends Activity {
             if (api != null && token != null) new Thread(() -> Api.sair(api, token), "nordtool-sair").start();
         }
 
+        /** Galeria: grava direto no destino em partes, sem segunda cópia no cache. */
+        @JavascriptInterface
+        public String iniciarCopiaGaleria(String nome, String tipo, long total) {
+            synchronized (copiasDaGaleria) {
+                if (!noNordTool() || !copiasDaGaleria.isEmpty() || total <= 0) return "";
+                if (Build.VERSION.SDK_INT < 29 && !permitido(WRITE_DOWNLOAD_GALERIA)) {
+                    runOnUiThread(() -> {
+                        if (!noNordTool() || isFinishing() || isDestroyed() || pedindoPermissaoDownloadGaleria
+                                || permitido(WRITE_DOWNLOAD_GALERIA)) return;
+                        pedindoPermissaoDownloadGaleria = true;
+                        try {
+                            requestPermissions(new String[]{WRITE_DOWNLOAD_GALERIA}, PEDIDO_DOWNLOAD_GALERIA);
+                        } catch (RuntimeException erro) {
+                            pedindoPermissaoDownloadGaleria = false;
+                        }
+                    });
+                    // Nenhum arquivo foi criado. A pessoa pode confirmar e pedir outra cópia.
+                    return "PERMISSAO_ARMAZENAMENTO";
+                }
+                String mime = tipo == null || tipo.isEmpty() ? "application/octet-stream" : tipo.split(";", 2)[0];
+                try {
+                    String id = java.util.UUID.randomUUID().toString();
+                    copiasDaGaleria.put(id, CopiaGaleria.abrir(getContentResolver(), nomeSeguro(nome, mime), mime, total));
+                    return id;
+                } catch (IOException | RuntimeException erro) {
+                    return "";
+                }
+            }
+        }
+
+        @JavascriptInterface
+        public boolean gravarParteGaleria(String id, String base64) {
+            synchronized (copiasDaGaleria) {
+                CopiaGaleria copia = copiasDaGaleria.get(id);
+                if (!noNordTool() || copia == null) return false;
+                try {
+                    if (copia.gravar(base64)) return true;
+                } catch (IOException | RuntimeException erro) { /* limpa apenas esta exportação */ }
+                copiasDaGaleria.remove(id);
+                copia.cancelar();
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean concluirCopiaGaleria(String id) {
+            synchronized (copiasDaGaleria) {
+                CopiaGaleria copia = copiasDaGaleria.remove(id);
+                if (copia == null) return false;
+                try {
+                    if (noNordTool() && copia.concluir()) return true;
+                } catch (IOException | RuntimeException erro) { /* limpa apenas esta exportação */ }
+                copia.cancelar();
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void cancelarCopiaGaleria(String id) {
+            synchronized (copiasDaGaleria) {
+                CopiaGaleria copia = copiasDaGaleria.remove(id);
+                if (copia != null) copia.cancelar();
+            }
+        }
+
         /** Começa um download em pedaços; devolve o id a usar em parteArquivo/fimArquivo ("" se não deu). */
         @JavascriptInterface
         public String inicioArquivo(String nome, String tipo) {
@@ -714,6 +792,8 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageStarted(WebView vista, String url, Bitmap icone) {
+            hostAtual = null;
+            cancelarCopiasDaGaleria();
             hostAtual = Uri.parse(url).getHost();
             vista.evaluateJavascript(SCRIPT_DOWNLOADS, null);
         }
@@ -733,6 +813,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int pedido, String[] permissoes, int[] resultados) {
         super.onRequestPermissionsResult(pedido, permissoes, resultados);
+        if (pedido == PEDIDO_DOWNLOAD_GALERIA) {
+            pedindoPermissaoDownloadGaleria = false;
+            return;
+        }
         if (pedido == PEDIDO_CAMERA_SERVICO) {
             aguardandoPermissaoDeCamera = false;
             seguirParaSobreposicao();

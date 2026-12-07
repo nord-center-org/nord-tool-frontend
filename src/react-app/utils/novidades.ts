@@ -87,6 +87,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Estúdio → Gravação → Galeria", caminho: "/gestao/repertorio?aba=gravacao" },
   },
   {
+    id: "2026-12-05-estudio-copia-video",
+    data: "2026-12-05",
+    titulo: "Baixe uma cópia da gravação do Estúdio",
+    texto: "A Galeria mostra o progresso da cópia no app Android. Se o download não terminar, o original continua na Galeria e você pode tentar de novo.",
+    onde: { rotulo: "Repertório → Estúdio", caminho: "/gestao/repertorio?aba=estudio" },
+  },
+  {
     id: "2026-12-05-central-entregas",
     data: "2026-12-05",
     titulo: "Entregas ao vivo na Central",
