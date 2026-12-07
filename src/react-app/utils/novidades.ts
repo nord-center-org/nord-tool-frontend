@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-07-editor-imagem-adicionar-camada",
+    data: "2026-12-07",
+    titulo: "Adicione camadas no editor de fotos",
+    texto: "Abra a foto e toque em Adicionar camada para desenhar sem mexer na imagem de fundo. No relatório, o botão Camadas leva direto ao editor completo.",
+    onde: { rotulo: "Ferramentas → Editor de imagem", caminho: "/ferramentas/editor-imagem" },
+  },
+  {
     id: "2026-12-07-configuracoes-abas-editores",
     data: "2026-12-07",
     titulo: "Configurações em abas e novos atalhos de edição",

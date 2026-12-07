@@ -101,10 +101,10 @@ export default function EditorFoto({ carregar, titulo, editavel, onSalvar, onFec
   }, [carregar]);
 
   useEffect(() => {
-    const fechar = (e: KeyboardEvent) => { if (e.key === "Escape") onFechar(); };
+    const fechar = (e: KeyboardEvent) => { if (e.key === "Escape" && !completo) onFechar(); };
     window.addEventListener("keydown", fechar);
     return () => window.removeEventListener("keydown", fechar);
-  }, [onFechar]);
+  }, [completo, onFechar]);
 
   // Tamanho de exibição: cabe na tela, deixando espaço para as barras.
   const medir = useCallback(() => {
@@ -168,10 +168,8 @@ export default function EditorFoto({ carregar, titulo, editavel, onSalvar, onFec
 
   const alterado = rotacao !== 0 || marcacoes.length > 0 || recorteMudou(recorte);
 
-  const salvar = async () => {
-    if (!img) return;
-    setSalvando(true);
-    setErro(null);
+  const montarFoto = useCallback(async (tipo: "image/jpeg" | "image/png") => {
+    if (!img) throw new Error("A foto ainda não foi aberta.");
     const { largura, altura } = dimensoesGiradas(img.naturalWidth, img.naturalHeight, rotacao);
     const inteira = document.createElement("canvas");
     inteira.width = largura;
@@ -181,11 +179,24 @@ export default function EditorFoto({ carregar, titulo, editavel, onSalvar, onFec
     saida.width = Math.max(1, Math.round(recorte.w * largura));
     saida.height = Math.max(1, Math.round(recorte.h * altura));
     saida.getContext("2d")!.drawImage(inteira, recorte.x * largura, recorte.y * altura, saida.width, saida.height, 0, 0, saida.width, saida.height);
-    const blob = await new Promise<Blob | null>(ok => saida.toBlob(ok, "image/jpeg", 0.9));
-    if (!blob) { setSalvando(false); setErro("Não foi possível gerar a imagem."); return; }
-    const falha = await onSalvar(blob);
-    setSalvando(false);
-    if (falha) setErro(falha);
+    const blob = await new Promise<Blob | null>(ok => saida.toBlob(ok, tipo, tipo === "image/jpeg" ? 0.9 : undefined));
+    if (!blob) throw new Error("Não foi possível gerar a imagem.");
+    return blob;
+  }, [img, marcacoes, recorte, rotacao]);
+  const carregarCompleto = useCallback(() => alterado ? montarFoto("image/png") : carregar(), [alterado, montarFoto, carregar]);
+
+  const salvar = async () => {
+    if (!img || salvando) return;
+    setSalvando(true);
+    setErro(null);
+    try {
+      const falha = await onSalvar(await montarFoto("image/jpeg"));
+      if (falha) setErro(falha);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível salvar a imagem.");
+    } finally {
+      setSalvando(false);
+    }
   };
 
   const botao = (ativo: boolean) =>
@@ -209,13 +220,13 @@ export default function EditorFoto({ carregar, titulo, editavel, onSalvar, onFec
             </button>
           )}
           {editavel && (
-            <button type="button" onClick={() => setCompleto(true)} aria-label="Editor completo" title="Abrir no editor de imagens (camadas, ajustes de cor, texto…)" className={botao(false)}><Brush className="h-5 w-5" /></button>
+            <button type="button" onClick={() => setCompleto(true)} aria-label="Editor completo e camadas" title="Abrir o editor completo e adicionar camadas" disabled={!img || salvando} className={`${botao(false)} w-auto gap-1.5 px-2.5 text-xs font-bold disabled:opacity-40`}><Brush className="h-4 w-4" aria-hidden="true" />Camadas</button>
           )}
           <button type="button" onClick={onFechar} aria-label="Fechar" title="Fechar" className={botao(false)}><X className="h-5 w-5" /></button>
         </div>
       </header>
       {completo && (
-        <EditorImagemTelaCheia titulo={titulo} carregar={carregar} onFechar={() => setCompleto(false)}
+        <EditorImagemTelaCheia titulo={titulo} carregar={carregarCompleto} onFechar={() => setCompleto(false)}
           onSalvar={async imagem => { const falha = await onSalvar(imagem); if (!falha) onFechar(); return falha; }} />
       )}
 
