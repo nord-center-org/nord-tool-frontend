@@ -87,3 +87,26 @@ test("TJ conserva kerning e compensa diferenças de avanço dos glifos e Tc", as
   assert.match(fluxos(pdf), /\[<4142> 767\s+-60 \(CD\)\] TJ/);
   assert.deepEqual(listarTextosPdf(pdf, 0).map(t => t.texto), ["AB", "CD"]);
 });
+
+test("redimensiona Tj e TJ de um trecho, restaurando a fonte e mantendo o próximo texto na mesma posição", async () => {
+  const pdf = await documentoBasico();
+  const p = pdf.getPage(0);
+  const f = p.node.Resources()?.lookup(N("Font"));
+  assert.ok(f && "keys" in f && typeof f.keys === "function");
+  const nome = f.keys()[0].asString();
+  p.node.set(N("Contents"), pdf.context.register(pdf.context.flateStream("BT " + nome
+    + " 20 Tf 2 Tc (A) Tj [(B)] TJ [(C) -32 (D)] TJ ET")));
+  const lista = listarTextosPdf(pdf, 0);
+  assert.deepEqual(lista.map(t => t.podeRedimensionar), [true, true, false, false]);
+  const antes = fluxos(pdf);
+  assert.throws(() => aplicarTextosPdf(pdf, 0, { [lista[2].id]: { texto: "C", escala: 2 } }), /não permite/);
+  assert.equal(fluxos(pdf), antes);
+  aplicarTextosPdf(pdf, 0, {
+    [lista[0].id]: { texto: "A", escala: 2 },
+    [lista[1].id]: { texto: "B", escala: 0.5 },
+  });
+  const saida = fluxos(pdf).split(nome).join( "/Fonte");
+  assert.match(saida, /\/Fonte 40 Tf \[<41> 333\.5\] TJ \/Fonte 20 Tf/);
+  assert.match(saida, /\/Fonte 10 Tf \[<42> -667\] TJ \/Fonte 20 Tf \[\(C\) -32 \(D\)\] TJ/);
+  assert.deepEqual(listarTextosPdf(pdf, 0).map(t => t.texto), ["A", "B", "C", "D"]);
+});

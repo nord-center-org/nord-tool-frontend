@@ -1,12 +1,17 @@
 import { decodePDFRawStream, PDFArray, PDFContentStream, PDFDict, PDFName, PDFRawStream, StandardFontEmbedder } from "pdf-lib";
 import type { PDFDocument, PDFObject, PDFPage } from "pdf-lib";
 
+export type TextoEditavelPdf = { id: string; texto: string; podeRedimensionar: boolean };
+export type EdicaoTextoPdf = string | { texto: string; escala: number };
 type NomeFontePadrao = Parameters<typeof StandardFontEmbedder.for>[0];
 
-export type TextoEditavelPdf = { id: string; texto: string };
 type Faixa = { inicio: number; fim: number };
 type Token = Faixa & { tipo: "palavra" | "valor" | "nome" | "texto" | "array"; valor?: string; itens?: Token[] };
-type Ocorrencia = TextoEditavelPdf & Faixa & { avanco?: (texto: string) => number };
+type Ocorrencia = TextoEditavelPdf & Faixa & {
+  avanco?: (texto: string, tamanho: number) => number;
+  tamanhoPt: number;
+  redimensionamento?: { nome: string; inicio: number; operadorFim: number; tamanhoOriginal: string };
+};
 const LIMITE_FLUXO = 2 * 1024 * 1024;
 const LIMITE_OBJETOS = 20_000;
 const LIMITE_FLUXOS = 32;
@@ -149,23 +154,34 @@ function fonteSuportada(pagina: PDFPage, nome: string) {
     && f.lookup(N("Subtype")) === N("Type1") && f.lookup(N("Encoding")) === N("WinAnsiEncoding") ? base.decodeText() as NomeFontePadrao : undefined;
 }
 
+function medirTrecho(fonte: NomeFontePadrao, espacoCaractere: number, espacoPalavra: number) {
+  let metricas: ReturnType<typeof StandardFontEmbedder.for> | undefined;
+  return (texto: string, tamanho: number) => {
+    // A fonte original não aplica kerning automático a Tj/TJ.
+    metricas ??= StandardFontEmbedder.for(fonte);
+    const largura = [...texto].reduce((soma, glifo) => soma + metricas!.widthOfTextAtSize(glifo, 1000), 0);
+    return largura + (texto.length * espacoCaractere + [...texto].filter(ch => ch === " ").length * espacoPalavra) * 1000 / tamanho;
+  };
+}
+
 function lerOcorrencias(pagina: PDFPage, bytes: Uint8Array, iFluxo: number): Ocorrencia[] {
   let bt = false;
   let fonte: NomeFontePadrao | undefined;
+  let nomeFonte = "", tamanhoOriginal = "";
   let tamanhoPt = 0, espacoCaractere = 0, espacoPalavra = 0;
   let modo = 0;
   let seq = 0;
   let args: Token[] = [];
   const marcacoes: boolean[] = [];
-  const pilha: [NomeFontePadrao | undefined, number, number, number, number][] = [];
+  const pilha: [NomeFontePadrao | undefined, number, number, number, number, string, string][] = [];
   const resultado: Ocorrencia[] = [];
   for (const t of tokenizar(bytes)) {
     if (t.tipo !== "palavra") { args.push(t); continue; }
     switch (t.valor) {
       case "BT": bt = true; fonte = undefined; break;
       case "ET": bt = false; fonte = undefined; break;
-      case "q": pilha.push([fonte, modo, tamanhoPt, espacoCaractere, espacoPalavra]); break;
-      case "Q": [fonte, modo, tamanhoPt, espacoCaractere, espacoPalavra] = pilha.pop() ?? [undefined, -1, 0, 0, 0]; break;
+      case "q": pilha.push([fonte, modo, tamanhoPt, espacoCaractere, espacoPalavra, nomeFonte, tamanhoOriginal]); break;
+      case "Q": [fonte, modo, tamanhoPt, espacoCaractere, espacoPalavra, nomeFonte, tamanhoOriginal] = pilha.pop() ?? [undefined, -1, 0, 0, 0, "", ""]; break;
       case "gs": fonte = undefined; break;
       case "BMC": marcacoes.push(false); break;
       case "BDC": marcacoes.push(true); break;
@@ -176,6 +192,8 @@ function lerOcorrencias(pagina: PDFPage, bytes: Uint8Array, iFluxo: number): Oco
       case "Tf": {
         const [nome, tamanho] = args;
         tamanhoPt = Number(tamanho?.valor);
+        nomeFonte = nome?.valor ?? "";
+        tamanhoOriginal = tamanho?.valor ?? "";
         fonte = bt && args.length === 2 && nome.tipo === "nome" && nome.valor && tamanhoPt > 0 ? fonteSuportada(pagina, nome.valor) : undefined;
         break;
       }
@@ -185,15 +203,13 @@ function lerOcorrencias(pagina: PDFPage, bytes: Uint8Array, iFluxo: number): Oco
         if (!bt || !fonte || modo !== 0 || marcacoes.includes(true) || !lista?.length
           || !Number.isFinite(espacoCaractere + espacoPalavra + tamanhoPt)
           || lista.some(o => o.tipo !== "texto" && (o.tipo !== "valor" || !Number.isFinite(Number(o.valor))))) break;
-        const metricas = StandardFontEmbedder.for(fonte);
-        const { c, w, s } = { c: espacoCaractere, w: espacoPalavra, s: tamanhoPt };
+        const avanco = medirTrecho(fonte, espacoCaractere, espacoPalavra);
         for (const [j, item] of lista.entries()) if (item.tipo === "texto" && item.valor?.trim()) {
-          const avanco = (texto: string) => {
-            // PDF não aplica kerning automático a Tj/TJ. Somamos glifos isolados.
-            const largura = [...texto].reduce((soma, glifo) => soma + metricas.widthOfTextAtSize(glifo, 1000), 0);
-            return largura + (texto.length * c + [...texto].filter(ch => ch === " ").length * w) * 1000 / s;
-          };
-          resultado.push({ id: id + ":" + j, texto: item.valor, inicio: item.inicio, fim: item.fim, avanco });
+          const podeRedimensionar = lista.length === 1 && tamanhoPt >= 0.01 && tamanhoPt <= 2000;
+          resultado.push({ id: id + ":" + j, texto: item.valor, inicio: item.inicio, fim: item.fim,
+            avanco, tamanhoPt, podeRedimensionar,
+            redimensionamento: podeRedimensionar ? { nome: nomeFonte, inicio: args[0].inicio, operadorFim: t.fim, tamanhoOriginal } : undefined,
+          });
         }
         break;
       }
@@ -201,7 +217,12 @@ function lerOcorrencias(pagina: PDFPage, bytes: Uint8Array, iFluxo: number): Oco
         const [str] = args;
         const id = String(iFluxo) + ":" + String(seq++);
         if (bt && fonte && modo === 0 && !marcacoes.includes(true) && args.length === 1 && str.tipo === "texto" && str.valor?.trim()) {
-          resultado.push({ id, texto: str.valor, inicio: str.inicio, fim: str.fim });
+          const podeRedimensionar = Number.isFinite(espacoCaractere + espacoPalavra + tamanhoPt) && tamanhoPt >= 0.01 && tamanhoPt <= 2000;
+          resultado.push({
+            id, texto: str.valor, inicio: str.inicio, fim: str.fim, tamanhoPt, podeRedimensionar,
+            avanco: podeRedimensionar ? medirTrecho(fonte, espacoCaractere, espacoPalavra) : undefined,
+            redimensionamento: podeRedimensionar ? { nome: nomeFonte, inicio: str.inicio, operadorFim: t.fim, tamanhoOriginal } : undefined,
+          });
         }
         break;
       }
@@ -241,33 +262,51 @@ function analisarPagina(pdf: PDFDocument, indice: number) {
 
 export function listarTextosPdf(pdf: PDFDocument, indice: number): TextoEditavelPdf[] {
   const dados = analisarPagina(pdf, indice);
-  return dados?.fluxos.flatMap(f => f?.ocorrencias.map(({ id, texto }) => ({ id, texto })) ?? []) ?? [];
+  return dados?.fluxos.flatMap(f => f?.ocorrencias.map(({ id, texto, podeRedimensionar }) => ({ id, texto, podeRedimensionar })) ?? []) ?? [];
 }
 
 /** Altera o operando original (não sobrepõe texto). Só substitui streams da página selecionada. */
-export function aplicarTextosPdf(pdf: PDFDocument, indice: number, edicoes: Readonly<Record<string, string>>) {
+export function aplicarTextosPdf(pdf: PDFDocument, indice: number, edicoes: Readonly<Record<string, EdicaoTextoPdf>>) {
   const pares = Object.entries(edicoes);
   if (!pares.length) return;
   const dados = analisarPagina(pdf, indice);
   if (!dados) throw new Error("Esta página não tem trechos de texto compatíveis.");
-  const mapa = new Map(pares);
+  const mapa = new Map(pares.map(([id, valor]): [string, { texto: string; escala: number }] =>
+    [id, typeof valor === "string" ? { texto: valor, escala: 1 } : valor]));
+  if ([...mapa.values()].some(({ escala }) => !Number.isFinite(escala) || escala < 0.25 || escala > 4)) {
+    throw new Error("Escolha um tamanho entre 25% e 400% do original.");
+  }
   const disponiveis = new Set(dados.fluxos.flatMap(f => f?.ocorrencias.map(o => o.id) ?? []));
   if (pares.some(([id]) => !disponiveis.has(id))) throw new Error("Um dos trechos não é editável neste PDF.");
   const modificados = dados.fluxos.map(f => {
     if (!f) return;
     const mudancas = f.ocorrencias
-      .filter(o => mapa.has(o.id) && mapa.get(o.id) !== o.texto)
+      .filter(o => { const m = mapa.get(o.id); return m && (m.texto !== o.texto || m.escala !== 1); })
       .map(o => {
-        const novo = mapa.get(o.id)!;
+        const { texto: novo, escala } = mapa.get(o.id)!;
         const hex = textoEmHex(novo);
-        if (!o.avanco) return { ...o, substituto: hex };
+        if (escala !== 1 && !o.redimensionamento) {
+          throw new Error("Este trecho não permite alterar o tamanho da fonte original.");
+        }
+        if (!o.avanco || escala === 1 && o.redimensionamento?.inicio === o.inicio) return { ...o, substituto: hex };
+        const numero = (v: number) => v.toFixed(4).replace(/\.?0+$/, "");
+        const tamanho = escala !== 1 ? Number(numero(o.tamanhoPt * escala)) : o.tamanhoPt;
         let delta: number;
-        try { delta = o.avanco(novo) - o.avanco(o.texto); }
+        try { delta = o.avanco(novo, tamanho) - o.avanco(o.texto, o.tamanhoPt) * o.tamanhoPt / tamanho; }
         catch { throw new Error("A fonte original não aceita um dos caracteres deste trecho."); }
         if (!Number.isFinite(delta) || Math.abs(delta) > 2_000_000) throw new Error("A extensão do trecho é incompatível com a fonte original.");
+        const ajuste = numero(delta);
+        const encoder = new TextEncoder();
+        const glifos = new TextDecoder().decode(hex);
+        if (escala !== 1 && o.redimensionamento) {
+          // Troca a fonte só neste operador e devolve o cursor à posição anterior aos próximos glifos.
+          const nome = "/" + o.redimensionamento.nome;
+          const corpo = !Number(ajuste) ? glifos + " Tj" : "[" + glifos + " " + ajuste + "] TJ";
+          const comando = nome + " " + numero(tamanho) + " Tf " + corpo + " " + nome + " " + o.redimensionamento.tamanhoOriginal + " Tf";
+          return { ...o, inicio: o.redimensionamento.inicio, fim: o.redimensionamento.operadorFim, substituto: encoder.encode(comando) };
+        }
         // Compensa a mudança do cursor sem modificar kerning nem glifos vizinhos.
-        const numero = delta.toFixed(4).replace(/\.?0+$/, "");
-        const substituto = !Number(numero) ? hex : new TextEncoder().encode(new TextDecoder().decode(hex) + " " + numero + " ");
+        const substituto = !Number(ajuste) ? hex : encoder.encode(glifos + " " + ajuste + " ");
         return { ...o, substituto };
       });
     if (!mudancas.length) return;
