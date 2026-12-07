@@ -3,6 +3,8 @@ import test from "node:test";
 import { degrees, PDFDocument, PDFName } from "pdf-lib";
 import { caixaAssinatura, desenhoAssinatura, exportarPdfEditado, lerPdfEditor, moverPaginaPdf } from "./editorPdf.ts";
 import type { AssinaturaPdf, PaginaPdf } from "./editorPdf.ts";
+import { aplicarTextosPdf, listarTextosPdf } from "./editarTextoPdf.ts";
+import { aplicarImagensPdf, listarImagensPdf } from "./editarImagensPdf.ts";
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAE/wH+x2RlKgAAAABJRU5ErkJggg==", "base64");
 const assinatura: AssinaturaPdf = { x: 0.5, y: 0.5, largura: 0.25, imagem: { tipo: "png", proporcao: 1, url: "", bytes: png } };
@@ -46,4 +48,25 @@ test("salva uma cópia reordenada com imagem embutida, preservando a origem", as
   assert.equal(reaberta.getPage(1).getRotation().angle, 90);
   await assert.rejects(() => exportarPdfEditado(reaberta, []), /pelo menos uma/);
   await assert.rejects(() => lerPdfEditor(new Uint8Array([1, 2, 3])));
+});
+
+test("exporta texto nativo alterado e imagem removida, sem tocar no arquivo original", async () => {
+  const origem = await PDFDocument.create();
+  const pagina = origem.addPage([240, 320]);
+  pagina.drawText("Memorial original", { x: 20, y: 260, size: 12 });
+  pagina.drawImage(await origem.embedPng(png), { x: 20, y: 170, width: 48, height: 48 });
+  const bytes = await origem.save();
+  const trabalho = await lerPdfEditor(bytes);
+  const [t] = listarTextosPdf(trabalho, 0);
+  const [i] = listarImagensPdf(trabalho, 0);
+  assert.equal(t.texto, "Memorial original");
+  assert.equal(i.caixa.largura, 48);
+  aplicarTextosPdf(trabalho, 0, { [t.id]: "Memorial revisado" });
+  await aplicarImagensPdf(trabalho, 0, { [i.id]: { remover: true } });
+  const final = await lerPdfEditor(await exportarPdfEditado(trabalho, [p(0)]));
+  assert.deepEqual(listarTextosPdf(final, 0).map(x => x.texto), ["Memorial revisado"]);
+  assert.equal(listarImagensPdf(final, 0).length, 0);
+  const intacto = await lerPdfEditor(bytes);
+  assert.equal(listarTextosPdf(intacto, 0)[0].texto, "Memorial original");
+  assert.equal(listarImagensPdf(intacto, 0).length, 1);
 });

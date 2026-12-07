@@ -26,8 +26,8 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-12-07-editor-pdf",
     data: "2026-12-07",
-    titulo: "Edite e insira assinaturas em PDFs",
-    texto: "Organize as páginas e coloque imagens de assinatura no documento. Baixe uma cópia sem alterar o original.",
+    titulo: "Edite textos e imagens em PDFs",
+    texto: "Clique em textos e imagens compatíveis para alterá-los no PDF. Organize páginas, insira assinaturas e baixe uma cópia sem mexer no original.",
     onde: { rotulo: "Ferramentas → Editor de PDF", caminho: "/ferramentas/editor-pdf" },
   },
   {
