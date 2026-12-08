@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Gamepad2, Heart, Home, Joystick, LibraryBig, Lock, Medal, Monitor, Smartphone } from "lucide-react";
+import { Gamepad2, Heart, Home, Joystick, LibraryBig, Lock, Medal, Monitor, Smartphone, Users } from "lucide-react";
 import PainelControles from "@/react-app/components/games/entrada/PainelControles";
 import { gamepadsConectados } from "@/react-app/components/games/entrada/entrada";
 import LauncherGames from "@/react-app/components/games/central/LauncherGames";
@@ -10,6 +10,8 @@ import { CORES_JOGADORES, avatarDaVaga } from "@/react-app/components/games/cent
 import FichaJogo from "@/react-app/components/games/central/FichaJogo";
 import { ConfigCopa, ProximaCopa, type OpcoesCopaMista } from "@/react-app/components/games/central/ConfigCopa";
 import { PodioCopa, TabelaCopa } from "@/react-app/components/games/central/CopaTelas";
+import { PlayerSnesNaSala, SalasDisponiveisSnes } from "@/react-app/components/games/rede/SalaSnesOnline";
+import { useSessaoSnes } from "@/react-app/components/games/rede/useSessaoSnes";
 import SalaPainel from "@/react-app/components/games/central/SalaPainel";
 import ModoTela from "@/react-app/components/games/central/ModoTela";
 import FundoGamer from "@/react-app/components/games/central/FundoGamer";
@@ -144,10 +146,12 @@ export default function GamesPage() {
   const { usuario } = useAuth();
   const [buscaUrl] = useSearchParams();
   const navegar = useNavigate();
-  const biblioteca = buscaUrl.get("aba") === "biblioteca";
-  const abaUrl = (qual: "inicio" | "biblioteca") => {
+  const parametroAba = buscaUrl.get("aba");
+  const aba = parametroAba === "salas" || parametroAba === "biblioteca" ? parametroAba : "inicio";
+  const sessaoSnes = useSessaoSnes(usuario?.id ? String(usuario.id) : "");
+  const abaUrl = (qual: "inicio" | "biblioteca" | "salas") => {
     const params = new URLSearchParams(buscaUrl);
-    if (qual === "biblioteca") params.set("aba", "biblioteca"); else params.delete("aba");
+    if (qual !== "inicio") params.set("aba", qual); else params.delete("aba");
     const busca = params.toString();
     return `/gestao/games${busca ? `?${busca}` : ""}`;
   };
@@ -681,8 +685,8 @@ export default function GamesPage() {
         </header>
 
         <nav aria-label="Seções do Nord Games" className="flex flex-wrap gap-1.5 border-b border-white/10 pb-2">
-          {([{ id: "inicio", titulo: "Início", Icone: Home }, { id: "biblioteca", titulo: "Biblioteca", Icone: LibraryBig }] as const).map(({ id, titulo, Icone }) => {
-            const atual = biblioteca === (id === "biblioteca");
+          {([{ id: "inicio", titulo: "Início", Icone: Home }, { id: "biblioteca", titulo: "Biblioteca", Icone: LibraryBig }, { id: "salas", titulo: "Salas disponíveis", Icone: Users }] as const).map(({ id, titulo, Icone }) => {
+            const atual = aba === id;
             return (
               <Link key={id} to={abaUrl(id)} aria-current={atual ? "page" : undefined}
                 data-tutorial={id === "biblioteca" ? "games-biblioteca" : undefined}
@@ -693,11 +697,11 @@ export default function GamesPage() {
           })}
         </nav>
 
-        {!biblioteca ? (
+        {aba === "salas" ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : aba === "inicio" ? (
           <LauncherGames destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
         ) : (
           <section aria-labelledby="games-biblioteca" className="space-y-4">
-            <BibliotecaImportada key={usuario?.id ?? 0} dono={usuario?.id ? String(usuario.id) : ""} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")}
+            <BibliotecaImportada sessaoSnes={sessaoSnes} key={usuario?.id ?? 0} dono={usuario?.id ? String(usuario.id) : ""} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")}
               filtros={filtros} jogosNativos={lista} abrirNativo={id => { const jogo = lista.find(j => j.id === id); if (jogo) abrirFicha(jogo); }} buscar={busca => setFiltros(atuais => ({ ...atuais, busca }))} limpar={() => setFiltros(FILTROS_CENTRAL)} filtrosVisuais={
                 <section data-tutorial="games-filtros" aria-label="Opções de filtro" className="space-y-3 border-t border-white/10 pt-3">
                   <div className="grid grid-cols-2 gap-2">
@@ -766,6 +770,7 @@ export default function GamesPage() {
         bloqueado={aberto.id !== "bombas" && vagas.length === 0}>
         {!ehJogavel(aberto.id) && <p className="text-sm text-slate-400">Ainda não disponível.</p>}
       </FichaJogo>}
+      <PlayerSnesNaSala sessao={sessaoSnes} />
       {painelControles && <PainelControles onFechar={() => setPainelControles(false)} />}
     </div>
   );

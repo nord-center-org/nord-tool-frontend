@@ -1,0 +1,180 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
+import arquivoWasm from '../../public/games-player/snes/lake/bytes.mjs';
+import { criarMotor } from '../../public/games-player/snes/lake/motor.mjs';
+import { criarReprodutorLockstep } from '../../public/games-player/snes/lake/lockstep.mjs';
+
+// Programa 65C816 original gerado em memória. Captura a leitura real da CPU,
+// não chama os registradores por um atalho JS e não precisa de jogo ou BIOS.
+function cartucho({automatico = false} = {}) {
+  const rom = new Uint8Array(0x8000);
+  const codigo = [];
+  const emitir = (...bytes) => codigo.push(...bytes);
+  const imediato = v => emitir(0xa9, v);                     // LDA #v
+  const escrever = a => emitir(0x8d, a & 255, a >>> 8);      // STA $a
+  const ler = a => emitir(0xad, a & 255, a >>> 8);           // LDA $a
+  const mascarar = b => emitir(0x29, b);                     // AND #b
+  const limpar = a => emitir(0x9c, a & 255, a >>> 8);       // STZ $a
+  const guardar = off => emitir(0x8f, off, 0x00, 0x70);     // STA $70:00xx
+  const voltar = a => emitir(0x4c, a & 255, 0x80 + (a >>> 8)); // JMP no banco 0
+  function enquanto(bit, branch) {
+    // LDA absoluto + AND imediato + BPL/BNE/BEQ no início da instrução LDA.
+    ler(0x4212); mascarar(bit); emitir(branch, 0xf9);
+  }
+  function amostras(reg, mascara, posicao) {
+    for (let i = 0; i < 17; i++) {
+      ler(reg); mascarar(mascara); guardar(posicao + i);
+    }
+  }
+
+  emitir(0x78); // SEI: não aceitar IRQ
+  imediato(0x80); escrever(0x4201); // PP7 alto: P2/P3
+  if (automatico) { imediato(1); escrever(0x4200); }
+  const loop = codigo.length;
+  if (automatico) {
+    enquanto(0x80, 0xd0); // sair do vblank anterior
+    enquanto(0x80, 0xf0); // esperar o próximo vblank
+    enquanto(1, 0xd0); // completar a leitura automática
+    for (let i = 0; i < 8; i++) { ler(0x4218 + i); guardar(i); }
+    ler(0x4017); mascarar(3); guardar(8); // 17º bit dos dois pads conectados
+  } else {
+    imediato(1); escrever(0x4016);
+    ler(0x4017); mascarar(3); guardar(0); // detecção durante latch alto
+    limpar(0x4016);
+    amostras(0x4016, 1, 0x10);
+    amostras(0x4017, 3, 0x30);
+  }
+  limpar(0x4201); // PP7 baixo: deslocamento independente de P4/P5
+  amostras(0x4017, 3, 0x50);
+  imediato(0x80); escrever(0x4201);
+  voltar(loop);
+
+  rom.set(codigo);
+  rom.set(new TextEncoder().encode('NORD MULTITAP PROBE  '), 0x7fc0);
+  rom.set([0x20, 0x02, 5, 1, 1, 1, 0, 0x34, 0x12, 0xcb, 0xed], 0x7fd5);
+  rom.set([0, 0x80], 0x7ffc);
+  return rom;
+}
+
+const amostra = (ram, offset, linha) => ram.subarray(offset, offset + 16)
+  .reduce((mask, bits, i) => mask | (((bits >> linha) & 1) << i), 0);
+const sentidoHardware = mascara => amostra(
+  Uint8Array.from({ length: 16 }, (_, i) => (mascara >> (15 - i)) & 1),
+  0, 0,
+);
+const controles = [0x019, 0x202, 0x044, 0x488, 0x901];
+function aplicar(motor, mascaras) {
+  for (const [pos, mascara] of mascaras.entries()) {
+    for (let b = 0; b < 12; b++) {
+      if (mascara & (1 << b)) motor.setPadButtonPressed(pos + 1, b);
+      else motor.setPadButtonReleased(pos + 1, b);
+    }
+  }
+}
+
+test('WASM distribuído não importa funções do host', async () => {
+  const compilado = await WebAssembly.compile(gunzipSync(Buffer.from(arquivoWasm, 'base64')));
+  assert.deepEqual(WebAssembly.Module.imports(compilado), []);
+});
+
+test('ROM detecta Multitap e lê cinco controles distintos mais a soltura', async () => {
+  const m = await criarMotor(cartucho(), { multitap: true });
+  try {
+    assert.equal(m.jogadores, 5);
+    aplicar(m, controles);
+    m.runFrame();
+    const ram = m.cart.sram;
+    assert.equal(ram[0], 2);
+    assert.deepEqual([
+      amostra(ram, 0x10, 0),
+      amostra(ram, 0x30, 0), amostra(ram, 0x30, 1),
+      amostra(ram, 0x50, 0), amostra(ram, 0x50, 1),
+    ], controles);
+    assert.deepEqual([ram[0x20], ram[0x40], ram[0x60]], [1, 3, 3]);
+    aplicar(m, [0, 0, 0, 0, 0]);
+    m.runFrame();
+    assert.equal(amostra(ram, 0x30, 1) | amostra(ram, 0x50, 0) | amostra(ram, 0x50, 1), 0);
+  } finally { m.close(); }
+});
+
+test('leitura automática passa P1/P2/P3 e não avança a leitura manual P4/P5', async () => {
+  const m = await criarMotor(cartucho({ automatico: true }), { multitap: true });
+  try {
+    aplicar(m, controles);
+    m.runFrame();
+    m.runFrame();
+    const ram = m.cart.sram;
+    const palavras = new DataView(ram.buffer, ram.byteOffset, 8);
+    assert.deepEqual([palavras.getUint16(0, true), palavras.getUint16(2, true), palavras.getUint16(6, true)], controles.slice(0, 3).map(sentidoHardware));
+    assert.equal(palavras.getUint16(4, true), 0);
+    assert.equal(ram[8], 3);
+    assert.deepEqual([amostra(ram, 0x50, 0), amostra(ram, 0x50, 1)], controles.slice(3));
+  } finally { m.close(); }
+});
+
+test('modo padrão mantém P1/P2 e não finge um Multitap', async () => {
+  const m = await criarMotor(cartucho());
+  try {
+    assert.equal(m.jogadores, 2);
+    aplicar(m, controles);
+    m.runFrame();
+    const ram = m.cart.sram;
+    assert.equal(ram[0], 0);
+    assert.deepEqual([amostra(ram, 0x10, 0), amostra(ram, 0x30, 0), amostra(ram, 0x30, 1)], [...controles.slice(0, 2), 0]);
+  } finally { m.close(); }
+});
+
+test('reprodução online entrega P3/P4/P5, rejeita fila inválida e solta ao encerrar', () => {
+  const eventos = [];
+  const motor = {
+    setPadButtonPressed: (pad, b) => eventos.push(['pressionar', pad, b]),
+    setPadButtonReleased: (pad, b) => eventos.push(['soltar', pad, b]),
+    runFrame: () => eventos.push(['quadro']),
+  };
+  const net = criarReprodutorLockstep(motor, 4, 5);
+  assert.equal(net.receber([0, 0, 0]), 'invalido');
+  assert.equal(net.receber([0, 0, 0, , 4, 8]), 'invalido');
+  assert.equal(net.receber([0, 0, 0, 2, 4, 0x1000]), 'invalido');
+  assert.equal(net.receber([0, 0, 0, 2, 4, 8]), 'aceito');
+  assert.equal(net.avancar(), true);
+  net.desconectar();
+  assert.deepEqual(eventos, [
+    ['pressionar', 3, 1], ['pressionar', 4, 2], ['pressionar', 5, 3], ['quadro'],
+    ['soltar', 3, 1], ['soltar', 4, 2], ['soltar', 5, 3],
+  ]);
+  const antigo = criarReprodutorLockstep(motor);
+  assert.equal(antigo.receber([0, 0, 0]), 'aceito');
+  assert.equal(antigo.avancar(), true);
+});
+
+
+test('duas instâncias reais produzem as mesmas leituras com quadros da sala', async () => {
+  const motorA = await criarMotor(cartucho(), { multitap: true });
+  const motorB = await criarMotor(cartucho(), { multitap: true });
+  try {
+    const a = criarReprodutorLockstep(motorA, 4, 5);
+    const b = criarReprodutorLockstep(motorB, 4, 5);
+    const quadros = [
+      [0, ...controles],
+      [1, 0, 0x180, 0x0d0, 0x110, 0x200],
+      [2, 0, 0, 0, 0, 0],
+    ];
+    const ler = motor => {
+      const ram = motor.cart.sram;
+      return [amostra(ram, 0x10, 0), amostra(ram, 0x30, 0), amostra(ram, 0x30, 1),
+        amostra(ram, 0x50, 0), amostra(ram, 0x50, 1)];
+    };
+    for (const quadro of quadros) {
+      assert.equal(a.receber(quadro), 'aceito');
+      assert.equal(b.receber(quadro), 'aceito');
+      assert.equal(a.avancar(), true);
+      assert.deepEqual(ler(motorA), quadro.slice(1));
+    }
+    for (const quadro of quadros) {
+      assert.equal(b.avancar(), true);
+      assert.deepEqual(ler(motorB), quadro.slice(1));
+    }
+    assert.equal(a.aplicados, b.aplicados);
+  } finally { motorA.close(); motorB.close(); }
+});

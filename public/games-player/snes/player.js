@@ -42,7 +42,7 @@ function clearArray(a) {a.fill(0);}
     const chave = "@NordGames:snes:controle-explicito";
     let explicito = false;
     try { explicito = localStorage.getItem(chave) === "true"; } catch {}
-    if (!explicito && !matchMedia("(pointer: coarse)").matches) checkboxToque.checked = false;
+    if (!explicito && !matchMedia("(any-pointer: coarse)").matches) checkboxToque.checked = false;
     player.classList.toggle("mostrar-controle", checkboxToque.checked);
     checkboxToque.addEventListener("change", () => {
       player.classList.toggle("mostrar-controle", checkboxToque.checked);
@@ -70,13 +70,22 @@ function clearArray(a) {a.fill(0);}
       painel: ajustes.querySelector("[data-gamepad]"), chave: "@NordGames:snes:gamepad",
       mapa: {up:"ArrowUp",down:"ArrowDown",left:"ArrowLeft",right:"ArrowRight",south:"KeyZ",east:"KeyX",west:"KeyA",north:"KeyS",
         select:"ShiftLeft",start:"Enter",l1:"KeyD",r1:"KeyC"},
-      emitir: (code, pressionado) => tela.dispatchEvent(new KeyboardEvent(pressionado ? "keydown" : "keyup", {code, bubbles:false, cancelable:true})),
+      emitir: (code, pressionado) => { if(mapa.has(code)) entradaDaFonte(mapa.get(code), pressionado, "gamepad"); },
       ativo: () => !!emu && !espectadorOnline && player.classList.contains("jogando") && !ajustes.open,
-      aoReconhecer: conectado => player.classList.toggle("gamepad-conectado", conectado),
+      aoReconhecer: conectado => {
+        player.classList.toggle("gamepad-conectado", conectado);
+        if (conectado && matchMedia("(any-pointer: coarse)").matches) controleVirtual?.soltar();
+      },
     });
   }).catch(() => {});
-  window.addEventListener("pagehide", () => controleGamepad?.destruir());
-  let liberadores = [];
+  window.addEventListener("pagehide", () => { controleVirtual?.soltar(); controleGamepad?.destruir(); });
+  let controleVirtual;
+  const fontes = Array.from({length:12},()=>new Set());
+  function entradaDaFonte(pos, pressionado, fonte) {
+    const ativas=fontes[pos], antes=ativas.size>0;
+    if(pressionado)ativas.add(fonte);else ativas.delete(fonte);
+    if(antes!==(ativas.size>0))botao(pos,ativas.size>0);
+  }
   function botao(pos,pressionar) {
     if (!modoOnline) {
       if (pressionar) emu?.setPad1ButtonPressed(pos);
@@ -89,37 +98,28 @@ function clearArray(a) {a.fill(0);}
     if (partidaOnline && mascaraOnline !== nova) { mascaraOnline = nova; ponteOnline?.entrada(nova); }
   }
   function soltar() {
+    controleVirtual?.soltar();
     controleGamepad?.soltar();
+    for (const ativas of fontes) ativas.clear();
     if (modoOnline) {
       if (mascaraOnline) ponteOnline?.entrada(0);
       mascaraOnline = 0;
     } else {
       for (let i=0;i<12;i++) emu?.setPad1ButtonReleased(i);
     }
-    for (const desligar of liberadores) desligar();
   }
-  for (const [rotulo,,pos,nome] of alvos) {
-    const b = document.createElement("button");
-    b.type = "button";b.textContent = rotulo;b.setAttribute("aria-label",nome);
-    const dedos = new Set();
-    const fim = e => {
-      if (dedos.delete(e.pointerId) && !dedos.size) {
-        botao(pos,false);b.removeAttribute("data-held");
-      }
-    };
-    b.addEventListener("pointerdown",e=>{
-      if (!emu || espectadorOnline) return;
-      e.preventDefault();b.setPointerCapture(e.pointerId);dedos.add(e.pointerId);
-      botao(pos,true);b.setAttribute("data-held","");
+  void import("./touch-controls.mjs").then(({ instalarControleVirtual }) => {
+    controleVirtual = instalarControleVirtual({
+      caixa: el("controles"),
+      ativo: () => !!emu && !espectadorOnline && player.classList.contains("mostrar-controle") && !el("controles").hidden && !ajustes.open
+        && !(matchMedia("(any-pointer: coarse)").matches && player.classList.contains("gamepad-conectado")),
+      emitir: (pos, ligado) => entradaDaFonte(pos, ligado, "toque"),
     });
-    for (const tipo of ["pointerup","pointercancel","lostpointercapture"]) b.addEventListener(tipo,fim);
-    liberadores.push(()=>{dedos.clear();b.removeAttribute("data-held");});
-    el("controles").append(b);
-  }
+  }).catch(() => {});
   for (const evento of ["keydown","keyup"]) tela.addEventListener(evento,e=>{
     if (!emu || !mapa.has(e.code)) return;
     e.preventDefault();
-    botao(mapa.get(e.code),evento==="keydown");
+    entradaDaFonte(mapa.get(e.code),evento==="keydown","teclado");
   });
   tela.addEventListener("blur",soltar);
   window.addEventListener("blur",soltar);
@@ -237,6 +237,7 @@ function clearArray(a) {a.fill(0);}
     if (modoOnline && partidaOnline && !espectadorOnline && !window.confirm("Voltar ao NordTool pode desconectar esta janela da partida. Voltar mesmo assim?")) return;
     if (!modoOnline && emu?.cart.hasSram && !window.confirm("Voltar sem guardar? O progresso não salvo será perdido.")) return;
     if (!modoOnline) sair();
+    if (modoOnline && window.parent !== window) { ponteOnline?.terminar("jogador"); return; }
     location.assign("/gestao/games?aba=biblioteca");
   }
   el("sair-jogo").addEventListener("click", voltarBiblioteca);
@@ -261,7 +262,7 @@ function clearArray(a) {a.fill(0);}
       if(!/\.(sfc|smc)$/i.test(arquivo.name)||arquivo.size<32768||arquivo.size>8389120) throw Error("Escolha um arquivo .sfc ou .smc de até 8 MiB.");
       const {dados}=selecionarCartucho(new Uint8Array(await arquivo.arrayBuffer()));
       const {criarMotor}=await import("./lake/motor.mjs");
-      const motor = await criarMotor(dados);
+      const motor = await criarMotor(dados,{multitap:true});
       const intervalo = 1000 / (motor.pal ? 50 : 60);
       let nota = "";
       if (motor.cart.hasSram) {
@@ -341,17 +342,17 @@ function clearArray(a) {a.fill(0);}
           if (await ponte.shaDosBytes(bytes) !== sha256) throw Error("Cartucho incompatível com a partida.");
           if (!ponteOnline.ativo) return;
           const {dados} = selecionarCartucho(new Uint8Array(bytes));
-          const maquina = await motor.criarMotor(dados);
+          const maquina = await motor.criarMotor(dados,{multitap:true});
           if (!ponteOnline.ativo) { maquina.close();return; }
           maquina.cart.sram.fill(0);
           emu = maquina;
-          reprodutorOnline = lockstep.criarReprodutorLockstep(emu);
+          reprodutorOnline = lockstep.criarReprodutorLockstep(emu,undefined,5);
           ocupado = false;situacao();
           mostrar("Cartucho pronto. Aguardando a partida online…");
           tela.focus();
           return {pal:emu.pal,build};
         },
-        comecar(anfitriao, espectador) {
+        comecar(anfitriao, espectador, vaga) {
           espectadorOnline = emRepriseOnline = espectador;
           player.classList.toggle("assistindo", espectador);
           partidaOnline = true;
@@ -360,7 +361,7 @@ function clearArray(a) {a.fill(0);}
           pedidosPendentes = 0;
           mostrarSessao(true);
           situacao();
-          el("online-papel").textContent = espectador ? "Espectador" : anfitriao ? "Player 1" : "Player 2";
+          el("online-papel").textContent = espectador ? "Espectador" : "Player " + (vaga+1);
           mostrar("Partida online iniciando…");
           tela.focus({preventScroll:true});
           if (!espectador) habilitarSom();

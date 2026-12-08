@@ -7,7 +7,7 @@ async function modulo() {
   return WebAssembly.compile(await new Response(stream).arrayBuffer());
 }
 
-export async function criarMotor(dados) {
+export async function criarMotor(dados, { multitap = false } = {}) {
   compilado ??= modulo();
   const m=(await WebAssembly.instantiate(await compilado, {})).exports;
   m._initialize();
@@ -17,14 +17,17 @@ export async function criarMotor(dados) {
     new Uint8Array(m.memory.buffer,ptr,dados.length).set(dados);
     if(!m.nord_load(ptr,dados.length)) throw Error('O emulador não aceitou este cartucho.');
   } finally {m.free(ptr);}
+  m.nord_multitap(multitap ? 1 : 0);
+  const jogadores = multitap ? 5 : 2;
   const view=()=>new Uint8Array(m.memory.buffer,m.nord_battery(),m.nord_battery_size());
   const botao=(pad,i,pressed)=>{
-    if ((pad===1 || pad===2) && Number.isInteger(i) && i>=0 && i<12) {
+    if (Number.isInteger(pad) && pad>=1 && pad<=jogadores && Number.isInteger(i) && i>=0 && i<12) {
       m.nord_button((pad-1)*12+i,pressed);
     }
   };
   return {
     pal:Boolean(m.nord_pal()),
+    jogadores,
     cart:{hasSram:m.nord_battery_size()>0,get sram(){return view();}},
     close:()=>m.nord_close(),
     runFrame:()=>m.nord_tick(),
