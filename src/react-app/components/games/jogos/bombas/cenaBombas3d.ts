@@ -1,3 +1,4 @@
+import { NOME_BOMBAS } from "@/react-app/utils/games/nomeBombas";
 import { criarMontariaBombas3d } from "./montariaBombas3d";
 import { posicaoRevanche } from "@/react-app/utils/games/bombas";
 import * as THREE from "three";
@@ -25,7 +26,7 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
   renderer.toneMappingExposure = 1.3;
   renderer.domElement.className = "rounded-2xl ring-1 ring-white/10 shadow-2xl";
   renderer.domElement.style.marginTop = "52px";
-  renderer.domElement.setAttribute("aria-label", "Arena 3D do Bombas Táticas");
+  renderer.domElement.setAttribute("aria-label", "Arena 3D do " + NOME_BOMBAS);
   renderer.domElement.setAttribute("role", "img");
   caixa.appendChild(renderer.domElement);
   let disponivel = true;

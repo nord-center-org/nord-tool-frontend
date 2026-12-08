@@ -19,6 +19,20 @@
 .ce-avatar[data-espelhar=true] .ce-boneco-oficial{transform:scaleX(-1)}
 .ce-boneco{width:100%;height:100%;overflow:visible;pointer-events:none}
 .ce-marcador .ce-avatar{width:100%;height:100%}
+.ce-npc{position:absolute;width:6.8%;aspect-ratio:160/176;z-index:22;padding:0;transform:translate(-50%,-96%);background:none;border:0;border-radius:12px}
+.ce-npc[data-atras=true]{z-index:18}
+.ce-npc-oclusao{z-index:19}
+.ce-npc-folha{position:absolute;inset:0;background-repeat:no-repeat;pointer-events:none}
+.ce-npc-folha-escritorio{background-image:var(--ce-arte-npc);background-position:var(--ce-quadro-npc) var(--ce-linha-npc);background-size:600% 200%;transform:scaleX(var(--ce-espelho-npc,1));transform-origin:50% 96%}
+.ce-npc-sombra{position:absolute;bottom:2.8%;left:32%;width:36%;height:6%;background:#28201855;filter:blur(3px);border-radius:50%;pointer-events:none}
+.ce-npc[data-acao=levantando] .ce-npc-folha-escritorio{animation:ce-npc-erguer .51s cubic-bezier(.25,.63,.34,1) both}
+.ce-npc[data-acao=sentando] .ce-npc-folha-escritorio{animation:ce-npc-erguer .47s ease-in both reverse}
+.ce-npc[data-rodando=false] .ce-npc-folha-escritorio{animation-play-state:paused}
+@keyframes ce-npc-erguer{0%{transform:scale(var(--ce-espelho-npc,1),.74)}100%{transform:scale(var(--ce-espelho-npc,1),1)}}
+@media(prefers-reduced-motion:reduce){.ce-npc-folha-escritorio{animation:none!important}}
+.ce-npc:hover .ce-npc-folha,.ce-npc:focus-visible .ce-npc-folha{filter:drop-shadow(0 0 5px #1d4ed887)}
+.ce-npc-nome{transform:translate(-50%,-50%)}
+.ce-npc-fala{transform:translate(-50%,calc(-100% - 7vw))}
 .ce-boneco-cabeca,.ce-boneco-braco,.ce-boneco-concluido,.ce-boneco-analise{transform-box:fill-box;transform-origin:50% 80%}
 .ce-boneco-concluido,.ce-boneco-analise{display:none}
 .ce-avatar[data-pose=ANALISANDO] .ce-boneco-analise,.ce-avatar[data-pose=CONCLUIDO] .ce-boneco-concluido{display:inline}
@@ -38,6 +52,16 @@
 .ce-lista li{min-width:0}
 .ce-card{display:flex;flex-direction:column;align-items:flex-start;gap:.45rem;width:100%;height:100%;text-align:left;padding:1.2rem;border-radius:18px;border:1px solid #cbd5e1;background:#fff;color:#334155;box-shadow:0 3px 10px #1b365315}
 .ce-card:hover{border-color:#83a7e0}
+.ce-card-apresentacao{padding:.65rem;gap:0}
+.ce-apresentacao{width:100%;display:grid;place-items:end center;position:relative;isolation:isolate;border-radius:13px;min-height:194px;height:clamp(194px,22vw,250px);background:radial-gradient(ellipse at 50% 75%,#dce9f7 0,#edf3fb 48%,#f8fafc 82%)}
+.ce-apresentacao-palco{position:absolute;inset:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);pointer-events:none}
+.ce-apresentacao-avatar{grid-area:1/1;display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;object-position:center bottom;user-select:none}
+.ce-apresentacao-gesto{opacity:0}
+.ce-apresentacao-gesto[data-pronto=true]{opacity:1}
+.ce-apresentacao:has(.ce-apresentacao-gesto[data-pronto=true]) .ce-apresentacao-poster{opacity:0}
+.ce-apresentacao-chao{position:absolute;bottom:7%;left:35%;width:30%;height:6%;background:#627a972c;filter:blur(5px);border-radius:50%;z-index:-1}
+.ce-apresentacao-iniciais{align-self:center;display:grid;place-items:center;border:1px solid #b7c7df;border-radius:50%;width:4.4rem;height:4.4rem;color:#3b547d;background:#f6f9fd;font-weight:800;font-size:1.28rem}
+.ce-card-detalhes{display:flex;flex-direction:column;align-items:flex-start;gap:.35rem;padding:.85rem .6rem .5rem}
 .ce-card strong{font-size:1.1rem;color:#142849}
 .ce-card .ce-avatar{margin:.6rem 0}
 .ce-status{display:flex;align-items:baseline;gap:.45rem;font-size:.8rem;font-weight:700}
@@ -52,6 +76,7 @@
 .nt-menos-movimento .ce-avatar *{animation:none!important}
 .ce-aviso{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-start;pointer-events:none;margin-bottom:.6rem;padding:.3rem 0}
 .ce-aviso .ce-selo{pointer-events:auto;box-shadow:0 2px 9px #35290622}
+.ce-marcador-nome,.ce-balao{z-index:1500}
 /* v2: Entregas (PRs e Actions do GitHub) */
 .ce-entregas{display:flex;flex-direction:column;gap:1rem;min-width:0}
 .ce-entregas-topo{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;padding:1rem;border:1px solid #cbd5e1;border-radius:18px;background:#fff;color:#1e293b}

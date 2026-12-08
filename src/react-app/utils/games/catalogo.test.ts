@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FILTROS_CENTRAL, JOGOS, destaquesDaCentral, filtrarJogos } from "./catalogo.ts";
+import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos } from "./catalogo.ts";
 
 test("32 jogos, ids únicos, 1 a 8 jogadores", () => {
   assert.equal(JOGOS.length, 32);
@@ -44,12 +44,15 @@ test("nada de arquivo de imagem ou som nos jogos: tudo é gerado por código", (
   assert.deepEqual(achados, []);
 });
 
-test("a biblioteca sem filtros mantém todos os títulos e a curadoria não altera o catálogo", () => {
+test("a biblioteca oculta apenas os dois títulos retirados da vitrine sem apagar seus IDs", () => {
   const ordem = JOGOS.map(j => j.id);
   const escolhidos = destaquesDaCentral(JOGOS);
   assert.deepEqual(escolhidos.map(j => j.id), ["bombas", "kart", "cozinha", "hexagonos", "encaixe"]);
   assert.deepEqual(JOGOS.map(j => j.id), ordem);
-  assert.equal(filtrarJogos(JOGOS, FILTROS_CENTRAL, new Set()).length, JOGOS.length);
+  assert.equal(filtrarJogos(JOGOS, FILTROS_CENTRAL, new Set()).length, JOGOS_DA_VITRINE.length);
+  assert.deepEqual(JOGOS.filter(j => !JOGOS_DA_VITRINE.includes(j)).map(j => j.id), ["duelo", "reliquia"]);
+  const ocultos = new Set(["duelo", "reliquia"]);
+  assert.deepEqual(filtrarJogos(JOGOS, { ...FILTROS_CENTRAL, soFavoritos: true }, ocultos), []);
 });
 
 test("a curadoria nunca recomenda um título ausente ou indisponível", () => {

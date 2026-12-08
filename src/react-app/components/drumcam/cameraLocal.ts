@@ -4,6 +4,7 @@ import {
 } from "@/react-app/utils/drumcamAoVivo";
 import { partes } from "./armazenamento";
 import { ReleDrumcam, type EstadoRele } from "./rele";
+import { PublicadorPreviaCamera } from "./publicadorPreviaCamera";
 
 interface Espectador { pc: RTCPeerConnection; dc: RTCDataChannel | null; qualidade: Qualidade; candidatos: RTCIceCandidateInit[] }
 
@@ -26,6 +27,7 @@ type ZoomCap = { min: number; max: number; step: number };
  */
 export class CameraLocal {
   private rele: ReleDrumcam;
+  private previa: PublicadorPreviaCamera;
   private stream: MediaStream | null = null;
   private espectadores = new Map<string, Espectador>();
   private lentes: Lente[] = [];
@@ -33,6 +35,12 @@ export class CameraLocal {
   private altura = 1080;
   private zoomDigitalPedido = 1;
   private microfone = true;
+  private abrindo = false;
+  private fechada = false;
+  private recuperandoAudio = false;
+  private gravacaoPendente = Promise.resolve();
+  private erroDeGravacao: unknown = null;
+  private readonly mudancaDeDispositivos = () => { if (this.microfone && this.audio !== "ok") void this.recuperarAudio(); };
   /** v6: como ficou o microfone ao abrir a câmera. */
   private audio: SituacaoAudio = "ok";
   private lanterna: boolean | null = null;
@@ -45,10 +53,13 @@ export class CameraLocal {
   private wakeLock: { release(): Promise<void> } | null = null;
 
   constructor(public nome: string, private readonly eventos: Eventos) {
+    this.previa = new PublicadorPreviaCamera(() => this.stream, jpeg => this.rele.previaCamera(jpeg));
     this.rele = new ReleDrumcam("camera", nome, {
-      estado: e => eventos.rele?.(e),
+      estado: e => { if (e !== "conectado") this.previa.parar(); eventos.rele?.(e); },
+      pedidoPrevia: ativo => this.previa.ativar(ativo),
       sinal: (de, dados) => void this.aoSinal(de, dados),
     });
+    navigator.mediaDevices?.addEventListener?.("devicechange", this.mudancaDeDispositivos);
     this.timer = setInterval(() => this.difundirEstado(), 2_000);
     const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number; charging: boolean; addEventListener(t: string, f: () => void): void }> };
     nav.getBattery?.().then(b => {
@@ -62,52 +73,92 @@ export class CameraLocal {
   // ------------------------------------------------------------ câmera
 
   async abrir(lente?: string, altura?: number) {
-    if (lente !== undefined) this.lente = lente;
-    if (altura) this.altura = altura;
+    if (this.abrindo || this.fechada) throw new Error("A câmera está ocupada.");
+    if (this.gravacao) throw new Error("Pare a gravação em alta qualidade antes de trocar a câmera.");
+    this.abrindo = true;
     const antiga = this.stream;
-    antiga?.getTracks().forEach(t => t.stop());
-    const largura = Math.round(this.altura * 16 / 9);
-    const video: MediaTrackConstraints = { height: { ideal: this.altura }, width: { ideal: largura }, frameRate: { ideal: 30 } };
-    if (this.lente) video.deviceId = { exact: this.lente };
-    else video.facingMode = { ideal: "environment" };
+    const lenteAnterior = this.lente, alturaAnterior = this.altura;
+    const audioAnterior = this.audio;
+    const restricoes = (id: string, h: number): MediaTrackConstraints => ({
+      height: { ideal: h }, width: { ideal: Math.round(h * 16 / 9) }, frameRate: { ideal: 30 },
+      ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: "environment" } }),
+    });
+    const alvo = lente ?? lenteAnterior, h = altura ?? alturaAnterior;
+    const microfone = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48_000 } };
     let s: MediaStream;
-    this.audio = "ok";
+    let aviso: string | null = null;
     try {
-      s = await navigator.mediaDevices.getUserMedia({
-        video,
-        // Sem processamento: para música (bateria) o tratamento de voz estraga o som.
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      });
-    } catch {
-      // v6: o pedido junto falhou. Abre a imagem e tenta o microfone sozinho (em alguns aparelhos e no WebView só o
-      // pedido junto falha); se nem assim, a câmera segue só com a imagem e conta o motivo para a Mesa avisar.
-      s = await navigator.mediaDevices.getUserMedia({ video });
-      try {
-        const so = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
-          .catch(() => navigator.mediaDevices.getUserMedia({ audio: true }));
-        so.getAudioTracks().forEach(t => s.addTrack(t));
-      } catch (err) {
-        this.audio = situacaoDoErroDeAudio((err as { name?: string })?.name);
+      if (antiga?.getVideoTracks().some(t => t.readyState === "live")) {
+        const video = restricoes(alvo, h);
+        try { s = await navigator.mediaDevices.getUserMedia({ video }); }
+        catch (erro) {
+          if (!["NotReadableError", "AbortError"].includes((erro as DOMException).name)) throw erro;
+          antiga.getVideoTracks().forEach(t => t.stop());
+          try { s = await navigator.mediaDevices.getUserMedia({ video }); }
+          catch {
+            s = await navigator.mediaDevices.getUserMedia({ video: restricoes(lenteAnterior, alturaAnterior) });
+            aviso = "Não foi possível trocar a lente. A imagem anterior foi restaurada.";
+          }
+        }
+        antiga.getAudioTracks().filter(t => t.readyState === "live").forEach(t => s.addTrack(t));
+      } else {
+        const video = restricoes(alvo, h);
+        try { s = await navigator.mediaDevices.getUserMedia({ video, audio: microfone }); }
+        catch {
+          s = await navigator.mediaDevices.getUserMedia({ video });
+          try {
+            const so = await navigator.mediaDevices.getUserMedia({ audio: microfone });
+            so.getAudioTracks().forEach(t => s.addTrack(t));
+          } catch (erro) { this.audio = situacaoDoErroDeAudio((erro as DOMException).name); }
+        }
       }
-    }
-    if (this.audio === "ok" && !s.getAudioTracks().length) this.audio = "sem-microfone";
+      if (this.fechada) { s.getTracks().forEach(t => t.stop()); return; }
+    } catch (erro) {
+      this.audio = audioAnterior;
+      throw erro;
+    } finally { this.abrindo = false; }
+    this.altura = aviso ? alturaAnterior : h;
+    this.lente = aviso ? lenteAnterior : alvo;
+    antiga?.getTracks().filter(t => !s.getTracks().includes(t)).forEach(t => t.stop());
+    this.audio = s.getAudioTracks().length ? "ok" : this.audio === "ok" ? "sem-microfone" : this.audio;
     this.stream = s;
     s.getAudioTracks().forEach(t => { t.enabled = this.microfone; });
     const v = s.getVideoTracks()[0];
     this.lente = v?.getSettings().deviceId ?? this.lente;
     // Com a permissão dada, os nomes das lentes aparecem.
-    const dispositivos = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+    const dispositivos = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === "videoinput");
     this.lentes = lentesDosDispositivos(dispositivos.map(d => ({ deviceId: d.deviceId, label: d.label })));
     this.lanterna = this.capacidades()?.torch ? false : null;
     // Os painéis já conectados passam a receber a câmera nova.
     for (const e of this.espectadores.values()) {
       for (const sender of e.pc.getSenders()) {
         const novo = s.getTracks().find(t => t.kind === sender.track?.kind);
-        if (novo) void sender.replaceTrack(novo);
+        if (novo) void sender.replaceTrack(novo).catch(() => undefined);
       }
     }
     this.eventos.stream?.(s);
+    for (const t of s.getAudioTracks()) t.onended = () => { if (this.stream?.getAudioTracks().includes(t)) { this.audio = "sem-microfone"; this.difundirEstado(); } };
     this.difundirEstado();
+    if (aviso) throw new Error(aviso);
+  }
+
+  async recuperarAudio() {
+    const s = this.stream;
+    if (!s || this.recuperandoAudio || this.fechada || this.gravacao || !this.microfone || s.getAudioTracks().some(t => t.readyState === "live")) return;
+    this.recuperandoAudio = true;
+    try {
+      const a = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48_000 } } });
+      const t = a.getAudioTracks()[0];
+      if (!t) throw new Error("Microfone indisponível.");
+      if (this.stream !== s || this.fechada) { t.stop(); return; }
+      s.getAudioTracks().forEach(antiga => { s.removeTrack(antiga); antiga.stop(); });
+      t.enabled = this.microfone;
+      s.addTrack(t);
+      t.onended = () => { this.audio = "sem-microfone"; this.difundirEstado(); };
+      this.audio = "ok";
+      await Promise.allSettled([...this.espectadores.values()].map(e => e.pc.getTransceivers().find(x => x.receiver.track.kind === "audio")?.sender.replaceTrack(t)));
+    } catch (erro) { this.audio = situacaoDoErroDeAudio((erro as DOMException).name); }
+    finally { this.recuperandoAudio = false; this.difundirEstado(); }
   }
 
   private trilhaDeVideo() { return this.stream?.getVideoTracks()[0] ?? null; }
@@ -210,13 +261,15 @@ export class CameraLocal {
     const { mime } = formatoDeGravacao(m => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m));
     const rec = new MediaRecorder(this.stream, { mimeType: mime || undefined, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 });
     const g = { sessao, inicio: Date.now(), mime: rec.mimeType || mime || "video/webm", n: 0, tamanho: 0 };
+    this.erroDeGravacao = null;
+    this.gravacaoPendente = Promise.resolve();
     this.gravacao = g;
     await partes.apagar(sessao).catch(() => undefined);
     rec.ondataavailable = ev => {
       if (!ev.data.size) return;
       const n = g.n++;
       g.tamanho += ev.data.size;
-      void partes.guardar(sessao, n, ev.data);
+      this.gravacaoPendente = this.gravacaoPendente.then(() => partes.guardar(sessao, n, ev.data)).catch(erro => { this.erroDeGravacao = erro; });
     };
     rec.start(1000);
     g.inicio = Date.now();
@@ -228,10 +281,11 @@ export class CameraLocal {
     const rec = this.gravador, g = this.gravacao;
     if (!rec || !g) return this.ultimoArquivo;
     await new Promise<void>(ok => { rec.onstop = () => ok(); rec.stop(); });
-    // Espera a última parte entrar no banco.
-    await new Promise(r => setTimeout(r, 300));
+    // Aguarda o commit inclusive do último bloco emitido antes de onstop.
+    await this.gravacaoPendente;
     this.gravador = null;
     this.gravacao = null;
+    if (this.erroDeGravacao || !g.tamanho) { this.ultimoArquivo = null; this.difundirEstado(); throw new Error("A câmera não conseguiu salvar todas as partes. Use o vídeo ao vivo."); }
     this.ultimoArquivo = { sessao: g.sessao, tamanho: g.tamanho, mime: g.mime, inicio: g.inicio };
     this.difundirEstado();
     return this.ultimoArquivo;
@@ -261,7 +315,8 @@ export class CameraLocal {
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     const e: Espectador = { pc, dc: null, qualidade, candidatos: [] };
     this.espectadores.set(de, e);
-    for (const t of this.stream.getTracks()) pc.addTrack(t, this.stream);
+    for (const t of this.stream.getTracks()) if (t.readyState === "live") pc.addTrack(t, this.stream);
+    if (!this.stream.getAudioTracks().some(t => t.readyState === "live")) pc.addTransceiver("audio", { direction: "sendonly", streams: [this.stream] });
     const dc = pc.createDataChannel("drumcam", { ordered: true });
     dc.binaryType = "arraybuffer";
     dc.bufferedAmountLowThreshold = 1 << 20;
@@ -373,12 +428,15 @@ export class CameraLocal {
   }
 
   fechar() {
+    this.fechada = true;
+    navigator.mediaDevices?.removeEventListener?.("devicechange", this.mudancaDeDispositivos);
     if (this.timer) clearInterval(this.timer);
     for (const id of [...this.espectadores.keys()]) { this.rele.sinal(id, { tipo: "fim" }); this.fecharEspectador(id); }
     this.gravador?.stop();
     this.stream?.getTracks().forEach(t => t.stop());
     this.stream = null;
     this.eventos.stream?.(null);
+    this.previa.parar();
     this.rele.fechar();
     void this.manterTela(false);
   }

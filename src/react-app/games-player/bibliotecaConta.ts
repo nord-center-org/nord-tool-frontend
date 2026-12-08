@@ -39,6 +39,7 @@ export const bibliotecaConta = {
     form.append("imagem", await prepararCapa(arquivo), "capa.jpg");
     return apiFetch<JogoConta>(`${base}/${encodeURIComponent(id)}/capa`, { method: "PUT", body: form });
   },
+  renomear: (id: string, nome: string) => apiFetch<JogoConta>(`${base}/${encodeURIComponent(id)}/nome`, { method: "PATCH", body: JSON.stringify({ nome }) }),
   remover: (id: string) => apiFetch<void>(`${base}/${encodeURIComponent(id)}`, { method: "DELETE" }),
   async preparar(dono: string, jogo: JogoConta, progresso: (p: number) => void) {
     const s = await bibliotecaLocal();

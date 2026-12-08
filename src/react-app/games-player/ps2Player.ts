@@ -30,19 +30,67 @@ const estado = elemento<HTMLParagraphElement>("estado");
 const aviso = elemento<HTMLParagraphElement>("aviso");
 const fps = elemento<HTMLParagraphElement>("fps");
 const toque = elemento<HTMLDivElement>("toque");
+
+const player = elemento("player"), ajustes = elemento<HTMLDialogElement>("ajustes"), telaCheia = elemento("tela-cheia");
+const gear = elemento("abrir-ajustes"), erroTelaCheia = elemento("erro-tela-cheia");
+const checkboxToque = ajustes.querySelector<HTMLInputElement>("[data-toque]")!;
+function mostrarSessao(ativa: boolean) {
+  player.classList.toggle("jogando", ativa);
+  elemento(ativa ? "sessao" : "preparo-estado").append(estado);
+  elemento("sair-jogo").hidden = !ativa;
+  telaCheia.hidden = !ativa || !document.fullscreenEnabled || typeof player.requestFullscreen !== "function";
+  if (!ativa && document.fullscreenElement === player) void document.exitFullscreen().catch(() => {});
+}
+document.addEventListener("fullscreenchange", () => {
+  telaCheia.textContent = document.fullscreenElement === player ? "Sair da tela cheia" : "Tela cheia";
+});
+telaCheia.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement === player) await document.exitFullscreen();
+    else await player.requestFullscreen();
+    erroTelaCheia.hidden = true;
+    ajustes.close();
+  } catch { erroTelaCheia.hidden = false; }
+});
+ajustes.addEventListener("close", () => {
+  if (player.classList.contains("jogando")) requestAnimationFrame(() => {
+    if (!ajustes.open) tela.focus({ preventScroll: true });
+  });
+});
+function ajustarControleInicial() {
+  const chave = "@NordGames:ps2:controle-explicito";
+  let explicito = false;
+  try { explicito = localStorage.getItem(chave) === "true"; } catch { /* Preferência indisponível: mantém o padrão desta sessão. */ }
+  if (!explicito && !matchMedia("(pointer: coarse)").matches) checkboxToque.checked = false;
+  player.classList.toggle("mostrar-controle", checkboxToque.checked);
+  checkboxToque.addEventListener("change", () => {
+    player.classList.toggle("mostrar-controle", checkboxToque.checked);
+    try { localStorage.setItem(chave, "true"); } catch { /* Preferência indisponível: mantém o padrão desta sessão. */ }
+  });
+}
+
+let soltarGamepad = () => {};
 let vm: VmPs2 | undefined;
 let jogoAberto = false;
 let falhaDoNucleo = false;
 let medicao: number | undefined;
 let intervalAbertura: number | undefined;
+let ultimoQuadro = 0;
+const LIMITE_SEM_QUADROS = 8000;
 
 function falha(mensagem: string, reiniciar = false): void {
   aviso.textContent = mensagem;
   aviso.hidden = false;
   if (reiniciar) {
+    if (ajustes.open) ajustes.close();
+    mostrarSessao(false);
+    soltarGamepad();
     falhaDoNucleo = true;
-    estado.textContent = "O emulador parou.";
+    jogoAberto = false;
+    estado.textContent = "A emulação foi interrompida. O arquivo original não foi alterado.";
     input.disabled = true;
+    elemento("seletor-iso").hidden = true;
+    elemento("reinicio-ps2").hidden = false;
     trocar.hidden = false;
     fps.textContent = "";
     window.clearInterval(medicao);
@@ -97,6 +145,7 @@ async function abrir(arquivo: File): Promise<void> {
     if (falhaDoNucleo) return;
     vm.discImageDevice = new DiscoPs2(vm, arquivo, (m) => falha(m, true));
     const nucleo = vm;
+    ultimoQuadro = performance.now();
     jogoAberto = true;
     trocar.hidden = false;
     estado.textContent = "Iniciando o disco…";
@@ -105,17 +154,25 @@ async function abrir(arquivo: File): Promise<void> {
     // Contar os quadros que o próprio núcleo produz, não o refresh do browser.
     let algumQuadro = false;
     medicao = window.setInterval(() => {
-      const quadros = nucleo.getFrames();
-      nucleo.clearStats();
+      let quadros: number;
+      try { quadros = nucleo.getFrames(); nucleo.clearStats(); }
+      catch { falha("O núcleo PS2 interrompeu a partida. Esta versão pode não ser compatível com o jogo.", true); return; }
       if (quadros > 0) {
+        ultimoQuadro = performance.now();
         if (!algumQuadro) {
           estado.textContent = `Emulação iniciada: ${nome}`;
           algumQuadro = true;
           aviso.hidden = true;
+          mostrarSessao(true);
+          tela.focus({ preventScroll: true });
         }
         fps.textContent = `${quadros} quadros/s`;
+      } else if (document.hidden) {
+        ultimoQuadro = performance.now();
+      } else if (algumQuadro && performance.now() - ultimoQuadro >= LIMITE_SEM_QUADROS) {
+        falha("O emulador PS2 parou de gerar imagem. Esta versão pode não ser compatível com o jogo. Volte à biblioteca para sair sem alterar o disco.", true);
       } else if (algumQuadro) {
-        fps.textContent = "Sem novos quadros";
+        fps.textContent = "Aguardando novos quadros…";
       }
     }, 1000);
     intervalAbertura = window.setTimeout(() => {
@@ -168,23 +225,55 @@ for (const [rotulo, codigo, nome] of controles) {
   });
   toque.appendChild(botao);
 }
-const aplicarAjustes = "/games-player/ajustes.mjs";
+const moduloGamepad = new URL("/games-player/gamepad.mjs", window.location.origin).href;
+const painelGamepad = ajustes.querySelector<HTMLFieldSetElement>("[data-gamepad]");
+const mapaGamepad = {
+  up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight",
+  west: "KeyA", south: "KeyZ", north: "KeyS", east: "KeyX",
+  start: "Enter", select: "Backspace",
+  l1: "Digit1", l2: "Digit2", l3: "Digit3", r1: "Digit8", r2: "Digit9", r3: "Digit0",
+  lxUp: "KeyT", lxDown: "KeyG", lxLeft: "KeyF", lxRight: "KeyH",
+  rxUp: "KeyI", rxDown: "KeyK", rxLeft: "KeyJ", rxRight: "KeyL",
+} as const;
+if (painelGamepad) void import(/* @vite-ignore */ moduloGamepad).then(({ instalarGamepads }) => {
+  const gamepad = instalarGamepads({
+    painel: painelGamepad,
+    mapa: mapaGamepad,
+    ativo: () => jogoAberto && !falhaDoNucleo && !ajustes.open,
+    emitir: (codigo: string, pressionado: boolean) => {
+      tela.dispatchEvent(new KeyboardEvent(pressionado ? "keydown" : "keyup", { code: codigo, bubbles: true, cancelable: true }));
+    },
+    aoReconhecer: (conectado: boolean) => {
+      if (conectado && matchMedia("(pointer: coarse)").matches) soltarTodos.forEach(soltar => soltar());
+      player.classList.toggle("gamepad-conectado", conectado);
+    },
+    chave: "@NordGames:ps2:controle-fisico",
+  });
+  soltarGamepad = gamepad.soltar;
+}).catch(() => { painelGamepad.hidden = true; });
+const aplicarAjustes = new URL("/games-player/ajustes.mjs", window.location.origin).href;
 void import(/* @vite-ignore */ aplicarAjustes).then(({ instalarAjustes }) => instalarAjustes({
   chave: "@NordGames:ps2:ajustes", tela, painel: elemento<HTMLDialogElement>("ajustes"),
   botao: elemento<HTMLButtonElement>("abrir-ajustes"), toque,
-  soltar: () => soltarTodos.forEach((soltar) => soltar()),
-})).catch(() => { elemento<HTMLButtonElement>("abrir-ajustes").hidden = true; });
+  soltar: () => { soltarTodos.forEach((soltar) => soltar()); soltarGamepad(); },
+})).catch(() => {
+  gear.addEventListener("click", () => { soltarTodos.forEach(soltar => soltar()); soltarGamepad(); if (!ajustes.open) ajustes.showModal(); });
+}).finally(ajustarControleInicial);
 window.addEventListener("blur", () => soltarTodos.forEach((soltar) => soltar()));
 document.addEventListener("visibilitychange", () => {
+  ultimoQuadro = performance.now();
   if (document.hidden) soltarTodos.forEach((soltar) => soltar());
 });
 
-trocar.addEventListener("click", () => {
-  if (!jogoAberto || window.confirm("Trocar o disco encerra esta sessão. O piloto não guarda os saves ao sair.")) {
-    jogoAberto = false; // A pessoa já confirmou a troca; evite um segundo aviso nativo.
+function voltarBiblioteca(): void {
+  if (!jogoAberto || window.confirm("Voltar encerra esta sessão. O piloto não guarda os saves ao sair.")) {
+    jogoAberto = false; // A pessoa já confirmou a saída; evite um segundo aviso nativo.
     window.location.assign("/gestao/games?aba=biblioteca");
   }
-});
+}
+trocar.addEventListener("click", voltarBiblioteca);
+elemento("sair-jogo").addEventListener("click", voltarBiblioteca);
+elemento("voltar-biblioteca").addEventListener("click", voltarBiblioteca);
 window.addEventListener("beforeunload", (ev) => {
   if (!jogoAberto) return;
   ev.preventDefault();
@@ -193,6 +282,13 @@ window.addEventListener("beforeunload", (ev) => {
 input.addEventListener("change", () => {
   const arquivo = input.files?.item(0);
   if (arquivo) void abrir(arquivo);
+});
+window.addEventListener("error", evento => {
+  if (!jogoAberto || falhaDoNucleo || !evento.filename) return;
+  const origem = new URL(evento.filename, location.href);
+  if (origem.origin === location.origin && origem.pathname === "/games-player/ps2/runtime/Play.js") {
+    falha("O núcleo PS2 encontrou um erro interno com este disco. A ISO não foi alterada.", true);
+  }
 });
 tela.addEventListener("webglcontextlost", () => falha("O navegador perdeu o acesso aos gráficos. Tente de novo em um aparelho compatível.", true));
 

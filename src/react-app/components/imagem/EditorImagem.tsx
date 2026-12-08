@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as PE, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent as PE, type ReactNode } from "react";
 import {
   ArrowDown, ArrowLeft, ArrowUp, Brush, Circle, Copy, Crop, Download, Eraser, Eye, EyeOff, FlipHorizontal, FlipVertical, Hand, ImagePlus, Layers,
   Loader2, Merge, Minus, NotebookPen, PaintBucket, Pipette, Plus, Redo2, RotateCcw, RotateCw, Save, Scaling, SlidersHorizontal, Square, SquareDashed,
@@ -95,6 +95,7 @@ export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalva
   const [ajuste, setAjuste] = useState<{ tipo: TipoAjuste; valor: number } | null>(null);
   const [redim, setRedim] = useState<{ largura: number; altura: number; proporcao: boolean } | null>(null);
   const [painel, setPainel] = useState(false);
+  const idPainel = useId();
   const [ajustarZoom, setAjustarZoom] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const historico = useRef(new Historico<Estado>(20));
@@ -615,6 +616,10 @@ export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalva
         <Botao rotulo="Diminuir zoom" onClick={() => setZoom(z => Math.max(0.05, z / 1.25))}><ZoomOut className="h-4 w-4" /></Botao>
         <button type="button" onClick={caberNaTela} title="Caber na tela" aria-label="Caber na tela" className="w-12 rounded-lg py-1.5 text-center text-xs font-bold text-slate-600 hover:bg-slate-100">{Math.round(zoom * 100)}%</button>
         <Botao rotulo="Aumentar zoom" onClick={() => setZoom(z => Math.min(16, z * 1.25))}><ZoomIn className="h-4 w-4" /></Botao>
+        <button type="button" className={botao} onClick={() => novaCamada()}><Plus className="h-4 w-4" aria-hidden="true" />Adicionar camada</button>
+        <button type="button" className={`${botao} md:hidden`} aria-expanded={painel} aria-controls={idPainel} onClick={() => setPainel(p => !p)}>
+          <Layers className="h-4 w-4" aria-hidden="true" />Camadas ({lista.length})
+        </button>
         <button type="button" className={botao} onClick={() => void baixarComo("png")}><Download className="h-3.5 w-3.5" />PNG</button>
         <button type="button" className={botao} onClick={() => void baixarComo("jpg")}><Download className="h-3.5 w-3.5" />JPG</button>
         {onAbrirNoCaderno && <button type="button" className={botao} onClick={async () => onAbrirNoCaderno(new File([await gerar("png")], `${nomeDeArquivo(nome, "imagem")}.png`, { type: "image/png" }))}><NotebookPen className="h-3.5 w-3.5" />Num caderno</button>}
@@ -679,7 +684,7 @@ export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalva
         </div>
 
         {/* Painel: cores, espessura, camadas */}
-        <aside aria-label="Cores e camadas" className={`${painel ? "fixed inset-x-2 bottom-2 z-40 max-h-[60vh]" : "hidden"} w-auto shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl md:static md:flex md:max-h-none md:w-60 md:shadow-none`}>
+        <aside id={idPainel} data-voltar-painel={painel ? "mobile" : undefined} aria-label="Cores e camadas" className={`${painel ? "fixed inset-x-2 bottom-2 z-40 flex max-h-[60vh]" : "hidden"} w-auto shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl md:static md:flex md:max-h-none md:w-60 md:shadow-none`}>
           <div className="flex items-center justify-between md:hidden"><b className="text-sm">Cores e camadas</b><button type="button" className={icone()} aria-label="Fechar painel" onClick={() => setPainel(false)}><X className="h-4 w-4" /></button></div>
           <div>
             <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Cores</p>
@@ -760,7 +765,6 @@ export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalva
           </div>
         </aside>
       </div>
-      <button type="button" className={`${botao} md:hidden`} onClick={() => setPainel(true)}><Layers className="h-4 w-4" />Cores e camadas</button>
 
       {ajuste && ajusteDef && (
         <div className="fixed inset-x-2 bottom-2 z-50 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl" role="dialog" aria-label={ajusteDef.rotulo}>
@@ -768,7 +772,7 @@ export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalva
           <input type="range" min={ajusteDef.min} max={ajusteDef.max} value={ajuste.valor} aria-label={`Valor de ${ajusteDef.rotulo}`}
             onChange={e => setAjuste({ ...ajuste, valor: Number(e.target.value) })} className="w-full" />
           <div className="mt-3 flex justify-end gap-2">
-            <button type="button" className={botao} onClick={() => fecharAjuste(false)}>Cancelar</button>
+            <button type="button" data-voltar-fechar className={botao} onClick={() => fecharAjuste(false)}>Cancelar</button>
             <button type="button" className={`${botao} border-blue-600 bg-blue-600 text-white hover:bg-blue-700`} onClick={() => fecharAjuste(true)}>Aplicar</button>
           </div>
         </div>
@@ -786,7 +790,7 @@ export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalva
             </div>
             <label className="mt-2 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={redim.proporcao} onChange={e => setRedim({ ...redim, proporcao: e.target.checked })} />Manter a proporção</label>
             <div className="mt-3 flex justify-end gap-2">
-              <button type="button" className={botao} onClick={() => setRedim(null)}>Cancelar</button>
+              <button type="button" data-voltar-fechar className={botao} onClick={() => setRedim(null)}>Cancelar</button>
               <button type="button" className={`${botao} border-blue-600 bg-blue-600 text-white hover:bg-blue-700`} onClick={() => {
                 const w = Math.min(8000, Math.max(1, Math.round(redim.largura))), h = Math.min(8000, Math.max(1, Math.round(redim.altura)));
                 setRedim(null);

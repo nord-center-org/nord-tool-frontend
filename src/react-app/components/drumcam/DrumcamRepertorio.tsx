@@ -3,6 +3,7 @@ import { ChevronDown, Clapperboard, FolderOpen, Headphones, Loader2, MonitorPlay
 import { ponteCameraServico, type EstadoCameraServico } from "@/react-app/utils/drumcamAoVivo";
 import { lerSessao } from "@/react-app/utils/sessao";
 import { ProvedorAoVivo, useAoVivo } from "./AoVivo";
+import { AcessoTemporarioCameras } from "./AcessoTemporarioCameras";
 import CameraAoVivoTela from "./CameraAoVivoTela";
 import DrumcamClassico from "./DrumcamClassico";
 
@@ -24,10 +25,10 @@ const ABAS: { id: Aba; nome: string; icone: typeof Video }[] = [
  * (WebRTC) num vídeo só, com cenas, posições, filtros e mixer; monitoramento das câmeras em grade; galeria para
  * assistir sem baixar. v7: a antiga aba Câmeras virou a seção "Ligar câmeras" no fim do Monitoramento.
  */
-export default function DrumcamRepertorio() {
+export default function DrumcamRepertorio({ aoMudarGravacao }: { aoMudarGravacao?: (ativa: boolean) => void }) {
   return (
     <ProvedorAoVivo>
-      <Mesa />
+      <Mesa aoMudarGravacao={aoMudarGravacao} />
     </ProvedorAoVivo>
   );
 }
@@ -89,7 +90,10 @@ function FaixaCameraServico({ estado, desligar }: { estado: EstadoCameraServico;
   );
 }
 
-function Mesa() {
+function Mesa({ aoMudarGravacao }: { aoMudarGravacao?: (ativa: boolean) => void }) {
+  const [gravacaoAtiva, setGravacaoAtiva] = useState(false);
+  const [voz, setVoz] = useState(false);
+  const reportar = useCallback((ativa: boolean) => { setGravacaoAtiva(ativa); aoMudarGravacao?.(ativa); }, [aoMudarGravacao]);
   const { estado, cameras } = useAoVivo();
   const [aba, setAba] = useState<Aba>(() => {
     try {
@@ -116,21 +120,13 @@ function Mesa() {
         <p className="mr-2 flex items-center gap-2 text-sm font-black tracking-wide text-white">
           <span className="grid h-7 w-7 place-items-center rounded-md bg-red-600"><Radio className="h-4 w-4" /></span>Gravação
         </p>
-        {/* Interface base v2: no celular as 4 abas descem para uma grade 2×2 de largura total (antes empilhavam ao lado do título). */}
-        <nav className="order-last grid w-full grid-cols-2 gap-1 rounded-lg bg-black/30 p-1 sm:order-none sm:flex sm:w-auto sm:flex-1 sm:flex-wrap" role="tablist" aria-label="Gravação">
-          {ABAS.map(a => (
-            <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => mudar(a.id)}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition sm:justify-start ${aba === a.id ? "bg-[#2a2f3a] text-white shadow" : "text-slate-400 hover:bg-white/5 hover:text-slate-200"}`}>
-              <a.icone className="h-4 w-4" />{a.nome}
-            </button>
-          ))}
-        </nav>
         <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${estado === "conectado" ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"}`}>
           {estado === "conectado" ? <span className="h-2 w-2 rounded-full bg-emerald-400" /> : <Loader2 className="h-3 w-3 animate-spin" />}
-          {estado === "conectado" ? `${aoVivo} câmera${aoVivo === 1 ? "" : "s"} ao vivo` : "conectando…"}
+          {estado === "conectado" ? `Câmeras · ${aoVivo} ao vivo` : "Câmeras · conectando…"}
         </span>
+        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${voz ? "bg-emerald-500/15 text-emerald-300" : "bg-white/10 text-slate-300"}`}>Sala de Voz · {voz ? "em chamada" : "fora da chamada"}</span>
         {!cameraLigadaAqui && (
-          <button type="button" onClick={serCamera}
+          <button type="button" onClick={serCamera} disabled={gravacaoAtiva}
             className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-black text-white hover:bg-red-500">
             <Smartphone className="h-4 w-4" />Ser câmera
           </button>
@@ -138,17 +134,25 @@ function Mesa() {
       </header>
       {cameraLigadaAqui && servico.estado && <FaixaCameraServico estado={servico.estado} desligar={servico.desligar} />}
 
+      {gravacaoAtiva && <p className="my-2 rounded-md bg-red-950/70 px-3 py-2 text-xs text-red-100">Pode navegar no NordTool e voltar para parar. Fechar o navegador ou forçar a parada do app pode interromper a captura.</p>}
+      <div className="grid gap-2 lg:grid-cols-[155px_minmax(0,1fr)]">
+        <nav className="grid h-fit grid-cols-2 gap-1 rounded-lg bg-black/30 p-1 sm:grid-cols-4 lg:grid-cols-1" aria-label="Gravação">
+          {ABAS.map(a => <button key={a.id} type="button" aria-current={aba === a.id ? "page" : undefined} onClick={() => mudar(a.id)} className={`flex min-h-10 items-center gap-1.5 rounded-md px-2 py-2 text-left text-xs font-bold ${aba === a.id ? "bg-sky-700 text-white" : "text-slate-300 hover:bg-white/10"}`}><a.icone className="h-4 w-4 shrink-0" />{a.nome}</button>)}
+        </nav>
+        <div className="min-w-0">
       {/* Sendo câmera, este aparelho não abre o estúdio por trás (não se conecta a si mesmo nem gasta bateria). */}
       {!sendoCamera && <Suspense fallback={<p className="grid h-60 place-items-center text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" /></p>}>
         {/* O Estúdio fica montado nas outras abas: a gravação, a música e a Sala de Voz não param ao trocar de aba. */}
         <div className={aba === "estudio" ? "" : "hidden"} aria-hidden={aba !== "estudio"}>
-          <EstudioDrumcam aoGravar={id => setAbrirNaGaleria(id)} />
+          <EstudioDrumcam aoGravar={id => setAbrirNaGaleria(id)} aoMudarGravacao={reportar} />
         </div>
-        {aba === "monitor" && <><MonitorDrumcam /><Cameras serCamera={serCamera} /></>}
+        {aba === "monitor" && <><MonitorDrumcam /><AcessoTemporarioCameras /><Cameras serCamera={() => { if (!gravacaoAtiva) serCamera(); }} /></>}
         {aba === "galeria" && <GaleriaDrumcam abrir={abrirNaGaleria} aoAbrir={limparAbrir} />}
         {/* A Sala de Voz, depois de aberta, também fica montada: a call segue enquanto se usa a Mesa. */}
-        {(aba === "voz" || vozAberta) && <div className={aba === "voz" ? "" : "hidden"} aria-hidden={aba !== "voz"}><SalaDeVoz ativa={aba === "voz"} /></div>}
+        {(aba === "voz" || vozAberta) && <div className={aba === "voz" ? "" : "hidden"} aria-hidden={aba !== "voz"}><SalaDeVoz ativa={aba === "voz"} aoMudarEstado={setVoz} /></div>}
       </Suspense>}
+        </div>
+      </div>
       {abrirNaGaleria && aba === "estudio" && (
         <button type="button" onClick={() => mudar("galeria")} className="fixed bottom-4 right-4 z-[70] rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white shadow-lg hover:bg-sky-500">
           Gravação salva · ver na Galeria

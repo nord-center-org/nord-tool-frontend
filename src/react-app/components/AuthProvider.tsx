@@ -28,10 +28,12 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     const salva = lerSessao(armazenamento());
     return sessaoValida(salva, Date.now()) ? salva : null;
   });
+  const sessaoAtual = useRef(sessao);
   const [sessaoEncerrada, setSessaoEncerrada] = useState(false);
   const ultimaAtividade = useRef(Date.now());
 
   const aplicar = useCallback((nova: Sessao | null) => {
+    sessaoAtual.current = nova;
     gravarSessao(armazenamento(), nova);
     setSessao(nova);
   }, []);
@@ -60,9 +62,22 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     registrarNoApp();
   }, [aplicar]);
 
+  const definirSemInatividade = useCallback(async (valor: boolean) => {
+    const atual = sessaoAtual.current;
+    if (!atual || !podeAcessar(atual.usuario.permissoes, "ADMINISTRACAO", "ADMIN")) {
+      throw new Error("Esta opção é só para administradores.");
+    }
+    const nova = await authService.refresh(valor);
+    if (sessaoAtual.current !== atual) throw new Error("A sessão mudou. Tente de novo.");
+    aplicar(nova);
+    if (valor && !nova.semInatividade) throw new Error("O servidor não liberou esta opção.");
+  }, [aplicar]);
+
   /** No app: tenta seguir pelo aparelho; sem ele, encerra como no navegador. */
   const continuarOuEncerrar = useCallback(async () => {
+    const atual = sessaoAtual.current;
     const nova = await sessaoDoApp().catch(() => null);
+    if (sessaoAtual.current !== atual) return;
     if (nova) { aplicar(nova); return; }
     setSessaoEncerrada(true);
     aplicar(null);
@@ -90,14 +105,20 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     if (espera === null) return () => clearTimeout(expirar);
 
     const renovar = setTimeout(() => {
+      const aceitar = (nova: Sessao) => {
+        if (sessaoAtual.current === sessao) aplicar(nova);
+      };
+      const semInatividade = sessao.semInatividade === true
+        && podeAcessar(sessao.usuario.permissoes, "ADMINISTRACAO", "ADMIN");
       if (noApp) {
-        void sessaoDoApp().then(nova => nova ?? authService.refresh()).then(aplicar)
-          .catch(() => { /* tenta de novo ao expirar */ });
+        const renovarApp = semInatividade ? authService.refresh(true)
+          : sessaoDoApp().then(nova => nova ?? authService.refresh());
+        void renovarApp.then(aceitar).catch(() => { /* tenta de novo ao expirar */ });
         return;
       }
-      if (ultimaAtividade.current <= agora) return;
-      authService.refresh()
-        .then(aplicar)
+      if (!semInatividade && ultimaAtividade.current <= agora) return;
+      authService.refresh(semInatividade)
+        .then(aceitar)
         .catch(() => { /* 401 já dispara o evento de sessão encerrada; outros erros: expira no horário */ });
     }, espera);
     return () => {
@@ -114,8 +135,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     definirSenha,
     sair,
     atualizarSessao: aplicar,
+    semInatividade: sessao?.semInatividade === true,
+    definirSemInatividade,
     pode: (modulo, acao = "LEITURA") => podeAcessar(sessao?.usuario.permissoes, modulo, acao),
-  }), [sessao, sessaoEncerrada, entrar, definirSenha, sair, aplicar]);
+  }), [sessao, sessaoEncerrada, entrar, definirSenha, sair, aplicar, definirSemInatividade]);
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
 }

@@ -23,8 +23,11 @@ int nord_load(const uint8_t *data, int size) {
   return 0;
 }
 void nord_tick(void) { if (engine) snes_runFrame(engine); }
+/* Keep the existing WASM signature: slots 0..11 are pad 1, slots 12..23 pad 2. */
 void nord_button(int pos, int pressed) {
-  if (engine && pos >= 0 && pos < 12) snes_setButtonState(engine, 1, pos, pressed != 0);
+  if (engine && pos >= 0 && pos < 24) {
+    snes_setButtonState(engine, pos / 12 + 1, pos % 12, pressed != 0);
+  }
 }
 uint8_t *nord_frame(void) {
   if (!engine) return NULL;

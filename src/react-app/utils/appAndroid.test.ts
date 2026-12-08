@@ -119,3 +119,22 @@ test("o guia do iPhone some depois de instalado", () => {
   assert.equal(mostrarGuiaIphone(iphone, 5, true), false);
   assert.equal(mostrarGuiaIphone("Mozilla/5.0 (Linux; Android 14) Chrome/130", 5, false), false);
 });
+
+
+test("atualização automática exige suporte do APK e confirma o estado lido da ponte nativa", async () => {
+  const { infoDoApp } = await import("./appAndroid.ts");
+  let estado = 0;
+  const w = { NordAndroid: {
+    estadoAtualizacaoAutomatica: () => estado,
+    configurarAtualizacaoAutomatica: (ligada: boolean) => { estado = ligada ? 1 : 0; },
+  } };
+  const opcao = infoDoApp("NordToolAndroid/15.0", w)?.atualizacaoAutomatica;
+  assert.equal(opcao?.ligada(), false);
+  opcao?.configurar(true);
+  assert.equal(opcao?.ligada(), true);
+  opcao?.configurar(false);
+  assert.equal(opcao?.ligada(), false);
+  estado = -1;
+  assert.equal(infoDoApp("NordToolAndroid/15.0", w)?.atualizacaoAutomatica, null);
+  assert.equal(infoDoApp("NordToolAndroid/14.0", {})?.atualizacaoAutomatica, null);
+});

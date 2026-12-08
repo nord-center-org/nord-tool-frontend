@@ -65,6 +65,8 @@ export interface Sessao {
   inatividadeMinutos: number;
   /** Fim absoluto da sessão (ISO-8601): depois disso só com novo login. */
   sessaoExpiraEm: string;
+  /** Confirmado pelo backend para esta aba de uma conta administrativa. */
+  semInatividade?: boolean;
   usuario: UsuarioSessao;
 }
 
@@ -125,7 +127,10 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/organizacional/fvs", "FVS"],
   ["/organizacional/fluxograma", "FLUXO_ATIVIDADES"],
   ["/ferramentas/mapas-mentais", "MAPAS_MENTAIS"],
+  ["/ferramentas/editor-pdf", "BLOCO_NOTAS"],
   ["/ferramentas/editor-imagem", "BLOCO_NOTAS"],
+  ["/ferramentas/editor-video", "REPERTORIO"],
+  ["/ferramentas/editor-audio", "REPERTORIO"],
   ["/ferramentas/design", "BLOCO_NOTAS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],

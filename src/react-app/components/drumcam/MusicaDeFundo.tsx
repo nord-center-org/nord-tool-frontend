@@ -165,8 +165,10 @@ export default function MusicaDeFundo({ comp, gravando, pegar, aoDetectarBpm }: 
   };
 
   const tocar = () => { void comp.audio.resume(); void som.el.play().catch(() => setErro("O navegador não deixou tocar. Toque em ▶ de novo.")); };
-  const pausar = () => som.el.pause();
-  const doComeco = () => { som.el.currentTime = 0; setT(0); };
+  const confirmarMudanca = () => !(gravando !== null && naGravacao && sessao.current?.valida) ||
+    window.confirm("Durante a gravação, essa mudança tira a música da faixa separada no editor. O som já gravado na mixagem é mantido. Continuar?");
+  const pausar = () => { if (confirmarMudanca()) som.el.pause(); };
+  const doComeco = () => { if (!confirmarMudanca()) return; som.el.currentTime = 0; setT(0); };
 
   // Gravação: começa a acompanhar (e toca, se pedido); ao parar, o Estúdio pega a música.
   useEffect(() => {
@@ -191,13 +193,13 @@ export default function MusicaDeFundo({ comp, gravando, pegar, aoDetectarBpm }: 
     <Painel titulo="Música de fundo" acoes={carregando ? <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" aria-label={carregando} /> : undefined}>
       <div className="space-y-2">
         <div className="flex gap-1.5">
-          <select aria-label="Música de fundo" value={aberta?.musica.id ?? ""} disabled={!!carregando || !lista}
+          <select aria-label="Música de fundo" value={aberta?.musica.id ?? ""} disabled={!!carregando || !lista || gravando !== null}
             onChange={e => { const m = lista?.find(x => x.id === e.target.value); if (m) void abrir(m); }}
             className="min-w-0 flex-1 rounded-md border border-white/10 bg-[#0f1117] px-2 py-1.5 text-xs text-slate-200">
             <option value="" disabled>{lista ? (lista.length ? "Escolha uma música do Repertório" : "Nenhuma música ainda") : "Carregando músicas…"}</option>
             {lista?.map(m => <option key={m.id} value={m.id}>{m.artista ? `${m.titulo} — ${m.artista}` : m.titulo}</option>)}
           </select>
-          <button type="button" onClick={() => arquivoRef.current?.click()} disabled={!!carregando} title="Enviar uma música (também aparece no Repertório)"
+          <button type="button" onClick={() => arquivoRef.current?.click()} disabled={!!carregando || gravando !== null} title="Enviar uma música (também aparece no Repertório)"
             className="flex shrink-0 items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 text-xs font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50">
             <Upload className="h-3.5 w-3.5" />Enviar
           </button>
@@ -229,6 +231,8 @@ export default function MusicaDeFundo({ comp, gravando, pegar, aoDetectarBpm }: 
               <button type="button" onClick={doComeco} aria-label="Voltar ao começo" className="rounded-md bg-white/5 p-2 text-slate-300 hover:bg-white/10"><RotateCcw className="h-4 w-4" /></button>
               <span className="w-9 text-right text-[11px] tabular-nums text-slate-400">{relogioMusica(t)}</span>
               <input type="range" min={0} max={duracao || 1} step={0.1} value={Math.min(t, duracao || 1)} aria-label="Posição da música"
+                disabled={gravando !== null && naGravacao && sessao.current?.valida === true}
+                title={gravando !== null ? "Para manter a faixa editável, volte ao começo pelo botão ao lado ou ajuste a posição após gravar." : undefined}
                 onChange={e => { som.el.currentTime = Number(e.target.value); setT(som.el.currentTime); }} className="min-w-0 flex-1 accent-amber-400" />
               <span className="w-9 text-[11px] tabular-nums text-slate-500">{relogioMusica(duracao)}</span>
             </div>

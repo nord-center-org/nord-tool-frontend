@@ -1,6 +1,6 @@
 /** Desenho em canvas (pixel art) do Davi Job: cenário, gatos, ratos, bolinhas, cordinhas e efeitos. */
 import { pontaDaCorda, type Bola, type Corda, type Plataforma } from "./motor.ts";
-import { ALTURA, CHAO_Y, LARGURA, prateleiras, type Mapa } from "./mundo.ts";
+import { ALTURA, CHAO_Y, entradaCasinha, LARGURA, prateleiras, type Mapa } from "./mundo.ts";
 import { GATO_H, GATO_W, RATO_H, RATO_W, montarGato, montarRato, pelagemPorId, type Grade, type QuadroGato } from "./sprites.ts";
 
 const MADEIRA = { topo: "#d29a5f", brilho: "#e8b77f", frente: "#ad723e", sombra: "#7c4d26", escuro: "#5b3a20" };
@@ -113,7 +113,7 @@ function caixa(ctx: CanvasRenderingContext2D, c: { x: number; y: number; w: numb
   ctx.fillStyle = MADEIRA.brilho;
   ctx.fillRect(x + 1, y, w - 2, 1);
   // Entrada com o formato de cabeça de gato.
-  const cx = x + Math.min(w / 2, 22), cy = y + h * 0.58, r = Math.min(9, h * 0.32);
+  const { x: cx, y: cy, r } = entradaCasinha(c);
   ctx.fillStyle = MADEIRA.escuro;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);

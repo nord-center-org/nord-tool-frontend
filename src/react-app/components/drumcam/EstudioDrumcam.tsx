@@ -7,9 +7,10 @@ import {
   CANAL_PADRAO, FILTRO_NEUTRO, PRESETS, alinhamento, avisoDeAudio, botoesDeZoom, dbDoGanho, duracaoTexto, layoutPadrao, moverCamada, nomeDoArquivo,
   paraFrente, redimensionarCamada, type Camada, type Canal, type Filtro, type Formato, type Layout,
 } from "@/react-app/utils/drumcamAoVivo";
+import { baixarCopiaGaleria } from "@/react-app/utils/exportarGaleria";
 import { useAoVivo, useConexao } from "./AoVivo";
 import { Compositor, type TrilhaGravada } from "./compositor";
-import { faixas, galeria, idAleatorio, type Multicam, type MusicaGravada } from "./armazenamento";
+import { faixas, galeria, idAleatorio, type Multicam, type MusicaGravada, type ItemGaleria } from "./armazenamento";
 import MusicaDeFundo, { type MusicaDaGravacao } from "./MusicaDeFundo";
 import Metronomo from "./Metronomo";
 import { observarParticipantes, publicarFaixaDoEstudio } from "./voz/ponteAudio";
@@ -35,15 +36,15 @@ interface Montagem { etapa: string; progresso: number }
  * câmera no programa, ajusta filtros e o mixer de áudio, e grava. "Rápido" grava o programa ao vivo; "Alta
  * qualidade" também manda cada câmera gravar no próprio aparelho e, no fim, monta o vídeo com os arquivos dela.
  */
-export default function EstudioDrumcam({ aoGravar }: { aoGravar?: (id: string) => void }) {
+export default function EstudioDrumcam({ aoGravar, aoMudarGravacao }: { aoGravar?: (id: string) => void; aoMudarGravacao?: (ativa: boolean) => void }) {
   // O compositor nasce e morre com a tela (no modo estrito do React, a tela monta duas vezes).
   const [comp, setComp] = useState<Compositor | null>(null);
   useEffect(() => { const c = new Compositor("16:9"); setComp(c); return () => c.fechar(); }, []);
   if (!comp) return null;
-  return <Estudio comp={comp} aoGravar={aoGravar} />;
+  return <Estudio comp={comp} aoGravar={aoGravar} aoMudarGravacao={aoMudarGravacao} />;
 }
 
-function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string) => void }) {
+function Estudio({ comp, aoGravar, aoMudarGravacao }: { comp: Compositor; aoGravar?: (id: string) => void; aoMudarGravacao?: (ativa: boolean) => void }) {
   const { cameras } = useAoVivo();
   const aoVivo = useMemo(() => cameras.filter(c => c.tipo === "aovivo"), [cameras]);
 
@@ -59,6 +60,14 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
   const [selecionada, setSelecionada] = useState<string | null>(null);
   const [proporcao, setProporcao] = useState(false);
   const [modo, setModo] = useState<Modo>("rapido");
+  const [preparando, setPreparando] = useState(false);
+  const [finalizando, setFinalizando] = useState(false);
+  const [recuperar, setRecuperar] = useState<ItemGaleria | null>(null);
+  const emOperacao = useRef(false);
+  const avisarGravacao = (ativa: boolean) => {
+    aoMudarGravacao?.(ativa);
+    try { (window as Window & { NordAndroid?: { estudioGravando?: (ativa: boolean) => void } }).NordAndroid?.estudioGravando?.(ativa); } catch { /* ponte antiga */ }
+  };
   const [gravando, setGravando] = useState<number | null>(null);
   const [agora, setAgora] = useState(Date.now());
   const [montagem, setMontagem] = useState<Montagem | null>(null);
@@ -168,22 +177,41 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
 
   // ---------------------------------------------------------- gravação
   const gravar = async () => {
+    if (emOperacao.current || comp.gravando || recuperar) return;
     if (!usadas.length) { setAviso("Escolha ao menos uma câmera em Fontes."); return; }
+    emOperacao.current = true;
+    setPreparando(true);
+    avisarGravacao(true);
     setAviso(null);
-    void comp.audio.resume();
-    if (modo === "hq") {
-      const s = idAleatorio().replace(/[^\w-]/g, "");
-      sessao.current = s;
-      const falhas: string[] = [];
-      await Promise.all(usadas.map(async id => {
-        try { await conexoes.current.get(id)?.comando({ c: "gravar", sessao: s }); } catch { falhas.push(nome(id)); }
-      }));
-      if (falhas.length) setAviso(`Não começaram a gravar no aparelho: ${falhas.join(", ")}. O programa ao vivo grava assim mesmo.`);
+    sessao.current = null;
+    const iniciadas: ConexaoCamera[] = [];
+    try {
+      void comp.audio.resume();
+      if (modo === "hq") {
+        const s = idAleatorio().replace(/[^\w-]/g, "");
+        sessao.current = s;
+        const falhas: string[] = [];
+        await Promise.all(usadas.map(async id => {
+          const c = conexoes.current.get(id);
+          try { if (!c) throw new Error(); await c.comando({ c: "gravar", sessao: s }); iniciadas.push(c); }
+          catch { falhas.push(nome(id)); }
+        }));
+        if (falhas.length) setAviso(`Não começaram a gravar no aparelho: ${falhas.join(", ")}. O programa ao vivo grava assim mesmo.`);
+      }
+      trocas.current = [{ t: 0, camadas }];
+      atrasoDaGravacao.current = comp.atrasoLocal;
+      comp.gravar({ separadas: modo === "rapido" && separadas });
+      if (!comp.gravando) throw new Error("O gravador não iniciou.");
+      setGravando(Date.now());
+    } catch (erro) {
+      await Promise.allSettled(iniciadas.map(c => c.comando({ c: "parar" })));
+      sessao.current = null;
+      avisarGravacao(false);
+      setAviso(erro instanceof Error ? erro.message : "Não foi possível iniciar a gravação.");
+    } finally {
+      emOperacao.current = false;
+      setPreparando(false);
     }
-    trocas.current = [{ t: 0, camadas }];
-    atrasoDaGravacao.current = comp.atrasoLocal;
-    comp.gravar({ separadas: modo === "rapido" && separadas });
-    setGravando(Date.now());
   };
 
   /** v5: guarda os arquivos de cada câmera e devolve o que o editor precisa para montar de novo. */
@@ -219,36 +247,73 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
   };
 
   const parar = async () => {
-    if (!comp.gravando) return;
-    const miniatura = comp.miniatura();
-    const { blob, duracao, separadas: sep, separadasAudio } = await comp.parar();
-    const musica = pegarMusica.current?.() ?? null;
-    setGravando(null);
-    const ext = blob.type.includes("mp4") ? "mp4" : "webm";
-    const id = idAleatorio();
-    const multicam = await guardarMulticam(sep.map(s => ({ ...s, inicio: 0 })), musica, separadasAudio).catch(() => undefined);
-    await galeria.salvar({ id, tipo: "video", nome: nomeDoArquivo("Estúdio", new Date(), ext), origem: "estudio", criadoEm: Date.now(), duracao, tamanho: blob.size, mime: blob.type, blob, miniatura, multicam });
-    aoGravar?.(id);
-    if (modo === "hq" && sessao.current) await montarAltaQualidade(sessao.current, duracao, musica, separadasAudio);
+    if (!comp.gravando || emOperacao.current) return;
+    emOperacao.current = true;
+    setFinalizando(true);
+    const s = sessao.current;
+    sessao.current = null;
+    let precisaRecuperar = false;
+    try {
+      const miniatura = comp.miniatura();
+      const { blob, duracao, separadas: sep, separadasAudio } = await comp.parar();
+      const musica = pegarMusica.current?.() ?? null;
+      setGravando(null);
+      const ext = blob.type.includes("mp4") ? "mp4" : "webm";
+      const id = idAleatorio();
+      const multicam = await guardarMulticam(sep.map(a => ({ ...a, inicio: 0 })), musica, separadasAudio).catch(() => undefined);
+      const item: ItemGaleria = { id, tipo: "video", nome: nomeDoArquivo("Estúdio", new Date(), ext), origem: "estudio", criadoEm: Date.now(), duracao, tamanho: blob.size, mime: blob.type, blob, miniatura, multicam };
+      try { await galeria.salvar(item); aoGravar?.(id); }
+      catch { precisaRecuperar = true; setRecuperar(item); setAviso("A gravação terminou, mas a Galeria não salvou. O arquivo está disponível abaixo."); }
+      if (modo === "hq" && s) await montarAltaQualidade(s, duracao, musica, separadasAudio, !precisaRecuperar);
+    } catch (erro) {
+      if (s) await Promise.allSettled(usadas.map(id => conexoes.current.get(id)?.comando({ c: "parar" })));
+      setGravando(null);
+      setAviso(erro instanceof Error ? erro.message : "Não foi possível finalizar a gravação.");
+    } finally {
+      emOperacao.current = false;
+      setFinalizando(false);
+      if (!precisaRecuperar) avisarGravacao(false);
+    }
+  };
+
+  const recuperarTake = async (baixar: boolean) => {
+    if (!recuperar || emOperacao.current) return;
+    emOperacao.current = true;
+    setFinalizando(true);
+    try {
+      if (baixar) { await baixarCopiaGaleria(recuperar.blob, recuperar.nome, recuperar.mime, () => {}); setAviso("Cópia solicitada. Confira nos Downloads."); }
+      else {
+        await galeria.salvar(recuperar);
+        aoGravar?.(recuperar.id);
+        setRecuperar(null);
+        avisarGravacao(false);
+        setAviso("Gravação salva na Galeria.");
+      }
+    } catch { setAviso("Não foi possível concluir. O arquivo continua disponível para outra tentativa."); }
+    finally { emOperacao.current = false; setFinalizando(false); }
   };
 
   /** Pega o arquivo de cada câmera e monta o vídeo de novo, com a mesma cena, filtros e mixer. */
-  const montarAltaQualidade = async (s: string, duracaoPrograma: number, musica: MusicaDaGravacao | null, audios: TrilhaGravada[] = []) => {
+  const montarAltaQualidade = async (s: string, duracaoPrograma: number, musica: MusicaDaGravacao | null, audios: TrilhaGravada[] = [], aoVivoSalvo = true) => {
     const arquivos: { id: string; blob: Blob; inicio: number; diferenca: number }[] = [];
     try {
       for (const [i, id] of usadas.entries()) {
         const c = conexoes.current.get(id);
         if (!c) continue;
-        setMontagem({ etapa: `Parando ${nome(id)}…`, progresso: 0 });
-        const r = await c.comando({ c: "parar" }, { prazo: 30_000 });
-        const arq = r.arquivo as { inicio: number } | null;
-        if (!arq) continue;
-        const resp = await c.comando({ c: "arquivo", sessao: s }, {
-          prazo: 60_000,
-          progresso: f => setMontagem({ etapa: `Recebendo o vídeo de ${nome(id)} (${i + 1} de ${usadas.length})`, progresso: f }),
-        });
-        arquivos.push({ id, blob: resp.blob as Blob, inicio: arq.inicio, diferenca: c.diferenca });
+        try {
+          setMontagem({ etapa: `Parando ${nome(id)}…`, progresso: 0 });
+          const r = await c.comando({ c: "parar" }, { prazo: 30_000 });
+          const arq = r.arquivo as { inicio: number; sessao: string } | null;
+          if (!arq || arq.sessao !== s || !aoVivoSalvo) continue;
+          const resp = await c.comando({ c: "arquivo", sessao: s }, {
+            prazo: 60_000,
+            progresso: f => setMontagem({ etapa: `Recebendo o vídeo de ${nome(id)} (${i + 1} de ${usadas.length})`, progresso: f }),
+          });
+          if (resp.blob instanceof Blob && resp.blob.size) arquivos.push({ id, blob: resp.blob, inicio: arq.inicio, diferenca: c.diferenca });
+        } catch { /* continua recebendo os outros aparelhos */ }
       }
+      if (!aoVivoSalvo) return;
+      const ausentes = usadas.filter(id => !arquivos.some(a => a.id === id)).map(nome);
       if (!arquivos.length) throw new Error("Nenhuma câmera mandou o vídeo.");
       setMontagem({ etapa: "Montando em alta qualidade (leva o tempo do vídeo)…", progresso: 0 });
       const blob = await montar(arquivos, camadas, filtros, canais, mestre, formato, duracaoPrograma, musica, f => setMontagem({ etapa: "Montando em alta qualidade (leva o tempo do vídeo)…", progresso: f }));
@@ -258,7 +323,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
       const multicam = await guardarMulticam(arquivos.map(a => ({ id: a.id, blob: a.blob, inicio: atrasos[a.id] ?? 0 })), musica, audios, true).catch(() => undefined);
       await galeria.salvar({ id, tipo: "video", nome: nomeDoArquivo("Estúdio HQ", new Date(), ext), origem: "montagem", criadoEm: Date.now(), duracao: duracaoPrograma, tamanho: blob.size, mime: blob.type, blob, miniatura: comp.miniatura(), multicam });
       aoGravar?.(id);
-      setAviso("Vídeo em alta qualidade pronto na Galeria.");
+      setAviso(ausentes.length ? `Montagem em alta qualidade sem: ${ausentes.join(", ")}. A versão ao vivo continua na Galeria.` : "Vídeo em alta qualidade pronto na Galeria.");
     } catch (err) {
       setAviso(`A montagem em alta qualidade não terminou: ${(err as Error).message} A versão ao vivo está na Galeria.`);
     } finally {
@@ -303,7 +368,7 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
                 return (
                   <li key={c.id} className={`flex items-center gap-1 rounded-md px-1.5 py-1 ${selecionada === c.id ? "bg-white/10" : "hover:bg-white/5"}`}>
                     <input type="checkbox" checked={usada} aria-label={`Usar ${c.nome} no vídeo`} className="accent-sky-500"
-                      onChange={e => setUsadas(u => (e.target.checked ? [...u, c.id] : u.filter(x => x !== c.id)))} disabled={gravando !== null} />
+                      onChange={e => setUsadas(u => (e.target.checked ? [...u, c.id] : u.filter(x => x !== c.id)))} disabled={gravando !== null || preparando || finalizando} />
                     <button type="button" onClick={() => usada && setSelecionada(c.id)} className="min-w-0 flex-1 truncate text-left text-xs text-slate-200" title={c.nome}>
                       <Video className="mr-1 inline h-3.5 w-3.5 text-slate-500" />{c.nome}
                     </button>
@@ -439,13 +504,19 @@ function Estudio({ comp, aoGravar }: { comp: Compositor; aoGravar?: (id: string)
       <div className="grid min-h-0 gap-2 lg:grid-rows-[auto_auto_minmax(0,1fr)]">
         <Painel titulo="Controles">
           <div className="space-y-2">
+            {recuperar && <div role="alert" className="space-y-2 rounded bg-amber-950 p-2 text-xs text-amber-200">
+              <p>O vídeo está pronto, mas não foi salvo na Galeria. Confira a cópia antes de sair.</p>
+              <button type="button" className="mr-2 underline" disabled={finalizando} onClick={() => void recuperarTake(true)}>Baixar cópia</button>
+              <button type="button" className="underline" disabled={finalizando} onClick={() => void recuperarTake(false)}>Tentar salvar</button>
+              <button type="button" className="block underline" disabled={finalizando} onClick={() => { if (window.confirm("Descartar apenas a cópia pendente, que ainda não está na Galeria?")) { setRecuperar(null); avisarGravacao(false); } }}>Dispensar cópia pendente</button>
+            </div>}
             {gravando === null ? (
-              <button type="button" onClick={() => void gravar()} disabled={!!montagem}
+              <button type="button" onClick={() => void gravar()} disabled={!!montagem || preparando || finalizando || !!recuperar}
                 className="flex w-full items-center justify-center gap-2 rounded-md bg-red-600 py-2.5 text-sm font-black text-white hover:bg-red-500 disabled:opacity-50">
-                <Circle className="h-4 w-4 fill-current" />Iniciar gravação
+                <Circle className="h-4 w-4 fill-current" />{preparando ? "Preparando câmeras…" : finalizando ? "Finalizando…" : "Iniciar gravação"}
               </button>
             ) : (
-              <button type="button" onClick={() => void parar()} className="flex w-full items-center justify-center gap-2 rounded-md bg-slate-200 py-2.5 text-sm font-black text-slate-900 hover:bg-white">
+              <button type="button" onClick={() => void parar()} disabled={finalizando} className="flex w-full items-center justify-center gap-2 rounded-md bg-slate-200 py-2.5 text-sm font-black text-slate-900 hover:bg-white">
                 <Square className="h-4 w-4 fill-current" />Parar ({duracaoTexto((agora - gravando) / 1000)})
               </button>
             )}

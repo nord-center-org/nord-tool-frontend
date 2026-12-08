@@ -8,6 +8,18 @@ export const CHAO_Y = 258;
 export interface Arranhador { x: number; topo: number; base: number }
 export interface Pote { x: number; y: number; cor: string }
 export interface Caixa { x: number; y: number; w: number; h: number }
+/** Alinha a interação à entrada desenhada, não à caixa inteira. */
+export function entradaCasinha(c: Caixa) {
+  return { x: c.x + Math.min(c.w / 2, 22), y: c.y + c.h * 0.58, r: Math.min(9, c.h * 0.32), piso: c.y + c.h };
+}
+
+export function casinhaAoAlcance(caixas: readonly Caixa[], gato: { x: number; y: number; noChao: boolean }) {
+  return gato.noChao ? caixas.find(c => {
+    const entrada = entradaCasinha(c);
+    return Math.abs(gato.x - entrada.x) <= 16 && Math.abs(gato.y - entrada.piso) < 3;
+  }) : undefined;
+}
+
 export interface CordaDef { x: number; y: number; comprimento: number; cor: string }
 export interface BolaDef { x: number; y: number; cor: string }
 export interface Porta { x: number; y: number; w: number; h: number }

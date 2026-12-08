@@ -5,7 +5,7 @@ export interface Controles {
   teclas: Set<string>;
   joystick: { x: number; y: number };
   pularToque: boolean;
-  /** Incrementa a cada E/Enter (ação "jogar" na porta). */
+  /** Incrementa a cada E/Enter para interagir no cenário. */
   interagir: number;
 }
 
@@ -26,6 +26,7 @@ export function useControles(ativo: boolean) {
     const baixo = (e: KeyboardEvent) => {
       if (ehCampo(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
+      if ((k === "enter" || k === " ") && (e.target instanceof Element) && e.target.closest("button, a[href]")) return;
       if (MAPA[k]) { ref.current.teclas.add(MAPA[k]); e.preventDefault(); }
       if ((k === "e" || k === "enter") && !e.repeat) ref.current.interagir++;
     };

@@ -1,3 +1,4 @@
+import { NOME_BOMBAS } from "./games/nomeBombas.ts";
 /**
  * Tutorial em balõezinhos: o tour geral (página inicial) e o passo a passo de cada tela.
  * Os alvos são achados no DOM por seletor CSS (e, se preciso, pelo texto do elemento),
@@ -64,6 +65,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/organizacional/fluxograma": "Os fluxos da equipe em mapa: cada etapa com responsável, prazo e status, o resumo do que está a fazer, fazendo, feito ou bloqueado, e as etapas com prazo no Cronograma semanal.",
   "/ferramentas/mapas-mentais": "Seus mapas mentais: nó central e ramos, em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e links; baixe em PNG ou PDF.",
   "/ferramentas/design": "Monte placas, avisos e artes do zero: textos, formas, ícones de segurança e imagens soltos na folha, com camadas, grupos e cores; baixe em PNG ou PDF.",
+  "/ferramentas/editor-pdf": "Abre PDFs do aparelho para reorganizar páginas, inserir imagens de assinatura e baixar uma cópia.",
   "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
   "/treinamentos": "Quem já foi treinado na obra: crie o modelo da planilha (o que é cada coluna), importe o TRC com prévia e acompanhe o checklist e os ativos sem treinamento.",
@@ -374,7 +376,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Jogue contra bots",
-        texto: "No Bombas Táticas, escolha o modo (Sobrevivência, Times ou Caça às Moedas), o bioma, quantos jogadores (até 8) e a dificuldade dos bots. No celular aparecem o direcional e os botões na tela.",
+        texto: "No " + NOME_BOMBAS + ", escolha o modo (Sobrevivência, Times ou Caça às Moedas), o bioma, quantos jogadores (até 8) e a dificuldade dos bots. No celular aparecem o direcional e os botões na tela.",
       },
       {
         titulo: "Modo Tela",
@@ -387,7 +389,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Sozinho ou até 8",
-        texto: "Todos os jogos vão de 1 a 8 jogadores. No Bombas Táticas, escolha de 0 a 7 bots: sem bots, vira o Desafio (exploda todas as caixas sem cair) ou a meta de 10 moedas.",
+        texto: "Todos os jogos vão de 1 a 8 jogadores. No " + NOME_BOMBAS + ", escolha de 0 a 7 bots: sem bots, vira o Desafio (exploda todas as caixas sem cair) ou a meta de 10 moedas.",
       },
       {
         titulo: "Jogue com a turma pelo celular",
@@ -666,6 +668,17 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         texto: "\"Guardar rascunho\" deixa o design e as imagens neste aparelho para continuar depois. PNG e PDF baixam o resultado. Para guardar na conta e reaproveitar como modelo, use a Placa livre em Placas.",
       },
       ajudaNoCanto("Design livre"),
+    ],
+  },
+  "/ferramentas/editor-pdf": {
+    titulo: "Editor de PDF",
+    passos: [
+      cabecalho("Editor de PDF", "Abra um arquivo do aparelho. Use as setas para reorganizar as páginas e o botão de girar para mudar a orientação."),
+      {
+        titulo: "Inserir uma assinatura",
+        texto: "Carregue uma imagem PNG ou JPG da assinatura, ajuste a largura e toque na prévia para colocar. Depois baixe uma cópia. O original não muda e a imagem não substitui uma assinatura digital com certificado.",
+      },
+      ajudaNoCanto("Editor de PDF"),
     ],
   },
   "/ferramentas/editor-imagem": {
@@ -1097,7 +1110,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Categorias",
-        texto: "Conta e perfil, Obra e empreendimentos, Aparência, Notificações, Sobre e aplicativo e, para quem administra, Integrações e Administração. Toque numa para ir direto a ela.",
+        texto: "As abas laterais mostram uma categoria por vez. No celular, deslize pela faixa de abas ou use a busca. Integrações e Administração só aparecem para administradores.",
         alvo: { css: 'nav[aria-label="Categorias das configurações"]' },
       },
       {
@@ -1107,33 +1120,33 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "App Android",
-        texto: "Só aparece dentro do app: mostra a versão instalada e a mais nova. Toque em Verificar atualizações para o app baixar a versão nova na hora; você só autoriza a instalação.",
-        alvo: { css: '[aria-labelledby="config-app-android"]' },
+        texto: "Só aparece dentro do app: selecione esta aba para ver a versão instalada e verificar atualizações.",
+        alvo: { css: "#config-nav-sobre" },
       },
       {
         titulo: "Aparência",
         texto: "Escolha o tema claro, escuro ou igual ao do aparelho para todas as telas, e veja quais telas têm tema próprio.",
-        alvo: { css: '[aria-labelledby="config-aparencia"]' },
+        alvo: { css: "#config-nav-aparencia" },
       },
       {
         titulo: "Administração",
         texto: "Obras e fases cadastra as obras; Equipe e cargos monta a hierarquia; Acessos aprova cadastros novos (escolhendo a obra e as fases) e libera o que cada pessoa pode ver. Lá você também troca o e-mail de alguém e reseta a senha de quem esqueceu.",
-        alvo: { css: '[aria-labelledby="config-administracao"]' },
+        alvo: { css: "#config-nav-administracao" },
       },
       {
         titulo: "Pix de contribuição",
         texto: "Só administradores: cadastre a chave Pix, o nome e a cidade de quem recebe. Todos passam a ver o botãozinho debaixo do SAC com o QR Code e a chave. Remover Pix tira o botão.",
-        alvo: { css: '[aria-labelledby="config-pix"]' },
+        alvo: { css: "#config-nav-integracoes" },
       },
       {
         titulo: "Controle de chaves",
         texto: "A obra usada no Dashboard e no Histórico do Controle de chaves.",
-        alvo: { css: '[aria-labelledby="config-controle-chaves"]' },
+        alvo: { css: "#config-nav-obra" },
       },
       {
         titulo: "Cadastros e filtros",
-        texto: "Mais abaixo: os cadastros do Controle de chaves, o pré-carregamento de filtros, a grade de horários e o mapeamento de unidades. Clique para abrir cada um.",
-        alvo: { css: "h3", texto: "Cadastros", pai: 3 },
+        texto: "Em Obra e empreendimentos ficam os cadastros, o pré-carregamento de filtros, a grade de horários e o mapeamento de unidades.",
+        alvo: { css: "#config-nav-obra" },
       },
       ajudaNoCanto("Configurações"),
     ],

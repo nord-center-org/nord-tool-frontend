@@ -83,9 +83,18 @@ export interface InfoDoApp {
   verificar: (() => void) | null;
   /** App 10.0+: baixa e instala a versão publicada mesmo que seja a mesma (reinstalar à mão); null nos apps antigos. */
   instalar: (() => void) | null;
+  /** Consentimento de instalação automática deste aparelho, disponível em Android 12 em diante. */
+  atualizacaoAutomatica: { ligada: () => boolean; configurar: (ligada: boolean) => void } | null;
 }
 
-type PonteVersao = { versaoApp?: () => number; nomeVersaoApp?: () => string; verificarAtualizacao?: () => void; instalarUltimaVersao?: () => void };
+type PonteVersao = {
+  versaoApp?: () => number;
+  nomeVersaoApp?: () => string;
+  verificarAtualizacao?: () => void;
+  instalarUltimaVersao?: () => void;
+  estadoAtualizacaoAutomatica?: () => number;
+  configurarAtualizacaoAutomatica?: (ligada: boolean) => void;
+};
 
 /** Null fora do app; dentro dele, a versão instalada e como pedir a verificação. */
 export function infoDoApp(agente: string | undefined, janela: unknown = typeof window === "undefined" ? undefined : window): InfoDoApp | null {
@@ -95,11 +104,16 @@ export function infoDoApp(agente: string | undefined, janela: unknown = typeof w
     try { return typeof f === "function" ? f.call(p) : null; } catch { return null; }
   };
   const versao = ler(p?.versaoApp);
+  const estadoAutomatico = ler(p?.estadoAtualizacaoAutomatica);
   return {
     versao: typeof versao === "number" && versao > 0 ? versao : null,
     nomeVersao: ler(p?.nomeVersaoApp),
     verificar: typeof p?.verificarAtualizacao === "function" ? () => p.verificarAtualizacao?.() : null,
     instalar: typeof p?.instalarUltimaVersao === "function" ? () => p.instalarUltimaVersao?.() : null,
+    atualizacaoAutomatica: (estadoAutomatico === 0 || estadoAutomatico === 1)
+      && typeof p?.configurarAtualizacaoAutomatica === "function"
+      ? { ligada: () => ler(p.estadoAtualizacaoAutomatica) === 1, configurar: (ligada) => p.configurarAtualizacaoAutomatica?.(ligada) }
+      : null,
   };
 }
 

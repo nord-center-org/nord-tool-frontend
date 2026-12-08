@@ -96,7 +96,7 @@ export default function PainelControles({ onFechar, soToque = false }: { onFecha
         className="flex max-h-[92vh] w-full max-w-xl flex-col gap-3 overflow-y-auto rounded-t-3xl bg-slate-950 p-4 text-white shadow-[0_0_60px_rgba(34,211,238,.3)] ring-1 ring-cyan-400/30 outline-none sm:rounded-3xl">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-black uppercase italic tracking-tight">Controles</h2>
-          <button type="button" onClick={onFechar} aria-label="Fechar controles" className="rounded-lg p-1.5 text-white/60 hover:bg-white/10"><X className="h-5 w-5" /></button>
+          <button type="button" data-voltar-fechar onClick={onFechar} aria-label="Fechar controles" className="rounded-lg p-1.5 text-white/60 hover:bg-white/10"><X className="h-5 w-5" /></button>
         </div>
         <p className="text-xs text-white/50">Vale para este aparelho e já funciona na partida em andamento.</p>
 

@@ -12,8 +12,9 @@ export const authService = {
     return apiFetch<{ txToken: string }>("/auth/aparelho", { method: "POST", body: JSON.stringify({ nmAparelho }) });
   },
 
-  refresh(): Promise<Sessao> {
-    return apiFetch<Sessao>("/auth/refresh", { method: "POST" });
+  refresh(semInatividade = false): Promise<Sessao> {
+    const rota = semInatividade ? "/auth/refresh?semInatividade=true" : "/auth/refresh";
+    return apiFetch<Sessao>(rota, { method: "POST" });
   },
 
   me(): Promise<UsuarioSessao> {

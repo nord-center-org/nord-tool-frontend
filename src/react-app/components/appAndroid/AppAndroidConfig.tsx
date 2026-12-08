@@ -7,6 +7,19 @@ export default function AppAndroidConfig() {
   const [info] = useState(() => infoDoApp(typeof navigator === "undefined" ? undefined : navigator.userAgent));
   const [publicada, setPublicada] = useState<{ codigo: number; nome: string } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const automatica = info?.atualizacaoAutomatica;
+  const [automaticaLigada, setAutomaticaLigada] = useState(() => automatica?.ligada() ?? false);
+
+  useEffect(() => {
+    if (!automatica) return;
+    const refletir = () => setAutomaticaLigada(automatica.ligada());
+    window.addEventListener("nordtool:atualizacao-automatica", refletir);
+    window.addEventListener("focus", refletir);
+    return () => {
+      window.removeEventListener("nordtool:atualizacao-automatica", refletir);
+      window.removeEventListener("focus", refletir);
+    };
+  }, [automatica]);
 
   useEffect(() => {
     if (!info) return;
@@ -59,6 +72,18 @@ export default function AppAndroidConfig() {
           {aviso && <p className="mt-1 text-xs text-slate-600" role="status">{aviso}</p>}
         </div>
       </div>
+      {automatica && (
+        <label className="flex w-full items-start gap-3 rounded-xl border border-slate-200 p-3">
+          <input type="checkbox" checked={automaticaLigada} onChange={() => automatica.configurar(!automaticaLigada)}
+            aria-describedby="apk-automatico-descricao" className="mt-1 h-4 w-4 accent-emerald-600" />
+          <span>
+            <span className="block text-sm font-bold text-slate-800">Instalar atualizações automaticamente neste aparelho</span>
+            <span id="apk-automatico-descricao" className="text-xs text-slate-600">
+              Autorize uma vez. Só versões oficiais assinadas serão instaladas. O Android ainda pode pedir confirmação.
+            </span>
+          </span>
+        </label>
+      )}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={verificar} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700">
           {info.verificar ? <RefreshCw className="h-4 w-4" /> : <Download className="h-4 w-4" />}

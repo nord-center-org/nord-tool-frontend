@@ -17,6 +17,34 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-07-editor-pdf",
+    data: "2026-12-07",
+    titulo: "Edite e insira assinaturas em PDFs",
+    texto: "Organize as páginas e coloque imagens de assinatura no documento. Baixe uma cópia sem alterar o original.",
+    onde: { rotulo: "Ferramentas → Editor de PDF", caminho: "/ferramentas/editor-pdf" },
+  },
+  {
+    id: "2026-12-07-configuracoes-abas-editores",
+    data: "2026-12-07",
+    titulo: "Configurações em abas e novos atalhos de edição",
+    texto: "Abra só a categoria de configurações que quer ver. Em Ferramentas, edite imagem, vídeo e áudio sem sair do NordTool, conforme seu acesso.",
+    onde: { rotulo: "Configurações", caminho: "/configuracoes" },
+  },
+  {
+    id: "2026-12-07-games-copa-mista",
+    data: "2026-12-07",
+    titulo: "Vários jogos, uma Copa",
+    texto: "Escolha jogos e rodadas, sorteie partidas rápidas e acompanhe o ranking até o pódio.",
+    onde: { rotulo: "Modo Copa no Nord Games", caminho: "/gestao/games" },
+  },
+  {
+    id: "2026-12-07-games-fichas",
+    data: "2026-12-07",
+    titulo: "Cada jogo tem sua ficha na biblioteca",
+    texto: "Clique na capa ou no nome da lista lateral para ler sobre o jogo antes de começar. Ordene a biblioteca pelo nome ou pela plataforma. Os emuladores ganharam busca nos ajustes.",
+    onde: { rotulo: "Biblioteca do Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-07-games-ajustes",
     data: "2026-12-07",
     titulo: "Ajustes ao lado da partida",

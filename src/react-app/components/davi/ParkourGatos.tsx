@@ -13,11 +13,11 @@ import { decidirGato, decidirRato, lugarParaRato, separarGatos, type EstadoIA, t
 import {
   distancia, novoCorpo, passoBola, passoCorda, passoCorpo, pontaDaCorda, velocidadeBola, type Bola, type Corda, type Corpo,
 } from "@/react-app/utils/daviJob/motor";
-import { ALTURA, HUB, LARGURA } from "@/react-app/utils/daviJob/mundo";
+import { ALTURA, casinhaAoAlcance, entradaCasinha, HUB, LARGURA, type Caixa } from "@/react-app/utils/daviJob/mundo";
 import { GATO_H, PELAGENS, pelagemPorId, type Pose } from "@/react-app/utils/daviJob/sprites";
 
 type Anim = "nada" | "arranhar" | "comer" | "dormir" | "patada";
-interface Gato { pelagem: string; corpo: Corpo; ia: EstadoIA; anim: Anim; animAte: number; paradoDesde: number; piscaAte: number; proxPisca: number }
+interface Gato { casinha?: Caixa; pelagem: string; corpo: Corpo; ia: EstadoIA; anim: Anim; animAte: number; paradoDesde: number; piscaAte: number; proxPisca: number }
 interface Rato { corpo: Corpo; estado: EstadoRato; voltaEm: number | null }
 interface Estado {
   t: number;
@@ -69,7 +69,7 @@ function criarEstado(): Estado {
 const interesses: Interesse[] = [
   ...HUB.arranhadores.map(a => ({ x: a.x, y: a.base, tipo: "arranhar" as const })),
   ...HUB.potes.map(p => ({ x: p.x, y: p.y, tipo: "comer" as const })),
-  ...HUB.caixas.map(c => ({ x: c.x + Math.min(c.w / 2, 22), y: c.y + c.h, tipo: "dormir" as const })),
+  ...HUB.caixas.map(c => ({ x: entradaCasinha(c).x, y: entradaCasinha(c).piso, tipo: "dormir" as const })),
 ];
 
 function poseDe(g: Gato, t: number): { pose: Pose; cauda: 0 | 1; fechado: boolean; cabecaBaixa: boolean } {
@@ -121,6 +121,24 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
     estado.current.particulas.push({ x, y, vx: 0, vy: -18, vida: 1.2, total: 1.2, cor, tipo: "texto", texto: t });
   }, []);
 
+  const interagirCasinha = useCallback((casinha: Caixa) => {
+    const e = estado.current;
+    const g = e.gatos[e.controlado];
+    if (!g || casinhaAoAlcance(HUB.caixas, g.corpo) !== casinha) return;
+    e.ultimoComando = e.t;
+    if (g.casinha) {
+      g.casinha = undefined;
+      g.anim = "nada";
+      g.paradoDesde = e.t;
+      return;
+    }
+    const entrada = entradaCasinha(casinha);
+    g.casinha = casinha;
+    g.anim = "dormir";
+    g.corpo = { ...g.corpo, x: entrada.x, vx: 0, vy: 0 };
+    texto(entrada.x, casinha.y - 4, "Zzz…", "#818cf8");
+  }, [texto]);
+
   // ---------- laço do jogo ----------
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
@@ -152,7 +170,12 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
         let entrada;
         if (jogador) {
           entrada = lerEntrada(controles.current);
-          if (Math.abs(entrada.dir) > 0.1 || entrada.pular || entrada.descer) { g.anim = "nada"; g.paradoDesde = t; e.ultimoComando = t; }
+          if (Math.abs(entrada.dir) > 0.1 || entrada.pular || entrada.descer) {
+            g.casinha = undefined;
+            g.anim = "nada";
+            g.paradoDesde = t;
+            e.ultimoComando = t;
+          }
         } else {
           const rato = e.ratos.find(r => r.voltaEm === null && distancia(r.corpo, g.corpo) < 110);
           const presa = bolaViva ? { x: bolaViva.x, y: bolaViva.y + bolaViva.r } : rato ? { x: rato.corpo.x, y: rato.corpo.y } : null;
@@ -160,6 +183,10 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
           g.ia = d.ia;
           entrada = (g.ia.modo === "brincar" || g.ia.modo === "comer" || g.ia.modo === "dormir") ? { dir: 0, pular: false, descer: false } : d.entrada;
           g.anim = g.ia.modo === "brincar" ? (g.ia.acao === "arranhar" ? "arranhar" : "patada") : g.ia.modo === "comer" ? "comer" : g.ia.modo === "dormir" ? "dormir" : (t < g.animAte ? g.anim : "nada");
+        }
+        if (g.casinha) {
+          if (Math.random() < dt) e.particulas.push({ x: g.corpo.x + 5, y: g.casinha.y + 5, vx: 8, vy: -12, vida: 1.6, total: 1.6, cor: "#818cf8", tipo: "z" });
+          return;
         }
         g.corpo = passoCorpo(g.corpo, plats, dt, entrada, t);
         if (Math.abs(g.corpo.vx) > 6 || !g.corpo.noChao) g.paradoDesde = t;
@@ -237,7 +264,7 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
       e.balanco = e.balanco.map(v => Math.max(0, v - dt * 1.2));
       e.particulas = passoParticulas(e.particulas, dt);
       // Parado por 10 s: o gatinho volta a se mexer sozinho e é preciso escolher um de novo.
-      if (e.controlado >= 0 && t - e.ultimoComando > TEMPO_SOLTA) {
+      if (e.controlado >= 0 && !e.gatos[e.controlado].casinha && t - e.ultimoComando > TEMPO_SOLTA) {
         const solto = e.gatos[e.controlado];
         solto.ia = { modo: "parar", ate: t + 0.8 };
         solto.anim = "nada";
@@ -250,7 +277,11 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
       const focoX = focoTour.current?.x ?? jogador?.corpo.x ?? camera.current + vista / 2;
       const alvoCam = Math.max(0, Math.min(LARGURA - vista, focoX - vista / 2));
       camera.current += (alvoCam - camera.current) * Math.min(1, dt * 5);
-      if (jogador && naPorta && controles.current.interagir !== interagirVisto) onJogar(jogador.pelagem);
+      if (jogador && controles.current.interagir !== interagirVisto) {
+        const casinha = casinhaAoAlcance(HUB.caixas, jogador.corpo);
+        if (casinha) interagirCasinha(casinha);
+        else if (naPorta) onJogar(jogador.pelagem);
+      }
       interagirVisto = controles.current.interagir;
 
       // ---------- desenho ----------
@@ -263,10 +294,22 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
       for (const b of e.bolas) desenharBola(ctx, b);
       for (const r of e.ratos) if (r.voltaEm === null) desenharRato(ctx, Math.floor(t * 10) % 2 as 0 | 1, r.corpo.x, r.corpo.y, r.corpo.virado, "#6b7280");
       [...e.gatos.map((g, i) => ({ g, i }))].sort((a, b) => a.g.corpo.y - b.g.corpo.y).forEach(({ g }) => {
-        desenharGato(ctx, g.pelagem, poseDe(g, t), g.corpo.x, g.corpo.y, g.corpo.virado);
+        if (g.casinha) {
+          const entrada = entradaCasinha(g.casinha);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(entrada.x, entrada.y, entrada.r, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.translate(entrada.x, entrada.y + 6);
+          ctx.scale(0.72, 0.72);
+          desenharGato(ctx, g.pelagem, { pose: "parado", cauda: 0, fechado: true, cabecaBaixa: true }, 0, 0, g.corpo.virado);
+          ctx.restore();
+        } else {
+          desenharGato(ctx, g.pelagem, poseDe(g, t), g.corpo.x, g.corpo.y, g.corpo.virado);
+        }
       });
       // Nos últimos 3 s antes de soltar, a setinha pisca.
-      if (jogador && (t - e.ultimoComando < TEMPO_SOLTA - 3 || Math.floor(t * 6) % 2 === 0)) desenharMarcador(ctx, jogador.corpo.x, jogador.corpo.y, t);
+      if (jogador && !jogador.casinha && (t - e.ultimoComando < TEMPO_SOLTA - 3 || Math.floor(t * 6) % 2 === 0)) desenharMarcador(ctx, jogador.corpo.x, jogador.corpo.y, t);
       desenharParticulas(ctx, e.particulas);
       ctx.restore();
 
@@ -275,7 +318,7 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [controles, emitir, texto, onJogar, vista]);
+  }, [controles, emitir, texto, onJogar, vista, interagirCasinha]);
 
   // ---------- mouse/toque: pegar e jogar bolinhas, clicar nos gatos ----------
   const ponto = (ev: EventoPonteiro<HTMLCanvasElement>) => {
@@ -316,6 +359,13 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
       return;
     }
     if (inicio.current && distancia(inicio.current, p) > 6) return;
+    const jogador = e.gatos[e.controlado];
+    const casinha = jogador && casinhaAoAlcance(HUB.caixas, jogador.corpo);
+    if (casinha && p.x >= casinha.x && p.x <= casinha.x + casinha.w && p.y >= casinha.y && p.y <= casinha.y + casinha.h) {
+      interagirCasinha(casinha);
+      setSelecionado(null);
+      return;
+    }
     const i = e.gatos.findIndex(g => Math.abs(g.corpo.x - p.x) < 11 && p.y <= g.corpo.y + 2 && p.y >= g.corpo.y - GATO_H - 2);
     if (i >= 0) {
       setSelecionado({ i, fala: sortear(FALAS[e.gatos[i].pelagem] ?? ["Miau!"]) });
@@ -378,6 +428,7 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
   const e = estado.current;
   const jogador = e.controlado >= 0 ? e.gatos[e.controlado] : null;
   const naPorta = !!jogador && e.porta > 0.6;
+  const casinha = jogador && casinhaAoAlcance(HUB.caixas, jogador.corpo);
   const gSel = selecionado ? e.gatos[selecionado.i] : null;
   const posSel = gSel ? pct(gSel.corpo.x, gSel.corpo.y - GATO_H - 4) : null;
   const porta = HUB.porta!;
@@ -394,7 +445,7 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
       { titulo: "Ratinhos de brinquedo", texto: "Esbarre neles para empurrar pelas prateleiras.", alvo: () => { const b = s.bolas.find(x => !x.quica)!; return { x: b.x, y: b.y }; }, raio: 5 },
       { titulo: "Ratos de verdade!", texto: "Eles fogem pulando entre os puleiros, que nem pique-pega. Encoste neles para pegar! Os botões + e − do ratinho, lá no canto, colocam e tiram ratos (pode deixar em 0).", alvo: () => { const r = s.ratos.find(x => x.voltaEm === null) ?? s.ratos[0]; return r ? { x: r.corpo.x, y: r.corpo.y - 3 } : null; }, raio: 6 },
       { titulo: "Potinhos", texto: "Pare perto do potinho para comer. Nhac nhac!", alvo: () => ({ x: HUB.potes[0].x, y: HUB.potes[0].y - 4 }), raio: 5 },
-      { titulo: "Caixinhas", texto: "Os gatinhos gostam de tirar uma soneca aqui. Clique num gato dormindo para acordá-lo.", alvo: () => { const c = HUB.caixas[0]; return { x: c.x + Math.min(c.w / 2, 22), y: c.y + c.h * 0.55 }; }, raio: 7 },
+      { titulo: "Caixinhas", texto: "Chegue perto da entrada e toque em Dormir (ou aperte E). Para sair da casinha, toque em Acordar ou volte a andar.", alvo: () => { const c = HUB.caixas[0]; return { x: c.x + Math.min(c.w / 2, 22), y: c.y + c.h * 0.55 }; }, raio: 7 },
       { titulo: "A portinha", texto: "Chegue perto e toque em Jogar (ou aperte E) para o minigame Caça ao rato. Tem ranking!", alvo: () => ({ x: porta.x + porta.w / 2, y: porta.y + porta.h / 2 }), raio: 7 },
     ];
   }, [toque, porta]);
@@ -403,14 +454,26 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
     <div className="relative" data-denso>
       <div className="relative overflow-hidden rounded-2xl border-4 border-slate-900 bg-white shadow-[6px_6px_0_#0f172a]" style={{ aspectRatio: `${vista} / ${ALTURA}` }}>
         <canvas ref={canvas} width={vista} height={ALTURA} className="block h-full w-full touch-none" style={{ imageRendering: "pixelated" }}
-          onPointerDown={baixo} onPointerMove={mover} onPointerUp={cima} onPointerCancel={cima}
+          onPointerDown={baixo} onPointerMove={mover} onPointerUp={cima} onPointerCancel={() => {
+            inicio.current = null;
+            const e = estado.current;
+            if (e.segurada) {
+              e.bolas[e.segurada.i].segurada = false;
+              e.segurada = null;
+            }
+          }}
           role="img" aria-label="Puleiro dos gatinhos: gatos andando, bolinhas, cordinhas, arranhadores e ratos" />
 
         {gSel && posSel && (
           <div className="pointer-events-none absolute z-10 flex -translate-x-1/2 -translate-y-full flex-col items-center gap-1 transition-[left,top] duration-200 ease-linear" style={{ left: `${posSel.x}%`, top: `${posSel.y}%` }}>
             {selecionado!.i !== e.controlado && (
               <button type="button" className="pointer-events-auto animate-surgir rounded-lg border-2 border-slate-900 bg-yellow-300 px-2 py-0.5 font-['Press_Start_2P'] text-[8px] text-slate-900 shadow-[2px_2px_0_#0f172a] hover:bg-yellow-200 sm:text-[9px]"
-                onClick={() => { estado.current.controlado = selecionado!.i; estado.current.ultimoComando = estado.current.t; setSelecionado(null); }}>
+                onClick={() => {
+                  if (jogador?.casinha) interagirCasinha(jogador.casinha);
+                  estado.current.controlado = selecionado!.i;
+                  estado.current.ultimoComando = estado.current.t;
+                  setSelecionado(null);
+                }}>
                 Controlar
               </button>
             )}
@@ -422,10 +485,12 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
           </div>
         )}
 
-        {!jogador && !tour && !gSel && (
-          <p className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 animate-entrada whitespace-nowrap rounded-xl border-2 border-slate-900 bg-yellow-300 px-3 py-1.5 font-['Press_Start_2P'] text-[8px] text-slate-900 shadow-[2px_2px_0_#0f172a] sm:text-[10px]">
-            Clique num gatinho e toque em Controlar
-          </p>
+        {casinha && !tour && (
+          <button type="button" onClick={() => interagirCasinha(casinha)}
+            className="absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-xl border-2 border-slate-900 bg-indigo-100 px-2 py-2 font-['Press_Start_2P'] text-[8px] text-indigo-950 shadow-[2px_2px_0_#0f172a] hover:bg-indigo-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600"
+            style={{ left: `${Math.max(14, Math.min(86, pct(entradaCasinha(casinha).x, 0).x))}%`, top: `${pct(0, casinha.y - 2).y}%` }}>
+            {jogador?.casinha ? "Acordar" : "Dormir"}
+          </button>
         )}
 
         {naPorta && jogador && (
@@ -467,12 +532,19 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
       {toque && (
         <div className="relative mt-3 h-28 rounded-2xl border-4 border-slate-900 bg-indigo-100 shadow-[4px_4px_0_#0f172a]" aria-label="Controles">
           <Joystick controles={controles} />
-          <p className="pointer-events-none absolute inset-x-28 top-1/2 -translate-y-1/2 text-center font-['Press_Start_2P'] text-[7px] leading-4 text-indigo-400">arraste as bolinhas com o dedo</p>
         </div>
+      )}
+      {!jogador && !tour && !gSel && (
+        <p className="mx-auto mt-3 w-fit max-w-full rounded-xl border-2 border-slate-900 bg-yellow-300 px-3 py-2 text-center font-['Press_Start_2P'] text-[8px] leading-relaxed text-slate-900 shadow-[2px_2px_0_#0f172a] sm:text-[10px]">
+          Clique num gatinho e toque em Controlar
+        </p>
+      )}
+      {toque && (
+        <p className="mt-2 text-center text-xs font-medium text-slate-600">Arraste as bolinhas com o dedo.</p>
       )}
       {!toque && (
         <p className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-semibold text-slate-500">
-          {[["A", "D", "andar"], ["W", "Espaço", "pular"], ["S", "descer"], ["E", "jogar na porta"]].map(l => (
+          {[["A", "D", "andar"], ["W", "Espaço", "pular"], ["S", "descer"], ["E", "interagir"]].map(l => (
             <span key={l.join()} className="inline-flex items-center gap-1">
               {l.slice(0, -1).map(k => <kbd key={k} className="rounded-md border-2 border-b-4 border-slate-300 bg-white px-1.5 py-0.5 font-['Press_Start_2P'] text-[8px] text-slate-700">{k}</kbd>)}
               {l[l.length - 1]}

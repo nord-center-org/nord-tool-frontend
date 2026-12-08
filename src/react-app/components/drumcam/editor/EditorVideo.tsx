@@ -11,6 +11,7 @@ import {
   linearParaDb, mono, moverTrecho, novoProjeto, novoTexto, paraFonte, paraSrt, pedacosEditados, picos, relogioEdicao, sincronizarAudio,
   type CenaEdicao, type Destaque, type EstiloTexto, type ProjetoEdicao, type TextoEdicao, type TipoTransicao,
 } from "@/react-app/utils/editorVideo";
+import { baixarCopiaGaleria } from "@/react-app/utils/exportarGaleria";
 import { edicoes, faixas, galeria, idAleatorio, type ItemGaleria } from "../armazenamento";
 import { BotaoIcone, Deslizador } from "../ui";
 import { MotorEdicao, type FonteEdicao } from "./motor";
@@ -49,6 +50,11 @@ const cenaNoTempo = (cenas: CenaEdicao[], t: number) => [...cenas].reverse().fin
 export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fechar: () => void }) {
   const [projeto, setProjeto] = useState<ProjetoEdicao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [tentativaFontes, setTentativaFontes] = useState(0);
+  const [recuperar, setRecuperar] = useState<ItemGaleria | null>(null);
+  const [restaurandoAudio, setRestaurandoAudio] = useState(false);
+  const [problemaAudio, setProblemaAudio] = useState(false);
+  const audiosDoProjeto = useRef(new Set<string>());
   const [aviso, setAviso] = useState<string | null>(null);
   const [t, setT] = useState(0);
   const [tocando, setTocando] = useState(false);
@@ -68,7 +74,7 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
   const salvamentoTemAlteracao = useRef(false);
   const timerSalvamento = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const salvamento = useMemo(() => new SalvamentoEditor<ProjetoEdicao>(p =>
-    edicoes.guardar({ id: item.id, projeto: p, atualizadoEm: Date.now(), faixas: p.externo ? [p.externo.faixaId] : [] })
+    edicoes.guardar({ id: item.id, projeto: p, atualizadoEm: Date.now(), faixas: [...new Set([...audiosDoProjeto.current, ...(p.externo ? [p.externo.faixaId] : [])])] })
   ), [item.id]);
   const [ondaExterna, setOndaExterna] = useState<{ picos: number[]; duracao: number } | null>(null);
   const [sincronizando, setSincronizando] = useState(false);
@@ -85,12 +91,14 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
     let vivo = true;
     let m: MotorEdicao | null = null;
     (async () => {
+      setErro(null);
       try {
         const lista: FonteEdicao[] = [];
         const cameras: { id: string; nome: string }[] = [];
         if (item.multicam) {
           for (const f of item.multicam.faixas) {
             const blob = await faixas.ler(f.faixaId);
+            if (!blob?.size) throw new Error(`Vídeo da câmera “${f.nome}” não encontrado. A gravação original não foi alterada.`);
             if (blob) { lista.push({ camera: f.camera, blob, inicio: f.inicio }); cameras.push({ id: f.camera, nome: f.nome }); }
           }
         }
@@ -121,11 +129,16 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
         // Drumcam v6: a música de fundo da gravação já entra como áudio importado, no ponto em que tocou.
         const mus = mc?.musica;
         if (mus) padrao.externo = { faixaId: mus.faixaId, nome: mus.nome, deslocamento: mus.deslocamento, ganhoDb: Math.max(-30, Math.min(12, Math.round(linearParaDb(mus.volume) * 2) / 2)), substituir: false };
-        const guardado = await edicoes.ler(item.id).catch(() => undefined);
+        const guardado = await edicoes.ler(item.id);
+        audiosDoProjeto.current = new Set(guardado?.faixas ?? []);
         const p = guardado ? lerProjeto(guardado.projeto, padrao) : padrao;
         m.atualizar(p);
-        if (p.externo) await m.ligarExterno(p.externo.faixaId, await faixas.ler(p.externo.faixaId)).catch(() => undefined);
-        for (const faixa of p.faixasAudio) await m.ligarFaixaAudio(faixa, await faixas.ler(faixa.faixaId)).catch(() => undefined);
+        for (const faixa of p.faixasAudio) {
+          const blob = await faixas.ler(faixa.faixaId);
+          if (!blob?.size) throw new Error(`Não foi possível carregar a trilha “${faixa.nome}”.`);
+          await m.ligarFaixaAudio(faixa, blob);
+        }
+        if (!vivo) return;
         fontes.current = lista;
         motor.current = m;
         m.ouvir((tempo, toca) => { setT(tempo); setTocando(toca); });
@@ -137,7 +150,7 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
       }
     })();
     return () => { vivo = false; m?.fechar(); motor.current = null; };
-  }, [item]);
+  }, [item, tentativaFontes]);
 
   // O programa (canvas) entra na tela.
   useEffect(() => {
@@ -165,6 +178,7 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
 
   const fecharEditor = useCallback(async () => {
     if (fechandoAgora.current || exportacaoAtiva.current) return;
+    if (recuperar && !window.confirm("O exportado não está na Galeria. Fechar e descartar a cópia que está nesta tela?")) return;
     const ultimo = projetoAtual.current;
     if (!ultimo || (ultimo === projetoInicial.current && !salvamentoTemAlteracao.current)) { fechar(); return; }
     fechandoAgora.current = true;
@@ -178,7 +192,7 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
       fechandoAgora.current = false;
       setFechando(false);
     }
-  }, [fechar, salvamento]);
+  }, [fechar, salvamento, recuperar]);
 
   /** Muda o projeto guardando o desfazer (mexidas seguidas do mesmo controle viram uma só). */
   const mudar = useCallback((f: (p: ProjetoEdicao) => ProjetoEdicao, grupo?: string) => {
@@ -195,8 +209,8 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
       return n;
     });
   }, []);
-  const voltar = useCallback(() => { if (!fechandoAgora.current && !exportacaoAtiva.current) setProjeto(p => { const a = desfazer.current.pop(); if (!a || !p) return p; refazer.current.push(p); return a; }); }, []);
-  const avancar = useCallback(() => { if (!fechandoAgora.current && !exportacaoAtiva.current) setProjeto(p => { const a = refazer.current.pop(); if (!a || !p) return p; desfazer.current.push(p); return a; }); }, []);
+  const voltar = useCallback(() => { ultimoGrupo.current = null; if (!fechandoAgora.current && !exportacaoAtiva.current) setProjeto(p => { const a = desfazer.current.pop(); if (!a || !p) return p; refazer.current.push(p); return a; }); }, []);
+  const avancar = useCallback(() => { ultimoGrupo.current = null; if (!fechandoAgora.current && !exportacaoAtiva.current) setProjeto(p => { const a = refazer.current.pop(); if (!a || !p) return p; desfazer.current.push(p); return a; }); }, []);
 
   const total = projeto ? duracaoEditada(projeto.cortes) : 0;
   const tFonte = projeto ? paraFonte(projeto.cortes, t)?.tFonte ?? 0 : 0;
@@ -244,7 +258,7 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
       if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); if (e.shiftKey) avancar(); else voltar(); return; }
       if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); avancar(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (k === " ") { e.preventDefault(); alternar(); }
+      if (k === " ") { if (alvo.closest("button, a[href], [role=button], [role=tab], summary")) return; e.preventDefault(); alternar(); }
       else if (k === "s") dividirAqui();
       else if (k === "i") setMarcas(m => ({ ...m, entrada: t }));
       else if (k === "o") setMarcas(m => ({ ...m, saida: t }));
@@ -310,15 +324,13 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
   };
   /** v8: a música da gravação é da Galeria (apagar a gravação a apaga); trocar ou tirar no editor não pode apagá-la. */
   const musicaDaGravacao = item.multicam?.musica;
-  const apagarFaixaExterna = (faixaId: string) => { if (faixaId !== musicaDaGravacao?.faixaId) void faixas.apagar(faixaId).catch(() => undefined); };
   const usarFaixa = async (arquivo: Blob, nomeFaixa: string) => {
     const m = motor.current;
     if (!m || !projeto) return;
     const faixaId = `ext-${novoId()}`;
     try {
       await faixas.guardar(faixaId, arquivo);
-      if (projeto.externo) apagarFaixaExterna(projeto.externo.faixaId);
-      await m.ligarExterno(faixaId, arquivo);
+      audiosDoProjeto.current.add(faixaId);
       mudar(p => ({ ...p, externo: { faixaId, nome: nomeFaixa, deslocamento: 0, ganhoDb: 0, substituir: false } }));
       await sincronizar(faixaId, arquivo, referenciaAudio);
     } catch (e) {
@@ -348,15 +360,33 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
     if (!mus || !m || !projeto) return;
     const blob = await faixas.ler(mus.faixaId);
     if (!blob) { setAviso("A música desta gravação não está mais no aparelho."); return; }
-    if (projeto.externo) apagarFaixaExterna(projeto.externo.faixaId);
-    await m.ligarExterno(mus.faixaId, blob).catch(() => undefined);
+    audiosDoProjeto.current.add(mus.faixaId);
     mudar(p => ({ ...p, externo: { faixaId: mus.faixaId, nome: mus.nome, deslocamento: mus.deslocamento, ganhoDb: Math.max(-30, Math.min(12, Math.round(linearParaDb(mus.volume) * 2) / 2)), substituir: false } }));
   };
+
+  const externoId = projeto?.externo?.faixaId;
+  const externoNome = projeto?.externo?.nome;
+  const [relerAudio, setRelerAudio] = useState(0);
+  useEffect(() => {
+    const m = motor.current;
+    if (!m) return;
+    let ativo = true;
+    setOndaExterna(null);
+    setProblemaAudio(false);
+    if (!externoId) { m.desligarExterno(); setRestaurandoAudio(false); return; }
+    setRestaurandoAudio(true);
+    void faixas.ler(externoId).then(async blob => {
+      if (!ativo) return;
+      if (!blob?.size) throw new Error("O arquivo de áudio não foi encontrado.");
+      await m.ligarExterno(externoId, blob);
+    }).catch(() => { if (ativo) setProblemaAudio(true); }).finally(() => { if (ativo) setRestaurandoAudio(false); });
+    return () => { ativo = false; m.desligarExterno(); };
+  }, [externoId, relerAudio]);
 
   // ---------------------------------------------------------- exportar
   const exportar = async () => {
     const m = motor.current;
-    if (!m || !projeto || exportacaoAtiva.current || fechandoAgora.current) return;
+    if (!m || !projeto || recuperar || restaurandoAudio || problemaAudio || exportacaoAtiva.current || fechandoAgora.current) return;
     exportacaoAtiva.current = "gravando";
     setFaseExportacao("gravando");
     setExportando(0);
@@ -368,10 +398,12 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
       setFaseExportacao("guardando");
       const ext = blob.type.includes("mp4") ? "mp4" : "webm";
       const base = item.nome.replace(/\.[^.]+$/, "");
-      await galeria.salvar({
+      const pronto: ItemGaleria = {
         id: idAleatorio(), tipo: "video", nome: `${base} (editado).${ext}`, origem: "edicao", criadoEm: Date.now(), duracao: total, tamanho: blob.size,
         mime: blob.type, blob, miniatura: m.comp.miniatura(),
-      });
+      };
+      try { await galeria.salvar(pronto); }
+      catch { setRecuperar(pronto); setAviso("O vídeo foi exportado, mas a Galeria não salvou. Use a cópia abaixo."); return; }
       setAviso("Vídeo editado pronto na Galeria.");
     } catch (e) {
       setAviso(e instanceof ExportacaoCancelada ? e.message
@@ -383,6 +415,15 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
     }
   };
 
+  const recuperarExportacao = async (baixar: boolean) => {
+    if (!recuperar || exportacaoAtiva.current) return;
+    exportacaoAtiva.current = "guardando"; setFaseExportacao("guardando");
+    try {
+      if (baixar) { await baixarCopiaGaleria(recuperar.blob, recuperar.nome, recuperar.mime, () => {}); setAviso("Cópia solicitada. Confira em Downloads."); }
+      else { await galeria.salvar(recuperar); setRecuperar(null); setAviso("Vídeo editado salvo na Galeria."); }
+    } catch { setAviso("A tentativa falhou. O vídeo exportado continua disponível nesta tela."); }
+    finally { exportacaoAtiva.current = null; setFaseExportacao(null); }
+  };
   const baixarSrt = () => {
     if (!projeto) return;
     const a = document.createElement("a");
@@ -409,7 +450,7 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
         </p>
         <BotaoIcone rotulo="Desfazer (Ctrl+Z)" onClick={voltar} disabled={!desfazer.current.length}><Undo2 className="h-4 w-4" /></BotaoIcone>
         <BotaoIcone rotulo="Refazer (Ctrl+Shift+Z)" onClick={avancar} disabled={!refazer.current.length}><Redo2 className="h-4 w-4" /></BotaoIcone>
-        <button type="button" onClick={() => void exportar()} disabled={!projeto || faseExportacao !== null || fechando}
+        <button type="button" onClick={() => void exportar()} disabled={!projeto || !!recuperar || restaurandoAudio || problemaAudio || faseExportacao !== null || fechando}
           className="inline-flex h-8 items-center gap-1.5 rounded-md bg-red-600 px-3 text-xs font-black text-white hover:bg-red-500 disabled:opacity-50">
           <Download className="h-4 w-4" />Exportar
         </button>
@@ -417,8 +458,10 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
 
       {fechando && <p role="status" className="px-2 py-1 text-xs text-slate-300">Salvando a edição antes de fechar…</p>}
       {avisoSalvamento && <p role="alert" className="px-2 py-1 text-xs text-amber-200">{avisoSalvamento}</p>}
+      {recuperar && <div role="alert" className="flex flex-wrap items-center gap-2 bg-amber-950 px-3 py-2 text-xs text-amber-200">A edição pronta ainda não está na Galeria. <button type="button" disabled={faseExportacao !== null} className="underline" onClick={() => void recuperarExportacao(true)}>Baixar cópia</button><button type="button" disabled={faseExportacao !== null} className="underline" onClick={() => void recuperarExportacao(false)}>Tentar salvar novamente</button></div>}
+      {problemaAudio && <div role="alert" className="bg-amber-950 px-3 py-2 text-xs text-amber-200">Não foi possível carregar o áudio {externoNome}. <button type="button" className="underline" onClick={() => setRelerAudio(n => n + 1)}>Tentar de novo</button></div>}
       {erro ? (
-        <p role="alert" className="m-6 rounded-md bg-red-950/60 p-4 text-sm text-red-200">{erro}</p>
+        <p role="alert" className="m-6 rounded-md bg-red-950/60 p-4 text-sm text-red-200">{erro} <button type="button" className="ml-2 underline" onClick={() => setTentativaFontes(n => n + 1)}>Tentar de novo</button></p>
       ) : !projeto ? (
         <p className="m-auto flex items-center gap-2 text-sm text-slate-400"><Loader2 className="h-4 w-4 animate-spin" />Abrindo as câmeras…</p>
       ) : (<>
@@ -488,7 +531,7 @@ export default function EditorVideo({ item, fechar }: { item: ItemGaleria; fecha
                 <PainelAudio projeto={projeto} mudar={mudar} intervaloAlvo={intervaloAlvo} nomeCam={nomeCam} corCam={corCam} irParaGravacao={tf => motor.current?.irParaGravacao(tf)}
                   importar={f => void importarAudio(f)} sincronizando={sincronizando} referencia={referenciaAudio} setReferencia={setReferenciaAudio}
                   ressincronizar={async () => { const e = projeto.externo; if (!e) return; const b = await faixas.ler(e.faixaId); if (b) await sincronizar(e.faixaId, b, referenciaAudio); }}
-                  removerExterno={() => { const e = projeto.externo; if (!e) return; motor.current?.desligarExterno(); apagarFaixaExterna(e.faixaId); setOndaExterna(null); mudar(p => ({ ...p, externo: null })); }}
+                  removerExterno={() => mudar(p => ({ ...p, externo: null }))}
                   repertorio={repertorio?.lista ?? null} carregarRepertorio={carregarRepertorio} escolherDoRepertorio={id => void escolherDoRepertorio(id)}
                   voltarMusicaDaGravacao={musicaDaGravacao && projeto.externo?.faixaId !== musicaDaGravacao.faixaId ? () => void voltarMusicaDaGravacao() : undefined} />
               )}

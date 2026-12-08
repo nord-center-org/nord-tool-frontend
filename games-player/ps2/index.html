@@ -9,8 +9,8 @@
     <script type="module" src="/src/react-app/games-player/ps2Player.ts"></script>
   </head>
   <body>
-    <main>
-      <a href="/gestao/games?aba=biblioteca">← Voltar à biblioteca</a>
+    <main id="player">
+      <div class="preparo"><a href="/gestao/games?aba=biblioteca">← Voltar à biblioteca</a>
       <header>
         <p class="eyebrow">Nord Games · Experimental</p>
         <h1>PS2 no navegador</h1>
@@ -18,35 +18,35 @@
       </header>
       <section aria-labelledby="iniciar">
         <h2 id="iniciar">Disco local</h2>
-        <label for="iso">Escolher arquivo .iso</label>
-        <input id="iso" type="file" accept=".iso,application/x-iso9660-image" disabled>
-        <p id="estado" role="status" aria-live="polite">Verificando o suporte do navegador…</p>
+        <div id="seletor-iso"><label for="iso">Escolher arquivo .iso</label>
+        <input id="iso" type="file" accept=".iso,application/x-iso9660-image" disabled></div>
+        <div id="preparo-estado"><p id="estado" role="status" aria-live="polite">Verificando o suporte do navegador…</p></div>
         <p id="aviso" role="alert" hidden></p>
-        <button type="button" id="trocar" hidden>Voltar à biblioteca</button>
+        <p id="reinicio-ps2" hidden><a href="/games-player/ps2/index.html">Escolher outra ISO</a></p><span id="sair-preparo"><button type="button" id="trocar" hidden>Voltar à biblioteca</button></span>
+      </section></div>
+      <section class="palco" aria-label="Jogo de PlayStation 2">
+<canvas id="outputCanvas" width="640" height="480" tabindex="0" aria-label="Tela do emulador PlayStation 2"></canvas>
+<div class="barra-palco"><button type="button" id="abrir-ajustes" aria-label="Configurações do jogo" title="Configurações do jogo"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.7 3 2 .9 2.8-1.3 2 3.5-2.1 2.1v3.6l2.1 2.1-2 3.5-2.8-1.3-2 .9-.7 3h-4l-.7-3-2-.9-2.8 1.3-2-3.5 2.1-2.1v-3.6L2.5 8.1l2-3.5 2.8 1.3 2-.9z"/></svg></button><button type="button" id="sair-jogo" class="botao-icone" aria-label="Voltar &agrave; biblioteca" title="Voltar &agrave; biblioteca" hidden>&#215;</button></div>
+<div id="toque" aria-label="Controle de toque"></div>
       </section>
-      <section aria-labelledby="jogo">
-        <div class="topo-jogo"><h2 id="jogo">Tela</h2><button type="button" id="abrir-ajustes" aria-label="Configurações do jogo" title="Configurações do jogo"><span aria-hidden="true">⚙</span></button></div>
-        <dialog id="ajustes" aria-labelledby="tit-ajustes"><form method="dialog">
-          <h2 id="tit-ajustes">Configurações do jogo</h2>
-          <fieldset><legend>Ambiente online</legend><p>Sessão local. O piloto PS2 não tem partida online.</p></fieldset>
-          <fieldset><legend>Áudio</legend><p>O volume deste emulador é ajustado no aparelho.</p></fieldset>
-          <fieldset><legend>Vídeo</legend><label>Tamanho da tela <select data-video><option value="original">Ajustar sem cortar</option><option value="amplo">Tela maior sem cortar</option><option value="4:3">Formato 4:3</option><option value="16:9">Esticar para 16:9</option></select></label></fieldset>
-          <fieldset><legend>Controles</legend><label><input type="checkbox" data-toque checked> Mostrar controle virtual</label></fieldset>
-          <button>Voltar ao jogo</button>
-        </form></dialog>
-        <canvas id="outputCanvas" width="640" height="480" tabindex="0" aria-label="Tela do emulador PlayStation 2"></canvas>
-        <p id="fps" aria-live="off"></p>
-        <details id="instrucoes" open>
-          <summary>Controles</summary>
-          <p>Com a tela em foco: setas, A (quadrado), Z (cruz), S (triângulo), X (círculo), Enter (Start), Backspace (Select). Analógicos: F/H/T/G e J/L/I/K; ombros: 1/2/3 e 8/9/0.</p>
-          <div id="toque" aria-label="Controle de toque"></div>
-        </details>
-      </section>
-      <aside>
+<dialog id="ajustes" aria-labelledby="tit-ajustes"><form method="dialog">
+          <header class="ajustes-topo">
+  <div class="ajustes-titulo"><h2 id="tit-ajustes">Configura&ccedil;&otilde;es do jogo</h2>
+  <button type="submit" class="botao-icone" aria-label="Fechar configura&ccedil;&otilde;es" title="Fechar configura&ccedil;&otilde;es">&#215;</button></div>
+  <label class="busca-ajustes"><span>Buscar nos ajustes</span><input type="search" data-settings-search placeholder="Ex.: volume, tela cheia, controle" autocomplete="off" autofocus></label>
+</header>
+<p data-settings-empty role="status" hidden>Nenhum ajuste encontrado. Tente outro termo.</p>
+
+          <section class="grupo-ajustes" data-settings-group data-search="multiplayer partida sala internet local convite código conexão"><h3>Online</h3><p>Sessão local. O piloto PS2 não tem partida online.</p></section>
+          <section class="grupo-ajustes" data-settings-group data-search="som volume silenciar mudo autoplay ativar"><h3>&Aacute;udio</h3><p>O volume deste emulador é ajustado no aparelho.</p></section>
+          <section class="grupo-ajustes" data-settings-group data-search="tela cheia resolução formato tamanho proporção zoom"><h3>V&iacute;deo</h3><label>Tamanho da tela <select data-video><option value="original">Ajustar sem cortar</option><option value="amplo">Tela maior sem cortar</option><option value="4:3">Formato 4:3</option><option value="16:9">Esticar para 16:9</option></select></label><button type="button" id="tela-cheia" hidden>Tela cheia</button></section>
+          <section class="grupo-ajustes" data-settings-group data-search="gamepad joystick USB Bluetooth teclado toque virtual físico"><h3>Controles</h3><label><input type="checkbox" data-toque checked> Mostrar controle virtual</label><fieldset data-gamepad><legend>Controle f&iacute;sico</legend></fieldset></section>
+          <section class="grupo-ajustes" data-settings-group data-search="licença sessão emulador save fps desempenho compatibilidade instruções"><h3>Sobre a sess&atilde;o</h3><div id="sessao"></div><p id="fps" aria-live="off"></p><p>Com a tela em foco: setas, A (quadrado), Z (cruz), S (triângulo), X (círculo), Enter (Start), Backspace (Select). Analógicos: F/H/T/G e J/L/I/K; ombros: 1/2/3 e 8/9/0.</p><aside>
         <h2>Limites do piloto</h2>
         <p>Nem toda ISO funciona. O desempenho varia por aparelho; o app Android ainda não foi validado. Nesta versão, saves não são preservados ao sair ou trocar o disco.</p>
         <a href="./runtime/LICENSE.txt">Licença do núcleo Play!</a>
-      </aside>
+      </aside></section><div class="acoes-menu"><button type="button" id="voltar-biblioteca">Voltar &agrave; biblioteca do NordTool</button></div><p id="erro-tela-cheia" role="status" hidden>O navegador n&atilde;o liberou a tela cheia.</p><button type="submit">Voltar ao jogo</button>
+        </form></dialog>
     </main>
     <noscript>Ative JavaScript para usar o emulador.</noscript>
   </body>
