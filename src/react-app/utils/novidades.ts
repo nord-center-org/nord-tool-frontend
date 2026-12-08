@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-08-games-capas-biblioteca",
+    data: "2026-12-08",
+    titulo: "Nord Games: nomes e capas da biblioteca",
+    texto: "A biblioteca mostra os nomes escolhidos para os jogos e as capas novas de Truco e Tetris.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-07-games-biblioteca-copa",
     data: "2026-12-07",
     titulo: "Nord Games: biblioteca unificada e Modo Copa",

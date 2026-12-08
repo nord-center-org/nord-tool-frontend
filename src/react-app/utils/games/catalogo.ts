@@ -1,7 +1,7 @@
 import { NOME_BOMBAS } from "./nomeBombas.ts";
 /**
  * Catálogo da Central de Jogos: os 21 títulos, com categoria, jogadores, 2D/3D, regras, controles e modos.
- * Regras e jogabilidade seguem as do gênero de referência; nomes, personagens, arte e sons são próprios do NordTool.
+ * Regras e jogabilidade seguem as do gênero de referência; personagens, arte e sons são próprios do NordTool.
  */
 
 export type Categoria = "Ação" | "Arena" | "Corrida" | "Estratégia" | "Cartas" | "Cooperativo" | "Puzzle" | "Ritmo" | "Aventura";
@@ -32,13 +32,13 @@ export type Motivo = "grade" | "cartas" | "mira" | "estrada" | "pista" | "panela
 const CONTROLES_PADRAO = ["Setas/WASD: mover", "Espaço/Z: ação principal", "X/Shift: ação secundária", "Esc/P: pausa"];
 
 
-// Apelidos de avaliação no localhost. As versões publicadas mantêm os nomes originais.
-const TITULOS_DA_PREVIA: Readonly<Record<string, string | undefined>> = {
+// Títulos de exibição escolhidos pelo responsável do NordTool. IDs e referências internas não mudam.
+const TITULOS_PUBLICOS: Readonly<Record<string, string | undefined>> = {
   fighter: "Metal Slug",
   fps: "Krunker",
   ritmo: "Guitar hero",
   batata: "Hot Potato",
-  bombas: "Bomberman",
+  bombas: NOME_BOMBAS,
   caos: "Fast and Furious",
   cartas: "Uno",
   chefao: "Big Boss",
@@ -70,7 +70,7 @@ const naVitrine = (jogo: Jogo) => !OCULTOS_NA_VITRINE.has(jogo.id);
 
 const CATALOGO_ORIGINAL: Jogo[] = [
   {
-    id: "bombas", nome: NOME_BOMBAS, resumo: "Arena em grade: exploda caixas, pegue power-ups e seja o último de pé.",
+    id: "bombas", nome: "Bombas Táticas", resumo: "Arena em grade: exploda caixas, pegue power-ups e seja o último de pé.",
     categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 1, disponivel: true,
     modos: ["Sobrevivência", "Times", "Caça às Moedas", "Campanha"],
     regras: [
@@ -276,12 +276,12 @@ const CATALOGO_ORIGINAL: Jogo[] = [
   {id:"tycoon",nome:"Império de Bairro",resumo:"Compre terrenos, cobre aluguel e construa empreendimentos em um tabuleiro de 40 casas.",categoria:"Estratégia",dimensao:"2D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Tabuleiro","Speed Tycoon (180 s)","Aliança Coop"],regras:["Compre terrenos livres, pague aluguel, construa casas e some o valor das propriedades ao saldo.","A Copa Speed começa com propriedades e saldo reduzido; vence o maior patrimônio ao fim de 180 s.","No modo Aliança, jogadores compartilham o objetivo econômico contra outra equipe."],controles:["Espaço/Z: rolar dados e encerrar turno","X/Shift: comprar terreno ou construir"],cores:["#14532d","#facc15","#38bdf8"],motivo:"coroa"},
 ];
 
-export const JOGOS = import.meta.env?.DEV === true
-  ? CATALOGO_ORIGINAL.map(jogo => {
-      const titulo = TITULOS_DA_PREVIA[jogo.id];
-      return titulo ? { ...jogo, nome: titulo } : jogo;
-    })
-  : CATALOGO_ORIGINAL;
+const nomesOriginais = new Map(CATALOGO_ORIGINAL.map(jogo => [jogo.id, jogo.nome]));
+
+export const JOGOS = CATALOGO_ORIGINAL.map(jogo => {
+  const nome = TITULOS_PUBLICOS[jogo.id];
+  return nome ? { ...jogo, nome } : jogo;
+});
 
 export const JOGOS_DA_VITRINE = JOGOS.filter(naVitrine);
 
@@ -297,7 +297,7 @@ export function filtrarJogos(lista: Jogo[], f: FiltrosCentral, favoritos: Set<st
   if (f.plataforma && f.plataforma !== "nord") return [];
   return lista
     .filter(naVitrine)
-    .filter(j => !t || semAcento(`${j.nome} ${j.resumo} ${j.categoria} ${j.modos.join(" ")}`).includes(t))
+    .filter(j => !t || semAcento(`${j.nome} ${nomesOriginais.get(j.id) ?? ""} ${j.resumo} ${j.categoria} ${j.modos.join(" ")}`).includes(t))
     .filter(j => !f.categoria || j.categoria === f.categoria)
     .filter(j => f.jogadores === null || (j.minJogadores <= f.jogadores && j.maxJogadores >= f.jogadores))
     .filter(j => !f.dimensao || j.dimensao === f.dimensao)

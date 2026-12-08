@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CAPAS_JOGOS } from "./capasJogos.ts";
 import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos } from "./catalogo.ts";
 
 test("32 jogos, ids únicos, 1 a 8 jogadores", () => {
@@ -16,13 +17,27 @@ test("32 jogos, ids únicos, 1 a 8 jogadores", () => {
   }
 });
 
-test("nenhum nome de jogo comercial nos títulos", () => {
+test("os 30 jogos públicos usam exclusivamente os nomes escolhidos, sem sufixo Nord-Edition", () => {
+  const aprovados = {
+    fighter: "Metal Slug", fps: "Krunker", ritmo: "Guitar hero", batata: "Hot Potato",
+    bombas: "Bomberman", caos: "Fast and Furious", cartas: "Uno", chefao: "Big Boss",
+    coroa: "Usurper", mineracao: "Dynamike Rush", espacial: "Space Run", cozinha: "Overcooked",
+    defesa: "Tower Defense", encaixe: "Tetris", masmorra: "Dungeon Knight", futebol: "Fifa Street",
+    naval: "Naval war", horda: "Call of zombie", tycoon: "Banco imobiliário", kart: "Nord Kart Deluxe",
+    domino: "Dominó", micro: "Fórmula 1", run: "1945", parkour: "Parkour", pescaria: "Deep fishing",
+    arkanoid: "Arkanoid", hexagonos: "Splef", tanques: "Tank war", torres: "Worms", truco: "Truco",
+  };
+  assert.deepEqual(Object.fromEntries(JOGOS_DA_VITRINE.map(j => [j.id, j.nome])), aprovados);
   const proibidos = /krunker|gta|overcooked|uno\b|bomberman|mario|tetris|fall guys|battleship/i;
-  for (const j of JOGOS) assert.ok(!proibidos.test(`${j.nome} ${j.resumo}`), j.nome);
+  for (const j of JOGOS) {
+    assert.ok(!proibidos.test(j.resumo), j.id);
+    if (!(j.id in aprovados)) assert.ok(!proibidos.test(j.nome), j.nome);
+  }
 });
 
 test("filtros da Central: busca sem acento, jogadores, 2D/3D, favoritos e disponíveis primeiro", () => {
   assert.deepEqual(filtrarJogos(JOGOS, { ...FILTROS_CENTRAL, busca: "sumo" }, new Set()).map(j => j.id), ["hexagonos"]);
+  assert.deepEqual(filtrarJogos(JOGOS, { ...FILTROS_CENTRAL, busca: "splef" }, new Set()).map(j => j.id), ["hexagonos"]);
   assert.ok(filtrarJogos(JOGOS, { ...FILTROS_CENTRAL, dimensao: "3D" }, new Set()).every(j => j.dimensao === "3D"));
   assert.ok(filtrarJogos(JOGOS, { ...FILTROS_CENTRAL, jogadores: 8 }, new Set()).every(j => j.maxJogadores >= 8));
   assert.deepEqual(filtrarJogos(JOGOS, { ...FILTROS_CENTRAL, soFavoritos: true }, new Set(["cartas"])).map(j => j.id), ["cartas"]);
@@ -59,4 +74,15 @@ test("a curadoria nunca recomenda um título ausente ou indisponível", () => {
   const reduzido = JOGOS.filter(j => j.id !== "bombas").map(j => j.id === "kart" ? { ...j, disponivel: false } : j);
   assert.deepEqual(destaquesDaCentral(reduzido).map(j => j.id), ["cozinha", "hexagonos", "encaixe"]);
   assert.deepEqual(destaquesDaCentral([]), []);
+});
+
+test("todos os jogos da vitrine têm capa JPEG presente no bundle", () => {
+  assert.deepEqual(Object.keys(CAPAS_JOGOS).sort(), JOGOS_DA_VITRINE.map(j => j.id).sort());
+  for (const j of JOGOS_DA_VITRINE) {
+    const capa = CAPAS_JOGOS[j.id];
+    assert.ok(capa?.startsWith("/games-player/capas/"), j.id);
+    const bytes = readFileSync(new URL("../../../../public" + capa, import.meta.url));
+    assert.equal(bytes.readUInt16BE(0), 0xffd8, j.id);
+    assert.equal(bytes.readUInt16BE(bytes.length - 2), 0xffd9, j.id);
+  }
 });
