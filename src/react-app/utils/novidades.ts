@@ -17,6 +17,20 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-07-games-biblioteca-copa",
+    data: "2026-12-07",
+    titulo: "Nord Games: biblioteca unificada e Modo Copa",
+    texto: "Busque e filtre jogos na barra lateral, veja a ficha antes de jogar e monte uma Copa com as rodadas e os jogos que quiser.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
+    id: "2026-12-07-editor-pdf",
+    data: "2026-12-07",
+    titulo: "Edite textos e imagens em PDFs",
+    texto: "Clique em textos e imagens compatíveis para alterá-los no PDF. Gire páginas e assinaturas, aproxime até 1000% e retome seus rascunhos neste aparelho, sem mexer no original.",
+    onde: { rotulo: "Ferramentas → Editor de PDF", caminho: "/ferramentas/editor-pdf" },
+  },
+  {
     id: "2026-12-07-editor-imagem-adicionar-camada",
     data: "2026-12-07",
     titulo: "Adicione camadas no editor de fotos",

@@ -140,7 +140,7 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     ctx.fillStyle = "#14532d"; ctx.beginPath(); ctx.ellipse(w * .5, h * .52, w * .42, h * .34, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "#86efac"; ctx.lineWidth = 4; ctx.stroke();
     ctx.fillStyle = "#fff"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center";
-    ctx.fillText("VAZA & BLEFE", w * .5, 28);
+    ctx.fillText("TRUCO", w * .5, 28);
     ctx.font = "bold 15px system-ui"; ctx.fillText(estado.ultimoEvento, w * .5, 52);
     ctx.font = "900 26px system-ui"; ctx.fillText(estado.placar[0] + "  —  " + estado.placar[1], w * .5, h * .2);
     ctx.font = "bold 13px system-ui"; ctx.fillText("Aposta: " + estado.valorAposta + (estado.pendente ? " · RESPONDA" : " tentos"), w * .5, h * .25);

@@ -152,14 +152,15 @@ function nocaute(e: EstadoEncaixe, t: Tabuleiro) {
   e.eventos.push({ tipo: "nocaute", tabuleiro: t.id });
 }
 
-export interface ConfiguracaoEncaixe { modo: ModoEncaixe; jogadores: { bot: Dificuldade | null }[]; semente?: number }
+export interface ConfiguracaoEncaixe {
+  segundos?: number; modo: ModoEncaixe; jogadores: { bot: Dificuldade | null }[]; semente?: number }
 
 export function novaPartidaEncaixe(c: ConfiguracaoEncaixe): EstadoEncaixe {
   const n = Math.max(1, Math.min(8, c.jogadores.length));
   const semente = (c.semente ?? Math.floor(Math.random() * 2 ** 31)) >>> 0;
   const modo: ModoEncaixe = n === 1 ? (c.modo === "versus" ? "maratona" : c.modo) : c.modo === "maratona" ? "versus" : c.modo;
   const e: EstadoEncaixe = {
-    modo, tabuleiros: [], passo: 0, duracao: modo === "versus" ? DURACAO_VERSUS : 30 * 60 * PASSOS_POR_SEGUNDO,
+    modo, tabuleiros: [], passo: 0, duracao: modo === "versus" ? (c.segundos ? Math.max(1, c.segundos) * PASSOS_POR_SEGUNDO : DURACAO_VERSUS) : 30 * 60 * PASSOS_POR_SEGUNDO,
     terminado: false, vencedor: null, eventos: [], sortear: rng(semente ^ 0x9e3779b9),
   };
   e.tabuleiros = Array.from({ length: n }, (_, i) => ({

@@ -360,3 +360,12 @@ export function rotuloDoModo(id: string, modo: string, total: number): string {
   if (!m) return modo;
   return total === 1 && m.rotuloSolo ? m.rotuloSolo.replace(/ \(.*\)$/, "") : m.rotulo;
 }
+
+// Apenas jogos com modalidade competitiva que termina; campanha e importados
+// não participam. Cada rodada da Copa precisa de uma única vitória.
+export const MODOS_COPA_RAPIDA: Readonly<Partial<Record<string, string>>> = {
+  bombas: "sobrevivencia", hexagonos: "queda", encaixe: "versus", cartas: "rapido",
+  coroa: "coroa", truco: "rapido", domino: "rapido", batata: "copa", arkanoid: "copa",
+  micro: "copa", parkour: "copa", futebol: "copa", fighter: "copa", kart: "baloes",
+  ritmo: "duelo", espacial: "corrida", tanques: "matamata", caos: "corrida",
+};

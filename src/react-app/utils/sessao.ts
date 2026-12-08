@@ -127,6 +127,7 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/organizacional/fvs", "FVS"],
   ["/organizacional/fluxograma", "FLUXO_ATIVIDADES"],
   ["/ferramentas/mapas-mentais", "MAPAS_MENTAIS"],
+  ["/ferramentas/editor-pdf", "BLOCO_NOTAS"],
   ["/ferramentas/editor-imagem", "BLOCO_NOTAS"],
   ["/ferramentas/editor-video", "REPERTORIO"],
   ["/ferramentas/editor-audio", "REPERTORIO"],

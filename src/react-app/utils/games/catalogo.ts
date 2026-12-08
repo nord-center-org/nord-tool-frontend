@@ -1,3 +1,4 @@
+import { NOME_BOMBAS } from "./nomeBombas.ts";
 /**
  * Catálogo da Central de Jogos: os 21 títulos, com categoria, jogadores, 2D/3D, regras, controles e modos.
  * Regras e jogabilidade seguem as do gênero de referência; nomes, personagens, arte e sons são próprios do NordTool.
@@ -30,9 +31,46 @@ export type Motivo = "grade" | "cartas" | "mira" | "estrada" | "pista" | "panela
 
 const CONTROLES_PADRAO = ["Setas/WASD: mover", "Espaço/Z: ação principal", "X/Shift: ação secundária", "Esc/P: pausa"];
 
-export const JOGOS: Jogo[] = [
+
+// Apelidos de avaliação no localhost. As versões publicadas mantêm os nomes originais.
+const TITULOS_DA_PREVIA: Readonly<Record<string, string | undefined>> = {
+  fighter: "Metal Slug",
+  fps: "Krunker",
+  ritmo: "Guitar hero",
+  batata: "Hot Potato",
+  bombas: "Bomberman",
+  caos: "Fast and Furious",
+  cartas: "Uno",
+  chefao: "Big Boss",
+  coroa: "Usurper",
+  mineracao: "Dynamike Rush",
+  espacial: "Space Run",
+  cozinha: "Overcooked",
+  defesa: "Tower Defense",
+  encaixe: "Tetris",
+  masmorra: "Dungeon Knight",
+  futebol: "Fifa Street",
+  naval: "Naval war",
+  horda: "Call of zombie",
+  tycoon: "Banco imobiliário",
+  kart: "Nord Kart Deluxe",
+  domino: "Dominó",
+  micro: "Fórmula 1",
+  run: "1945",
+  parkour: "Parkour",
+  pescaria: "Deep fishing",
+  arkanoid: "Arkanoid",
+  hexagonos: "Splef",
+  tanques: "Tank war",
+  torres: "Worms",
+};
+
+const OCULTOS_NA_VITRINE = new Set(["duelo", "reliquia"]);
+const naVitrine = (jogo: Jogo) => !OCULTOS_NA_VITRINE.has(jogo.id);
+
+const CATALOGO_ORIGINAL: Jogo[] = [
   {
-    id: "bombas", nome: "Bombas Táticas", resumo: "Arena em grade: exploda caixas, pegue power-ups e seja o último de pé.",
+    id: "bombas", nome: NOME_BOMBAS, resumo: "Arena em grade: exploda caixas, pegue power-ups e seja o último de pé.",
     categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 1, disponivel: true,
     modos: ["Sobrevivência", "Times", "Caça às Moedas", "Campanha"],
     regras: [
@@ -170,7 +208,7 @@ export const JOGOS: Jogo[] = [
   },
 
   {
-    id: "truco", nome: "Vaza & Blefe", resumo: "Cartas de vaza, manilhas e apostas em duplas.", categoria: "Cartas", dimensao: "2D",
+    id: "truco", nome: "Truco", resumo: "Cartas de vaza, manilhas e apostas em duplas.", categoria: "Cartas", dimensao: "2D",
     minJogadores: 1, maxJogadores: 8, fase: 10, disponivel: true, modos: ["Paulista", "Mineiro", "Rápido (6 tentos)"],
     regras: ["Cada pessoa recebe três cartas e a mão tem até três vazas.", "No Paulista, a manilha muda conforme a vira; no Mineiro, as manilhas são fixas e a mão começa valendo dois tentos.", "Times alternados formam duplas; pedir, aceitar ou correr muda o valor da mão.", "A mão privada só é enviada ao celular da vaga correspondente.", "A partida termina quando um time chega ao alvo de tentos."],
     controles: ["←/→: escolher carta", "Espaço/Z: jogar ou aceitar", "X/Shift: pedir Truco ou subir a aposta", "↓: correr da aposta"],
@@ -238,15 +276,27 @@ export const JOGOS: Jogo[] = [
   {id:"tycoon",nome:"Império de Bairro",resumo:"Compre terrenos, cobre aluguel e construa empreendimentos em um tabuleiro de 40 casas.",categoria:"Estratégia",dimensao:"2D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Tabuleiro","Speed Tycoon (180 s)","Aliança Coop"],regras:["Compre terrenos livres, pague aluguel, construa casas e some o valor das propriedades ao saldo.","A Copa Speed começa com propriedades e saldo reduzido; vence o maior patrimônio ao fim de 180 s.","No modo Aliança, jogadores compartilham o objetivo econômico contra outra equipe."],controles:["Espaço/Z: rolar dados e encerrar turno","X/Shift: comprar terreno ou construir"],cores:["#14532d","#facc15","#38bdf8"],motivo:"coroa"},
 ];
 
-export interface FiltrosCentral { busca: string; categoria: string; jogadores: number | null; dimensao: "" | Dimensao; soFavoritos: boolean; soDisponiveis: boolean }
+export const JOGOS = import.meta.env?.DEV === true
+  ? CATALOGO_ORIGINAL.map(jogo => {
+      const titulo = TITULOS_DA_PREVIA[jogo.id];
+      return titulo ? { ...jogo, nome: titulo } : jogo;
+    })
+  : CATALOGO_ORIGINAL;
 
-export const FILTROS_CENTRAL: FiltrosCentral = { busca: "", categoria: "", jogadores: null, dimensao: "", soFavoritos: false, soDisponiveis: false };
+export const JOGOS_DA_VITRINE = JOGOS.filter(naVitrine);
+
+export type PlataformaDoFiltro = "" | "nord" | "snes" | "ps2";
+export interface FiltrosCentral { busca: string; plataforma: PlataformaDoFiltro; categoria: string; jogadores: number | null; dimensao: "" | Dimensao; soFavoritos: boolean; soDisponiveis: boolean }
+
+export const FILTROS_CENTRAL: FiltrosCentral = { busca: "", plataforma: "", categoria: "", jogadores: null, dimensao: "", soFavoritos: false, soDisponiveis: false };
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function filtrarJogos(lista: Jogo[], f: FiltrosCentral, favoritos: Set<string>): Jogo[] {
   const t = semAcento(f.busca.trim());
+  if (f.plataforma && f.plataforma !== "nord") return [];
   return lista
+    .filter(naVitrine)
     .filter(j => !t || semAcento(`${j.nome} ${j.resumo} ${j.categoria} ${j.modos.join(" ")}`).includes(t))
     .filter(j => !f.categoria || j.categoria === f.categoria)
     .filter(j => f.jogadores === null || (j.minJogadores <= f.jogadores && j.maxJogadores >= f.jogadores))
@@ -257,11 +307,11 @@ export function filtrarJogos(lista: Jogo[], f: FiltrosCentral, favoritos: Set<st
     .sort((a, b) => Number(b.disponivel) - Number(a.disponivel) || Number(favoritos.has(b.id)) - Number(favoritos.has(a.id)) || a.fase - b.fase || a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
-export const CATEGORIAS = [...new Set(JOGOS.map(j => j.categoria))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+export const CATEGORIAS = [...new Set(JOGOS_DA_VITRINE.map(j => j.categoria))].sort((a, b) => a.localeCompare(b, "pt-BR"));
 
 /** Curadoria editorial enquanto a API não fornece contagem global de partidas por jogo. */
 export function destaquesDaCentral(catalogo: readonly Jogo[]): Jogo[] {
   const ids = ["bombas", "kart", "cozinha", "hexagonos", "encaixe"];
-  const disponiveis = new Map(catalogo.filter(j => j.disponivel).map(j => [j.id, j]));
+  const disponiveis = new Map(catalogo.filter(j => naVitrine(j) && j.disponivel).map(j => [j.id, j]));
   return ids.flatMap(id => disponiveis.has(id) ? [disponiveis.get(id)!] : []);
 }

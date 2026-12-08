@@ -64,6 +64,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/organizacional/fluxograma": "Os fluxos da equipe em mapa: cada etapa com responsável, prazo e status, o resumo do que está a fazer, fazendo, feito ou bloqueado, e as etapas com prazo no Cronograma semanal.",
   "/ferramentas/mapas-mentais": "Seus mapas mentais: nó central e ramos, em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e links; baixe em PNG ou PDF.",
   "/ferramentas/design": "Monte placas, avisos e artes do zero: textos, formas, ícones de segurança e imagens soltos na folha, com camadas, grupos e cores; baixe em PNG ou PDF.",
+  "/ferramentas/editor-pdf": "Abre PDFs do aparelho para reorganizar páginas, inserir imagens de assinatura e baixar uma cópia.",
   "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
   "/treinamentos": "Quem já foi treinado na obra: crie o modelo da planilha (o que é cada coluna), importe o TRC com prévia e acompanhe o checklist e os ativos sem treinamento.",
@@ -671,6 +672,17 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         texto: "\"Guardar rascunho\" deixa o design e as imagens neste aparelho para continuar depois. PNG e PDF baixam o resultado. Para guardar na conta e reaproveitar como modelo, use a Placa livre em Placas.",
       },
       ajudaNoCanto("Design livre"),
+    ],
+  },
+  "/ferramentas/editor-pdf": {
+    titulo: "Editor de PDF",
+    passos: [
+      cabecalho("Editor de PDF", "Abra um arquivo do aparelho. Use as setas para reorganizar as páginas e o botão de girar para mudar a orientação."),
+      {
+        titulo: "Inserir uma assinatura",
+        texto: "Carregue uma imagem PNG ou JPG da assinatura, ajuste a largura e toque na prévia para colocar. Depois baixe uma cópia. O original não muda e a imagem não substitui uma assinatura digital com certificado.",
+      },
+      ajudaNoCanto("Editor de PDF"),
     ],
   },
   "/ferramentas/editor-imagem": {

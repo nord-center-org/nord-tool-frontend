@@ -1,20 +1,21 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
-import { Gamepad2, Heart, Home, Joystick, LibraryBig, Lock, Medal, Monitor, Play, Search, Smartphone, Users, X } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { Gamepad2, Heart, Home, Joystick, LibraryBig, Lock, Medal, Monitor, Smartphone } from "lucide-react";
 import PainelControles from "@/react-app/components/games/entrada/PainelControles";
 import { gamepadsConectados } from "@/react-app/components/games/entrada/entrada";
 import LauncherGames from "@/react-app/components/games/central/LauncherGames";
 import BibliotecaImportada from "@/react-app/components/games/central/BibliotecaImportada";
 import CapaJogo from "@/react-app/components/games/central/CapaJogo";
 import { CORES_JOGADORES, avatarDaVaga } from "@/react-app/components/games/central/sprites";
-import PainelRecordes from "@/react-app/components/games/central/PainelRecordes";
+import FichaJogo from "@/react-app/components/games/central/FichaJogo";
+import { ConfigCopa, ProximaCopa, type OpcoesCopaMista } from "@/react-app/components/games/central/ConfigCopa";
 import { PodioCopa, TabelaCopa } from "@/react-app/components/games/central/CopaTelas";
 import SalaPainel from "@/react-app/components/games/central/SalaPainel";
 import ModoTela from "@/react-app/components/games/central/ModoTela";
 import FundoGamer from "@/react-app/components/games/central/FundoGamer";
 import AvatarCorpo from "@/react-app/components/games/central/AvatarCorpo";
-import ConfigPartida, { Pilulas } from "@/react-app/components/games/central/ConfigPartida";
-import { configPadrao, ehJogavel, modoEfetivo, type ConfigJogo } from "@/react-app/utils/games/registroJogos";
+import ConfigPartida from "@/react-app/components/games/central/ConfigPartida";
+import { configPadrao, ehJogavel, modoEfetivo, MODOS_COPA_RAPIDA, type ConfigJogo } from "@/react-app/utils/games/registroJogos";
 import { ClienteSala, type EstadoConexao } from "@/react-app/components/games/rede/ClienteSala";
 import type { FaseBombas, ResultadoBombas, VagaBombas } from "@/react-app/components/games/jogos/bombas/BombasTaticas";
 import { som } from "@/react-app/components/games/audio/sintetizador";
@@ -26,9 +27,9 @@ import { EntradasRemotas, type JogadorSala, type MaoPrivada } from "@/react-app/
 import type { MetaEspelho } from "@/react-app/utils/games/espelho";
 import { TransmissorEspelho } from "@/react-app/components/games/rede/Espelho";
 import { lerAvatar } from "@/react-app/utils/avatar";
-import { classificacao, colocacoes, novaCopa, registrarPartida, resumoDaCopa, terminou, type Copa } from "@/react-app/utils/games/copa";
+import { classificacao, colocacoes, novaCopa, registrarPartida, resumoDaCopa, sortearCopa, terminou, type Copa } from "@/react-app/utils/games/copa";
 import { pontosBombas } from "@/react-app/utils/games/pontuacao";
-import { CATEGORIAS, FILTROS_CENTRAL, JOGOS, destaquesDaCentral, filtrarJogos, type FiltrosCentral, type Jogo } from "@/react-app/utils/games/catalogo";
+import { CATEGORIAS, FILTROS_CENTRAL, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, type FiltrosCentral, type Jogo } from "@/react-app/utils/games/catalogo";
 import type { Bioma, Dificuldade } from "@/react-app/utils/games/bombas";
 import type { ModoHex } from "@/react-app/utils/games/hexagonos";
 import type { CenarioHex } from "@/react-app/components/games/jogos/hexagonos/motorHexagonos";
@@ -100,7 +101,8 @@ const FugaMasmorra = lazy(() => import("@/react-app/components/games/jogos/masmo
 const HordaZumbi = lazy(() => import("@/react-app/components/games/jogos/horda/HordaZumbi"));
 const GuerraNaval = lazy(() => import("@/react-app/components/games/jogos/naval/GuerraNaval"));
 
-const DESTAQUES = destaquesDaCentral(JOGOS);
+const DESTAQUES = destaquesDaCentral(JOGOS_DA_VITRINE);
+const JOGOS_COPA = JOGOS_DA_VITRINE.filter(j => j.disponivel && !!MODOS_COPA_RAPIDA[j.id]);
 const CHAVE_FAVORITOS = "@NordTool:games:favoritos";
 
 function lerFavoritos(): Set<string> {
@@ -141,6 +143,7 @@ function AvisoRegistro({ registro }: { registro: Registro | null }) {
 export default function GamesPage() {
   const { usuario } = useAuth();
   const [buscaUrl] = useSearchParams();
+  const navegar = useNavigate();
   const biblioteca = buscaUrl.get("aba") === "biblioteca";
   const abaUrl = (qual: "inicio" | "biblioteca") => {
     const params = new URLSearchParams(buscaUrl);
@@ -159,10 +162,11 @@ export default function GamesPage() {
   const cfg = cfgs[jogoAtual] ?? configPadrao(jogoAtual);
   const setCfg = (c: ConfigJogo) => setCfgs(x => ({ ...x, [jogoAtual]: c }));
   const jogoDaCopa = useRef("bombas");
+  const [copaMista, setCopaMista] = useState<{ opcoes: OpcoesCopaMista; ordem: string[] } | null>(null);
+  const rodadaIniciada = useRef(0);
   const [copa, setCopa] = useState<Copa | null>(null);
   const [podio, setPodio] = useState<{ copa: Copa; salvo: "salvando" | "salvo" | "erro" | "fora" } | null>(null);
   const [registro, setRegistro] = useState<Registro | null>(null);
-  const [versaoRecordes, setVersaoRecordes] = useState(0);
   const favoritosDaConta = useRef(false);
   // Multiplayer: sala aberta nesta tela e os celulares como controle.
   const [ondeJogar, setOndeJogar] = useState<"tela" | "celulares">("tela");
@@ -215,7 +219,7 @@ export default function GamesPage() {
     }).catch(() => undefined);
   }, []);
 
-  const lista = useMemo(() => filtrarJogos(JOGOS, filtros, favoritos), [filtros, favoritos]);
+  const lista = useMemo(() => filtrarJogos(JOGOS_DA_VITRINE, filtros, favoritos), [filtros, favoritos]);
 
   const alternarFavorito = (id: string) => {
     const novo = new Set(favoritos);
@@ -312,7 +316,42 @@ export default function GamesPage() {
     fecharSala();
   };
 
+  const abrirRodadaCopa = (jogo: string, numero: number, dificuldade: Dificuldade, elenco: VagaBombas[]) => {
+    const modo = MODOS_COPA_RAPIDA[jogo];
+    if (numero <= rodadaIniciada.current || !modo) return;
+    rodadaIniciada.current = numero;
+    setRegistro(null);
+    setPartida({ jogo, vagas: elenco, modo, cenario: configPadrao(jogo).cenario, vitorias: 1, dificuldade, inicio: Date.now(), numero });
+  };
+
+  const iniciarCopaMista = (opcoes: OpcoesCopaMista, repetir = false) => {
+    const ordem = sortearCopa(opcoes.jogos, opcoes.rodadas);
+    if (!ordem[0]) return;
+    som.destravar();
+    const elenco: VagaBombas[] = repetir ? vagasDaCopa.current : [
+      { nome: usuario?.nome?.split(" ")[0] ?? "Você", bot: null, avatar: avatarDaVaga(0, meuAvatar) },
+      ...padsJogando.slice(0, 7).map((indice, i) => ({ nome: "Controle " + (indice + 1), bot: null, avatar: avatarDaVaga(i + 1, null), gamepad: indice })),
+    ];
+    if (!repetir) for (let i = 0; i < opcoes.bots && elenco.length < 8; i++) {
+      elenco.push({ nome: "Bot " + (i + 1), bot: opcoes.dificuldade, avatar: avatarDaVaga(elenco.length, null) });
+    }
+    vagasDaCopa.current = elenco;
+    fecharSala();
+    setOndeJogar("tela");
+    setAberto(null);
+    setPodio(null);
+    setCopa(novaCopa(opcoes.rodadas, elenco.map(v => v.nome)));
+    setCopaMista({ opcoes, ordem });
+    rodadaIniciada.current = 0;
+    abrirRodadaCopa(ordem[0], 1, opcoes.dificuldade, elenco);
+  };
+
   const comecar = (numero: number) => {
+    if (copaMista) {
+      const jogo = copaMista.ordem[numero - 1];
+      if (jogo) abrirRodadaCopa(jogo, numero, copaMista.opcoes.dificuldade, vagasDaCopa.current);
+      return;
+    }
     som.destravar();
     setRegistro(null);
     let daPartida = numero === 1 || !copa ? vagas : vagasDaCopa.current;
@@ -337,6 +376,12 @@ export default function GamesPage() {
     setPartida({ jogo, vagas: daPartida, modo, cenario: cfg.cenario, vitorias, dificuldade: cfg.dificuldade, inicio: Date.now(), numero });
   };
 
+  const abrirFicha = (jogo: Jogo) => {
+    setOndeJogar("tela");
+    if (ehJogavel(jogo.id)) setJogoAtual(jogo.id);
+    setAberto(jogo);
+  };
+
   const jogar = () => {
     if (ondeJogar === "celulares" && (!sala || sala.estado !== "conectado" || humanos === 0)) {
       setErroSala("Conecte pelo menos um celular antes de começar.");
@@ -347,6 +392,9 @@ export default function GamesPage() {
   };
 
   const sair = () => {
+    setCopaMista(null);
+    setAberto(null);
+    navegar(abaUrl("biblioteca"), { replace: true });
     setPartida(null);
     setCopa(null);
     paraTodos({ k: "fase", fase: "lobby" });
@@ -366,7 +414,7 @@ export default function GamesPage() {
       const pontos = r.pontos ? Math.max(0, Math.round(r.pontos[i] ?? 0)) : pontosBombas({ vitoriasRodada: r.vitorias[i], venceu, jogadores: partida.vagas.length, dificuldade: nrBots ? partida.dificuldade : null });
       return { venceu, pontos, colocacao: venceu ? 1 : Math.min(partida.vagas.length, Math.max(2, lugares[i])) };
     };
-    if (copa) setCopa(registrarPartida(copa, lugares));
+    if (copa) setCopa(atual => atual && atual.partidas.length === partida.numero - 1 ? registrarPartida(atual, lugares) : atual);
     // Cada celular registra a própria partida na própria conta.
     partida.vagas.forEach((v, i) => {
       if (v.controle === undefined || v.reserva) return;
@@ -382,7 +430,6 @@ export default function GamesPage() {
       nrJogadores: participantes, nrBots, cdDificuldade: nrBots ? partida.dificuldade : null, nrDuracaoS: duracao,
     }).then(res => {
       setRegistro(res ? { estado: "salvo", pontos, r: res } : { estado: "erro" });
-      setVersaoRecordes(v => v + 1);
     }).catch(() => setRegistro({ estado: "erro" }));
   }, [partida, copa]);
 
@@ -395,8 +442,8 @@ export default function GamesPage() {
     }
     setPodio({ copa: final, salvo: "salvando" });
     const minha = classificacao(final).find(l => l.vaga === eu)?.posicao ?? 1;
-    gamesService.registrarCopa(final.rodadas, minha, resumoDaCopa(final, jogoDaCopa.current))
-      .then(() => { setPodio(p => p && { ...p, salvo: "salvo" }); setVersaoRecordes(v => v + 1); })
+    gamesService.registrarCopa(final.rodadas, minha, (copaMista ? { ...resumoDaCopa(final, "mista"), jogos: copaMista.ordem } : resumoDaCopa(final, jogoDaCopa.current)))
+      .then(() => { setPodio(p => p && { ...p, salvo: "salvo" }); })
       .catch(() => setPodio(p => p && { ...p, salvo: "erro" }));
   };
 
@@ -425,19 +472,22 @@ export default function GamesPage() {
   if (podio) {
     return (
       <PodioCopa copa={podio.copa} avatares={vagasDaCopa.current.map(v => v.avatar)} salvo={podio.salvo}
-        onSair={() => { setPodio(null); setCopa(null); paraTodos({ k: "fase", fase: "lobby" }); }}
-        onDeNovo={() => { setPodio(null); setCopa(novaCopa(podio.copa.rodadas, podio.copa.nomes)); comecar(1); }} />
+        onSair={() => { setPodio(null); setCopa(null); setCopaMista(null); paraTodos({ k: "fase", fase: "lobby" }); }}
+        onDeNovo={() => { if (copaMista) { iniciarCopaMista(copaMista.opcoes, true); return; } setPodio(null); setCopa(novaCopa(podio.copa.rodadas, podio.copa.nomes)); comecar(1); }} />
     );
   }
 
 
   if (partida) {
     const copaAcabou = copa ? terminou(copa) : false;
+    const proximoId = copaMista?.ordem[partida.numero];
+    const proximoNome = proximoId ? JOGOS_COPA.find(j => j.id === proximoId)?.nome : undefined;
     // O que todo jogo recebe: fim, celulares, Copa e o aviso de recorde/conquistas.
     const comuns = {
       vitoriasParaVencer: partida.vitorias,
+      umaRodada: !!copaMista,
       onSair: sair,
-      onCoopLocal: !sala ? () => entrarModoTela(partida.jogo) : undefined,
+      onCoopLocal: !sala && !copaMista ? () => entrarModoTela(partida.jogo) : undefined,
       onFim: aoTerminar,
       remotas: sala ? remotas : undefined,
       onFase: (f: FaseBombas) => paraTodos({ k: "fase", fase: f }),
@@ -447,7 +497,7 @@ export default function GamesPage() {
       onPrivado: (i: number, d: MaoPrivada) => { const v = partida.vagas[i]; if (v?.controle !== undefined) paraVaga(v.controle, { k: "mao", ...d }); },
       onMorte: (i: number) => { const v = partida.vagas[i]; if (v?.controle !== undefined) paraVaga(v.controle, { k: "vibrar", ms: 300, texto: "Você caiu!" }); },
       subtitulo: copa ? `Copa · partida ${Math.min(copa.rodadas, partida.numero)} de ${copa.rodadas}` : undefined,
-      avisoFim: <><AvisoRegistro registro={registro} />{copa && copa.partidas.length > 0 && <TabelaCopa copa={copa} />}</>,
+      avisoFim: <><AvisoRegistro registro={registro} />{copa && copa.partidas.length > 0 && <TabelaCopa copa={copa} />}{copaMista?.opcoes.automatico && proximoNome && copa?.partidas.length === partida.numero && <ProximaCopa key={partida.numero} nome={proximoNome} avancar={() => comecar(partida.numero + 1)} />}</>,
       acaoFim: copa ? (copaAcabou
         ? { rotulo: "Ver o pódio", aoClicar: () => encerrarCopa(copa) }
         : { rotulo: `Próxima partida (${copa.partidas.length + 1}/${copa.rodadas})`, aoClicar: () => comecar(partida.numero + 1) }) : undefined,
@@ -459,7 +509,7 @@ export default function GamesPage() {
         </Suspense>
       ) : partida.jogo === "encaixe" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
-          <EncaixeVersus key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoEncaixe} tema={partida.cenario as TemaEncaixe} {...comuns} />
+          <EncaixeVersus key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoEncaixe} tema={partida.cenario as TemaEncaixe} segundos={copaMista ? 90 : undefined} {...comuns} />
         </Suspense>
       ) : partida.jogo === "duelo" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
@@ -572,7 +622,7 @@ export default function GamesPage() {
           <GuerraNaval key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoNaval} tema={partida.cenario as TemaNaval} {...comuns} />
         </Suspense>
       ) : (
-        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Preparando a arena…</div>}><BombasTaticas key={partida.numero} vagas={partida.vagas} modo={partida.modo as import("@/react-app/utils/games/bombas").ModoBombas} bioma={partida.cenario as Bioma} {...comuns}
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Preparando a arena…</div>}><BombasTaticas key={partida.numero} vagas={partida.vagas} modo={partida.modo as import("@/react-app/utils/games/bombas").ModoBombas} bioma={partida.cenario as Bioma} inicioDireto={!!copaMista} {...comuns}
           codigoSala={sala?.codigo} onAbrirSala={() => { setOndeJogar("celulares"); void abrirSala("bombas"); }}
           modoArena={(cfg.modo === "campanha" ? "sobrevivencia" : cfg.modo) as import("@/react-app/utils/games/bombas").Modo}
           preparacao={<><ConfigPartida jogo="bombas" cfg={cfg} mudar={setCfg} humanos={humanos} />
@@ -598,15 +648,11 @@ export default function GamesPage() {
     return <ModoTela jogo={jogoAtual} onJogo={setJogoAtual} sala={sala} erro={erroSala} vagas={vagas} cfg={cfg} mudarCfg={setCfg} euJogo={euJogo} onEuJogo={setEuJogo} onComecar={jogar} onSair={sairModoTela} onTentarNovamente={() => void abrirSala()} />;
   }
 
-  const chip = (ativo: boolean, rotulo: string, aoClicar: () => void) => (
-    <button type="button" aria-pressed={ativo} onClick={aoClicar}
-      className={`rounded-full px-3 py-1.5 text-xs font-black uppercase tracking-wide transition ${ativo ? "bg-cyan-400 text-slate-950 shadow-[0_0_16px_rgba(34,211,238,.6)]" : "bg-white/5 text-white/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white"}`}>
-      {rotulo}
-    </button>
-  );
+  const campoFiltro = "min-h-10 w-full rounded-lg border border-white/15 bg-slate-900 px-2.5 text-sm text-white focus-visible:outline-cyan-300";
+  const classeFiltro = (ativo: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold focus-visible:outline-cyan-300 ${ativo ? "bg-cyan-300 text-slate-950" : "bg-white/5 text-white/80 ring-1 ring-white/10 hover:bg-white/10"}`;
 
   return (
-    <div className="relative isolate min-h-screen overflow-hidden text-white">
+    <div className="relative isolate min-h-screen overflow-clip text-white">
       <FundoGamer />
       <div className="relative space-y-6 p-3 sm:p-6">
         <header className="flex flex-wrap items-center gap-4">
@@ -648,141 +694,78 @@ export default function GamesPage() {
         </nav>
 
         {!biblioteca ? (
-          <LauncherGames destaques={DESTAQUES} totalJogos={JOGOS.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={(j, onde) => {
-            setJogoAtual(j.id); setOndeJogar(onde); setAberto(j);
-            if (onde === "celulares" && !sala) void abrirSala(j.id);
-          }} />
+          <LauncherGames destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
         ) : (
           <section aria-labelledby="games-biblioteca" className="space-y-4">
-            <div>
-              <h2 id="games-biblioteca" className="text-xl font-black text-white">Biblioteca de jogos</h2>
-              <p className="text-sm text-white/65" aria-live="polite">{lista.length === JOGOS.length ? `${JOGOS.length} jogos no catálogo` : `${lista.length} de ${JOGOS.length} jogos`}</p>
-            </div>
-            <BibliotecaImportada key={usuario?.id ?? 0} dono={usuario?.id ? String(usuario.id) : ""} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")} />
-            <section data-tutorial="games-filtros" className="space-y-3 rounded-2xl bg-slate-950/60 p-4 ring-1 ring-white/10 backdrop-blur" aria-label="Filtros">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative min-w-[12rem] flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cyan-300/70" />
-                  <input type="search" value={filtros.busca} onChange={e => setFiltros({ ...filtros, busca: e.target.value })} placeholder="Buscar jogo, modo ou categoria" aria-label="Buscar jogo"
-                    className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2 pl-9 pr-3 text-sm text-white placeholder:text-white/40 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/30" />
-                </div>
-                {chip(filtros.soDisponiveis, "Disponíveis", () => setFiltros({ ...filtros, soDisponiveis: !filtros.soDisponiveis }))}
-                {chip(filtros.soFavoritos, "♥ Favoritos", () => setFiltros({ ...filtros, soFavoritos: !filtros.soFavoritos }))}
-                {chip(filtros.dimensao === "2D", "2D", () => setFiltros({ ...filtros, dimensao: filtros.dimensao === "2D" ? "" : "2D" }))}
-                {chip(filtros.dimensao === "3D", "3D", () => setFiltros({ ...filtros, dimensao: filtros.dimensao === "3D" ? "" : "3D" }))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <select aria-label="Categoria" value={filtros.categoria} onChange={e => setFiltros({ ...filtros, categoria: e.target.value })}
-                  className="rounded-xl border border-white/10 bg-slate-900/80 px-3 py-1.5 text-sm font-bold text-white">
-                  <option value="">Todas as categorias</option>
-                  {CATEGORIAS.map(c => <option key={c}>{c}</option>)}
-                </select>
-                <span className="ml-2 flex items-center gap-1 text-xs font-black uppercase tracking-wide text-white/60"><Users className="h-4 w-4" />Jogadores:</span>
-                {[null, 1, 2, 4, 8].map(n => <span key={String(n)}>{chip(filtros.jogadores === n, n === null ? "Todos" : `${n}P`, () => setFiltros({ ...filtros, jogadores: n }))}</span>)}
-              </div>
-            </section>
-
-            <ul data-tutorial="games-grade" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-label="Jogos">
-              {lista.map(j => (
-                <li key={j.id} className="group relative">
-                  <button type="button" onClick={() => { setOndeJogar("tela"); if (ehJogavel(j.id)) setJogoAtual(j.id); setAberto(j); }} aria-label={`${j.nome}${j.disponivel ? "" : " (em breve)"}`}
+            <BibliotecaImportada key={usuario?.id ?? 0} dono={usuario?.id ? String(usuario.id) : ""} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")}
+              filtros={filtros} jogosNativos={lista} abrirNativo={id => { const jogo = lista.find(j => j.id === id); if (jogo) abrirFicha(jogo); }} buscar={busca => setFiltros(atuais => ({ ...atuais, busca }))} limpar={() => setFiltros(FILTROS_CENTRAL)} filtrosVisuais={
+                <section data-tutorial="games-filtros" aria-label="Opções de filtro" className="space-y-3 border-t border-white/10 pt-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-300">Plataforma
+                      <select className={campoFiltro} value={filtros.plataforma} onChange={e => {
+                        const plataforma = e.currentTarget.value;
+                        if (plataforma === "" || plataforma === "nord" || plataforma === "snes" || plataforma === "ps2") setFiltros(f => ({ ...f, plataforma, ...(plataforma === "snes" || plataforma === "ps2" ? { categoria: "", dimensao: "", jogadores: null, soFavoritos: false } : {}) }));
+                      }}>
+                        <option value="">Todas</option><option value="nord">Nord Games</option><option value="snes">Super Nintendo</option><option value="ps2">PlayStation 2</option>
+                      </select>
+                    </label>
+                    <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-300">Categoria
+                      <select className={campoFiltro} disabled={filtros.plataforma === "snes" || filtros.plataforma === "ps2"} value={filtros.categoria} onChange={e => { const categoria = e.currentTarget.value; setFiltros(f => ({ ...f, categoria })); }}>
+                        <option value="">Todas</option>{CATEGORIAS.map(c => <option key={c}>{c}</option>)}
+                      </select>
+                    </label>
+                    <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-300">Visual
+                      <select className={campoFiltro} disabled={filtros.plataforma === "snes" || filtros.plataforma === "ps2"} value={filtros.dimensao} onChange={e => {
+                        const dimensao = e.currentTarget.value;
+                        if (dimensao === "" || dimensao === "2D" || dimensao === "3D") setFiltros(f => ({ ...f, dimensao }));
+                      }}>
+                        <option value="">Todos</option><option>2D</option><option>3D</option>
+                      </select>
+                    </label>
+                    <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-300">Jogadores
+                      <select className={campoFiltro} disabled={filtros.plataforma === "snes" || filtros.plataforma === "ps2"} value={filtros.jogadores ?? ""} onChange={e => {
+                        const jogadores = e.currentTarget.value ? Number(e.currentTarget.value) : null;
+                        setFiltros(f => ({ ...f, jogadores }));
+                      }}>
+                        <option value="">Todos</option>{Array.from({ length: 8 }, (_, i) => <option key={i+1} value={i+1}>{i+1} {i === 0 ? "jogador" : "jogadores"}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" aria-pressed={filtros.soDisponiveis} onClick={() => setFiltros(f => ({ ...f, soDisponiveis: !f.soDisponiveis }))} className={classeFiltro(filtros.soDisponiveis)}>Só disponíveis</button>
+                    <button type="button" aria-pressed={filtros.soFavoritos} disabled={filtros.plataforma === "snes" || filtros.plataforma === "ps2"} onClick={() => setFiltros(f => ({ ...f, soFavoritos: !f.soFavoritos }))} className={classeFiltro(filtros.soFavoritos) + " disabled:opacity-40"}><Heart size={13} aria-hidden />Só favoritos</button>
+                    {(filtros.categoria || filtros.dimensao || filtros.jogadores !== null || filtros.soFavoritos) && <p className="text-xs text-slate-400">Esses filtros usam dados dos jogos Nord Games.</p>}
+                  </div>
+                </section>
+              } renderNativo={j => (
+                <li key={j.id} data-biblioteca-chave={"nativo-"+j.id} className="group relative self-start">
+                  <button type="button" onClick={() => abrirFicha(j)} aria-label={`${j.nome}${j.disponivel ? "" : " (em breve)"}`}
                     className="block w-full overflow-hidden rounded-2xl text-left ring-1 ring-white/10 transition duration-200 hover:-translate-y-1.5 hover:ring-2 hover:ring-cyan-300 hover:shadow-[0_0_34px_rgba(34,211,238,.45)] focus-visible:ring-4 focus-visible:ring-cyan-300">
                     <CapaJogo jogo={j} className={j.disponivel ? "" : "opacity-60 grayscale-[45%]"} />
-                    <span className="absolute left-2 top-2 flex gap-1">
+                    <span className="absolute left-2 top-[16%] z-[2] flex gap-1">
                       <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-black text-cyan-200">{j.dimensao}</span>
                       <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-black text-white">1–8P</span>
                     </span>
-                    {!j.disponivel && <span className="absolute right-2 top-2 flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200"><Lock className="h-3 w-3" />Fase {j.fase}</span>}
-                    {j.disponivel && <span className="absolute right-2 top-2 rounded-md bg-lime-400 px-1.5 py-0.5 text-[10px] font-black uppercase text-slate-950 shadow-[0_0_14px_rgba(163,230,53,.8)]">Jogar</span>}
+                    {!j.disponivel && <span className="absolute right-2 top-[16%] z-[2] flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200"><Lock className="h-3 w-3" />Fase {j.fase}</span>}
+                    {j.disponivel && <span className="absolute right-2 top-2 rounded-md bg-lime-400 px-1.5 py-0.5 text-[10px] font-black uppercase text-slate-950 shadow-[0_0_14px_rgba(163,230,53,.8)]">Ver jogo</span>}
                   </button>
                   <button type="button" onClick={() => alternarFavorito(j.id)} aria-label={favoritos.has(j.id) ? `Tirar ${j.nome} dos favoritos` : `Favoritar ${j.nome}`} aria-pressed={favoritos.has(j.id)}
                     className={`absolute bottom-2 right-2 rounded-full p-1.5 shadow ${favoritos.has(j.id) ? "bg-pink-500 text-white shadow-[0_0_14px_rgba(236,72,153,.8)]" : "bg-black/60 text-white/80 hover:bg-black/90 focus-visible:ring-2 focus-visible:ring-cyan-300"}`}>
                     <Heart className="h-4 w-4" fill={favoritos.has(j.id) ? "currentColor" : "none"} />
                   </button>
                 </li>
-              ))}
-              {lista.length === 0 && <li className="col-span-full rounded-2xl border border-dashed border-white/20 p-8 text-center text-sm text-white/60">
-                  Nenhum jogo com esses filtros.
-                  <button type="button" onClick={() => setFiltros(FILTROS_CENTRAL)} className="mx-auto mt-3 block rounded-lg bg-white/10 px-3 py-2 font-bold text-cyan-200 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300">Limpar filtros</button>
-                </li>}
-            </ul>
+              )} />
           </section>
         )}
       </div>
 
-      {aberto && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={e => { if (e.target === e.currentTarget) setAberto(null); }}>
-          <div role="dialog" aria-modal="true" aria-label={aberto.nome} className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl bg-slate-950/95 text-white shadow-[0_0_60px_rgba(124,58,237,.45)] ring-1 ring-fuchsia-400/30 sm:rounded-3xl">
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto sm:flex-row">
-              <div className="w-full shrink-0 sm:w-60"><CapaJogo jogo={aberto} /></div>
-              <div className="min-w-0 flex-1 space-y-4 p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-3xl font-black uppercase italic tracking-tight">{aberto.nome}</h2>
-                    <p className="text-sm text-cyan-200/80">{aberto.categoria} · {aberto.dimensao} · 1 a 8 jogadores</p>
-                  </div>
-                  <button type="button" onClick={() => setAberto(null)} aria-label="Fechar" className="rounded-lg p-1.5 text-white/60 hover:bg-white/10"><X className="h-5 w-5" /></button>
-                </div>
-                <p className="text-sm text-white/80">{aberto.resumo}</p>
-                {ehJogavel(aberto.id) && aberto.id !== "bombas" && <button type="button" onClick={() => entrarModoTela(aberto.id)} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-cyan-300/30 bg-cyan-300/10 p-3 font-black text-cyan-100 hover:bg-cyan-300/20"><Smartphone className="h-5 w-5" />Coop local · celulares como joystick</button>}
-                <div>
-                  <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-fuchsia-300">Regras</h3>
-                  <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-white/80 marker:text-fuchsia-400">{aberto.regras.map(r => <li key={r}>{r}</li>)}</ul>
-                </div>
-                <div>
-                  <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-fuchsia-300">Controles</h3>
-                  <ul className="mt-1 space-y-0.5 text-sm text-white/70">{aberto.controles.map(c => <li key={c}>{c}</li>)}</ul>
-                </div>
-                {aberto.id === "bombas" ? <button type="button" onClick={() => comecar(1)} className="w-full rounded-2xl bg-gradient-to-r from-fuchsia-600 to-orange-400 p-4 text-lg font-black">Abrir Bombas Táticas</button> : ehJogavel(aberto.id) ? (
-                  <div className="space-y-3 rounded-2xl bg-white/5 p-4 ring-1 ring-white/10" data-tutorial="games-preparar">
-                    <h3 className="text-sm font-black uppercase tracking-widest text-cyan-200">Preparar partida</h3>
-                    <Pilulas rotulo="Onde jogar" valor={ondeJogar} aoMudar={v => { setOndeJogar(v); if (v === "celulares" && !sala) void abrirSala(); }}
-                      opcoes={[{ valor: "tela", rotulo: <><Monitor className="h-3.5 w-3.5" />Nesta tela</> }, { valor: "celulares", rotulo: <><Smartphone className="h-3.5 w-3.5" />Com celulares</> }]} />
-                    {ondeJogar === "celulares" && (sala ? (
-                      <SalaPainel codigo={sala.codigo} estado={sala.estado} jogadores={sala.jogadores} euJogo={euJogo} onEuJogo={setEuJogo} onFechar={() => { fecharSala(); setOndeJogar("tela"); }} />
-                    ) : (
-                      <p className="rounded-xl bg-white/5 p-3 text-xs text-white/70" role={erroSala ? "alert" : undefined}>{erroSala ?? "Abrindo a sala…"}</p>
-                    ))}
-                    {pads.length > 0 && (
-                      <div className="space-y-1.5 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
-                        <p className="text-xs font-bold text-white/70">🎮 Controles de videogame nesta tela · o 1º livre joga junto com você; os outros podem entrar como jogadores</p>
-                        <ul className="flex flex-wrap gap-1.5" aria-label="Controles de videogame">
-                          {pads.map(p => {
-                            const entra = padsJogando.includes(p.indice);
-                            return (
-                              <li key={p.indice}>
-                                <button type="button" aria-pressed={entra} onClick={() => setPadsJogando(j => (entra ? j.filter(x => x !== p.indice) : [...j, p.indice]))}
-                                  className={`rounded-lg px-2.5 py-1 text-xs font-black ${entra ? "bg-cyan-400 text-slate-950" : "bg-white/10 hover:bg-white/20"}`}>
-                                  Controle {p.indice + 1} · {entra ? "jogando" : "entrar"}
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    )}
-                    <ConfigPartida jogo={aberto.id} cfg={cfg} mudar={setCfg} humanos={humanos} />
-                    <ul className="flex flex-wrap gap-1.5" aria-label="Vagas">
-                      {vagas.map((v, i) => (
-                        <li key={i} className="flex items-end gap-1 rounded-xl bg-black/40 px-1.5 pt-0.5 text-xs font-bold ring-2" style={{ ["--tw-ring-color" as string]: CORES_JOGADORES[i] }}>
-                          <AvatarCorpo config={v.avatar} altura={36} atraso={i * 0.2} /><span className="pb-1">P{i + 1}{v.bot ? "" : v.controle !== undefined ? ` · ${v.nome} 📱` : v.gamepad !== undefined ? ` · 🎮${v.gamepad + 1}` : " (você)"}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <button type="button" onClick={jogar} disabled={vagas.length === 0}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-orange-400 px-5 py-3.5 text-lg font-black uppercase italic tracking-wider shadow-[0_0_30px_rgba(236,72,153,.5)] transition hover:scale-[1.01] disabled:opacity-40">
-                      <Play className="h-6 w-6" fill="currentColor" />{cfg.formato === "unica" ? (vagas.length === 1 ? "Jogar sozinho" : "Jogar") : `Começar a Copa (${cfg.formato})`}
-                    </button>
-                  </div>
-                ) : (
-                  <p className="rounded-2xl bg-white/5 p-4 text-sm font-semibold text-white/70 ring-1 ring-white/10"><Lock className="mr-1 inline h-4 w-4 text-fuchsia-300" />Chega na fase {aberto.fase} do plano. Modos: {aberto.modos.join(", ")}. Sozinho contra bots ou até 8 jogadores.</p>
-                )}
-                {aberto.disponivel && <PainelRecordes jogo={aberto.id} versao={versaoRecordes} />}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {aberto && <FichaJogo key={aberto.id} nome={aberto.nome}
+        subtitulo={`${aberto.categoria} · ${aberto.dimensao} · até ${aberto.maxJogadores} jogadores`}
+        descricao={aberto.resumo} capa={<CapaJogo jogo={aberto} />} aoFechar={() => setAberto(null)}
+        aoJogar={ehJogavel(aberto.id) ? () => { setAberto(null); if (aberto.id === "bombas") comecar(1); else jogar(); } : undefined}
+        bloqueado={aberto.id !== "bombas" && vagas.length === 0}>
+        {!ehJogavel(aberto.id) && <p className="text-sm text-slate-400">Ainda não disponível.</p>}
+      </FichaJogo>}
       {painelControles && <PainelControles onFechar={() => setPainelControles(false)} />}
     </div>
   );

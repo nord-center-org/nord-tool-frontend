@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classificacao, colocacoes, novaCopa, pontosDaColocacao, registrarPartida, resumoDaCopa, terminou } from "./copa.ts";
+import { classificacao, colocacoes, novaCopa, pontosDaColocacao, registrarPartida, resumoDaCopa, sortearCopa, terminou } from "./copa.ts";
 import { pontosBombas } from "./pontuacao.ts";
+import { novaPartidaEncaixe, segundosRestantesEncaixe } from "./encaixe.ts";
+import { JOGAVEIS, MODOS_COPA_RAPIDA } from "./registroJogos.ts";
 
 test("o vencedor é o 1º e os demais vão pelas vitórias, com empate dividindo a colocação", () => {
   assert.deepEqual(colocacoes([2, 0, 1, 0], 0), [1, 3, 2, 3]);
@@ -46,4 +48,22 @@ test("pontuação do Bombas pesa a dificuldade", () => {
   assert.equal(pontosBombas({ vitoriasRodada: 2, venceu: true, jogadores: 4, dificuldade: "dificil" }), (200 + 300 + 75) * 3);
   assert.equal(pontosBombas({ vitoriasRodada: 0, venceu: false, jogadores: 2, dificuldade: "facil" }), 25);
   assert.equal(pontosBombas({ vitoriasRodada: 1, venceu: false, jogadores: 2, dificuldade: null }), 250);
+});
+
+test("na Copa mista, o sorteio usa todos os jogos antes de repetir", () => {
+  const ordem = sortearCopa(["bombas", "cartas", "micro", "micro"], 7, () => 0.4);
+  assert.equal(ordem.length, 7);
+  assert.equal(new Set(ordem.slice(0, 3)).size, 3);
+  assert.equal(new Set(ordem.slice(3, 6)).size, 3);
+  assert.ok(ordem.every((j, i) => i === 0 || ordem[i - 1] !== j));
+  assert.deepEqual(sortearCopa(["cartas"], 3), ["cartas", "cartas", "cartas"]);
+  assert.deepEqual(sortearCopa([], 5), []);
+});
+test("a Copa só oferece modos registrados e o Tetris rápido não muda o modo comum", () => {
+  for (const [id, modo] of Object.entries(MODOS_COPA_RAPIDA)) {
+    assert.ok(JOGAVEIS[id]?.modos.some(m => m.valor === modo && !m.par), id);
+  }
+  const jogadores = [{ bot: null }, { bot: null }];
+  assert.equal(segundosRestantesEncaixe(novaPartidaEncaixe({ modo: "versus", jogadores, segundos: 90 })), 90);
+  assert.equal(segundosRestantesEncaixe(novaPartidaEncaixe({ modo: "versus", jogadores })), 300);
 });

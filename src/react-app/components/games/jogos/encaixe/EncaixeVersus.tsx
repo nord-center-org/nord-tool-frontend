@@ -13,11 +13,11 @@ const DETALHE: Record<ModoEncaixe, string> = {
 };
 
 /** Encaixe Versus: puzzle de peças caindo, com lixo para os rivais (Versus), corrida de linhas (Sprint) e Maratona. */
-export default function EncaixeVersus({ vagas, modo, tema, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoEncaixe; tema: TemaEncaixe }) {
+export default function EncaixeVersus({ vagas, modo, tema, segundos, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoEncaixe; tema: TemaEncaixe; segundos?: number }) {
   const solo = vagas.length === 1;
   const efetivo: ModoEncaixe = solo ? (modo === "versus" ? "maratona" : modo) : modo === "maratona" ? "versus" : modo;
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(
-    (caixa, ganchos) => criarMotorEncaixe(caixa, vagas, efetivo, tema, ganchos), [vagas, efetivo, tema]);
+    (caixa, ganchos) => criarMotorEncaixe(caixa, vagas, efetivo, tema, ganchos, segundos), [vagas, efetivo, tema, segundos]);
   return (
     <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={150}
       titulo="Encaixe Versus" modoRotulo={efetivo === "versus" ? "Versus" : efetivo === "sprint" ? "Sprint" : "Maratona"}

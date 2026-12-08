@@ -66,3 +66,21 @@ export function classificacao(copa: Copa): LinhaClassificacao[] {
 export function resumoDaCopa(copa: Copa, jogo: string) {
   return { jogo, rodadas: copa.rodadas, partidas: copa.partidas, classificacao: classificacao(copa).map(({ vaga, nome, pontos, posicao }) => ({ vaga, nome, pontos, posicao })) };
 }
+
+// A cada ciclo, todos os títulos selecionados saem uma vez. Em ciclos seguintes
+// evita repetir o último título, salvo se a pessoa escolheu apenas um.
+export function sortearCopa(ids: readonly string[], total: RodadasCopa, aleatorio = Math.random): string[] {
+  const jogos = [...new Set(ids)];
+  const ordem: string[] = [];
+  if (!jogos.length) return ordem;
+  while (ordem.length < total) {
+    const urna = [...jogos];
+    for (let i = urna.length - 1; i > 0; i--) {
+      const j = Math.floor(aleatorio() * (i + 1));
+      [urna[i], urna[j]] = [urna[j], urna[i]];
+    }
+    if (urna.length > 1 && ordem.at(-1) === urna[0]) [urna[0], urna[1]] = [urna[1], urna[0]];
+    ordem.push(...urna);
+  }
+  return ordem.slice(0, total);
+}

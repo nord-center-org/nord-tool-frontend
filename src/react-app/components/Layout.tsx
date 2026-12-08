@@ -197,6 +197,7 @@ export default function Layout() {
       )}
       <aside
         id={ID_MENU_LATERAL}
+        data-voltar-painel={sidebarOpen && !tutorial ? "mobile" : undefined}
         inert={!sidebarOpen}
         aria-hidden={!sidebarOpen}
         onKeyDown={e => {

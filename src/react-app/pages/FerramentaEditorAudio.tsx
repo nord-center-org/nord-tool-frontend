@@ -1,3 +1,5 @@
+import { useArquivoSoltoNoEditor } from "@/react-app/hooks/useArquivoSoltoNoEditor";
+import { ROTAS_EDICAO } from "@/react-app/utils/soltarNoEditor";
 import { useEffect, useRef, useState } from "react";
 import { AudioLines, Download, Play } from "lucide-react";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
@@ -78,6 +80,8 @@ export default function FerramentaEditorAudio() {
       if (vivo.current) setCarregando(false);
     }
   }
+
+  useArquivoSoltoNoEditor(ROTAS_EDICAO.audio, arquivo => { if (!carregando) void abrir(arquivo); });
 
   function gerar(salvar: boolean) {
     if (!fonte) return;

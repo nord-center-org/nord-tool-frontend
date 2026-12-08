@@ -65,7 +65,7 @@ export default function ApartmentModal({
     }`;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div data-voltar-painel className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-7xl flex flex-col overflow-hidden h-[90vh] md:h-[85vh] relative">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 md:px-6">
           <div role="tablist" aria-label="Seções do apartamento" className="flex items-center gap-1">

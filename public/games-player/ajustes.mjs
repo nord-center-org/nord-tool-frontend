@@ -11,6 +11,7 @@ export function lerAjustes(chave) {
 }
 
 export function instalarAjustes({chave, tela, painel, botao, toque, soltar, volume}) {
+  instalarBusca(painel);
   const cfg = lerAjustes(chave);
   const video = painel.querySelector("[data-video]");
   const controle = painel.querySelector("[data-toque]");
@@ -36,4 +37,30 @@ export function instalarAjustes({chave, tela, painel, botao, toque, soltar, volu
   });
   painel.addEventListener("close", () => botao.focus({ preventScroll: true }));
   return cfg;
+}
+
+function instalarBusca(painel) {
+  const busca = painel.querySelector("[data-settings-search]");
+  const vazio = painel.querySelector("[data-settings-empty]");
+  const grupos = Array.from(painel.querySelectorAll("[data-settings-group]"));
+  if (!busca || !vazio || !grupos.length) return;
+  const filtrar = () => {
+    let total = 0;
+    for (const grupo of grupos) {
+      grupo.hidden = !ajusteCorrespondeBusca(busca.value, (grupo.dataset.search ?? "") + " " + grupo.textContent);
+      if (!grupo.hidden) total++;
+    }
+    vazio.hidden = total > 0;
+  };
+  busca.addEventListener("input", filtrar);
+  busca.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); filtrar(); }
+  });
+  painel.addEventListener("close", () => { busca.value = ""; filtrar(); });
+}
+
+export function ajusteCorrespondeBusca(consulta, conteudo) {
+  const normalizar = termo => termo.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR").trim();
+  const texto = normalizar(conteudo);
+  return normalizar(consulta).split(/\s+/).filter(Boolean).every(termo => texto.includes(termo));
 }

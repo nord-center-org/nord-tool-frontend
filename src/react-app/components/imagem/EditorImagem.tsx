@@ -684,7 +684,7 @@ export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalva
         </div>
 
         {/* Painel: cores, espessura, camadas */}
-        <aside id={idPainel} aria-label="Cores e camadas" className={`${painel ? "fixed inset-x-2 bottom-2 z-40 flex max-h-[60vh]" : "hidden"} w-auto shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl md:static md:flex md:max-h-none md:w-60 md:shadow-none`}>
+        <aside id={idPainel} data-voltar-painel={painel ? "mobile" : undefined} aria-label="Cores e camadas" className={`${painel ? "fixed inset-x-2 bottom-2 z-40 flex max-h-[60vh]" : "hidden"} w-auto shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl md:static md:flex md:max-h-none md:w-60 md:shadow-none`}>
           <div className="flex items-center justify-between md:hidden"><b className="text-sm">Cores e camadas</b><button type="button" className={icone()} aria-label="Fechar painel" onClick={() => setPainel(false)}><X className="h-4 w-4" /></button></div>
           <div>
             <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Cores</p>
@@ -772,7 +772,7 @@ export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalva
           <input type="range" min={ajusteDef.min} max={ajusteDef.max} value={ajuste.valor} aria-label={`Valor de ${ajusteDef.rotulo}`}
             onChange={e => setAjuste({ ...ajuste, valor: Number(e.target.value) })} className="w-full" />
           <div className="mt-3 flex justify-end gap-2">
-            <button type="button" className={botao} onClick={() => fecharAjuste(false)}>Cancelar</button>
+            <button type="button" data-voltar-fechar className={botao} onClick={() => fecharAjuste(false)}>Cancelar</button>
             <button type="button" className={`${botao} border-blue-600 bg-blue-600 text-white hover:bg-blue-700`} onClick={() => fecharAjuste(true)}>Aplicar</button>
           </div>
         </div>
@@ -790,7 +790,7 @@ export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalva
             </div>
             <label className="mt-2 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={redim.proporcao} onChange={e => setRedim({ ...redim, proporcao: e.target.checked })} />Manter a proporção</label>
             <div className="mt-3 flex justify-end gap-2">
-              <button type="button" className={botao} onClick={() => setRedim(null)}>Cancelar</button>
+              <button type="button" data-voltar-fechar className={botao} onClick={() => setRedim(null)}>Cancelar</button>
               <button type="button" className={`${botao} border-blue-600 bg-blue-600 text-white hover:bg-blue-700`} onClick={() => {
                 const w = Math.min(8000, Math.max(1, Math.round(redim.largura))), h = Math.min(8000, Math.max(1, Math.round(redim.altura)));
                 setRedim(null);

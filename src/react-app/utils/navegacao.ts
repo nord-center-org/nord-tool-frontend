@@ -73,6 +73,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
     title: "Ferramentas",
     items: [
       { path: "/ferramentas/mapas-mentais", label: "Mapas mentais", icon: Network },
+      { path: "/ferramentas/editor-pdf", label: "Editor de PDF", icon: FileText },
       { path: "/ferramentas/editor-imagem", label: "Editor de imagem", icon: ImagePlus },
       { path: "/ferramentas/editor-video", label: "Editor de vídeo", icon: Film },
       { path: "/ferramentas/editor-audio", label: "Editor de áudio", icon: AudioLines },

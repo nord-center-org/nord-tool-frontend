@@ -10,8 +10,52 @@ function clearArray(a) {a.fill(0);}
   const el = id => document.getElementById(id);
   const input = el("rom"), jogar = el("jogar"), parar = el("parar"), guardar = el("guardar"), som = el("som");
   const estado = el("estado"), tela = el("output"), ctx = tela.getContext("2d");
+
+  const player = el("player"), ajustes = el("ajustes"), telaCheia = el("tela-cheia");
+  const gear = el("abrir-ajustes"), erroTelaCheia = el("erro-tela-cheia");
+  const checkboxToque = ajustes.querySelector("[data-toque]");
+  function mostrarSessao(ativa) {
+    player.classList.toggle("jogando", ativa);
+    el("sair-jogo").hidden = !ativa && !modoOnline;
+    el(ativa ? "sessao" : "preparo-estado").append(estado);
+
+    telaCheia.hidden = !ativa || !document.fullscreenEnabled || typeof player.requestFullscreen !== "function";
+    if (!ativa && document.fullscreenElement === player) void document.exitFullscreen().catch(() => {});
+  }
+  document.addEventListener("fullscreenchange", () => {
+    telaCheia.textContent = document.fullscreenElement === player ? "Sair da tela cheia" : "Tela cheia";
+  });
+  telaCheia.addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement === player) await document.exitFullscreen();
+      else await player.requestFullscreen();
+      erroTelaCheia.hidden = true;
+      ajustes.close();
+    } catch { erroTelaCheia.hidden = false; }
+  });
+  ajustes.addEventListener("close", () => {
+    if (player.classList.contains("jogando")) requestAnimationFrame(() => {
+      if (!ajustes.open) tela.focus({ preventScroll: true });
+    });
+  });
+  function ajustarControleInicial() {
+    const chave = "@NordGames:snes:controle-explicito";
+    let explicito = false;
+    try { explicito = localStorage.getItem(chave) === "true"; } catch {}
+    if (!explicito && !matchMedia("(pointer: coarse)").matches) checkboxToque.checked = false;
+    player.classList.toggle("mostrar-controle", checkboxToque.checked);
+    checkboxToque.addEventListener("change", () => {
+      player.classList.toggle("mostrar-controle", checkboxToque.checked);
+      try { localStorage.setItem(chave, "true"); } catch {}
+    });
+  }
   const img = ctx?.createImageData(512,480);
   let emu, audio, quadro, chave, revisao = 0, db, ocupado = false;
+  const modoOnline = location.hash.startsWith("#online");
+  el("sair-jogo").hidden = !modoOnline;
+  let ponteOnline, reprodutorOnline, mascaraOnline = 0;
+  let espectadorOnline = false, emRepriseOnline = false;
+  let partidaOnline = false, anfitriaoOnline = false, proximoPulso, pedidosPendentes = 0, relogioOnline;
   const mostrar = mensagem => {estado.textContent = mensagem;};
 
   const alvos = [
@@ -20,9 +64,38 @@ function clearArray(a) {a.fill(0);}
     ["A","KeyX",8,"A"], ["X","KeyS",9,"X"], ["L","KeyD",10,"L"], ["R","KeyC",11,"R"],
   ];
   const mapa = new Map(alvos.map(([,key,pos])=>[key,pos]));
+  let controleGamepad;
+  void import("../gamepad.mjs").then(({ instalarGamepads }) => {
+    controleGamepad = instalarGamepads({
+      painel: ajustes.querySelector("[data-gamepad]"), chave: "@NordGames:snes:gamepad",
+      mapa: {up:"ArrowUp",down:"ArrowDown",left:"ArrowLeft",right:"ArrowRight",south:"KeyZ",east:"KeyX",west:"KeyA",north:"KeyS",
+        select:"ShiftLeft",start:"Enter",l1:"KeyD",r1:"KeyC"},
+      emitir: (code, pressionado) => tela.dispatchEvent(new KeyboardEvent(pressionado ? "keydown" : "keyup", {code, bubbles:false, cancelable:true})),
+      ativo: () => !!emu && !espectadorOnline && player.classList.contains("jogando") && !ajustes.open,
+      aoReconhecer: conectado => player.classList.toggle("gamepad-conectado", conectado),
+    });
+  }).catch(() => {});
+  window.addEventListener("pagehide", () => controleGamepad?.destruir());
   let liberadores = [];
+  function botao(pos,pressionar) {
+    if (!modoOnline) {
+      if (pressionar) emu?.setPad1ButtonPressed(pos);
+      else emu?.setPad1ButtonReleased(pos);
+      return;
+    }
+    if (espectadorOnline) return;
+    const bit = 1 << pos;
+    const nova = pressionar ? mascaraOnline | bit : mascaraOnline & ~bit;
+    if (partidaOnline && mascaraOnline !== nova) { mascaraOnline = nova; ponteOnline?.entrada(nova); }
+  }
   function soltar() {
-    for (let i=0;i<12;i++) emu?.setPad1ButtonReleased(i);
+    controleGamepad?.soltar();
+    if (modoOnline) {
+      if (mascaraOnline) ponteOnline?.entrada(0);
+      mascaraOnline = 0;
+    } else {
+      for (let i=0;i<12;i++) emu?.setPad1ButtonReleased(i);
+    }
     for (const desligar of liberadores) desligar();
   }
   for (const [rotulo,,pos,nome] of alvos) {
@@ -31,13 +104,13 @@ function clearArray(a) {a.fill(0);}
     const dedos = new Set();
     const fim = e => {
       if (dedos.delete(e.pointerId) && !dedos.size) {
-        emu?.setPad1ButtonReleased(pos);b.removeAttribute("data-held");
+        botao(pos,false);b.removeAttribute("data-held");
       }
     };
     b.addEventListener("pointerdown",e=>{
-      if (!emu) return;
+      if (!emu || espectadorOnline) return;
       e.preventDefault();b.setPointerCapture(e.pointerId);dedos.add(e.pointerId);
-      emu.setPad1ButtonPressed(pos);b.setAttribute("data-held","");
+      botao(pos,true);b.setAttribute("data-held","");
     });
     for (const tipo of ["pointerup","pointercancel","lostpointercapture"]) b.addEventListener(tipo,fim);
     liberadores.push(()=>{dedos.clear();b.removeAttribute("data-held");});
@@ -46,8 +119,7 @@ function clearArray(a) {a.fill(0);}
   for (const evento of ["keydown","keyup"]) tela.addEventListener(evento,e=>{
     if (!emu || !mapa.has(e.code)) return;
     e.preventDefault();
-    if (evento==="keydown") emu.setPad1ButtonPressed(mapa.get(e.code));
-    else emu.setPad1ButtonReleased(mapa.get(e.code));
+    botao(mapa.get(e.code),evento==="keydown");
   });
   tela.addEventListener("blur",soltar);
   window.addEventListener("blur",soltar);
@@ -57,15 +129,19 @@ function clearArray(a) {a.fill(0);}
     chave: "@NordGames:snes:ajustes", tela, painel: el("ajustes"), botao: el("abrir-ajustes"),
     toque: el("controles"), soltar,
     volume: valor => { volumePreferido = valor; audio?.definirVolume(valor); },
-  })).catch(() => { el("abrir-ajustes").hidden = true; });
+  })).catch(() => {
+    gear.addEventListener("click", () => { soltar(); if (!ajustes.open) ajustes.showModal(); });
+  }).finally(ajustarControleInicial);
 
   function situacao() {
-    jogar.disabled = !input.files.length || !!emu || ocupado || !ctx;
-    input.disabled = !!emu || ocupado || !ctx;
-    parar.disabled = !emu || ocupado;
-    guardar.disabled = !emu?.cart?.hasSram || !db || ocupado;
+    jogar.disabled = modoOnline || !input.files.length || !!emu || ocupado || !ctx;
+    input.disabled = modoOnline || !!emu || ocupado || !ctx;
+    parar.hidden = !modoOnline || espectadorOnline;
+    parar.disabled = !partidaOnline || ocupado;
+    if (modoOnline && !espectadorOnline) parar.textContent = anfitriaoOnline ? "Encerrar partida online" : "Sair da partida";
+    guardar.disabled = modoOnline || !emu?.cart?.hasSram || !db || ocupado;
     som.disabled = !emu;
-    som.textContent = audio ? "Silenciar" : "Ativar som";
+    atualizarSom();
   }
   function selecionarCartucho(raw) {
     const dados = raw.length % 32768 === 512 ? raw.subarray(512) : raw;
@@ -111,43 +187,75 @@ function clearArray(a) {a.fill(0);}
     });
   }
   input.addEventListener("change",situacao);
+  let querSom = true;
+  try { querSom = localStorage.getItem("@NordGames:snes:som") !== "desligado"; } catch {}
+  const estadoSom = el("estado-som");
+  function atualizarSom() {
+    const ativo = audio?.actx?.state === "running";
+    som.textContent = ativo ? "Silenciar" : "Ativar som";
+    estadoSom.textContent = ativo ? "Som ativo." : !querSom ? "Som desligado." : "Se o navegador bloquear o som, toque ou pressione uma tecla no jogo.";
+  }
+  function habilitarSom() {
+    if (!emu || !querSom || emRepriseOnline) return;
+    try {
+      if (!audio) {
+        const novo = new AudioHandler(emu.pal ? 50 : 60);
+        if (!novo.hasAudio) throw Error();
+        novo.definirVolume(volumePreferido);novo.start();
+        novo.actx.addEventListener("statechange", atualizarSom);
+        audio = novo;
+      }
+      if (audio.actx.state !== "running") void audio.actx.resume().catch(atualizarSom);
+    } catch { estadoSom.textContent = "Som indisponível neste navegador."; }
+  }
   som.addEventListener("click",()=>{
     if (!emu) return;
-    if (audio) {
-      audio.stop();void audio.actx?.close().catch(()=>{});
-      audio=undefined;situacao();return;
-    }
-    try {
-      audio = new AudioHandler(emu.pal ? 50 : 60);
-      if (!audio.hasAudio) throw Error();
-      audio.definirVolume(volumePreferido);audio.start();
-      void audio.actx.resume().catch(()=>mostrar("Não foi possível ativar o som."));
-    } catch {
-      audio=undefined;mostrar("Som indisponível neste navegador.");
+    querSom = audio?.actx?.state !== "running";
+    try { localStorage.setItem("@NordGames:snes:som", querSom ? "ligado" : "desligado"); } catch {}
+    if (querSom) habilitarSom();
+    else {
+      audio?.stop();void audio?.actx?.close().catch(()=>{});
+      audio=undefined;
     }
     situacao();
   });
+  function tentarSomComGesto(e) {
+    if (e.isTrusted && !ajustes.open) habilitarSom();
+  }
+  player.addEventListener("pointerdown", tentarSomComGesto);
+  player.addEventListener("pointerup", tentarSomComGesto);
+  player.addEventListener("click", tentarSomComGesto);
+  player.addEventListener("keydown", tentarSomComGesto);
   function sair() {
     cancelAnimationFrame(quadro);soltar();emu?.close();
     audio?.stop();void audio?.actx?.close().catch(()=>{});
-    audio=undefined;emu=undefined;db?.close();db=undefined;chave=undefined;revisao=0;situacao();
+    audio=undefined;emu=undefined;db?.close();db=undefined;chave=undefined;revisao=0;
+    if (ajustes.open) ajustes.close();
+    mostrarSessao(false);situacao();
   }
+  function voltarBiblioteca() {
+    if (modoOnline && partidaOnline && !espectadorOnline && !window.confirm("Voltar ao NordTool pode desconectar esta janela da partida. Voltar mesmo assim?")) return;
+    if (!modoOnline && emu?.cart.hasSram && !window.confirm("Voltar sem guardar? O progresso não salvo será perdido.")) return;
+    if (!modoOnline) sair();
+    location.assign("/gestao/games?aba=biblioteca");
+  }
+  el("sair-jogo").addEventListener("click", voltarBiblioteca);
+  el("voltar-biblioteca").addEventListener("click", voltarBiblioteca);
   parar.addEventListener("click",()=>{
-    if (emu?.cart.hasSram && !window.confirm("Encerrar? O progresso que você não guardou será perdido.")) return;
-    sair();mostrar("Sessão encerrada. Escolha outro arquivo ou abra o mesmo jogo.");
+    if (partidaOnline && !espectadorOnline && window.confirm(anfitriaoOnline ? "Encerrar a partida online para os jogadores?" : "Sair desta partida?")) ponteOnline?.terminar("jogador");
   });
   window.addEventListener("beforeunload",e=>{
-    if (emu?.cart.hasSram) {e.preventDefault();e.returnValue=true;}
+    if (!modoOnline && emu?.cart.hasSram) {e.preventDefault();e.returnValue=true;}
   });
   guardar.addEventListener("click",async()=>{
-    if (!emu?.cart.hasSram || !db || ocupado) return;
+    if (modoOnline || !emu?.cart.hasSram || !db || ocupado) return;
     ocupado=true;situacao();
     try {revisao=await gravarSave(emu.cart.sram.slice());mostrar("Save guardado neste navegador.");}
     catch(e) {mostrar(e.message);}
     finally {ocupado=false;situacao();tela.focus();}
   });
   async function iniciar(arquivo, escopo = "") {
-    if (!arquivo || ocupado || emu || !ctx) return;
+    if (modoOnline || !arquivo || ocupado || emu || !ctx) return;
     ocupado=true;situacao();
     try {
       if(!/\.(sfc|smc)$/i.test(arquivo.name)||arquivo.size<32768||arquivo.size>8389120) throw Error("Escolha um arquivo .sfc ou .smc de até 8 MiB.");
@@ -170,7 +278,9 @@ function clearArray(a) {a.fill(0);}
           db?.close();db=undefined;nota=" · Save local indisponível; não grave progresso importante nesta sessão";
         }
       }
-      emu=motor;mostrar("Em execução: "+arquivo.name+nota);tela.focus();
+      emu=motor;mostrarSessao(true);
+      if (navigator.userActivation?.isActive) habilitarSom();
+      mostrar("Em execução: "+arquivo.name+nota);tela.focus();
       let proximo=0;
       const desenhar = t => {
         if(!emu) return;
@@ -179,7 +289,7 @@ function clearArray(a) {a.fill(0);}
             if(t-proximo>2*intervalo) proximo=t;
             proximo+=intervalo;
             emu.runFrame(false);emu.setPixels(img.data);ctx.putImageData(img,0,0);
-            if(audio) {emu.setSamples(audio.sampleBufferL,audio.sampleBufferR,audio.samplesPerFrame);audio.nextBuffer();}
+            if(audio?.actx?.state === "running") {emu.setSamples(audio.sampleBufferL,audio.sampleBufferR,audio.samplesPerFrame);audio.nextBuffer();}
           }
           quadro=requestAnimationFrame(desenhar);
         } catch {sair();mostrar("A emulação parou. Este arquivo pode não ser compatível.");}
@@ -191,7 +301,112 @@ function clearArray(a) {a.fill(0);}
   jogar.addEventListener("click", () => void iniciar(input.files[0]));
   situacao();
   const jogo = new URLSearchParams(location.search).get("jogo");
-  if (jogo && ctx) {
+  function pedirPulsoOnline() {
+    if (!emu || !reprodutorOnline || !partidaOnline || !anfitriaoOnline || document.hidden) return;
+    const agora = performance.now(), passo = 1000/(emu.pal ? 50 : 60);
+    proximoPulso ??= agora;
+    if (agora < proximoPulso) return;
+    const devidos = Math.floor((agora-proximoPulso)/passo)+1;
+    const q = Math.min(4,devidos,8-pedidosPendentes-reprodutorOnline.pendentes);
+    if (q>0) { pedidosPendentes+=q;ponteOnline.pulso(q); }
+    proximoPulso = devidos>4 ? agora+passo : proximoPulso+devidos*passo;
+  }
+  function desenharOnline() {
+    quadro = undefined;
+    if (!emu || !partidaOnline || document.hidden) return;
+    try {
+      emu.setPixels(img.data);
+      ctx.putImageData(img,0,0);
+    } catch { ponteOnline?.terminar("sincronia"); }
+  }
+  async function abrirOnline() {
+    el("rom-label").hidden = input.hidden = jogar.hidden = guardar.hidden = true;
+    el("online-info").hidden = false;
+    el("ajustes-online").hidden = true;
+    if (!ctx) { mostrar("Este navegador não conseguiu abrir a partida online."); return; }
+    ocupado = true;situacao();
+    mostrar("Conectando à janela do Nord Games…");
+    try {
+      const ponte = await import("./ponte-online.mjs");
+      const {nonce} = ponte.lerPartidaSnes(location.hash,jogo);
+      ponteOnline = ponte.conectarJanelaSnes(nonce,{
+        async iniciar(sha256) {
+          const [biblioteca,motor,lockstep,build] = await Promise.all([
+            import("../biblioteca.mjs"), import("./lake/motor.mjs"),
+            import("./lake/lockstep.mjs"), ponte.buildDoNucleo(),
+          ]);
+          const arquivo = await biblioteca.abrirDaBiblioteca(jogo,"snes");
+          if (!/\.(sfc|smc)$/i.test(arquivo.name) || arquivo.size<32768 || arquivo.size>8389120) throw Error("Cartucho inválido.");
+          const bytes = await arquivo.arrayBuffer();
+          if (await ponte.shaDosBytes(bytes) !== sha256) throw Error("Cartucho incompatível com a partida.");
+          if (!ponteOnline.ativo) return;
+          const {dados} = selecionarCartucho(new Uint8Array(bytes));
+          const maquina = await motor.criarMotor(dados);
+          if (!ponteOnline.ativo) { maquina.close();return; }
+          maquina.cart.sram.fill(0);
+          emu = maquina;
+          reprodutorOnline = lockstep.criarReprodutorLockstep(emu);
+          ocupado = false;situacao();
+          mostrar("Cartucho pronto. Aguardando a partida online…");
+          tela.focus();
+          return {pal:emu.pal,build};
+        },
+        comecar(anfitriao, espectador) {
+          espectadorOnline = emRepriseOnline = espectador;
+          player.classList.toggle("assistindo", espectador);
+          partidaOnline = true;
+          anfitriaoOnline = anfitriao;
+          proximoPulso = undefined;
+          pedidosPendentes = 0;
+          mostrarSessao(true);
+          situacao();
+          el("online-papel").textContent = espectador ? "Espectador" : anfitriao ? "Player 1" : "Player 2";
+          mostrar("Partida online iniciando…");
+          tela.focus({preventScroll:true});
+          if (!espectador) habilitarSom();
+          if (anfitriao) { pedirPulsoOnline(); relogioOnline = window.setInterval(pedirPulsoOnline, 10); }
+        },
+        aoVivo() {
+          emRepriseOnline = false;
+          mostrar("Assistindo à partida ao vivo.");
+          habilitarSom();
+          if (quadro === undefined) quadro=requestAnimationFrame(desenharOnline);
+        },
+        quadro(pacote) {
+          const recebeu = reprodutorOnline?.receber(pacote);
+          if (recebeu === "aceito") {
+            pedidosPendentes = Math.max(0,pedidosPendentes-1);
+            // A ordem da emulação é a do protocolo, não a frequência de
+            // pintura da aba. Uma pausa de render não enche a fila do convidado.
+            reprodutorOnline.avancar();
+            if (emRepriseOnline) return recebeu;
+            if (!espectadorOnline && reprodutorOnline.aplicados===1) mostrar("Partida online em execução.");
+            if (audio?.actx?.state === "running") { emu.setSamples(audio.sampleBufferL,audio.sampleBufferR,audio.samplesPerFrame);audio.nextBuffer(); }
+            if (quadro === undefined) quadro=requestAnimationFrame(desenharOnline);
+          }
+          return recebeu;
+        },
+        encerrar(motivo) {
+          window.clearInterval(relogioOnline);
+          partidaOnline=false;anfitriaoOnline=false;pedidosPendentes=0;
+          espectadorOnline=emRepriseOnline=false;
+          player.classList.remove("assistindo");
+          reprodutorOnline?.desconectar();reprodutorOnline=undefined;
+          ocupado=false;
+          sair();
+          if (motivo === "cartucho") mostrar("Não foi possível validar o cartucho desta partida. Abra novamente pela biblioteca.");
+          else mostrar("Partida online encerrada. Volte ao Nord Games para abrir outra.");
+        },
+      });
+    } catch(e) {
+      ocupado=false;
+      situacao();
+      mostrar(e instanceof Error ? e.message : "Não foi possível abrir a partida online.");
+    }
+  }
+  if (modoOnline) {
+    void abrirOnline();
+  } else if (jogo && ctx) {
     mostrar("Abrindo a biblioteca…");
     ocupado=true;situacao();
     void import("../biblioteca.mjs").then(async b=>{
