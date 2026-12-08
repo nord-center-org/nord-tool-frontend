@@ -1,2 +1,2 @@
-/** Apelido da prévia local; a versão publicada mantém a marca original. */
-export const NOME_BOMBAS = import.meta.env?.DEV === true ? "Bomberman" : "Bombas Táticas";
+/** Título exibido no catálogo e no menu do jogo; o ID interno continua bombas. */
+export const NOME_BOMBAS = "Bomberman";

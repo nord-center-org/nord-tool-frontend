@@ -2,40 +2,11 @@ import { useEffect, useRef } from "react";
 import type { Jogo } from "@/react-app/utils/games/catalogo";
 import { desenharCapa } from "./capas";
 
-const CAPAS: Readonly<Partial<Record<string, string>>> = {
-  pescaria: "/games-player/capas/pescaria.jpg",
-  domino: "/games-player/capas/domino.jpg",
-  masmorra: "/games-player/capas/masmorra.jpg",
-  mineracao: "/games-player/capas/mineracao.jpg",
-  espacial: "/games-player/capas/espacial.jpg",
-  micro: "/games-player/capas/micro.jpg",
-  kart: "/games-player/capas/kart.jpg",
-  cozinha: "/games-player/capas/cozinha.jpg",
-  naval: "/games-player/capas/naval.jpg",
-  arkanoid: "/games-player/capas/arkanoid.jpg",
-  tycoon: "/games-player/capas/tycoon.jpg",
-  chefao: "/games-player/capas/chefao.jpg",
-  bombas: "/games-player/capas/bombas.jpg",
-  horda: "/games-player/capas/horda.jpg",
-  futebol: "/games-player/capas/futebol.jpg",
-  coroa: "/games-player/capas/coroa.jpg",
-  caos: "/games-player/capas/caos.jpg",
-  run: "/games-player/capas/run.jpg",
-  ritmo: "/games-player/capas/ritmo.jpg",
-  batata: "/games-player/capas/batata.jpg",
-  fps: "/games-player/capas/fps.jpg",
-  parkour: "/games-player/capas/parkour.jpg",
-  cartas: "/games-player/capas/cartas.jpg",
-  torres: "/games-player/capas/torres.jpg",
-  defesa: "/games-player/capas/defesa.jpg",
-  tanques: "/games-player/capas/tanques.jpg",
-  hexagonos: "/games-player/capas/hexagonos.jpg",
-  fighter: "/games-player/capas/fighter.jpg",
-};
+import { CAPAS_JOGOS } from "@/react-app/utils/games/capasJogos";
 
 /** Capa do jogo desenhada em canvas (nítida em telas de alta densidade). */
 export default function CapaJogo({ jogo, className = "" }: { jogo: Jogo; className?: string }) {
-  const arte = CAPAS[jogo.id];
+  const arte = CAPAS_JOGOS[jogo.id];
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
