@@ -54,3 +54,19 @@ O módulo compactado em `lake/bytes.mjs` é regenerável pelo script desta pasta
 O CSP continua com `connect-src 'none'`: o navegador recebe os bytes por um
 módulo local e não faz download externo nem usa o arquivo do jogo na rede.
 A capa padrão usa nome/plataforma, não faz busca de arte na internet.
+
+
+## Prova do Multitap SNES
+
+Execute `node --test qa/games-emulacao/test-multitap-snes.mjs`. A prova
+gera um programa 65C816 sintético em memória e roda esse programa no WASM
+distribuído, sem ROM externa, BIOS ou dados de usuário. Ela verifica o
+código de identificação com latch alto, as duas linhas de dados de cada
+par, a troca pelo bit 7 de WRIO, a leitura automática e a soltura dos
+controles. Também verifica o modo de dois controles e a fila de cinco
+controles de uma sala.
+
+O Multitap ocupa a porta 2, com quatro controles além do controle
+direto da porta 1. Só cartuchos compatíveis leem os controles 3 a 5.
+Referência de registradores e temporização: [Super NES Development Manual,
+Livro II, seção 4, capítulo 9](https://floating.muncher.se/bot/manual/book2_text.pdf#page=382).

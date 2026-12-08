@@ -1,0 +1,91 @@
+--- a/snes/input.h
++++ b/snes/input.h
+@@ -18,6 +18,8 @@
+   // for controller
+   uint16_t currentState; // actual state
+   uint16_t latchedState;
++  bool multitap;
++  uint16_t tapState[4], tapLatched[4];
+ };
+
+ Input* input_init(Snes* snes);
+@@ -26,5 +28,7 @@
+ void input_handleState(Input* input, StateHandler* sh);
+ void input_latch(Input* input, bool value);
+ uint8_t input_read(Input* input);
++void input_setMultitap(Input* input, bool enabled);
++void input_setMultitapButton(Input* input, int slot, int button, bool pressed);
+
+ #endif
+--- a/snes/input.c
++++ b/snes/input.c
+@@ -15,6 +15,7 @@
+   // TODO: handle (where?)
+   input->type = 1;
+   input->currentState = 0;
++  input_setMultitap(input, false);
+   // TODO: handle I/O line (and latching of PPU)
+   return input;
+ }
+@@ -26,6 +27,7 @@
+ void input_reset(Input* input) {
+   input->latchLine = false;
+   input->latchedState = 0;
++  memset(input->tapLatched, 0, sizeof input->tapLatched);
+ }
+
+ void input_handleState(Input* input, StateHandler* sh) {
+@@ -33,15 +35,51 @@
+   sh_handleBytes(sh, &input->type, NULL);
+   sh_handleBools(sh, &input->latchLine, NULL);
+   sh_handleWords(sh, &input->currentState, &input->latchedState, NULL);
++  // Existing non-multitap states keep their original layout. The browser
++  // persists cart SRAM, not this optional controller-device state.
++  if(input->multitap) {
++    for(int i = 0; i < 4; i++) {
++      sh_handleWords(sh, &input->tapState[i], &input->tapLatched[i], NULL);
++    }
++  }
++}
++
++void input_setMultitap(Input* input, bool enabled) {
++  input->multitap = enabled;
++  memset(input->tapState, 0, sizeof input->tapState);
++  memset(input->tapLatched, 0, sizeof input->tapLatched);
++}
++
++void input_setMultitapButton(Input* input, int slot, int button, bool pressed) {
++  if(!input->multitap || slot < 0 || slot >= 4 || button < 0 || button >= 12) return;
++  const uint16_t mask = 1u << button;
++  if(pressed) input->tapState[slot] |= mask;
++  else input->tapState[slot] &= (uint16_t)~mask;
+ }
+
+ void input_latch(Input* input, bool value) {
++  if(input->multitap && (input->latchLine || value)) {
++    memcpy(input->tapLatched, input->tapState, sizeof input->tapLatched);
++  }
++  if(input->latchLine || value) input->latchedState = input->currentState;
+   input->latchLine = value;
+-  if(input->latchLine) input->latchedState = input->currentState;
+ }
+
+ uint8_t input_read(Input* input) {
+-  if(input->latchLine) input->latchedState = input->currentState;
++  if(input->multitap) {
++    // MultiPlayer 5 reports its signature on D1 with latch held high.
++    if(input->latchLine) return 2;
++    // WRIO $4201 bit 7 already lives in LakeSnes as ppuLatch. Reading one
++    // pair must not clock the other, including during automatic reads.
++    const int pair = input->snes->ppuLatch ? 0 : 2;
++    const uint8_t ret = (input->tapLatched[pair] & 1) | ((input->tapLatched[pair+1] & 1) << 1);
++    for(int slot = pair; slot < pair + 2; slot++) {
++      input->tapLatched[slot] = (input->tapLatched[slot] >> 1) | 0x8000;
++    }
++    return ret;
++  }
++  // Sampling ID/bit 0 while latched must not advance a standard pad.
++  if(input->latchLine) return input->currentState & 1;
+   uint8_t ret = input->latchedState & 1;
+   input->latchedState >>= 1;
+   input->latchedState |= 0x8000;

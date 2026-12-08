@@ -25,18 +25,18 @@ export async function shaDosBytes(bytes) {
 export const buildDoNucleo = () => shaDosBytes(new TextEncoder().encode(binario));
 
 /**
- * Opener abre #online=<nonce> e responde a hello somente se source, origin e nonce
+ * A página autenticada abre #online=<nonce> e responde a hello somente se source, origin e nonce
  * conferirem. Envia init por postMessage, com 1 MessagePort transferido. O resto
  * da partida vive nessa porta. A SPA deve fechar a partida dos dois lados se
  * perder a janela, não receber pong ou receber encerrado.
  */
 export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, mostrarCodigo, aoVivo }) {
   const origem = window.location.origin;
-  const pai = window.opener;
+  const pai = window.parent !== window ? window.parent : window.opener;
   if (typeof nonce !== 'string' || !NONCE.test(nonce) || !pai || pai === window || pai.closed || !/^https?:\/\//.test(origem)) {
     throw Error('Abra a partida online pelo Nord Games.');
   }
-  let porta, pronto = false, comecou = false, anfitriao = false, espectador = false, reproduzindo = false, fechado = false, proximaEntrada = 0, ultimoQuadro = 0, ultimoSinal = performance.now();
+  let porta, pronto = false, comecou = false, anfitriao = false, vaga = 0, espectador = false, reproduzindo = false, fechado = false, proximaEntrada = 0, ultimoQuadro = 0, ultimoSinal = performance.now();
 
   function terminar(motivo) {
     if (fechado) return;
@@ -63,7 +63,7 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
     if (temForma(m,['t']) && m.t==='parar') { terminar('anfitriao');return; }
     if (pronto && !comecou && temForma(m,['t']) && m.t==='iniciar') {
       comecou = true;ultimoQuadro = ultimoSinal = performance.now();
-      try { comecar(anfitriao, espectador); } catch { terminar('protocolo'); }
+      try { comecar(anfitriao, espectador, vaga); } catch { terminar('protocolo'); }
       return;
     }
     if (comecou && espectador && reproduzindo && temForma(m,['t']) && m.t==='ao-vivo') {
@@ -92,13 +92,14 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
   function receberInit(evento) {
     if (fechado || porta || evento.source !== pai || evento.origin !== origem) return;
     const m = evento.data;
-    const jogador = temForma(m,['t','v','nonce','sha256','anfitriao']);
-    const observador = temForma(m,['t','v','nonce','sha256','anfitriao','espectador'])
-      && m.espectador === true && m.anfitriao === false;
-    if ((!jogador && !observador) || m.t !== 'nord-snes:init' || m.v !== PROTOCOLO_SNES
+    const jogador = temForma(m,['t','v','nonce','sha256','anfitriao','vaga']);
+    const observador = temForma(m,['t','v','nonce','sha256','anfitriao','vaga','espectador'])
+      && m.espectador === true && m.anfitriao === false && m.vaga === -1;
+    if ((!observador && (!jogador || !Number.isInteger(m.vaga) || m.vaga < 0 || m.vaga > 4 || m.anfitriao !== (m.vaga === 0))) || m.t !== 'nord-snes:init' || m.v !== PROTOCOLO_SNES
       || m.nonce !== nonce || typeof m.anfitriao !== 'boolean' || typeof m.sha256 !== 'string' || !SHA.test(m.sha256) || evento.ports.length !== 1
       || !(evento.ports[0] instanceof MessagePort)) return;
     anfitriao = m.anfitriao;
+    vaga = m.vaga;
     espectador = reproduzindo = observador;
     porta = evento.ports[0];
     porta.onmessage = receberPorta;

@@ -4,8 +4,10 @@
 #include <stdlib.h>
 #include <stddef.h>
 #include "snes.h"
+#include "input.h"
 
 static Snes *engine;
+static bool multitap;
 static uint8_t frame[512u * 480u * 4u];
 static int16_t samples[2u * 1024u];
 
@@ -13,6 +15,7 @@ int nord_quiet_printf(const char *format, ...) { (void)format; return 0; }
 void nord_close(void) {
   if (engine) snes_free(engine);
   engine = NULL;
+  multitap = false;
 }
 int nord_load(const uint8_t *data, int size) {
   if (!data || size < 32768 || size > 8389120) return 0;
@@ -23,10 +26,20 @@ int nord_load(const uint8_t *data, int size) {
   return 0;
 }
 void nord_tick(void) { if (engine) snes_runFrame(engine); }
-/* Keep the existing WASM signature: slots 0..11 are pad 1, slots 12..23 pad 2. */
+/* Physical port 1 remains a standard pad; port 2 can host up to four pads. */
+void nord_multitap(int enabled) {
+  if (!engine) return;
+  multitap = enabled != 0;
+  input_setMultitap(engine->input2, multitap);
+}
 void nord_button(int pos, int pressed) {
-  if (engine && pos >= 0 && pos < 24) {
-    snes_setButtonState(engine, pos / 12 + 1, pos % 12, pressed != 0);
+  if (!engine || pos < 0 || pos >= (multitap ? 60 : 24)) return;
+  const int pad = pos / 12;
+  const int button = pos % 12;
+  if (pad > 0 && multitap) {
+    input_setMultitapButton(engine->input2, pad - 1, button, pressed != 0);
+  } else {
+    snes_setButtonState(engine, pad + 1, button, pressed != 0);
   }
 }
 uint8_t *nord_frame(void) {

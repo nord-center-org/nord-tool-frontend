@@ -6,7 +6,8 @@ import { bibliotecaLocal, type JogoLocal } from "@/react-app/games-player/biblio
 
 import FichaJogo from "./FichaJogo";
 import ArteConsole from "./ArteConsole";
-import SalaSnesOnline, { SNES_ONLINE_HABILITADO } from "../rede/SalaSnesOnline";
+import SalaSnesOnline from "../rede/SalaSnesOnline";
+import { SNES_ONLINE_HABILITADO, type SessaoSnes } from "../rede/useSessaoSnes";
 import type { FiltrosCentral, Jogo } from "@/react-app/utils/games/catalogo";
 
 function MarcaImportado({ compartilhado = false }: { compartilhado?: boolean }) {
@@ -43,7 +44,7 @@ function CapaDoCatalogo({ id, revisao }: { id: string; revisao: number }) {
   return arquivo ? <ImagemDaCapa arquivo={arquivo} /> : <ArteConsole tipo="snes" />;
 }
 
-export default function BibliotecaImportada({ dono, podePublicar, filtros, filtrosVisuais, jogosNativos, abrirNativo, buscar, renderNativo, limpar }: { dono: string; podePublicar: boolean; filtros: FiltrosCentral; filtrosVisuais: ReactNode; jogosNativos: Jogo[]; abrirNativo: (id: string) => void; buscar: (texto: string) => void; renderNativo: (jogo: Jogo) => ReactNode; limpar: () => void }) {
+export default function BibliotecaImportada({ dono, podePublicar, filtros, filtrosVisuais, jogosNativos, abrirNativo, buscar, renderNativo, limpar, sessaoSnes }: { sessaoSnes: SessaoSnes; dono: string; podePublicar: boolean; filtros: FiltrosCentral; filtrosVisuais: ReactNode; jogosNativos: Jogo[]; abrirNativo: (id: string) => void; buscar: (texto: string) => void; renderNativo: (jogo: Jogo) => ReactNode; limpar: () => void }) {
   const [jogos, setJogos] = useState<JogoLocal[]>([]);
   const [sincronizados, setSincronizados] = useState<JogoConta[]>([]);
   const [isos, setIsos] = useState<IsoCatalogo[] | null>(null);
@@ -427,7 +428,7 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
         <label className="grid gap-1 text-sm font-bold">Nome do jogo<input autoFocus value={edicao.nome} maxLength={120} required onChange={e => setEdicao({ ...edicao, nome: e.target.value })} className="min-h-10 rounded-lg border border-white/20 bg-slate-900 px-2 font-normal text-white" /></label>
         <div className="flex gap-3"><button disabled={!!operacao || !edicao.nome.trim()} className="font-bold text-cyan-200 disabled:opacity-50">Salvar nome</button><button type="button" onClick={() => setEdicao(null)} className="text-slate-300">Cancelar</button></div>
       </form>}
-      {snesOnline && <SalaSnesOnline dono={dono} jogo={snesOnline} aoJogarLocal={() => jogarDaConta(snesOnline)} ocupado={!!operacao} />}
+      {snesOnline && <SalaSnesOnline sessao={sessaoSnes} jogo={snesOnline} aoJogarLocal={() => jogarDaConta(snesOnline)} ocupado={!!operacao} />}
       {operacao && <p role="status" className="text-sm text-cyan-100">{operacao} {progresso !== null ? `${progresso}%` : ""}</p>}
       {erro && <p role="alert" className="text-sm text-amber-200">{erro}</p>}
     </FichaJogo>}
