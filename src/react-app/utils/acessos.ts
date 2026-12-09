@@ -26,7 +26,7 @@ export const MODULOS: Record<string, { nome: string; telas: string }> = {
   ESCADINHA: { nome: "Escadinha", telas: "Prédio 3D, apartamentos, lados A/B e ciclos (Editar: montar torres e mudar ciclos)" },
   PLACAS: { nome: "Placas", telas: "Placas de aviso da obra (Editar: criar placas; Admin: modelos)" },
   RELATORIO_FOTOGRAFICO: { nome: "Relatório fotográfico", telas: "Relatórios com fotos (Admin mantém os modelos)" },
-  BLOCO_NOTAS: { nome: "Bloco de notas", telas: "Cadernos, planilhas, documentos, conversor e o chat dos cadernos" },
+  BLOCO_NOTAS: { nome: "Bloco de notas e editores", telas: "Cadernos, planilhas, documentos, conversor, o chat dos cadernos e os editores de PDF, imagem, vídeo, áudio e o Design livre" },
   CUBICAGEM: { nome: "Cubicagem", telas: "Volume das peças a partir do projeto" },
   CAIXINHA: { nome: "Caixinha", telas: "Despesas e comprovantes" },
   FINANCEIRO: { nome: "Gestão financeira", telas: "Controle financeiro e investimentos" },

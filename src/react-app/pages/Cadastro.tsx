@@ -31,7 +31,7 @@ export default function CadastroPage() {
     setEnviando(true);
     try {
       const r = await authService.cadastrar({ nmNome: nome.trim(), nmEmail: email.trim(), nrCelular: celular.trim(), senha });
-      setFeito(r?.txMensagem ?? "Cadastro enviado.");
+      setFeito(r?.txMensagem ?? "Conta criada. Você já pode entrar.");
     } catch (err) {
       setErro(err instanceof ApiError ? err.message : "Não foi possível conectar ao servidor. Tente novamente.");
     } finally {
@@ -41,19 +41,19 @@ export default function CadastroPage() {
 
   if (feito) {
     return (
-      <TelaPublica subtitulo="Cadastro enviado">
+      <TelaPublica subtitulo="Conta criada">
         <div role="status" className="space-y-3 text-center">
           <CheckCircle2 className="mx-auto h-12 w-12 text-green-500" />
           <p className="text-sm text-slate-600">{feito}</p>
-          <p className="text-xs text-slate-400">Você recebe um e-mail quando for aprovado.</p>
+          <p className="text-xs text-slate-400">Abra o link do e-mail para confirmar a conta. Sem a confirmação, ela continua entrando por 7 dias.</p>
         </div>
-        <Link to="/login" className={classeBotaoPublico}>Voltar para o login</Link>
+        <Link to="/login" className={classeBotaoPublico}>Entrar</Link>
       </TelaPublica>
     );
   }
 
   return (
-    <TelaPublica subtitulo="Crie sua conta para usar o app da obra">
+    <TelaPublica subtitulo="Crie sua conta no NordTool">
       <form onSubmit={enviar} className="space-y-4" noValidate>
         {erro && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">{erro}</p>}
         <label className="block"><span className={classeRotuloPublico}>Nome completo</span>
