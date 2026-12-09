@@ -1,6 +1,5 @@
 // A janela autenticada é a única ponte. O jogador não abre rede e não recebe
 // ROM, token, URL ou bilhete via mensagens. Nunca responder com targetOrigin '*'.
-import binario from './lake/bytes.mjs';
 import { shaDosBytes } from './sha256.mjs';
 export { shaDosBytes };
 
@@ -19,7 +18,7 @@ export function lerPartidaSnes(hash, jogo) {
   return { nonce: achou[1], jogo };
 }
 
-export const buildDoNucleo = () => shaDosBytes(new TextEncoder().encode(binario));
+export const buildDoNucleo = async () => shaDosBytes(new TextEncoder().encode((await import('./lake/bytes.mjs')).default));
 
 /**
  * A página autenticada abre #online=<nonce> e responde a hello somente se source, origin e nonce
@@ -64,10 +63,11 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
       if (comecou) lider?.(anfitriao);
       return;
     }
-    if (pronto && !comecou && (temForma(m,['t']) || (temForma(m,['t','replay']) && m.replay===true)) && m.t==='iniciar') {
+    if (pronto && !comecou && m?.t==='iniciar' &&
+        temForma(m, ['t', ...(m.replay === true ? ['replay'] : []), ...(m.eco === true ? ['eco'] : [])])) {
       comecou = true;ultimoQuadro = ultimoSinal = performance.now();
       reproduzindo ||= m.replay === true;
-      try { comecar(anfitriao, espectador, vaga, reproduzindo); } catch { terminar('protocolo'); }
+      try { comecar(anfitriao, espectador, vaga, reproduzindo, m.eco === true); } catch { terminar('protocolo'); }
       return;
     }
     if (comecou && reproduzindo && temForma(m,['t']) && m.t==='ao-vivo') {
@@ -75,19 +75,22 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
       try { aoVivo?.(); porta.postMessage({t: "ao-vivo"}); } catch { terminar('protocolo'); }
       return;
     }
-    if (comecou && temForma(m,['t','d']) && m.t==='quadro') {
+    if (comecou && temForma(m,['t','d']) && (m.t==='quadro' || (reproduzindo && m.t==='reprise-lote'))) {
       try {
-        if (reproduzindo && (!Array.isArray(m.d) || !Number.isSafeInteger(m.d[0]) || m.d[0] < 0 || m.d[0] >= LIMITE_REPRISE)) {
-          terminar('protocolo');return;
+        const lote = m.t === 'quadro' ? [m.d] : m.d;
+        if (!Array.isArray(lote) || lote.length < 1 || lote.length > 32) { terminar('protocolo');return; }
+        for (const d of lote) {
+          if (reproduzindo && (!Array.isArray(d) || !Number.isSafeInteger(d[0]) || d[0] < 0 || d[0] >= LIMITE_REPRISE)) {
+            terminar('protocolo');return;
+          }
+          const resultado = quadro(d);
+          if (resultado==='aceito') {
+            ultimoQuadro=ultimoSinal=performance.now();
+            if (reproduzindo && d[0] % 64 === 63) porta.postMessage({t:'replay-ack',n:d[0]});
+          } else if (resultado!=='repetido') {
+            terminar(resultado==='encerrado'?'sincronia':'protocolo');return;
+          }
         }
-        const resultado = quadro(m.d);
-        if (resultado==='aceito') {
-          ultimoQuadro=ultimoSinal=performance.now();
-          if (reproduzindo && m.d[0] % 64 === 63) porta.postMessage({t:'replay-ack',n:m.d[0]});
-          return;
-        }
-        if (resultado==='repetido') return;
-        terminar(resultado==='encerrado'?'sincronia':'protocolo');
       } catch { terminar('sincronia'); }
       return;
     }
@@ -118,7 +121,7 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
         terminar('cartucho');return;
       }
       pronto = true;
-      porta.postMessage({ t:'pronto',v:PROTOCOLO_SNES,sha256:m.sha256,pal:r.pal,build:r.build });
+      porta.postMessage({ t:'pronto',v:PROTOCOLO_SNES,sha256:m.sha256,pal:r.pal,build:r.build,eco:true });
     }).catch(()=>terminar('cartucho'));
   }
   const timer = window.setInterval(()=>{
@@ -140,6 +143,9 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
       if (comecou && anfitriao && !espectador && !fechado && Number.isInteger(q) && q>=1 && q<=4) {
         porta.postMessage({t:'pulso',q});
       }
+    },
+    fecharSala() {
+      if (comecou && anfitriao && !espectador && !fechado) porta.postMessage({ t:'fechar-sala' });
     },
     terminar,
   };

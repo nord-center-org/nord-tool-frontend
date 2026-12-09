@@ -14,6 +14,7 @@ import FichaJogo from "@/react-app/components/games/central/FichaJogo";
 import { ConfigCopa, ProximaCopa, type OpcoesCopaMista } from "@/react-app/components/games/central/ConfigCopa";
 import { PodioCopa, TabelaCopa } from "@/react-app/components/games/central/CopaTelas";
 import { PlayerSnesNaSala, SalasDisponiveisSnes, SalasNativas } from "@/react-app/components/games/rede/SalaSnesOnline";
+import { lerJogosRecentes, registrarJogoRecente, type JogoRecente } from "@/react-app/utils/games/jogosRecentes";
 import { useSessaoSnes } from "@/react-app/components/games/rede/useSessaoSnes";
 import SalaPainel from "@/react-app/components/games/central/SalaPainel";
 import ModoTela from "@/react-app/components/games/central/ModoTela";
@@ -182,7 +183,17 @@ export default function GamesPage() {
   const menuId = buscaUrl.get("jogo");
   const menuDoJogo = JOGOS_DA_VITRINE.find(j => j.id === menuId && ehJogavel(j.id));
   const aba = parametroAba === "salas" || parametroAba === "biblioteca" ? parametroAba : "inicio";
-  const sessaoSnes = useSessaoSnes(usuario?.id ? String(usuario.id) : "");
+  const dono = usuario?.id ? String(usuario.id) : "";
+  const [historico, setHistorico] = useState(() => ({ dono, jogos: lerJogosRecentes(armazenamentoJogos(), dono) }));
+  const recentes = historico.dono === dono ? historico.jogos : lerJogosRecentes(armazenamentoJogos(), dono);
+  const [fichaImportada, setFichaImportada] = useState<{ dono: string; chave: string } | null>(null);
+  const registrarRecente = useCallback((jogo: JogoRecente) => {
+    if (dono) setHistorico({ dono, jogos: registrarJogoRecente(armazenamentoJogos(), dono, jogo) });
+  }, [dono]);
+  const registrarSnes = useCallback((jogo: { id: string; nome: string }) => {
+    registrarRecente({ chave: "catalogo-" + jogo.id, tipo: "snes", nome: jogo.nome.replace(/\.(sfc|smc)$/i, "") });
+  }, [registrarRecente]);
+  const sessaoSnes = useSessaoSnes(dono, registrarSnes);
   const abaUrl = (qual: "inicio" | "biblioteca" | "salas") => {
     const params = new URLSearchParams(buscaUrl);
     params.delete("jogo");
@@ -375,6 +386,7 @@ export default function GamesPage() {
     const modo = MODOS_COPA_RAPIDA[jogo];
     if (numero <= rodadaIniciada.current || !modo) return;
     rodadaIniciada.current = numero;
+    registrarNativo(jogo);
     setRegistro(null);
     setPartida({ jogo, vagas: elenco, modo, cenario: configPadrao(jogo).cenario, vitorias: 1, dificuldade, inicio: Date.now(), numero });
   };
@@ -433,10 +445,26 @@ export default function GamesPage() {
     });
     // Sozinho: cada tentativa é uma partida; Times só com número par.
     clienteSala.current?.enviar({ t: "fase", emPartida: true });
+    registrarNativo(jogo);
     setPartida({ jogo, vagas: daPartida, modo, cenario, vitorias, dificuldade: serie?.dificuldade ?? cfg.dificuldade, inicio: Date.now(), numero, etapaCampanha });
   };
 
+  function registrarNativo(id: string) {
+    const jogo = JOGOS_DA_VITRINE.find(item => item.id === id);
+    if (jogo) registrarRecente({ chave: "nativo-" + id, tipo: "nord", nome: jogo.nome });
+  }
+
   const abrirFicha = (jogo: Jogo) => setAberto(jogo);
+  const abrirRecente = (recente: JogoRecente) => {
+    if (recente.tipo === "nord") {
+      const jogo = JOGOS_DA_VITRINE.find(item => "nativo-" + item.id === recente.chave);
+      if (jogo) abrirFicha(jogo);
+      return;
+    }
+    setFiltros(FILTROS_CENTRAL);
+    setFichaImportada({ dono, chave: recente.chave });
+    navegar(abaUrl("biblioteca"));
+  };
 
   const abrirMenuDoJogo = (jogo: Jogo) => {
     setJogoAtual(jogo.id);
@@ -835,7 +863,7 @@ export default function GamesPage() {
           {([{ id: "inicio", titulo: "Início", Icone: Home }, { id: "biblioteca", titulo: "Biblioteca", Icone: LibraryBig }, { id: "salas", titulo: "Salas disponíveis", Icone: Users }] as const).map(({ id, titulo, Icone }) => {
             const atual = aba === id;
             return (
-              <Link key={id} to={abaUrl(id)} aria-current={atual ? "page" : undefined}
+              <Link key={id} to={abaUrl(id)} onClick={() => setFichaImportada(null)} aria-current={atual ? "page" : undefined}
                 data-tutorial={id === "biblioteca" ? "games-biblioteca" : undefined}
                 className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 font-bold focus-visible:ring-2 focus-visible:ring-cyan-300 ${atual ? "bg-cyan-300 text-slate-950" : "text-white/80 hover:bg-white/10"}`}>
                 <Icone className="h-5 w-5" aria-hidden />{titulo}
@@ -845,10 +873,11 @@ export default function GamesPage() {
         </nav>
 
         {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} /><SalasDisponiveisSnes sessao={sessaoSnes} /></div> : aba === "inicio" ? (
-          <LauncherGames destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
+          <LauncherGames recentes={recentes} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
         ) : (
           <section aria-labelledby="games-biblioteca" className="space-y-4">
-            <BibliotecaImportada sessaoSnes={sessaoSnes} key={usuario?.id ?? 0} dono={usuario?.id ? String(usuario.id) : ""} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")}
+            <BibliotecaImportada sessaoSnes={sessaoSnes} key={usuario?.id ?? 0} dono={dono} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}
+              onFecharFicha={() => setFichaImportada(null)} onJogarImportado={registrarRecente} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")}
               filtros={filtros} jogosNativos={lista} abrirNativo={id => { const jogo = lista.find(j => j.id === id); if (jogo) abrirFicha(jogo); }} buscar={busca => setFiltros(atuais => ({ ...atuais, busca }))} limpar={() => setFiltros(FILTROS_CENTRAL)} filtrosVisuais={
                 <section data-tutorial="games-filtros" aria-label="Opções de filtro" className="space-y-3 border-t border-white/10 pt-3">
                   <div className="grid grid-cols-2 gap-2">
