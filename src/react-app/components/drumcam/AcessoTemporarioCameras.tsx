@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Clock3, Eye, LockKeyhole, Radio, X } from "lucide-react";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { ApiError } from "@/react-app/services/apiClient";
@@ -78,43 +78,56 @@ export function AcessoTemporarioCameras() {
   const [acessos, setAcessos] = useState<AcessoCamera[]>([]);
   const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState("");
+  const [erroOperacao, setErroOperacao] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [camera, setCamera] = useState("");
+  const [publico, setPublico] = useState<"conta" | "todos">("conta");
   const [email, setEmail] = useState("");
   const [minutos, setMinutos] = useState(30);
   const [ocupado, setOcupado] = useState(false);
   const [assistindo, setAssistindo] = useState<AcessoCamera | null>(null);
+  const ultimaConsulta = useRef(0);
   const cameraValida = disponiveis.some(c => c.id === camera) ? camera : "";
 
   const listar = useCallback(async (signal?: AbortSignal) => {
+    const consulta = ++ultimaConsulta.current;
+    const atual = () => !signal?.aborted && consulta === ultimaConsulta.current;
     try {
       const lista = await api.listar(signal);
-      if (!signal?.aborted) { setAcessos(lista ?? []); setErro(""); }
+      if (atual()) { setAcessos(lista ?? []); setErro(""); }
     } catch (e) {
-      if (!signal?.aborted) setErro(e instanceof Error ? e.message : "Não foi possível carregar os acessos.");
+      if (atual()) setErro(e instanceof Error ? e.message : "Não foi possível carregar os acessos.");
     } finally {
-      if (!signal?.aborted) setCarregado(true);
+      if (atual()) setCarregado(true);
     }
   }, []);
 
   useEffect(() => {
     if (!aberto) return;
     const atualizacao = new AbortController();
-    void listar(atualizacao.signal);
-    return () => atualizacao.abort();
-  }, [aberto, listar]);
+    let proxima: ReturnType<typeof setTimeout>;
+    async function atualizar() {
+      await listar(atualizacao.signal);
+      if (!atualizacao.signal.aborted && !ocupado) proxima = setTimeout(() => { void atualizar(); }, 10_000);
+    }
+    if (!ocupado) void atualizar();
+    return () => { atualizacao.abort(); clearTimeout(proxima); };
+  }, [aberto, listar, ocupado]);
 
   async function liberar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!cameraValida || !email.trim() || ocupado) return;
-    setOcupado(true); setErro(""); setMensagem("");
+    if (!cameraValida || (publico === "conta" && !email.trim()) || ocupado) return;
+    setOcupado(true); setErroOperacao(""); setMensagem("");
     try {
-      await api.liberar(cameraValida, email.trim(), minutos);
+      await api.liberar(cameraValida, publico === "todos" ? { todos: true } : { todos: false, email: email.trim() }, minutos);
       setEmail("");
-      setMensagem("Acesso liberado. A pessoa pode abrir a prévia no Monitoramento.");
+      setPublico("conta");
+      setMensagem(publico === "todos"
+        ? "Imagem liberada para todos com acesso ao Estúdio, até o prazo selecionado."
+        : "Acesso liberado. A pessoa pode abrir a prévia no Monitoramento.");
       await listar();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível liberar o acesso.");
+      setErroOperacao(e instanceof Error ? e.message : "Não foi possível liberar o acesso.");
     } finally {
       setOcupado(false);
     }
@@ -122,13 +135,13 @@ export function AcessoTemporarioCameras() {
 
   async function revogar(id: string) {
     if (ocupado) return;
-    setOcupado(true); setErro(""); setMensagem("");
+    setOcupado(true); setErroOperacao(""); setMensagem("");
     try {
       await api.revogar(id);
       setMensagem("Acesso revogado.");
       await listar();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível revogar o acesso.");
+      setErroOperacao(e instanceof Error ? e.message : "Não foi possível revogar o acesso.");
     } finally {
       setOcupado(false);
     }
@@ -137,10 +150,10 @@ export function AcessoTemporarioCameras() {
   return (
     <details className="rounded-xl border border-white/10 bg-slate-900/60 p-3 text-white" onToggle={e => setAberto(e.currentTarget.open)}>
       <summary className="cursor-pointer rounded text-sm font-bold">
-        <LockKeyhole className="mr-2 inline h-4 w-4 text-sky-300" /> Acesso temporário às câmeras
+        <LockKeyhole className="mr-2 inline h-4 w-4 text-sky-300" /> Compartilhamento de câmeras
       </summary>
       {aberto && <div className="mt-3 grid gap-3">
-        <p className="text-sm text-slate-300">Compartilhe só a imagem de uma câmera ao vivo com uma conta que já tem acesso ao Estúdio. Não libera áudio, gravações ou controle da câmera.</p>
+        <p className="text-sm text-slate-300">Escolha quem pode ver a imagem ao vivo e por quanto tempo. O acesso não inclui áudio, gravações nem controles e termina se a câmera desconectar.</p>
         {podeCompartilhar && <form onSubmit={e => { void liberar(e); }} className="grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <label className="space-y-1 text-xs font-semibold">Câmera
             <select required value={cameraValida} onChange={e => setCamera(e.target.value)} className={campo}>
@@ -148,21 +161,29 @@ export function AcessoTemporarioCameras() {
               {disponiveis.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
           </label>
-          <label className="space-y-1 text-xs font-semibold">E-mail da conta
-            <input type="email" autoComplete="off" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} className={campo} placeholder="E-mail exato no NordTool" />
+          <label className="space-y-1 text-xs font-semibold">Quem pode assistir
+            <select value={publico} onChange={e => setPublico(e.target.value === "todos" ? "todos" : "conta")} className={campo}>
+              <option value="conta">Uma conta específica</option>
+              <option value="todos">Todos com acesso ao Estúdio</option>
+            </select>
           </label>
+          {publico === "conta" && <label className="space-y-1 text-xs font-semibold">E-mail da conta
+            <input type="email" autoComplete="off" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} className={campo} placeholder="E-mail exato no NordTool" />
+          </label>}
           <label className="space-y-1 text-xs font-semibold">Prazo de acesso
             <select className={campo} value={minutos} onChange={e => setMinutos(Number(e.target.value))}>
               {PRAZOS.map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
             </select>
           </label>
-          <button type="submit" className={botao} disabled={ocupado || !cameraValida || !email.trim()}>Liberar imagem</button>
+          {publico === "todos" && <p className="text-xs text-amber-200 sm:col-span-2 lg:col-span-4">Qualquer conta autorizada a abrir o Estúdio poderá ver a imagem durante o prazo selecionado. Você pode revogar esse acesso a qualquer momento.</p>}
+          <button type="submit" className={botao} disabled={ocupado || !cameraValida || (publico === "conta" && !email.trim())}>Liberar imagem</button>
         </form>}
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-bold">Acessos enviados e recebidos</h4>
-          <button type="button" className={botao} onClick={() => { void listar(); }}>Atualizar</button>
+          <button type="button" className={botao} disabled={ocupado} onClick={() => { void listar(); }}>Atualizar</button>
         </div>
         {erro && <p role="alert" className="text-sm text-red-300">{erro}</p>}
+        {erroOperacao && <p role="alert" className="text-sm text-red-300">{erroOperacao}</p>}
         {mensagem && <p role="status" className="text-sm text-emerald-300">{mensagem}</p>}
         {!carregado ? <p role="status" className="text-sm text-slate-300">Carregando acessos…</p>
           : !acessos.length && !erro && <p className="text-sm text-slate-300">Nenhum acesso temporário ativo.</p>}
@@ -170,7 +191,7 @@ export function AcessoTemporarioCameras() {
           {acessos.map(a => <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2">
             <div className="min-w-0 text-sm">
               <b className="break-words"><Radio className="mr-1 inline h-4 w-4 text-sky-300" /> {a.nomeCamera}</b>
-              <p className="break-words text-xs text-slate-300">{a.enviado ? `Enviado para ${a.conta}` : "Recebido"} <Clock3 className="ml-1 inline h-3 w-3" /> Até {dataHora.format(new Date(a.expiraEm))}</p>
+              <p className="break-words text-xs text-slate-300">{a.todos ? "Todos com acesso ao Estúdio" : a.enviado ? `Enviado para ${a.conta}` : "Recebido"} <Clock3 className="ml-1 inline h-3 w-3" /> Até {dataHora.format(new Date(a.expiraEm))}</p>
             </div>
             {a.enviado ? podeCompartilhar && <button type="button" className={botao} disabled={ocupado} onClick={() => { void revogar(a.id); }}>Revogar</button>
               : <button type="button" className={botao} onClick={() => setAssistindo(a)}><Eye className="mr-1 inline h-4 w-4" /> Assistir</button>}
