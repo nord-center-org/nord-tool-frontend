@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 /**
  * Fundo da Central de Games: horizonte neon com grade em perspectiva correndo e partículas subindo, tudo desenhado
- * no canvas (nada de imagem). Para quem prefere menos movimento, fica parado.
+ * no canvas (nada de imagem).
  */
 export default function FundoGamer({ className = "" }: { className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -11,7 +11,6 @@ export default function FundoGamer({ className = "" }: { className?: string }) {
     if (!c) return;
     const ctx = c.getContext("2d");
     if (!ctx) return;
-    const parado = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     const particulas = Array.from({ length: 46 }, (_, i) => ({ x: (i * 97) % 100 / 100, y: (i * 53) % 100 / 100, v: 0.012 + ((i * 31) % 10) / 600, r: 0.6 + (i % 3) * 0.6, cor: i % 3 === 0 ? "#22d3ee" : i % 3 === 1 ? "#e879f9" : "#a3e635" }));
     let quadro = 0;
     let anterior = performance.now();
@@ -38,7 +37,7 @@ export default function FundoGamer({ className = "" }: { className?: string }) {
       ctx.fillStyle = sol;
       ctx.fillRect(0, 0, w, h);
       // Grade em perspectiva correndo para a frente.
-      deslocamento = (deslocamento + (parado ? 0 : dt * 0.35)) % 1;
+      deslocamento = (deslocamento + dt * 0.35) % 1;
       ctx.strokeStyle = "rgba(34,211,238,.22)";
       ctx.lineWidth = 1;
       for (let i = 0; i < 14; i++) {
@@ -58,7 +57,7 @@ export default function FundoGamer({ className = "" }: { className?: string }) {
       ctx.fillRect(0, hz - 1, w, 2);
       // Partículas subindo.
       for (const p of particulas) {
-        if (!parado) p.y -= p.v * dt * 4;
+        p.y -= p.v * dt * 4;
         if (p.y < -0.02) p.y = 1.02;
         ctx.globalAlpha = 0.35 + 0.35 * Math.sin(agora / 600 + p.x * 20);
         ctx.fillStyle = p.cor;
@@ -67,7 +66,7 @@ export default function FundoGamer({ className = "" }: { className?: string }) {
         ctx.fill();
       }
       ctx.globalAlpha = 1;
-      if (!parado) quadro = requestAnimationFrame(desenhar);
+      quadro = requestAnimationFrame(desenhar);
     };
     quadro = requestAnimationFrame(desenhar);
     return () => cancelAnimationFrame(quadro);

@@ -14,10 +14,9 @@ export default function AberturaUno({ mesa }: { mesa: MesaCartas }) {
     motor.iniciarRodada();
     const obs = new ResizeObserver(() => { motor.redimensionar(); motor.desenhar(1, 0, "jogando", null); });
     obs.observe(el);
-    const reduzir = matchMedia("(prefers-reduced-motion: reduce)");
     let raf = 0, anterior = 0, tempo = 0;
     function frame(t: number) {
-      if (document.hidden || reduzir.matches) { anterior = 0; return; }
+      if (document.hidden) { anterior = 0; return; }
       const dt = anterior ? Math.min(.04, (t - anterior) / 1000) : 0;
       anterior = t;
       tempo += dt;
@@ -27,16 +26,14 @@ export default function AberturaUno({ mesa }: { mesa: MesaCartas }) {
     }
     const atualizar = () => {
       cancelAnimationFrame(raf); anterior = 0;
-      if (!document.hidden && !reduzir.matches) raf = requestAnimationFrame(frame);
+      if (!document.hidden) raf = requestAnimationFrame(frame);
       else motor.desenhar(1, 0, "jogando", null);
     };
     atualizar();
     document.addEventListener("visibilitychange", atualizar);
-    reduzir.addEventListener("change", atualizar);
     return () => {
       cancelAnimationFrame(raf); obs.disconnect(); motor.destruir();
       document.removeEventListener("visibilitychange", atualizar);
-      reduzir.removeEventListener("change", atualizar);
     };
   }, [mesa]);
 

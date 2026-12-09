@@ -317,4 +317,3 @@ html .nt-estudio .text-fuchsia-800:not([data-tema-fixo] *) { color: #f0abfc; }
 /* Barrinhas do equalizador no cabeçalho do Estúdio. */
 @keyframes nt-eq { 0%, 100% { height: 30%; } 50% { height: 100%; } }
 .nt-eq { height: 40%; animation: nt-eq 0.9s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .nt-eq { animation: none; height: 60%; } }

@@ -1,5 +1,5 @@
 /** FUNC-22: categorias e opções das Configurações, para o menu lateral e a busca no topo. */
-export type CategoriaConfig = "conta" | "obra" | "aparencia" | "notificacoes" | "integracoes" | "administracao" | "sobre";
+export type CategoriaConfig = "conta" | "obra" | "aparencia" | "canteiro" | "notificacoes" | "integracoes" | "administracao" | "sobre";
 
 export interface OpcaoConfig {
   id: string;
@@ -15,6 +15,7 @@ export const CATEGORIAS_CONFIG: { id: CategoriaConfig; titulo: string; soAdmin?:
   { id: "conta", titulo: "Conta e perfil" },
   { id: "obra", titulo: "Obra e empreendimentos" },
   { id: "aparencia", titulo: "Aparência" },
+  { id: "canteiro", titulo: "Animações do canteiro" },
   { id: "notificacoes", titulo: "Notificações" },
   { id: "integracoes", titulo: "Integrações", soAdmin: true },
   { id: "administracao", titulo: "Administração", soAdmin: true },
@@ -30,6 +31,7 @@ export const OPCOES_CONFIG: OpcaoConfig[] = [
   { id: "horarios", titulo: "Grade de horários", categoria: "obra", palavras: "horarios agenda grade entregas" },
   { id: "unidades", titulo: "Mapeamento de unidades", categoria: "obra", palavras: "apartamentos unidades mapeamento lista" },
   { id: "aparencia", titulo: "Aparência", categoria: "aparencia", palavras: "tema escuro claro cores fonte modo noturno" },
+  { id: "canteiro", titulo: "Animações do canteiro", categoria: "canteiro", palavras: "cenas galeria prévia vídeo fases construção obras fundação estrutura acabamento entrega manhã tarde noite passagens datas evento natal páscoa tela cheia" },
   { id: "notificacoes", titulo: "Notificações", categoria: "notificacoes", palavras: "avisos alertas push som celular" },
   { id: "pix", titulo: "Pix de contribuição", categoria: "integracoes", palavras: "pix doacao doar contribuir contribuicao qr code chave banco pagamento", soAdmin: true },
   { id: "administracao", titulo: "Obras, equipe e acessos", categoria: "administracao", palavras: "administracao obras fases equipe cargos acessos permissoes usuarios", soAdmin: true },

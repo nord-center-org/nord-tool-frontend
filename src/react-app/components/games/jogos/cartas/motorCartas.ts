@@ -6,7 +6,6 @@ import {
   type AcaoDiretaUno, type Carta, type Cor, type EstadoCartas, type ModoCartas,
 } from "@/react-app/utils/games/cartas";
 import { cartasDistribuidas, interpolarCarta, unidade, UNO_ABERTURA, UNO_EMBARALHA, UNO_VOO_COMPRA, UNO_VOO_JOGADA, UNO_ATRASO_COMPRA, UNO_ULTIMO_VOO_TICKS, type PontoCarta } from "@/react-app/utils/games/animacaoCartas";
-import { lerPreferencia, menosMovimentoEfetivo } from "@/react-app/utils/tema";
 import { avatarPadrao } from "@/react-app/utils/avatar";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { som } from "../../audio/sintetizador";
@@ -134,16 +133,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   const centro = () => ({ x: w / 2, y: temMao ? h * 0.4 : h * 0.5 });
   const larguraCarta = () => Math.max(34, Math.min(w, h) * 0.075);
 
-  const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const lerMovimento = () => {
-    try { return menosMovimentoEfetivo(lerPreferencia(localStorage).animacoes, reduzido.matches); }
-    catch { return reduzido.matches; }
-  };
-  let menosMovimento = lerMovimento();
-  const movimentoMudou = () => { menosMovimento = lerMovimento(); };
-  reduzido.addEventListener("change", movimentoMudou);
-  const observadorMovimento = new MutationObserver(movimentoMudou);
-  observadorMovimento.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  const menosMovimento = false;
   let abertura = 0, finalTicks = 0;
   const mao = (n: number) => {
     const mw = Math.min(larguraCarta() * 1.35, Math.max(18, (w - 40) / Math.max(1, n * .62 + .4)));
@@ -669,6 +659,6 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       e.eventos = eventos.map(x => desserializar(x)) as EstadoCartas["eventos"];
       tratarEventos(e, antes);
     },
-    destruir() { observadorMovimento.disconnect(); reduzido.removeEventListener("change", movimentoMudou); fundoMesa.width = fundoMesa.height = 0; canvas.remove(); painelToque?.remove(); },
+    destruir() { fundoMesa.width = fundoMesa.height = 0; canvas.remove(); painelToque?.remove(); },
   };
 }

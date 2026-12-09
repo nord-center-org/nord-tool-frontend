@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import PreCarregamentoApartamentosEditor from "@/react-app/components/PreCarregamentoApartamentosEditor";
 import { listarStatusVistoria } from "@/react-app/services/EndpointsDominioService";
 import { CHAVE_PRE_CARREGAMENTO, lerPreCarregamento, type PreCarregamento } from "@/react-app/utils/preCarregamentoApartamentos";
@@ -28,6 +28,8 @@ import PixConfig from "../components/configuracoes/PixConfig";
 import BuscaConfiguracoes from "../components/configuracoes/BuscaConfiguracoes";
 import SessaoAtivaConfig from "../components/configuracoes/SessaoAtivaConfig";
 import { CATEGORIAS_CONFIG, OPCOES_CONFIG, categoriasVisiveis, type CategoriaConfig } from "../utils/buscaConfiguracoes";
+
+const CanteiroConfig = lazy(() => import("../components/configuracoes/CanteiroConfig"));
 
 type AbaCadastro = "empresas" | "cargos" | "permissoes" | "ferramentas";
 
@@ -112,7 +114,7 @@ export default function SettingsPage() {
     if (!destacado) return;
     const alvo = document.getElementById(`opt-${destacado}`);
     alvo?.focus({ preventScroll: true });
-    alvo?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
+    alvo?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [destacado]);
   const [showFilters, setShowFilters] = useState(false);
 
@@ -589,6 +591,15 @@ export default function SettingsPage() {
               <AparenciaConfig />
             </Item>
           </Grupo>
+          {categoriaVisivel === "canteiro" && (
+            <Grupo categoria="canteiro" ativo>
+              <Item id="canteiro" destacado={destacado}>
+                <Suspense fallback={<p role="status" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Carregando galeria de animações…</p>}>
+                  <CanteiroConfig />
+                </Suspense>
+              </Item>
+            </Grupo>
+          )}
           <Grupo categoria="notificacoes" ativo={categoriaVisivel === "notificacoes"}>
             <Item id="notificacoes" destacado={destacado}>
               <NotificacoesConfig />

@@ -31,8 +31,6 @@ import VoltarSobreposicao from "@/react-app/components/VoltarSobreposicao";
 import AuthProvider from "@/react-app/components/AuthProvider";
 import ArquivoSoltoNoEditor from "@/react-app/components/ArquivoSoltoNoEditor";
 import TemaProvider from "@/react-app/components/tema/TemaProvider";
-import { useTema } from "@/react-app/hooks/useTema";
-import { menosMovimentoEfetivo } from "@/react-app/utils/tema";
 
 /** Escadinha 3D carrega three.js: fica num pedaço separado, baixado só quando a tela abre. */
 const Escadinha = lazy(() => import("@/react-app/pages/Escadinha"));
@@ -64,8 +62,6 @@ const FerramentaDesign = lazy(() => import("@/react-app/pages/FerramentaDesign")
 
 function CarregandoTela() {
   const { pathname } = useLocation();
-  const { preferencia, aparelhoPedeMenos } = useTema();
-  const estatico = menosMovimentoEfetivo(preferencia.animacoes, aparelhoPedeMenos);
   // Games e Repertório mantêm o fundo escuro mesmo com o tema geral claro.
   const fundoEscuro = pathname.startsWith("/gestao/games") || pathname.startsWith("/gestao/repertorio");
   const bloco = fundoEscuro ? "rounded-md bg-slate-700" : "rounded-md bg-slate-200";
@@ -76,7 +72,7 @@ function CarregandoTela() {
       <p role="status" className={`mb-4 text-sm font-medium ${fundoEscuro ? "text-slate-300" : "text-slate-600"}`}>
         Carregando módulo…
       </p>
-      <div aria-hidden="true" className={`space-y-4 ${estatico ? "" : "animate-[pulse_2s_ease-in-out_2]"}`}>
+      <div aria-hidden="true" className="space-y-4 animate-[pulse_2s_ease-in-out_2]">
         <div className={`space-y-3 rounded-2xl border p-5 sm:p-6 ${painel}`}>
           <div className={`h-6 w-2/3 max-w-64 ${bloco}`} />
           <div className={`h-3 w-4/5 max-w-96 ${bloco}`} />

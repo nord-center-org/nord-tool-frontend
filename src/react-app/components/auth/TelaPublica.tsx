@@ -35,19 +35,9 @@ export default function TelaPublica({ subtitulo, children, humor = "normal", tre
   }, [tremor]);
   const periodo = periodoDoDia(horaSaoPaulo(agora));
   const tema = dataComemorativa(hojeSaoPaulo(agora));
-  const [reduzirMovimento, setReduzirMovimento] = useState(() =>
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
-  useEffect(() => {
-    const consulta = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const mudar = () => setReduzirMovimento(consulta.matches);
-    consulta.addEventListener("change", mudar);
-    return () => consulta.removeEventListener("change", mudar);
-  }, []);
-
   return (
     <div className="nt-publica-hero relative min-h-screen w-full overflow-hidden font-sans">
-      <CanteiroAbertura cenario={cenarioDoDia(agora)} periodo={periodo} tema={tema} publico reduzirMovimento={reduzirMovimento} fallback={<CenaObra periodo={periodo} tema={tema} />} />
+      <CanteiroAbertura cenario={cenarioDoDia(agora)} periodo={periodo} tema={tema} publico fallback={<CenaObra periodo={periodo} tema={tema} />} />
       <div className="nt-publica-layout">
         <aside className="nt-publica-call" aria-hidden="true">
           <p>NordTool · Canteiro digital</p>

@@ -16,4 +16,3 @@
 .uno-modos button:nth-child(3) { --cor:#7dd3fc; }
 .uno-modos button[aria-pressed=true] { box-shadow:inset 0 0 0 3px #131a21,0 0 0 1px white; }
 @media(max-width:420px){.uno-menu-card {--inclina:0deg !important;}}
-@media(prefers-reduced-motion:reduce){.uno-menu-card{transition:none;}}

@@ -52,19 +52,6 @@
 @keyframes nt-tutorial-balanca { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg) translateY(-1px); } }
 @keyframes nt-tutorial-entra { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 
-/*
- * Menos movimento: vale o que a pessoa escolheu em Configurações → Aparência (seguir o aparelho, sempre ligadas
- * ou desligadas). A escolha vira a classe nt-menos-movimento no <html> (utils/tema.ts e o script do index.html).
- */
-html.nt-menos-movimento *,
-html.nt-menos-movimento *::before,
-html.nt-menos-movimento *::after {
-  animation-duration: 1ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 1ms !important;
-  scroll-behavior: auto !important;
-}
-
 /* Correção: no fim da planilha, "Adicionar N linhas" parece um botão de verdade (antes passava despercebido). */
 [data-planilha] .luckysheet-bottom-controll-row { display: flex !important; align-items: center; gap: 6px; padding: 6px 0; }
 [data-planilha] .luckysheet-bottom-controll-row .fortune-add-row-button { border-radius: 8px; padding: 4px 12px; font-weight: 700; cursor: pointer; }

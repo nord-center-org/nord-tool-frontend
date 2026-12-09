@@ -44,10 +44,14 @@
 	}
 
 	handle {
-		try_files {path} {path}.html {path}/index.html{{if .IndexFallback}} /index.html{{end}}
-		file_server {
-			hide .git
-			hide .env*
+		route {
+			try_files {path} {path}.html {path}/index.html{{if .IndexFallback}} /index.html{{end}}
+			@app_shell path /index.html /tema-inicial.js
+			header @app_shell Cache-Control "no-cache"
+			file_server {
+				hide .git
+				hide .env*
+			}
 		}
 	}
 }

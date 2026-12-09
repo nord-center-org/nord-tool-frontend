@@ -62,7 +62,7 @@ export default function LauncherGames({ destaques, totalJogos, bibliotecaUrl, on
                     <li key={j.id}>
                       <button type="button" aria-label={`Destacar ${j.nome}`} aria-pressed={j.id === destaque.id} onClick={() => setId(j.id)}
                         className="group grid h-9 w-9 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-cyan-300">
-                        <span aria-hidden className={`h-2.5 rounded-full transition-all motion-reduce:transition-none ${j.id === destaque.id ? "w-6 bg-cyan-300" : "w-2.5 bg-slate-500 group-hover:bg-white"}`} />
+                        <span aria-hidden className={`h-2.5 rounded-full transition-all ${j.id === destaque.id ? "w-6 bg-cyan-300" : "w-2.5 bg-slate-500 group-hover:bg-white"}`} />
                       </button>
                     </li>
                   ))}

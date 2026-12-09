@@ -5,7 +5,6 @@ import TelaPublica, { classeBotaoPublico, classeCampoPublico, classeRotuloPublic
 import type { Humor } from "@/react-app/components/auth/Mascote";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { destinoSeguro } from "@/react-app/utils/sessao";
-import { menosMovimento } from "@/react-app/utils/movimento";
 import { ApiError } from "@/react-app/services/apiClient";
 import { authService } from "@/react-app/services/AuthService";
 import { forcaSenha, problemaNaSenha } from "@/react-app/utils/cadastro";
@@ -38,10 +37,9 @@ export default function LoginPage() {
   if (autenticado && reacao !== "feliz") return <Navigate to={destino} replace />;
 
   const comemorar = () => {
-    // O mascote comemora um instante antes de abrir o sistema (sem espera para quem pediu menos movimento).
+    // O mascote comemora um instante antes de abrir o sistema.
     setReacao("feliz");
-    const calmo = menosMovimento();
-    window.setTimeout(() => navigate(destino, { replace: true }), calmo ? 0 : 650);
+    window.setTimeout(() => navigate(destino, { replace: true }), 650);
   };
 
   const criarSenha = async (evento: FormEvent) => {

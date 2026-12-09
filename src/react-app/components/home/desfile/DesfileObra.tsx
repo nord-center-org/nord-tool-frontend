@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ALTURA, MEMORIA_CENAS, duracaoCena, estadoNoTempo, sortearCena, type Cena } from "@/react-app/utils/desfile";
-import { menosMovimento } from "@/react-app/utils/movimento";
-import DesenhoAtor, { Betoneira } from "./Atores";
+import DesenhoAtor from "./Atores";
 import "./Desfile.css";
 
 const CHAO = 126;
@@ -14,14 +13,12 @@ const FAIXA_FRENTE = 4;
  * e, quando todos saem da tela, espera um pouco e sorteia outra sem repetir as últimas.
  */
 export default function DesfileObra({ clip }: { clip: string }) {
-  const [parado] = useState(menosMovimento);
   const [cena, setCena] = useState<Cena>(() => sortearCena([]));
   const recentes = useRef<string[]>([]);
   const atores = useRef<(SVGGElement | null)[]>([]);
   const baloes = useRef<(SVGGElement | null)[]>([]);
 
   useEffect(() => {
-    if (parado) return;
     recentes.current = [cena.id, ...recentes.current].slice(0, MEMORIA_CENAS);
     const duracao = duracaoCena(cena);
     const inicio = performance.now();
@@ -68,12 +65,7 @@ export default function DesfileObra({ clip }: { clip: string }) {
     };
     quadro = requestAnimationFrame(tique);
     return () => { cancelAnimationFrame(quadro); window.clearTimeout(espera); };
-  }, [cena, parado]);
-
-  if (parado) {
-    // Sem movimento: a betoneira fica parada no canteiro, como na cena antiga.
-    return <Betoneira clip={clip} />;
-  }
+  }, [cena]);
 
   // Faixa de trás primeiro: quem está na frente passa por cima.
   const ordem = cena.atores.map((a, i) => ({ a, i })).sort((x, y) => (x.a.faixa ?? 0) - (y.a.faixa ?? 0));

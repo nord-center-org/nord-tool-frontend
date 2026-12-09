@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, HardHat, X } from "lucide-react";
 
-import { menosMovimento } from "@/react-app/utils/movimento";
 
 import {
   alvosDoPasso, contemTexto, posicionarBalao,
@@ -80,7 +79,6 @@ export default function Tutorial({ tutorial, raiz, onPasso, onFechar }: Tutorial
     const inicio = performance.now();
     let el: HTMLElement | null = null;
     let rolou = false;
-    const reduzido = menosMovimento();
     const tick = () => {
       // Procura de novo a cada volta: o alvo preferido pode aparecer depois (menu abrindo, lista carregando).
       el = acharAlvo(alvos, raiz?.() ?? null);
@@ -98,7 +96,7 @@ export default function Tutorial({ tutorial, raiz, onPasso, onFechar }: Tutorial
       if (!rolou) {
         rolou = true;
         const r = el.getBoundingClientRect();
-        if (r.top < 70 || r.bottom > window.innerHeight - 40) el.scrollIntoView({ block: "center", behavior: reduzido ? "auto" : "smooth" });
+        if (r.top < 70 || r.bottom > window.innerHeight - 40) el.scrollIntoView({ block: "center", behavior: "smooth" });
       }
       const novo = retangulo(el);
       setProcurando(false);

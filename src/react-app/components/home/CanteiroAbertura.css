@@ -56,7 +56,6 @@
  .nt-publica-call { padding-inline:clamp(1rem,5vw,3rem); }
  .nt-publica-form { width:min(100%,28rem); margin-top:.7rem; }
 }
-@media(prefers-reduced-motion:reduce){.nt-obra-canvas,.nt-publica-hero .nt-cartao,.nt-publica-hero .nt-mascote,.nt-publica-hero .nt-letra{animation:none!important;transition:none!important;}}
 
 
 /* As falas acompanham os personagens projetados em 3D. */
@@ -69,5 +68,3 @@
 .nt-obra-stage[data-canteiro-periodo="manha"] {background:linear-gradient(160deg,#a9d1df,#d6e6e4 72%,#7a9694)}
 .nt-obra-stage[data-canteiro-periodo="tarde"] {background:linear-gradient(160deg,#b18087,#e7bbb0 72%,#8a8591)}
 .nt-obra-stage[data-canteiro-periodo="noite"] {background:linear-gradient(160deg,#13253b,#28425e 72%,#233744)}
-
-.nt-obra-stage[data-movimento-reduzido] .nt-obra-fallback * { animation-play-state: paused !important; }
