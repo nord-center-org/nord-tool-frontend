@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Activity, Clapperboard, HardHat, Info, List, Pause, Play, X } from "lucide-react";
 import TeamCharacterSprite from "@/react-app/components/centralEquipe/TeamCharacterSprite";
-import { ESCRITORIO, OCLUSOES, mascaraOficial, postoOficial } from "@/react-app/utils/centralEquipe/escritorio";
+import CenaEscritorioNpc from "@/react-app/components/centralEquipe/CenaEscritorioNpc";
+import { postoOficial } from "@/react-app/utils/centralEquipe/escritorio";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import PainelEntregas from "@/react-app/components/centralEquipe/PainelEntregas";
 import { useAuth } from "@/react-app/hooks/useAuth";
@@ -9,6 +10,39 @@ import { centralEquipeService, type IntegranteCentral } from "@/react-app/servic
 import { cenaDoIntegrante, nomeCompleto, ordenarEquipe } from "@/react-app/utils/centralEquipe/cenas";
 import { menosMovimento } from "@/react-app/utils/movimento";
 import "./centralEquipe.css";
+
+/** Estica o escritório por toda a área de conteúdo, atrás do cabeçalho e das abas. */
+function useSangria(ativo: boolean) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current, pai = el?.parentElement;
+    if (!ativo || !el || !pai) return;
+    let rolavel: HTMLElement | null = pai;
+    while (rolavel && !/(auto|scroll)/.test(getComputedStyle(rolavel).overflowY)) rolavel = rolavel.parentElement;
+    const caixa = rolavel ?? document.documentElement;
+    const medir = () => {
+      const a = pai.getBoundingClientRect(), b = caixa.getBoundingClientRect();
+      const barra = caixa.offsetWidth - caixa.clientWidth;
+      el.style.setProperty("--ce-sangria-esq", `${Math.max(0, a.left - b.left)}px`);
+      el.style.setProperty("--ce-sangria-dir", `${Math.max(0, b.right - barra - a.right)}px`);
+      // Posição natural da seção (sem a margem negativa já aplicada), abaixo das abas.
+      const natural = el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).marginTop || "0");
+      el.style.setProperty("--ce-topo", `${Math.max(0, natural - b.top - caixa.clientTop)}px`);
+      el.style.setProperty("--ce-altura", `${caixa.clientHeight}px`);
+    };
+    // Cena imersiva: a área não rola, o escritório fica por trás de tudo.
+    const rolagem = caixa.style.overflow;
+    caixa.scrollTop = 0;
+    caixa.style.overflow = "hidden";
+    medir();
+    const obs = new ResizeObserver(medir);
+    obs.observe(pai); obs.observe(caixa);
+    // O cabeçalho e as abas acima mudam de altura (quebra de linha, troca de aba): remede junto.
+    for (const irmao of Array.from(pai.parentElement?.children ?? [])) if (irmao !== pai) obs.observe(irmao);
+    return () => { obs.disconnect(); caixa.style.overflow = rolagem; };
+  }, [ativo]);
+  return ref;
+}
 
 const msgCenas = "Os status e animações desta tela são encenados. Eles mostram como a equipe trabalha, mas não indicam o que cada integrante está fazendo agora.";
 const dataSP = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -67,21 +101,24 @@ function Dialogo({ titulo, fechar, children }: { titulo: string; fechar: () => v
 }
 
 export default function CentralEquipe() {
-  const { area, ativo, animar, reduzido, pausado, setPausado, relogio } = useCenas();
+  const { area, ativo, reduzido, pausado, setPausado, relogio } = useCenas();
   const [equipe, setEquipe] = useState<IntegranteCentral[]>([]);
   const [carga, setCarga] = useState<"carregando" | "pronto" | "erro">("carregando");
   const [tentativa, setTentativa] = useState(0);
   const [preferencia, setPreferencia] = useState<Visao>();
   const [cracha, setCracha] = useState<IntegranteCentral | null>(null);
   const [sobre, setSobre] = useState(false);
-  const [zoom, setZoom] = useState(1);
   const [anuncio, setAnuncio] = useState("");
+  const [movimentoManual, setMovimentoManual] = useState(true);
+  const [mouseNaLista, setMouseNaLista] = useState<string>();
+  const [focoNaLista, setFocoNaLista] = useState<string>();
   const ultimaFala = useRef({ em: -Infinity, texto: "" });
-  const pinca = useRef<{ distancia: number; zoom: number } | null>(null);
   const { pode } = useAuth();
   // v2: Entregas (PRs e Actions do GitHub) só para ADMIN da Central.
   const verEntregas = pode("CENTRAL_EQUIPE", "ADMIN");
   const visao = preferencia === "entregas" && !verEntregas ? "lista" : preferencia ?? (reduzido ? "lista" : "escritorio");
+  const imersiva = visao === "escritorio" && carga === "pronto" && equipe.length > 0;
+  const sangria = useSangria(imersiva);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -105,7 +142,6 @@ export default function CentralEquipe() {
     const posto = postoOficial(integrante.slug);
     return posto ? [{ integrante, posto }] : [];
   }), [equipe]);
-  const fundo = `${import.meta.env.BASE_URL}${ESCRITORIO.arquivo}`;
 
   const primeiraFala = equipe.find(i => cenas[i.slug]?.fala);
   const falaAtual = primeiraFala ? `${nomeCompleto(primeiraFala)}: ${cenas[primeiraFala.slug].fala}` : "";
@@ -117,24 +153,28 @@ export default function CentralEquipe() {
   }, [ativo, falaAtual, relogio]);
 
   function mudarVisao(v: Visao) { setPreferencia(v); }
-  function distancia(e: TouchEvent) {
-    const a = e.touches.item(0), b = e.touches.item(1);
-    return a && b && e.touches.length === 2 ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0;
-  }
-
   return (
-    <div className="ce-pagina">
+    <div className={`ce-pagina${imersiva ? " ce-imersiva" : ""}`}>
       <CabecalhoPagina icone={HardHat} titulo="Central da Equipe" subtitulo="Conheça quem faz parte do NordTool"
         acoes={<>
-          <button type="button" className="ce-botao" onClick={() => setPausado(v => !v)}>
-            {pausado ? <Play size={16} /> : <Pause size={16} />} {pausado ? "Retomar cenas" : "Pausar cenas"}
+          {carga === "pronto" && equipe.length > 0 && <>
+            <div className="ce-abas flex flex-wrap items-center gap-2" role="group" aria-label="Visualização da equipe">
+              <button type="button" className="ce-botao" aria-pressed={visao === "escritorio"} onClick={() => mudarVisao("escritorio")}><HardHat size={16} /> Escritório</button>
+              <button type="button" className="ce-botao" aria-pressed={visao === "lista"} onClick={() => mudarVisao("lista")}><List size={16} /> Lista</button>
+              {verEntregas && <button type="button" className="ce-botao" aria-pressed={visao === "entregas"} onClick={() => mudarVisao("entregas")}><Activity size={16} /> Entregas</button>}
+            </div>
+          </>}
+          <button type="button" className="ce-botao ce-botao-icone" onClick={() => setPausado(v => !v)}
+            aria-label={pausado ? "Retomar cenas" : "Pausar cenas"} title={pausado ? "Retomar cenas" : "Pausar cenas"}>
+            {pausado ? <Play size={16} /> : <Pause size={16} />}
           </button>
-          <button type="button" className="ce-botao" onClick={() => setSobre(true)}><Info size={16} /> Sobre a equipe</button>
+          <button type="button" className="ce-botao ce-botao-icone" onClick={() => setSobre(true)}
+            aria-label="Sobre a equipe" title="Sobre a equipe"><Info size={16} /></button>
         </>}
       />
       <div className="ce-aviso"><button type="button" className="ce-selo" onClick={() => setSobre(true)}><Clapperboard size={16} /> Cenas ilustrativas</button></div>
       <div className="sr-only" aria-live="polite">{ativo ? anuncio : ""}</div>
-      <div ref={area} className="mb-5">
+      <div ref={area} className="ce-palco mb-5">
         {carga === "carregando" && <p role="status" className="rounded-xl border bg-white p-6 text-slate-600">Carregando a equipe…</p>}
         {carga === "erro" && <div role="alert" className="rounded-xl border border-red-200 bg-white p-6">
           <p className="mb-3 font-semibold text-red-800">Não foi possível carregar a equipe.</p>
@@ -142,51 +182,27 @@ export default function CentralEquipe() {
         </div>}
         {carga === "pronto" && equipe.length === 0 && <p className="rounded-xl border bg-white p-6 text-slate-600">Nenhum integrante cadastrado.</p>}
         {carga === "pronto" && equipe.length > 0 && <>
-          <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Visualização da equipe">
-            <button type="button" className="ce-botao" aria-pressed={visao === "escritorio"} onClick={() => mudarVisao("escritorio")}><HardHat size={16} /> Escritório</button>
-            <button type="button" className="ce-botao" aria-pressed={visao === "lista"} onClick={() => mudarVisao("lista")}><List size={16} /> Lista</button>
-            {verEntregas && <button type="button" className="ce-botao" aria-pressed={visao === "entregas"} onClick={() => mudarVisao("entregas")}><Activity size={16} /> Entregas</button>}
-          </div>
-          {visao === "entregas" ? <PainelEntregas /> : visao === "escritorio" ? <section className="ce-escritorio" aria-label="Escritório isométrico">
-            <div className="ce-barra-cena">
-              <div><strong>Escritório de engenharia</strong><p>Toque num integrante para ver o crachá.</p></div>
-            </div>
-            <div className="ce-janela" tabIndex={0} aria-label="Cena do escritório; amplie com gesto de pinça"
-              onTouchStart={e => { const d = distancia(e); pinca.current = d ? { distancia: d, zoom } : null; }}
-              onTouchMove={e => { const d = distancia(e), inicial = pinca.current; if (d && inicial) setZoom(Math.max(1, Math.min(2, inicial.zoom * d / inicial.distancia))); }}
-              onTouchEnd={() => { pinca.current = null; }} onTouchCancel={() => { pinca.current = null; }}>
-              <div className="ce-cena" style={{ "--ce-zoom": zoom } as CSSProperties}>
-                <img className="ce-fundo" src={fundo}
-                  width={ESCRITORIO.largura} height={ESCRITORIO.altura} alt="" draggable={false} />
-                {postos.map(({ integrante: i, posto: pos }, idx) => {
-                  const cena = cenas[i.slug];
-                  const posicao = { top: `${pos.top}%`, left: `${pos.left}%`, width: `${pos.width}%` };
-                  return <Fragment key={i.slug}>
-                    <button type="button" className="ce-marcador" aria-label={nomeCompleto(i)} aria-haspopup="dialog"
-                      style={posicao} onClick={() => setCracha(i)}>
-                      <TeamCharacterSprite integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} espelhar={pos.espelhar} />
-                    </button>
-                    <span className="ce-marcador-nome" aria-hidden="true" style={{ left: posicao.left, top: `${pos.top + pos.width * ESCRITORIO.largura / ESCRITORIO.altura * .9}%` }}>{i.nome}</span>
-                    {cena.fala && <span className="ce-balao" style={{ left: posicao.left, top: posicao.top }} aria-hidden="true">{cena.fala}</span>}
-                  </Fragment>;
-                })}
-                {OCLUSOES.map((poligono, idx) => (
-                  <img key={idx} src={fundo} alt="" aria-hidden="true" draggable={false}
-                    className="ce-oclusao" style={{ clipPath: mascaraOficial(poligono) }} />
-                ))}
-              </div>
-            </div>
+          {visao === "entregas" ? <PainelEntregas /> : visao === "escritorio" ? <section ref={sangria} className="ce-escritorio" aria-label="Escritório isométrico">
+            <CenaEscritorioNpc equipe={equipe} animar={ativo && !reduzido && movimentoManual && !cracha && !sobre}
+              onCracha={setCracha} movimento={{ ligado: movimentoManual, alternar: () => setMovimentoManual(v => !v) }} />
             {postos.length !== equipe.length && <p className="p-4 text-sm text-slate-600">Há integrantes sem mesa definida. Veja todos na Lista.</p>}
           </section> : <ul className="ce-lista" aria-label="Lista de integrantes">
-            {equipe.map((i, idx) => {
+            {equipe.map((i) => {
               const cena = cenas[i.slug];
-              return <li key={i.slug}><button type="button" className="ce-card" aria-haspopup="dialog" onClick={() => setCracha(i)} aria-label={`Abrir crachá de ${nomeCompleto(i)}`}>
-                <TeamCharacterSprite integrante={i} estado={cena.estado} animar={animar && idx < 6} concluiu={cena.concluiu} />
-                <span className="ce-etiqueta">Avatar ilustrativo</span>
-                <strong>{nomeCompleto(i)}</strong>
-                <span>{i.cargo}</span>
-                <span className="ce-status" data-estado={cena.estado}>Cena: {cena.texto}</span>
-                {cena.fala && <span className="ce-fala-lista">“{cena.fala}”</span>}
+              return <li key={i.slug}><button type="button" className="ce-card ce-card-apresentacao" aria-haspopup="dialog"
+                onClick={() => setCracha(i)} aria-label={`Abrir crachá de ${nomeCompleto(i)}`}
+                onPointerEnter={e => { if (e.pointerType !== "touch") setMouseNaLista(i.slug); }}
+                onPointerLeave={() => setMouseNaLista(v => v === i.slug ? undefined : v)}
+                onFocus={e => { if (e.currentTarget.matches(":focus-visible")) setFocoNaLista(i.slug); }}
+                onBlur={() => setFocoNaLista(v => v === i.slug ? undefined : v)}>
+                <TeamCharacterSprite integrante={i} estado={cena.estado} animar={ativo && !reduzido && !cracha && !sobre && (mouseNaLista === i.slug || focoNaLista === i.slug)} />
+                <span className="ce-card-detalhes">
+                  <span className="ce-etiqueta">Avatar ilustrativo</span>
+                  <strong>{nomeCompleto(i)}</strong>
+                  <span>{i.cargo}</span>
+                  <span className="ce-status" data-estado={cena.estado}>Cena: {cena.texto}</span>
+                  {cena.fala && <span className="ce-fala-lista">"{cena.fala}"</span>}
+                </span>
               </button></li>;
             })}
           </ul>}
