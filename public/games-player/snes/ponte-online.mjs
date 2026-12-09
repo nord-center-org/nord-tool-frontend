@@ -144,6 +144,9 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
         porta.postMessage({t:'pulso',q});
       }
     },
+    fecharSala() {
+      if (comecou && anfitriao && !espectador && !fechado) porta.postMessage({ t:'fechar-sala' });
+    },
     terminar,
   };
 }

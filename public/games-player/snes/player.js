@@ -21,7 +21,7 @@ function clearArray(a) {a.fill(0);}
   const checkboxToque = ajustes.querySelector("[data-toque]");
   function mostrarSessao(ativa) {
     player.classList.toggle("jogando", ativa);
-    el("sair-jogo").hidden = !ativa && !modoOnline;
+    el("sair-jogo").hidden = modoOnline || !ativa;
     el(ativa ? "sessao" : "preparo-estado").append(estado);
 
     telaCheia.hidden = !ativa || !document.fullscreenEnabled || typeof player.requestFullscreen !== "function";
@@ -141,9 +141,9 @@ function clearArray(a) {a.fill(0);}
   function situacao() {
     jogar.disabled = modoOnline || !input.files.length || !!emu || ocupado || !ctx;
     input.disabled = modoOnline || !!emu || ocupado || !ctx;
-    parar.hidden = !modoOnline || espectadorOnline;
+    parar.hidden = !modoOnline || !anfitriaoOnline || espectadorOnline;
     parar.disabled = !partidaOnline || ocupado;
-    if (modoOnline && !espectadorOnline) parar.textContent = "Sair da partida";
+    if (modoOnline) parar.textContent = "Encerrar sala para todos";
     guardar.disabled = modoOnline || !emu?.cart?.hasSram || !db || ocupado;
     som.disabled = !emu;
     atualizarSom();
@@ -248,7 +248,7 @@ function clearArray(a) {a.fill(0);}
   el("sair-jogo").addEventListener("click", voltarBiblioteca);
   el("voltar-biblioteca").addEventListener("click", voltarBiblioteca);
   parar.addEventListener("click",()=>{
-    if (partidaOnline && !espectadorOnline && window.confirm("Sair desta partida?")) ponteOnline?.terminar("jogador");
+    if (partidaOnline && anfitriaoOnline && !espectadorOnline && window.confirm("Encerrar a sala para todos?")) ponteOnline?.fecharSala();
   });
   window.addEventListener("beforeunload",e=>{
     if (!modoOnline && emu?.cart.hasSram) {e.preventDefault();e.returnValue=true;}
@@ -329,6 +329,7 @@ function clearArray(a) {a.fill(0);}
     el("rom-label").hidden = input.hidden = jogar.hidden = guardar.hidden = true;
     el("online-info").hidden = false;
     el("ajustes-online").hidden = true;
+    el("voltar-biblioteca").textContent = "Sair da partida";
     if (!ctx) { mostrar("Este navegador não conseguiu abrir a partida online."); return; }
     ocupado = true;situacao();
     mostrar("Conectando à janela do Nord Games…");

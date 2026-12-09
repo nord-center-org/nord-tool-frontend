@@ -11,30 +11,18 @@ const botaoCriarSala = baseBotaoSala + " border border-cyan-300/60 bg-cyan-300/1
 
 export function PlayerSnesNaSala({ sessao }: { sessao: SessaoSnes }) {
   return <dialog ref={sessao.dialogo} aria-label="Partida de Super Nintendo"
-    onCancel={e => { e.preventDefault(); sessao.sair(); }}
+    onCancel={e => { e.preventDefault(); if (!sessao.partidaIniciada) sessao.sair(); }}
     onClose={sessao.aoFecharDialogo}
-    className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-slate-950 p-0 text-white backdrop:bg-black/80">
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex flex-wrap items-center gap-2 border-b border-white/15 px-3 py-2">
-        <div className="min-w-40 flex-1">
-          <p className="text-sm font-bold">{sessao.jogoAtivo}</p><p role="status" className="text-xs text-cyan-100">{sessao.estado}</p>
-        </div>
-        {sessao.anfitriao && !sessao.partidaIniciada && <button type="button" disabled={!sessao.lobbyPronto} className={botaoSala} onClick={sessao.comecar}>Iniciar partida</button>}
-        {sessao.anfitriao && <button type="button" className="min-h-10 rounded-lg px-3 text-sm text-rose-300" onClick={() => void sessao.encerrar()}>Encerrar sala</button>}
-        <button type="button" className="min-h-10 rounded-lg border border-white/20 px-3 text-sm font-semibold" data-voltar-fechar onClick={sessao.sair}>Voltar ao Nord Games</button>
-      </header>
-      {!sessao.partidaIniciada && <div className="grid flex-1 place-items-center p-6">
-        <section className="max-w-lg space-y-3 rounded-2xl border border-cyan-300/25 bg-slate-900 p-6 text-center" aria-label="Sala de espera">
-          <p className="text-xs font-bold uppercase tracking-widest text-cyan-300">Super Nintendo · Online</p>
-          <h2 className="text-2xl font-black">{sessao.exibirPlayer ? "Sala de espera" : "Preparando a partida"}</h2>
-          <p className="text-sm text-slate-200">{sessao.anfitriao
-            ? "Os outros jogadores encontram esta sala em Nord Games → Salas disponíveis. Você pode iniciar agora e receber jogadores depois."
-            : "O jogo começa quando o anfitrião iniciar a partida."}</p>
-        </section>
-      </div>}
-      <iframe ref={sessao.iframe} hidden={!sessao.exibirPlayer} title="Emulador Super Nintendo" allow="autoplay; fullscreen; gamepad"
-        className={sessao.partidaIniciada ? "min-h-0 flex-1 border-0" : "sr-only"} tabIndex={sessao.partidaIniciada ? 0 : -1} />
-    </div>
+    className="fixed inset-0 m-0 h-dvh w-screen max-h-none max-w-none overflow-hidden border-0 bg-black p-0 text-white backdrop:bg-black/80">
+    {!sessao.partidaIniciada && <div className="absolute inset-0 grid place-items-center bg-slate-950 p-6">
+      <div className="max-w-md space-y-4 text-center">
+        <h2 className="text-xl font-black">{sessao.jogoAtivo || "Super Nintendo"}</h2>
+        <p role="status" className="text-sm text-cyan-100">{sessao.estado || "Abrindo o jogo."}</p>
+        <button type="button" onClick={sessao.sair} className={botaoCriarSala}>Cancelar</button>
+      </div>
+    </div>}
+    <iframe ref={sessao.iframe} hidden={!sessao.exibirPlayer} title="Emulador Super Nintendo" allow="autoplay; fullscreen; gamepad"
+      className={sessao.partidaIniciada ? "block h-full w-full border-0" : "sr-only"} tabIndex={sessao.partidaIniciada ? 0 : -1} />
   </dialog>;
 }
 
