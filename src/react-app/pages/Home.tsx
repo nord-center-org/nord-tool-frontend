@@ -55,13 +55,16 @@ export default function HomePage() {
 
   // Cards e menu lateral saem da mesma lista (utils/navegacao): cada card mostra as telas do grupo que a pessoa pode abrir.
   const grupos = gruposPermitidos(GRUPOS_NAVEGACAO, path => podeAbrirRota(usuario?.permissoes, path));
-  const modulos = Object.entries(CARDS_DO_INICIO).map(([nome, visual]) => {
+  const todosOsCards = Object.entries(CARDS_DO_INICIO).map(([nome, visual]) => {
     const grupo = grupos.find(g => g.title === nome) ?? { title: nome, items: [] };
-    const itens = nome === "Gestão Individual" ? [...grupo.items, { label: "Configurações", path: "/configuracoes", icon: Settings }] : grupo.items;
-    return { nome, ...visual, desc: descricaoDoGrupo(grupo), itens };
+    const itens = nome === "Pessoal" ? [...grupo.items, { label: "Configurações", path: "/configuracoes", icon: Settings }] : grupo.items;
+    return { nome, ...visual, desc: descricaoDoGrupo(grupo), itens, liberado: grupo.items.length > 0 };
   });
+  // Menu v2: card sem nenhuma tela liberada não aparece (quem não é da obra não vê os cards da obra).
+  const liberados = todosOsCards.filter(mod => mod.liberado);
+  const modulos = liberados.length ? liberados : todosOsCards.filter(mod => mod.nome === "Pessoal");
 
-  const semAcesso = !!usuario && modulos.every(mod => mod.itens.every(item => item.path === "/configuracoes"));
+  const semAcesso = !!usuario && liberados.length === 0;
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[85vh] w-full">

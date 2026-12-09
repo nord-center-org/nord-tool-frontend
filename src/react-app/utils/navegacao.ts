@@ -5,7 +5,8 @@ import {
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
-export interface ItemNavegacao { path: string; label: string; icon: LucideIcon }
+/** `busca`: termos a mais para a busca do menu (como os nomes antigos dos grupos), sem aparecer na tela. */
+export interface ItemNavegacao { path: string; label: string; icon: LucideIcon; busca?: string }
 export interface GrupoNavegacao { title: string; items: ItemNavegacao[] }
 /** Visual do card do grupo no início. */
 export interface CardDoGrupo { icon: LucideIcon; cor: string }
@@ -14,59 +15,13 @@ export interface CardDoGrupo { icon: LucideIcon; cor: string }
  * Fonte única da navegação: o menu lateral e os cards do início leem daqui. Uma tela nova entra só nesta lista.
  */
 export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
+  // Menu v2: primeiro o que qualquer pessoa usa (ferramentas e vida pessoal), depois a obra, por etapa do trabalho.
+  // Os grupos da obra só aparecem para quem tem acesso a alguma tela deles. `busca` guarda os nomes antigos dos grupos.
   {
     title: "Visão Geral",
     items: [
       { path: "/", label: "Início", icon: HomeIcon },
       { path: "/lugia", label: "Lugia (IA)", icon: Sparkles },
-      { path: "/sac", label: "SAC", icon: LifeBuoy },
-      { path: "/central-equipe", label: "Central da Equipe", icon: HardHat },
-    ],
-  },
-  {
-    title: "Entrega",
-    items: [
-      { path: "/entrega", label: "Agenda, apartamentos e dashboard", icon: BarChart3 },
-    ],
-  },
-  {
-    title: "Mapeamentos",
-    items: [
-      { path: "/mapeamentos/conferencias", label: "Contagens e quantitativos", icon: ClipboardCheck },
-      { path: "/mapeamentos/pendencias", label: "Mapeamento de pendências", icon: AlertTriangle },
-      { path: "/mapeamentos/relatorio-fotografico", label: "Relatório fotográfico", icon: Camera },
-      { path: "/mapeamentos/placas", label: "Placas", icon: Signpost },
-      { path: "/mapeamentos/bloco-notas", label: "Bloco de notas", icon: NotebookPen },
-      { path: "/mapeamentos/cubicagem", label: "Cubicagem", icon: Box },
-      { path: "/mapeamentos/lote-ceramica", label: "Controle de Lote de Cerâmica", icon: Layers },
-    ],
-  },
-  {
-    title: "Organizacional",
-    items: [
-      { path: "/organizacional/rte", label: "RTE", icon: FileText },
-      { path: "/organizacional/diario-obras", label: "Diário de obras", icon: BookOpen },
-      { path: "/organizacional/escadinha", label: "Escadinha", icon: TrendingUp },
-      { path: "/organizacional/fluxograma", label: "Fluxo de atividades", icon: GitMerge },
-      { path: "/organizacional/controle-chaves", label: "Controle de chaves", icon: Key },
-      { path: "/treinamentos", label: "Controle de treinamentos", icon: GraduationCap },
-      { path: "/organizacional/fvs", label: "Controle de FVs", icon: FileCheck },
-      { path: "/organizacional/projetos", label: "Controle de projetos", icon: Briefcase },
-      { path: "/organizacional/cronograma", label: "Cronograma semanal", icon: CalendarDays },
-      { path: "/organizacional/medicoes", label: "Medições", icon: Ruler },
-    ],
-  },
-  {
-    title: "Gestão Individual",
-    items: [
-      { path: "/gestao/financeiro", label: "Gestão financeira", icon: Wallet },
-      { path: "/gestao/treinos", label: "Treinos", icon: Dumbbell },
-      { path: "/gestao/repertorio", label: "Estúdio", icon: Music },
-      { path: "/gestao/academico", label: "Desenvolvimento acadêmico", icon: Book },
-      { path: "/gestao/casamento", label: "Casamento", icon: Heart },
-      { path: "/gestao/caixinha", label: "Caixinha", icon: PiggyBank },
-      { path: "/gestao/games", label: "Games", icon: Gamepad2 },
-      { path: "/gestao/marketing", label: "Marketing", icon: Megaphone },
     ],
   },
   {
@@ -80,15 +35,86 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/design", label: "Design livre", icon: Shapes },
     ],
   },
+  {
+    title: "Pessoal",
+    items: [
+      { path: "/mapeamentos/bloco-notas", label: "Bloco de notas", icon: NotebookPen, busca: "mapeamentos cadernos" },
+      { path: "/gestao/caixinha", label: "Caixinha", icon: PiggyBank, busca: "gestão individual despesas" },
+      { path: "/gestao/financeiro", label: "Gestão financeira", icon: Wallet, busca: "gestão individual" },
+      { path: "/gestao/treinos", label: "Treinos", icon: Dumbbell, busca: "gestão individual academia" },
+      { path: "/gestao/academico", label: "Desenvolvimento acadêmico", icon: Book, busca: "gestão individual estudos" },
+      { path: "/gestao/casamento", label: "Casamento", icon: Heart, busca: "gestão individual" },
+      { path: "/gestao/games", label: "Games", icon: Gamepad2, busca: "gestão individual jogos" },
+    ],
+  },
+  {
+    title: "Estúdio e divulgação",
+    items: [
+      { path: "/gestao/repertorio", label: "Estúdio", icon: Music, busca: "gestão individual música repertório" },
+      { path: "/gestao/marketing", label: "Marketing", icon: Megaphone, busca: "gestão individual" },
+    ],
+  },
+  {
+    title: "Planejamento da obra",
+    items: [
+      { path: "/organizacional/cronograma", label: "Cronograma semanal", icon: CalendarDays, busca: "organizacional" },
+      { path: "/organizacional/escadinha", label: "Escadinha", icon: TrendingUp, busca: "organizacional" },
+      { path: "/organizacional/fluxograma", label: "Fluxo de atividades", icon: GitMerge, busca: "organizacional" },
+      { path: "/organizacional/projetos", label: "Controle de projetos", icon: Briefcase, busca: "organizacional" },
+      { path: "/organizacional/medicoes", label: "Medições", icon: Ruler, busca: "organizacional" },
+    ],
+  },
+  {
+    title: "Campo",
+    items: [
+      { path: "/organizacional/diario-obras", label: "Diário de obras", icon: BookOpen, busca: "organizacional" },
+      { path: "/mapeamentos/conferencias", label: "Contagens e quantitativos", icon: ClipboardCheck, busca: "mapeamentos" },
+      { path: "/mapeamentos/pendencias", label: "Mapeamento de pendências", icon: AlertTriangle, busca: "mapeamentos" },
+      { path: "/mapeamentos/relatorio-fotografico", label: "Relatório fotográfico", icon: Camera, busca: "mapeamentos" },
+      { path: "/mapeamentos/placas", label: "Placas", icon: Signpost, busca: "mapeamentos" },
+    ],
+  },
+  {
+    title: "Qualidade e materiais",
+    items: [
+      { path: "/organizacional/fvs", label: "Controle de FVs", icon: FileCheck, busca: "organizacional inspeção" },
+      { path: "/organizacional/rte", label: "RTE", icon: FileText, busca: "organizacional concreto" },
+      { path: "/mapeamentos/cubicagem", label: "Cubicagem", icon: Box, busca: "mapeamentos concreto" },
+      { path: "/mapeamentos/lote-ceramica", label: "Controle de Lote de Cerâmica", icon: Layers, busca: "mapeamentos" },
+    ],
+  },
+  {
+    title: "Entrega",
+    items: [
+      { path: "/entrega", label: "Agenda, apartamentos e dashboard", icon: BarChart3, busca: "vistoria unidades" },
+    ],
+  },
+  {
+    title: "Equipe",
+    items: [
+      { path: "/central-equipe", label: "Central da Equipe", icon: HardHat },
+      { path: "/organizacional/controle-chaves", label: "Controle de chaves", icon: Key, busca: "organizacional ferramentas empréstimos" },
+      { path: "/treinamentos", label: "Controle de treinamentos", icon: GraduationCap, busca: "organizacional segurança" },
+    ],
+  },
+  {
+    title: "Ajuda",
+    items: [
+      { path: "/sac", label: "SAC", icon: LifeBuoy, busca: "suporte chamado atendimento" },
+    ],
+  },
 ];
 
-/** Grupos que viram card no início (a Visão Geral fica só no menu). */
+/** Grupos que viram card no início (Visão Geral e Ajuda ficam só no menu). */
 export const CARDS_DO_INICIO: Record<string, CardDoGrupo> = {
-  "Entrega": { icon: Package, cor: "from-blue-500 to-cyan-500" },
-  "Mapeamentos": { icon: Map, cor: "from-indigo-500 to-purple-500" },
-  "Organizacional": { icon: Briefcase, cor: "from-emerald-500 to-teal-500" },
-  "Gestão Individual": { icon: UserCircle, cor: "from-orange-500 to-red-500" },
   "Ferramentas": { icon: Wrench, cor: "from-sky-500 to-indigo-500" },
+  "Pessoal": { icon: UserCircle, cor: "from-orange-500 to-red-500" },
+  "Estúdio e divulgação": { icon: Music, cor: "from-fuchsia-500 to-pink-500" },
+  "Planejamento da obra": { icon: CalendarDays, cor: "from-emerald-500 to-teal-500" },
+  "Campo": { icon: Map, cor: "from-indigo-500 to-purple-500" },
+  "Qualidade e materiais": { icon: FileCheck, cor: "from-cyan-600 to-blue-600" },
+  "Entrega": { icon: Package, cor: "from-blue-500 to-cyan-500" },
+  "Equipe": { icon: HardHat, cor: "from-amber-500 to-orange-600" },
 };
 
 /** Só os grupos e telas que a pessoa pode abrir; grupo vazio some. */
@@ -120,7 +146,7 @@ export function buscarNoMenu(grupos: GrupoNavegacao[], termo: string): GrupoNave
     .map(g => ({
       ...g,
       items: g.items.filter(i => {
-        const alvo = `${normalizarBusca(i.label)} ${normalizarBusca(g.title)}`;
+        const alvo = `${normalizarBusca(i.label)} ${normalizarBusca(g.title)} ${normalizarBusca(i.busca ?? "")}`;
         return palavras.every(p => alvo.includes(p));
       }),
     }))

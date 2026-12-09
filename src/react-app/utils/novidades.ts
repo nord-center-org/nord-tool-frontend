@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-09-menu-reorganizado",
+    data: "2026-12-09",
+    titulo: "Menu reorganizado",
+    texto: "Primeiro vêm as Ferramentas e o que é seu (Bloco de notas, Caixinha, Treinos); depois a obra, separada em Planejamento, Campo, Qualidade, Entrega e Equipe. A busca do menu ainda acha as telas pelos nomes antigos.",
+    onde: { rotulo: "Início", caminho: "/" },
+  },
+  {
     id: "2026-12-09-cadastro-aberto",
     data: "2026-12-09",
     titulo: "Crie sua conta sem esperar aprovação",
