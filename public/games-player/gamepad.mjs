@@ -13,6 +13,27 @@ const eixos = Object.freeze({
   rxLeft: [2, -1], rxRight: [2, 1], rxUp: [3, -1], rxDown: [3, 1],
 });
 
+export const idDoPad = pad => JSON.stringify([pad.id, pad.index]);
+
+// The OS can give a returning controller a new index. Preserve an explicit
+// choice when it can be matched unambiguously; otherwise keep play available.
+export function selecionarGamepad(pads, escolha) {
+  if (escolha) {
+    const exato = pads.find(pad => idDoPad(pad) === escolha);
+    if (exato) return { pad: exato, alternativa: false };
+    let nome;
+    try {
+      const entrada = JSON.parse(escolha);
+      if (Array.isArray(entrada) && typeof entrada[0] === "string") nome = entrada[0];
+    } catch {}
+    if (nome) {
+      const iguais = pads.filter(pad => pad.id === nome);
+      if (iguais.length === 1) return { pad: iguais[0], alternativa: false };
+    }
+  }
+  return { pad: pads.find(pad => pad.mapping === "standard") ?? pads[0], alternativa: Boolean(escolha && pads.length) };
+}
+
 export function codigosPressionados(pad, mapa) {
   const teclas = new Set();
   for (const [nome, codigo] of Object.entries(mapa)) {
@@ -56,7 +77,7 @@ export function instalarGamepads({painel, mapa, emitir, ativo, aoReconhecer, cha
     pressionadas.clear();
     aguardarNeutro = true;
   }
-  const idDoPad = pad => JSON.stringify([pad.id, pad.index]);
+
   function atualizar() {
     const suporta = typeof navigator.getGamepads === "function";
     let pads = [];
@@ -77,10 +98,10 @@ export function instalarGamepads({painel, mapa, emitir, ativo, aoReconhecer, cha
       seletor.value = escolhido;
     }
     seletor.disabled = detectar.disabled = !suporta || bloqueado;
-    const pad = escolhido ? pads.find(p => idDoPad(p) === escolhido) : pads.find(p => p.mapping === "standard") ?? pads[0];
+    const { pad, alternativa } = selecionarGamepad(pads, escolhido);
     const status = !suporta ? "Este navegador não expõe a API de controles." :
       bloqueado ? "O acesso aos controles foi bloqueado neste navegador." :
-      pad ? (pad.id || "Controle") + (pad.mapping === "standard" ? " conectado." : " conectado. Layout genérico: algumas teclas podem variar.") :
+      pad ? (pad.id || "Controle") + (pad.mapping === "standard" ? " conectado." : " conectado. Layout genérico: algumas teclas podem variar.") + (alternativa ? " Usando outro controle enquanto o escolhido está indisponível." : "") :
       escolhido ? "O controle selecionado não está conectado." : "Nenhum controle reconhecido. Pressione um botão no controle.";
     if (estado.textContent !== status) estado.textContent = status;
     if (reconhecido !== Boolean(pad)) {
