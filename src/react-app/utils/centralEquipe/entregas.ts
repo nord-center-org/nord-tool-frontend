@@ -13,6 +13,10 @@ export interface PrEntrega {
   branch: string | null;
   url: string | null;
   rascunho: boolean;
+  origem?: string | null;
+  destino?: string | null;
+  headSha?: string | null;
+  mergeavel?: boolean | null;
   ci: EstadoCi | null;
   atualizadoEm: string | null;
   mescladoEm: string | null;
@@ -42,6 +46,7 @@ export interface RepositorioEntregas {
 
 export interface Entregas {
   configurado: boolean;
+  mergeHabilitado?: boolean;
   organizacao: string | null;
   atualizadoEm: string | null;
   erro: string | null;
@@ -148,4 +153,47 @@ export function tempoRelativo(iso: string | null, agora: Date): string {
   if (h < 24) return `há ${h} h`;
   const d = Math.round(h / 24);
   return d === 1 ? "ontem" : `há ${d} dias`;
+}
+
+export const REPOSITORIOS_ENTREGAS = {
+  "nord-tool-scripts-sql": "Scripts",
+  "nord-tool-backend": "Backend",
+  "nord-tool-frontend": "Frontend",
+  "nord-center-infra-agent": "Infra",
+} as const;
+export type RepoEntrega = keyof typeof REPOSITORIOS_ENTREGAS;
+export function repoEntregaValido(nome: string): nome is RepoEntrega {
+  return Object.prototype.hasOwnProperty.call(REPOSITORIOS_ENTREGAS, nome);
+}
+
+export interface JobEntrega {
+  id: number;
+  nome: string;
+  status: string | null;
+  conclusao: string | null;
+  url: string | null;
+  etapas: { nome: string; status: string | null; conclusao: string | null }[];
+}
+
+export function bloqueioMerge(pr: PrEntrega, habilitado: boolean, somenteLeitura = false): string | null {
+  if (!habilitado) return "Merge não habilitado para esta conta ou ambiente.";
+  if (somenteLeitura) return "Aguarde uma leitura atualizada do GitHub.";
+  if (pr.rascunho !== false) return "Marque o PR como pronto no GitHub.";
+  if (pr.destino !== "develop") return "Só é possível mesclar com destino a develop.";
+  if (!pr.headSha || !/^[a-f0-9]{40}$/i.test(pr.headSha)) return "Sem commit válido para confirmar.";
+  if (pr.mergeavel === false) return "O GitHub bloqueou o merge.";
+  if (pr.ci !== "SUCESSO") return "Aguarde as verificações do CI passarem.";
+  return null;
+}
+
+export function ordenarEntregas<T>(itens: T[], quando: (item: T) => string | null): T[] {
+  return [...itens].sort((a, b) => (quando(b) ?? "").localeCompare(quando(a) ?? ""));
+}
+
+export function urlOriginalEntrega(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const destino = new URL(url);
+    return destino.origin === "https://github.com" && !destino.username && !destino.password ? destino.href : null;
+  } catch { return null; }
 }
