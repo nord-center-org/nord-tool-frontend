@@ -38,7 +38,7 @@ export const TECLAS_PADRAO: Record<AcaoControle, string[]> = {
 };
 
 export const CONFIG_PADRAO: ConfigControles = {
-  teclas: TECLAS_PADRAO, naTela: "auto", estilo: "analogico", canhoto: false, tamanho: "m", vibrar: true, gamepadTrocarAB: false, zonaMorta: 0.45,
+  teclas: TECLAS_PADRAO, naTela: "auto", estilo: "analogico", canhoto: false, tamanho: "m", vibrar: true, gamepadTrocarAB: false, zonaMorta: 0.25,
 };
 
 const CHAVE = "nord-games-controles";

@@ -1,3 +1,4 @@
+@import url("/games-player/gamepad.css");
 :root{color-scheme:dark;background:#080f20;color:#e7f0ff;font-family:system-ui,sans-serif;line-height:1.55}
 *{box-sizing:border-box}
 body{margin:0}
