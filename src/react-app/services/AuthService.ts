@@ -21,9 +21,19 @@ export const authService = {
     return apiFetch<UsuarioSessao>("/auth/me");
   },
 
-  /** Cria a conta (fica aguardando a aprovação do admin, sem nenhum acesso). */
+  /** Cria a conta já ativa, com os acessos básicos; o link de confirmação do e-mail chega por e-mail. */
   cadastrar(form: { nmNome: string; nmEmail: string; nrCelular: string; cdObra?: string; senha: string }): Promise<{ txMensagem: string }> {
     return apiFetch<{ txMensagem: string }>("/auth/cadastro", { method: "POST", body: JSON.stringify(form) });
+  },
+
+  /** Confirma o e-mail com o token do link enviado no cadastro. */
+  confirmarEmail(token: string): Promise<{ txMensagem: string }> {
+    return apiFetch<{ txMensagem: string }>("/auth/confirmar-email", { method: "POST", body: JSON.stringify({ token }) });
+  },
+
+  /** Manda um novo link de confirmação (a resposta é a mesma exista ou não o e-mail). */
+  reenviarConfirmacao(nmEmail: string): Promise<{ txMensagem: string }> {
+    return apiFetch<{ txMensagem: string }>("/auth/reenviar-confirmacao", { method: "POST", body: JSON.stringify({ nmEmail }) });
   },
 
   /** Pede o link de nova senha por e-mail (a resposta é a mesma exista ou não o e-mail). */

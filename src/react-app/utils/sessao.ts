@@ -129,8 +129,10 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/ferramentas/mapas-mentais", "MAPAS_MENTAIS"],
   ["/ferramentas/editor-pdf", "BLOCO_NOTAS"],
   ["/ferramentas/editor-imagem", "BLOCO_NOTAS"],
-  ["/ferramentas/editor-video", "REPERTORIO"],
-  ["/ferramentas/editor-audio", "REPERTORIO"],
+  // Acessos v4: os editores de vídeo e áudio trabalham com arquivos do próprio aparelho, como os outros editores;
+  // o Estúdio (REPERTORIO) é compartilhado entre todos e não entra no acesso básico.
+  ["/ferramentas/editor-video", "BLOCO_NOTAS"],
+  ["/ferramentas/editor-audio", "BLOCO_NOTAS"],
   ["/ferramentas/design", "BLOCO_NOTAS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],
