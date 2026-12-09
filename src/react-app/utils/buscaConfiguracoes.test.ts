@@ -25,3 +25,10 @@ test("o App Android só aparece (e só é achado) dentro do app", () => {
   assert.ok(categoriasVisiveis(false, true).some(c => c.id === "sobre"));
   assert.equal(buscarOpcoes("apk", false, true)[0].id, "app-android");
 });
+
+test("a galeria de animações está visível e é pesquisável sem perfil de administrador", () => {
+  assert.ok(categoriasVisiveis(false).some(c => c.id === "canteiro"));
+  assert.equal(buscarOpcoes("animações", false)[0]?.id, "canteiro");
+  assert.equal(buscarOpcoes("prévia noite", false, true)[0]?.id, "canteiro");
+  assert.equal(buscarOpcoes("tela cheia", false)[0]?.id, "canteiro");
+});

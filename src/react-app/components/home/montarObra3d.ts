@@ -277,9 +277,8 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
   torre.visible = cenario.fase === "estrutura";
   let ratio = 1, raf = 0, anterior = 0, t = 0, ultimoFrame = 0;
   let visivel = true, encerrado = false;
-  const menosMovimento = () => document.documentElement.classList.contains("nt-menos-movimento");
-  // TemaProvider decide entre a escolha do NordTool e a preferência do aparelho.
-  let reduzir = menosMovimento(), ultimoPulso = -1;
+  const reduzir = false;
+  let ultimoPulso = -1;
   // Limites dos elementos que contam a cena, nao do chao infinito ou da cidade.
   const limitesVista = [
     [-11.35, .03, 7.55], [12.05, .03, 7.55],
@@ -346,33 +345,29 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
     }
   }
   function frame(now:number){
-    if(encerrado || !visivel || document.hidden || reduzir){raf=0; anterior=0; return;}
+    if(encerrado || !visivel || document.hidden){raf=0; anterior=0; return;}
     if(anterior) t+=Math.min(.05,(now-anterior)/1000);
     anterior=now;
     if(now-ultimoFrame>=30){ultimoFrame=now; desenhar();}
     raf=requestAnimationFrame(frame);
   }
   function atualizarLoop(){
-    const mudou = reduzir !== menosMovimento();
-    reduzir = menosMovimento();
     const podeRodar = !encerrado && visivel && !document.hidden;
-    if (podeRodar && !reduzir) {
+    if (podeRodar) {
       if (!raf) { anterior=0; raf=requestAnimationFrame(frame); }
       return;
     }
     if (raf) { cancelAnimationFrame(raf); raf=0; anterior=0; }
-    if (podeRodar && mudou) desenhar();
   }
   const obs = new ResizeObserver(resize); obs.observe(host);
   const inter = new IntersectionObserver(([e])=>{visivel=e.isIntersecting; atualizarLoop();}); inter.observe(host);
-  const html = new MutationObserver(atualizarLoop); html.observe(document.documentElement,{attributes:true,attributeFilter:["class"]});
   document.addEventListener("visibilitychange",atualizarLoop);
   resize(); atualizarLoop();
   return {
     canvas,
     passar(numero: number){ desfile.passar(numero,t); desenhar(); },
     dispose(){
-      encerrado=true; cancelAnimationFrame(raf); obs.disconnect(); inter.disconnect(); html.disconnect();
+      encerrado=true; cancelAnimationFrame(raf); obs.disconnect(); inter.disconnect();
       document.removeEventListener("visibilitychange",atualizarLoop);
       desfile.dispose(); atmosfera.dispose(); fase?.dispose(); bairro.dispose(); soldaGeo.dispose(); soldaMat.dispose(); scene.traverse(n=>{if(n instanceof T.InstancedMesh) n.dispose();}); geo.dispose(); geoCopa.dispose(); geoGalho.dispose(); mats.forEach(m=>m.dispose()); renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
     },

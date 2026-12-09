@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Crosshair, Flame, Gamepad2, RadioTower, SlidersHorizontal, Zap } from "lucide-react";
 import { NOME_BOMBAS } from "@/react-app/utils/games/nomeBombas";
 import { PASSOS_POR_SEGUNDO, type Bioma } from "@/react-app/utils/games/bombas";
-import { menosMovimentoEfetivo, lerPreferencia } from "@/react-app/utils/tema";
 import { avatarDaVaga } from "../../central/sprites";
 import { iniciarLaco } from "../../motor2d/laco";
 import { criarMotorBombas } from "./motorBombas";
@@ -17,12 +16,6 @@ export function ArenaDemonstracao({ bioma }: { bioma: Bioma }) {
   useEffect(() => {
     const caixa = palco.current;
     if (!caixa) return;
-    const movimento = matchMedia("(prefers-reduced-motion: reduce)");
-    const reduzir = () => {
-      if (!rodarRef.current) return true;
-      try { return menosMovimentoEfetivo(lerPreferencia(localStorage).animacoes, movimento.matches); }
-      catch { return movimento.matches; }
-    };
     const motor = criarMotorBombas(caixa, ["Faísca", "Ferro", "Brasa", "Voltz"].map((nome, i) => ({
       nome, bot: i % 2 ? "medio" : "dificil", avatar: avatarDaVaga(i, null),
     })), "sobrevivencia", bioma, { morte() {}, vibrarLocal() {}, privado() {} }, 0, true);
@@ -32,7 +25,7 @@ export function ArenaDemonstracao({ bioma }: { bioma: Bioma }) {
     const sincronizar = () => {
       laco?.parar();
       laco = undefined;
-      if (document.hidden || reduzir()) {
+      if (document.hidden || !rodarRef.current) {
         motor.desenhar(1, 0, "contagem", null);
         return;
       }
@@ -48,7 +41,6 @@ export function ArenaDemonstracao({ bioma }: { bioma: Bioma }) {
     const ajustes = new MutationObserver(sincronizar);
     resize.observe(caixa);
     ajustes.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    movimento.addEventListener("change", sincronizar);
     document.addEventListener("visibilitychange", sincronizar);
     atualizar.current = sincronizar;
     sincronizar();
@@ -57,7 +49,6 @@ export function ArenaDemonstracao({ bioma }: { bioma: Bioma }) {
       laco?.parar();
       resize.disconnect();
       ajustes.disconnect();
-      movimento.removeEventListener("change", sincronizar);
       document.removeEventListener("visibilitychange", sincronizar);
       motor.destruir();
     };

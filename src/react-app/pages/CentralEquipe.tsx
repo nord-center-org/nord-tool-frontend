@@ -8,7 +8,6 @@ import PainelEntregas from "@/react-app/components/centralEquipe/PainelEntregas"
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { centralEquipeService, type IntegranteCentral } from "@/react-app/services/CentralEquipeService";
 import { cenaDoIntegrante, nomeCompleto, ordenarEquipe } from "@/react-app/utils/centralEquipe/cenas";
-import { menosMovimento } from "@/react-app/utils/movimento";
 import "./centralEquipe.css";
 
 /** Estica o escritório por toda a área de conteúdo, atrás do cabeçalho e das abas. */
@@ -50,25 +49,18 @@ type Visao = "escritorio" | "lista" | "entregas";
 
 function useCenas() {
   const area = useRef<HTMLDivElement>(null);
-  const [reduzido, setReduzido] = useState(() => menosMovimento() || window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [visivel, setVisivel] = useState(false);
   const [abaVisivel, setAbaVisivel] = useState(() => !document.hidden);
   const [pausado, setPausado] = useState(false);
   const [relogio, setRelogio] = useState(() => Date.now());
   useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const reduzir = () => setReduzido(menosMovimento() || media.matches);
     const ocultar = () => setAbaVisivel(!document.hidden);
-    const classe = new MutationObserver(reduzir);
-    classe.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    media.addEventListener("change", reduzir);
     document.addEventListener("visibilitychange", ocultar);
     const obs = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([e]) => setVisivel(e.isIntersecting));
     if (obs && area.current) obs.observe(area.current);
     else setVisivel(true);
     return () => {
-      obs?.disconnect(); classe.disconnect();
-      media.removeEventListener("change", reduzir);
+      obs?.disconnect();
       document.removeEventListener("visibilitychange", ocultar);
     };
   }, []);
@@ -79,7 +71,7 @@ function useCenas() {
     const timer = window.setInterval(() => setRelogio(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [ativo]);
-  return { area, ativo, animar: ativo && !reduzido, reduzido, pausado, setPausado, relogio };
+  return { area, ativo, animar: ativo, pausado, setPausado, relogio };
 }
 
 function Dialogo({ titulo, fechar, children }: { titulo: string; fechar: () => void; children: ReactNode }) {
@@ -101,7 +93,7 @@ function Dialogo({ titulo, fechar, children }: { titulo: string; fechar: () => v
 }
 
 export default function CentralEquipe() {
-  const { area, ativo, reduzido, pausado, setPausado, relogio } = useCenas();
+  const { area, ativo, pausado, setPausado, relogio } = useCenas();
   const [equipe, setEquipe] = useState<IntegranteCentral[]>([]);
   const [carga, setCarga] = useState<"carregando" | "pronto" | "erro">("carregando");
   const [tentativa, setTentativa] = useState(0);
@@ -116,7 +108,7 @@ export default function CentralEquipe() {
   const { pode } = useAuth();
   // v2: Entregas (PRs e Actions do GitHub) só para ADMIN da Central.
   const verEntregas = pode("CENTRAL_EQUIPE", "ADMIN");
-  const visao = preferencia === "entregas" && !verEntregas ? "lista" : preferencia ?? (reduzido ? "lista" : "escritorio");
+  const visao = preferencia === "entregas" && !verEntregas ? "lista" : preferencia ?? "escritorio";
   const imersiva = visao === "escritorio" && carga === "pronto" && equipe.length > 0;
   const sangria = useSangria(imersiva);
 
@@ -183,7 +175,7 @@ export default function CentralEquipe() {
         {carga === "pronto" && equipe.length === 0 && <p className="rounded-xl border bg-white p-6 text-slate-600">Nenhum integrante cadastrado.</p>}
         {carga === "pronto" && equipe.length > 0 && <>
           {visao === "entregas" ? <PainelEntregas /> : visao === "escritorio" ? <section ref={sangria} className="ce-escritorio" aria-label="Escritório isométrico">
-            <CenaEscritorioNpc equipe={equipe} animar={ativo && !reduzido && movimentoManual && !cracha && !sobre}
+            <CenaEscritorioNpc equipe={equipe} animar={ativo && movimentoManual && !cracha && !sobre}
               onCracha={setCracha} movimento={{ ligado: movimentoManual, alternar: () => setMovimentoManual(v => !v) }} />
             {postos.length !== equipe.length && <p className="p-4 text-sm text-slate-600">Há integrantes sem mesa definida. Veja todos na Lista.</p>}
           </section> : <ul className="ce-lista" aria-label="Lista de integrantes">
@@ -195,7 +187,7 @@ export default function CentralEquipe() {
                 onPointerLeave={() => setMouseNaLista(v => v === i.slug ? undefined : v)}
                 onFocus={e => { if (e.currentTarget.matches(":focus-visible")) setFocoNaLista(i.slug); }}
                 onBlur={() => setFocoNaLista(v => v === i.slug ? undefined : v)}>
-                <TeamCharacterSprite integrante={i} estado={cena.estado} animar={ativo && !reduzido && !cracha && !sobre && (mouseNaLista === i.slug || focoNaLista === i.slug)} />
+                <TeamCharacterSprite integrante={i} estado={cena.estado} animar={ativo && !cracha && !sobre && (mouseNaLista === i.slug || focoNaLista === i.slug)} />
                 <span className="ce-card-detalhes">
                   <span className="ce-etiqueta">Avatar ilustrativo</span>
                   <strong>{nomeCompleto(i)}</strong>

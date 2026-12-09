@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, Flag, Gamepad2, Play, Puzzle, Spade, Swords, Users } from "lucide-react";
 import { Link } from "react-router";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import CapaJogo from "./CapaJogo";
 import { JOGOS_DA_VITRINE, type Categoria, type Jogo } from "@/react-app/utils/games/catalogo";
 
@@ -24,7 +24,6 @@ if (corrida) ATALHOS.push(corrida);
 
 export default function PrateleiraGames({ bibliotecaUrl, onJogar }: { bibliotecaUrl: string; onJogar: (jogo: Jogo) => void }) {
   const [ativa, setAtiva] = useState("arena");
-  const reduzMovimento = useReducedMotion();
   const selecao = PRATELEIRAS.find(colecao => colecao.id === ativa) ?? PRATELEIRAS[0];
   if (!selecao) return null;
 
@@ -36,7 +35,7 @@ export default function PrateleiraGames({ bibliotecaUrl, onJogar }: { biblioteca
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {ATALHOS.map(jogo => (
               <li key={jogo.id} className="min-w-0">
-                <button type="button" aria-label={`Abrir ${jogo.nome}`} onClick={() => onJogar(jogo)} className="group flex min-h-14 w-full min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-white/15 bg-white/10 text-left hover:border-cyan-300/60 hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-cyan-300 motion-safe:transition-colors">
+                <button type="button" aria-label={`Abrir ${jogo.nome}`} onClick={() => onJogar(jogo)} className="group flex min-h-14 w-full min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-white/15 bg-white/10 text-left hover:border-cyan-300/60 hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-cyan-300 transition-colors">
                   <div aria-hidden className="relative h-14 w-16 shrink-0 overflow-hidden bg-slate-900"><CapaJogo jogo={jogo} className="absolute top-1/2 -translate-y-1/2" /></div>
                   <span className="min-w-0 flex-1 py-1"><span className="block break-words text-sm font-bold text-white">{jogo.nome}</span><span className="text-xs text-white/65">{jogo.categoria}</span></span>
                   <Play className="mr-3 h-4 w-4 shrink-0 text-cyan-200" aria-hidden />
@@ -59,7 +58,7 @@ export default function PrateleiraGames({ bibliotecaUrl, onJogar }: { biblioteca
         <div role="group" aria-label="Categorias de jogos" className="flex flex-wrap gap-2">
           {PRATELEIRAS.map(({ id, titulo, icone: Icone, cor, jogos }) => (
             <button key={id} type="button" aria-pressed={id === selecao.id} aria-controls="games-colecao-ativa" onClick={() => setAtiva(id)}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-bold motion-safe:transition-colors focus-visible:ring-2 focus-visible:ring-cyan-300 ${id === selecao.id ? "border-cyan-300/50 bg-cyan-400/15 text-white" : "border-white/10 bg-white/5 text-white/80 hover:bg-white/10"}`}>
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:ring-cyan-300 ${id === selecao.id ? "border-cyan-300/50 bg-cyan-400/15 text-white" : "border-white/10 bg-white/5 text-white/80 hover:bg-white/10"}`}>
               <Icone className={`h-4 w-4 ${cor}`} aria-hidden />{titulo}
               <span className="rounded-md bg-black/30 px-1.5 py-0.5 text-xs text-white/70">{jogos.length}</span>
             </button>
@@ -72,15 +71,15 @@ export default function PrateleiraGames({ bibliotecaUrl, onJogar }: { biblioteca
           </div>
           <motion.ul
             key={selecao.id}
-            initial={reduzMovimento ? false : { opacity: 0, y: 7 }}
+            initial={{ opacity: 0, y: 7 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduzMovimento ? 0 : 0.23, ease: "easeOut" }}
+            transition={{ duration: 0.23, ease: "easeOut" }}
             className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
           >
             {selecao.jogos.map(jogo => (
               <li key={jogo.id} className="min-w-0">
                 <button type="button" aria-label={`Jogar ${jogo.nome}`} onClick={() => onJogar(jogo)}
-                  className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-white/5 text-left hover:border-cyan-300/60 focus-visible:ring-2 focus-visible:ring-cyan-300 motion-safe:transition motion-safe:hover:-translate-y-1">
+                  className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-white/5 text-left hover:border-cyan-300/60 focus-visible:ring-2 focus-visible:ring-cyan-300 transition hover:-translate-y-1">
                   <div aria-hidden className="relative aspect-[4/3] w-full overflow-hidden bg-slate-900">
                     <CapaJogo jogo={jogo} className="absolute left-0 top-1/2 -translate-y-1/2" />
                     <span className="absolute bottom-2 right-2 grid h-7 w-7 place-items-center rounded-full bg-slate-950/80 text-cyan-200 ring-1 ring-white/30">

@@ -33,4 +33,3 @@
 .f1-switch-code { display:block; margin-top:4px; color:#b4bcc8; font:700 .59rem/1 ui-monospace,monospace; letter-spacing:.11em; }
 .f1-ignition { --cap:#ff5261; width: fit-content; max-width: 100%; min-height: 54px; display:flex; gap:12px; align-items:center; padding: 4px 14px 4px 5px; border:1px solid #626e7a; border-radius:26px 6px 6px 26px; background:linear-gradient(#2c3540,#0d1118); color:white; text-align:left; font-weight:900; box-shadow:0 3px 0 #06080c; }
 .f1-ignition:hover:not(:disabled) .f1-switch-cap { background:var(--cap); color:#0b0b10; }
-@media (prefers-reduced-motion: reduce) { .f1-switch-cap { transition:none; } }

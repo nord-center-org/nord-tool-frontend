@@ -4,8 +4,6 @@ import { CARDS_DO_INICIO, GRUPOS_NAVEGACAO, descricaoDoGrupo, gruposPermitidos }
 import { useNavigate, useSearchParams } from "react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/react-app/hooks/useAuth";
-import { useTema } from "@/react-app/hooks/useTema";
-import { menosMovimentoEfetivo } from "@/react-app/utils/tema";
 import { podeAbrirRota } from "@/react-app/utils/sessao";
 import CenaObra from "@/react-app/components/home/CenaObra";
 import CanteiroAbertura from "@/react-app/components/home/CanteiroAbertura";
@@ -23,8 +21,6 @@ import { horaSaoPaulo, mensagemDaData, periodoDoDia, saudacao, type Periodo } fr
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const { preferencia, aparelhoPedeMenos } = useTema();
-  const movimentoReduzido = menosMovimentoEfetivo(preferencia.animacoes, aparelhoPedeMenos);
   const { usuario } = useAuth();
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const { obra } = useObra();
@@ -77,7 +73,7 @@ export default function HomePage() {
         </div>
       )}
       <section className="relative mb-10 h-72 w-full overflow-hidden rounded-3xl border border-slate-200/60 shadow-lg sm:h-80 md:h-[27rem]" aria-label="Canteiro de obras com a equipe">
-        <CanteiroAbertura cenario={cenarioDoDia(agora)} periodo={periodo} tema={tema} reduzirMovimento={movimentoReduzido} fallback={<CenaObra periodo={periodo} tema={tema} />} />
+        <CanteiroAbertura cenario={cenarioDoDia(agora)} periodo={periodo} tema={tema} fallback={<CenaObra periodo={periodo} tema={tema} />} />
         {!movimentoReduzido && (
           <motion.div
             aria-hidden="true"

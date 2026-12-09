@@ -35,7 +35,6 @@
 .ce-npc[data-acao=sentando] .ce-npc-folha-escritorio{animation:ce-npc-erguer .47s ease-in both reverse}
 .ce-npc[data-rodando=false] .ce-npc-folha-escritorio{animation-play-state:paused}
 @keyframes ce-npc-erguer{0%{transform:scale(var(--ce-espelho-npc,1),.74)}100%{transform:scale(var(--ce-espelho-npc,1),1)}}
-@media(prefers-reduced-motion:reduce){.ce-npc-folha-escritorio{animation:none!important}}
 .ce-npc:hover .ce-npc-folha,.ce-npc:focus-visible .ce-npc-folha{filter:drop-shadow(0 0 5px #1d4ed887)}
 .ce-npc-nome{transform:translate(-50%,-50%)}
 .ce-npc-fala{transform:translate(-50%,calc(-100% - 7vw))}
@@ -78,8 +77,6 @@
 .ce-dialogo{position:fixed;inset:0 0 0 auto;margin:0;width:min(100%,460px);height:100dvh;max-width:none;max-height:none;border:0;border-left:1px solid #cbd5e1;background:white;color:#1e293b;padding:1.5rem;overflow-y:auto;box-shadow:-12px 0 36px #0f172a44}
 .ce-dialogo::backdrop{background:#0f172a99}
 .ce-cracha{display:flex;align-items:center;gap:1rem;margin-top:1.25rem}
-@media(prefers-reduced-motion:reduce){.ce-avatar *{animation:none!important}}
-.nt-menos-movimento .ce-avatar *{animation:none!important}
 .ce-aviso{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-start;pointer-events:none;margin-bottom:.6rem;padding:.3rem 0}
 .ce-aviso .ce-selo{pointer-events:auto;box-shadow:0 2px 9px #35290622}
 .ce-marcador-nome,.ce-balao{z-index:1500}
@@ -123,4 +120,3 @@
 .ce-link:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px;border-radius:4px}
 .ce-girando{animation:ce-girar 1.2s linear infinite}
 @keyframes ce-girar{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion: reduce){.ce-girando{animation:none}}

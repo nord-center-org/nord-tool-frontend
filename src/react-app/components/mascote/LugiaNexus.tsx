@@ -12,7 +12,6 @@ import { avatarService, type AvatarUsuario } from "@/react-app/services/AvatarSe
 import { lerAvatar, temaDoAvatar } from "@/react-app/utils/avatar";
 import { hojeSaoPaulo } from "@/react-app/utils/caixinha";
 import { dataCurta, lerUltimaVista, marcarVista, naoVistas, NOVIDADES, type Novidade } from "@/react-app/utils/novidades";
-import { menosMovimento } from "@/react-app/utils/movimento";
 import { podeAbrirRota } from "@/react-app/utils/sessao";
 import { jaViuTutorial } from "@/react-app/utils/tutorial";
 import { ESPIADA_MS, VISITA_MS, falaDaEspiada, intervaloEspiada, ladoDaEspiada, nomeDoPortaVoz, oQueSegura, type LadoEspiada } from "@/react-app/utils/nexus";
@@ -20,13 +19,12 @@ import { ESPIADA_MS, VISITA_MS, falaDaEspiada, intervaloEspiada, ladoDaEspiada, 
 const armazenamento = () => (typeof window === "undefined" ? undefined : window.localStorage);
 const PIXEL = "font-['Press_Start_2P'] leading-[1.6]";
 
-const semAnimacao = menosMovimento;
 
-/** Texto surgindo letra a letra, como diálogo de jogo; com movimento reduzido aparece inteiro. */
+/** Texto surgindo letra a letra, como diálogo de jogo. */
 function useDigitacao(texto: string, ativo: boolean): string {
-  const [n, setN] = useState(ativo && !semAnimacao() ? 0 : texto.length);
+  const [n, setN] = useState(ativo ? 0 : texto.length);
   useEffect(() => {
-    if (!ativo || semAnimacao()) {
+    if (!ativo) {
       setN(texto.length);
       return;
     }
@@ -95,7 +93,7 @@ export default function LugiaNexus() {
 
   // Escondido: de vez em quando espia pelo canto; sem clique, volta a se esconder.
   useEffect(() => {
-    if (!usuario || semAnimacao()) return;
+    if (!usuario) return;
     if (fase === "fora" && !aberto) {
       const t = window.setTimeout(() => {
         setLado(ladoDaEspiada(Math.random));
@@ -121,7 +119,7 @@ export default function LugiaNexus() {
   const configVoz = voz ? lerAvatar(voz.dsConfig, voz.idUsuario, voz.nmCargo) : null;
   const segura = oQueSegura(new Date().getHours());
   const figura = (className: string) => (configVoz
-    ? <Avatar config={configVoz} tema={temaDoAvatar(configVoz, hojeSaoPaulo())} segurando={segura} semFundo animado={!semAnimacao()} className={className} />
+    ? <Avatar config={configVoz} tema={temaDoAvatar(configVoz, hojeSaoPaulo())} segurando={segura} semFundo animado className={className} />
     : null);
 
   const fechar = () => {

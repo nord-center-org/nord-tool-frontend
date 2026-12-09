@@ -30,7 +30,6 @@ export default function VitrineAvatarBombas({ avatar }: { avatar: AvatarConfig }
     const modelo = criarAvatarBombas3d(avatar, "#67e8f9"); cena.add(modelo.grupo);
     const e = novaPartida({ modo: "sobrevivencia", bioma: "fabrica", semente: 1, jogadores: [{ nome: "Prévia", bot: null }] });
     const j = e.jogadores[0]; j.x = j.y = j.alvoX = j.alvoY = 0;
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     let antes = performance.now(), quadro = 0;
     const redimensionar = () => { const { width, height } = el.getBoundingClientRect(); renderer.setSize(Math.max(1, width), Math.max(1, height)); camera.aspect = Math.max(1, width) / Math.max(1, height); camera.updateProjectionMatrix(); };
     const obs = new ResizeObserver(redimensionar); obs.observe(el); redimensionar();
@@ -38,7 +37,7 @@ export default function VitrineAvatarBombas({ avatar }: { avatar: AvatarConfig }
       const dt = Math.min(0.05, (agora - antes) / 1000); antes = agora;
       if (acaoAtual.current === "andando") j.y += dt * 2.4;
       j.alvoY = j.y;
-      modelo.atualizar(j, 0, j.y, dt, acaoAtual.current === "vitoria", media.matches || document.documentElement.classList.contains("nt-menos-movimento"));
+      modelo.atualizar(j, 0, j.y, dt, acaoAtual.current === "vitoria", false);
       modelo.grupo.position.z = 0.5;
       renderer.render(cena, camera); quadro = requestAnimationFrame(laco);
     };

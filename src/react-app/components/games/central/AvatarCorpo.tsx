@@ -18,13 +18,12 @@ export default function AvatarCorpo({ config, acao = "parado", direcao = "baixo"
     const ctx = c.getContext("2d");
     if (!ctx) return;
     const folha = folhaDoCorpo(config, `ui-${JSON.stringify(config)}`);
-    const parar = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     let quadro = 0;
     const inicio = performance.now() - atraso * 1000;
     const desenhar = (agora: number) => {
       ctx.clearRect(0, 0, c.width, c.height);
-      desenharCorpo(ctx, folha, direcao, acao, parar ? 0 : (agora - inicio) / 1000, c.width / 2, c.height, c.height);
-      if (!parar) quadro = requestAnimationFrame(desenhar);
+      desenharCorpo(ctx, folha, direcao, acao, (agora - inicio) / 1000, c.width / 2, c.height, c.height);
+      quadro = requestAnimationFrame(desenhar);
     };
     quadro = requestAnimationFrame(desenhar);
     return () => cancelAnimationFrame(quadro);

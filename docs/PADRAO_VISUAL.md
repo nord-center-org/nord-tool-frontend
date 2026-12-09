@@ -53,7 +53,7 @@ Definidas em `tailwind.config.js` e `src/react-app/index.css`. Curtas (200–260
 
 - Toda janela com `role="dialog" aria-modal="true"` já surge sozinha (regra global); não repita a animação no modal.
 - Cada troca de tela já entra com `animate-entrada` pelo `Layout`.
-- `prefers-reduced-motion` desliga as animações em todo o app.
+- As animações do NordTool ficam ativas independentemente da preferência de movimento do aparelho. Cenas pesadas continuam pausando em abas ocultas e controles de reprodução mantêm sua função.
 - Carregando: `Loader2` com `animate-spin`; nada de animação longa no lugar de dado.
 
 ## Acessibilidade

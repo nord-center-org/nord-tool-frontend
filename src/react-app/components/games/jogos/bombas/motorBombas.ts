@@ -12,7 +12,6 @@ import { som } from "../../audio/sintetizador";
 import { CORES_JOGADORES, folhaDoCorpo } from "../../central/sprites";
 import { BIOMAS, NOME_ITEM, desenharBlocos, desenharBomba, desenharChama, desenharChao, desenharItem, desenharJogador, desenharMoeda, desenharQueda } from "./desenho";
 import { criarCenaBombas3d } from "./cenaBombas3d";
-import { lerPreferencia, menosMovimentoEfetivo } from "@/react-app/utils/tema";
 
 /**
  * Motor das Bombas Táticas (canvas 2D): arena em grade com bombas, chamas, itens, moedas e os corpos animados.
@@ -42,16 +41,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   if (!demonstracao) caixa.appendChild(hud);
   const tocar = (efeito: () => void) => { if (!demonstracao) efeito(); };
   const cena = criarCenaBombas3d(caixa, vagas);
-  const movimento = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const prefereMenos = () => {
-    try { return menosMovimentoEfetivo(lerPreferencia(localStorage).animacoes, movimento.matches); }
-    catch { return movimento.matches; }
-  };
-  let reduzirMovimento = prefereMenos();
-  const atualizarMovimento = () => { reduzirMovimento = prefereMenos(); };
-  movimento.addEventListener("change", atualizarMovimento);
-  const observadorMovimento = new MutationObserver(atualizarMovimento);
-  observadorMovimento.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  const reduzirMovimento = false;
   const local = vagas.findIndex(v => v.privada) >= 0 ? vagas.findIndex(v => v.privada) : vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined);
   const indiceHud = local >= 0 ? local : vagas.findIndex(v => !v.bot && !v.reserva && v.controle === undefined);
   const passadas = vagas.map(() => new PassadaBombas());
@@ -334,7 +324,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       };
     },
     redimensionar() { /* o tamanho é recalculado a cada quadro */ },
-    destruir() { observadorMovimento.disconnect(); movimento.removeEventListener("change", atualizarMovimento); cena?.destruir(); canvas.remove(); hud.remove(); cenario.width = cenario.height = 0; },
+    destruir() { cena?.destruir(); canvas.remove(); hud.remove(); cenario.width = cenario.height = 0; },
     quadro() {
       if (!estado) return null;
       // O que está escondido nas caixas fica só na tela.

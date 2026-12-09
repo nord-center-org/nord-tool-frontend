@@ -21,7 +21,6 @@ export default function MicroAbertura3d({ pista }: { pista: PistaMicro }) {
       const w = caixa.clientWidth, h = caixa.clientHeight;
       if (w > 0 && h > 0) { visual.redimensionar(w, h, 1); desenhar(); }
     };
-    const preferencia = window.matchMedia("(prefers-reduced-motion: reduce)");
     let suspensa = false;
     const suspender = (e: Event) => { suspensa = (e as CustomEvent<boolean>).detail === true; };
     window.addEventListener("nord:f1-previa", suspender);
@@ -29,7 +28,7 @@ export default function MicroAbertura3d({ pista }: { pista: PistaMicro }) {
     const quadro = (agora: number) => {
       const dt = Math.min(65, agora - anterior);
       anterior = agora;
-      if (!suspensa && !document.hidden && !preferencia.matches) {
+      if (!suspensa && !document.hidden) {
         acumulado += dt;
         for (; acumulado >= 1000 / 60; acumulado -= 1000 / 60) {
           estado = estado.terminou ? montar() : passoMicro(estado, []);
