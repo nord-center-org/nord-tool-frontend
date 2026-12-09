@@ -55,7 +55,7 @@ export default function SalaDeVoz({ ativa = true, aoMudarEstado }: { ativa?: boo
       if (!ctl.signal.aborted) timer = window.setTimeout(() => void atualizar(), 12000);
     };
     void atualizar();
-    return () => { ctl.abort(); window.clearTimeout(timer); };
+    return () => { pedidoSalas.current++; ctl.abort(); window.clearTimeout(timer); };
   }, [ativa, estadoAtual, atualizarSalas]);
 
   const entrarCom = async (nomeSala: string, pedir: () => Promise<IngressoVoz>) => {
