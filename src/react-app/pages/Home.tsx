@@ -8,6 +8,8 @@ import { useTema } from "@/react-app/hooks/useTema";
 import { menosMovimentoEfetivo } from "@/react-app/utils/tema";
 import { podeAbrirRota } from "@/react-app/utils/sessao";
 import CenaObra from "@/react-app/components/home/CenaObra";
+import CanteiroAbertura from "@/react-app/components/home/CanteiroAbertura";
+import { cenarioDoDia } from "@/react-app/components/home/cenariosCanteiro";
 import LugiaNexus from "@/react-app/components/mascote/LugiaNexus";
 import EquipeNaObra from "@/react-app/components/home/EquipeNaObra";
 import AvisoSacInicio from "@/react-app/components/sac/AvisoSacInicio";
@@ -72,7 +74,7 @@ export default function HomePage() {
         </div>
       )}
       <section className="relative mb-10 h-72 w-full overflow-hidden rounded-3xl border border-slate-200/60 shadow-lg sm:h-80 md:h-[27rem]" aria-label="Canteiro de obras com a equipe">
-        <CenaObra periodo={periodo} tema={tema} />
+        <CanteiroAbertura cenario={cenarioDoDia(agora)} periodo={periodo} tema={tema} reduzirMovimento={movimentoReduzido} fallback={<CenaObra periodo={periodo} tema={tema} />} />
         {!movimentoReduzido && (
           <motion.div
             aria-hidden="true"

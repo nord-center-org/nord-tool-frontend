@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import Mascote, { type Humor } from "@/react-app/components/auth/Mascote";
-import CenaObra, { CeuAberto } from "@/react-app/components/home/CenaObra";
+import { cenarioDoDia } from "@/react-app/components/home/cenariosCanteiro";
+import CanteiroAbertura from "@/react-app/components/home/CanteiroAbertura";
+import CenaObra from "@/react-app/components/home/CenaObra";
 import { dataComemorativa } from "@/react-app/utils/avatar";
 import { hojeSaoPaulo } from "@/react-app/utils/caixinha";
-import { CEU, horaSaoPaulo, periodoDoDia } from "@/react-app/utils/cena";
+import { horaSaoPaulo, periodoDoDia } from "@/react-app/utils/cena";
 import "./TelaPublica.css";
 
 interface TelaPublicaProps {
@@ -33,24 +35,32 @@ export default function TelaPublica({ subtitulo, children, humor = "normal", tre
   }, [tremor]);
   const periodo = periodoDoDia(horaSaoPaulo(agora));
   const tema = dataComemorativa(hojeSaoPaulo(agora));
+  const [reduzirMovimento, setReduzirMovimento] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    const consulta = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const mudar = () => setReduzirMovimento(consulta.matches);
+    consulta.addEventListener("change", mudar);
+    return () => consulta.removeEventListener("change", mudar);
+  }, []);
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden font-sans" style={{ background: CEU[periodo][1] }}>
-      <div className="pointer-events-none absolute inset-0">
-        <CeuAberto periodo={periodo} />
-      </div>
-      {/* Altura mínima de 37,5vw (= 150/400 da largura): a cena nunca corta o topo (a grua aparece inteira). */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 min-h-[300px]" style={{ height: "max(58vh, 37.5vw)" }}>
-        <CenaObra periodo={periodo} tema={tema} semCeu />
-      </div>
-      <div className="relative z-10 flex min-h-screen w-full items-center justify-center p-4 pt-20 sm:p-6 sm:pt-24">
-        <div className={`relative w-full max-w-sm ${tremendo ? "nt-tremor" : ""}`}>
+    <div className="nt-publica-hero relative min-h-screen w-full overflow-hidden font-sans">
+      <CanteiroAbertura cenario={cenarioDoDia(agora)} periodo={periodo} tema={tema} publico reduzirMovimento={reduzirMovimento} fallback={<CenaObra periodo={periodo} tema={tema} />} />
+      <div className="nt-publica-layout">
+        <aside className="nt-publica-call" aria-hidden="true">
+          <p>NordTool · Canteiro digital</p>
+          <p className="nt-publica-call-title">Sua obra, em movimento.</p>
+          <p className="nt-publica-call-note">Projetos, equipes e rotina de obra em um só lugar.</p>
+        </aside>
+        <div className={`nt-publica-form relative ${tremendo ? "nt-tremor" : ""}`}>
           <div className="nt-cartao relative">
             <div className="nt-mascote absolute -top-[4.25rem] left-1/2 z-0" style={{ transform: "translateX(-50%)" }}>
               <Mascote humor={humor} tema={tema} />
             </div>
-            <div className="relative z-10 space-y-6 rounded-3xl border border-white/60 bg-white/95 p-6 shadow-2xl shadow-slate-900/20 backdrop-blur-md sm:p-8">
-              <div className="text-center">
+            <div className="relative z-10 space-y-6 nt-publica-card rounded-3xl p-6 sm:p-8">
+              <div className="nt-publica-card-head text-center">
                 <h1 className="nt-logo text-3xl font-black tracking-tight" aria-label="NordTool">
                   {[..."Nord"].map((l, i) => <span key={i} aria-hidden="true" className="nt-letra text-slate-800" style={{ animationDelay: `${300 + i * 60}ms` }}>{l}</span>)}
                   {[..."Tool"].map((l, i) => (
