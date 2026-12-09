@@ -58,7 +58,7 @@ function clearArray(a) {a.fill(0);}
   let emu, audio, quadro, chave, revisao = 0, db, ocupado = false;
   const modoOnline = location.hash.startsWith("#online");
   el("sair-jogo").hidden = !modoOnline;
-  let ponteOnline, reprodutorOnline, mascaraOnline = 0;
+  let ponteOnline, reprodutorOnline, mascaraOnline = 0, ecoOnline = false;
   let espectadorOnline = false, emRepriseOnline = false;
   let partidaOnline = false, anfitriaoOnline = false, proximoPulso, pedidosPendentes = 0, relogioOnline;
   const mostrar = mensagem => {estado.textContent = mensagem;};
@@ -313,7 +313,7 @@ function clearArray(a) {a.fill(0);}
     proximoPulso ??= agora;
     if (agora < proximoPulso) return;
     const devidos = Math.floor((agora-proximoPulso)/passo)+1;
-    const q = Math.min(4,devidos,8-pedidosPendentes-reprodutorOnline.pendentes);
+    const q = Math.min(4,devidos,(ecoOnline ? 18 : 8)-pedidosPendentes-reprodutorOnline.pendentes);
     if (q>0) { pedidosPendentes+=q;ponteOnline.pulso(q); }
     proximoPulso = devidos>4 ? agora+passo : proximoPulso+devidos*passo;
   }
@@ -335,18 +335,27 @@ function clearArray(a) {a.fill(0);}
     try {
       const ponte = await import("./ponte-online.mjs");
       const {nonce} = ponte.lerPartidaSnes(location.hash,jogo);
+      // O núcleo é público e pode compilar enquanto a ponte negocia. A ROM só
+      // é tocada após o init autenticado, e só entra no núcleo após validar o hash.
+      const motorPronto = import("./lake/motor.mjs").then(async motor => {
+        await motor.precompilarMotor();
+        return motor;
+      });
+      void motorPronto.catch(() => {}); // A janela pode fechar antes do init.
       ponteOnline = ponte.conectarJanelaSnes(nonce,{
         async iniciar(sha256) {
-          const [biblioteca,motor,lockstep,build] = await Promise.all([
-            import("../biblioteca.mjs"), import("./lake/motor.mjs"),
-            import("./lake/lockstep.mjs"), ponte.buildDoNucleo(),
+          const validarCartucho = async () => {
+            const biblioteca = await import("../biblioteca.mjs");
+            const arquivo = await biblioteca.abrirDaBiblioteca(jogo,"snes");
+            if (!/\.(sfc|smc)$/i.test(arquivo.name) || arquivo.size<32768 || arquivo.size>8389120) throw Error("Cartucho inválido.");
+            const bytes = await arquivo.arrayBuffer();
+            if (await ponte.shaDosBytes(bytes) !== sha256) throw Error("Cartucho incompatível com a partida.");
+            return selecionarCartucho(new Uint8Array(bytes)).dados;
+          };
+          const [motor,lockstep,build,dados] = await Promise.all([
+            motorPronto, import("./lake/lockstep.mjs"), ponte.buildDoNucleo(), validarCartucho(),
           ]);
-          const arquivo = await biblioteca.abrirDaBiblioteca(jogo,"snes");
-          if (!/\.(sfc|smc)$/i.test(arquivo.name) || arquivo.size<32768 || arquivo.size>8389120) throw Error("Cartucho inválido.");
-          const bytes = await arquivo.arrayBuffer();
-          if (await ponte.shaDosBytes(bytes) !== sha256) throw Error("Cartucho incompatível com a partida.");
           if (!ponteOnline.ativo) return;
-          const {dados} = selecionarCartucho(new Uint8Array(bytes));
           const maquina = await motor.criarMotor(dados,{multitap:true});
           if (!ponteOnline.ativo) { maquina.close();return; }
           maquina.cart.sram.fill(0);
@@ -357,7 +366,8 @@ function clearArray(a) {a.fill(0);}
           tela.focus();
           return {pal:emu.pal,build};
         },
-        comecar(anfitriao, espectador, vaga, replay) {
+        comecar(anfitriao, espectador, vaga, replay, eco) {
+          ecoOnline = eco === true;
           espectadorOnline = espectador;
           emRepriseOnline = replay;
           player.classList.toggle("assistindo", espectador);
@@ -404,7 +414,7 @@ function clearArray(a) {a.fill(0);}
         },
         encerrar(motivo) {
           window.clearInterval(relogioOnline);
-          partidaOnline=false;anfitriaoOnline=false;pedidosPendentes=0;
+          partidaOnline=false;anfitriaoOnline=false;pedidosPendentes=0;ecoOnline=false;
           espectadorOnline=emRepriseOnline=false;
           player.classList.remove("assistindo");
           reprodutorOnline?.desconectar();reprodutorOnline=undefined;

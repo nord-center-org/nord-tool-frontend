@@ -7,9 +7,14 @@ async function modulo() {
   return WebAssembly.compile(await new Response(stream).arrayBuffer());
 }
 
+// Reutiliza a compilação no mesmo player e permite tentá-la de novo se falhar.
+export function precompilarMotor() {
+  compilado ??= modulo().catch(erro => { compilado = undefined; throw erro; });
+  return compilado;
+}
+
 export async function criarMotor(dados, { multitap = false } = {}) {
-  compilado ??= modulo();
-  const m=(await WebAssembly.instantiate(await compilado, {})).exports;
+  const m=(await WebAssembly.instantiate(await precompilarMotor(), {})).exports;
   m._initialize();
   const ptr=m.malloc(dados.length);
   if (!ptr) throw Error('O aparelho não tem memória suficiente para este cartucho.');
