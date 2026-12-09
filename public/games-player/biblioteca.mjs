@@ -1,3 +1,4 @@
+export { shaDosBytes } from './snes/sha256.mjs';
 // Biblioteca privada deste navegador. Nenhuma ROM é enviada pela rede.
 const banco = 'nordtool-jogos-locais';
 const tabela = 'jogos';
@@ -57,17 +58,33 @@ export async function validarArquivo(arquivo) {
   return tipo;
 }
 
+function idCartucho() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, x => x.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+
 export async function importar(dono, arquivo, progresso) {
   if (!dono || dono !== donoDaSessao()) throw Error('Entre na sua conta para importar um jogo.');
   const tipo = await validarArquivo(arquivo);
-  const id = crypto.randomUUID();
+  const id = tipo === 'snes' ? idCartucho() : crypto.randomUUID();
   const minimo = await navigator.storage?.estimate?.();
   if (typeof minimo?.quota === 'number' && typeof minimo?.usage === 'number' && minimo.quota - minimo.usage < arquivo.size) {
     throw Error('Falta espaço neste navegador para guardar o jogo.');
   }
+  const registro = {id,dono,tipo,nome:arquivo.name,bytes:arquivo.size,criado:Date.now()};
+  // Na rede local HTTP, IndexedDB aceita blobs mesmo quando OPFS não está disponível.
+  if (tipo === 'snes' && !navigator.storage?.getDirectory) {
+    if (dono !== donoDaSessao()) throw Error('A sessão mudou durante a importação.');
+    await transacao('readwrite', t => t.add({...registro, arquivoSnes: arquivo.slice(0)}));
+    progresso?.(100);
+    return registro;
+  }
   const dir = await diretorio(true);
   const handle = await dir.getFileHandle(id, {create:true});
-  const registro = {id,dono,tipo,nome:arquivo.name,bytes:arquivo.size,criado:Date.now()};
   let writer;
   try {
     writer = await handle.createWritable();
@@ -94,8 +111,8 @@ export async function abrirDaBiblioteca(id, tipo) {
   if (!uuid.test(id) || !dono) throw Error('Abra o jogo pela sua biblioteca do Nord Games.');
   const r = await transacao('readonly', t => t.get(id));
   if (!r || r.dono !== dono || r.tipo !== tipo) throw Error('Este jogo não está na sua biblioteca.');
-  const dir = await diretorio();
-  const arquivo = await (await dir.getFileHandle(r.arquivoId ?? r.id)).getFile();
+  const arquivo = r.arquivoSnes instanceof Blob && r.tipo === 'snes'
+    ? r.arquivoSnes : await (await (await diretorio()).getFileHandle(r.arquivoId ?? r.id)).getFile();
   if (arquivo.size !== r.bytes) throw Error('A cópia deste jogo está incompleta. Importe o arquivo novamente.');
   return new File([arquivo], r.nome, {lastModified:arquivo.lastModified});
 }
@@ -184,7 +201,7 @@ export async function remover(dono, id) {
   const retirar = async () => {
     const r = await transacao('readonly', t => t.get(id));
     if (!r || r.dono !== dono) throw Error('Este jogo não está na sua biblioteca.');
-    try { await (await diretorio()).removeEntry(r.arquivoId ?? id); }
+    try { if (!(r.arquivoSnes instanceof Blob)) await (await diretorio()).removeEntry(r.arquivoId ?? id); }
     catch (e) { if (e.name !== 'NotFoundError') throw e; }
     await transacao('readwrite', t => t.delete(id));
   };

@@ -1,10 +1,10 @@
 import { COR_HEX } from "./motorCartas";
 import type { MaoPrivada } from "@/react-app/utils/games/sala";
 
-const SIMBOLO: Record<string, string> = { P: "⊘", I: "⇄", "+2": "+2", C: "★", "+4": "+4" };
+const SIMBOLO: Record<string, string> = { P: "⊘", I: "⇄", "+2": "+2", C: "✦", "+4": "+4" };
 const NOMES = ["vermelho", "verde", "azul", "amarelo"];
 
-function CartaMini({ c, grande, sel }: { c: string; grande?: boolean; sel?: boolean }) {
+function CartaMini({ c, grande, sel, marcada }: { c: string; grande?: boolean; sel?: boolean; marcada?: boolean }) {
   const v = c.slice(1);
   if (c.startsWith("T:") || c.startsWith("D:")) {
     const rotulo = c.startsWith("T:") ? c.slice(2).replace(":", " · ") : c.slice(2).replace("-", " | ");
@@ -14,7 +14,7 @@ function CartaMini({ c, grande, sel }: { c: string; grande?: boolean; sel?: bool
   const cor = COR_HEX[c[0] as "r"];
   return (
     <span aria-label={`carta ${c[0] === "w" ? "coringa" : NOMES["rgby".indexOf(c[0])]} ${SIMBOLO[v] ?? v}`}
-      className={`grid shrink-0 place-items-center rounded-lg border-2 border-white font-black text-white shadow ${grande ? "h-20 w-14 text-2xl" : "h-16 w-11 text-lg"} ${sel ? "-translate-y-3 ring-4 ring-amber-300" : ""}`}
+      className={`grid shrink-0 place-items-center rounded-lg border-2 border-white font-black text-white shadow ${grande ? "h-20 w-14 text-2xl" : "h-16 w-11 text-lg"} ${marcada ? "-translate-y-3 ring-4 ring-lime-300" : sel ? "-translate-y-3 ring-4 ring-amber-300" : ""}`}
       style={{ background: c[0] === "w" ? "conic-gradient(#e11d48 0 25%, #2563eb 0 50%, #eab308 0 75%, #16a34a 0)" : cor, textShadow: "0 1px 2px #000" }}>
       {SIMBOLO[v] ?? v}
     </span>
@@ -39,7 +39,7 @@ export default function MaoNoCelular({ mao }: { mao: MaoPrivada }) {
         </div>
       ) : (
         <ul className="flex max-w-full gap-1 overflow-x-auto px-2 pb-1 pt-4" aria-label="Sua mão">
-          {mao.c.map((c, i) => <li key={`${c}-${i}`}><CartaMini c={c} sel={mao.vez && i === mao.sel} /></li>)}
+          {mao.c.map((c, i) => <li key={`${c}-${i}`}><CartaMini c={c} sel={mao.vez && i === mao.sel} marcada={mao.vez && mao.marcadas?.includes(i)} /></li>)}
         </ul>
       )}
     </div>

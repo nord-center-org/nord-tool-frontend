@@ -1,9 +1,12 @@
+import "./toqueUno.css";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import {
-  AVISO_PASSOS, CORES, NOME_COR, corDe, ehCoringa, novaPartidaCartas, passoCartas, podeJogar, pontosCartas, topo, valorDe,
-  type Carta, type Cor, type EstadoCartas, type ModoCartas,
+  AVISO_PASSOS, CORES, NOME_COR, corDe, podeJogarLote, novaPartidaCartas, passoCartas, podeJogar, pontosCartas, topo, valorDe,
+  type AcaoDiretaUno, type Carta, type Cor, type EstadoCartas, type ModoCartas,
 } from "@/react-app/utils/games/cartas";
+import { cartasDistribuidas, interpolarCarta, unidade, UNO_ABERTURA, UNO_EMBARALHA, UNO_VOO_COMPRA, UNO_VOO_JOGADA, UNO_ATRASO_COMPRA, UNO_ULTIMO_VOO_TICKS, type PontoCarta } from "@/react-app/utils/games/animacaoCartas";
+import { lerPreferencia, menosMovimentoEfetivo } from "@/react-app/utils/tema";
 import { avatarPadrao } from "@/react-app/utils/avatar";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { som } from "../../audio/sintetizador";
@@ -17,7 +20,7 @@ export const MESAS_CARTAS = {
 export type MesaCartas = keyof typeof MESAS_CARTAS;
 
 export const COR_HEX: Record<Cor | "w", string> = { r: "#e11d48", g: "#16a34a", b: "#2563eb", y: "#eab308", w: "#18181b" };
-const ROTULO: Record<string, string> = { P: "⊘", I: "⇄", "+2": "+2", C: "", "+4": "+4" };
+const ROTULO: Record<string, string> = { P: "⊘", I: "⇄", "+2": "+2", C: "✦", "+4": "+4" };
 
 /** Desenha uma carta (frente ou verso) com o canto superior esquerdo em x, y. */
 export function desenharCarta(ctx: CanvasRenderingContext2D, c: Carta | null, x: number, y: number, w: number, apagada = false) {
@@ -30,16 +33,16 @@ export function desenharCarta(ctx: CanvasRenderingContext2D, c: Carta | null, x:
   ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
   const m = w * 0.07;
   if (!c) {
-    // Verso: preto com a elipse vermelha e o "V" da Virada.
+    // Verso: preto com a elipse vermelha e a marca UNO.
     ctx.fillStyle = "#18181b";
     ctx.beginPath(); ctx.roundRect(x + m, y + m, w - 2 * m, h - 2 * m, r * 0.7); ctx.fill();
     ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.5);
     ctx.fillStyle = "#e11d48"; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.3, h * 0.36, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     ctx.fillStyle = "#facc15";
-    ctx.font = `900 ${w * 0.42}px system-ui, sans-serif`;
+    ctx.font = `italic 950 ${w * .31}px system-ui, sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("V", x + w / 2, y + h / 2);
+    ctx.fillText("UNO", x + w / 2, y + h / 2);
     ctx.restore();
     return;
   }
@@ -73,20 +76,26 @@ export function desenharCarta(ctx: CanvasRenderingContext2D, c: Carta | null, x:
   ctx.restore();
 }
 
-interface Voo { carta: Carta | null; de: { x: number; y: number }; para: { x: number; y: number }; t: number }
+interface Voo {
+  carta: Carta | null; vaga: number; tipo: "jogar" | "comprar";
+  t: number; posicao: number | null; tamanhoMao: number; indice: number; leque?: number; lote?: number;
+}
+const temposCarta = { jogar: UNO_VOO_JOGADA, comprar: UNO_VOO_COMPRA };
 
 /**
- * Motor das Cartas da Virada (canvas 2D): mesa redonda com os jogadores em volta (corpo, nome e o leque de cartas
+ * Motor do UNO (canvas 2D): mesa redonda com os jogadores em volta (corpo, nome e o leque de cartas
  * viradas), o monte e o descarte no centro com a cor da vez e o sentido girando. A mão de quem joga no teclado/tela
  * aparece embaixo; quem joga pelo celular vê a própria mão só no celular.
  */
-export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCartas, mesa: MesaCartas, ganchos: GanchosMotor): MotorJogo {
+export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCartas, mesa: MesaCartas, ganchos: GanchosMotor, toqueDireto = false): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mesa das Cartas da Virada");
+  canvas.setAttribute("aria-label", "Mesa de UNO");
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
-  const tema = MESAS_CARTAS[mesa];
+  const fundoMesa = document.createElement("canvas");
+  fundoMesa.width = 0;
+  const tema = MESAS_CARTAS[mesa] ?? MESAS_CARTAS.feltro;
   const privada = vagas.findIndex(v => v.privada);
   const local = privada >= 0 ? privada : vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined);
   let folhas: HTMLCanvasElement[] = [];
@@ -125,35 +134,209 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   const centro = () => ({ x: w / 2, y: temMao ? h * 0.4 : h * 0.5 });
   const larguraCarta = () => Math.max(34, Math.min(w, h) * 0.075);
 
+  const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const lerMovimento = () => {
+    try { return menosMovimentoEfetivo(lerPreferencia(localStorage).animacoes, reduzido.matches); }
+    catch { return reduzido.matches; }
+  };
+  let menosMovimento = lerMovimento();
+  const movimentoMudou = () => { menosMovimento = lerMovimento(); };
+  reduzido.addEventListener("change", movimentoMudou);
+  const observadorMovimento = new MutationObserver(movimentoMudou);
+  observadorMovimento.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  let abertura = 0, finalTicks = 0;
+  const mao = (n: number) => {
+    const mw = Math.min(larguraCarta() * 1.35, Math.max(18, (w - 40) / Math.max(1, n * .62 + .4)));
+    return { mw, x0: (w - (mw + Math.max(0, n - 1) * mw * .62)) / 2, y0: h - mw * 1.5 - 12 };
+  };
+  function destinoMao(p: { x: number; y: number }, vaga: number, n: number, indice: number, sobe = false): PontoCarta {
+    if (vaga === local) {
+      const { mw, x0, y0 } = mao(n);
+      return { x: x0 + mw * (.5 + .62 * Math.max(0, indice)), y: y0 + mw * (sobe ? .4 : .75), w: mw, ang: 0 };
+    }
+    const lc = larguraCarta() * .7, k = Math.min(11, Math.max(0, indice)) - (Math.min(12, n) - 1) / 2;
+    return { x: p.x + k * lc * .28, y: p.y + lc * .2, w: lc, ang: k * .07 };
+  }
+  function cartaNoPonto(carta: Carta | null, p: PontoCarta, escalaX = 1) {
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang); ctx.scale(escalaX, 1);
+    desenharCarta(ctx, carta, -p.w / 2, -p.w * .75, p.w);
+    ctx.restore();
+  }
+  function legenda(texto: string, x: number, y: number, tamanho: number) {
+    ctx.save();
+    ctx.font = `900 ${tamanho}px system-ui,sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const width = ctx.measureText(texto).width + 26;
+    ctx.fillStyle = "#060e19e6"; ctx.beginPath(); ctx.roundRect(x - width / 2, y - tamanho * .83, width, tamanho * 1.66, 10); ctx.fill();
+    ctx.fillStyle = "#fff3ba"; ctx.fillText(texto, x, y); ctx.restore();
+  }
+
+  const painelToque = toqueDireto && local >= 0 ? document.createElement("div") : null;
+  if (painelToque) {
+    painelToque.className = "uno-toque";
+    painelToque.setAttribute("role", "group");
+    painelToque.setAttribute("aria-label", "Comandos do UNO");
+    caixa.append(painelToque);
+  }
+  let alvosChave = "", acaoDireta: AcaoDiretaUno | undefined;
+  let marcadas: number[] = [];
+  let chaveSelecao = "";
+  let cliqueAnterior: { indice: number; tempo: number } | undefined;
+  function chaveDaMao(estado: EstadoCartas, mao: Carta[]) {
+    return `${estado.inicioVez}/${estado.etapa}/${mao.join(",")}`;
+  }
+  function selecionar(e: EstadoCartas, i: number) {
+    const j = e.jogadores[local];
+    if (chaveSelecao !== chaveDaMao(e, j.mao)) return;
+    if (marcadas.includes(i)) {
+      marcadas = marcadas.filter(n => n !== i);
+      const primeira = j.mao[marcadas[0]];
+      if (primeira && !podeJogar(e, j, primeira)) marcadas = [];
+    } else if (!marcadas.length) {
+      if (podeJogar(e, j, j.mao[i]) && (e.etapa !== "comprada" || j.mao[i] === e.comprada)) marcadas = [i];
+    } else {
+      const cartas = [...marcadas, i].map(n => j.mao[n]);
+      if (podeJogarLote(e, local, cartas)) marcadas.push(i);
+    }
+  }
+  type Alvo = { x: number; y: number; w: number; h: number; nome: string; texto?: string; cor?: string; acao?: AcaoDiretaUno; marca?: number; marcada?: boolean };
+  function pintarAlvos(e: EstadoCartas, fase: FasePartida, c: { x: number; y: number }, monte: PontoCarta) {
+    if (!painelToque) return;
+    const j = e.jogadores[local];
+    const ativa = fase === "jogando" && !e.terminado && !e.ordemChegada.includes(local) && (ganchos.entradaAtiva?.() ?? true);
+    if (!ativa) acaoDireta = undefined;
+    const chave = ativa && e.vez === local ? chaveDaMao(e, j.mao) : "";
+    if (chave !== chaveSelecao) { chaveSelecao = chave; marcadas = []; cliqueAnterior = undefined; }
+    const alvos: Alvo[] = [];
+    const minhaVez = ativa && e.vez === local && e.passo >= e.esperaAte;
+    if (minhaVez) {
+      const comum = { jogador: local, turno: e.inicioVez, etapa: e.etapa };
+      if (e.etapa === "cor") {
+        CORES.forEach((cor, i) => {
+          const p = alvoCor(c, i);
+          const lado = Math.min(p.r * 2.4, p.r * 2.6 - 1);
+          alvos.push({ x: p.x - lado / 2, y: p.y - lado / 2, w: lado, h: lado, nome: "Escolher " + NOME_COR[cor], cor: COR_HEX[cor], acao: { ...comum, tipo: "cor", cor } });
+        });
+      } else {
+        const { mw, x0, y0 } = mao(j.mao.length);
+        const selecionadas = marcadas.map(n => j.mao[n]);
+        j.mao.forEach((carta, indice) => {
+          const marcada = marcadas.includes(indice);
+          const permitida = selecionadas.length
+            ? marcada || podeJogarLote(e, local, [...selecionadas, carta])
+            : podeJogar(e, j, carta) && (e.etapa !== "comprada" || carta === e.comprada);
+          if (!permitida) return;
+          const valor = valorDe(carta);
+          const cor = corDe(carta);
+          const nome = cor === "w" ? ("Coringa " + (valor === "+4" ? "+4" : "")) : ([NOME_COR[cor], valor].join(" "));
+          const sobe = indice === j.sel;
+          const faixa = indice < j.mao.length - 1 ? .62 : 1;
+          alvos.push({ x: x0 + indice * mw * .62, y: y0 - (sobe ? mw * .35 : 0), w: mw * faixa, h: mw * 1.5,
+            nome: "Selecionar " + nome.trim(), marca: indice, marcada });
+        });
+        if (selecionadas.length) {
+          const texto = selecionadas.length === 1 ? "Jogar carta" : `Jogar ${selecionadas.length} juntas`;
+          const largura = Math.min(176, w * .61);
+          alvos.push({ x: c.x - largura / 2, y: Math.max(0, y0 - mw * .46 - 83), w: largura, h: 42,
+            nome: texto, texto, cor: "#85450d", acao: selecionadas.length === 1
+              ? { ...comum, tipo: "carta", indice: marcadas[0], carta: selecionadas[0] }
+              : { ...comum, tipo: "lote", cartas: selecionadas } });
+        }
+        const comprar = e.etapa === "comprada" ? "Passar" : e.acumulado ? "Comprar +" + e.acumulado : "Comprar";
+        const largura = Math.max(55, monte.w);
+        alvos.push({ x: monte.x - largura / 2, y: monte.y - monte.w * .75, w: largura, h: monte.w * 1.5 + 23,
+          nome: comprar, texto: comprar, acao: { ...comum, tipo: "comprar" } });
+      }
+    }
+    if (ativa && j.mao.length > 0 && j.mao.length <= 2 && !j.avisou) {
+      const { y0, mw } = mao(j.mao.length);
+      alvos.push({ x: c.x - 34, y: Math.max(1, y0 - mw * .65 - 46), w: 68, h: 42,
+        nome: "Gritar UNO", texto: "UNO!", cor: "#d31f41", acao: { tipo: "uno", jogador: local } });
+    }
+    const novaChave = JSON.stringify([w, h, alvos]);
+    if (novaChave === alvosChave) return;
+    alvosChave = novaChave;
+    painelToque.replaceChildren(...alvos.map(a => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "uno-alvo";
+      b.setAttribute("aria-label", a.nome);
+      Object.assign(b.style, { left: a.x + 4 + "px", top: a.y + 4 + "px", width: a.w + "px", height: a.h + "px" });
+      if (a.cor) b.style.setProperty("--uno-foco", a.cor);
+      if (a.texto) {
+        const texto = document.createElement("span");
+        texto.textContent = a.texto;
+        b.append(texto);
+      }
+      b.dataset.acaoUno = a.acao?.tipo ?? "marcar";
+      if (a.marca != null) b.setAttribute("aria-pressed", String(!!a.marcada));
+      b.addEventListener("click", ev => {
+        if (acaoDireta || !(ganchos.entradaAtiva?.() ?? true)) return;
+        if (a.marca != null && estado) {
+          const e = estado;
+          const j = e.jogadores[local];
+          const i = a.marca;
+          const carta = j.mao[i];
+          const agora = performance.now();
+          const duplo = ev.detail > 0 && cliqueAnterior?.indice === i && agora - cliqueAnterior.tempo <= 430;
+          cliqueAnterior = ev.detail > 0 && !duplo ? { indice: i, tempo: agora } : undefined;
+          if (duplo && chaveSelecao === chaveDaMao(e, j.mao) && e.vez === local
+            && podeJogar(e, j, carta) && (e.etapa !== "comprada" || carta === e.comprada)) {
+            acaoDireta = { tipo: "carta", jogador: local, turno: e.inicioVez, etapa: e.etapa, indice: i, carta };
+          } else selecionar(e, i);
+        } else {
+          cliqueAnterior = undefined;
+          acaoDireta = a.acao;
+        }
+      });
+      // Espaço em um botão focado deve enviar só o clique nativo, não o atalho global.
+      b.addEventListener("keydown", ev => { if (ev.key === " " || ev.key === "Enter") ev.stopPropagation(); });
+      return b;
+    }));
+  }
+  function alvoCor(c: {x: number; y: number}, i: number) {
+    const r = larguraCarta() * .55;
+    return { x: c.x + (i - 1.5) * r * 2.6, y: c.y + larguraCarta() * 1.9, r };
+  }
+
   function avisarCelulares(e: EstadoCartas) {
     e.jogadores.forEach(j => {
       if (j.bot || j.interno) return;
       const escolhendo = e.vez === j.id && e.etapa === "cor" ? e.selCor : null;
-      const info = e.vez !== j.id ? `Vez de ${e.jogadores[e.vez].nome}`
+      const lugar = e.ordemChegada.indexOf(j.id);
+      const info = lugar >= 0 ? `Você ficou em ${lugar + 1}º lugar${e.terminado ? "." : ". A mesa continua."}` : e.vez !== j.id ? `Vez de ${e.jogadores[e.vez].nome}`
         : e.etapa === "cor" ? "Escolha a cor: ←/→ e Jogar"
         : e.etapa === "comprada" ? "Jogue a carta comprada ou Comprar para passar"
         : e.acumulado > 0 ? `+${e.acumulado} acumulado: jogue +2/+4 ou Comprar paga`
-        : "Sua vez! ←/→ escolhe, Jogar descarta, ↑ avisa Virada!";
-      const d = { c: j.mao, sel: j.sel, vez: e.vez === j.id, topo: topo(e), cor: e.corAtual, info, escolhendoCor: escolhendo };
+        : "Sua vez! ←/→ escolhe, Jogar descarta, ↑ grita UNO!";
+      const d = { c: j.mao, sel: j.sel, vez: e.vez === j.id, topo: topo(e), cor: e.corAtual, info: j.selecaoLote?.length ? `${j.selecaoLote.length} marcadas · A joga · B cancela` : info, escolhendoCor: escolhendo, marcadas: j.selecaoLote };
       const chave = JSON.stringify(d);
       if (enviados.get(j.id) !== chave) { enviados.set(j.id, chave); ganchos.privado(j.id, d); }
     });
   }
 
-  function tratarEventos(e: EstadoCartas) {
-    const pos = lugares(e);
-    const c = centro();
+  function tratarEventos(e: EstadoCartas, antes?: {n: number; sel: number}[]) {
+    const tamanho = (id: number) => antes?.[id]?.n ?? e.jogadores[id].mao.length;
+    const atrasoCompra = voos.some(v => v.tipo === "jogar" && v.t === 0) ? UNO_VOO_JOGADA * .74 : 0;
+    const jogadas = e.eventos.filter(ev => ev.tipo === "jogou");
+    let ordemJogada = 0;
     for (const ev of e.eventos) {
       if (ev.tipo === "jogou") {
-        voos.push({ carta: ev.carta, de: pos[ev.jogador], para: c, t: 0 });
-        som.colocar();
+        const ordem = ordemJogada++;
+        if (!menosMovimento) voos.push({ carta: ev.carta, tipo: "jogar", vaga: ev.jogador, t: 0, leque: ordem - (jogadas.length - 1) / 2, lote: jogadas.length,
+          posicao: ordem === jogadas.length - 1 && topo(e) === ev.carta && !e.pendente ? e.descarte.length : null,
+          tamanhoMao: antes?.[ev.jogador]?.n ?? tamanho(ev.jogador) + jogadas.length,
+          indice: (antes?.[ev.jogador]?.sel ?? Math.max(0, tamanho(ev.jogador) - 1)) + ordem });
+        else som.colocar();
       } else if (ev.tipo === "comprou") {
-        for (let k = 0; k < Math.min(ev.n, 6); k++) voos.push({ carta: null, de: { x: c.x - larguraCarta() * 1.4, y: c.y }, para: pos[ev.jogador], t: -k * 0.08 });
+        const espera = voos.some(v => v.tipo === "jogar" && v.t === 0) ? UNO_VOO_JOGADA * .74 : atrasoCompra;
+        const n = e.jogadores[ev.jogador].mao.length;
+        if (!menosMovimento) for (let k = 0; k < Math.min(ev.n, 6); k++) voos.push({ carta: null, tipo: "comprar", vaga: ev.jogador, t: -espera - k * UNO_ATRASO_COMPRA, posicao: null, tamanhoMao: n, indice: n - 1 - Math.min(ev.n - 1 - k, n - 1) });
         if (ev.n >= 2) baloes.push({ quem: ev.jogador, texto: `+${ev.n}`, cor: "#f87171", t: 0 });
         som.clique();
       } else if (ev.tipo === "pulou") { baloes.push({ quem: ev.jogador, texto: "Pulou!", cor: "#fbbf24", t: 0 }); som.alerta(); }
       else if (ev.tipo === "inverteu") som.arremesso();
-      else if (ev.tipo === "virada") { baloes.push({ quem: ev.jogador, texto: "VIRADA!", cor: "#facc15", t: 0 }); som.powerup(); }
+      else if (ev.tipo === "virada") { baloes.push({ quem: ev.jogador, texto: "UNO!", cor: "#facc15", t: 0 }); som.powerup(); }
       else if (ev.tipo === "esqueceu") {
         baloes.push({ quem: ev.jogador, texto: "Esqueceu! +2", cor: "#f87171", t: 0 });
         som.maldicao();
@@ -182,21 +365,33 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         const av = vagas[i]?.avatar ?? avatarPadrao(9000 + i);
         return folhaDoCorpo(av, `corpo-${JSON.stringify(av)}`);
       });
+      abertura = 0; finalTicks = 0; acaoDireta = undefined; marcadas = []; chaveSelecao = "";
       voos.length = 0;
       baloes.length = 0;
       enviados.clear();
       pendentes = [];
       avisarCelulares(estado);
     },
+    prontoParaJogar() { return menosMovimento || abertura >= UNO_ABERTURA; },
     passo(entradas: Entrada[]) {
       const e = estado;
       if (!e) return null;
-      if (e.terminado) return { vencedor: passoParaVencedor(e), pontos: pontosCartas(e) };
-      passoCartas(e, entradas);
-      tratarEventos(e);
+      if (e.terminado) {
+        if (!menosMovimento && finalTicks++ < UNO_ULTIMO_VOO_TICKS) return null;
+        return { vencedor: passoParaVencedor(e), pontos: pontosCartas(e), classificacao: e.ordemChegada.map(id => e.jogadores[id].nome) };
+      }
+      const antes = e.jogadores.map(j => ({ n: j.mao.length, sel: j.sel }));
+      const acao = acaoDireta;
+      acaoDireta = undefined;
+      if (acao?.tipo === "carta") antes[local].sel = acao.indice;
+      passoCartas(e, entradas, acao);
+      tratarEventos(e, antes);
       if (pendentes.length < 400) pendentes.push(...e.eventos);
       avisarCelulares(e);
-      if (e.terminado) return { vencedor: passoParaVencedor(e), pontos: pontosCartas(e) };
+      if (e.terminado) {
+        if (!menosMovimento && finalTicks++ < UNO_ULTIMO_VOO_TICKS) return null;
+        return { vencedor: passoParaVencedor(e), pontos: pontosCartas(e), classificacao: e.ordemChegada.map(id => e.jogadores[id].nome) };
+      }
       return null;
     },
     desenhar(_alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
@@ -204,18 +399,35 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       if (!e) return;
       tempo += dt;
       giro += dt * e.sentido * 0.8;
-      // Mesa.
-      ctx.fillStyle = "#020617";
-      ctx.fillRect(0, 0, w, h);
       const c = centro();
-      const rx = w * 0.46, ry = temMao ? h * 0.36 : h * 0.44;
-      ctx.fillStyle = tema.aro;
-      ctx.beginPath(); ctx.ellipse(c.x, c.y, rx + 14, ry + 14, 0, 0, Math.PI * 2); ctx.fill();
-      const g = ctx.createRadialGradient(c.x, c.y, 10, c.x, c.y, rx);
-      g.addColorStop(0, tema.centro);
-      g.addColorStop(1, tema.borda);
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      const rx = w * 0.455, ry = temMao ? h * 0.35 : h * 0.43;
+      if (!fundoMesa.width || fundoMesa.width !== canvas.width || fundoMesa.height !== canvas.height) {
+        fundoMesa.width = canvas.width; fundoMesa.height = canvas.height;
+        const f = fundoMesa.getContext("2d")!;
+        f.setTransform(fundoMesa.width / w, 0, 0, fundoMesa.height / h, 0, 0);
+        const sala = f.createRadialGradient(c.x, c.y, 20, c.x, c.y, Math.max(w, h) * .68);
+        sala.addColorStop(0, "#232534"); sala.addColorStop(1, "#080811");
+        f.fillStyle = sala; f.fillRect(0, 0, w, h);
+        const oval = (dx: number) => { f.beginPath(); f.ellipse(c.x, c.y, Math.max(1, rx + dx), Math.max(1, ry + dx), 0, 0, Math.PI * 2); };
+        const aro = f.createLinearGradient(0, c.y - ry, 0, c.y + ry);
+        aro.addColorStop(0, "#d49459"); aro.addColorStop(.22, tema.aro); aro.addColorStop(.69, "#2b1516"); aro.addColorStop(1, "#805330");
+        f.save(); f.shadowColor = "#000c"; f.shadowBlur = 24; f.shadowOffsetY = 9;
+        f.fillStyle = aro; oval(13); f.fill(); f.restore();
+        f.strokeStyle = "#ffcf8b80"; f.lineWidth = 1.7; oval(9); f.stroke();
+        const feltro = f.createRadialGradient(c.x - rx * .23, c.y - ry * .41, 3, c.x, c.y, Math.max(rx, ry));
+        feltro.addColorStop(0, tema.centro); feltro.addColorStop(1, tema.borda);
+        f.fillStyle = feltro; oval(0); f.fill();
+        f.save(); f.clip();
+        // Fine, deterministic felt texture baked once, not on every frame.
+        for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) {
+          const p = (Math.imul(x + 113, y + 71) ^ Math.imul(y + 31, 95713)) & 15;
+          if (p < 5) { f.fillStyle = p > 2 ? "#ffffff19" : "#00000022"; f.fillRect(x, y, 1, 1); }
+        }
+        f.restore();
+        f.strokeStyle = "#fff2c659"; f.lineWidth = 1.15; f.setLineDash([3, 4]); oval(-8); f.stroke(); f.setLineDash([]);
+        f.strokeStyle = "#f8ecd822"; oval(-14); f.stroke();
+      }
+      ctx.drawImage(fundoMesa, 0, 0, w, h);
       // Anel da cor da vez, com setas girando no sentido do jogo.
       const cw = larguraCarta() * 1.5;
       ctx.strokeStyle = COR_HEX[e.corAtual];
@@ -227,9 +439,41 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         ctx.save(); ctx.translate(c.x + Math.cos(a) * cw * 1.55, c.y + Math.sin(a) * cw * 1.55); ctx.rotate(a + (e.sentido === 1 ? Math.PI / 2 : -Math.PI / 2));
         ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-7, -8); ctx.lineTo(-7, 8); ctx.fill(); ctx.restore();
       }
-      // Monte e descarte.
-      for (let k = 2; k >= 0; k--) desenharCarta(ctx, null, c.x - cw * 1.25 - k * 2, c.y - cw * 0.75 - k * 2, cw);
-      desenharCarta(ctx, topo(e), c.x + cw * 0.1, c.y - cw * 0.75, cw);
+      const distribuindo = fase === "contagem" && abertura < UNO_ABERTURA && !menosMovimento;
+      if (fase === "contagem" && !document.hidden) abertura = Math.min(UNO_ABERTURA, abertura + Math.min(dt, .05));
+      const nInicial = modo === "rapido" ? 5 : 7;
+      const agenda = cartasDistribuidas(abertura, e.jogadores.length, nInicial);
+      const monte: PontoCarta = { x: c.x - cw * .75, y: c.y, w: cw, ang: -.045 };
+      const descarte: PontoCarta = { x: c.x + cw * .6, y: c.y, w: cw, ang: .06 };
+      pintarAlvos(e, fase, c, monte);
+      const embaralhando = distribuindo && abertura < UNO_EMBARALHA;
+      const estadoMesa = embaralhando ? "Mesa de UNO: embaralhando" : distribuindo ? "Mesa de UNO: distribuindo as cartas" : "Mesa de UNO";
+      if (canvas.getAttribute("aria-label") !== estadoMesa) canvas.setAttribute("aria-label", estadoMesa);
+      if (embaralhando) {
+        const faseMao = abertura / UNO_EMBARALHA;
+        const separar = Math.sin(faseMao * Math.PI);
+        for (let k = 0; k < 12; k++) {
+          const lado = k < 6 ? -1 : 1, fila = k % 6;
+          const encaixe = unidade((faseMao - .49 - fila * .047) / .17);
+          const pulso = Math.sin(encaixe * Math.PI) * cw * .31;
+          cartaNoPonto(null, { ...monte, x: c.x + lado * separar * cw * .64 + (monte.x - c.x) * faseMao,
+            y: c.y - pulso - fila * 1.2, ang: lado * separar * .42 });
+        }
+      } else {
+        for (let k = 2; k >= 0; k--) cartaNoPonto(null, { ...monte, x: monte.x - k * 2, y: monte.y - k * 2 });
+      }
+      const vooTopo = !menosMovimento && voos.find(v => v.tipo === "jogar" && v.posicao === e.descarte.length);
+      const cartaMesa = vooTopo ? e.descarte[e.descarte.length - 1 - (vooTopo.lote ?? 1)] : topo(e);
+      if (!distribuindo || abertura > UNO_ABERTURA - .39) {
+        if (distribuindo) {
+          const f = unidade((abertura - (UNO_ABERTURA - .39)) / .39);
+          const p = interpolarCarta(monte, descarte, f, cw * .38, 0);
+          cartaNoPonto(f < .56 ? null : topo(e), p, Math.max(.07, Math.abs(Math.cos(f * Math.PI))));
+        } else if (cartaMesa) {
+          if (e.descarte.length > 1) cartaNoPonto(e.descarte[e.descarte.length - 2] ?? null, { ...descarte, x: descarte.x + 2, ang: -.08 });
+          cartaNoPonto(e.pendente && !voos.some(v => v.carta === e.pendente && v.tipo === "jogar") ? e.pendente : cartaMesa, descarte);
+        }
+      }
       if (e.acumulado > 0) {
         ctx.fillStyle = "#f87171"; ctx.font = `900 ${cw * 0.4}px system-ui, sans-serif`; ctx.textAlign = "center";
         ctx.fillText(`+${e.acumulado} acumulado`, c.x, c.y + cw * 1.05);
@@ -252,10 +496,18 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
             ctx.beginPath(); ctx.arc(p.x, p.y - lc * 0.6, lc * 1.7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, resto)); ctx.stroke();
           }
         }
+        const pensamento = e.pensamentoBot;
+        if (fase === "jogando" && naVez && j.bot && pensamento && e.passo < pensamento.fim) {
+          const q = unidade((e.passo - pensamento.inicio) / Math.max(1, pensamento.fim - pensamento.inicio));
+          const pontos = menosMovimento ? "…" : ".".repeat(1 + Math.floor(tempo * 4) % 3);
+          legenda(`Pensando${pontos}`, p.x, p.y - lc * 2.1, Math.max(10, lc * .36));
+          ctx.fillStyle = "#facc15"; ctx.fillRect(p.x - lc * .68, p.y - lc * 1.72, lc * 1.36 * q, 2);
+        }
         const comemora = (fase === "fimRodada" || fase === "fimPartida") && (vencedor === i || e.vencedor === i);
         // Leque de cartas viradas (não mostra a mão de quem joga aqui embaixo).
         if (i !== local) {
-          const n = Math.min(j.mao.length, 12);
+          const chegando = voos.filter(v => v.tipo === "comprar" && v.vaga === i).length;
+          const n = Math.min(distribuindo ? agenda.pousadas(i) : Math.max(0, j.mao.length - chegando), 12);
           for (let k = 0; k < n; k++) {
             ctx.save();
             ctx.translate(p.x + (k - (n - 1) / 2) * lc * 0.28, p.y + lc * 0.2);
@@ -269,13 +521,14 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         ctx.font = `800 ${Math.max(11, lc * 0.34)}px system-ui, sans-serif`;
         ctx.fillStyle = cor;
         ctx.lineWidth = 3; ctx.strokeStyle = "rgba(2,6,23,.9)";
-        const rot = `${j.nome}${j.bot ? " 🤖" : ""} · ${j.mao.length}`;
+        const lugar = e.ordemChegada?.indexOf(i) ?? -1;
+        const rot = lugar >= 0 ? `${lugar + 1}º · ${j.nome}` : `${j.nome}${j.bot ? " 🤖" : ""} · ${j.mao.length}`;
         ctx.strokeText(rot, p.x, p.y + lc * 1.15);
         ctx.fillText(rot, p.x, p.y + lc * 1.15);
         if (j.mao.length === 1 && j.avisou) {
           ctx.fillStyle = "#facc15";
           ctx.font = `900 ${Math.max(10, lc * 0.3)}px system-ui, sans-serif`;
-          ctx.fillText("VIRADA!", p.x, p.y + lc * 1.55);
+          ctx.fillText("UNO!", p.x, p.y + lc * 1.55);
         } else if (j.avisoAte !== null) {
           ctx.fillStyle = "#f87171";
           ctx.fillRect(p.x - lc, p.y + lc * 1.5, lc * 2 * ((j.avisoAte - e.passo) / AVISO_PASSOS), 4);
@@ -284,46 +537,75 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       // A mão de quem joga aqui (teclado/toque), embaixo.
       if (temMao) {
         const j = e.jogadores[local];
-        const mw = Math.min(larguraCarta() * 1.35, (w - 40) / Math.max(1, j.mao.length * 0.62 + 0.4));
-        const total = mw + (j.mao.length - 1) * mw * 0.62;
-        const x0 = (w - total) / 2, y0 = h - mw * 1.5 - 12;
-        const minhaVez = e.vez === local && !e.terminado;
+        const { mw, x0, y0 } = mao(j.mao.length);
+        const minhaVez = fase === "jogando" && e.vez === local && !e.terminado;
         j.mao.forEach((carta, k) => {
+          if (distribuindo) {
+            if (k >= agenda.pousadas(local)) return;
+            const p = destinoMao(pos[local], local, j.mao.length, k);
+            cartaNoPonto(agenda.revelar >= .5 ? carta : null, p, agenda.revelar > 0 ? Math.max(.08, Math.abs(Math.cos(agenda.revelar * Math.PI))) : 1);
+            return;
+          }
           const sel = k === j.sel && minhaVez && e.etapa !== "cor";
-          const serve = podeJogar(e, j, carta) && (e.etapa !== "comprada" || carta === e.comprada);
+          const marcada = minhaVez && (marcadas.includes(k) || !!j.selecaoLote?.includes(k));
+          const combinacao = (marcadas.length ? marcadas : j.selecaoLote ?? []).map(i => j.mao[i]);
+          const serve = marcada || (combinacao.length ? podeJogarLote(e, local, [...combinacao, carta]) : podeJogar(e, j, carta) && (e.etapa !== "comprada" || carta === e.comprada));
           desenharCarta(ctx, carta, x0 + k * mw * 0.62, y0 - (sel ? mw * 0.35 : 0), mw, minhaVez && !serve);
           if (sel) {
             ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3;
             ctx.beginPath(); ctx.roundRect(x0 + k * mw * 0.62 - 2, y0 - mw * 0.35 - 2, mw + 4, mw * 1.5 + 4, mw * 0.12); ctx.stroke();
           }
         });
-        if (minhaVez) {
+        if (minhaVez && fase === "jogando") {
           ctx.fillStyle = "#fef3c7"; ctx.font = "800 15px system-ui, sans-serif"; ctx.textAlign = "center";
           const dica = e.etapa === "cor" ? "Escolha a cor: ←/→ e Espaço"
             : e.etapa === "comprada" ? "Espaço joga a carta comprada · X passa"
             : e.acumulado > 0 ? `+${e.acumulado}: jogue +2/+4 ou X para comprar tudo`
-            : "←/→ escolhe · Espaço joga · X compra · ↑ avisa VIRADA!";
+            : "←/→ escolhe · Espaço joga · X compra · ↑ grita UNO!";
           ctx.fillText(dica, w / 2, y0 - mw * 0.55);
         }
       }
       // Escolha da cor do coringa (para todos verem).
       if (e.etapa === "cor" && !e.terminado) {
-        const r = larguraCarta() * 0.55;
         CORES.forEach((k, i) => {
-          const x = c.x + (i - 1.5) * r * 2.6, y = c.y + larguraCarta() * 1.9;
+          const { x, y, r } = alvoCor(c, i);
           ctx.fillStyle = COR_HEX[k];
           ctx.beginPath(); ctx.arc(x, y, r * (i === e.selCor ? 1.25 : 1), 0, Math.PI * 2); ctx.fill();
           if (i === e.selCor) { ctx.strokeStyle = "#fafafa"; ctx.lineWidth = 3; ctx.stroke(); }
         });
       }
-      // Cartas voando.
-      for (let i = voos.length - 1; i >= 0; i--) {
+      // A mesma trajetória serve para os convidados e se adapta à janela se ela mudar.
+      if (distribuindo && !embaralhando) {
+        for (let id = 0; id < pos.length; id++) for (let k = 0; k < nInicial; k++) {
+          const f = (abertura - agenda.inicio(id, k)) / agenda.voo;
+          if (f < 0 || f >= 1) continue;
+          const p = interpolarCarta(monte, destinoMao(pos[id], id, nInicial, k), f, cw * .33, id % 2 ? cw * .35 : -cw * .35);
+          cartaNoPonto(null, p);
+        }
+      }
+      if (fase === "contagem") {
+        const frase = embaralhando ? "Embaralhando…" : distribuindo ? "Distribuindo as cartas…" : "Tudo pronto";
+        legenda(frase, c.x, c.y - cw * 1.94, Math.max(12, Math.min(19, cw * .27)));
+      }
+      for (let i = 0; i < voos.length;) {
         const v = voos[i];
-        v.t += dt / 0.3;
-        if (v.t >= 1) { voos.splice(i, 1); continue; }
-        if (v.t < 0) continue;
-        const q = 1 - (1 - v.t) ** 3;
-        desenharCarta(ctx, v.carta, v.de.x + (v.para.x - v.de.x) * q - lc / 2, v.de.y + (v.para.y - v.de.y) * q - lc * 0.75, lc);
+        v.t += dt;
+        const f = v.t / temposCarta[v.tipo];
+        if (f >= 1 || menosMovimento) {
+          if (v.tipo === "jogar") som.colocar();
+          voos.splice(i, 1); continue;
+        }
+        i++;
+        if (f < 0) continue;
+        const p = destinoMao(pos[v.vaga], v.vaga, v.tamanhoMao, v.indice, v.tipo === "jogar");
+        const jogando = v.tipo === "jogar", lado = pos[v.vaga].x < c.x ? -1 : 1;
+        const vira = jogando && v.vaga !== local;
+        const giro = vira ? Math.max(.08, Math.abs(Math.cos(Math.PI * f))) : 1;
+        const carta = vira && f < .5 ? null : v.carta;
+        const leque = v.leque ?? 0;
+        const alvo = jogando ? { ...descarte, x: descarte.x + leque * cw * .08, ang: descarte.ang + leque * .09 } : p;
+        const de = jogando ? p : monte;
+        cartaNoPonto(carta, interpolarCarta(de, alvo, f, cw * .48, lado * cw * .32), giro);
       }
       // Balões.
       const pilha = new Map<number, number>();
@@ -344,7 +626,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         ctx.fillText(b.texto, p.x, p.y - lc * 2.2 - b.t * 20);
         ctx.globalAlpha = 1;
       }
-      void ehCoringa;
+
     },
     placar() {
       const e = estado;
@@ -353,8 +635,8 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         tempo: Math.max(0, Math.ceil((e.tempoVez - (e.passo - e.inicioVez)) / 60)),
         alerta: !e.jogadores[e.vez].bot && e.passo - e.inicioVez > e.tempoVez - 180,
         jogadores: e.jogadores.filter(j => !j.interno).map(j => ({
-          vivo: true,
-          texto: `${j.mao.length} carta${j.mao.length === 1 ? "" : "s"}${e.vez === j.id ? " · na vez" : ""}`,
+          vivo: !(e.ordemChegada?.includes(j.id)),
+          texto: e.ordemChegada?.includes(j.id) ? `${e.ordemChegada.indexOf(j.id) + 1}º lugar` : `${j.mao.length} carta${j.mao.length === 1 ? "" : "s"}${e.vez === j.id ? " · na vez" : ""}`,
         })),
       };
     },
@@ -366,7 +648,8 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       const esconder = (n: number) => Array.from({ length: n }, () => "x");
       return serializar({
         ...e,
-        jogadores: e.jogadores.map(j => (j.id === para || e.terminado ? j : { ...j, mao: esconder(j.mao.length) })),
+        pontosPrimeiro: e.terminado ? e.pontosPrimeiro : 0,
+        jogadores: e.jogadores.map(j => (j.id === para || e.terminado ? j : { ...j, mao: esconder(j.mao.length), selecaoLote: undefined })),
         monte: esconder(e.monte.length),
         comprada: e.vez === para ? e.comprada : null,
         eventos: [],
@@ -380,11 +663,12 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     aplicar(s: unknown, eventos: unknown[]) {
       const e = desserializar(s) as EstadoCartas | null;
       if (!e || !Array.isArray(e.jogadores)) return;
-      if (estado && e.passo < estado.passo) { voos.length = 0; baloes.length = 0; }
+      const antes = estado?.jogadores.map(j => ({ n: j.mao.length, sel: j.sel }));
+      if (estado && e.passo < estado.passo) { abertura = 0; voos.length = 0; baloes.length = 0; }
       estado = e;
       e.eventos = eventos.map(x => desserializar(x)) as EstadoCartas["eventos"];
-      tratarEventos(e);
+      tratarEventos(e, antes);
     },
-    destruir() { canvas.remove(); },
+    destruir() { observadorMovimento.disconnect(); reduzido.removeEventListener("change", movimentoMudou); fundoMesa.width = fundoMesa.height = 0; canvas.remove(); painelToque?.remove(); },
   };
 }

@@ -44,11 +44,19 @@ export default function ConfigPartida({ jogo, cfg, mudar, humanos }: { jogo: str
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className={rotuloCampo}>Modo
+                {jogo === "cartas" ? (
+          <fieldset className="space-y-1 sm:col-span-2">
+            <legend className={rotuloCampo}>Modo de UNO</legend>
+            <div className="uno-modos">
+              {modos.map(m => <button type="button" key={m.valor} aria-pressed={cfg.modo === m.valor}
+                onClick={() => set("modo", m.valor)}>{m.rotulo}</button>)}
+            </div>
+          </fieldset>
+        ) : <label className={rotuloCampo}>Modo
           <select value={modos.some(m => m.valor === cfg.modo) ? cfg.modo : modos[0]?.valor} onChange={e => set("modo", e.target.value)} className={seletor}>
             {modos.map(m => <option key={m.valor} value={m.valor}>{solo ? m.rotuloSolo : m.rotulo}</option>)}
           </select>
-        </label>
+        </label>}
         <label className={rotuloCampo}>{def.rotuloCenario}
           <select value={cfg.cenario} onChange={e => set("cenario", e.target.value)} className={seletor}>
             {def.cenarios.map(c => <option key={c.valor} value={c.valor}>{c.rotulo}</option>)}
@@ -68,7 +76,13 @@ export default function ConfigPartida({ jogo, cfg, mudar, humanos }: { jogo: str
         <p className="pb-2 text-xs font-bold text-white/60">{humanos} {humanos === 1 ? "pessoa" : "pessoas"} + {bots} {bots === 1 ? "bot" : "bots"} = <span className="text-cyan-300">{total} na arena</span>{solo ? " · sozinho" : ""}</p>
       </div>
 
-      {bots > 0 && <Pilulas rotulo="Dificuldade dos bots" valor={cfg.dificuldade} aoMudar={v => set("dificuldade", v)} cor="fuchsia"
+      {jogo === "bombas" ? (
+        <fieldset className="space-y-1">
+          <legend className={rotuloCampo}>Dificuldade dos CPUs</legend>
+          <Pilulas rotulo="Dificuldade dos CPUs" valor={cfg.dificuldade} aoMudar={v => set("dificuldade", v)} cor="fuchsia" opcoes={DIFICULDADES} />
+          {bots === 0 && <p className="pt-1 text-xs text-white/65">A dificuldade fica salva. Adicione CPUs acima para usar na arena.</p>}
+        </fieldset>
+      ) : bots > 0 && <Pilulas rotulo="Dificuldade dos bots" valor={cfg.dificuldade} aoMudar={v => set("dificuldade", v)} cor="fuchsia"
         opcoes={DIFICULDADES.map(d => ({ valor: d.valor, rotulo: `Bots ${d.rotulo}` }))} />}
 
       {!solo && (

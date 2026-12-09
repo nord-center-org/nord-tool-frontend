@@ -1,18 +1,16 @@
-import { Edges, GizmoHelper, GizmoViewcube, OrbitControls } from "@react-three/drei";
+import { Edges, GizmoHelper, GizmoViewcube } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, type ComponentRef, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 
 import CamadasPavimento from "./CamadasPavimento";
 import NavegacaoLivre from "./NavegacaoLivre";
-import { ORBITA_LIVRE } from "./orbitaLivre";
+import OrbitaEscadinha, { type ControlesEscadinha } from "./OrbitaEscadinha";
 import type { IconeChao } from "./PecasPavimento";
 import { cotas, limites, pilares, type Apartamento, type Lado, type Pavimento, type Ponto, type StatusAtividade, type Torre } from "@/react-app/utils/escadinha";
 import { metades as metadesDaTorre } from "@/react-app/utils/escadinhaApto";
 import { centroNucleo, paredesPorLado, type Segmento } from "@/react-app/utils/escadinha3d";
 import type { Camada, EstadoCamada } from "@/react-app/utils/escadinhaCury";
-
-type OrbitControlsImpl = ComponentRef<typeof OrbitControls>;
 
 /** Cores do croqui (padrão de modelo estrutural: laje clara, volume translúcido, pilar, destaque laranja). */
 const COR = {
@@ -218,7 +216,7 @@ function ProjetarRotulos({ pavimentos, grupos, botoes, x }: RotulosProps) {
 
 interface CameraProps {
   alvo: MutableRefObject<{ posicao: THREE.Vector3; foco: THREE.Vector3 } | null>;
-  controles: MutableRefObject<OrbitControlsImpl | null>;
+  controles: MutableRefObject<ControlesEscadinha | null>;
   chegou: MutableRefObject<boolean>;
   esperandoFatia: MutableRefObject<boolean>;
   onFatiaPronta: () => void;
@@ -277,7 +275,7 @@ const Torre3D = forwardRef<ControleTorre, Torre3DProps>(function Torre3D(
     return f;
   }, [camadas, filtroCamadas, torre.pavimentos]);
   const [passando, setPassando] = useState<string | null>(null);
-  const controles = useRef<OrbitControlsImpl | null>(null);
+  const controles = useRef<ControlesEscadinha | null>(null);
   const alvo = useRef<{ posicao: THREE.Vector3; foco: THREE.Vector3 } | null>(null);
   const chegou = useRef(false);
   const esperandoFatia = useRef(false);
@@ -398,13 +396,11 @@ const Torre3D = forwardRef<ControleTorre, Torre3DProps>(function Torre3D(
       ))}
       {!aberto && <Guindaste x={lim.minX - 4} z={0} altura={topo + 6} />}
 
-      <OrbitControls
+      <OrbitaEscadinha
         ref={controles}
-        makeDefault
         target={focoInicial.toArray()}
         autoRotate={apresentacao && !selecionado && !aberto}
         autoRotateSpeed={0.8}
-        {...ORBITA_LIVRE}
         minDistance={1}
         maxDistance={tamanho * 5}
         onStart={() => { alvo.current = null; }}

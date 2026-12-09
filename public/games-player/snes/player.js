@@ -7,6 +7,11 @@ function clearArray(a) {a.fill(0);}
 
 (() => {
   "use strict";
+  // Old links must not open an offline game outside the Nord Games room.
+  if (window.parent === window || !location.hash.startsWith("#online=")) {
+    location.replace("/gestao/games?aba=biblioteca");
+    return;
+  }
   const el = id => document.getElementById(id);
   const input = el("rom"), jogar = el("jogar"), parar = el("parar"), guardar = el("guardar"), som = el("som");
   const estado = el("estado"), tela = el("output"), ctx = tela.getContext("2d");
@@ -138,7 +143,7 @@ function clearArray(a) {a.fill(0);}
     input.disabled = modoOnline || !!emu || ocupado || !ctx;
     parar.hidden = !modoOnline || espectadorOnline;
     parar.disabled = !partidaOnline || ocupado;
-    if (modoOnline && !espectadorOnline) parar.textContent = anfitriaoOnline ? "Encerrar partida online" : "Sair da partida";
+    if (modoOnline && !espectadorOnline) parar.textContent = "Sair da partida";
     guardar.disabled = modoOnline || !emu?.cart?.hasSram || !db || ocupado;
     som.disabled = !emu;
     atualizarSom();
@@ -243,7 +248,7 @@ function clearArray(a) {a.fill(0);}
   el("sair-jogo").addEventListener("click", voltarBiblioteca);
   el("voltar-biblioteca").addEventListener("click", voltarBiblioteca);
   parar.addEventListener("click",()=>{
-    if (partidaOnline && !espectadorOnline && window.confirm(anfitriaoOnline ? "Encerrar a partida online para os jogadores?" : "Sair desta partida?")) ponteOnline?.terminar("jogador");
+    if (partidaOnline && !espectadorOnline && window.confirm("Sair desta partida?")) ponteOnline?.terminar("jogador");
   });
   window.addEventListener("beforeunload",e=>{
     if (!modoOnline && emu?.cart.hasSram) {e.preventDefault();e.returnValue=true;}
@@ -303,7 +308,7 @@ function clearArray(a) {a.fill(0);}
   situacao();
   const jogo = new URLSearchParams(location.search).get("jogo");
   function pedirPulsoOnline() {
-    if (!emu || !reprodutorOnline || !partidaOnline || !anfitriaoOnline || document.hidden) return;
+    if (!emu || !reprodutorOnline || !partidaOnline || !anfitriaoOnline) return;
     const agora = performance.now(), passo = 1000/(emu.pal ? 50 : 60);
     proximoPulso ??= agora;
     if (agora < proximoPulso) return;
@@ -352,8 +357,9 @@ function clearArray(a) {a.fill(0);}
           tela.focus();
           return {pal:emu.pal,build};
         },
-        comecar(anfitriao, espectador, vaga) {
-          espectadorOnline = emRepriseOnline = espectador;
+        comecar(anfitriao, espectador, vaga, replay) {
+          espectadorOnline = espectador;
+          emRepriseOnline = replay;
           player.classList.toggle("assistindo", espectador);
           partidaOnline = true;
           anfitriaoOnline = anfitriao;
@@ -367,9 +373,18 @@ function clearArray(a) {a.fill(0);}
           if (!espectador) habilitarSom();
           if (anfitriao) { pedirPulsoOnline(); relogioOnline = window.setInterval(pedirPulsoOnline, 10); }
         },
+        lider(agoraHospeda) {
+          anfitriaoOnline = agoraHospeda;
+          proximoPulso = undefined;
+          pedidosPendentes = 0;
+          window.clearInterval(relogioOnline);
+          if (agoraHospeda) relogioOnline = window.setInterval(pedirPulsoOnline, 10);
+          ponteOnline.entrada(mascaraOnline);
+          situacao();
+        },
         aoVivo() {
           emRepriseOnline = false;
-          mostrar("Assistindo à partida ao vivo.");
+          mostrar(espectadorOnline ? "Assistindo ao vivo." : "Controle ativo. Você entrou na partida.");
           habilitarSom();
           if (quadro === undefined) quadro=requestAnimationFrame(desenharOnline);
         },

@@ -1,0 +1,36 @@
+/* F1 title controls: a carbon-fibre wheel panel, not a list of cards. */
+.f1-wheel {
+  --wheel-rim: #68737e;
+  position: relative;
+  width: min(100%, 31rem);
+  padding: clamp(12px, 3vw, 25px);
+  border: 1px solid var(--wheel-rim);
+  border-radius: 17% 17% 14% 14% / 12% 12% 10% 10%;
+  background: repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 4px), linear-gradient(160deg,#2d333e,#11161f 46%,#080a10);
+  box-shadow: inset 0 0 0 4px #07090e, inset 0 0 0 6px #a9b3bf29, 0 12px 30px #0009;
+}
+.f1-wheel > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 5px 8px; }
+.f1-wheel-lights { display: flex; gap: 5px; }
+.f1-wheel-lights i { width: 8px; height: 8px; border-radius: 50%; background: #ff3c47; box-shadow: 0 0 9px #fe2b38ab, inset 0 0 2px white; }
+.f1-wheel-lights i:last-child { background: #ffce58; box-shadow: 0 0 7px #ffce5870; }
+.f1-wheel-readout { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 11px; min-height: 58px; padding: 6px 12px; border: 2px inset #58616b; border-radius: 8px; background: #061219; box-shadow: inset 0 2px 12px #000; color: #a9eee8; }
+.f1-wheel-readout > b { font-size: 1.7rem; line-height: 1; text-shadow: 0 0 8px #65efdf80; }
+.f1-wheel-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 8px; row-gap: 4px; margin-top: 8px; }
+.f1-switch { --cap: #ee525b; position:relative; display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 8px; width: 100%; min-height: 58px; padding: 3px 2px; color: #e8edf2; text-align: left; outline: none; border-radius: 5px; }
+.f1-switch[data-command="historia"] { --cap: #f5c64f; }
+.f1-switch[data-command="online"] { --cap: #66d9ac; }
+.f1-switch[data-command="opcoes"] { --cap: #bd9cff; }
+.f1-switch[data-command="salas"] { --cap: #76c2f3; }
+.f1-switch[data-command="voltar"] { --cap: #b0bdca; }
+.f1-switch:hover, .f1-switch:focus-visible { background: #ffffff12; }
+.f1-switch:focus-visible, .f1-ignition:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.f1-switch-cap { display: grid; place-items: center; width: clamp(32px,8vw,46px); aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--cap); background: radial-gradient(circle at 35% 24%,#ffffff57,transparent 57%),#15191f; color: var(--cap); box-shadow: inset 0 0 0 3px #080a10a8, 0 3px 0 #030407, 0 4px 7px #0009; transition: transform 120ms ease, background 120ms ease; }
+.f1-switch[data-current="true"] .f1-switch-cap, .f1-switch:hover .f1-switch-cap { background: var(--cap); color: #080d14; box-shadow: inset 0 0 0 3px #0a0c1149, 0 3px 0 #030407, 0 0 11px var(--cap); }
+.f1-switch:active .f1-switch-cap { transform: translateY(2px); }
+.f1-switch[data-command="opcoes"] .f1-switch-cap, .f1-switch[data-command="historia"] .f1-switch-cap { border: 3px dotted var(--cap); }
+.f1-switch[data-command="voltar"] .f1-switch-cap { border-radius: 4px 13px 13px 4px; }
+.f1-switch-label { display: block; font: 800 clamp(.68rem,2.6vw,.87rem)/1.17 ui-monospace,monospace; overflow-wrap:anywhere; }
+.f1-switch-code { display:block; margin-top:4px; color:#b4bcc8; font:700 .59rem/1 ui-monospace,monospace; letter-spacing:.11em; }
+.f1-ignition { --cap:#ff5261; width: fit-content; max-width: 100%; min-height: 54px; display:flex; gap:12px; align-items:center; padding: 4px 14px 4px 5px; border:1px solid #626e7a; border-radius:26px 6px 6px 26px; background:linear-gradient(#2c3540,#0d1118); color:white; text-align:left; font-weight:900; box-shadow:0 3px 0 #06080c; }
+.f1-ignition:hover:not(:disabled) .f1-switch-cap { background:var(--cap); color:#0b0b10; }
+@media (prefers-reduced-motion: reduce) { .f1-switch-cap { transition:none; } }

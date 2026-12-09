@@ -1,5 +1,6 @@
 /** Regras puras de quebra-blocos arcade. Cada vaga joga numa pista compartilhada e independente. */
-import type { Direcao } from "./bombas.ts";
+import type { Direcao, Dificuldade } from "./bombas.ts";
+import { perfilNpc } from "./perfilNpc.ts";
 
 export const ARK_TPS=60;
 export const ARK_DURACAO=120*ARK_TPS;
@@ -31,3 +32,34 @@ const acabou=e.modo==="muralha"
  : e.jogadores.some(p=>p.vivo&&p.blocos.every(b=>b.hp===0||b.indestrutivel));
 if(e.jogadores.every(p=>!p.vivo)||e.restante<=0||acabou)fim(e);return e;}
 export function entradaArk(direcao:Direcao|null,eixoX:number|undefined,acao:boolean):EntradaArk{return{x:eixoX??(direcao==="direita"?1:direcao==="esquerda"?-1:0),acao};}
+
+
+export interface MemoriaArkNpc { proxima: number; alvo: number; guardouDesde: number | null }
+export const memoriaArkNpc = (): MemoriaArkNpc => ({ proxima: 0, alvo: .5, guardouDesde: null });
+
+/** Local de retorno com rebotes laterais. A decisão só usa bolas visíveis e é revista por intervalos. */
+export function preverRetornoArk(b: BolaArk): number {
+ const t = b.vy > .0001 ? Math.max(0, Math.min(180, (.845 - b.y) / b.vy)) : 0;
+ const min = .025, largura = .95, periodo = largura * 2;
+ const x = ((b.x + b.vx * t - min) % periodo + periodo) % periodo;
+ return min + (x < largura ? x : periodo - x);
+}
+
+export function entradaNpcArk(p: JogadorArk, passo: number, nivel: Dificuldade, m: MemoriaArkNpc): EntradaArk {
+ const perfil = perfilNpc(p.id, nivel);
+ if (!p.vivo || !p.bolas.length) return { x: 0, acao: false };
+ const servico = p.bolas.some(b => b.presa);
+ if (servico) m.guardouDesde ??= passo;
+ else m.guardouDesde = null;
+ if (passo >= m.proxima) {
+  const bola = p.bolas.filter(b => !b.presa && b.vy > 0).sort((a,b) => (.845-a.y)/a.vy - (.845-b.y)/b.vy)[0];
+  const preferencia = perfil.estilo * (.04 + (1 - perfil.precisao) * .06);
+  const destino = bola ? preverRetornoArk(bola) * perfil.precisao + bola.x * (1-perfil.precisao) + preferencia : .5 + preferencia * 2;
+  m.alvo = Math.max(p.largura/2, Math.min(1 - p.largura/2, destino));
+  m.proxima = passo + perfil.reacao;
+ }
+ const erro = m.alvo - p.paddle;
+ const tolerancia = .011 + (1-perfil.precisao)*.018;
+ const x = Math.abs(erro) < tolerancia ? 0 : Math.max(-1, Math.min(1, erro * (7 + perfil.precisao * 4)));
+ return { x, acao: m.guardouDesde !== null && passo - m.guardouDesde >= 14 + Math.floor(perfil.cautela * 18) };
+}

@@ -1,4 +1,4 @@
-import { Edges, OrbitControls } from "@react-three/drei";
+import { Edges } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Expand, Map as MapaIcone } from "lucide-react";
 import { useCallback, useMemo, useRef } from "react";
@@ -6,7 +6,7 @@ import * as THREE from "three";
 
 import CamadasPavimento from "./CamadasPavimento";
 import NavegacaoLivre from "./NavegacaoLivre";
-import { ORBITA_LIVRE } from "./orbitaLivre";
+import OrbitaEscadinha from "./OrbitaEscadinha";
 import type { IconeChao } from "./PecasPavimento";
 import { limites, type Lado, type Pavimento, type Ponto, type Torre } from "@/react-app/utils/escadinha";
 import { metades as metadesDaTorre } from "@/react-app/utils/escadinhaApto";
@@ -105,7 +105,7 @@ export default function Pavimento3D({
           icones={icones}
           soApto={soApto}
         />
-        <OrbitControls makeDefault target={[centro[0], 1, -centro[1]]} {...ORBITA_LIVRE} minDistance={0.3} maxDistance={tamanho * 4} />
+        <OrbitaEscadinha target={[centro[0], 1, -centro[1]]} minDistance={0.3} maxDistance={tamanho * 4} />
         <NavegacaoLivre onPronto={pronto} />
       </Canvas>
       <div className="absolute right-3 top-3 flex overflow-hidden rounded-xl border border-slate-700 bg-slate-800/90 shadow-lg backdrop-blur">
@@ -115,7 +115,7 @@ export default function Pavimento3D({
           className="p-2 text-slate-200 hover:bg-slate-700"><MapaIcone className="h-4 w-4" /></button>
       </div>
       <p className="pointer-events-none absolute left-3 top-3 hidden max-w-xs rounded-lg bg-slate-900/80 px-2.5 py-1.5 text-[11px] leading-snug text-slate-300 md:block">
-        Arraste para girar · botão direito (ou Shift) para mover · roda para aproximar onde o mouse aponta · duplo clique para girar em volta de um ponto · W A S D para andar, Q/E desce e sobe
+        Arraste para mover · segure a roda ou o botão direito para girar · role para aproximar onde o mouse aponta · duplo clique para definir o foco · W A S D para andar, Q/E para descer e subir
       </p>
       {vazio && (
         <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-slate-800/90 px-4 py-1.5 text-xs font-semibold text-slate-200">

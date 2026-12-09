@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Conheça o NordTool: planeje a semana, registre o que acontece em campo e reúna as evidências da obra.">
+  <meta name="theme-color" content="#f7f6f0">
+  <title>NordTool | Planejamento e acompanhamento de obra</title>
+  <link rel="stylesheet" href="/conheca/vitrine.css">
+  <script defer src="/conheca/demo.js"></script>
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+  <header class="top">
+    <div class="frame top-inner">
+      <a class="brand" href="/conheca.html" aria-label="NordTool, início">
+        <svg aria-hidden="true" viewBox="0 0 36 36" width="33" height="33"><rect width="36" height="36" rx="6" fill="#143c38"/><path d="M10 26V10l16 16V10" stroke="#dbff91" stroke-width="3" stroke-linejoin="round" fill="none"/></svg>
+        <span>NordTool</span>
+      </a>
+      <nav aria-label="Navegação principal"><a class="nav-product" href="#produto">Produto</a><a class="nav-demo" href="#exemplo">Demonstração</a><a class="login" href="/login">Entrar <span aria-hidden="true">↗</span></a></nav>
+    </div>
+  </header>
+  <main id="conteudo">
+    <section class="frame hero" aria-labelledby="titulo">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> OPERAÇÃO DE OBRA</p>
+        <h1 id="titulo">A obra em ordem.<br><em>Do campo ao relatório.</em></h1>
+        <p class="lead">Planeje a semana, registre o que acontece no canteiro e acompanhe o que ficou pendente, sem perder as evidências pelo caminho.</p>
+        <a class="primary" href="#exemplo">Ver obra de exemplo <span aria-hidden="true">↓</span></a>
+        <p class="note">Demonstração com dados fictícios. Não precisa de conta.</p>
+      </div>
+      <div class="overview" aria-label="Exemplo de um cronograma de obra">
+        <div class="overview-top">
+          <span class="tech">FICHA DE OBRA / 01</span><span class="tech sample"><i></i> SIMULAÇÃO</span>
+        </div>
+        <div class="sheet">
+          <p class="tech subdued">OBRA HORIZONTE <span aria-hidden="true">/</span> FRENTE A</p>
+          <p class="sheet-title">Plano da semana</p>
+          <div class="days" aria-hidden="true"><span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span></div>
+          <div class="sheet-track" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><i></i></div>
+          <ul class="schedule" aria-label="Atividades da semana">
+            <li><span class="code">01</span><span>Conferir a frente A</span><strong class="done">Concluído</strong></li>
+            <li><span class="code">02</span><span>Registrar pendência de campo</span><strong class="doing">Em andamento</strong></li>
+            <li><span class="code">03</span><span>Reunir evidências</span><strong>A fazer</strong></li>
+          </ul>
+        </div>
+        <p class="overview-foot tech"><span>PLANEJAMENTO SEMANAL</span><span>EXEMPLO ILUSTRATIVO</span></p>
+      </div>
+    </section>
+
+    <section id="produto" class="workflows" aria-labelledby="produto-titulo">
+      <div class="frame">
+        <div class="section-lead"><p class="eyebrow"><span></span> TRÊS MOMENTOS DA OBRA</p><h2 id="produto-titulo">Planejar. Registrar. Entregar.</h2></div>
+        <ol class="steps">
+          <li><span class="tech">01 / PLANEJAMENTO</span><h3>Saiba o que vem primeiro</h3><p>Organize as atividades da semana e deixe claro o que precisa acontecer antes de cada etapa.</p></li>
+          <li><span class="tech">02 / CAMPO</span><h3>Registre enquanto acontece</h3><p>Anote ocorrências e reúna fotos e observações no contexto de cada frente de trabalho.</p></li>
+          <li><span class="tech">03 / ACOMPANHAMENTO</span><h3>Mostre o que foi feito</h3><p>Reúna os registros em um relatório e deixe visível o que ainda aguarda retorno.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="exemplo" class="frame demo" aria-labelledby="exemplo-titulo">
+      <div class="demo-intro"><p class="eyebrow"><span></span> DEMONSTRAÇÃO</p><h2 id="exemplo-titulo">Acompanhe uma obra de exemplo</h2><p>Veja o mesmo registro da programação semanal ao resumo de campo.</p></div>
+      <div class="demo-board">
+        <div class="demo-header"><span class="tech">OBRA HORIZONTE / FRENTE A</span><span class="tech sample"><i></i> DADOS FICTÍCIOS</span></div>
+        <div class="demo-controls" role="group" aria-label="Etapas da demonstração" hidden>
+          <button type="button" aria-controls="demo-plano" aria-pressed="true" data-demo="demo-plano">1. Planejar</button>
+          <button type="button" aria-controls="demo-campo" aria-pressed="false" data-demo="demo-campo">2. Registrar</button>
+          <button type="button" aria-controls="demo-relatorio" aria-pressed="false" data-demo="demo-relatorio">3. Entregar</button>
+        </div>
+        <div aria-live="polite">
+          <section class="demo-panel" id="demo-plano" data-panel aria-labelledby="plano-titulo">
+            <p class="tech">01 / PROGRAMAÇÃO</p><h3 id="plano-titulo">Conferir a frente A antes da próxima etapa</h3>
+            <dl><div><dt>Quando</dt><dd>Terça-feira, pela manhã</dd></div><div><dt>Responsável</dt><dd>Equipe de campo</dd></div><div><dt>Critério de conclusão</dt><dd>Registrar a conferência e apontar o que requer retorno.</dd></div></dl>
+          </section>
+          <section class="demo-panel" id="demo-campo" data-panel aria-labelledby="campo-titulo">
+            <p class="tech">02 / REGISTRO DE CAMPO</p><h3 id="campo-titulo">Pendência 01: acesso à frente A</h3>
+            <dl><div><dt>Observação</dt><dd>A passagem de materiais estava obstruída durante a visita.</dd></div><div><dt>Encaminhamento</dt><dd>Equipe responsável comunicada. Agendar nova conferência.</dd></div><div><dt>Status</dt><dd>Aguardando retorno</dd></div></dl>
+          </section>
+          <section class="demo-panel" id="demo-relatorio" data-panel aria-labelledby="relatorio-titulo">
+            <p class="tech">03 / RESUMO DE CAMPO</p><h3 id="relatorio-titulo">Uma pendência em acompanhamento</h3>
+            <dl><div><dt>Concluído</dt><dd>Visita e registro da frente A.</dd></div><div><dt>Próximo passo</dt><dd>Confirmar a liberação do acesso.</dd></div></dl>
+            <a class="report-link" href="/conheca/relatorio-exemplo.txt" download>Baixar resumo fictício <span aria-hidden="true">↓</span></a>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="foot"><div class="frame foot-inner"><strong>NordTool</strong><p>Prévia do site. Os registros exibidos são fictícios.</p><a href="/login">Entrar no sistema <span aria-hidden="true">↗</span></a></div></footer>
+</body>
+</html>

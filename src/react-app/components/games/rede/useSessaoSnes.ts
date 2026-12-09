@@ -25,7 +25,7 @@ function nonceNovo() {
 /** Somente esta janela autenticada vê o bilhete. O popup isolado nunca abre Socket nem recebe a ROM pela ponte. */
 function ligarPartida(
   iframe: HTMLIFrameElement, localId: string, jogo: JogoConta, sala: GameSala,
-  aoEstado: (texto: string) => void, aoFechar: (motivo: string) => void, aoLobby: (pode: boolean) => void,
+  aoEstado: (texto: string) => void, aoFechar: (motivo: string) => void, aoLobby: (pode: boolean) => void, aoLider: (lider: boolean) => void, aoInicio: () => void,
 ) {
   const janela = iframe.contentWindow;
   if (!janela) throw new Error("O player não abriu.");
@@ -39,6 +39,7 @@ function ligarPartida(
   const mascaras = Array<number>(TOTAL_SNES).fill(0), sequencias = Array<number>(TOTAL_SNES).fill(-1);
   let ultimoPulso = performance.now(), ultimoPong = performance.now();
   const espectador = sala.espectador === true;
+  let anfitriao = sala.anfitriao, mascaraLocal = 0;
   let verInicio: { motor: string; pal: boolean; sha256: string; geracao: number } | null = null;
   let geracaoReplay = 0, replayAtivo = false, reconhecido = 0;
   const recibos = new Map<number, Quadro>();
@@ -73,23 +74,24 @@ function ligarPartida(
     canal.port1.postMessage({ t: "quadro", d });
   }
 
-  function iniciarEspectador() {
+  function iniciarComReplay() {
     if (!aberto || iniciou || !prontoSocket || !preparo || !verInicio) return;
     if (preparo.motor !== verInicio.motor || preparo.pal !== verInicio.pal || preparo.sha256 !== verInicio.sha256) {
       fechar("Este cartucho ou emulador não corresponde à partida.", false);
       return;
     }
     iniciou = true;
+    aoInicio();
     geracaoReplay = verInicio.geracao;
     replayAtivo = true;
     ultimoPulso = performance.now();
-    canal.port1.postMessage({ t: "iniciar" });
-    aoEstado("Entrando como espectador. Sincronizando a partida…");
+    canal.port1.postMessage({ t: "iniciar", replay: true });
+    aoEstado("Sincronizando a partida…");
     void sincronizar();
   }
 
   async function sincronizar() {
-    if (!aberto || !iniciou || !espectador || buscando) return;
+    if (!aberto || !iniciou || !replayAtivo || buscando) return;
     buscando = true;
     try {
       while (aberto && replayAtivo && quadro - reconhecido < LOTES_PENDENTES) {
@@ -100,8 +102,6 @@ function ligarPartida(
             const primeiro = recibos.keys().next().value;
             if (primeiro === undefined || primeiro <= quadro) {
               replayAtivo = false;
-              canal.port1.postMessage({ t: "ao-vivo" });
-              aoEstado("Assistindo à partida. Seu controle não interfere no jogo.");
               break;
             }
           }
@@ -120,8 +120,6 @@ function ligarPartida(
             const primeiro = recibos.keys().next().value;
             if (primeiro === undefined || primeiro <= quadro) {
               replayAtivo = false;
-              canal.port1.postMessage({ t: "ao-vivo" });
-              aoEstado("Assistindo à partida. Seu controle não interfere no jogo.");
             }
             break;
           }
@@ -139,6 +137,8 @@ function ligarPartida(
           recibos.delete(n);
           encaminhar(d);
         }
+        canal.port1.postMessage({ t: "ao-vivo" });
+        aoEstado(espectador ? "Assistindo ao vivo." : "Seu controle está ativo na partida.");
       }
     } catch (e) {
       if (aberto) fechar(e instanceof Error ? e.message : "A transmissão não pôde ser sincronizada.", false);
@@ -146,8 +146,9 @@ function ligarPartida(
   }
 
   const mandarPronto = () => {
-    if (espectador) { iniciarEspectador(); return; }
-    if (preparo && prontoSocket && !enviar({ t: "snes-pronto", ...preparo })) fechar("A conexão ficou lenta. Abra outra partida.");
+    if (!preparo || !prontoSocket) return;
+    if (!espectador && !enviar({ t: "snes-pronto", ...preparo })) { fechar("Conexão lenta."); return; }
+    iniciarComReplay();
   };
 
   function saudar(e: MessageEvent) {
@@ -155,7 +156,7 @@ function ligarPartida(
     if (e.data?.t !== "nord-snes:hello" || e.data.v !== 1 || e.data.nonce !== nonce) return;
     passouPorta = true;
     window.removeEventListener("message", saudar);
-    janela!.postMessage({ t: "nord-snes:init", v: 1, nonce, sha256: jogo.sha256, anfitriao: sala.anfitriao, vaga: espectador ? -1 : sala.vaga, ...(espectador ? { espectador: true } : {}) }, origem, [canal.port2]);
+    janela!.postMessage({ t: "nord-snes:init", v: 1, nonce, sha256: jogo.sha256, anfitriao, vaga: espectador ? -1 : sala.vaga, ...(espectador ? { espectador: true } : {}) }, origem, [canal.port2]);
   }
 
   canal.port1.onmessage = (e: MessageEvent) => {
@@ -166,17 +167,20 @@ function ligarPartida(
         fechar("O cartucho ou o emulador não corresponde à sala."); return;
       }
       preparo = { sha256: jogo.sha256, motor: m.build, pal: m.pal };
-      aoEstado(sala.anfitriao ? "Sala disponível. Aguarde os jogadores e inicie a partida." : "Jogo pronto. Aguardando o anfitrião iniciar.");
+      aoEstado(anfitriao ? "Sala disponível. Você já pode iniciar; os outros podem entrar depois." : "Jogo pronto. Aguardando o anfitrião iniciar.");
       mandarPronto();
-    } else if (m.t === "replay-ack" && espectador && inteiroEntre(m.n, reconhecido, quadro - 1)) {
+    } else if (m.t === "replay-ack" && replayAtivo && inteiroEntre(m.n, reconhecido, quadro - 1)) {
       reconhecido = m.n + 1;
       ultimoPulso = performance.now();
       void sincronizar();
-    } else if (m.t === "entrada" && iniciou && !espectador && inteiroEntre(m.n, 0, QUADRO_MAX) && m.n > ultimoLocal && inteiroEntre(m.mask, 0, MASCARA)) {
+    } else if (m.t === "ao-vivo" && iniciou && !espectador && !replayAtivo) {
+      enviar({ t: "snes-presente" });
+    } else if (m.t === "entrada" && iniciou && !replayAtivo && !espectador && inteiroEntre(m.n, 0, QUADRO_MAX) && m.n > ultimoLocal && inteiroEntre(m.mask, 0, MASCARA)) {
       ultimoLocal = m.n;
-      if (sala.anfitriao) mascaras[0] = m.mask;
+      mascaraLocal = m.mask;
+      if (anfitriao) mascaras[sala.vaga] = m.mask;
       else if (!enviar({ t: "snes-entrada", n: m.n, mask: m.mask })) fechar("Controle desconectado.");
-    } else if (m.t === "pulso" && iniciou && sala.anfitriao && inteiroEntre(m.q, 1, 4)) {
+    } else if (m.t === "pulso" && iniciou && anfitriao && inteiroEntre(m.q, 1, 4)) {
       ultimoPulso = performance.now();
       const quadros: Quadro[] = [];
       for (let i = 0; i < m.q; i++) quadros.push([quadro++, mascaras[0], mascaras[1], mascaras[2], mascaras[3], mascaras[4]]);
@@ -202,32 +206,45 @@ function ligarPartida(
       }
       prontoSocket = true;
       mandarPronto();
-    } else if (m.t === "snes-lobby" && !iniciou && sala.anfitriao && typeof m.podeComecar === "boolean") {
+    } else if (m.t === "snes-lobby" && !iniciou && anfitriao && typeof m.podeComecar === "boolean") {
       aoLobby(m.podeComecar);
+    } else if (m.t === "snes-host" && inteiroEntre(m.vaga, 0, TOTAL_SNES - 1) && inteiroEntre(m.proximo, 0, QUADRO_MAX)) {
+      anfitriao = !espectador && m.vaga === sala.vaga;
+      aoLider(anfitriao);
+      ultimoPulso = performance.now();
+      if (anfitriao) {
+        if (iniciou && m.proximo !== quadro) { fechar("Não foi possível assumir a partida sem perder a sincronia.", false); return; }
+        mascaras.fill(0);
+        sequencias.fill(-1);
+        mascaras[sala.vaga] = mascaraLocal;
+      }
+      if (passouPorta && !espectador) canal.port1.postMessage({ t: "lider", anfitriao });
+      if (anfitriao) aoEstado(iniciou ? "Você assumiu a sala. A partida continua." : "Agora você hospeda esta sala.");
     } else if (m.t === "snes-iniciar") {
       aoLobby(false);
-      if (espectador) {
+      if (espectador || m.replay === true) {
         if (verInicio || !HASH.test(m.motor) || m.sha256 !== jogo.sha256 || typeof m.pal !== "boolean" ||
           !inteiroEntre(m.geracao, 0, QUADRO_MAX) || m.replayDisponivel !== true) {
           fechar("Não há histórico suficiente para assistir a esta partida.", false);
           return;
         }
         verInicio = { motor: m.motor, pal: m.pal, sha256: m.sha256, geracao: m.geracao };
-        iniciarEspectador();
+        iniciarComReplay();
         return;
       }
       if (iniciou || !preparo || !prontoSocket) { fechar("A sala iniciou fora de ordem."); return; }
       iniciou = true;
+      aoInicio();
       ultimoPulso = performance.now();
       canal.port1.postMessage({ t: "iniciar" });
       aoEstado("Partida iniciada. O controle está na tela do jogo.");
-    } else if (m.t === "snes-entrada" && iniciou && sala.anfitriao && inteiroEntre(m.vaga, 1, TOTAL_SNES - 1) && inteiroEntre(m.n, 0, QUADRO_MAX) && m.n > sequencias[m.vaga] && inteiroEntre(m.mask, 0, MASCARA)) {
+    } else if (m.t === "snes-entrada" && iniciou && anfitriao && inteiroEntre(m.vaga, 0, TOTAL_SNES - 1) && m.vaga !== sala.vaga && inteiroEntre(m.n, 0, QUADRO_MAX) && m.n > sequencias[m.vaga] && inteiroEntre(m.mask, 0, MASCARA)) {
       sequencias[m.vaga] = m.n;
       mascaras[m.vaga] = m.mask;
-    } else if (m.t === "snes-soltar" && iniciou && sala.anfitriao && inteiroEntre(m.vaga, 1, TOTAL_SNES - 1)) {
+    } else if (m.t === "snes-soltar" && iniciou && anfitriao && inteiroEntre(m.vaga, 0, TOTAL_SNES - 1) && m.vaga !== sala.vaga) {
       sequencias[m.vaga] = -1;
       mascaras[m.vaga] = 0;
-    } else if (m.t === "snes-quadros" && espectador && verInicio) {
+    } else if (m.t === "snes-quadros" && verInicio && (!iniciou || replayAtivo)) {
       const lote = m.d;
       if (!Array.isArray(lote) || lote.length < 1 || lote.length > 8 ||
         !lote.every((d, i) => quadroValido(d) && d[0] === lote[0][0] + i)) {
@@ -237,7 +254,7 @@ function ligarPartida(
       if (recibos.size > MAX_REPLAY) { fechar("A transmissão ficou lenta.", false); return; }
       ultimoPulso = performance.now();
       void sincronizar();
-    } else if (m.t === "snes-quadros" && iniciou && !sala.anfitriao) {
+    } else if (m.t === "snes-quadros" && iniciou && !anfitriao) {
       const lote = m.d;
       if (!Array.isArray(lote) || lote.length < 1 || lote.length > 8 || !lote.every((d, i) => quadroValido(d) && d[0] === quadro + i)) {
         fechar("A partida perdeu a sincronia. Abra outra sala."); return;
@@ -257,7 +274,7 @@ function ligarPartida(
   window.addEventListener("message", saudar);
   const intervalo = window.setInterval(() => {
     const agora = performance.now();
-    if (!iframe.isConnected || agora - ultimoPong > 14000 || (iniciou && agora - ultimoPulso > 6500)) {
+    if (!iframe.isConnected || agora - ultimoPong > 30000 || (iniciou && agora - ultimoPulso > (anfitriao ? 6500 : 135000))) {
       fechar("O emulador parou de responder. Abra outra partida."); return;
     }
     if (passouPorta) canal.port1.postMessage({ t: "ping" });
@@ -279,22 +296,26 @@ export function useSessaoSnes(dono: string) {
   const [estado, setEstado] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [lobbyPronto, setLobbyPronto] = useState(false);
+  const lider = useRef(false);
+  const [anfitriao, setAnfitriao] = useState(false);
   const [exibirPlayer, setExibirPlayer] = useState(false);
+  const [partidaIniciada, setPartidaIniciada] = useState(false);
   const [jogoAtivo, setJogoAtivo] = useState("");
 
   function desligar(motivo: string) {
     geracao.current++;
     abrindo.current = false;
-    const sala = ingresso.current;
     ingresso.current = null;
+    lider.current = false;
     const atual = ponte.current;
     ponte.current = null;
     atual?.fechar(motivo);
-    if (sala?.anfitriao) void salasService.encerrarSnes(sala.codigo).catch(() => {});
     if (iframe.current) iframe.current.src = "about:blank";
     if (dialogo.current?.open) dialogo.current.close();
     setExibirPlayer(false);
+    setPartidaIniciada(false);
     setLobbyPronto(false);
+    setAnfitriao(false);
     setJogoAtivo("");
     setOcupado(false);
     setEstado(motivo);
@@ -303,12 +324,11 @@ export function useSessaoSnes(dono: string) {
   useEffect(() => () => {
     geracao.current++;
     abrindo.current = false;
-    const sala = ingresso.current;
     ingresso.current = null;
+    lider.current = false;
     const atual = ponte.current;
     ponte.current = null;
     atual?.fechar("Você saiu da partida.");
-    if (sala?.anfitriao) void salasService.encerrarSnes(sala.codigo).catch(() => {});
   }, [dono]);
 
   async function iniciar(jogo: JogoConta, sala?: SalaSnesPublica) {
@@ -325,15 +345,19 @@ export function useSessaoSnes(dono: string) {
       if (vez !== geracao.current || !iframe.current) return;
       status(sala ? "Entrando na sala." : "Abrindo sala disponível.");
       const dados = sala ? await salasService.entrarSnes(sala.codigo) : await salasService.criar("sn-" + jogo.id);
-      if (vez !== geracao.current) {
-        if (dados?.anfitriao) void salasService.encerrarSnes(dados.codigo).catch(() => {});
-        return;
-      }
+      if (vez !== geracao.current) return;
       if (!dados || dados.jogo !== "sn-" + jogo.id || !iframe.current) throw new Error("Não foi possível abrir a partida.");
       ingresso.current = dados;
+      lider.current = dados.anfitriao;
+      setAnfitriao(dados.anfitriao);
       ponte.current = ligarPartida(iframe.current, local.id, jogo, dados, status, motivo => {
         if (vez === geracao.current) desligar(motivo);
-      }, pode => { if (vez === geracao.current) setLobbyPronto(pode); });
+      }, pode => { if (vez === geracao.current) setLobbyPronto(pode); }, novo => {
+        if (vez !== geracao.current) return;
+        lider.current = novo;
+        setAnfitriao(novo);
+        if (!novo) setLobbyPronto(false);
+      }, () => { if (vez === geracao.current) setPartidaIniciada(true); });
       setExibirPlayer(true);
     } catch (e) {
       if (vez === geracao.current) desligar(e instanceof Error ? e.message : "Não foi possível abrir a partida.");
@@ -343,8 +367,24 @@ export function useSessaoSnes(dono: string) {
   }
 
   return {
-    iniciar, ocupado, estado, lobbyPronto, jogoAtivo, exibirPlayer, dialogo, iframe,
+    iniciar, ocupado, estado, lobbyPronto, jogoAtivo, exibirPlayer, partidaIniciada, dialogo, iframe, anfitriao,
+    encerrar: async () => {
+      const sala = ingresso.current;
+      if (!sala || !lider.current || !window.confirm("Encerrar a sala para todos?")) return;
+      const vez = geracao.current;
+      try {
+        await salasService.encerrarSnes(sala.codigo);
+        if (vez === geracao.current) desligar("Sala encerrada pelo anfitrião.");
+      } catch { if (vez === geracao.current) setEstado("Não foi possível encerrar a sala."); }
+    },
     sair: () => desligar("Você saiu da partida."),
+    aoFecharDialogo: () => {
+      // O evento close também chega depois de desligar por erro da rede.
+      // Nesse caso a sessão já foi limpa, e o erro precisa ficar visível.
+      if (!dialogo.current?.open && (abrindo.current || ponte.current || ingresso.current)) {
+        desligar("Você saiu da partida.");
+      }
+    },
     comecar: () => {
       if (!lobbyPronto) return;
       if (ponte.current?.comecar()) setLobbyPronto(false);

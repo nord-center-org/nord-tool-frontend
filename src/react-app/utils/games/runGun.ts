@@ -14,10 +14,73 @@ export function criarEstadoRun(o:{jogadores:number;modo:ModoRun;fase:FaseRun;see
 const DANO:Record<ArmaRun,number>={base:12,pesada:24,chama:15,foguete:36,laser:28,escopeta:32};
 const PROJ:Record<ArmaRun,number>={base:.018,pesada:.022,chama:.012,foguete:.014,laser:.03,escopeta:.02};
 export function entradaRun(d:Direcao|null,x:number|undefined,y:number|undefined,a:boolean,b:boolean):EntradaRun{return{x:x??(d==="direita"?1:d==="esquerda"?-1:0),y:y??(d==="baixo"?1:d==="cima"?-1:0),tiro:a,granada:b&&d!=="baixo",veiculo:b&&d==="baixo"}}
+const PERFIL_RUN: Record<Dificuldade, { ritmo: number; mira: number; alcanceAviso: number; hesita: number }> = {
+  facil: { ritmo: .64, mira: .064, alcanceAviso: 12, hesita: 10 },
+  medio: { ritmo: .84, mira: .05, alcanceAviso: 19, hesita: 4 },
+  dificil: { ritmo: 1, mira: .039, alcanceAviso: 24, hesita: 1 },
+};
+
+const limitado = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+/** CPU usa apenas o estado local da rodada; o mesmo estado sempre produz a mesma ação. */
+export function pensarBotRun(e: EstadoRun, p: SoldadoRun): EntradaRun {
+  const parado = { x: 0, y: 0, tiro: false, granada: false, veiculo: false };
+  if (!p.bot || !p.vivo) return parado;
+  const perfil = PERFIL_RUN[p.bot];
+  let impacto: { tempo: number; y: number } | undefined;
+  for (const bala of e.balas) {
+    if (!bala.hostil || bala.vx >= 0 || bala.x <= p.x) continue;
+    const tempo = (p.x - bala.x) / bala.vx;
+    const y = bala.y + bala.vy * tempo;
+    if (tempo <= perfil.alcanceAviso && Math.abs(y - p.y) < .06 && (!impacto || tempo < impacto.tempo)) impacto = { tempo, y };
+  }
+
+  let alvo: InimigoRun | undefined;
+  let melhor = Infinity;
+  for (const inimigo of e.inimigos) {
+    if (inimigo.hp <= 0 || inimigo.x <= p.x + .025 || inimigo.x >= 2) continue;
+    const nota = inimigo.x - p.x + Math.abs(inimigo.y + .04 - p.y) * .7;
+    if (nota < melhor) { alvo = inimigo; melhor = nota; }
+  }
+  let resgate: EstadoRun["prisioneiros"][number] | undefined;
+  if (!impacto && (!alvo || alvo.x - p.x > .26)) {
+    let menor = .9;
+    for (const aliado of e.prisioneiros) {
+      if (aliado.x >= 2 || (alvo && aliado.x > alvo.x - .09)) continue;
+      const dist = Math.hypot(aliado.x - p.x, aliado.y - p.y);
+      if (dist < menor) { resgate = aliado; menor = dist; }
+    }
+  }
+
+  // Sem alvo imediato, mantém posições distintas em vez de empilhar a equipe.
+  const baseX = .22 + (p.id % 3) * .09;
+  const baseY = .72 + (p.id % 4) * .042;
+  const alvoX = resgate?.x ?? (alvo ? Math.min(alvo.x - .18, baseX + .17) : baseX);
+  let alvoY = resgate?.y ?? (alvo ? alvo.y + .04 : baseY);
+  if (impacto) {
+    const cima = impacto.y - .104;
+    const baixo = impacto.y + .104;
+    alvoY = cima < .52 ? baixo : baixo > .9 ? cima : impacto.y >= p.y ? cima : baixo;
+  }
+  const x = limitado((limitado(alvoX, .08, .82) - p.x) / .085, -1, 1) * perfil.ritmo * (impacto ? .3 : 1);
+  const y = limitado((limitado(alvoY, .52, .9) - p.y) / .064, -1, 1) * perfil.ritmo;
+  const miraBoa = !!alvo && Math.abs(alvo.y - (p.y - .04)) <= perfil.mira;
+  const janela = (e.passo + p.id * 11) % 36 >= perfil.hesita;
+  const tiro = miraBoa && janela && !resgate;
+  let granada = false;
+  if (alvo && !impacto && !resgate && p.granadas > 0 && p.recarga <= 1 && janela) {
+    const dx = alvo.x - p.x;
+    const alvoAgrupado = e.inimigos.some(outro => outro !== alvo && outro.hp > 0 && Math.hypot(outro.x - alvo.x, outro.y - alvo.y) < .105);
+    const naTrajetoria = Math.abs(alvo.y - (p.y - .05 - dx / .012 * .005)) < .056;
+    granada = dx >= .075 && dx <= .22 && naTrajetoria && (alvo.hp >= 65 || alvoAgrupado);
+  }
+  return { x, y, tiro, granada, veiculo: !p.veiculo && p.blindagem > 0 && (p.hp < 55 || !!impacto) };
+}
+
 export function passoRun(e0:EstadoRun,ins:EntradaRun[]):EstadoRun{if(e0.terminou)return e0;const e:EstadoRun={...e0,jogadores:e0.jogadores.map(p=>({...p})),inimigos:e0.inimigos.map(x=>({...x})),balas:e0.balas.map(x=>({...x})),prisioneiros:e0.prisioneiros.map(x=>({...x}))};e.passo++;e.restante--;
 if(e.passo%80===0&&e.inimigos.length<12)e.inimigos.push({id:e.passo,x:.98,y:.68+aleatorio(e)*.2,hp:e.passo%400===0?80:35,tipo:e.passo%400===0?"mech":"drone",recarga:40});
 if(e.passo%600===0&&e.prisioneiros.length<2)e.prisioneiros.push({x:.55+aleatorio(e)*.3,y:.78,valor:100});
-for(const p of e.jogadores){if(!p.vivo){if(p.respawn>0)p.respawn--;else if(p.vidas>0){p.vivo=true;p.hp=100;p.x=.18;p.y=.72;}continue;}let q=ins[p.id]??{x:0,y:0,tiro:false,granada:false,veiculo:false};if(p.bot){const target=e.inimigos[0];q={x:0,y:0,tiro:!!target,granada:!!target&&p.granadas>0&&p.recarga===0,veiculo:false};}
+for(const p of e.jogadores){if(!p.vivo){if(p.respawn>0)p.respawn--;else if(p.vidas>0){p.vivo=true;p.hp=100;p.x=.18;p.y=.72;}continue;}let q=ins[p.id]??{x:0,y:0,tiro:false,granada:false,veiculo:false};if(p.bot)q=pensarBotRun(e,p);
 p.x=Math.max(.08,Math.min(.82,p.x+q.x*.006));p.y=Math.max(.52,Math.min(.9,p.y+q.y*.004));p.recarga=Math.max(0,p.recarga-1);
 if(q.veiculo&&p.blindagem>0){p.veiculo=!p.veiculo;p.blindagem=p.veiculo?p.blindagem:0;}
 if(q.granada&&p.granadas>0&&p.recarga===0){p.granadas--;p.recarga=45;e.balas.push({x:p.x,y:p.y-.05,vx:.012,vy:-.005,dano:45,dono:p.id,hostil:false,explosiva:true});}

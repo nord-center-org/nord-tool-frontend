@@ -18,7 +18,7 @@ import { lerPreferencia, menosMovimentoEfetivo } from "@/react-app/utils/tema";
  * Motor das Bombas Táticas (canvas 2D): arena em grade com bombas, chamas, itens, moedas e os corpos animados.
  * Também desenha no celular, a partir dos quadros da tela (espelho).
  */
-export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoBombas, bioma: Bioma, ganchos: GanchosMotor, etapaInicial = 0): MotorJogo {
+export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoBombas, bioma: Bioma, ganchos: GanchosMotor, etapaInicial = 0, demonstracao = false): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Arena do " + NOME_BOMBAS);
   canvas.className = "rounded-2xl shadow-2xl ring-4 ring-white/10";
@@ -30,11 +30,17 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   let chaveCenario = "";
   const hud = document.createElement("div");
   hud.className = "pointer-events-none absolute inset-x-3 top-1 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-white/10 bg-slate-900/95 px-3 py-2 text-[11px] text-slate-200 sm:inset-x-6 sm:text-xs";
-  const objetivo = document.createElement("span"), equipamento = document.createElement("span");
+  const objetivo = document.createElement("span"), equipamento = document.createElement("span"), relogio = document.createElement("span");
   objetivo.className = "font-bold text-amber-200";
   equipamento.className = "font-mono text-cyan-100";
-  hud.append(objetivo, equipamento);
-  caixa.appendChild(hud);
+  hud.className += " max-w-[calc(100%-4.5rem)]";
+  relogio.className = "font-mono tabular-nums text-white/90";
+  relogio.setAttribute("aria-label", "Tempo restante");
+  const habilidade = document.createElement("span");
+  habilidade.className = "w-full rounded bg-cyan-900/60 px-1.5 py-0.5 text-cyan-50";
+  hud.append(objetivo, equipamento, relogio, habilidade);
+  if (!demonstracao) caixa.appendChild(hud);
+  const tocar = (efeito: () => void) => { if (!demonstracao) efeito(); };
   const cena = criarCenaBombas3d(caixa, vagas);
   const movimento = window.matchMedia("(prefers-reduced-motion: reduce)");
   const prefereMenos = () => {
@@ -47,6 +53,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   const observadorMovimento = new MutationObserver(atualizarMovimento);
   observadorMovimento.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   const local = vagas.findIndex(v => v.privada) >= 0 ? vagas.findIndex(v => v.privada) : vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined);
+  const indiceHud = local >= 0 ? local : vagas.findIndex(v => !v.bot && !v.reserva && v.controle === undefined);
   const passadas = vagas.map(() => new PassadaBombas());
   const sprites = vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
   const particulas = new Particulas(450), textos = new Textos();
@@ -60,12 +67,14 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   let tempoTotal = 0;
 
   function atualizarHud(e: Estado) {
+    const segundos = segundosRestantes(e);
+    relogio.textContent = e.campanha ? "" : `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
     const caixas = e.grade.filter(c => c === "caixa").length;
     const vivos = e.jogadores.filter(j => j.vivo).length;
     objetivo.textContent = e.jogadores.length === 1
       ? e.modo === "moedas" ? `MISSÃO · ${e.jogadores[0].moedas}/${META_MOEDAS_SOLO} moedas` : `MISSÃO · ${caixas} caixas restantes`
       : e.modo === "moedas" ? "COLETE · Mais moedas até o fim do tempo" : `${e.modo === "times" ? "TIMES · Proteja seus aliados" : "ARENA · Último de pé"} · ${vivos}/${e.jogadores.length} em jogo`;
-    const j = e.jogadores[local];
+    const j = e.jogadores[indiceHud];
     equipamento.textContent = !j ? "A cor e o número identificam cada jogador" : !j.vivo
       ? e.modo === "moedas" ? `P${j.id + 1} · Retorno em ${Math.max(0, Math.ceil((j.respawnEm - e.passo) / PASSOS_POR_SEGUNDO))}s` : `P${j.id + 1} · Acompanhe a rodada`
       : `P${j.id + 1} · ${Math.max(0, j.bombas - e.bombas.filter(b => b.dono === j.id).length)}/${j.bombas} bombas · alcance ${j.fogo}${j.chute ? " · Chute" : ""}${j.detonador ? " · B: detonar" : j.luva ? " · B: arremessar" : ""}${j.escudo ? " · Escudo" : ""}${j.maldicao ? ` · Maldição ${Math.ceil((j.maldicaoAte - e.passo) / PASSOS_POR_SEGUNDO)}s` : ""}`;
@@ -75,7 +84,22 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       equipamento.textContent = c.transicaoEm ? "REGIÃO RESTAURADA · Próxima fase…" : vivos.length ? `${vivos.length} inimigos · ${vivos.find(o => o.tipo === "chefe") ? `Chefe: ${vivos[0].vida} de vida · ` : ""}Derrote todos para abrir o portal` : "PORTAL ABERTO · Siga até a saída verde";
       if (j && !j.vivo) equipamento.textContent = `START: entrar · custa 1 vida extra (${c.vidas} disponíveis)`;
     } else if (j && posicaoRevanche(e, j)) equipamento.textContent = `REVANCHE · Mova na borda · A: lançar · B: alcance ${j.revanche?.alcance} · Elimine para voltar`;
-    if (j?.montaria) equipamento.textContent += ` · Montaria ${j.montaria.tipo} · B: ${j.montaria.tipo === "vento" ? "disparada" : j.montaria.tipo === "pedra" ? "proteção" : "arremesso"}${e.passo < j.montaria.recargaAte ? ` (${Math.ceil((j.montaria.recargaAte - e.passo) / 60)}s)` : ""}`;
+    let dica = "";
+    if (j?.vivo) {
+      const montaria = j.montaria;
+      if (montaria) {
+        const recarga = Math.ceil((montaria.recargaAte - e.passo) / PASSOS_POR_SEGUNDO);
+        const nomes = { brasa: "Brasa · arremessar em linha livre", vento: "Vento · disparar enquanto anda", pedra: "Pedra · proteção breve" };
+        dica = `B (X no teclado) · ${nomes[montaria.tipo]}${recarga > 0 ? ` · recarga ${recarga}s` : " · pronta"}`;
+      } else if (j.detonador) {
+        dica = e.bombas.some(b => b.dono === j.id && b.remota && b.voo === 0)
+          ? "B (X no teclado) · detonar bomba remota"
+          : "Detonador equipado · plante uma bomba antes de detonar";
+      } else if (j.luva) dica = "B (X no teclado) · com a luva, arremesse a bomba aos pés";
+      else dica = "Sem habilidade ativa · quebre caixas para encontrar um ovo, luva ou detonador";
+    }
+    habilidade.hidden = !dica;
+    if (habilidade.textContent !== dica) habilidade.textContent = dica;
     const aviso = e.morteSubita ? " · ARENA FECHANDO: fuja dos X" : "";
     objetivo.textContent += aviso;
   }
@@ -85,7 +109,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     let explosoes = 0;
     for (const ev of eventos) {
       switch (ev.tipo) {
-        case "bomba": som.colocar(); break;
+        case "bomba": tocar(() => som.colocar()); break;
         case "explosao":
           explosoes++;
           tremor.adicionar(0.28 + ev.tamanho * 0.03);
@@ -97,13 +121,13 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           particulas.emitir(10, { x: ev.x + 0.5, y: ev.y + 0.5, cor: BIOMAS[e.bioma].caixa, tamanho: 0.18, gravidade: 9, total: 0.7, atrito: 0.95 }, 4);
           break;
         case "powerup":
-          if (ev.item === "caveira") som.maldicao(); else som.powerup();
+          if (ev.item === "caveira") tocar(() => som.maldicao()); else tocar(() => som.powerup());
           particulas.emitir(12, { x: ev.x + 0.5, y: ev.y + 0.5, cor: ev.item === "caveira" ? "#9ca3af" : "#fde047", tamanho: 0.14, forma: "faisca", total: 0.5 }, 3);
           textos.mostrar(ev.x + 0.5, ev.y, NOME_ITEM[ev.item], ev.item === "caveira" ? "#d1d5db" : CORES_JOGADORES[ev.jogador % 8], 1.1);
           ganchos.vibrarLocal(ev.jogador, 25);
           break;
         case "morte":
-          som.morte();
+          tocar(() => som.morte());
           tremor.adicionar(0.5);
           particulas.emitir(30, { x: ev.x + 0.5, y: ev.y + 0.5, cor: CORES_JOGADORES[ev.jogador % 8], tamanho: 0.16, gravidade: 7, total: 1.2, atrito: 0.96 }, 6);
           textos.mostrar(ev.x + 0.5, ev.y, `P${ev.jogador + 1} caiu!`, "#fff", 1.4);
@@ -111,31 +135,31 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           ganchos.morte(ev.jogador);
           break;
         case "escudo":
-          som.escudo();
+          tocar(() => som.escudo());
           particulas.emitir(16, { x: ev.x + 0.5, y: ev.y + 0.5, cor: "#c084fc", tamanho: 0.15, forma: "circulo", total: 0.6 }, 4);
           textos.mostrar(ev.x + 0.5, ev.y, "Escudo!", "#e9d5ff");
           break;
-        case "chute": som.chute(); break;
-        case "arremesso": som.arremesso(); break;
+        case "chute": tocar(() => som.chute()); break;
+        case "arremesso": tocar(() => som.arremesso()); break;
         case "moeda":
-          som.moeda();
+          tocar(() => som.moeda());
           particulas.emitir(8, { x: ev.x + 0.5, y: ev.y + 0.5, cor: "#fde047", tamanho: 0.12, forma: "faisca", total: 0.4 }, 3);
           break;
         case "bloco":
-          som.bloco();
+          tocar(() => som.bloco());
           quedas.push({ x: ev.x, y: ev.y, t: 0 });
           tremor.adicionar(0.08);
           break;
         case "morteSubita":
-          som.alerta();
-          som.acelerarMusica(170);
+          tocar(() => som.alerta());
+          tocar(() => som.acelerarMusica(170));
           textos.mostrar(e.largura / 2, e.altura / 2, "MORTE SÚBITA!", "#f87171", 2.2);
           break;
-        case "retorno": som.powerup(); textos.mostrar(ev.x, ev.y, "DE VOLTA!", "#67e8f9", 1.4); break;
+        case "retorno": tocar(() => som.powerup()); textos.mostrar(ev.x, ev.y, "DE VOLTA!", "#67e8f9", 1.4); break;
         case "fim": break;
       }
     }
-    if (explosoes) som.explosao(Math.min(3, explosoes));
+    if (explosoes) tocar(() => som.explosao(Math.min(3, explosoes)));
   }
 
   return {
@@ -172,8 +196,8 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         if (e.campanha.etapa !== etapa) { try { localStorage.setItem("nord-bombas-checkpoint-v1", String(e.campanha.etapa)); } catch { /* sem armazenamento */ } anteriores = e.jogadores.map(j => ({ x: j.x, y: j.y })); }
       } else passo(e, entradas);
       tratarEventos(e, e.eventos);
-      if (pendentes.length < 400) pendentes.push(...e.eventos);
-      if (e.duracao - e.passo === 10 * PASSOS_POR_SEGUNDO && e.modo === "moedas") som.acelerarMusica(175);
+      if (!demonstracao && pendentes.length < 400) pendentes.push(...e.eventos);
+      if (e.duracao - e.passo === 10 * PASSOS_POR_SEGUNDO && e.modo === "moedas") tocar(() => som.acelerarMusica(175));
       return e.terminado ? { vencedor: e.vencedor, time: e.campanha ? null : e.timeVencedor, definitiva: !!e.campanha, vencedores: e.campanha && e.vencedor !== null ? e.jogadores.filter(j => j.participando).map(j => j.id) : undefined, pontos: e.campanha ? e.jogadores.map(j => j.participando ? e.campanha!.pontos : 0) : undefined } : null;
     },
     desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
@@ -276,7 +300,8 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       for (const j of e.jogadores) {
         const p = posicaoRevanche(e, j); if (!p) continue;
         ctx.fillStyle = CORES_JOGADORES[j.id % 8]; ctx.fillRect(p.x * t + t * 0.1, p.y * t + t * 0.3, t * 0.8, t * 0.5);
-        desenharJogador(ctx, { ...j, vivo: true, direcao: p.direcao }, p, t, sprites[j.id], animacao, e.passo, false, reduzirMovimento, false);
+        passadas[j.id].atualizar(p.x, p.y, dt, true);
+        desenharJogador(ctx, { ...j, vivo: true, direcao: p.direcao }, p, t, sprites[j.id], animacao, e.passo, false, reduzirMovimento, passadas[j.id].intensidade > 0.05);
       }
       const vivos = e.jogadores.filter(j => j.vivo).sort((a, b) => a.y - b.y);
       for (const j of vivos) {

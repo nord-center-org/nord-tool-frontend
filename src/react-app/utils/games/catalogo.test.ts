@@ -20,7 +20,7 @@ test("32 jogos, ids únicos, 1 a 8 jogadores", () => {
 test("os 30 jogos públicos usam exclusivamente os nomes escolhidos, sem sufixo Nord-Edition", () => {
   const aprovados = {
     fighter: "Metal Slug", fps: "Krunker", ritmo: "Guitar hero", batata: "Hot Potato",
-    bombas: "Bomberman", caos: "Fast and Furious", cartas: "Uno", chefao: "Big Boss",
+    bombas: "Bomberman", caos: "Fast and Furious", cartas: "UNO", chefao: "Big Boss",
     coroa: "Usurper", mineracao: "Dynamike Rush", espacial: "Space Run", cozinha: "Overcooked",
     defesa: "Tower Defense", encaixe: "Tetris", masmorra: "Dungeon Knight", futebol: "Fifa Street",
     naval: "Naval war", horda: "Call of zombie", tycoon: "Banco imobiliário", kart: "Nord Kart Deluxe",

@@ -3,7 +3,7 @@ import { PassadaBombas } from "./passadaBombas.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AVISO_MORTE_SUBITA, ENTRADA_VAZIA, atingir, posicaoRevanche, INTERVALO_MORTE_SUBITA, META_MOEDAS_SOLO, PAVIO, velocidadeEfetiva, alcance, aplicar, avisosMorteSubita, celula, espiral, idx, largadas, mapaDePerigo, novaPartida, passo, type Configuracao, type Estado,
+  AVISO_MORTE_SUBITA, ENTRADA_VAZIA, atingir, posicaoRevanche, INTERVALO_MORTE_SUBITA, META_MOEDAS_SOLO, PAVIO, velocidadeEfetiva, alcance, aplicar, avisosMorteSubita, celula, espiral, idx, largadas, mapaDePerigo, novaPartida, passo, pensarBot, type Configuracao, type Estado,
 } from "./bombas.ts";
 
 const quatro = (bot: "facil" | "medio" | "dificil" | null = null): Configuracao => ({
@@ -129,6 +129,41 @@ test("bots difíceis sobrevivem mais que os fáceis (média de 6 partidas)", () 
     if (e.vencedor === 0 || e.vencedor === 2) vitoriasDificil++;
   }
   assert.ok(vitoriasDificil >= 3, `difíceis venceram ${vitoriasDificil} de 6`);
+});
+
+test("personalidades escolhem rotas distintas sob as mesmas oportunidades", () => {
+  function preparar(id: number, modo: Configuracao["modo"] = "sobrevivencia") {
+    const e = novaPartida({ ...quatro("dificil"), modo });
+    limpar(e);
+    e.moedas = [];
+    e.itens = [{ x: 3, y: 5, tipo: "fogo" }];
+    const bot = e.jogadores[id];
+    bot.bot = "dificil";
+    Object.assign(bot, { x: 5, y: 5, alvoX: 5, alvoY: 5, pensaEm: 0 });
+    for (const j of e.jogadores) if (j.id !== id) j.vivo = false;
+    Object.assign(e.jogadores[3], { x: 9, y: 5, vivo: true });
+    return { e, bot };
+  }
+
+  const cacador = preparar(0);
+  const coletor = preparar(1);
+  const moedas = preparar(0, "moedas");
+  assert.equal(pensarBot(cacador.e, cacador.bot).direcao, "direita");
+  assert.equal(pensarBot(coletor.e, coletor.bot).direcao, "esquerda");
+  assert.equal(pensarBot(moedas.e, moedas.bot).direcao, "esquerda");
+});
+
+test("perfis e pausas dos bots preservam uma simulacao reproduzivel", () => {
+  const configuracao = { ...quatro("dificil"), segundos: 18 };
+  const a = novaPartida(configuracao);
+  const b = novaPartida(configuracao);
+  for (let i = 0; i < 600; i++) {
+    passo(a, []);
+    passo(b, []);
+  }
+  assert.deepEqual(a, b);
+  assert.ok(a.jogadores.some(j => j.andou > 0));
+  assert.ok(new Set(a.jogadores.map(j => j.pensaEm)).size > 1);
 });
 
 test("modo moedas: termina no tempo e quem tem mais moedas vence", () => {
@@ -321,6 +356,25 @@ test("revanche: demora para entrar na borda, lança com cooldown e retorna ao el
   passo(e, []);
   assert.equal(rival.vivo, false); assert.equal(j.vivo, true); assert.equal(j.revanche, undefined);
   assert.ok(j.invulneravelAte > e.passo); assert.ok(e.eventos.some(ev => ev.tipo === "retorno"));
+});
+
+test("CPU eliminado patrulha a borda sem entrada humana e ainda consegue arremessar", () => {
+  const e = novaPartida(quatro()); limpar(e);
+  const j = e.jogadores[1];
+  e.jogadores.forEach((outro, i) => { outro.bot = i === 1 ? "medio" : null; });
+  j.invulneravelAte = 0; atingir(e, j);
+  for (let i = 0; i < 48; i++) passo(e, []);
+  const anterior = posicaoRevanche(e, j);
+  assert.ok(anterior);
+  let lancou = false;
+  for (let i = 0; i < 185 && !lancou; i++) {
+    passo(e, []);
+    lancou = e.bombas.some(b => b.revanche && b.dono === j.id);
+  }
+  const depois = posicaoRevanche(e, j);
+  assert.ok(depois);
+  assert.ok(Math.hypot(anterior.x - depois.x, anterior.y - depois.y) > 0.5);
+  assert.ok(lancou);
 });
 
 test("revanche não premia escudo, não existe em moedas e encerra na morte súbita", () => {

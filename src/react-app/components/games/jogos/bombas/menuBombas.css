@@ -1,0 +1,57 @@
+.bombas-menu {
+  --aceso: #ffd262;
+  --chapa: #14242b;
+  --linha: #40535a;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: auto;
+  color: #f5f5e9;
+  background: radial-gradient(ellipse at 80% 21%, #2a3932, transparent 44%), repeating-linear-gradient(130deg,#ffffff07 0 1px, transparent 1px 19px), #0a151a;
+}
+.bombas-menu__barra, .bombas-menu__grade { width: min(100% - 2rem, 1240px); margin-inline: auto; }
+.bombas-menu__barra { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding-block: max(1rem, env(safe-area-inset-top)) .6rem; border-bottom: 1px solid var(--linha); }
+.bombas-menu__barra > span, .bombas-menu__barra button, .bombas-menu__tag, .bombas-menu__legenda { display: flex; align-items: center; gap: .55rem; }
+.bombas-menu__barra > span, .bombas-menu__tag { font: 750 .71rem/1.2 ui-monospace, monospace; letter-spacing: .16em; color: var(--aceso); }
+.bombas-menu button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.bombas-menu__barra button, .bombas-menu__ajustes button, .bombas-monitor__barra button {
+  min-height: 44px; display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .7rem; color: inherit;
+  border: 1px solid var(--linha); background: #16282f; font-size: .8rem; font-weight: 700;
+}
+.bombas-menu__barra button:hover, .bombas-menu__ajustes button:hover, .bombas-monitor__barra button:hover { border-color: var(--aceso); }
+.bombas-menu__grade { display: grid; grid-template-columns: minmax(15rem, .83fr) minmax(0, 1.45fr); gap: clamp(1rem, 4vw, 3.4rem); align-items: center; padding-block: clamp(1rem, 5vh, 4rem); }
+.bombas-menu__painel h1 {
+  font: 950 clamp(2.4rem, 5vw, 4.75rem)/.95 system-ui, sans-serif; letter-spacing: -.075em; text-transform: uppercase;
+  overflow-wrap: anywhere; margin: .36em 0 .22em; text-shadow: 0 .055em #976120, 0 .085em #000;
+}
+.bombas-menu__chamada { max-width: 36ch; line-height: 1.5; color: #c8d4d5; }
+.bombas-menu__acoes { display: grid; gap: .65rem; margin-block: 1.25rem 1rem; }
+.bombas-acao {
+  min-height: 62px; display: grid; grid-template-columns: 1.5rem 1fr 1rem; gap: .65rem; align-items: center;
+  text-align: left; padding: .55rem 1rem .55rem .85rem; border: 1px solid #587079; border-left: .32rem solid #78b4a3;
+  background: linear-gradient(135deg,#2a4448,#14262c 64%); box-shadow: 0 3px #03090b;
+  position: relative;
+}
+.bombas-acao::after { content: ""; position: absolute; right: 0; top: 0; width: 9px; height: 9px; background: linear-gradient(45deg, transparent 49%, #80a1a2 50%); }
+.bombas-acao:hover { filter: brightness(1.2); }
+.bombas-acao--arena { background: repeating-linear-gradient(135deg, transparent 0 12px,#22150013 12px 24px), linear-gradient(105deg,#ffdc7d,#ecad45); color: #201507; border-color: #e9a23c; border-left-color: #ffffff; }
+.bombas-acao strong, .bombas-acao small { display: block; }
+.bombas-acao strong { font-size: 1.02rem; text-transform: uppercase; letter-spacing: .045em; }
+.bombas-acao small { margin-top: .18rem; opacity: .88; font-size: .74rem; }
+.bombas-acao > svg:last-child { width: 16px; }
+.bombas-menu__ajustes { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .8rem; }
+.bombas-monitor { margin: 0; border: 1px solid #6c8079; padding: 0; min-width: 0; box-shadow: 0 0 0 4px #071417, 0 20px 40px #0008; background: #0b1b21; }
+.bombas-monitor__barra, .bombas-monitor figcaption { display: flex; align-items: center; justify-content: space-between; padding: .35rem .7rem; gap: .4rem; font: 700 .67rem/1.3 ui-monospace,monospace; letter-spacing: .05em; }
+.bombas-monitor__barra span { display: flex; align-items: center; gap: .5rem; color: #d7ffdf; }
+.bombas-monitor__barra i { width: 8px; height: 8px; border-radius: 50%; background: #a4ff9d; box-shadow: 0 0 9px #8ade81; }
+.bombas-monitor__barra button { min-height: 40px; font-size: .7rem; }
+.bombas-monitor__palco { display: grid; place-items: center; position: relative; height: clamp(230px,50vh,510px); overflow: hidden; background: radial-gradient(#354c48,#0a151b 75%); }
+.bombas-monitor__palco canvas { max-width: 100%; margin-top: 0 !important; }
+.bombas-monitor figcaption { color: #acbec3; background: repeating-linear-gradient(140deg,#d09c3d33 0 8px, #14282f 8px 15px) no-repeat 0 0 / 100% 3px; padding-block: .75rem .55rem; }
+.bombas-menu__legenda { grid-column: 1/-1; padding-top: .75rem; border-top: 1px solid var(--linha); color: #bdcbcc; flex-wrap: wrap; font-size: .76rem; }
+.bombas-menu__legenda span { border-left: 1px solid var(--linha); padding-inline-start: .55rem; }
+@media (max-width: 720px) {
+  .bombas-menu__grade { grid-template-columns: minmax(0,1fr); }
+  .bombas-menu__painel h1 { font-size: clamp(2.4rem, 9.4vw, 4rem); }
+  .bombas-monitor__palco { height: clamp(175px, 54vw, 285px); }
+}

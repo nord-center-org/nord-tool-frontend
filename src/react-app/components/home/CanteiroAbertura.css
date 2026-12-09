@@ -1,0 +1,73 @@
+.nt-obra-stage,.nt-obra-canvas,.nt-obra-fallback,.nt-obra-luz {position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+.nt-obra-canvas {opacity:0;transition:opacity .55s ease}
+.nt-obra-webgl .nt-obra-canvas {opacity:1}
+.nt-obra-webgl .nt-obra-fallback {opacity:0;visibility:hidden}
+.nt-obra-luz {background:linear-gradient(0deg,#091a3242,transparent 45%),radial-gradient(ellipse at 50% 60%,transparent 40%,#14283a23)}
+.nt-publica-hero {isolation:isolate; background:#15253b;}
+.nt-publica-hero .nt-obra-stage {z-index:-1;}
+.nt-publica-layout {max-width:1536px;margin:auto;min-height:100dvh;display:grid;grid-template-columns:1fr;align-content:start;gap:1.6rem;padding:max(1.2rem,env(safe-area-inset-top)) 1rem 1.6rem;}
+.nt-publica-call {color:#f9faff;padding:1rem .4rem 0;min-height:9rem;text-shadow:0 2px 12px #0c1c2abe;}
+.nt-publica-call p:first-child{letter-spacing:.26em;font-size:.67rem;font-weight:900;text-transform:uppercase;color:#ffdfa4;}
+.nt-publica-call-title{font-size:clamp(1.7rem,4.8vw,3.35rem);font-weight:900;line-height:1.03;letter-spacing:-.06em;margin-top:.45rem;max-width:15.5ch;}
+.nt-publica-call-note {display:none;}
+.nt-publica-hero::before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#0a1c32aa,#112a4040 21%,#0d203461 36%,#0c1c31f5 88%);}
+.nt-publica-form {width:min(100%,25rem);justify-self:center;margin-top:2.55rem;}
+.nt-publica-card {border:1px solid #e2e8f0bb;background:#fffffff5;box-shadow:0 30px 63px #020a1c85, 0 1px 0 white inset;}
+@media (min-width:900px) and (orientation:landscape) {
+ .nt-publica-layout{grid-template-columns:minmax(23rem,1fr) minmax(21rem,28rem);align-items:center;align-content:center;gap:1rem;padding:5rem clamp(2rem,6vw,7rem) 2rem;}
+ .nt-publica-call{align-self:end;max-width:24rem;padding:1.2rem 1rem 1.05rem;border-left:2px solid #ffd275;background:linear-gradient(100deg,#071c30c9,#071c3020);min-height:0;}
+ .nt-publica-call-note{display:block;font-size:.88rem;color:#edf6ff;max-width:28ch;margin-top:.7rem;}
+ .nt-publica-form {justify-self:end;}
+ .nt-publica-hero::before {background:linear-gradient(90deg,#081b3233,transparent 55%,#08213b42),linear-gradient(0deg,#12263fb0,transparent 52%);}
+}
+@media (max-width:899px), (orientation:portrait) {
+ .nt-publica-hero {
+   --nt-cena-mobile: clamp(11.5rem, 34svh, 22rem);
+   background: radial-gradient(ellipse at 50% 45%, #273d54, transparent 70%), #101f32;
+ }
+ .nt-publica-hero::before { display:none; }
+ .nt-publica-hero .nt-obra-stage { height:var(--nt-cena-mobile); bottom:auto; }
+ .nt-publica-hero .nt-obra-luz {
+   background:linear-gradient(180deg,#1022358c, transparent 48%, transparent 78%, #14263b 100%);
+ }
+ .nt-publica-layout {
+   min-height:100svh; gap:0;
+   padding:0 clamp(.75rem,4vw,1.4rem) max(1.5rem,env(safe-area-inset-bottom));
+ }
+ .nt-publica-call {
+   box-sizing:border-box; height:var(--nt-cena-mobile); min-height:0;
+   padding:max(.9rem,env(safe-area-inset-top)) .25rem 0;
+ }
+ .nt-publica-call-title {font-size:clamp(1.42rem,6vw,2.3rem);max-width:17ch;}
+ .nt-publica-form { margin-top:.5rem; }
+ .nt-publica-card { padding:1.2rem clamp(.85rem,4vw,1.45rem); background:#fff; }
+ .nt-publica-card-head { min-height:3.45rem; padding-inline-start:3.35rem; text-align:start; }
+ .nt-publica-card-head h1 { font-size:1.65rem; }
+ .nt-publica-card-head p { margin-top:.2rem; }
+ .nt-publica-hero .nt-mascote {
+   top:1.15rem; left:2.65rem; z-index:11; animation:none; pointer-events:none;
+ }
+ .nt-publica-hero .nt-mascote > div { width:3rem; height:3rem; }
+ .nt-publica-hero .nt-mascote > div > :is(img,svg) { width:100%; height:100%; overflow:hidden; }
+ .nt-publica-card input { font-size:1rem; scroll-margin-bottom:1.25rem; }
+}
+@media (min-width:600px) and (orientation:portrait) {
+ .nt-publica-hero { --nt-cena-mobile: clamp(18rem, 40svh, 28rem); }
+ .nt-publica-call { padding-inline:clamp(1rem,5vw,3rem); }
+ .nt-publica-form { width:min(100%,28rem); margin-top:.7rem; }
+}
+@media(prefers-reduced-motion:reduce){.nt-obra-canvas,.nt-publica-hero .nt-cartao,.nt-publica-hero .nt-mascote,.nt-publica-hero .nt-letra{animation:none!important;transition:none!important;}}
+
+
+/* As falas acompanham os personagens projetados em 3D. */
+.nt-desfile-falas {position:absolute;inset:0;pointer-events:none;}
+.nt-desfile-falas span {position:absolute;max-width:min(14rem,42%);transform:translate(-50%,-100%);padding:.35rem .6rem;border:1px solid #a9bac3;border-radius:.6rem;background:#f9fbf8;color:#182e41;box-shadow:0 4px 14px #14283c57;text-align:center;font:800 clamp(9px,1.15vw,13px)/1.22 system-ui,sans-serif;}
+.nt-obra-webgl ~ .nt-equipe-obra .nt-passeio {animation:none;}
+.nt-obra-webgl ~ .nt-equipe-obra {padding-top:2.4rem;}
+
+/* O login e o Início não exibem mais a animação 2D enquanto o 3D carrega. */
+.nt-obra-stage[data-canteiro-periodo="manha"] {background:linear-gradient(160deg,#a9d1df,#d6e6e4 72%,#7a9694)}
+.nt-obra-stage[data-canteiro-periodo="tarde"] {background:linear-gradient(160deg,#b18087,#e7bbb0 72%,#8a8591)}
+.nt-obra-stage[data-canteiro-periodo="noite"] {background:linear-gradient(160deg,#13253b,#28425e 72%,#233744)}
+
+.nt-obra-stage[data-movimento-reduzido] .nt-obra-fallback * { animation-play-state: paused !important; }

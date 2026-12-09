@@ -7,7 +7,7 @@ import { bibliotecaLocal, type JogoLocal } from "@/react-app/games-player/biblio
 import FichaJogo from "./FichaJogo";
 import ArteConsole from "./ArteConsole";
 import SalaSnesOnline from "../rede/SalaSnesOnline";
-import { SNES_ONLINE_HABILITADO, type SessaoSnes } from "../rede/useSessaoSnes";
+import type { SessaoSnes } from "../rede/useSessaoSnes";
 import type { FiltrosCentral, Jogo } from "@/react-app/utils/games/catalogo";
 
 function MarcaImportado({ compartilhado = false }: { compartilhado?: boolean }) {
@@ -128,9 +128,9 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
     });
   }
 
-  function jogarDaConta(jogo: JogoDaNuvem) {
+  function jogarDaConta(jogo: IsoCatalogo & { tipo: "ps2" }) {
     void operacaoConta("Preparando o jogo neste aparelho…", async () => {
-      const local = jogo.tipo === "ps2" ? await catalogoIso.preparar(dono, jogo, setProgresso) : await bibliotecaConta.preparar(dono, jogo, setProgresso);
+      const local = await catalogoIso.preparar(dono, jogo, setProgresso);
       window.location.assign("/games-player/"+local.tipo+"/index.html?jogo="+encodeURIComponent(local.id));
     });
   }
@@ -223,7 +223,7 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
   const fichaNuvem = comuns.find(j => "catalogo-" + j.id === ficha);
   const fichaLocal = jogos.find(j => "local-" + j.id === ficha);
   const jogoDaFicha = fichaNuvem ?? fichaLocal;
-  const snesOnline = SNES_ONLINE_HABILITADO && dono && fichaNuvem?.tipo === "snes" ? fichaNuvem : null;
+  const snesOnline = dono && fichaNuvem?.tipo === "snes" ? fichaNuvem : null;
   function abrirFicha(chave: string) {
     if (chave.startsWith("nativo-")) abrirNativo(chave.slice("nativo-".length));
     else { setErro(""); setFicha(chave); setEdicao(null); }
@@ -420,15 +420,20 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
       descricao={fichaNuvem ? "Jogo importado do catálogo compartilhado." : "Jogo importado e disponível neste aparelho."}
       capa={fichaNuvem?.tipo === "snes" ? <CapaDoCatalogo id={fichaNuvem.id} revisao={fichaNuvem.revisaoCapa} /> : fichaLocal?.capa ? <ImagemDaCapa arquivo={fichaLocal.capa} /> : <ArteConsole tipo={jogoDaFicha.tipo} />}
       aoFechar={() => { setFicha(null); setEdicao(null); }}
-      aoJogar={snesOnline ? undefined : () => {
-        if (fichaNuvem) jogarDaConta(fichaNuvem);
-        else if (fichaLocal) window.location.assign("/games-player/"+fichaLocal.tipo+"/index.html?jogo="+encodeURIComponent(fichaLocal.id));
+      aoJogar={jogoDaFicha.tipo === "snes" ? undefined : () => {
+        if (fichaNuvem?.tipo === "ps2") jogarDaConta(fichaNuvem);
+        else if (fichaLocal?.tipo === "ps2") window.location.assign("/games-player/"+fichaLocal.tipo+"/index.html?jogo="+encodeURIComponent(fichaLocal.id));
       }} bloqueado={!!operacao || progresso !== null}>
       {edicao && podePublicar && <form className="space-y-2 rounded-xl border border-white/15 p-3" onSubmit={e => { e.preventDefault(); renomear(edicao, edicao.nome); }}>
         <label className="grid gap-1 text-sm font-bold">Nome do jogo<input autoFocus value={edicao.nome} maxLength={120} required onChange={e => setEdicao({ ...edicao, nome: e.target.value })} className="min-h-10 rounded-lg border border-white/20 bg-slate-900 px-2 font-normal text-white" /></label>
         <div className="flex gap-3"><button disabled={!!operacao || !edicao.nome.trim()} className="font-bold text-cyan-200 disabled:opacity-50">Salvar nome</button><button type="button" onClick={() => setEdicao(null)} className="text-slate-300">Cancelar</button></div>
       </form>}
-      {snesOnline && <SalaSnesOnline sessao={sessaoSnes} jogo={snesOnline} aoJogarLocal={() => jogarDaConta(snesOnline)} ocupado={!!operacao} />}
+      {snesOnline && <SalaSnesOnline sessao={sessaoSnes} jogo={snesOnline} ocupado={!!operacao} />}
+      {jogoDaFicha.tipo === "snes" && !snesOnline && <p role="status" className="text-sm text-cyan-100">
+        {statusConta === "carregando" ? "Carregando o catálogo online."
+          : statusConta === "indisponivel" ? "Não foi possível acessar o catálogo online. Recarregue a página."
+          : "Este jogo só está neste aparelho. Para abrir uma sala, use a versão do catálogo compartilhado."}
+      </p>}
       {operacao && <p role="status" className="text-sm text-cyan-100">{operacao} {progresso !== null ? `${progresso}%` : ""}</p>}
       {erro && <p role="alert" className="text-sm text-amber-200">{erro}</p>}
     </FichaJogo>}

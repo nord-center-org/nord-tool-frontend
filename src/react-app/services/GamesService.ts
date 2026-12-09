@@ -31,11 +31,12 @@ export interface GameSala { codigo: string; jogo: string; vaga: number; anfitria
 
 export interface ReplaySnes { geracao: number; quadros: unknown[]; disponivel: boolean; ate: number }
 
-export interface SalaSnesPublica { codigo: string; jogo: string; jogadores: number; espectadores: number; anfitriaoConectado: boolean; emPartida: boolean; anfitriaoNome?: string; maxJogadores?: number; nomesJogadores?: string[] }
+export interface SalaSnesPublica { codigo: string; jogo: string; jogadores: number; espectadores: number; anfitriaoConectado: boolean; emPartida: boolean; anfitriaoNome?: string; maxJogadores?: number; nomesJogadores?: string[]; podeSincronizar?: boolean }
 
 /** Salas do multiplayer (celular como controle). */
 export const salasService = {
   criar: (jogo: string) => apiFetch<GameSala>("/games/salas", { method: "POST", body: JSON.stringify({ jogo }) }),
+  listarNativas: (signal?: AbortSignal) => apiFetch<SalaSnesPublica[]>("/games/salas", { cache: "no-store", signal }),
   listarSnes: (signal?: AbortSignal) => apiFetch<SalaSnesPublica[]>("/games/salas/snes", { cache: "no-store", signal }),
   quadrosSnes: (codigo: string, desde: number, signal?: AbortSignal) => apiFetch<ReplaySnes>(`/games/salas/snes/${encodeURIComponent(codigo)}/quadros?desde=${desde}`, { cache: "no-store", signal }),
   encerrarSnes: (codigo: string) => apiFetch<void>(`/games/salas/snes/${encodeURIComponent(codigo)}`, { method: "DELETE" }),

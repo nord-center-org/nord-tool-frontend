@@ -45,7 +45,7 @@ export function criarEstadoBatata(op: { semente: number; bots?: (Dificuldade | n
   const n = Math.max(1, Math.min(8, bots.length + 1));
   const jogadores = Array.from({ length: n }, (_, id) => {
     const ang = -Math.PI / 2 + 2 * Math.PI * id / n;
-    return { id, bot: id === 0 ? null : bots[id - 1] ?? "medio", x: .5 + Math.cos(ang) * .32,
+    return { id, bot: id === 0 ? null : bots[id - 1] ?? null, x: .5 + Math.cos(ang) * .32,
       y: .5 + Math.sin(ang) * .32, vivo: true, pontos: 0, dashAte: 0, protegidoAte: 0 };
   });
   const e: EstadoBatata = { semente: op.semente >>> 0, passo: 0, restante: BATATA_DURACAO, jogadores,
@@ -118,16 +118,63 @@ export function passoBatata(estado: EstadoBatata, entradas: EntradaBatata[]): { 
 }
 
 /** Vetor de perseguição/fuga para os bots. */
+const PERFIL_BATATA: Record<Dificuldade, { passo: number; erro: number; risco: number }> = {
+  facil: { passo: .86, erro: .22, risco: .19 },
+  medio: { passo: .94, erro: .13, risco: .23 },
+  dificil: { passo: 1, erro: .06, risco: .28 },
+};
+
+function parede(v: number) {
+  return Math.max(0, .16 - v) / .16 - Math.max(0, v - .84) / .16;
+}
+
 export function direcaoBotBatata(e: EstadoBatata, jogador: number, tick: number): EntradaBatata {
   const p = e.jogadores[jogador];
-  if (!p?.vivo) return { x: 0, y: 0, dash: false };
-  const alvo = e.portador === jogador
-    ? e.jogadores.filter(x => x.vivo && x.id !== jogador).sort((a, b) => distancia(p, b) - distancia(p, a))[0]
-    : e.portador === null ? null : e.jogadores[e.portador];
-  if (!alvo) return { x: Math.sin(tick / 53 + jogador) * .7, y: Math.cos(tick / 61 + jogador) * .7, dash: tick % 95 === jogador * 4 };
-  const sinal = e.portador === jogador ? -1 : 1;
-  const x = alvo.x - p.x, y = alvo.y - p.y, d = Math.hypot(x, y) || 1;
-  const perto = d < .18;
-  return { x: sinal * x / d, y: sinal * y / d, dash: perto && tick % 80 === jogador * 5 };
+  if (!p?.vivo || !p.bot) return { x: 0, y: 0, dash: false };
+  const perfil = PERFIL_BATATA[p.bot];
+  const carrega = e.portador === jogador;
+  const aviso = carrega && e.pavio < BATATA_TPS * 2;
+  let alvo: JogadorBatata | undefined;
+  if (carrega) {
+    // Evita reenviar para quem ainda está protegido; aproxima quem logo ficará livre.
+    let melhor = Infinity;
+    for (const candidato of e.jogadores) {
+      if (!candidato.vivo || candidato === p) continue;
+      const espera = Math.max(0, candidato.protegidoAte - e.passo);
+      if (espera >= e.pavio) continue;
+      const nota = distancia(p, candidato) + espera * .0035;
+      if (nota < melhor) { alvo = candidato; melhor = nota; }
+    }
+  } else if (e.portador !== null) {
+    alvo = e.jogadores[e.portador];
+  }
+
+  const desvio = Math.sin(tick / 49 + jogador * 1.9) * perfil.erro;
+  if (!alvo) {
+    const angulo = tick / 95 + jogador * 1.9;
+    return { x: Math.cos(angulo) * .45 + parede(p.x) * .4, y: Math.sin(angulo) * .45 + parede(p.y) * .4, dash: false };
+  }
+  const dx = alvo.x - p.x, dy = alvo.y - p.y;
+  const dist = Math.hypot(dx, dy);
+  const angulo = Math.atan2(dy, dx) + (carrega ? 0 : Math.PI) + desvio;
+  const correcao = carrega ? .08 : .9;
+  const lateralX = parede(p.x);
+  const lateralY = parede(p.y);
+  let x = Math.cos(angulo) + lateralX * correcao;
+  let y = Math.sin(angulo) + lateralY * correcao;
+  // Quando o lado livre da fuga esbarra na parede, segue pela lateral em vez de travar no limite.
+  if (!carrega && Math.abs(lateralX) > .5 && Math.cos(angulo) * lateralX < 0) {
+    y += (p.y < .35 ? 1 : p.y > .65 ? -1 : jogador % 2 === 0 ? -1 : 1) * .8 * Math.abs(lateralX);
+  }
+  if (!carrega && Math.abs(lateralY) > .5 && Math.sin(angulo) * lateralY < 0) {
+    x += (p.x < .35 ? 1 : p.x > .65 ? -1 : jogador % 2 === 0 ? 1 : -1) * .8 * Math.abs(lateralY);
+  }
+  const norma = Math.max(1, Math.hypot(x, y));
+  const ritmo = aviso ? 1 : carrega ? perfil.passo : dist < perfil.risco ? 1 : .67;
+  const podeTransferir = alvo.protegidoAte <= e.passo + 1;
+  const dash = tick >= p.dashAte && (carrega
+    ? podeTransferir && dist > .075 && dist < (aviso ? perfil.risco : .12)
+    : p.protegidoAte <= e.passo + 4 && dist < perfil.risco && dist > .025);
+  return { x: x / norma * ritmo, y: y / norma * ritmo, dash };
 }
 function distancia(a: {x:number;y:number}, b: {x:number;y:number}) { return Math.hypot(a.x - b.x, a.y - b.y); }

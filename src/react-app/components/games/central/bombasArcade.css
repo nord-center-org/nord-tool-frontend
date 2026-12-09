@@ -1,0 +1,73 @@
+.arcade-bombas {
+  background: radial-gradient(ellipse at 75% 45%, #543826, #111722 70%);
+}
+.arcade-bombas__palco {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden;
+  background:
+    linear-gradient(110deg, #151b2a, #53403166),
+    repeating-linear-gradient(0deg, #0004 0 2px, transparent 2px 58px),
+    repeating-linear-gradient(90deg, #0004 0 2px, transparent 2px 58px),
+    #384049;
+}
+.arcade-bombas__palco::after {
+  position: absolute; inset: 0; pointer-events: none; content: "";
+  background: linear-gradient(90deg, #10141fee 0%, #10141fdd 27%, #10141f66 48%, transparent 68%),
+              linear-gradient(0deg, #0b101bcc, transparent 30%, transparent 75%, #0b101b66);
+}
+.arcade-bombas__palco .bombas-monitor {
+  height: 100%; border: 0; background: none; box-shadow: none;
+}
+.arcade-bombas__palco .bombas-monitor__palco {
+  position: absolute; inset: 0 0 0 14%; height: auto; overflow: visible; background: none;
+}
+.arcade-bombas__palco .bombas-monitor__palco canvas {
+  transform: translateX(5%) scale(1.3); border-radius: 0;
+}
+.arcade-bombas__palco .bombas-monitor__barra, .arcade-bombas__palco figcaption {
+  position: absolute; right: clamp(.8rem,3vw,2.5rem); z-index: 2;
+  background: #101723ed; border: 1px solid #fff4; border-radius: .6rem;
+}
+.arcade-bombas__palco .bombas-monitor__barra { bottom: max(1rem, env(safe-area-inset-bottom)); }
+.arcade-bombas__palco figcaption { top: max(1rem, env(safe-area-inset-top)); padding: .65rem; }
+.arcade-bombas__palco .bombas-monitor__barra button { min-height: 40px; }
+.arcade-bombas__cabecalho { text-align: left; }
+.arcade-bombas__cabecalho h1 { font-size: clamp(2.3rem, 6vw, 5.6rem); }
+.arcade-bombas__conteudo { padding-bottom: 4.5rem; pointer-events: none; }
+.arcade-bombas__conteudo button { pointer-events: auto; }
+.arcade-bombas__pista { max-width: 29rem; width: 100%; }
+.arcade-bombas__pista nav { max-width: none; }
+.arcade-bombas__grade { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.arcade-bombas__tecla {
+  --face: #243c5d; --luz: #7eabec; --sombra: #0a1324;
+  position: relative; min-width: 0; min-height: 96px; display: grid; justify-items: start; align-content: center;
+  gap: .3rem; padding: .68rem .85rem; border-radius: 1rem .6rem 1rem .6rem; border: 2px solid var(--luz);
+  background: radial-gradient(ellipse at 24% 4%, color-mix(in srgb, var(--luz), transparent 63%), transparent 73%), var(--face);
+  box-shadow: 0 5px 0 var(--sombra), inset 0 1px 0 #fffa, inset 0 -4px 0 #0004, 0 8px 17px #0009;
+  color: #fff; text-align: left; transition: transform .15s, filter .15s;
+}
+.arcade-bombas__tecla[data-command="online"] { --face: #8a2f1a; --luz: #ffbb62; --sombra: #3a140b; }
+.arcade-bombas__tecla[data-command="opcoes"] { --face: #23495a; --luz: #8adcf3; --sombra: #09212f; }
+.arcade-bombas__tecla[data-command="salas"] { --face: #435927; --luz: #b6de72; --sombra: #1a2d0b; }
+.arcade-bombas__tecla[data-command="voltar"] { --face: #4d366b; --luz: #cbb2fc; --sombra: #211333; }
+.arcade-bombas__tecla[data-current="true"], .arcade-bombas__tecla:hover {
+  filter: brightness(1.15);
+  box-shadow: 0 5px 0 var(--sombra), inset 0 1px 0 #fffc, inset 0 -4px 0 #0004, 0 0 20px color-mix(in srgb, var(--luz), transparent 60%);
+}
+.arcade-bombas__tecla:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.arcade-bombas__tecla:active { transform: translateY(3px); }
+.arcade-bombas__tecla b { font: 850 clamp(.74rem, 1.6vw, 1rem)/1.2 system-ui,sans-serif; text-shadow: 0 2px #0007; overflow-wrap: anywhere; }
+.arcade-bombas__tecla img, .arcade-bombas__tecla svg { width: 46px; height: 40px; filter: drop-shadow(0 3px 0 #0007); }
+.arcade-bombas__rodape { text-align: left; }
+@media (max-width: 700px) {
+  .arcade-bombas__conteudo { align-content: end; padding-top: max(25dvh, 9rem); }
+  .arcade-bombas__palco .bombas-monitor__palco { inset: -14% 0 12%; }
+  .arcade-bombas__palco .bombas-monitor__palco canvas { transform: scale(1.14); }
+  .arcade-bombas__palco::after { background: linear-gradient(0deg,#10141f 0%,#10141fe5 33%,#10141f44 60%,transparent 92%); }
+  .arcade-bombas__palco figcaption { font-size: .56rem; }
+  .arcade-bombas__tecla { min-height: 78px; padding: .48rem .6rem; }
+  .arcade-bombas__tecla svg { width: 37px; height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) { .arcade-bombas__tecla { transition: none; } }
+
+.arcade-bombas__tecla[data-command="historia"] { --face: #6b452b; --luz: #eed494; --sombra: #30201a; }
+.arcade-bombas__tecla[data-command="voltar"]:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 60px; grid-auto-flow: column; grid-template-columns: auto 1fr; align-items:center; }

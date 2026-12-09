@@ -1,26 +1,244 @@
-import type {Entrada} from "@/react-app/utils/games/bombas";
-import {criarEstadoMicro,entradaMicro,passoMicro,type EstadoMicro,type ModoMicro,type PistaMicro} from "@/react-app/utils/games/microCorrida";
-import type {FasePartida,GanchosMotor,MotorJogo,VagaJogo} from "../../comum/MolduraPartida";
-import {CORES_JOGADORES} from "../../central/sprites";
-const CORES=["#38bdf8","#fb7185","#fbbf24","#a78bfa","#34d399","#fb923c","#f472b6","#a3e635"];
-export function criarMotorMicro(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoMicro,pista:PistaMicro,ganchos:GanchosMotor):MotorJogo{
-const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","Corrida de Micro-Pistas");caixa.appendChild(canvas);const ctx=canvas.getContext("2d")!;
-let w=1,h=1,dpr=1,estado:EstadoMicro|null=null;const avisados=new Set<number>();
-function redimensionar(){dpr=Math.min(2,window.devicePixelRatio||1);w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-8);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);}redimensionar();const ro=new ResizeObserver(redimensionar);ro.observe(caixa);
-function controles(i:number,entradas:Entrada[]){const c=estado?.carros[i];if(vagas[i]?.bot&&c){const b=c;const target=[{x:.5,y:.15},{x:.82,y:.5},{x:.5,y:.85},{x:.18,y:.5}][b.checkpoint%4];const desired=Math.atan2(target.y-b.y,target.x-b.x);const turn=Math.atan2(Math.sin(desired-b.angulo),Math.cos(desired-b.angulo));return{x:Math.max(-1,Math.min(1,turn*2)),y:-.7,turbo:b.turbo>50&&Math.abs(turn)<.3};}const e=entradas[i];return entradaMicro(e?.direcao??null,e?.eixoX,e?.eixoY,e?.a??false);}
-return{
- iniciarRodada(){estado=criarEstadoMicro({jogadores:vagas.length,modo,pista,bots:vagas.map(v=>v.bot?"medio":null)});avisados.clear();},
- passo(entradas:Entrada[]){if(!estado)return null;estado=passoMicro(estado,estado.carros.map((_,i)=>controles(i,entradas)));for(const [i,c]of estado.carros.entries())if(!c.vivo&&!avisados.has(i)){avisados.add(i);ganchos.morte(i);}return estado.terminou?{vencedor:estado.vencedor,pontos:estado.carros.map(c=>c.pontos)}:null;},
- placar(){return{tempo:estado?Math.ceil(estado.restante/60):90,jogadores:vagas.map((_,i)=>({vivo:estado?.carros[i]?.vivo??true,texto:estado?estado.carros[i].voltas+" voltas":"—"}))};},
- redimensionar,
- desenhar(_a:number,_dt:number,fase:FasePartida,vencedor:number|null){if(!estado)return;ctx.fillStyle=pista==="oficina"?"#854d0e":pista==="cafe"?"#92400e":"#166534";ctx.fillRect(0,0,w,h);ctx.fillStyle=pista==="oficina"?"#a16207":pista==="cafe"?"#b45309":"#15803d";ctx.fillRect(w*.025,h*.04,w*.95,h*.92);
-ctx.fillStyle="#166534";ctx.beginPath();ctx.ellipse(w*.5,h*.5,w*.37,h*.40,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#334155";ctx.beginPath();ctx.ellipse(w*.5,h*.5,w*.30,h*.32,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=pista==="oficina"?"#64748b":pista==="cafe"?"#65a30d":"#84cc16";ctx.beginPath();ctx.ellipse(w*.5,h*.5,w*.22,h*.23,0,0,Math.PI*2);ctx.fill();
-ctx.setLineDash([10,10]);ctx.strokeStyle="#fef3c7";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(w*.5,h*.5,w*.30,h*.32,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
-if(pista==="oficina"){ctx.fillStyle="#fef3c7";ctx.fillRect(w*.03,h*.08,w*.10,h*.05);ctx.fillStyle="#7c2d12";ctx.fillRect(w*.84,h*.83,w*.11,h*.06);}else if(pista==="cafe"){ctx.fillStyle="#d6d3d1";ctx.beginPath();ctx.arc(w*.12,h*.18,Math.min(w,h)*.055,0,Math.PI*2);ctx.fill();ctx.fillStyle="#713f12";ctx.fillRect(w*.82,h*.12,w*.10,h*.14);}else{ctx.fillStyle="#dc2626";ctx.fillRect(w*.43,h*.07,w*.14,h*.04);ctx.fillRect(w*.43,h*.89,w*.14,h*.04);}
-const start=ctx.createLinearGradient(0,h*.14,0,h*.2);start.addColorStop(0,"#fff");start.addColorStop(1,"#94a3b8");ctx.fillStyle=start;ctx.fillRect(w*.49,h*.14,w*.02,h*.04);
-estado.carros.forEach((c,i)=>{if(!c.vivo)return;const x=c.x*w,y=c.y*h,s=Math.max(10,Math.min(w,h)*.032);ctx.save();ctx.translate(x,y);ctx.rotate(c.angulo);ctx.fillStyle=CORES[i%8];ctx.shadowColor=CORES[i%8];ctx.shadowBlur=8;ctx.beginPath();ctx.roundRect(-s,-s*.55,s*2,s*1.1,s*.3);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle="#0f172a";ctx.fillRect(s*.35,-s*.35,s*.38,s*.7);ctx.restore();ctx.fillStyle=CORES_JOGADORES[i%8];ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillText("P"+(i+1),x,y-s);});
-ctx.fillStyle="#fff";ctx.font="bold 13px system-ui";ctx.textAlign="left";ctx.fillText("TEMPO "+Math.ceil(estado.restante/60)+"s",14,20);
-if(fase==="fimRodada"||fase==="fimPartida"){ctx.fillStyle="rgba(2,6,23,.6)";ctx.fillRect(0,0,w,h);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 26px system-ui";ctx.fillText(vencedor===null?"Fim da corrida":(vagas[vencedor]?.nome||"Jogador")+" venceu!",w/2,h/2);}
-},
-destruir(){ro.disconnect();canvas.remove();}
-};}
+import type { Entrada } from "@/react-app/utils/games/bombas";
+import { classificacaoMicro, criarEstadoMicro, diferencaAngularMicro, entradaMicro, passoMicro, pontoPistaMicro, trechoMicro, PISTAS_MICRO,
+  MICRO_LARGADA, MICRO_MEIA_PISTA, MICRO_SETOR, MICRO_TEMPO, MICRO_TPS, MICRO_VOLTAS,
+  type CarroMicro, type EstadoMicro, type MelhoriasMicro, type ModoMicro, type PistaMicro } from "@/react-app/utils/games/microCorrida";
+import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
+
+import { criarVisualMicro3d } from "./VisualMicro3d";
+
+const CORES = ["#38bdf8", "#fb7185", "#fbbf24", "#a78bfa", "#34d399", "#fb923c", "#f472b6", "#a3e635"];
+const TAU = 2 * Math.PI, AMOSTRAS = 128;
+const tempoVolta = (passos: number) => (passos / MICRO_TPS).toFixed(2).replace(".", ",") + " s";
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoMicro, pista: PistaMicro, ganchos: GanchosMotor, mostrarHud = true, melhorias?: MelhoriasMicro, aoResultado?: (ordem: number[]) => void): MotorJogo {
+  const canvas = document.createElement("canvas");
+  canvas.className = "relative rounded-xl";
+  canvas.setAttribute("aria-label", "Pista de Fórmula 1");
+  caixa.appendChild(canvas);
+  const ctx = canvas.getContext("2d")!;
+  const fundo = document.createElement("canvas"), terreno = fundo.getContext("2d")!;
+  const tema = PISTAS_MICRO[pista];
+  let w = 1, h = 1, escala = 1, ox = 0, oy = 0, dpr = 1;
+  const montar = () => criarEstadoMicro({ jogadores: vagas.length, modo, pista, bots: vagas.map(v => v.bot), melhorias });
+  let estado = montar(), anterior = estado;
+  const visual = criarVisualMicro3d(caixa, pista, estado.carros.map(c => CORES[c.id % CORES.length]));
+  let eu = Math.max(0, vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined));
+  let posicoes = classificacaoMicro(estado);
+  const atualizar = (e: EstadoMicro) => { anterior = estado; estado = e; posicoes = classificacaoMicro(estado); };
+  const sx = (x: number) => ox + escala * x, sy = (y: number) => oy + escala * y;
+
+  function ponto(a: number, faixa = 0) {
+    const p = pontoPistaMicro(pista, a, faixa);
+    return { x: sx(p.x), y: sy(p.y) };
+  }
+
+  function caminho(faixa: number) {
+    terreno.beginPath();
+    for (let i = 0; i <= AMOSTRAS; i++) {
+      const p = ponto(MICRO_LARGADA + TAU * i / AMOSTRAS, faixa);
+      if (i === 0) terreno.moveTo(p.x, p.y); else terreno.lineTo(p.x, p.y);
+    }
+    terreno.closePath();
+  }
+
+  function grade() {
+    const n = 10;
+    for (let i = 0; i < n; i++) {
+      const f = -MICRO_MEIA_PISTA + 2 * MICRO_MEIA_PISTA * i / n;
+      const g = -MICRO_MEIA_PISTA + 2 * MICRO_MEIA_PISTA * (i + 1) / n;
+      for (let j = 0; j < 2; j++) {
+        const a = MICRO_LARGADA + .025 * j;
+        const p = ponto(a, f), q = ponto(a, g), r = ponto(a + .025, g), s = ponto(a + .025, f);
+        terreno.beginPath(); terreno.moveTo(p.x, p.y); terreno.lineTo(q.x, q.y);
+        terreno.lineTo(r.x, r.y); terreno.lineTo(s.x, s.y); terreno.closePath();
+        terreno.fillStyle = (i + j) % 2 ? "#f8fafc" : "#0f172a"; terreno.fill();
+      }
+    }
+  }
+
+  function desenharPista() {
+    terreno.fillStyle = tema.externo; terreno.fillRect(0, 0, w, h);
+    const passo = Math.max(10, escala / 24);
+    terreno.fillStyle = "#ffffff12";
+    for (let y = passo * .5; y < h; y += passo) for (let x = passo * .5; x < w; x += passo) terreno.fillRect(x, y, 2, 2);
+    caminho(MICRO_MEIA_PISTA + .034); terreno.fillStyle = "#18302e"; terreno.fill();
+    caminho(MICRO_MEIA_PISTA); terreno.fillStyle = tema.asfalto; terreno.fill();
+    caminho(-MICRO_MEIA_PISTA); terreno.fillStyle = tema.grama; terreno.fill();
+    const setores = tema.trechos ?? [];
+    for (const t of setores) {
+      const inicio = MICRO_LARGADA + TAU * t.inicio, fim = MICRO_LARGADA + TAU * t.fim;
+      terreno.beginPath();
+      for (let i = 0; i <= 28; i++) {
+        const a = ponto(inicio + (fim - inicio) * i / 28, -MICRO_MEIA_PISTA);
+        if (i === 0) terreno.moveTo(a.x, a.y); else terreno.lineTo(a.x, a.y);
+      }
+      for (let i = 28; i >= 0; i--) {
+        const a = ponto(inicio + (fim - inicio) * i / 28, MICRO_MEIA_PISTA);
+        terreno.lineTo(a.x, a.y);
+      }
+      terreno.closePath();
+      terreno.fillStyle = t.tipo === "areia" ? "#ba8a4c" : t.tipo === "ponte" ? "#557180" : "#202837";
+      terreno.fill();
+    }
+    for (const lado of [-1, 1]) {
+      terreno.lineWidth = Math.max(3, escala * .011);
+      for (let i = 0; i < AMOSTRAS; i++) {
+        const p = ponto(MICRO_LARGADA + (TAU * i / AMOSTRAS), MICRO_MEIA_PISTA * lado);
+        const q = ponto(MICRO_LARGADA + (TAU * (i + 1) / AMOSTRAS), MICRO_MEIA_PISTA * lado);
+        terreno.strokeStyle = (i >> 1) % 2 ? tema.p2 : tema.p1;
+        terreno.beginPath(); terreno.moveTo(p.x, p.y); terreno.lineTo(q.x, q.y); terreno.stroke();
+      }
+    }
+    caminho(0);
+    terreno.lineWidth = 1.5; terreno.strokeStyle = "#e2e8f04d";
+    terreno.setLineDash([escala * .013, escala * .019]); terreno.stroke(); terreno.setLineDash([]);
+    for (let i = 1; i <= 3; i++) for (const f of [-.056, .047]) {
+      const p = ponto(MICRO_LARGADA + MICRO_SETOR * i, f), q = ponto(MICRO_LARGADA + MICRO_SETOR * i, f + .009);
+      terreno.strokeStyle = "#fde68ab8"; terreno.lineWidth = 2;
+      terreno.beginPath(); terreno.moveTo(p.x, p.y); terreno.lineTo(q.x, q.y); terreno.stroke();
+    }
+    grade();
+    terreno.textAlign = "center"; terreno.textBaseline = "middle"; terreno.fillStyle = "#e2e8f0";
+    terreno.font = "900 " + Math.max(11, escala * .032) + "px monospace";
+    terreno.fillText("FÓRMULA 1", w * .5, h * .5 - escala * .023);
+    terreno.fillStyle = "#e2e8f0b8"; terreno.font = "bold " + Math.max(8, escala * .017) + "px monospace";
+    terreno.fillText("NORD GRAND PRIX", w * .5, h * .5 + escala * .024);
+  }
+
+  function redimensionar() {
+
+    w = Math.max(1, caixa.clientWidth); h = Math.max(1, caixa.clientHeight);
+    dpr = Math.min(1.75, window.devicePixelRatio || 1, Math.sqrt(2_400_000 / (w * h)));
+    escala = Math.max(1, Math.min(w, h) * .98); ox = (w - escala) / 2; oy = (h - escala) / 2;
+    canvas.width = fundo.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = fundo.height = Math.max(1, Math.round(h * dpr));
+    canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); terreno.setTransform(dpr, 0, 0, dpr, 0, 0);
+    desenharPista();
+    visual?.redimensionar(w, h, dpr);
+  }
+
+  function carro(c: CarroMicro, a: number) {
+    const p = anterior.carros[c.id] ?? c;
+    const x = sx(lerp(p.x, c.x, a)), y = sy(lerp(p.y, c.y, a));
+    const lado = Math.max(10, escala * .027), cor = CORES[c.id % CORES.length];
+    ctx.save(); ctx.translate(x, y); ctx.rotate(p.angulo + diferencaAngularMicro(c.angulo, p.angulo) * a);
+    ctx.scale(lado, lado);
+    if (c.impulsionando) {
+      ctx.fillStyle = "#38bdf880"; ctx.beginPath(); ctx.moveTo(-.78, -.36);
+      ctx.lineTo(-2 - c.id % 3 * .13, 0); ctx.lineTo(-.78, .36); ctx.fill();
+      ctx.fillStyle = "#e0f2fe"; ctx.beginPath(); ctx.moveTo(-.7, -.16); ctx.lineTo(-1.44, 0);
+      ctx.lineTo(-.7, .16); ctx.fill();
+    } else if (!c.asfalto && c.acelerando) {
+      ctx.fillStyle = "#dbcab477"; ctx.beginPath(); ctx.arc(-1, .12, .22, 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = "#02061780"; ctx.fillRect(-.88, -.49, 1.89, 1.13);
+    ctx.fillStyle = "#080e1c";
+    for (const v of [-.64, .43]) for (const m of [-1, 1]) ctx.fillRect(v, .35 * m - .2, .34, .40);
+    ctx.fillStyle = cor;
+    ctx.fillRect(-.88, -.55, .24, 1.1); ctx.fillRect(.65, -.43, .18, .86);
+    ctx.beginPath(); ctx.moveTo(-.77, -.32); ctx.lineTo(-.27, -.34); ctx.lineTo(.62, -.14);
+    ctx.lineTo(.95, 0); ctx.lineTo(.62, .14); ctx.lineTo(-.27, .34); ctx.lineTo(-.77, .32); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(-.15, 0, .20, 0, TAU); ctx.fill();
+    ctx.fillStyle = c.impacto > 5 ? "#fecaca" : "#f8fafc"; ctx.fillRect(-.23, -.1, .17, .20);
+    if (c.id === eu) { ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = .065; ctx.strokeRect(-.95, -.6, 1.98, 1.20); }
+    ctx.restore();
+    ctx.font = "bold " + Math.max(10, lado * .64) + "px monospace"; ctx.textAlign = "center";
+    ctx.lineWidth = 3; ctx.strokeStyle = "#111827"; ctx.strokeText("P" + (c.id + 1), x, y - lado);
+    ctx.fillStyle = "#f8fafc"; ctx.fillText("P" + (c.id + 1), x, y - lado);
+  }
+
+  function hud(c: CarroMicro) {
+    const largura = Math.min(w - 16, 365), x = (w - largura) / 2;
+    if (largura < 90) return;
+    ctx.fillStyle = "#060d1ce8"; ctx.beginPath(); ctx.roundRect(x, 7, largura, 43, 9); ctx.fill();
+    const pos = posicoes.findIndex(v => v.id === c.id) + 1;
+    const volta = modo === "copa" ? String(c.voltas) : Math.min(c.voltas + 1, MICRO_VOLTAS) + "/" + MICRO_VOLTAS;
+    const velocidade = Math.round(Math.hypot(c.vx, c.vy) * 23000);
+    ctx.textAlign = "center"; ctx.font = "bold " + (w < 390 ? 10 : 12) + "px monospace"; ctx.fillStyle = "#f8fafc";
+    ctx.fillText("P" + pos + "/" + estado.carros.length + "   VOLTA " + volta + "   " + Math.ceil(estado.restante / MICRO_TPS) + "s   " + velocidade + " km/h", w / 2, 24);
+    ctx.textAlign = "left"; ctx.fillText("TURBO", x + 10, 41);
+    const barW = largura - 64;
+    ctx.fillStyle = "#334155"; ctx.fillRect(x + 55, 33, barW, 7);
+    ctx.fillStyle = c.impulsionando ? "#a5f3fc" : "#38bdf8"; ctx.fillRect(x + 55, 33, barW * c.turbo / 100, 7);
+  }
+
+  redimensionar();
+  const ro = new ResizeObserver(redimensionar); ro.observe(caixa);
+  return {
+    iniciarRodada() { estado = montar(); anterior = estado; posicoes = classificacaoMicro(estado); },
+    passo(entradas: Entrada[]) {
+      atualizar(passoMicro(estado, estado.carros.map((_, i) => {
+        const e = entradas[i]; return entradaMicro(e?.direcao ?? null, e?.eixoX, e?.eixoY, e?.a ?? false, e?.b ?? false);
+      })));
+      for (const c of estado.carros) if (c.impacto >= 10 && (anterior.carros[c.id]?.impacto ?? 0) < 10) ganchos.vibrarLocal(c.id, 22);
+      if (estado.terminou && !anterior.terminou && aoResultado) {
+        const vencedor = estado.vencedor;
+        aoResultado(vencedor === null ? posicoes.map(c => c.id) :
+          [vencedor, ...posicoes.filter(c => c.id !== vencedor).map(c => c.id)]);
+      }
+      return estado.terminou ? { vencedor: estado.vencedor, pontos: estado.carros.map(c => c.pontos) } : null;
+    },
+    placar() {
+      return { tempo: Math.ceil(estado.restante / MICRO_TPS), alerta: estado.restante < 10 * MICRO_TPS,
+        jogadores: estado.carros.map(c => ({ vivo: true, texto: "P" + (posicoes.findIndex(v => v.id === c.id) + 1)
+          + " · " + c.voltas + (c.voltas === 1 ? " volta" : " voltas") + (c.melhorVolta == null ? "" : " · " + tempoVolta(c.melhorVolta)) })),
+      };
+    },
+    redimensionar,
+    desenhar(alpha: number, _dt: number, fase: FasePartida, vencedor: number | null) {
+      const a = Math.max(0, Math.min(1, alpha));
+      ctx.clearRect(0, 0, w, h);
+      const poses = visual && estado.carros.map(c => {
+        const p = anterior.carros[c.id] ?? c;
+        return { x: lerp(p.x, c.x, a), y: lerp(p.y, c.y, a),
+          angulo: p.angulo + diferencaAngularMicro(c.angulo, p.angulo) * a,
+          turbo: c.impulsionando, fora: !c.asfalto && c.acelerando, impacto: c.impacto };
+      });
+      if (visual && poses && visual.desenhar(poses)) {
+        if (canvas.dataset.visual !== "3d") canvas.dataset.visual = "3d";
+        poses.forEach(({ x, y }, i) => {
+          const pt = visual.telaPara(x, y);
+          const deslocamento = Math.max(11, escala * .021);
+          ctx.textAlign = "center"; ctx.font = "bold 11px monospace";
+          ctx.strokeStyle = "#0a1321"; ctx.lineWidth = 3;
+          const rotulo = i === eu ? "P" + (i + 1) + " ▼" : "P" + (i + 1);
+          ctx.strokeText(rotulo, pt.x, pt.y - deslocamento);
+          ctx.fillStyle = i === eu ? "#fef3c7" : "#f8fafc";
+          ctx.fillText(rotulo, pt.x, pt.y - deslocamento);
+        });
+      } else {
+        if (canvas.dataset.visual !== "2d") canvas.dataset.visual = "2d";
+        ctx.drawImage(fundo, 0, 0, w, h);
+        estado.carros.forEach(c => carro(c, a));
+      }
+      const c = estado.carros[eu] ?? estado.carros[0]; if (mostrarHud) hud(c);
+      const areia = c.asfalto && trechoMicro(pista, Math.atan2(c.y - .5, c.x - .5))?.tipo === "areia";
+      if ((!c.asfalto || areia) && fase === "jogando") {
+        ctx.textAlign = "center"; ctx.font = "bold 12px monospace";
+        ctx.fillStyle = "#020617d9"; ctx.fillRect(w / 2 - 53, h - 35, 106, 25);
+        ctx.fillStyle = "#fde68a"; ctx.fillText(areia ? "AREIA" : "FORA DA PISTA", w / 2, h - 18);
+      }
+      if (fase === "fimRodada" || fase === "fimPartida") {
+        ctx.fillStyle = "#020617be"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#f8fafc"; ctx.textAlign = "center"; ctx.font = "bold 22px monospace";
+        ctx.fillText(vencedor === null ? "Bandeirada final" : "P" + (vencedor + 1) + " venceu!", w / 2, h / 2);
+        ctx.font = "bold 13px monospace"; ctx.fillStyle = "#bae6fd";
+        if (c.melhorVolta != null) ctx.fillText("Melhor volta: " + tempoVolta(c.melhorVolta), w / 2, h / 2 + 25);
+      }
+    },
+    quadro(para) { return { eu: para, estado }; },
+    aplicar(dado) {
+      const d = dado as { eu?: number; estado?: EstadoMicro } | null;
+      const e = d?.estado;
+      if (!e || e.pista !== pista || e.modo !== modo || !Number.isFinite(e.restante) || e.restante < 0
+        || e.restante > MICRO_TEMPO || !Array.isArray(e.carros) || e.carros.length !== vagas.length
+        || !e.carros.every((c, i) => c && c.id === i && [c.x, c.y, c.vx, c.vy, c.angulo, c.turbo, c.voltas, c.checkpoint].every(Number.isFinite)
+          && c.x >= 0 && c.x <= 1 && c.y >= 0 && c.y <= 1 && c.turbo >= 0 && c.turbo <= 100)) return;
+      if (typeof d.eu === "number" && Number.isInteger(d.eu) && d.eu >= 0 && d.eu < vagas.length) eu = d.eu;
+      atualizar(e);
+    },
+    destruir() { ro.disconnect(); visual?.destruir(); canvas.remove(); },
+  };
+}

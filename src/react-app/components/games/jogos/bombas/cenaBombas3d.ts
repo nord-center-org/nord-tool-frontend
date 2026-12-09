@@ -65,11 +65,23 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
   personagens.forEach((p, i) => { const sp = etiqueta(`P${i + 1}`, CORES_JOGADORES[i % 8]); sp.position.y = 1.72; p.grupo.add(sp); });
   const montarias = vagas.map(() => { const m = criarMontariaBombas3d(); cena.add(m.grupo); return m; });
   const configuracoes = vagas.map(v => JSON.stringify(v.avatar));
+  type MovimentoRevanche = { x: number; y: number; angulo: number; curva: number; fase: number; bomba?: number };
+  const movimentoRevanche: (MovimentoRevanche | undefined)[] = vagas.map(() => undefined);
+  const geoRoda = geo(new THREE.CylinderGeometry(0.127, 0.127, 0.062, 12));
+  geoRoda.rotateX(Math.PI / 2);
+  const pneu = padrao("#172632", { roughness: 0.91 });
+  const aco = padrao("#b2c1cc", { metalness: 0.25 });
   const carros = vagas.map((_v, i) => {
     const g = new THREE.Group();
     const base = new THREE.Mesh(geo(new RoundedBoxGeometry(0.72, 0.24, 0.55, 2, 0.06)), padrao(CORES_JOGADORES[i % 8])); g.add(base);
     const faixa = new THREE.Mesh(cubo, padrao("#172c40")); faixa.scale.set(0.78, 0.08, 0.6); faixa.position.y = -0.08; g.add(faixa);
-    g.visible = false; cena.add(g); return g;
+    const apoio = new THREE.Mesh(cubo, aco); apoio.scale.set(0.57, 0.04, 0.42); apoio.position.y = 0.135; g.add(apoio);
+    const trava = new THREE.Mesh(cubo, aco); trava.scale.set(0.48, 0.055, 0.06); trava.position.set(0, 0.51, 0.24); g.add(trava);
+    const rodas = [-1, 1].flatMap(x => [-1, 1].map(z => {
+      const roda = new THREE.Mesh(geoRoda, pneu);
+      roda.position.set(x * 0.38, 0.032, z * 0.173); g.add(roda); return roda;
+    }));
+    g.visible = false; cena.add(g); return { grupo: g, rodas };
   });
   const inimigos = Array.from({ length: 12 }, () => {
     const g = new THREE.Group();
@@ -168,7 +180,7 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
         }
       }
     },
-    reiniciar() { faiscas = []; chaveMapa = ""; bombas.forEach(b => { b.grupo.visible = false; bombasLivres.push(b); }); bombas.clear(); },
+    reiniciar() { faiscas = []; chaveMapa = ""; movimentoRevanche.fill(undefined); bombas.forEach(b => { b.grupo.visible = false; bombasLivres.push(b); }); bombas.clear(); },
     desenhar(e: Estado, anteriores: { x: number; y: number }[], alfa: number, dt: number, fase: FasePartida, vencedor: number | null, reduzir: boolean) {
       tempo += dt;
       const box = caixa.getBoundingClientRect();
@@ -190,11 +202,40 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
         const ant = anteriores[i] ?? j, a = fase === "jogando" ? alfa : 1;
         const venceu = fase !== "jogando" && fase !== "contagem" && (e.timeVencedor !== null ? e.timeVencedor === j.time : vencedor === i);
         const borda = posicaoRevanche(e, j);
-        p.atualizar(borda ? { ...j, vivo: true, direcao: borda.direcao } : j, borda?.x ?? ant.x + (j.x - ant.x) * a, borda?.y ?? ant.y + (j.y - ant.y) * a, dt, venceu, reduzir);
-        p.grupo.position.y = borda ? 0.96 : j.montaria ? 0.76 : 0.1;
-        montarias[i].atualizar(j, ant.x + (j.x - ant.x) * a, ant.y + (j.y - ant.y) * a, dt);
-        carros[i].visible = !!borda;
-        if (borda) carros[i].position.set(borda.x + 0.5, 1.0, borda.y + 0.5);
+        const carro = carros[i];
+        carro.grupo.visible = !!borda;
+        if (borda) {
+          const anterior = movimentoRevanche[i];
+          const reiniciar = !anterior || Math.hypot(borda.x - anterior.x, borda.y - anterior.y) > 1.1;
+          const angulo = ({ baixo: 0, cima: Math.PI, esquerda: -Math.PI / 2, direita: Math.PI / 2 })[borda.direcao];
+          const movimento: MovimentoRevanche = reiniciar ? { x: borda.x, y: borda.y, angulo, curva: 0, fase: 0 } : anterior;
+          const fator = reduzir || dt <= 0 ? 1 : 1 - Math.exp(-Math.min(dt, 0.064) * 34);
+          const dx = (borda.x - movimento.x) * fator, dy = (borda.y - movimento.y) * fator;
+          const erro = angulo - movimento.angulo;
+          movimento.angulo += Math.atan2(Math.sin(erro), Math.cos(erro)) * fator;
+          const lateral = dx * Math.cos(angulo) - dy * Math.sin(angulo);
+          const curvaAlvo = Math.max(-1, Math.min(1, lateral / (4 * Math.max(dt, 1 / 120))));
+          movimento.x += dx; movimento.y += dy;
+          movimento.curva += (curvaAlvo - movimento.curva) * fator;
+          // Use actual travel; no movement means the wheels do not turn.
+          movimento.fase -= lateral / 0.127;
+          const lancada = e.bombas.find(b => b.dono === i && b.revanche && b.voo > 0);
+          if (lancada && movimento.bomba !== lancada.id) {
+            movimento.bomba = lancada.id;
+            p.reagir("arremesso");
+          }
+          movimentoRevanche[i] = movimento;
+          p.atualizar({ ...j, vivo: true, direcao: borda.direcao }, movimento.x, movimento.y, dt, false, reduzir, movimento);
+          p.grupo.position.y = 1.147;
+          carro.grupo.position.set(movimento.x + 0.5, 0.99, movimento.y + 0.5);
+          carro.grupo.rotation.y = movimento.angulo;
+          for (const roda of carro.rodas) roda.rotation.z = reduzir ? 0 : movimento.fase;
+        } else {
+          movimentoRevanche[i] = undefined;
+          p.atualizar(j, ant.x + (j.x - ant.x) * a, ant.y + (j.y - ant.y) * a, dt, venceu, reduzir);
+          p.grupo.position.y = j.montaria ? 0.76 : 0.1;
+        }
+        montarias[i].atualizar(j, ant.x + (j.x - ant.x) * a, ant.y + (j.y - ant.y) * a, dt, reduzir);
       });
       inimigos.forEach((mesh, i) => {
         const o = e.campanha?.inimigos[i]; mesh.visible = !!o && o.vida > 0;
@@ -222,7 +263,10 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
         let x = b.x, y = b.y;
         if (b.voo > 0) { x = b.origemX + (b.destinoX - b.origemX) * voo; y = b.origemY + (b.destinoY - b.origemY) * voo; }
         else if (b.deslizando) { const dir = { cima: [0, -1], baixo: [0, 1], esquerda: [-1, 0], direita: [1, 0] }[b.deslizando]; x += dir[0] * b.progresso; y += dir[1] * b.progresso; }
-        mesh.grupo.position.set(x + 0.5, b.voo > 0 && !reduzir ? Math.sin(voo * Math.PI) * 1.7 : 0, y + 0.5);
+        const alturaVoo = b.voo > 0
+          ? (b.revanche ? 1.75 * (1 - voo) : 0) + (reduzir ? 0 : Math.sin(voo * Math.PI) * (b.revanche ? 0.84 : 1.7))
+          : 0;
+        mesh.grupo.position.set(x + 0.5, alturaVoo, y + 0.5);
         const pulso = reduzir ? 1 : 1 + Math.sin(tempo * (8 + (1 - Math.min(1, b.pavio / PAVIO)) * 12)) * 0.045;
         mesh.corpo.scale.set(0.30 * pulso, 0.30 / pulso, 0.30 * pulso);
         mesh.arco.geometry.setDrawRange(0, Math.max(1, Math.ceil((b.remota ? 1 : Math.max(0, Math.min(1, b.pavio / PAVIO))) * 40)) * 6);

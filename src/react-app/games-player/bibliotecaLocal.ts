@@ -9,6 +9,7 @@ export type JogoLocal = {
 };
 
 type BibliotecaLocal = {
+  shaDosBytes(bytes: ArrayBuffer): Promise<string>;
   listar(dono: string): Promise<JogoLocal[]>;
   importar(dono: string, arquivo: File, progresso?: (pct: number) => void): Promise<JogoLocal>;
   importarIsoEmBlocos(dono: string, meta: { id: string; nome: string; bytes: number }, receber: (escrever: (bloco: Blob, inicio: number) => Promise<void>) => Promise<void>): Promise<JogoLocal>;
