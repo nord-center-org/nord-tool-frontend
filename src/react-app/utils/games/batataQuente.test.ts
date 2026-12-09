@@ -55,3 +55,40 @@ test("limite da rodada é 90 segundos e os bots calculam vetor de movimento", ()
   const a = direcaoBotBatata(e, 1, 10);
   assert.equal(Math.hypot(a.x, a.y) > 0, true);
 });
+
+test("preserva jogadores humanos remotos e a dificuldade do elenco", () => {
+  const e = criarEstadoBatata({ semente: 5, bots: [null, "facil", "dificil"] });
+  assert.deepEqual(e.jogadores.map(p => p.bot), [null, null, "facil", "dificil"]);
+});
+
+test("portador persegue e adversário foge, com dash contextual", () => {
+  const e = criarEstadoBatata({ semente: 5, bots: ["dificil", "medio"] });
+  const [, a, b] = e.jogadores;
+  Object.assign(a, { x: .45, y: .5 });
+  Object.assign(b, { x: .59, y: .5 });
+  e.jogadores[0].vivo = false;
+  e.portador = a.id;
+  e.pavio = 70;
+  const persegue = direcaoBotBatata(e, a.id, 10);
+  const desvia = direcaoBotBatata(e, b.id, 10);
+  assert.ok(persegue.x > .9, "portador se aproxima de quem pode receber");
+  assert.ok(desvia.x > .9, "adversário se afasta do portador");
+  assert.equal(persegue.dash, true);
+  a.dashAte = 25;
+  assert.equal(direcaoBotBatata(e, a.id, 10).dash, false);
+  a.dashAte = 0;
+  b.protegidoAte = e.passo + 23;
+  assert.equal(direcaoBotBatata(e, a.id, 10).dash, false);
+});
+
+test("bot em fuga descola da parede e não toma controle humano", () => {
+  const e = criarEstadoBatata({ semente: 5, bots: ["dificil"] });
+  const [a, b] = e.jogadores;
+  Object.assign(a, { x: .89, y: .5 });
+  Object.assign(b, { x: .965, y: .5 });
+  e.portador = a.id;
+  const fuga = direcaoBotBatata(e, b.id, 5);
+  assert.ok(fuga.x < .3, "evita insistir contra a parede");
+  assert.ok(Math.abs(fuga.y) > .45, "encontra saída pela lateral");
+  assert.deepEqual(direcaoBotBatata(e, a.id, 5), { x: 0, y: 0, dash: false });
+});

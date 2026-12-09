@@ -803,6 +803,9 @@ function buscar(e: Estado, j: Jogador, perigo: number[], objetivo: (x: number, y
 
 const REACAO: Record<Dificuldade, number> = { facil: 26, medio: 12, dificil: 3 };
 const ERRO: Record<Dificuldade, number> = { facil: 0.18, medio: 0.06, dificil: 0 };
+type EstiloBot = "coletor" | "cacador" | "cauteloso";
+const ESTILOS_BOT: readonly EstiloBot[] = ["cacador", "coletor", "cauteloso"];
+const OPOSTA: Record<Direcao, Direcao> = { cima: "baixo", baixo: "cima", esquerda: "direita", direita: "esquerda" };
 
 /** Decide a entrada do bot (só repensa quando chega numa casa ou quando o tempo de reação passa). */
 export function pensarBot(e: Estado, j: Jogador): Entrada {
@@ -812,16 +815,20 @@ export function pensarBot(e: Estado, j: Jogador): Entrada {
     const dx = j.alvoX - j.x, dy = j.alvoY - j.y;
     return { direcao: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "direita" : "esquerda") : (dy > 0 ? "baixo" : "cima"), a: false, b: false };
   }
-  if (e.passo < j.pensaEm) return { direcao: null, a: false, b: false };
-  j.pensaEm = e.passo + REACAO[dif];
+  if (e.passo < j.pensaEm) return ENTRADA_VAZIA;
   const r = rng(e.passo * 31 + j.id * 7919);
-  const entrada = decidir(e, j, dif, r);
-  if (entrada.a) j.pensaEm = e.passo + 1; // Uma bomba recém-plantada pede fuga imediata.
+  const estilo = ESTILOS_BOT[j.id % ESTILOS_BOT.length];
+  const perigo = mapaDePerigo(e);
+  const aqui = naCasa(j);
+  const sobAmeaca = perigo[idx(e, aqui.x, aqui.y)] !== Infinity;
+  const entrada = decidir(e, j, dif, estilo, r, perigo);
+  const hesitacao = estilo === "cauteloso" ? 4 : estilo === "coletor" ? 2 : 0;
+  // Reacao escalonada por jogador, sem variar a velocidade fisica nem interromper a passada.
+  j.pensaEm = e.passo + (entrada.a ? 1 : sobAmeaca && entrada.direcao ? 2 : REACAO[dif] + hesitacao + Math.floor(r() * 6));
   return entrada;
 }
 
-function decidir(e: Estado, j: Jogador, dif: Dificuldade, r: () => number): Entrada {
-  const perigo = mapaDePerigo(e);
+function decidir(e: Estado, j: Jogador, dif: Dificuldade, estilo: EstiloBot, r: () => number, perigo: number[]): Entrada {
   const aqui = naCasa(j);
   const iAqui = idx(e, aqui.x, aqui.y);
   const errar = r() < ERRO[dif];
@@ -859,27 +866,39 @@ function decidir(e: Estado, j: Jogador, dif: Dificuldade, r: () => number): Entr
     }
   }
 
-  // 3) Ir atrás de power-up, de rival (difícil persegue) ou de caixa.
+  // Perseguir um oponente proximo ou buscar itens visiveis, conforme perfil e modo.
   const seguro = (x: number, y: number) => perigo[idx(e, x, y)] === Infinity;
+  const rivais = e.jogadores.filter(o => o.vivo && o.time !== j.time && o.id !== j.id).map(naCasa);
+  const rivalProximo = (x: number, y: number) => rivais.some(o => Math.abs(o.x - x) + Math.abs(o.y - y) <= 1);
   const querItem = e.itens.filter(i => i.tipo !== "caveira" || dif === "facil");
-  const alvoItem = buscar(e, j, perigo, (x, y, d) => d > 0 && seguro(x, y) && (querItem.some(i => i.x === x && i.y === y) || e.moedas.some(m => m.x === x && m.y === y)), 25);
-  if (alvoItem?.primeiro) return { direcao: alvoItem.primeiro, a: false, b: false };
-  const rivais = e.jogadores.filter(o => o.vivo && o.time !== j.time && o.id !== j.id);
-  if (dif === "dificil" || (dif === "medio" && r() < 0.4)) {
-    const perto = buscar(e, j, perigo, (x, y, d) => d > 0 && seguro(x, y) && rivais.some(o => Math.abs(naCasa(o).x - x) + Math.abs(naCasa(o).y - y) <= 1), 40);
+  const alcanceItem = e.modo === "moedas" || estilo === "coletor" ? 25 : estilo === "cauteloso" ? 12 : 7;
+  const temColetavel = (x: number, y: number) => querItem.some(i => i.x === x && i.y === y) || e.moedas.some(m => m.x === x && m.y === y);
+  const cacar = e.modo !== "moedas" && estilo === "cacador" && dif !== "facil";
+  if (cacar) {
+    const perto = buscar(e, j, perigo, (x, y, d) => d > 0 && seguro(x, y) && rivalProximo(x, y), dif === "dificil" ? 10 : 6);
+    if (perto?.primeiro) return { direcao: perto.primeiro, a: false, b: false };
+  }
+  if (querItem.length || e.moedas.length) {
+    const alvoItem = buscar(e, j, perigo, (x, y, d) => d > 0 && seguro(x, y) && temColetavel(x, y), alcanceItem);
+    if (alvoItem?.primeiro) return { direcao: alvoItem.primeiro, a: false, b: false };
+  }
+  if (!cacar && dif === "dificil" && estilo !== "cauteloso" && e.modo !== "moedas") {
+    const perto = buscar(e, j, perigo, (x, y, d) => d > 0 && seguro(x, y) && rivalProximo(x, y), 12);
     if (perto?.primeiro) return { direcao: perto.primeiro, a: false, b: false };
   }
   const caixa = buscar(e, j, perigo, (x, y, d) => d > 0 && seguro(x, y) && LISTA_DIRECOES.some(dd => celula(e, x + DIRECOES[dd][0], y + DIRECOES[dd][1]) === "caixa"), 40);
   if (caixa?.primeiro) return { direcao: caixa.primeiro, a: false, b: false };
   // Sem caixas: anda em direção a um rival.
-  const qualquer = buscar(e, j, perigo, (x, y, d) => d > 0 && seguro(x, y) && rivais.some(o => Math.abs(naCasa(o).x - x) + Math.abs(naCasa(o).y - y) <= 2), 60);
+  const qualquer = buscar(e, j, perigo, (x, y, d) => d > 0 && seguro(x, y) && rivais.some(o => Math.abs(o.x - x) + Math.abs(o.y - y) <= 2), 60);
   if (qualquer?.primeiro) return { direcao: qualquer.primeiro, a: false, b: false };
   // Passeio aleatório seguro.
   const opcoes = LISTA_DIRECOES.filter(d => {
     const [dx, dy] = DIRECOES[d];
     return !bloqueia(e, aqui.x + dx, aqui.y + dy, j) && seguro(aqui.x + dx, aqui.y + dy);
   });
-  return { direcao: opcoes.length ? opcoes[Math.floor(r() * opcoes.length)] : null, a: false, b: false };
+  const adiante = opcoes.filter(d => d !== OPOSTA[j.direcao]);
+  const escolha = adiante.length ? adiante : opcoes;
+  return { direcao: escolha.length ? escolha[Math.floor(r() * escolha.length)] : null, a: false, b: false };
 }
 
 /** Tempo restante em segundos (para o relógio da tela). */
@@ -905,7 +924,10 @@ function atualizarRevanche(e: Estado, j: Jogador, ent: Entrada) {
   const b = bordaRevanche(e), d = ent.direcao ? DIRECOES[ent.direcao] : [0, 0];
   const dx = ent.eixoX ?? d[0], dy = ent.eixoY ?? d[1];
   const sentido = p.direcao === "baixo" ? dx : p.direcao === "esquerda" ? dy : p.direcao === "cima" ? -dx : -dy;
-  r.posicao = (r.posicao + Math.sign(sentido) * 4 / 60 + b.length) % b.length;
+  // CPUs keep patrolling the rail instead of firing from their spawn point.
+  const patrulha = j.id % 2 === 0 ? 1 : -1;
+  const velocidade = j.bot ? 2.7 + (j.id % 3) * 0.35 : 4;
+  r.posicao = (r.posicao + (j.bot ? patrulha : Math.sign(sentido)) * velocidade / PASSOS_POR_SEGUNDO + b.length) % b.length;
   if (ent.b && !j.bAnterior) r.alcance = r.alcance % 5 + 1;
   if ((ent.a && !j.aAnterior || j.bot && e.passo % 180 === j.id * 13) && e.passo >= r.recargaAte && !e.bombas.some(o => o.dono === j.id && o.revanche)) {
     const origem = b[Math.round(r.posicao) % b.length], [vx, vy] = DIRECOES[origem.direcao];

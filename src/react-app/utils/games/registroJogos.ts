@@ -1,3 +1,4 @@
+import { MICRO_PISTAS, PISTAS_MICRO } from "./microCorrida.ts";
 /**
  * Jogos já jogáveis e o que a preparação precisa saber de cada um: modos (com o nome do modo quando se joga
  * sozinho), cenários, rótulos dos botões A/B no controle e o padrão da preparação. A Central, o Modo Tela e o
@@ -291,10 +292,10 @@ export const JOGAVEIS: Record<string, DefJogo> = {
   micro: {
     id: "micro",
     modos: [
-      { valor: "voltas", rotulo: "Corrida de 3 voltas", rotuloSolo: "Contra bots", regraSolo: "complete três voltas antes do tempo." },
-      { valor: "copa", rotulo: "Copa (90 segundos)", rotuloSolo: "Contra bots", regraSolo: "some voltas, checkpoints e pontos de condução em 90 segundos." },
+      { valor: "voltas", rotulo: "Corrida de 3 voltas", rotuloSolo: "Corrida de 3 voltas", regraSolo: "complete três voltas antes do tempo." },
+      { valor: "copa", rotulo: "Copa (90 segundos)", rotuloSolo: "Copa (90 segundos)", regraSolo: "percorra o maior número de voltas e setores em 90 segundos." },
     ],
-    cenarios: [{ valor: "oficina", rotulo: "Bancada da Oficina" }, { valor: "cafe", rotulo: "Mesa do Café" }, { valor: "brinquedo", rotulo: "Circuito de Brinquedo" }],
+    cenarios: MICRO_PISTAS.map(valor => ({ valor, rotulo: PISTAS_MICRO[valor].nome })),
     rotuloCenario: "Pista", botoes: { a: "Turbo", b: "Freio" },
   },
   parkour: {

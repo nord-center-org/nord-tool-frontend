@@ -20,7 +20,7 @@ export type FasePartida = "contagem" | "jogando" | "fimRodada" | "fimPartida";
 export interface ResultadoPartida { vencedor: number | null; vitorias: number[]; rodadas: number; /** Pontos do próprio jogo (somados nas rodadas), quando o jogo tem placar. */ pontos?: number[] }
 
 /** O fim de uma rodada: quem venceu (ou o time) — null nos dois é empate/derrota sozinho. */
-export interface FimRodada { definitiva?: boolean; vencedores?: number[]; vencedor: number | null; time?: number | null; pontos?: number[] }
+export interface FimRodada { definitiva?: boolean; vencedores?: number[]; vencedor: number | null; time?: number | null; pontos?: number[]; classificacao?: string[] }
 
 /** Estado resumido para o placar (atualizado algumas vezes por segundo). */
 export interface InfoPlacar { tempo: number; alerta?: boolean; jogadores: { vivo: boolean; texto?: string }[] }
@@ -31,6 +31,7 @@ export interface InfoPlacar { tempo: number; alerta?: boolean; jogadores: { vivo
  */
 export interface MotorJogo {
   iniciarRodada(): void;
+  prontoParaJogar?(): boolean;
   start?(indice: number): boolean;
   passo(entradas: Entrada[]): FimRodada | null;
   desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null): void;
@@ -48,6 +49,7 @@ export interface MotorJogo {
 export interface GanchosMotor {
   /** Avisa quem caiu (vibra o celular dessa vaga). */
   morte(indice: number): void;
+  entradaAtiva?(): boolean;
   /** Vibração curta para quem está na tela (ex.: pegou item). */
   vibrarLocal(indice: number, padrao: number | number[]): void;
   /** Manda o que só esta vaga pode ver (a mão) para o celular dela; vagas sem celular ignoram. */
@@ -91,6 +93,9 @@ interface Props {
   onCoopLocal?: () => void;
   cooperativoContinuo?: boolean;
   umaRodada?: boolean;
+  telaLimpa?: boolean;
+  contagemNoMotor?: boolean;
+  controlesNaMesa?: boolean;
 }
 
 
@@ -98,7 +103,7 @@ interface Props {
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, criarMotor, onSair, onFim, avisoFim, acaoFim,
   subtitulo, remotas, onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
-  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false,
+  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, contagemNoMotor = false, controlesNaMesa = false,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorJogo | null>(null);
@@ -108,7 +113,11 @@ export default function MolduraPartida({
   const [contagem, setContagem] = useState(3);
   const [pausado, setPausado] = useState(false);
   const pausadoRef = useRef(false);
-  const [mudo, setMudo] = useState(som.mudo);
+  const [mudo, setMudo] = useState(() => {
+    try { return localStorage.getItem("@NordGames:arena:mudo") === "true"; }
+    catch { return som.mudo; }
+  });
+  useEffect(() => { som.definirMudo(mudo); }, [mudo]);
   const [placar, setPlacar] = useState<InfoPlacar | null>(null);
   const [vitorias, setVitorias] = useState<number[]>(() => vagas.map(() => 0));
   const vitoriasRef = useRef<number[]>(vagas.map(() => 0));
@@ -201,6 +210,7 @@ export default function MolduraPartida({
       morte: i => { if (i === local) vibrar([60, 40, 120]); onMorteRef.current?.(i); },
       vibrarLocal: (i, p) => { if (i === local) vibrar(p); },
       privado: (i, d) => onPrivadoRef.current?.(i, d),
+      entradaAtiva: () => faseRef.current === "jogando" && !pausadoRef.current && !guiaAbertoRef.current,
     });
     motor.current = m;
     m.iniciarRodada();
@@ -212,16 +222,26 @@ export default function MolduraPartida({
   useEffect(() => {
     contagemRef.current = contagem;
     if (fase !== "contagem" || guiaAberto) return;
+    if (contagem <= 0 && motor.current?.prontoParaJogar) {
+      const checar = window.setInterval(() => {
+        if (pausadoRef.current || guiaAbertoRef.current || !motor.current?.prontoParaJogar?.()) return;
+        window.clearInterval(checar);
+        som.contagem(true);
+        if (bpm > 0) som.tocarMusica(bpm);
+        mudarFase("jogando");
+      }, 45);
+      return () => window.clearInterval(checar);
+    }
     if (contagem <= 0) {
       som.contagem(true);
       if (bpm > 0) som.tocarMusica(bpm);
       mudarFase("jogando");
       return;
     }
-    som.contagem(false);
+    if (!contagemNoMotor) som.contagem(false);
     const t = setTimeout(() => setContagem(c => c - 1), 700);
     return () => clearTimeout(t);
-  }, [fase, contagem, bpm, mudarFase, guiaAberto]);
+  }, [fase, contagem, bpm, mudarFase, guiaAberto, contagemNoMotor]);
 
   useEffect(() => () => som.pararMusica(), []);
 
@@ -322,7 +342,7 @@ export default function MolduraPartida({
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" onPointerDown={() => som.destravar()} onKeyDown={() => som.destravar()}>
-      <header className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
+      {!telaLimpa && <><header className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
         <button type="button" onClick={onSair} aria-label="Sair do jogo" className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><X className="h-5 w-5" /></button>
         <div className="mr-auto min-w-0">
           <p className="truncate text-sm font-black">{titulo} · {modoRotulo}</p>
@@ -330,7 +350,7 @@ export default function MolduraPartida({
         </div>
         <span className={`rounded-xl px-3 py-1.5 font-mono text-lg font-black tabular-nums ${placar?.alerta ? "animate-pulse bg-red-600" : "bg-white/10"}`} aria-label="Tempo restante">{tempo}</span>
         {guia && <button type="button" onClick={() => setGuiaAberto(true)} aria-label="Como jogar" className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><BookOpen className="h-5 w-5" /></button>}
-        <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); if (mudo && fase === "jogando" && bpm > 0) som.tocarMusica(bpm); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2 hover:bg-white/20">
+        <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); try { localStorage.setItem("@NordGames:arena:mudo", String(!mudo)); } catch { /* vale nesta visita */ } if (mudo && fase === "jogando" && bpm > 0) som.tocarMusica(bpm); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2 hover:bg-white/20">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
         <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog" title="Configurações do jogo"
@@ -354,11 +374,15 @@ export default function MolduraPartida({
             </li>
           );
         })}
-      </ul>
-
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-2">
-        <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: `${tamanho}%`, height: `${tamanho}%` }} />
-        {fase === "contagem" && (
+      </ul></>}
+      {telaLimpa && <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog"
+        onClick={() => { setBuscaAjustes(""); ajustes.current?.showModal(); }}
+        className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-950/55 text-white hover:bg-slate-900 focus-visible:ring-2 focus-visible:ring-rose-300">
+        <Settings className="h-5 w-5" aria-hidden />
+      </button>}
+      <div className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${telaLimpa ? "" : "px-2"}`}>
+        <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: `${telaLimpa ? 100 : tamanho}%`, height: `${telaLimpa ? 100 : tamanho}%` }} />
+        {fase === "contagem" && !contagemNoMotor && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <span key={contagem} className="animate-[ping_0.7s_ease-out] text-8xl font-black drop-shadow-[0_6px_0_rgba(0,0,0,.6)]">{contagem > 0 ? contagem : "JÁ!"}</span>
           </div>
@@ -386,7 +410,12 @@ export default function MolduraPartida({
               ) : (
                 <p className="mt-2 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.perdeu : nomeVencedor === "Empate" ? "Empate!" : `${nomeVencedor} venceu a rodada`}</p>
               )}
-              {!solo && !cooperativoContinuo && (
+              {!!ultimo?.classificacao?.length && (
+                <ol aria-label="Classificação da rodada" className="mt-3 grid max-h-[28dvh] grid-cols-2 gap-1 overflow-y-auto text-left text-xs">
+                  {ultimo.classificacao.map((nome, i) => <li key={i} className="truncate rounded-lg bg-slate-100 px-2 py-1.5"><strong>{i + 1}º</strong> {nome}</li>)}
+                </ol>
+              )}
+              {!ultimo?.classificacao?.length && !solo && !cooperativoContinuo && (
                 <ol className="mt-4 space-y-1 text-left text-sm">
                   {vagas.map((v, i) => ({ v, i })).sort((a, b) => vitorias[b.i] - vitorias[a.i]).map(({ v, i }) => (
                     <li key={i} className="flex items-center gap-2">
@@ -414,7 +443,9 @@ export default function MolduraPartida({
         )}
       </div>
 
-      {local < 0 ? (
+      {controlesNaMesa ? null : telaLimpa ? (local >= 0 && toque && <div className="pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-[9]">
+        <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
+      </div>) : local < 0 ? (
         <p className="px-4 py-2 text-center text-xs text-white/50">Todos jogam pelos celulares · Esc pausa</p>
       ) : toque ? (
         <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
@@ -430,6 +461,18 @@ export default function MolduraPartida({
             onChange={e => setBuscaAjustes(e.target.value)} className="min-h-10 w-full rounded-xl border border-white/15 bg-slate-900 px-3 text-sm focus-visible:outline-cyan-300" />
         </div>
         <div className="space-y-3 p-4 text-sm">
+          {telaLimpa && <>
+            <section aria-label="Partida e placar" className="space-y-2 rounded-xl border border-white/10 p-3">
+              <h3 className="font-bold text-rose-200">{titulo} · {modoRotulo}</h3>
+              <p className="text-white/70">{detalhe} · {tempo} restantes</p>
+              <ul className="space-y-1">{vagas.map((v, i) => <li key={i}>{v.nome}: {placar?.jogadores[i]?.texto || "na largada"}</li>)}</ul>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" disabled={fase !== "jogando"} onClick={() => { ajustes.current?.close(); alternarPausa(); }} className="rounded-lg bg-white/15 px-3 py-2 disabled:opacity-45">{pausado ? "Continuar" : "Pausar"}</button>
+                <button type="button" onClick={onSair} className="rounded-lg bg-rose-800 px-3 py-2">Sair do jogo</button>
+              </div>
+            </section>
+            {mostrarControles && <p className="px-1 text-sm text-white/70">{ajudaTeclado}</p>}
+          </>}
           {mostrarOnline && <section aria-label="Ambiente online" className="space-y-2 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
             <h3 className="font-bold text-cyan-200">Ambiente online</h3>
             <p className="text-white/70">{remotas ? "Celulares conectados como controles. Seus ajustes valem só nesta tela." : "Esta partida está no modo local."}</p>
@@ -441,9 +484,9 @@ export default function MolduraPartida({
           </section>}
           {mostrarVideo && <section aria-label="Vídeo" className="space-y-2 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
             <h3 className="font-bold text-cyan-200">Vídeo</h3>
-            <label className="grid gap-2">Tamanho da tela<select className="rounded-lg bg-slate-900 p-2 ring-1 ring-white/15" value={tamanho} onChange={e => mudarMedida("tamanho", Number(e.target.value))}>
+            {!telaLimpa && <label className="grid gap-2">Tamanho da tela<select className="rounded-lg bg-slate-900 p-2 ring-1 ring-white/15" value={tamanho} onChange={e => mudarMedida("tamanho", Number(e.target.value))}>
               <option value={100}>Preencher área disponível</option><option value={85}>85%</option><option value={65}>65%</option>
-            </select></label>
+            </select></label>}
           </section>}
           {mostrarControles && <section aria-label="Controles" className="space-y-2 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
             <h3 className="font-bold text-cyan-200">Controles</h3>

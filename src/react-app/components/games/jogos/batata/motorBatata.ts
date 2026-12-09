@@ -32,7 +32,7 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
   const resize = new ResizeObserver(redimensionar); resize.observe(caixa);
   return {
     iniciarRodada() {
-      estado = criarEstadoBatata({ semente: (Math.random() * 0xffffffff) >>> 0, bots: vagas.slice(1).map(v => v.bot ? "medio" : null) });
+      estado = criarEstadoBatata({ semente: (Math.random() * 0xffffffff) >>> 0, bots: vagas.slice(1).map(v => v.bot) });
       antes = estado.jogadores.map(p => ({x:p.x,y:p.y})); mortos.clear(); tempo = 0;
     },
     passo(entradas: Entrada[]) {

@@ -1,5 +1,5 @@
 import type { Entrada } from "@/react-app/utils/games/bombas";
-import { criarEstadoArk, entradaArk, passoArk, type EstadoArk, type ModoArkanoid } from "@/react-app/utils/games/arkanoid";
+import { criarEstadoArk, entradaArk, entradaNpcArk, memoriaArkNpc, passoArk, type EstadoArk, type ModoArkanoid } from "@/react-app/utils/games/arkanoid";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 
 const CORES=["#38bdf8","#fb7185","#fbbf24","#a78bfa","#34d399","#fb923c","#f472b6","#a3e635"];
@@ -8,9 +8,14 @@ export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mo
  let w=1,h=1,dpr=1,estado:EstadoArk|null=null;const avisados=new Set<number>();
  function redimensionar(){dpr=Math.min(2,window.devicePixelRatio||1);w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-8);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);}
  redimensionar();const ro=new ResizeObserver(redimensionar);ro.observe(caixa);
- function entrada(i:number,e:Entrada[]){const p=estado?.jogadores[i];if(vagas[i]?.bot&&p){const b=p.bolas[0];return entradaArk(null,Math.sign((b?.x??p.paddle)-p.paddle),!!b?.presa);}const a=e[i];return entradaArk(a?.direcao,a?.eixoX,a?.a??false);}
+ let memorias = vagas.map(() => memoriaArkNpc());
+ function entrada(i:number,e:Entrada[]){
+   const p = estado?.jogadores[i], nivel = vagas[i]?.bot;
+   if (nivel && p && estado) return entradaNpcArk(p, estado.passo, nivel, memorias[i]);
+   const a=e[i]; return entradaArk(a?.direcao,a?.eixoX,a?.a??false);
+ }
  return {
-  iniciarRodada(){estado=criarEstadoArk({jogadores:vagas.length,modo});avisados.clear();},
+  iniciarRodada(){estado=criarEstadoArk({jogadores:vagas.length,modo});memorias=vagas.map(()=>memoriaArkNpc());avisados.clear();},
   passo(entradas:Entrada[]){if(!estado)return null;const antes=estado;estado=passoArk(antes,antes.jogadores.map((_,i)=>entrada(i,entradas)));for(const [i,p] of estado.jogadores.entries())if(!p.vivo&&!avisados.has(i)){avisados.add(i);ganchos.morte(i);}return estado.terminou?{vencedor:estado.vencedor,pontos:estado.jogadores.map(p=>p.pontos)}:null;},
   placar(){return{tempo:estado?Math.ceil(estado.restante/60):120,jogadores:vagas.map((_,i)=>({vivo:estado?.jogadores[i]?.vivo??true,texto:estado?stateText(estado,i):"—"}))};},
   redimensionar,

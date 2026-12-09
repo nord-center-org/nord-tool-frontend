@@ -1,3 +1,5 @@
+import { armazenamentoJogos, lerPreferenciasJogos, salvarPreferenciasJogos } from "@/react-app/utils/games/preferenciasJogos";
+import { sortearSerieFormula } from "@/react-app/utils/games/microSerie";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Gamepad2, Heart, Home, Joystick, LibraryBig, Lock, Medal, Monitor, Smartphone, Users } from "lucide-react";
@@ -10,13 +12,14 @@ import { CORES_JOGADORES, avatarDaVaga } from "@/react-app/components/games/cent
 import FichaJogo from "@/react-app/components/games/central/FichaJogo";
 import { ConfigCopa, ProximaCopa, type OpcoesCopaMista } from "@/react-app/components/games/central/ConfigCopa";
 import { PodioCopa, TabelaCopa } from "@/react-app/components/games/central/CopaTelas";
-import { PlayerSnesNaSala, SalasDisponiveisSnes } from "@/react-app/components/games/rede/SalaSnesOnline";
+import { PlayerSnesNaSala, SalasDisponiveisSnes, SalasNativas } from "@/react-app/components/games/rede/SalaSnesOnline";
 import { useSessaoSnes } from "@/react-app/components/games/rede/useSessaoSnes";
 import SalaPainel from "@/react-app/components/games/central/SalaPainel";
 import ModoTela from "@/react-app/components/games/central/ModoTela";
 import FundoGamer from "@/react-app/components/games/central/FundoGamer";
 import AvatarCorpo from "@/react-app/components/games/central/AvatarCorpo";
 import ConfigPartida from "@/react-app/components/games/central/ConfigPartida";
+import MenuArcade, { BotaoPaddock } from "@/react-app/components/games/central/MenuArcade";
 import { configPadrao, ehJogavel, modoEfetivo, MODOS_COPA_RAPIDA, type ConfigJogo } from "@/react-app/utils/games/registroJogos";
 import { ClienteSala, type EstadoConexao } from "@/react-app/components/games/rede/ClienteSala";
 import type { FaseBombas, ResultadoBombas, VagaBombas } from "@/react-app/components/games/jogos/bombas/BombasTaticas";
@@ -64,7 +67,7 @@ import type { ModoCartas } from "@/react-app/utils/games/cartas";
 import type { MesaCartas } from "@/react-app/components/games/jogos/cartas/motorCartas";
 import type { TemaNaval } from "@/react-app/components/games/jogos/naval/motorNaval";
 import type { ModoArkanoid } from "@/react-app/utils/games/arkanoid";
-import type { ModoMicro, PistaMicro } from "@/react-app/utils/games/microCorrida";
+import { PISTAS_MICRO, type ModoMicro, type PistaMicro } from "@/react-app/utils/games/microCorrida";
 import type { CursoParkour, ModoParkour } from "@/react-app/utils/games/parkour";
 import type { CampoFut, ModoFut } from "@/react-app/utils/games/futebolArcade";
 import type { ArenaFight, ModoFight } from "@/react-app/utils/games/arenaFighter";
@@ -74,12 +77,16 @@ const SumoHexagonos = lazy(() => import("@/react-app/components/games/jogos/hexa
 const BombasTaticas = lazy(() => import("@/react-app/components/games/jogos/bombas/BombasTaticas"));
 const EncaixeVersus = lazy(() => import("@/react-app/components/games/jogos/encaixe/EncaixeVersus"));
 const DueloMeioDia = lazy(() => import("@/react-app/components/games/jogos/duelo/DueloMeioDia"));
+const AberturaUno = lazy(() => import("@/react-app/components/games/jogos/cartas/AberturaUno"));
 const CartasDaVirada = lazy(() => import("@/react-app/components/games/jogos/cartas/CartasDaVirada"));
 const VazaBlefe = lazy(() => import("@/react-app/components/games/jogos/truco/VazaBlefe"));
 const MesaDomino = lazy(() => import("@/react-app/components/games/jogos/domino/MesaDomino"));
 const CoroaMaldita = lazy(() => import("@/react-app/components/games/jogos/coroa/CoroaMaldita"));
 const BatataQuente = lazy(() => import("@/react-app/components/games/jogos/batata/BatataQuente"));
 const ArkanoidDuel = lazy(() => import("@/react-app/components/games/jogos/arkanoid/ArkanoidDuel"));
+const CarreiraMicro = lazy(() => import("@/react-app/components/games/jogos/micro/CarreiraMicro"));
+const ArenaBombasAoVivo = lazy(() => import("@/react-app/components/games/jogos/bombas/MenuBombas").then(m => ({ default: m.ArenaDemonstracao })));
+const MicroAbertura3d = lazy(() => import("@/react-app/components/games/jogos/micro/MicroAbertura3d"));
 const MicroPistas = lazy(() => import("@/react-app/components/games/jogos/micro/MicroPistas"));
 const ParkourPrecision = lazy(() => import("@/react-app/components/games/jogos/parkour/ParkourPrecision"));
 const FutebolArcade = lazy(() => import("@/react-app/components/games/jogos/futebol/FutebolArcade"));
@@ -104,6 +111,30 @@ const HordaZumbi = lazy(() => import("@/react-app/components/games/jogos/horda/H
 const GuerraNaval = lazy(() => import("@/react-app/components/games/jogos/naval/GuerraNaval"));
 
 const DESTAQUES = destaquesDaCentral(JOGOS_DA_VITRINE);
+type SerieFormula = { ordem: PistaMicro[]; dificuldade: Dificuldade };
+
+
+function ProximoGrandePremio({ nome, avancar }: { nome: string; avancar: () => void }) {
+  const [restam, setRestam] = useState(5);
+  const callback = useRef(avancar);
+  useEffect(() => { callback.current = avancar; }, [avancar]);
+  useEffect(() => {
+    const inicio = performance.now();
+    const timer = window.setInterval(() => {
+      const segundos = Math.max(0, 5 - Math.floor((performance.now() - inicio) / 1000));
+      setRestam(segundos);
+      if (segundos === 0) {
+        window.clearInterval(timer);
+        callback.current();
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <p role="status" className="mt-3 rounded border border-red-400/40 bg-slate-950 px-3 py-2 text-sm font-bold text-white">
+    Próximo circuito: {nome} · {restam ? `${restam} s` : "Largando"}
+  </p>;
+}
+
 const JOGOS_COPA = JOGOS_DA_VITRINE.filter(j => j.disponivel && !!MODOS_COPA_RAPIDA[j.id]);
 const CHAVE_FAVORITOS = "@NordTool:games:favoritos";
 
@@ -119,7 +150,7 @@ function guardarFavoritos(f: Set<string>) {
   try { localStorage.setItem(CHAVE_FAVORITOS, JSON.stringify([...f])); } catch { /* sem armazenamento */ }
 }
 
-interface Partida { jogo: string; vagas: VagaBombas[]; modo: string; cenario: string; vitorias: number; dificuldade: Dificuldade; inicio: number; numero: number }
+interface Partida { jogo: string; vagas: VagaBombas[]; modo: string; cenario: string; vitorias: number; dificuldade: Dificuldade; inicio: number; numero: number; etapaCampanha?: number }
 
 type Registro = { estado: "salvando" } | { estado: "salvo"; pontos: number; r: GameRegistro } | { estado: "erro" };
 
@@ -147,10 +178,13 @@ export default function GamesPage() {
   const [buscaUrl] = useSearchParams();
   const navegar = useNavigate();
   const parametroAba = buscaUrl.get("aba");
+  const menuId = buscaUrl.get("jogo");
+  const menuDoJogo = JOGOS_DA_VITRINE.find(j => j.id === menuId && ehJogavel(j.id));
   const aba = parametroAba === "salas" || parametroAba === "biblioteca" ? parametroAba : "inicio";
   const sessaoSnes = useSessaoSnes(usuario?.id ? String(usuario.id) : "");
   const abaUrl = (qual: "inicio" | "biblioteca" | "salas") => {
     const params = new URLSearchParams(buscaUrl);
+    params.delete("jogo");
     if (qual !== "inicio") params.set("aba", qual); else params.delete("aba");
     const busca = params.toString();
     return `/gestao/games${busca ? `?${busca}` : ""}`;
@@ -161,13 +195,29 @@ export default function GamesPage() {
   const [meuAvatar, setMeuAvatar] = useState<{ dsConfig: string | null; idUsuario: number } | null>(null);
   const [partida, setPartida] = useState<Partida | null>(null);
   // Jogo em preparação e a preparação de cada jogo (cada um guarda a sua).
-  const [jogoAtual, setJogoAtual] = useState("bombas");
-  const [cfgs, setCfgs] = useState<Record<string, ConfigJogo>>({});
-  const cfg = cfgs[jogoAtual] ?? configPadrao(jogoAtual);
-  const setCfg = (c: ConfigJogo) => setCfgs(x => ({ ...x, [jogoAtual]: c }));
+  const [jogoSelecionado, setJogoAtual] = useState("bombas");
+  const jogoAtual = menuDoJogo?.id ?? jogoSelecionado;
+  const idPreferencias = usuario?.id;
+  const [sessaoPreferencias, setSessaoPreferencias] = useState(() => ({
+    dono: idPreferencias,
+    valor: lerPreferenciasJogos(armazenamentoJogos(), idPreferencias),
+  }));
+  const preferenciasSalvas = useMemo(() => lerPreferenciasJogos(armazenamentoJogos(), idPreferencias), [idPreferencias]);
+  const preferencias = sessaoPreferencias.dono === idPreferencias ? sessaoPreferencias.valor : preferenciasSalvas;
+  const atualizarPreferencias = (valor: typeof preferencias) => {
+    setSessaoPreferencias({ dono: idPreferencias, valor });
+    salvarPreferenciasJogos(armazenamentoJogos(), idPreferencias, valor);
+  };
+  const cfg = preferencias.partidas[jogoAtual] ?? configPadrao(jogoAtual);
+  const setCfg = (c: ConfigJogo) => atualizarPreferencias({ ...preferencias, partidas: { ...preferencias.partidas, [jogoAtual]: c } });
   const jogoDaCopa = useRef("bombas");
   const [copaMista, setCopaMista] = useState<{ opcoes: OpcoesCopaMista; ordem: string[] } | null>(null);
   const rodadaIniciada = useRef(0);
+  const [serieFormula, setSerieFormula] = useState<SerieFormula | null>(null);
+  const { dificuldadeFormula } = preferencias;
+  const setDificuldadeFormula = (valor: Dificuldade) => atualizarPreferencias({ ...preferencias, dificuldadeFormula: valor });
+  const provaFormulaIniciada = useRef(0);
+  const chegadaFormula = useRef<{ inicio: number; ids: number[] } | null>(null);
   const [copa, setCopa] = useState<Copa | null>(null);
   const [podio, setPodio] = useState<{ copa: Copa; salvo: "salvando" | "salvo" | "erro" | "fora" } | null>(null);
   const [registro, setRegistro] = useState<Registro | null>(null);
@@ -175,7 +225,7 @@ export default function GamesPage() {
   // Multiplayer: sala aberta nesta tela e os celulares como controle.
   const [ondeJogar, setOndeJogar] = useState<"tela" | "celulares">("tela");
   const [modoTela, setModoTela] = useState(false);
-  const [sala, setSala] = useState<{ codigo: string; estado: EstadoConexao; jogadores: JogadorSala[] } | null>(null);
+  const [sala, setSala] = useState<{ codigo: string; jogo: string; estado: EstadoConexao; jogadores: JogadorSala[] } | null>(null);
   const [erroSala, setErroSala] = useState<string | null>(null);
   const abrindoSala = useRef(false);
   const [euJogo, setEuJogo] = useState(true);
@@ -265,7 +315,7 @@ export default function GamesPage() {
       transmissor.current?.fechar();
       conectadosEspelho.current.clear();
       transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg));
-      setSala({ codigo: ingresso.codigo, estado: "conectando", jogadores: [] });
+      setSala({ codigo: ingresso.codigo, jogo, estado: "conectando", jogadores: [] });
       clienteSala.current = new ClienteSala(ingresso, m => {
         if (m.t === "entrada") remotas.receber(Number(m.vaga), m.d);
         else if (m.t === "sinal") void transmissor.current?.receberSinal(Number(m.vaga), m.d);
@@ -350,7 +400,8 @@ export default function GamesPage() {
     abrirRodadaCopa(ordem[0], 1, opcoes.dificuldade, elenco);
   };
 
-  const comecar = (numero: number) => {
+  const comecar = (numero: number, serie = serieFormula, elencoFormula?: VagaBombas[], modoPedido = cfg.modo, etapaCampanha = 0) => {
+    const rapido = !!serie;
     if (copaMista) {
       const jogo = copaMista.ordem[numero - 1];
       if (jogo) abrirRodadaCopa(jogo, numero, copaMista.opcoes.dificuldade, vagasDaCopa.current);
@@ -358,56 +409,88 @@ export default function GamesPage() {
     }
     som.destravar();
     setRegistro(null);
-    let daPartida = numero === 1 || !copa ? vagas : vagasDaCopa.current;
+    let daPartida = elencoFormula ?? (numero === 1 || !copa ? vagas : vagasDaCopa.current);
     if (jogoAtual === "bombas") vagasDaArenaBombas.current = [...daPartida];
-    if (jogoAtual === "bombas" && cfg.modo === "campanha") {
+    if (jogoAtual === "bombas" && modoPedido === "campanha") {
       const humanos = daPartida.filter(v => !v.bot);
       daPartida = Array.from({ length: 8 }, (_, i) => humanos[i] ?? { nome: "Aperte Start", bot: null, avatar: avatarDaVaga(i, null), reserva: true, controle: 100 + i });
     }
-    if (numero === 1) vagasDaCopa.current = vagas;
+    if (numero === 1) vagasDaCopa.current = elencoFormula ?? vagas;
     if (numero === 1) jogoDaCopa.current = jogoAtual;
     const jogo = numero === 1 || !copa ? jogoAtual : jogoDaCopa.current;
     const n = daPartida.length;
-    const modo = modoEfetivo(jogo, cfg.modo, n);
+    const cenario = serie ? serie.ordem[numero - 1] : cfg.cenario;
+    if (rapido && (!cenario || numero <= provaFormulaIniciada.current)) return;
+    if (rapido) provaFormulaIniciada.current = numero;
+    const modo = rapido ? "voltas" : modoEfetivo(jogo, modoPedido, n);
     daPartida.forEach((v, i) => { if (v.controle !== undefined) paraVaga(v.controle, { k: "lugar", indice: i, cor: CORES_JOGADORES[i], jogo, modo }); });
-    const vitorias = n === 1 ? 1 : cfg.vitorias;
+    const vitorias = rapido || n === 1 ? 1 : cfg.vitorias;
     // Cada celular recebe o que precisa para desenhar o mesmo jogo (nome, avatar e se é bot; nada da conta).
     const vagasEspelho = daPartida.map(v => ({ nome: v.nome, bot: v.bot, avatar: v.avatar }));
     daPartida.forEach((v, i) => {
-      if (v.controle !== undefined) transmissor.current?.partida(v.controle, { jogo, modo, cenario: cfg.cenario, vagas: vagasEspelho, eu: i, vitoriasParaVencer: vitorias, numero, soControle: modoTela });
+      if (v.controle !== undefined) transmissor.current?.partida(v.controle, { jogo, modo, cenario, vagas: vagasEspelho, eu: i, vitoriasParaVencer: vitorias, numero, soControle: modoTela });
     });
     // Sozinho: cada tentativa é uma partida; Times só com número par.
-    setPartida({ jogo, vagas: daPartida, modo, cenario: cfg.cenario, vitorias, dificuldade: cfg.dificuldade, inicio: Date.now(), numero });
+    clienteSala.current?.enviar({ t: "fase", emPartida: true });
+    setPartida({ jogo, vagas: daPartida, modo, cenario, vitorias, dificuldade: serie?.dificuldade ?? cfg.dificuldade, inicio: Date.now(), numero, etapaCampanha });
   };
 
-  const abrirFicha = (jogo: Jogo) => {
-    setOndeJogar("tela");
-    if (ehJogavel(jogo.id)) setJogoAtual(jogo.id);
-    setAberto(jogo);
+  const abrirFicha = (jogo: Jogo) => setAberto(jogo);
+
+  const abrirMenuDoJogo = (jogo: Jogo) => {
+    setJogoAtual(jogo.id);
+    setOndeJogar(sala?.jogo === jogo.id ? "celulares" : "tela");
+    setAberto(null);
+    setErroSala(null);
+    const params = new URLSearchParams(buscaUrl);
+    params.set("jogo", jogo.id);
+    navegar(`/gestao/games?${params.toString()}`);
   };
 
-  const jogar = () => {
+  const jogarModo = (modoPedido: string, etapaCampanha = 0) => {
     if (ondeJogar === "celulares" && (!sala || sala.estado !== "conectado" || humanos === 0)) {
       setErroSala("Conecte pelo menos um celular antes de começar.");
       return;
     }
-    setCopa(cfg.formato === "unica" || jogoAtual === "bombas" && cfg.modo === "campanha" ? null : novaCopa(cfg.formato, vagas.map((v, i) => `P${i + 1} · ${v.nome}`)));
-    comecar(1);
+    setSerieFormula(null);
+    if (jogoAtual === "bombas" && modoPedido === "campanha" && etapaCampanha === 0) {
+      try { localStorage.removeItem("nord-bombas-checkpoint-v1"); } catch { /* armazenamento indisponivel */ }
+    }
+    setCopa(cfg.formato === "unica" || jogoAtual === "bombas" && modoPedido === "campanha" ? null : novaCopa(cfg.formato, vagas.map((v, i) => `P${i + 1} · ${v.nome}`)));
+    comecar(1, null, undefined, modoPedido, etapaCampanha);
+  };
+  const jogar = () => jogarModo(cfg.modo);
+
+  const iniciarSerieFormula = () => {
+    if (sala?.jogo !== "micro" || sala.estado !== "conectado" || humanos === 0) return;
+    provaFormulaIniciada.current = 0;
+    setPodio(null);
+    const serie = { ordem: sortearSerieFormula(Object.keys(PISTAS_MICRO) as PistaMicro[]), dificuldade: dificuldadeFormula };
+    const elenco = vagas.map(v => v.bot ? { ...v, bot: serie.dificuldade } : v);
+    if (elenco.length === 1) elenco.push({ nome: "Bot 1", bot: serie.dificuldade, avatar: avatarDaVaga(1, null) });
+    setSerieFormula(serie);
+    setCopa(novaCopa(3, elenco.map((v, i) => `P${i + 1} · ${v.nome}`)));
+    comecar(1, serie, elenco);
   };
 
   const sair = () => {
+    setSerieFormula(null);
     setCopaMista(null);
     setAberto(null);
     navegar(abaUrl("biblioteca"), { replace: true });
     setPartida(null);
     setCopa(null);
+    clienteSala.current?.enviar({ t: "fase", emPartida: false });
     paraTodos({ k: "fase", fase: "lobby" });
   };
 
   // Fim de uma partida: guarda na conta (recorde, conquistas) e, na Copa, soma a colocação na tabela.
   const aoTerminar = useCallback((r: ResultadoBombas & { pontos?: number[] }) => {
     if (!partida) return;
-    const lugares = colocacoes(r.vitorias, r.vencedor);
+    const chegada = partida.jogo === "micro" && chegadaFormula.current?.inicio === partida.inicio ? chegadaFormula.current.ids : null;
+    const lugares = chegada?.length === partida.vagas.length
+      ? partida.vagas.map((_, i) => chegada.indexOf(i) + 1)
+      : colocacoes(r.vitorias, r.vencedor);
     const participantes = partida.vagas.filter(v => !v.reserva).length;
     const nrBots = partida.vagas.filter(v => v.bot).length;
     const duracao = Math.min(86_400, Math.round((Date.now() - partida.inicio) / 1000));
@@ -476,20 +559,23 @@ export default function GamesPage() {
   if (podio) {
     return (
       <PodioCopa copa={podio.copa} avatares={vagasDaCopa.current.map(v => v.avatar)} salvo={podio.salvo}
-        onSair={() => { setPodio(null); setCopa(null); setCopaMista(null); paraTodos({ k: "fase", fase: "lobby" }); }}
-        onDeNovo={() => { if (copaMista) { iniciarCopaMista(copaMista.opcoes, true); return; } setPodio(null); setCopa(novaCopa(podio.copa.rodadas, podio.copa.nomes)); comecar(1); }} />
+        onSair={() => { setPodio(null); setCopa(null); setCopaMista(null); setSerieFormula(null); clienteSala.current?.enviar({ t: "fase", emPartida: false }); paraTodos({ k: "fase", fase: "lobby" }); }}
+        onDeNovo={() => { if (serieFormula) { iniciarSerieFormula(); return; } if (copaMista) { iniciarCopaMista(copaMista.opcoes, true); return; } setPodio(null); setCopa(novaCopa(podio.copa.rodadas, podio.copa.nomes)); comecar(1); }} />
     );
   }
 
 
   if (partida) {
     const copaAcabou = copa ? terminou(copa) : false;
+    const novosJogadores = !!sala && vagas.some(v => v.controle !== undefined &&
+      !partida.vagas.some(atual => atual.controle === v.controle));
+    const proximaPistaFormula = serieFormula?.ordem[partida.numero];
     const proximoId = copaMista?.ordem[partida.numero];
     const proximoNome = proximoId ? JOGOS_COPA.find(j => j.id === proximoId)?.nome : undefined;
     // O que todo jogo recebe: fim, celulares, Copa e o aviso de recorde/conquistas.
     const comuns = {
       vitoriasParaVencer: partida.vitorias,
-      umaRodada: !!copaMista,
+      umaRodada: !!copaMista || !!serieFormula,
       onSair: sair,
       onCoopLocal: !sala && !copaMista ? () => entrarModoTela(partida.jogo) : undefined,
       onFim: aoTerminar,
@@ -500,11 +586,12 @@ export default function GamesPage() {
       } : undefined,
       onPrivado: (i: number, d: MaoPrivada) => { const v = partida.vagas[i]; if (v?.controle !== undefined) paraVaga(v.controle, { k: "mao", ...d }); },
       onMorte: (i: number) => { const v = partida.vagas[i]; if (v?.controle !== undefined) paraVaga(v.controle, { k: "vibrar", ms: 300, texto: "Você caiu!" }); },
-      subtitulo: copa ? `Copa · partida ${Math.min(copa.rodadas, partida.numero)} de ${copa.rodadas}` : undefined,
-      avisoFim: <><AvisoRegistro registro={registro} />{copa && copa.partidas.length > 0 && <TabelaCopa copa={copa} />}{copaMista?.opcoes.automatico && proximoNome && copa?.partidas.length === partida.numero && <ProximaCopa key={partida.numero} nome={proximoNome} avancar={() => comecar(partida.numero + 1)} />}</>,
+      subtitulo: serieFormula ? `Modo rápido · circuito ${partida.numero}/3` : copa ? `Copa · partida ${Math.min(copa.rodadas, partida.numero)} de ${copa.rodadas}` : undefined,
+      avisoFim: <><AvisoRegistro registro={registro} />{proximaPistaFormula && copa?.partidas.length === partida.numero && <ProximoGrandePremio key={partida.numero} nome={PISTAS_MICRO[proximaPistaFormula].nome} avancar={() => comecar(partida.numero + 1)} />}{copa && copa.partidas.length > 0 && <TabelaCopa copa={copa} />}{copaMista?.opcoes.automatico && proximoNome && copa?.partidas.length === partida.numero && <ProximaCopa key={partida.numero} nome={proximoNome} avancar={() => comecar(partida.numero + 1)} />}</>,
       acaoFim: copa ? (copaAcabou
         ? { rotulo: "Ver o pódio", aoClicar: () => encerrarCopa(copa) }
-        : { rotulo: `Próxima partida (${copa.partidas.length + 1}/${copa.rodadas})`, aoClicar: () => comecar(partida.numero + 1) }) : undefined,
+        : serieFormula ? { rotulo: "Largar agora", aoClicar: () => comecar(partida.numero + 1) } : { rotulo: `Próxima partida (${copa.partidas.length + 1}/${copa.rodadas})`, aoClicar: () => comecar(partida.numero + 1) })
+        : novosJogadores ? { rotulo: "Começar com quem entrou", aoClicar: () => comecar(partida.numero + 1) } : undefined,
     };
     return (
       partida.jogo === "hexagonos" ? (
@@ -551,7 +638,7 @@ export default function GamesPage() {
         </Suspense>
       ) : partida.jogo === "micro" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
-          <MicroPistas key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoMicro} pista={partida.cenario as PistaMicro} {...comuns} />
+          <MicroPistas key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoMicro} pista={partida.cenario as PistaMicro} aoResultado={ids => { chegadaFormula.current = { inicio: partida.inicio, ids }; }} {...comuns} />
         </Suspense>
       ) : partida.jogo === "arkanoid" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
@@ -626,7 +713,7 @@ export default function GamesPage() {
           <GuerraNaval key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoNaval} tema={partida.cenario as TemaNaval} {...comuns} />
         </Suspense>
       ) : (
-        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Preparando a arena…</div>}><BombasTaticas key={partida.numero} vagas={partida.vagas} modo={partida.modo as import("@/react-app/utils/games/bombas").ModoBombas} bioma={partida.cenario as Bioma} inicioDireto={!!copaMista} {...comuns}
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Preparando a arena…</div>}><BombasTaticas key={partida.numero} vagas={partida.vagas} modo={partida.modo as import("@/react-app/utils/games/bombas").ModoBombas} bioma={partida.cenario as Bioma} etapaInicial={partida.etapaCampanha} inicioDireto={!!copaMista || !!sala} {...comuns}
           codigoSala={sala?.codigo} onAbrirSala={() => { setOndeJogar("celulares"); void abrirSala("bombas"); }}
           modoArena={(cfg.modo === "campanha" ? "sobrevivencia" : cfg.modo) as import("@/react-app/utils/games/bombas").Modo}
           preparacao={<><ConfigPartida jogo="bombas" cfg={cfg} mudar={setCfg} humanos={humanos} />
@@ -646,6 +733,60 @@ export default function GamesPage() {
           }} /></Suspense>
       )
     );
+  }
+
+  if (menuDoJogo) {
+    const salaDoJogo = sala?.jogo === menuDoJogo.id ? sala : null;
+    const conectada = salaDoJogo?.estado === "conectado";
+    const abrirOnline = () => {
+      setEuJogo(true);
+      setOndeJogar("celulares");
+      if (!conectada && salaDoJogo?.estado !== "conectando") void abrirSala(menuDoJogo.id);
+    };
+    let faseSalvaBombas = 0;
+    if (menuDoJogo.id === "bombas") {
+      try { faseSalvaBombas = Math.min(8, Math.max(0, Number.parseInt(localStorage.getItem("nord-bombas-checkpoint-v1") ?? "", 10) || 0)); } catch { /* sem armazenamento */ }
+    }
+    return <MenuArcade key={menuDoJogo.id} nome={menuDoJogo.nome} tema={menuDoJogo.id === "micro" ? "formula" : menuDoJogo.id === "cartas" ? "uno" : menuDoJogo.id === "bombas" ? "bombas" : undefined} arte={<CapaJogo jogo={menuDoJogo} />}
+      voltar={() => navegar(abaUrl("biblioteca"), { replace: true })} abrirOnline={abrirOnline}
+      fundoJogo={menuDoJogo.id === "bombas" ? <Suspense fallback={<p className="p-4 text-sm text-slate-300" role="status">Carregando arena...</p>}><ArenaBombasAoVivo bioma={cfg.cenario === "gelo" || cfg.cenario === "vulcao" ? cfg.cenario : "fabrica"} /></Suspense> : menuDoJogo.id === "micro" ? <Suspense fallback={<div className="h-full w-full bg-slate-900" />}><MicroAbertura3d pista={cfg.cenario as PistaMicro} /></Suspense> : menuDoJogo.id === "cartas" ? <Suspense fallback={null}><AberturaUno mesa={cfg.cenario as MesaCartas} /></Suspense> : undefined}
+      opcoes={<ConfigPartida jogo={menuDoJogo.id} cfg={cfg} mudar={setCfg} humanos={humanos} />}
+      salas={<SalasNativas catalogo={JOGOS_DA_VITRINE} jogo={menuDoJogo.id} mostrarVazio />}
+      historia={menuDoJogo.id === "bombas" ? <div className="space-y-3 text-sm">
+        <p className="text-amber-100 font-bold">A Última Centelha</p>
+        <p>9 fases, 3 chefes e 3 vidas extras compartilhadas. Você pode começar a campanha e outros jogadores entram depois.</p>
+        {conectada ? <>
+          {faseSalvaBombas > 0 && <button type="button" disabled={humanos === 0} onClick={() => jogarModo("campanha", faseSalvaBombas)} className="w-full rounded-lg bg-emerald-700 px-4 py-3 font-bold disabled:opacity-50">Continuar da fase {faseSalvaBombas + 1}</button>}
+          <button type="button" disabled={humanos === 0} onClick={() => jogarModo("campanha")} className="w-full rounded-lg bg-amber-300 px-4 py-3 font-black text-slate-950 disabled:opacity-50">Iniciar nova campanha</button>
+        </> : <button type="button" disabled={abrindoSala.current || salaDoJogo?.estado === "conectando"} onClick={abrirOnline}
+          className="w-full rounded-lg bg-amber-300 px-4 py-3 font-black text-slate-950 disabled:opacity-50">{salaDoJogo?.estado === "conectando" ? "Conectando à sala…" : erroSala ? "Tentar abrir a sala novamente" : "Abrir campanha online"}</button>}
+        {erroSala && <p role="alert" className="text-amber-200">{erroSala}</p>}
+      </div> : menuDoJogo.id === "micro" ? <Suspense fallback={<p role="status">Carregando carreira.</p>}><CarreiraMicro /></Suspense> : undefined}
+      rapido={menuDoJogo.id === "micro" ? <div className="space-y-4">
+        <p className="text-sm text-slate-200">Três circuitos em ordem sorteada, sem repetir. São três voltas por corrida, com 5 segundos até a próxima largada.</p>
+        <fieldset className="border-y border-white/15 py-3">
+          <legend className="pr-3 text-xs font-black uppercase tracking-[.22em] text-red-200">Dificuldade dos pilotos CPU</legend>
+          <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+            {([["facil","Fácil"],["medio","Médio"],["dificil","Difícil"]] as const).map(([valor, nome]) =>
+              <label key={valor} className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-white">
+                <input type="radio" name="dificuldade-formula" className="accent-red-500" checked={dificuldadeFormula === valor} onChange={() => setDificuldadeFormula(valor)} />{nome}
+              </label>)}
+          </div>
+        </fieldset>
+        {conectada ? <BotaoPaddock disabled={humanos === 0} onClick={iniciarSerieFormula}>Iniciar modo rápido</BotaoPaddock> :
+          erroSala ? <BotaoPaddock onClick={abrirOnline}>Tentar novamente</BotaoPaddock> :
+            <p role="status" className="text-sm text-slate-200">Abrindo sala.</p>}
+        {erroSala && <p role="alert" className="text-sm text-red-200">{erroSala}</p>}
+      </div> : undefined}
+      online={<div className="space-y-3">
+        {conectada ? <>
+          <p role="status" className="text-sm text-slate-200">Sala aberta · {salaDoJogo.jogadores.filter(j => j.conectado).length} online. Você pode iniciar e receber jogadores depois.</p>
+          {menuDoJogo.id === "micro" ? <BotaoPaddock disabled={humanos === 0} onClick={jogar}>Largar</BotaoPaddock> : <button type="button" disabled={humanos === 0} onClick={jogar} className="w-full bg-amber-300 p-3 font-black text-slate-950 disabled:opacity-50">Iniciar partida</button>}
+          <button type="button" onClick={fecharSala} className="text-sm font-semibold text-rose-200 hover:underline">Encerrar sala</button>
+        </> : erroSala ? <button type="button" onClick={abrirOnline} className="bg-amber-300 px-4 py-2 font-bold text-black">Tentar novamente</button> :
+          <p role="status" className="text-sm">Abrindo sala…</p>}
+        {erroSala && <p role="alert" className="text-sm text-amber-200">{erroSala}</p>}
+      </div>} />;
   }
 
   if (modoTela) {
@@ -697,7 +838,7 @@ export default function GamesPage() {
           })}
         </nav>
 
-        {aba === "salas" ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : aba === "inicio" ? (
+        {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} /><SalasDisponiveisSnes sessao={sessaoSnes} /></div> : aba === "inicio" ? (
           <LauncherGames destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
         ) : (
           <section aria-labelledby="games-biblioteca" className="space-y-4">
@@ -766,8 +907,7 @@ export default function GamesPage() {
       {aberto && <FichaJogo key={aberto.id} nome={aberto.nome}
         subtitulo={`${aberto.categoria} · ${aberto.dimensao} · até ${aberto.maxJogadores} jogadores`}
         descricao={aberto.resumo} capa={<CapaJogo jogo={aberto} />} aoFechar={() => setAberto(null)}
-        aoJogar={ehJogavel(aberto.id) ? () => { setAberto(null); if (aberto.id === "bombas") comecar(1); else jogar(); } : undefined}
-        bloqueado={aberto.id !== "bombas" && vagas.length === 0}>
+        aoJogar={ehJogavel(aberto.id) ? () => abrirMenuDoJogo(aberto) : undefined}>
         {!ehJogavel(aberto.id) && <p className="text-sm text-slate-400">Ainda não disponível.</p>}
       </FichaJogo>}
       <PlayerSnesNaSala sessao={sessaoSnes} />

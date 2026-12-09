@@ -37,6 +37,7 @@ export default function GamesControlePage() {
   const [jogo, setJogo] = useState("");
   const [lugar, setLugar] = useState<{ indice: number; cor: string; jogo: string; modo?: string } | null>(null);
   const [fase, setFase] = useState("lobby");
+  const [rodadaEmCurso, setRodadaEmCurso] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [mao, setMao] = useState<MaoPrivada | null>(null);
   /** O que o controle está mandando agora (mostrado na tela, para conferir que o toque chegou). */
@@ -58,6 +59,7 @@ export default function GamesControlePage() {
   const aoMensagem = useCallback((m: MensagemSala) => {
     if (m.t === "sala") {
       setMinhaVaga(Number(m.vaga));
+      setRodadaEmCurso(m.emPartida === true);
       setJogo(String(m.jogo ?? ""));
       setJogadores((m.jogadores as JogadorSala[]) ?? []);
     } else if (m.t === "jogadores") {
@@ -66,14 +68,14 @@ export default function GamesControlePage() {
       const d = (m.d && typeof m.d === "object" ? m.d : {}) as Record<string, unknown>;
       if (d.k === "rtc") { void receptor.current?.receberSinal(d); return; }
       if (d.k === "quadro") { entregarQuadro(d); return; }
-      if (d.k === "partida") { const p = lerPartida(d); if (p) { setPartidaEsp(p); if (p.soControle) setVerJogo(false); } return; }
+      if (d.k === "partida") { const p = lerPartida(d); if (p) { setRodadaEmCurso(false); setPartidaEsp(p); if (p.soControle) setVerJogo(false); } return; }
       const a = lerAviso(m.d);
       if (!a) return;
       if (a.k === "lugar") setLugar({ indice: a.indice, cor: a.cor, jogo: a.jogo, modo: a.modo });
       else if (a.k === "fase") {
         setFase(a.fase);
         if (a.fase === "contagem" || a.fase === "lobby") { setResultado(null); setMao(null); }
-        if (a.fase === "lobby") setPartidaEsp(null);
+        if (a.fase === "lobby") { setPartidaEsp(null); setRodadaEmCurso(false); }
       } else if (a.k === "mao") {
         const { k: _k, ...resto } = a;
         void _k;
@@ -237,7 +239,7 @@ export default function GamesControlePage() {
           </>
         ) : (
           <>
-            {mao && fase === "jogando" ? <MaoNoCelular mao={mao} /> : <p className="text-xl font-black" aria-live="polite">{FASE[fase] ?? ""}</p>}
+            {mao && fase === "jogando" ? <MaoNoCelular mao={mao} /> : <p className="text-xl font-black" aria-live="polite">{(rodadaEmCurso && !partidaEsp ? "Você entrou na sala. Aguarde uma vaga na próxima partida." : FASE[fase]) ?? ""}</p>}
             {aviso && <p className="rounded-xl bg-white/10 px-3 py-1 text-sm font-bold">{aviso}</p>}
             <ul className="flex flex-wrap justify-center gap-1.5" aria-label="Jogadores na sala">
               {jogadores.map(j => (

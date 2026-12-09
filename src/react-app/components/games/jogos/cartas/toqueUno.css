@@ -1,0 +1,8 @@
+.uno-toque { position:absolute; inset:0; pointer-events:none; }
+.uno-alvo { position:absolute; pointer-events:auto; touch-action:manipulation; cursor:pointer; -webkit-tap-highlight-color:transparent; border:1px solid transparent; border-radius:9px; color:white; font:900 13px/1 system-ui,sans-serif; }
+.uno-alvo:focus-visible { box-shadow:0 0 0 3px white; outline:0; }
+@media(hover:hover){.uno-alvo:hover {border-color:var(--uno-foco,#ffe078); box-shadow:0 0 10px #ffdc588e;}}
+.uno-alvo span { position:absolute; left:50%; bottom:1px; transform:translateX(-50%); border:1px solid #fff9; background:var(--uno-foco,#0b1625); padding:6px 10px; border-radius:13px; white-space:nowrap; box-shadow:0 2px 6px #000a; }
+.uno-alvo[data-acao-uno=uno] span { bottom:50%; transform:translate(-50%,50%); padding:10px 13px; font-size:16px; }
+
+.uno-alvo[data-acao-uno=marcar][aria-pressed=true] { border:2px solid #ffe683; box-shadow:0 0 0 2px #492607, 0 0 15px #ffbd46b3; background:#ffc15b29; }

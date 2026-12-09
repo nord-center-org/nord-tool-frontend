@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import { linkDoControle } from "@/react-app/utils/games/sala";
 import { useEffect, useState } from "react";
 import { bibliotecaConta, type JogoConta } from "@/react-app/games-player/bibliotecaConta";
 import { salasService, type SalaSnesPublica } from "@/react-app/services/GamesService";
@@ -87,6 +89,23 @@ export default function SalaSnesOnline({ jogo, ocupado, sessao }: {
     {falha && <p className="text-xs text-slate-300">Não foi possível listar salas. Tentando novamente…</p>}
     {!sessao.jogoAtivo && sessao.estado && <p role="status" className="text-sm text-cyan-100">{sessao.estado}</p>}
   </div>;
+}
+
+export function SalasNativas({ catalogo, jogo, mostrarVazio = false }: { catalogo: readonly { id: string; nome: string }[]; jogo?: string; mostrarVazio?: boolean }) {
+  const { dados, falha } = useLista(true, salasService.listarNativas, 5000);
+  const salas = dados?.filter(s => (!jogo || s.jogo === jogo) && catalogo.some(j => j.id === s.jogo));
+  if (jogo && !mostrarVazio && !salas?.length) return null;
+  return <section className="space-y-3" aria-label="Salas dos jogos Nord">
+    {!jogo && <h2 className="text-xl font-black">Jogos Nord</h2>}
+    {falha ? <p role="status">Não foi possível listar as salas dos jogos Nord.</p> :
+      !salas ? <p role="status">Buscando salas.</p> : !salas.length ? <p role="status">Nenhuma sala dos jogos Nord aberta agora.</p> :
+      <ul className="grid gap-2 sm:grid-cols-2">{salas.map(s => <li key={s.codigo} className="space-y-2 rounded-xl border border-white/15 p-3">
+        <p className="font-bold">{catalogo.find(j => j.id === s.jogo)?.nome} · {s.anfitriaoNome || "Jogador"}</p>
+        <p className="text-xs text-white/70">{s.jogadores}/{s.maxJogadores ?? 8} · {s.emPartida ? "Partida em andamento" : "Aguardando jogadores"}</p>
+        {s.jogadores >= (s.maxJogadores ?? 8) ? <p className="text-sm">Sala cheia</p> :
+          <Link className={botaoSala} to={linkDoControle("", s.codigo)}>Ingressar</Link>}
+      </li>)}</ul>}
+  </section>;
 }
 
 export function SalasDisponiveisSnes({ sessao }: { sessao: SessaoSnes }) {

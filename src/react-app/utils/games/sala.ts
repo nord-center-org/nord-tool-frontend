@@ -99,7 +99,7 @@ export type AvisoDaTela =
  * {@code c}: cartas em texto (cor + valor); {@code sel}: a carta na mira; {@code vez}: é a vez dele;
  * {@code topo}/{@code cor}: a mesa; {@code info}: uma linha de dica ("escolha a cor", "+4 acumulado"…).
  */
-export interface MaoPrivada { tipo?: "descarte" | "truco" | "domino" | "tycoon"; c: string[]; sel: number; vez: boolean; topo: string; cor: string; info?: string; escolhendoCor?: number | null }
+export interface MaoPrivada { tipo?: "descarte" | "truco" | "domino" | "tycoon"; c: string[]; sel: number; vez: boolean; topo: string; cor: string; info?: string; escolhendoCor?: number | null; marcadas?: number[] }
 
 const CARTA_UNO = /^[rgbyw](?:[0-9PIC]|\+2|\+4)$/;
 const CARTA_TRUCO = /^T:(?:4|5|6|7|Q|J|K|A|2|3):(?:paus|copas|espadas|ouros)$/;
@@ -126,6 +126,7 @@ export function lerAviso(d: unknown): AvisoDaTela | null {
         topo: tipo === "tycoon" && typeof o.topo === "string" ? o.topo.slice(0, 80) : validaCartaPrivada(o.topo, tipo) ? String(o.topo) : "",
         cor: ["r", "g", "b", "y"].includes(o.cor as string) ? (o.cor as string) : "r",
         info: typeof o.info === "string" ? o.info.slice(0, 80) : undefined,
+        ...(tipo === "descarte" && Array.isArray(o.marcadas) ? { marcadas: [...new Set(o.marcadas.filter((v): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < c.length))] } : {}),
         escolhendoCor: typeof o.escolhendoCor === "number" ? num(o.escolhendoCor, 0, 3) : null,
       };
     }
