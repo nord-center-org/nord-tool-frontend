@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router";
 import { Activity, Clapperboard, HardHat, Info, List, Pause, Play, X } from "lucide-react";
 import TeamCharacterSprite from "@/react-app/components/centralEquipe/TeamCharacterSprite";
 import CenaEscritorioNpc from "@/react-app/components/centralEquipe/CenaEscritorioNpc";
@@ -106,9 +107,18 @@ export default function CentralEquipe() {
   const [focoNaLista, setFocoNaLista] = useState<string>();
   const ultimaFala = useRef({ em: -Infinity, texto: "" });
   const { pode } = useAuth();
+  const [params, setParams] = useSearchParams();
   // v2: Entregas (PRs e Actions do GitHub) só para ADMIN da Central.
   const verEntregas = pode("CENTRAL_EQUIPE", "ADMIN");
-  const visao = preferencia === "entregas" && !verEntregas ? "lista" : preferencia ?? "escritorio";
+  const solicitada = preferencia ?? (params.get("aba") === "entregas" ? "entregas" : "escritorio");
+  const visao = solicitada === "entregas" && !verEntregas ? "lista" : solicitada;
+  useEffect(() => {
+    if (verEntregas || !params.has("github_retorno")) return;
+    const limpa = new URLSearchParams(params);
+    limpa.delete("github_retorno");
+    limpa.delete("github");
+    setParams(limpa, { replace: true });
+  }, [verEntregas, params, setParams]);
   const imersiva = visao === "escritorio" && carga === "pronto" && equipe.length > 0;
   const sangria = useSangria(imersiva);
 
@@ -149,7 +159,7 @@ export default function CentralEquipe() {
     <div className={`ce-pagina${imersiva ? " ce-imersiva" : ""}`}>
       <CabecalhoPagina icone={HardHat} titulo="Central da Equipe" subtitulo="Conheça quem faz parte do NordTool"
         acoes={<>
-          {carga === "pronto" && equipe.length > 0 && <>
+          {(verEntregas || (carga === "pronto" && equipe.length > 0)) && <>
             <div className="ce-abas flex flex-wrap items-center gap-2" role="group" aria-label="Visualização da equipe">
               <button type="button" className="ce-botao" aria-pressed={visao === "escritorio"} onClick={() => mudarVisao("escritorio")}><HardHat size={16} /> Escritório</button>
               <button type="button" className="ce-botao" aria-pressed={visao === "lista"} onClick={() => mudarVisao("lista")}><List size={16} /> Lista</button>
@@ -167,14 +177,15 @@ export default function CentralEquipe() {
       <div className="ce-aviso"><button type="button" className="ce-selo" onClick={() => setSobre(true)}><Clapperboard size={16} /> Cenas ilustrativas</button></div>
       <div className="sr-only" aria-live="polite">{ativo ? anuncio : ""}</div>
       <div ref={area} className="ce-palco mb-5">
-        {carga === "carregando" && <p role="status" className="rounded-xl border bg-white p-6 text-slate-600">Carregando a equipe…</p>}
-        {carga === "erro" && <div role="alert" className="rounded-xl border border-red-200 bg-white p-6">
+        {visao === "entregas" && <PainelEntregas />}
+        {visao !== "entregas" && carga === "carregando" && <p role="status" className="rounded-xl border bg-white p-6 text-slate-600">Carregando a equipe…</p>}
+        {visao !== "entregas" && carga === "erro" && <div role="alert" className="rounded-xl border border-red-200 bg-white p-6">
           <p className="mb-3 font-semibold text-red-800">Não foi possível carregar a equipe.</p>
           <button type="button" className="ce-botao" onClick={() => { setCarga("carregando"); setTentativa(n => n + 1); }}>Tentar de novo</button>
         </div>}
-        {carga === "pronto" && equipe.length === 0 && <p className="rounded-xl border bg-white p-6 text-slate-600">Nenhum integrante cadastrado.</p>}
-        {carga === "pronto" && equipe.length > 0 && <>
-          {visao === "entregas" ? <PainelEntregas /> : visao === "escritorio" ? <section ref={sangria} className="ce-escritorio" aria-label="Escritório isométrico">
+        {visao !== "entregas" && carga === "pronto" && equipe.length === 0 && <p className="rounded-xl border bg-white p-6 text-slate-600">Nenhum integrante cadastrado.</p>}
+        {visao !== "entregas" && carga === "pronto" && equipe.length > 0 && <>
+          {visao === "escritorio" ? <section ref={sangria} className="ce-escritorio" aria-label="Escritório isométrico">
             <CenaEscritorioNpc equipe={equipe} animar={ativo && movimentoManual && !cracha && !sobre}
               onCracha={setCracha} movimento={{ ligado: movimentoManual, alternar: () => setMovimentoManual(v => !v) }} />
             {postos.length !== equipe.length && <p className="p-4 text-sm text-slate-600">Há integrantes sem mesa definida. Veja todos na Lista.</p>}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bloqueioMerge, ordenarEntregas, REPOSITORIOS_ENTREGAS, repoEntregaValido, urlOriginalEntrega, linhaDoTempo, novosMesclados, resumoEntregas, rotuloCi, rotuloExecucao, tempoRelativo, tipoExecucao, type Entregas } from "./entregas.ts";
+import { CHAVE_GITHUB_PENDENTE, consumirRetornoGithub, inicioOAuthGithub, bloqueioMerge, ordenarEntregas, REPOSITORIOS_ENTREGAS, repoEntregaValido, urlOriginalEntrega, linhaDoTempo, novosMesclados, resumoEntregas, rotuloCi, rotuloExecucao, tempoRelativo, tipoExecucao, type Entregas } from "./entregas.ts";
 
 const base: Entregas = {
   configurado: true, organizacao: "org", atualizadoEm: "2026-12-05T13:00:00Z", erro: null,
@@ -94,4 +94,29 @@ test("links de PRs/jobs apenas abrem a origem https do GitHub", () => {
   assert.equal(urlOriginalEntrega("https://github.com.fake.example/"), null);
   assert.equal(urlOriginalEntrega("javascript:alert(1)"), null);
   assert.equal(urlOriginalEntrega("http://github.com/"), null);
+});
+
+test("OAuth liga apenas à autorização HTTPS do GitHub e exige um único state", () => {
+  const state = "fixture_state_do_github_-123456789";
+  const caminho = "/login/oauth/authorize?state=" + state;
+  assert.deepEqual(inicioOAuthGithub("https://github.com" + caminho), { url: "https://github.com" + caminho, state });
+  for (const ruim of [
+    "https://github.com.evil.test" + caminho, "http://github.com" + caminho, "https://github.com:8080" + caminho,
+    "https://other@github.com" + caminho, "https://github.com/login?state=" + state, "https://github.com" + caminho + "#hash",
+    "https://github.com" + caminho + "&state=outra", "https://github.com/login/oauth/authorize?state=sem-estado-valido",
+  ]) assert.equal(inicioOAuthGithub(ruim), null, ruim);
+});
+
+test("OAuth confirmar aceita apenas o nonce da mesma aba, enquanto válido e uma vez", () => {
+  const state = "fixture_state_do_github_-123456789";
+  const itens = new Map<string, string>();
+  const storage = { getItem: (k: string) => itens.get(k) ?? null, removeItem: (k: string) => void itens.delete(k) };
+  const preencher = () => itens.set(CHAVE_GITHUB_PENDENTE, JSON.stringify({ state, iniciouEm: 1000 }));
+  preencher();
+  assert.equal(consumirRetornoGithub(storage, state + "outra", 1100), false);
+  assert.equal(consumirRetornoGithub(storage, state, 1100), true);
+  assert.equal(consumirRetornoGithub(storage, state, 1101), false);
+  preencher();
+  assert.equal(consumirRetornoGithub(storage, state, 601_000), false);
+  assert.equal(itens.size, 0);
 });

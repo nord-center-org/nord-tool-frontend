@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router";
 import { CheckCircle2, CircleDashed, ExternalLink, GitMerge, GitPullRequest, Loader2, MinusCircle, XCircle } from "lucide-react";
 import { centralEntregasService } from "@/react-app/services/CentralEquipeService";
 import {
-  bloqueioMerge, INTERVALO_ENTREGAS_MS, novosMesclados, ordenarEntregas, REPOSITORIOS_ENTREGAS, repoEntregaValido,
+  bloqueioMerge, CHAVE_GITHUB_PENDENTE, consumirRetornoGithub, inicioOAuthGithub, INTERVALO_ENTREGAS_MS, novosMesclados, ordenarEntregas, REPOSITORIOS_ENTREGAS, repoEntregaValido,
   resumoEntregas, rotuloCi, rotuloExecucao, tempoRelativo, urlOriginalEntrega,
-  type ExecucaoEntrega, type JobEntrega, type RepoEntrega, type Tom,
+  type Entregas, type ExecucaoEntrega, type JobEntrega, type RepoEntrega, type Tom,
 } from "@/react-app/utils/centralEquipe/entregas";
 import "./PainelEntregas.css";
 
@@ -133,8 +134,112 @@ function JobsExecucao({ repo, run }: { repo: RepoEntrega; run: ExecucaoEntrega }
   </div>;
 }
 
+function useConexaoGithub(atualizar: { current: () => void }) {
+  const [params, setParams] = useSearchParams();
+  const [operacao, setOperacao] = useState<"conectar" | "confirmar" | "desconectar" | null>(null);
+  const [mensagem, setMensagem] = useState<{ erro: boolean; texto: string } | null>(null);
+  const [desconectadoAgora, setDesconectadoAgora] = useState(false);
+  const emCurso = useRef(false);
+  const retorno = params.get("github_retorno");
+  const erroRetorno = params.get("github") === "erro";
+
+  useEffect(() => {
+    if (retorno === null && !erroRetorno) return;
+    const limpa = new URLSearchParams(params);
+    limpa.delete("github");
+    limpa.delete("github_retorno");
+    limpa.set("aba", "entregas");
+    setParams(limpa, { replace: true });
+    if (erroRetorno) {
+      try { window.sessionStorage.removeItem(CHAVE_GITHUB_PENDENTE); } catch { /* armazenamento indisponível */ }
+      setMensagem({ erro: true, texto: "A conexão com o GitHub não foi concluída. Tente novamente." });
+      return;
+    }
+    if (emCurso.current) return;
+    let mesmoContexto = false;
+    try {
+      mesmoContexto = retorno !== null && consumirRetornoGithub(window.sessionStorage, retorno);
+    } catch { /* negar se não puder verificar esta aba */ }
+    if (!retorno || !mesmoContexto) {
+      setMensagem({ erro: true, texto: "O retorno do GitHub não corresponde a uma conexão pendente nesta aba. Inicie outra conexão." });
+      return;
+    }
+    emCurso.current = true;
+    setOperacao("confirmar");
+    centralEntregasService.confirmarGithub(retorno).then(resultado => {
+      if (resultado?.githubConectado !== true) throw new Error("Conexão não confirmada");
+      setMensagem({ erro: false, texto: "Conta GitHub conectada." });
+    }).catch(() => {
+      setMensagem({ erro: true, texto: "Não consegui confirmar a conexão com o GitHub. Inicie outra conexão." });
+    }).finally(() => {
+      emCurso.current = false;
+      setOperacao(null);
+      atualizar.current();
+    });
+  }, [retorno, erroRetorno, params, setParams, atualizar]);
+
+  async function conectar() {
+    if (emCurso.current) return;
+    emCurso.current = true;
+    setOperacao("conectar");
+    setMensagem(null);
+    try {
+      const dados = await centralEntregasService.conectarGithub();
+      const inicio = inicioOAuthGithub(dados?.url ?? "");
+      if (!inicio) throw new Error("URL inválida");
+      window.sessionStorage.setItem(CHAVE_GITHUB_PENDENTE, JSON.stringify({ state: inicio.state, iniciouEm: Date.now() }));
+      window.location.assign(inicio.url);
+    } catch {
+      emCurso.current = false;
+      setOperacao(null);
+      setMensagem({ erro: true, texto: "Não consegui abrir a autorização oficial do GitHub. Tente novamente nesta aba." });
+    }
+  }
+
+  async function desconectar() {
+    if (emCurso.current) return;
+    emCurso.current = true;
+    setOperacao("desconectar");
+    setMensagem(null);
+    try {
+      await centralEntregasService.desconectarGithub();
+      setDesconectadoAgora(true);
+      setMensagem({ erro: false, texto: "Conta GitHub desconectada do NordTool." });
+    } catch {
+      setMensagem({ erro: true, texto: "Não consegui desconectar a conta GitHub. Tente novamente." });
+    } finally {
+      emCurso.current = false;
+      setOperacao(null);
+      atualizar.current();
+    }
+  }
+  return { conectar, desconectar, operacao, mensagem, desconectadoAgora };
+}
+
+function IdentidadeGithub({ dados, conexao }: { dados: Entregas; conexao: ReturnType<typeof useConexaoGithub> }) {
+  const conectado = dados.githubConectado === true && !conexao.desconectadoAgora;
+  if (dados.githubConexaoDisponivel !== true && !conectado && !conexao.mensagem && !conexao.operacao) return null;
+  return <div className="ce-github-conta">
+    <div>
+      <strong>Conta GitHub</strong>
+      {conectado
+        ? <p>{dados.githubLogin ? <>Conectada como <strong>@{dados.githubLogin}</strong>.</> : "Conectada."}</p>
+        : <p>A conexão é feita no GitHub e não altera seu login do NordTool.</p>}
+      {conexao.operacao === "confirmar" && <p role="status">Confirmando conexão com o GitHub…</p>}
+      {conexao.mensagem && <p role={conexao.mensagem.erro ? "alert" : "status"} className={conexao.mensagem.erro ? "ce-entregas-erro" : "ce-entregas-retorno"}>{conexao.mensagem.texto}</p>}
+    </div>
+    {conectado ? <button type="button" className="ce-entregas-botao" disabled={!!conexao.operacao} onClick={() => void conexao.desconectar()}>
+      {conexao.operacao === "desconectar" ? "Desconectando…" : "Desconectar GitHub"}
+    </button> : dados.githubConexaoDisponivel === true && <button type="button" className="ce-entregas-botao" disabled={!!conexao.operacao} onClick={() => void conexao.conectar()}>
+      {conexao.operacao === "conectar" ? "Abrindo GitHub…" : "Conectar GitHub"}
+    </button>}
+  </div>;
+}
+
 export default function PainelEntregas() {
   const { dados, erro, atualizar, carregando } = useConsulta("entregas", centralEntregasService.entregas, "Não consegui atualizar as entregas. Tentando novamente.");
+  const conexao = useConexaoGithub(atualizar);
+  const mergeHabilitado = dados?.mergeHabilitado === true && !conexao.desconectadoAgora && !conexao.operacao;
   const [repo, setRepo] = useState<RepoEntrega | "todos">("todos");
   const [aba, setAba] = useState<"abertos" | "mesclados">("abertos");
   const [execucao, setExecucao] = useState<EscolhaRun | null>(null);
@@ -157,7 +262,7 @@ export default function PainelEntregas() {
   const atual = merge && selecionado?.abertos.find(p => p.numero === merge.numero);
   const bloqueio = !merge ? null : !atual || atual.headSha !== merge.sha || atual.destino !== merge.destino
     ? "Este PR ou commit mudou. Feche e confira os dados atualizados."
-    : bloqueioMerge(atual, dados?.mergeHabilitado === true, !!(erro || dados?.erro || selecionado?.erro));
+    : bloqueioMerge(atual, mergeHabilitado, !!(erro || dados?.erro || selecionado?.erro));
   async function confirmar() {
     if (!merge || bloqueio || emEnvio.current) return;
     emEnvio.current = true;
@@ -183,7 +288,8 @@ export default function PainelEntregas() {
 
   if (!dados) return <p role={erro ? "alert" : "status"} className="ce-entregas-vazio">{erro ?? "Carregando as entregas…"}</p>;
   if (!dados.configurado) return <section className="ce-entregas-vazio" aria-label="Entregas">
-    <strong>GitHub não conectado</strong>
+    <IdentidadeGithub dados={dados} conexao={conexao} />
+    <strong>Consulta de repositórios indisponível</strong>
     <p>Para consultar PRs e Actions, o ambiente precisa de uma conexão de leitura com a organização NordTool.</p>
   </section>;
   const agora = new Date();
@@ -206,6 +312,7 @@ export default function PainelEntregas() {
         <div><dt>Mesclados hoje</dt><dd>{resumo.mescladosHoje}</dd></div>
       </dl>
     </header>
+    <IdentidadeGithub dados={dados} conexao={conexao} />
     <div className="ce-entregas-filtros">
       <label>Repositório <select value={repo} onChange={e => {
         const valor = e.target.value;
@@ -228,7 +335,7 @@ export default function PainelEntregas() {
           <button type="button" className="ce-entregas-botao" aria-pressed={aba === "abertos"} onClick={() => setAba("abertos")}>Abertos ({resumo.abertos})</button>
           <button type="button" className="ce-entregas-botao" aria-pressed={aba === "mesclados"} onClick={() => setAba("mesclados")}>Mesclados em 7 dias</button>
         </div>
-        {dados.mergeHabilitado === true
+        {mergeHabilitado
           ? <p className="ce-item-meta">Revise a ordem quando houver dependência: Scripts → Backend → Frontend → Infra.</p>
           : <p className="ce-item-meta">Somente leitura: merge não habilitado para esta conta ou ambiente.</p>}
         {prs.length === 0 ? <p className="ce-vazio">{aba === "abertos" ? "Nenhum PR aberto." : "Nenhum PR mesclado nesta semana."}</p> : <ul className="ce-entregas-lista">
@@ -237,7 +344,7 @@ export default function PainelEntregas() {
             const nome = r.nome;
             const ci = rotuloCi(pr.ci);
             const feito = confirmados.has(`${nome}:${pr.numero}:${pr.headSha}`);
-            const motivo = bloqueioMerge(pr, dados.mergeHabilitado === true, !!(erro || dados.erro || r.erro));
+            const motivo = bloqueioMerge(pr, mergeHabilitado, !!(erro || dados.erro || r.erro));
             return <li key={`${nome}:${pr.numero}`}>
               <div className="ce-entregas-linha"><span className="ce-entregas-repo">{REPOSITORIOS_ENTREGAS[nome]}</span>
                 {aba === "abertos" && !feito ? <Selo tom={ci.tom} texto={ci.texto} /> : <Selo tom="ok" texto="Mesclado" />}
@@ -245,7 +352,7 @@ export default function PainelEntregas() {
               <p className="ce-item-titulo"><LinkOriginal url={pr.url}>#{pr.numero} {pr.titulo}</LinkOriginal></p>
               <p className="ce-item-meta">{pr.autor ?? "Autor não informado"}{pr.rascunho ? " · Rascunho" : ""}{aba === "mesclados" && pr.mescladoEm ? ` · ${tempoRelativo(pr.mescladoEm, agora)}` : ""}</p>
               {(pr.origem || pr.branch || pr.destino) && <p className="ce-item-meta"><code>{pr.origem ?? pr.branch ?? "Origem não informada"}</code>{pr.destino && <> → <code>{pr.destino}</code></>}</p>}
-              {aba === "abertos" && !feito && dados.mergeHabilitado && <>
+              {aba === "abertos" && !feito && mergeHabilitado && <>
                 <button type="button" className="ce-entregas-botao ce-merge-botao" disabled={!!motivo}
                   onClick={() => {
                     if (motivo || !pr.headSha || !pr.destino) return;

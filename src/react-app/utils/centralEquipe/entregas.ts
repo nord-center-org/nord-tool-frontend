@@ -47,6 +47,9 @@ export interface RepositorioEntregas {
 export interface Entregas {
   configurado: boolean;
   mergeHabilitado?: boolean;
+  githubConexaoDisponivel?: boolean;
+  githubConectado?: boolean;
+  githubLogin?: string | null;
   organizacao: string | null;
   atualizadoEm: string | null;
   erro: string | null;
@@ -196,4 +199,36 @@ export function urlOriginalEntrega(url: string | null): string | null {
     const destino = new URL(url);
     return destino.origin === "https://github.com" && !destino.username && !destino.password ? destino.href : null;
   } catch { return null; }
+}
+
+export const CHAVE_GITHUB_PENDENTE = "@NordTool:entregas:github-pendente";
+const GITHUB_PENDENTE_MS = 10 * 60_000;
+
+export function stateGithubValido(state: string): boolean {
+  return /^[A-Za-z0-9_-]{24,200}$/.test(state);
+}
+
+export function inicioOAuthGithub(url: string): { url: string; state: string } | null {
+  try {
+    const destino = new URL(url);
+    const [state, ...extras] = destino.searchParams.getAll("state");
+    if (destino.origin !== "https://github.com" || destino.pathname !== "/login/oauth/authorize"
+      || destino.username || destino.password || destino.hash || extras.length || !state || !stateGithubValido(state)) return null;
+    return { url: destino.href, state };
+  } catch { return null; }
+}
+
+export function consumirRetornoGithub(
+  storage: Pick<Storage, "getItem" | "removeItem">,
+  state: string,
+  agora = Date.now(),
+): boolean {
+  if (!stateGithubValido(state)) return false;
+  try {
+    const anterior = JSON.parse(storage.getItem(CHAVE_GITHUB_PENDENTE) ?? "null") as { state?: unknown; iniciouEm?: unknown } | null;
+    if (anterior?.state !== state) return false;
+    storage.removeItem(CHAVE_GITHUB_PENDENTE);
+    return typeof anterior.iniciouEm === "number"
+      && Number.isFinite(anterior.iniciouEm) && agora - anterior.iniciouEm >= 0 && agora - anterior.iniciouEm < GITHUB_PENDENTE_MS;
+  } catch { return false; }
 }

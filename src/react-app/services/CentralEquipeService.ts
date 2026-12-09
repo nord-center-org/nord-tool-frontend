@@ -23,6 +23,11 @@ export const centralEquipeService = {
 /** Central da Equipe v2: PRs e Actions do GitHub (só ADMIN da Central). */
 export const centralEntregasService = {
   entregas: (signal?: AbortSignal) => apiFetch<Entregas>("/central-equipe/entregas", { signal }),
+  conectarGithub: () => apiFetch<{ url: string }>("/central-equipe/entregas/github/conectar", { method: "POST" }),
+  confirmarGithub: (state: string) => apiFetch<{ githubConectado: boolean; githubLogin: string | null }>(
+    "/central-equipe/entregas/github/confirmar", { method: "POST", body: JSON.stringify({ state }) },
+  ),
+  desconectarGithub: () => apiFetch<void>("/central-equipe/entregas/github/desconectar", { method: "POST" }),
   jobs: (repo: RepoEntrega, runId: number, signal?: AbortSignal) =>
     apiFetch<JobEntrega[]>(`/central-equipe/entregas/repos/${encodeURIComponent(repo)}/runs/${runId}/jobs`, { signal }),
   mesclar: (repo: RepoEntrega, numero: number, sha: string) =>

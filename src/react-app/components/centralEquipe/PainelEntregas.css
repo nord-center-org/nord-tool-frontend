@@ -30,3 +30,7 @@
 .ce-merge-dialog dt{font-size:.75rem;color:#475569}
 .ce-merge-dialog dl>div{padding:.25rem 0}
 .ce-merge-dialog .ce-entregas-acoes{justify-content:flex-end;margin-top:.8rem}
+
+.ce-github-conta{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;justify-content:space-between;padding:.8rem 1rem;border:1px solid #cbd5e1;border-radius:.8rem;background:#fff;color:#1e293b}
+.ce-github-conta p{font-size:.82rem;margin-top:.2rem}
+.ce-github-conta .ce-entregas-erro{margin-top:.5rem}
