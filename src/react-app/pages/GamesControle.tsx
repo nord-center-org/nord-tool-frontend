@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { Gamepad2, LogOut, Monitor, MonitorOff, Pause, Settings2, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import { Gamepad2, LogOut, Monitor, MonitorOff, Pause, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
 import TelaEspelho from "@/react-app/components/games/rede/TelaEspelho";
 import { ReceptorEspelho } from "@/react-app/components/games/rede/Espelho";
 import { lerPartida, lerQuadro, type PartidaEspelho, type QuadroEspelho } from "@/react-app/utils/games/espelho";
 import { som } from "@/react-app/components/games/audio/sintetizador";
+import BotaoConfigGames from "@/react-app/components/games/entrada/BotaoConfigGames";
 import PainelControles from "@/react-app/components/games/entrada/PainelControles";
 import Avatar from "@/react-app/components/avatar/Avatar";
 import AvatarCorpo from "@/react-app/components/games/central/AvatarCorpo";
@@ -174,6 +175,7 @@ export default function GamesControlePage() {
   if (!conexao || (conexao === "fechada" && !cliente.current)) {
     return (
       <div className="mx-auto flex min-h-[70vh] max-w-sm flex-col justify-center gap-4 p-6">
+        <div className="self-end"><BotaoConfigGames onClick={() => setPainel(true)} /></div>
         <div className="text-center">
           <Gamepad2 className="mx-auto h-12 w-12 text-orange-500" />
           <h1 className="mt-2 text-2xl font-black text-slate-800">Controle pelo celular</h1>
@@ -190,6 +192,7 @@ export default function GamesControlePage() {
             {entrando ? "Entrando…" : "Entrar na sala"}
           </button>
         </form>
+        {painel && <PainelControles soToque onFechar={() => setPainel(false)} />}
       </div>
     );
   }
@@ -212,7 +215,7 @@ export default function GamesControlePage() {
         <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
-        <button type="button" onClick={() => setPainel(true)} aria-label="Ajustar o controle" className="rounded-xl bg-white/10 p-2"><Settings2 className="h-5 w-5" /></button>
+        <BotaoConfigGames onClick={() => setPainel(true)} />
         <button type="button" onClick={() => { controles.tocar("pausa"); }} aria-label="Pausar" className="rounded-xl bg-white/10 p-2"><Pause className="h-5 w-5" /></button>
         <button type="button" onClick={sair} aria-label="Sair da sala" className="rounded-xl bg-white/10 p-2"><LogOut className="h-5 w-5" /></button>
       </header>

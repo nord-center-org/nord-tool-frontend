@@ -1,3 +1,4 @@
+import { adaptadorCarregado, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
 import { DIRECOES, type Direcao, type Entrada } from "@/react-app/utils/games/bombas";
 import { aoMudarConfig, carregarConfig, lerPad, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
 
@@ -13,7 +14,7 @@ const vazio = (): EstadoControle => ({ direcao: null, a: false, b: false, pausa:
 export function gamepadsConectados(): { indice: number; nome: string }[] {
   try {
     return Array.from(navigator.getGamepads?.() ?? [])
-      .filter((p): p is Gamepad => !!p && p.connected)
+      .filter((p): p is Gamepad => !!p && p.connected && (p.buttons.length > 0 || p.axes.length > 0))
       .map(p => ({ indice: p.index, nome: p.id.replace(/\s*\(.*\)\s*$/, "").slice(0, 40) || `Controle ${p.index + 1}` }));
   } catch {
     return [];
@@ -24,7 +25,12 @@ export function gamepadsConectados(): { indice: number; nome: string }[] {
 export function lerGamepad(indice: number, cfg: ConfigControles = carregarConfig()): LeituraGamepad | null {
   try {
     const p = navigator.getGamepads?.()[indice];
-    return p && p.connected ? lerPad(p, cfg) : null;
+    if (!p?.connected) return null;
+    const a = adaptadorCarregado();
+    if (!a) return lerPad(p, cfg);
+    const perfil = a.perfilGamepad(p);
+    const [x, y] = a.eixosDoPad(p, perfil);
+    return lerPad({ buttons: p.buttons, axes: [x,y] }, { ...cfg, zonaMorta: perfil.zona });
   } catch {
     return null;
   }
@@ -96,7 +102,13 @@ export class Controles {
   private indiceDoGamepad(): number | null {
     if (this.gamepad === null) return null;
     if (typeof this.gamepad === "number") return this.gamepad;
-    return gamepadsConectados().map(g => g.indice).find(i => !this.gamepadsDeOutros.includes(i)) ?? null;
+    try {
+      const pads = Array.from(navigator.getGamepads?.() ?? []).filter((p): p is Gamepad =>
+        !!p?.connected && !this.gamepadsDeOutros.includes(p.index) && (p.buttons.length > 0 || p.axes.length > 0));
+      let escolha = "";
+      try { escolha = localStorage.getItem(CHAVE_GAMEPAD_NORD) ?? ""; } catch { /* modo privado */ }
+      return (adaptadorCarregado()?.selecionarGamepad(pads, escolha).pad ?? pads.find(p => p.mapping === "standard") ?? pads[0])?.index ?? null;
+    } catch { return null; }
   }
 
   /** A última direção apertada vence (permite trocar de direção sem soltar a anterior). */

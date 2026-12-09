@@ -1,3 +1,4 @@
+import BotaoConfigGames from "../entrada/BotaoConfigGames";
 import { Gamepad2, LogOut, Play, Wifi, WifiOff } from "lucide-react";
 import { linkDoControle, MAX_JOGADORES_SALA, type JogadorSala } from "@/react-app/utils/games/sala";
 import type { VagaBombas } from "@/react-app/components/games/jogos/bombas/BombasTaticas";
@@ -15,10 +16,10 @@ import { CORES_JOGADORES } from "./sprites";
  * Modo Tela: o tablet, a TV ou o computador vira o "servidor" da jogatina. Mostra o QR Code e o código bem grandes,
  * quem já entrou pelo celular (com o avatar de corpo inteiro) e a preparação da partida. Ninguém precisa jogar na tela.
  */
-export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCfg, euJogo, onEuJogo, onComecar, onSair, onTentarNovamente }: {
+export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCfg, euJogo, onEuJogo, onComecar, onSair, onControles, onTentarNovamente }: {
   jogo: string; onJogo: (id: string) => void;
   sala: { codigo: string; estado: EstadoConexao; jogadores: JogadorSala[] } | null; erro: string | null; vagas: VagaBombas[];
-  cfg: ConfigJogo; mudarCfg: (c: ConfigJogo) => void; euJogo: boolean; onEuJogo: (v: boolean) => void; onComecar: () => void; onSair: () => void;
+  cfg: ConfigJogo; mudarCfg: (c: ConfigJogo) => void; euJogo: boolean; onEuJogo: (v: boolean) => void; onComecar: () => void; onSair: () => void; onControles?: () => void;
   onTentarNovamente?: () => void;
 }) {
   const humanos = vagas.filter(v => !v.bot).length;
@@ -33,6 +34,7 @@ export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCf
             <h1 className="bg-gradient-to-r from-cyan-300 via-fuchsia-400 to-lime-300 bg-clip-text text-3xl font-black uppercase italic tracking-tight text-transparent sm:text-4xl">Coop local</h1>
             <p className="text-sm text-white/60">O jogo fica nesta tela. Cada celular vira um joystick com direcional e botões.</p>
           </div>
+          {onControles && <BotaoConfigGames onClick={onControles} />}
           <button type="button" data-voltar-fechar onClick={onSair} className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-bold ring-1 ring-white/15 hover:bg-white/20"><LogOut className="h-4 w-4" />Sair do Modo Tela</button>
         </header>
 

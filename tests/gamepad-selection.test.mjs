@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selecionarGamepad, idDoPad } from "../public/games-player/gamepad.mjs";
+import { selecionarGamepad, idDoPad, codigosPressionados, eixosDoPad } from "../public/games-player/gamepad.mjs";
 
 const pad = (id,index,mapping = "standard") => ({id,index,mapping});
 test("mantém a seleção explícita mesmo quando há outro controle", () => {
@@ -24,4 +24,22 @@ test("prefere layout padrão em modo automático e tolera preferência corrompid
   assert.deepEqual(selecionarGamepad([gen,xbox],""),{pad:xbox,alternativa:false});
   assert.deepEqual(selecionarGamepad([gen,xbox],"not-json"),{pad:xbox,alternativa:true});
   assert.deepEqual(selecionarGamepad([],idDoPad(xbox)),{pad:undefined,alternativa:false});
+});
+test("SNES recebe o analógico na cruz, com diagonal e zona morta", () => {
+  const controles = { buttons: [], axes: [0.4, -0.7, 0, 0] };
+  const mapa = { up: "ArrowUp", right: "ArrowRight", left: "ArrowLeft" };
+  assert.deepEqual([...codigosPressionados(controles,mapa)], ["ArrowUp","ArrowRight"]);
+  controles.axes = [0.1, -0.1, 0, 0];
+  assert.deepEqual([...codigosPressionados(controles,mapa)], []);
+});
+test("PS2 mantém vetores dos dois sticks separados da cruz", () => {
+  const mapa = { up:"ArrowUp", lxUp:"KeyT", rxRight:"KeyL" };
+  const controle = { buttons: [], axes: [0, -0.65, 0.35, 0] };
+  assert.deepEqual([...codigosPressionados(controle,mapa)], ["KeyT","KeyL"]);
+});
+test("calibração de eixo genérico e inversão vertical", () => {
+  const controle = { buttons: [], axes: [0.12,0,0,0.2,0.6,0.9] };
+  const perfil = { lx:4, ly:5, rx:-1, ry:2, inverterLy:true, inverterRy:false, zona:0.3 };
+  assert.deepEqual(eixosDoPad(controle,perfil), [0.6,-0.9,0,0]);
+  assert.deepEqual([...codigosPressionados(controle,{up:"ArrowUp",right:"ArrowRight"},perfil)], ["ArrowUp","ArrowRight"]);
 });

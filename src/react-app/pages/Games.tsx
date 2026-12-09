@@ -2,7 +2,8 @@ import { armazenamentoJogos, lerPreferenciasJogos, salvarPreferenciasJogos } fro
 import { sortearSerieFormula } from "@/react-app/utils/games/microSerie";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Gamepad2, Heart, Home, Joystick, LibraryBig, Lock, Medal, Monitor, Smartphone, Users } from "lucide-react";
+import { Gamepad2, Heart, Home, LibraryBig, Lock, Medal, Monitor, Smartphone, Users } from "lucide-react";
+import BotaoConfigGames from "@/react-app/components/games/entrada/BotaoConfigGames";
 import PainelControles from "@/react-app/components/games/entrada/PainelControles";
 import { gamepadsConectados } from "@/react-app/components/games/entrada/entrada";
 import LauncherGames from "@/react-app/components/games/central/LauncherGames";
@@ -735,6 +736,19 @@ export default function GamesPage() {
     );
   }
 
+  const configuracoesGames = painelControles && <PainelControles onFechar={() => setPainelControles(false)} acoesGerais={
+    <section aria-label="Ações do Nord Games" className="flex flex-wrap gap-2">
+      {!modoTela && <button type="button" data-tutorial="games-modo-tela" onClick={() => { setPainelControles(false); entrarModoTela(); }}
+        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-bold hover:bg-white/20">
+        <Monitor className="h-5 w-5" aria-hidden="true" /> Coop local · Modo Tela
+      </button>}
+      <Link to="/gestao/games/controle" onClick={() => setPainelControles(false)}
+        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-bold hover:bg-white/20">
+        <Smartphone className="h-5 w-5" aria-hidden="true" /> Controle do celular
+      </Link>
+    </section>
+  } />;
+
   if (menuDoJogo) {
     const salaDoJogo = sala?.jogo === menuDoJogo.id ? sala : null;
     const conectada = salaDoJogo?.estado === "conectado";
@@ -747,7 +761,7 @@ export default function GamesPage() {
     if (menuDoJogo.id === "bombas") {
       try { faseSalvaBombas = Math.min(8, Math.max(0, Number.parseInt(localStorage.getItem("nord-bombas-checkpoint-v1") ?? "", 10) || 0)); } catch { /* sem armazenamento */ }
     }
-    return <MenuArcade key={menuDoJogo.id} nome={menuDoJogo.nome} tema={menuDoJogo.id === "micro" ? "formula" : menuDoJogo.id === "cartas" ? "uno" : menuDoJogo.id === "bombas" ? "bombas" : undefined} arte={<CapaJogo jogo={menuDoJogo} />}
+    return <><div className="fixed right-3 top-3 z-[90]"><BotaoConfigGames onClick={() => setPainelControles(true)} /></div><MenuArcade key={menuDoJogo.id} nome={menuDoJogo.nome} tema={menuDoJogo.id === "micro" ? "formula" : menuDoJogo.id === "cartas" ? "uno" : menuDoJogo.id === "bombas" ? "bombas" : undefined} arte={<CapaJogo jogo={menuDoJogo} />}
       voltar={() => navegar(abaUrl("biblioteca"), { replace: true })} abrirOnline={abrirOnline}
       fundoJogo={menuDoJogo.id === "bombas" ? <Suspense fallback={<p className="p-4 text-sm text-slate-300" role="status">Carregando arena...</p>}><ArenaBombasAoVivo bioma={cfg.cenario === "gelo" || cfg.cenario === "vulcao" ? cfg.cenario : "fabrica"} /></Suspense> : menuDoJogo.id === "micro" ? <Suspense fallback={<div className="h-full w-full bg-slate-900" />}><MicroAbertura3d pista={cfg.cenario as PistaMicro} /></Suspense> : menuDoJogo.id === "cartas" ? <Suspense fallback={null}><AberturaUno mesa={cfg.cenario as MesaCartas} /></Suspense> : undefined}
       opcoes={<ConfigPartida jogo={menuDoJogo.id} cfg={cfg} mudar={setCfg} humanos={humanos} />}
@@ -786,11 +800,11 @@ export default function GamesPage() {
         </> : erroSala ? <button type="button" onClick={abrirOnline} className="bg-amber-300 px-4 py-2 font-bold text-black">Tentar novamente</button> :
           <p role="status" className="text-sm">Abrindo sala…</p>}
         {erroSala && <p role="alert" className="text-sm text-amber-200">{erroSala}</p>}
-      </div>} />;
+      </div>} />{configuracoesGames}</>;
   }
 
   if (modoTela) {
-    return <ModoTela jogo={jogoAtual} onJogo={setJogoAtual} sala={sala} erro={erroSala} vagas={vagas} cfg={cfg} mudarCfg={setCfg} euJogo={euJogo} onEuJogo={setEuJogo} onComecar={jogar} onSair={sairModoTela} onTentarNovamente={() => void abrirSala()} />;
+    return <><ModoTela jogo={jogoAtual} onJogo={setJogoAtual} sala={sala} erro={erroSala} vagas={vagas} cfg={cfg} mudarCfg={setCfg} euJogo={euJogo} onEuJogo={setEuJogo} onComecar={jogar} onSair={sairModoTela} onControles={() => setPainelControles(true)} onTentarNovamente={() => void abrirSala()} />{configuracoesGames}</>;
   }
 
   const campoFiltro = "min-h-10 w-full rounded-lg border border-white/15 bg-slate-900 px-2.5 text-sm text-white focus-visible:outline-cyan-300";
@@ -808,15 +822,7 @@ export default function GamesPage() {
               <p className="text-sm text-white/60">Sozinho, contra bots ou com a turma pelo celular · 1 a 8 jogadores</p>
             </div>
           </div>
-          <button type="button" onClick={() => entrarModoTela()} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2.5 text-sm font-black uppercase tracking-wide shadow-[0_0_24px_rgba(34,211,238,.45)] hover:brightness-110" data-tutorial="games-modo-tela">
-            <Monitor className="h-5 w-5" />Coop local · Modo Tela
-          </button>
-          <button type="button" onClick={() => setPainelControles(true)} className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-black uppercase tracking-wide ring-1 ring-white/15 hover:bg-white/20">
-            <Joystick className="h-5 w-5" />Controles{pads.length ? ` · 🎮${pads.length}` : ""}
-          </button>
-          <Link to="/gestao/games/controle" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-black uppercase tracking-wide ring-1 ring-white/15 hover:bg-white/20">
-            <Smartphone className="h-5 w-5" />Controle
-          </Link>
+          <BotaoConfigGames onClick={() => setPainelControles(true)} />
           {meuAvatar && (
             <span className="flex items-end gap-2 rounded-2xl bg-white/5 px-3 pt-1 ring-1 ring-white/10">
               <AvatarCorpo config={avatarDaVaga(0, meuAvatar)} altura={48} />
@@ -911,7 +917,7 @@ export default function GamesPage() {
         {!ehJogavel(aberto.id) && <p className="text-sm text-slate-400">Ainda não disponível.</p>}
       </FichaJogo>}
       <PlayerSnesNaSala sessao={sessaoSnes} />
-      {painelControles && <PainelControles onFechar={() => setPainelControles(false)} />}
+      {configuracoesGames}
     </div>
   );
 }
