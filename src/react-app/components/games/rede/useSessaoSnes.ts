@@ -36,7 +36,10 @@ function ligarPartida(
   const socket = new WebSocket(urlDoSocket(API_BASE, origem, sala.bilhete));
   let aberto = true, passouPorta = false, prontoSocket = false, iniciou = false;
   let preparo: { sha256: string; motor: string; pal: boolean } | null = null;
-  let quadro = 0, ultimoLocal = -1;
+  let quadro = 0, quadroPedido = 0, ultimoLocal = -1;
+  let ecoServidor = false, ecoPlayer = false;
+  const eco = () => ecoServidor && ecoPlayer;
+  const sinalEco = () => eco() ? { eco: true } : {};
   const mascaras = Array<number>(TOTAL_SNES).fill(0), sequencias = Array<number>(TOTAL_SNES).fill(-1);
   const inicioConexao = performance.now();
   let emuladorConectouEm: number | null = null;
@@ -77,6 +80,19 @@ function ligarPartida(
     canal.port1.postMessage({ t: "quadro", d });
   }
 
+  function encaminharReprise(lote: Quadro[]) {
+    if (!ecoPlayer) {
+      for (const d of lote) encaminhar(d);
+      return;
+    }
+    // Menos trocas de contexto; lotes pequenos mantêm o emulador responsivo.
+    for (let i = 0; i < lote.length; i += 32) {
+      const d = lote.slice(i, i + 32);
+      quadro += d.length;
+      canal.port1.postMessage({ t: "reprise-lote", d });
+    }
+  }
+
   function iniciarComReplay() {
     if (!aberto || iniciou || !prontoSocket || !preparo || !verInicio) return;
     if (preparo.motor !== verInicio.motor || preparo.pal !== verInicio.pal || preparo.sha256 !== verInicio.sha256) {
@@ -88,7 +104,7 @@ function ligarPartida(
     geracaoReplay = verInicio.geracao;
     replayAtivo = true;
     ultimoPulso = performance.now();
-    canal.port1.postMessage({ t: "iniciar", replay: true });
+    canal.port1.postMessage({ t: "iniciar", replay: true, ...sinalEco() });
     aoEstado("Sincronizando a partida…");
     void sincronizar();
   }
@@ -128,10 +144,9 @@ function ligarPartida(
           }
         }
         const quantidade = Math.min(LOTES_PENDENTES - (quadro - reconhecido), pagina.length);
-        for (const d of pagina.splice(0, quantidade)) {
-          recibos.delete(d[0]);
-          encaminhar(d);
-        }
+        const lote = pagina.splice(0, quantidade);
+        for (const d of lote) recibos.delete(d[0]);
+        encaminharReprise(lote);
       }
       if (!replayAtivo) {
         for (const [n, d] of recibos) {
@@ -171,6 +186,7 @@ function ligarPartida(
       if (preparo || m.v !== 1 || m.sha256 !== jogo.sha256 || typeof m.build !== "string" || !HASH.test(m.build) || typeof m.pal !== "boolean") {
         fechar("O cartucho ou o emulador não corresponde à sala."); return;
       }
+      ecoPlayer = m.eco === true;
       preparo = { sha256: jogo.sha256, motor: m.build, pal: m.pal };
       ultimoPong = performance.now();
       aoEstado(anfitriao ? "Sala disponível. Você já pode iniciar; os outros podem entrar depois." : "Jogo pronto. Aguardando o anfitrião iniciar.");
@@ -188,6 +204,13 @@ function ligarPartida(
       else if (!enviar({ t: "snes-entrada", n: m.n, mask: m.mask })) fechar("Controle desconectado.");
     } else if (m.t === "pulso" && iniciou && anfitriao && inteiroEntre(m.q, 1, 4)) {
       ultimoPulso = performance.now();
+      if (eco()) {
+        if (!enviar({ t: "snes-pulso", n: quadroPedido, q: m.q, mask: mascaraLocal })) {
+          fechar("A conexão ficou lenta. Abra outra partida."); return;
+        }
+        quadroPedido += m.q;
+        return;
+      }
       const quadros: Quadro[] = [];
       for (let i = 0; i < m.q; i++) quadros.push([quadro++, mascaras[0], mascaras[1], mascaras[2], mascaras[3], mascaras[4]]);
       if (!enviar({ t: "snes-quadros", d: quadros })) { fechar("A conexão ficou lenta. Abra outra partida."); return; }
@@ -210,6 +233,7 @@ function ligarPartida(
       if (prontoSocket || m.jogo !== sala.jogo || m.codigo !== sala.codigo || m.vaga !== sala.vaga) {
         fechar("O bilhete não corresponde à sala."); return;
       }
+      ecoServidor = m.snesEco === true;
       prontoSocket = true;
       mandarPronto();
     } else if (m.t === "snes-lobby" && !iniciou && anfitriao && typeof m.podeComecar === "boolean") {
@@ -221,6 +245,7 @@ function ligarPartida(
       ultimoPulso = performance.now();
       if (anfitriao) {
         if (iniciou && m.proximo !== quadro) { fechar("Não foi possível assumir a partida sem perder a sincronia.", false); return; }
+        quadroPedido = quadro;
         mascaras.fill(0);
         sequencias.fill(-1);
         mascaras[sala.vaga] = mascaraLocal;
@@ -243,7 +268,7 @@ function ligarPartida(
       iniciou = true;
       aoInicio();
       ultimoPulso = performance.now();
-      canal.port1.postMessage({ t: "iniciar" });
+      canal.port1.postMessage({ t: "iniciar", ...sinalEco() });
       aoEstado("Partida iniciada. O controle está na tela do jogo.");
     } else if (m.t === "snes-entrada" && iniciou && anfitriao && inteiroEntre(m.vaga, 0, TOTAL_SNES - 1) && m.vaga !== sala.vaga && inteiroEntre(m.n, 0, QUADRO_MAX) && m.n > sequencias[m.vaga] && inteiroEntre(m.mask, 0, MASCARA)) {
       sequencias[m.vaga] = m.n;
@@ -261,9 +286,10 @@ function ligarPartida(
       if (recibos.size > MAX_REPLAY) { fechar("A transmissão ficou lenta.", false); return; }
       ultimoPulso = performance.now();
       void sincronizar();
-    } else if (m.t === "snes-quadros" && iniciou && !anfitriao) {
+    } else if (m.t === "snes-quadros" && iniciou && (!anfitriao || eco())) {
       const lote = m.d;
-      if (!Array.isArray(lote) || lote.length < 1 || lote.length > 8 || !lote.every((d, i) => quadroValido(d) && d[0] === quadro + i)) {
+      if (!Array.isArray(lote) || lote.length < 1 || lote.length > 8 || (anfitriao && quadro + lote.length > quadroPedido)
+        || !lote.every((d, i) => quadroValido(d) && d[0] === quadro + i)) {
         fechar("A partida perdeu a sincronia. Abra outra sala."); return;
       }
       quadro += lote.length;
