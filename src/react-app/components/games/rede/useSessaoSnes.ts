@@ -3,6 +3,7 @@ import { API_BASE } from "@/react-app/config/api";
 import { bibliotecaConta, type JogoConta } from "@/react-app/games-player/bibliotecaConta";
 import { salasService, type GameSala, type SalaSnesPublica } from "@/react-app/services/GamesService";
 import { urlDoSocket } from "@/react-app/utils/games/sala";
+import { AVISO_PREPARO_SNES, falhaAoPrepararSnes } from "./preparoSnes";
 
 export const SNES_ONLINE_HABILITADO = import.meta.env.VITE_GAMES_SNES_ONLINE !== "false";
 const HASH = /^[0-9a-f]{64}$/;
@@ -37,7 +38,10 @@ function ligarPartida(
   let preparo: { sha256: string; motor: string; pal: boolean } | null = null;
   let quadro = 0, ultimoLocal = -1;
   const mascaras = Array<number>(TOTAL_SNES).fill(0), sequencias = Array<number>(TOTAL_SNES).fill(-1);
-  let ultimoPulso = performance.now(), ultimoPong = performance.now();
+  const inicioConexao = performance.now();
+  let emuladorConectouEm: number | null = null;
+  let avisouPreparo = false;
+  let ultimoPulso = inicioConexao, ultimoPong = inicioConexao;
   const espectador = sala.espectador === true;
   let anfitriao = sala.anfitriao, mascaraLocal = 0;
   let verInicio: { motor: string; pal: boolean; sha256: string; geracao: number } | null = null;
@@ -60,7 +64,6 @@ function ligarPartida(
     abortarReplay.abort();
     recibos.clear();
     window.clearInterval(intervalo);
-    window.clearTimeout(prazo);
     window.removeEventListener("message", saudar);
     try { canal.port1.postMessage({ t: "parar" }); } catch { /* porta já encerrada */ }
     canal.port1.close();
@@ -155,6 +158,8 @@ function ligarPartida(
     if (!aberto || passouPorta || e.origin !== origem || e.source !== janela) return;
     if (e.data?.t !== "nord-snes:hello" || e.data.v !== 1 || e.data.nonce !== nonce) return;
     passouPorta = true;
+    emuladorConectouEm = performance.now();
+    ultimoPong = emuladorConectouEm;
     window.removeEventListener("message", saudar);
     janela!.postMessage({ t: "nord-snes:init", v: 1, nonce, sha256: jogo.sha256, anfitriao, vaga: espectador ? -1 : sala.vaga, ...(espectador ? { espectador: true } : {}) }, origem, [canal.port2]);
   }
@@ -167,6 +172,7 @@ function ligarPartida(
         fechar("O cartucho ou o emulador não corresponde à sala."); return;
       }
       preparo = { sha256: jogo.sha256, motor: m.build, pal: m.pal };
+      ultimoPong = performance.now();
       aoEstado(anfitriao ? "Sala disponível. Você já pode iniciar; os outros podem entrar depois." : "Jogo pronto. Aguardando o anfitrião iniciar.");
       mandarPronto();
     } else if (m.t === "replay-ack" && replayAtivo && inteiroEntre(m.n, reconhecido, quadro - 1)) {
@@ -208,6 +214,7 @@ function ligarPartida(
       mandarPronto();
     } else if (m.t === "snes-lobby" && !iniciou && anfitriao && typeof m.podeComecar === "boolean") {
       aoLobby(m.podeComecar);
+      if (preparo) aoEstado(m.podeComecar ? "Sala disponível. Você já pode iniciar." : "Aguardando o jogo e os controles dos convidados.");
     } else if (m.t === "snes-host" && inteiroEntre(m.vaga, 0, TOTAL_SNES - 1) && inteiroEntre(m.proximo, 0, QUADRO_MAX)) {
       anfitriao = !espectador && m.vaga === sala.vaga;
       aoLider(anfitriao);
@@ -274,13 +281,19 @@ function ligarPartida(
   window.addEventListener("message", saudar);
   const intervalo = window.setInterval(() => {
     const agora = performance.now();
-    if (!iframe.isConnected || agora - ultimoPong > 30000 || (iniciou && agora - ultimoPulso > (anfitriao ? 6500 : 135000))) {
+    const erroPreparo = falhaAoPrepararSnes(agora, inicioConexao, prontoSocket, emuladorConectouEm, preparo !== null);
+    if (erroPreparo) { fechar(erroPreparo); return; }
+    if ((!preparo || !prontoSocket) && !avisouPreparo && agora - inicioConexao >= AVISO_PREPARO_SNES) {
+      avisouPreparo = true;
+      aoEstado("Preparando o emulador neste aparelho. A primeira abertura pode demorar um pouco.");
+    }
+    if (!iframe.isConnected || (preparo !== null && agora - ultimoPong > 30000) ||
+      (iniciou && agora - ultimoPulso > (anfitriao ? 6500 : 135000))) {
       fechar("O emulador parou de responder. Abra outra partida."); return;
     }
     if (passouPorta) canal.port1.postMessage({ t: "ping" });
     if (prontoSocket) enviar({ t: "ping" });
   }, 2500);
-  const prazo = window.setTimeout(() => { if (!preparo || !prontoSocket) fechar("A preparação da partida demorou demais."); }, 14000);
   iframe.src = `${origem}/games-player/snes/index.html?jogo=${encodeURIComponent(localId)}#online=${nonce}`;
   return { fechar, comecar: () => enviar({ t: "snes-comecar" }) };
 }
