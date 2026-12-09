@@ -53,6 +53,10 @@ function ligarPartida(
   const abortarReplay = new AbortController();
   let pagina: Quadro[] = [];
   let buscando = false, cursorServidor = 0;
+  // No máximo uma página à frente: enquanto o player aplica a atual, a rede traz a próxima.
+  const pedirPagina = (desde: number) => salasService.quadrosSnes(sala.codigo, desde, abortarReplay.signal)
+    .then(dados => ({ dados }), (erro: unknown) => ({ erro }));
+  let proximaPagina: { desde: number; pedido: ReturnType<typeof pedirPagina> } | null = null;
   const limiteSocket = 64 * 1024;
   const enviar = (m: unknown) => {
     if (!aberto || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > limiteSocket) return false;
@@ -124,8 +128,12 @@ function ligarPartida(
               break;
             }
           }
-          const dados = await salasService.quadrosSnes(sala.codigo, quadro, abortarReplay.signal);
+          const pedido = proximaPagina?.desde === quadro ? proximaPagina.pedido : pedirPagina(quadro);
+          proximaPagina = null;
+          const resposta = await pedido;
           if (!aberto) return;
+          if ("erro" in resposta) throw resposta.erro;
+          const { dados } = resposta;
           if (!dados?.disponivel || dados.geracao !== geracaoReplay ||
             !inteiroEntre(dados.ate, quadro, MAX_REPLAY) || !Array.isArray(dados.quadros)
             || dados.quadros.length > 512 || dados.quadros.length !== Math.min(512, dados.ate - quadro)
@@ -134,6 +142,8 @@ function ligarPartida(
           }
           cursorServidor = dados.ate;
           pagina = dados.quadros as Quadro[];
+          const desde = quadro + pagina.length;
+          if (desde < cursorServidor) proximaPagina = { desde, pedido: pedirPagina(desde) };
           ultimoPulso = performance.now();
           if (!pagina.length) {
             const primeiro = recibos.keys().next().value;
