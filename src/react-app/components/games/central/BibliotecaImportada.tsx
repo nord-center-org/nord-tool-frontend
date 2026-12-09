@@ -7,6 +7,7 @@ import { bibliotecaLocal, type JogoLocal } from "@/react-app/games-player/biblio
 import FichaJogo from "./FichaJogo";
 import ArteConsole from "./ArteConsole";
 import SalaSnesOnline from "../rede/SalaSnesOnline";
+import type { JogoRecente } from "@/react-app/utils/games/jogosRecentes";
 import type { SessaoSnes } from "../rede/useSessaoSnes";
 import type { FiltrosCentral, Jogo } from "@/react-app/utils/games/catalogo";
 
@@ -44,7 +45,7 @@ function CapaDoCatalogo({ id, revisao }: { id: string; revisao: number }) {
   return arquivo ? <ImagemDaCapa arquivo={arquivo} /> : <ArteConsole tipo="snes" />;
 }
 
-export default function BibliotecaImportada({ dono, podePublicar, filtros, filtrosVisuais, jogosNativos, abrirNativo, buscar, renderNativo, limpar, sessaoSnes }: { sessaoSnes: SessaoSnes; dono: string; podePublicar: boolean; filtros: FiltrosCentral; filtrosVisuais: ReactNode; jogosNativos: Jogo[]; abrirNativo: (id: string) => void; buscar: (texto: string) => void; renderNativo: (jogo: Jogo) => ReactNode; limpar: () => void }) {
+export default function BibliotecaImportada({ dono, podePublicar, filtros, filtrosVisuais, jogosNativos, abrirNativo, buscar, renderNativo, limpar, sessaoSnes, fichaInicial, onFecharFicha, onJogarImportado }: { fichaInicial?: string | null; onFecharFicha?: () => void; onJogarImportado?: (jogo: JogoRecente) => void; sessaoSnes: SessaoSnes; dono: string; podePublicar: boolean; filtros: FiltrosCentral; filtrosVisuais: ReactNode; jogosNativos: Jogo[]; abrirNativo: (id: string) => void; buscar: (texto: string) => void; renderNativo: (jogo: Jogo) => ReactNode; limpar: () => void }) {
   const [jogos, setJogos] = useState<JogoLocal[]>([]);
   const [sincronizados, setSincronizados] = useState<JogoConta[]>([]);
   const [isos, setIsos] = useState<IsoCatalogo[] | null>(null);
@@ -66,7 +67,8 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
   const filtrosAtivos = Object.entries(filtros).filter(([chave, valor]) => chave !== "busca" && Boolean(valor)).length + Number(!!origem);
   const [ordem, setOrdem] = useState<"az" | "za" | "plataforma">("az");
   const [listaCelular, setListaCelular] = useState(false);
-  const [ficha, setFicha] = useState<string | null>(null);
+  const [ficha, setFicha] = useState<string | null>(fichaInicial ?? null);
+  const [locaisCarregados, setLocaisCarregados] = useState(false);
   const [edicao, setEdicao] = useState<{ id: string; tipo: "snes" | "ps2" | "local"; nome: string } | null>(null);
   const arquivoPublicoInput = useRef<HTMLInputElement>(null);
   const [pendente, setPendente] = useState<File | null>(null);
@@ -81,7 +83,7 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
   useEffect(() => {
     let ativo = true;
     void bibliotecaLocal().then(s => s.listar(dono)).then(
-      itens => { if (ativo) setJogos(itens); },
+      itens => { if (ativo) { setJogos(itens); setLocaisCarregados(true); } },
       () => { if (ativo) setErro("O armazenamento da biblioteca não está disponível neste navegador."); },
     );
     return () => { ativo = false; };
@@ -131,6 +133,7 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
   function jogarDaConta(jogo: IsoCatalogo & { tipo: "ps2" }) {
     void operacaoConta("Preparando o jogo neste aparelho…", async () => {
       const local = await catalogoIso.preparar(dono, jogo, setProgresso);
+      onJogarImportado?.({ chave: "catalogo-" + jogo.id, nome: tituloDe(jogo.nome), tipo: "ps2" });
       window.location.assign("/games-player/"+local.tipo+"/index.html?jogo="+encodeURIComponent(local.id));
     });
   }
@@ -415,14 +418,22 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
           className="min-h-10 rounded-lg bg-cyan-300 px-3 text-sm font-black text-slate-950">Ver {quantidade} {quantidade === 1 ? "jogo" : "jogos"}</button>
       </div>
     </dialog>
+    {ficha && !jogoDaFicha && (ficha.startsWith("local-") ? locaisCarregados : statusConta !== "carregando" && (isos !== null || isoIndisponivel)) &&
+      <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-cyan-100">
+        Este jogo não está disponível na sua biblioteca.
+        <button type="button" className="underline" onClick={() => { setFicha(null); onFecharFicha?.(); }}>Fechar aviso</button>
+      </div>}
     {jogoDaFicha && <FichaJogo key={ficha} nome={fichaLocal?.titulo ?? tituloDe(jogoDaFicha.nome)}
       subtitulo={jogoDaFicha.tipo === "snes" ? "Super Nintendo" : "PlayStation 2"}
       descricao={fichaNuvem ? "Jogo importado do catálogo compartilhado." : "Jogo importado e disponível neste aparelho."}
       capa={fichaNuvem?.tipo === "snes" ? <CapaDoCatalogo id={fichaNuvem.id} revisao={fichaNuvem.revisaoCapa} /> : fichaLocal?.capa ? <ImagemDaCapa arquivo={fichaLocal.capa} /> : <ArteConsole tipo={jogoDaFicha.tipo} />}
-      aoFechar={() => { setFicha(null); setEdicao(null); }}
+      aoFechar={() => { setFicha(null); setEdicao(null); onFecharFicha?.(); }}
       aoJogar={jogoDaFicha.tipo === "snes" ? undefined : () => {
         if (fichaNuvem?.tipo === "ps2") jogarDaConta(fichaNuvem);
-        else if (fichaLocal?.tipo === "ps2") window.location.assign("/games-player/"+fichaLocal.tipo+"/index.html?jogo="+encodeURIComponent(fichaLocal.id));
+        else if (fichaLocal?.tipo === "ps2") {
+          onJogarImportado?.({ chave: "local-" + fichaLocal.id, nome: fichaLocal.titulo ?? tituloDe(fichaLocal.nome), tipo: "ps2" });
+          window.location.assign("/games-player/"+fichaLocal.tipo+"/index.html?jogo="+encodeURIComponent(fichaLocal.id));
+        }
       }} bloqueado={!!operacao || progresso !== null}>
       {edicao && podePublicar && <form className="space-y-2 rounded-xl border border-white/15 p-3" onSubmit={e => { e.preventDefault(); renomear(edicao, edicao.nome); }}>
         <label className="grid gap-1 text-sm font-bold">Nome do jogo<input autoFocus value={edicao.nome} maxLength={120} required onChange={e => setEdicao({ ...edicao, nome: e.target.value })} className="min-h-10 rounded-lg border border-white/20 bg-slate-900 px-2 font-normal text-white" /></label>
