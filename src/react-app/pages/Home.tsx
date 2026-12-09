@@ -74,19 +74,17 @@ export default function HomePage() {
       )}
       <section className="relative mb-10 h-72 w-full overflow-hidden rounded-3xl border border-slate-200/60 shadow-lg sm:h-80 md:h-[27rem]" aria-label="Canteiro de obras com a equipe">
         <CanteiroAbertura cenario={cenarioDoDia(agora)} periodo={periodo} tema={tema} fallback={<CenaObra periodo={periodo} tema={tema} />} />
-        {!movimentoReduzido && (
-          <motion.div
+        <motion.div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent"
             initial={{ x: "-105%", opacity: 0 }}
             animate={{ x: "105%", opacity: [0, 0.8, 0] }}
             transition={{ duration: 1.6, delay: 0.2, ease: "easeInOut" }}
           />
-        )}
         <motion.div
-          initial={movimentoReduzido ? false : { opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: movimentoReduzido ? 0 : 0.42, ease: "easeOut" }}
+          transition={{ duration: 0.42, ease: "easeOut" }}
           className="nt-saudacao absolute left-3 top-3 max-w-[78%] rounded-2xl bg-white/80 px-4 py-3 shadow-md backdrop-blur-sm sm:left-5 sm:top-5 sm:px-5">
           <p className="text-[11px] font-black uppercase tracking-widest text-blue-600">
             Nord<span className="text-slate-800">Tool</span>
@@ -113,9 +111,9 @@ export default function HomePage() {
           return (
             <motion.div
               key={mod.nome}
-              initial={movimentoReduzido ? false : { opacity: 0, y: 18 }}
+              initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: movimentoReduzido ? 0 : 0.4, delay: movimentoReduzido ? 0 : Math.min(i, 5) * 0.07 + 0.12, ease: "easeOut" }}
+              transition={{ duration: 0.4, delay: Math.min(i, 5) * 0.07 + 0.12, ease: "easeOut" }}
               className={`relative ${aberto ? "z-20" : "z-0"}`}
             >
               <button
@@ -124,7 +122,7 @@ export default function HomePage() {
                 aria-controls={aberto && itens.length ? painelId : undefined}
                 disabled={itens.length === 0}
                 onClick={() => setActiveModule(aberto ? null : mod.nome)}
-                className={`group relative flex h-full w-full flex-col overflow-hidden rounded-3xl border bg-white p-5 text-left shadow-sm enabled:hover:border-blue-200 enabled:hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-default sm:p-6 ${movimentoReduzido ? "" : "transition duration-200 enabled:hover:-translate-y-0.5 enabled:active:translate-y-0"} ${aberto ? "border-blue-300 ring-2 ring-blue-100" : "border-slate-200/80"}`}
+                className={`group relative flex h-full w-full flex-col overflow-hidden rounded-3xl border bg-white p-5 text-left shadow-sm enabled:hover:border-blue-200 enabled:hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-default sm:p-6 transition duration-200 enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 ${aberto ? "border-blue-300 ring-2 ring-blue-100" : "border-slate-200/80"}`}
               >
                 <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${mod.cor}`} />
                 <span aria-hidden="true" className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${mod.cor}`}>
@@ -132,9 +130,9 @@ export default function HomePage() {
                 </span>
                 <h3 className="mb-2 text-lg font-bold text-slate-900">{mod.nome}</h3>
                 <p className="mb-5 text-sm text-slate-600">{mod.desc}</p>
-                <span className={`mt-auto inline-flex min-h-9 items-center gap-2 self-start rounded-lg px-3 text-sm font-semibold ${movimentoReduzido ? "" : "transition-colors"} ${itens.length ? "bg-blue-50 text-blue-800 group-hover:bg-blue-100" : "bg-slate-100 text-slate-600"}`}>
+                <span className={`mt-auto inline-flex min-h-9 items-center gap-2 self-start rounded-lg px-3 text-sm font-semibold transition-colors ${itens.length ? "bg-blue-50 text-blue-800 group-hover:bg-blue-100" : "bg-slate-100 text-slate-600"}`}>
                   {itens.length ? "Acessar" : "Em breve"}
-                  {itens.length > 0 && <ChevronDown aria-hidden="true" className={`h-4 w-4 ${movimentoReduzido ? "" : "transition-transform"} ${aberto ? "rotate-180" : ""}`} />}
+                  {itens.length > 0 && <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${aberto ? "rotate-180" : ""}`} />}
                 </span>
               </button>
 
@@ -142,10 +140,10 @@ export default function HomePage() {
                 {aberto && itens.length > 0 && (
                   <motion.div
                     id={painelId}
-                    initial={movimentoReduzido ? false : { opacity: 0, y: -7 }}
+                    initial={{ opacity: 0, y: -7 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={movimentoReduzido ? { opacity: 1 } : { opacity: 0, y: -5 }}
-                    transition={{ duration: movimentoReduzido ? 0 : 0.18, ease: "easeOut" }}
+                    exit={{ opacity: 0, y: -5 }}
+                    transition={{ duration: 0.18, ease: "easeOut" }}
                     onKeyDown={event => {
                       if (event.key === "Escape") {
                         event.preventDefault();
@@ -160,7 +158,7 @@ export default function HomePage() {
                         key={opt.path}
                         type="button"
                         onClick={() => navigate(opt.path)}
-                        className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${movimentoReduzido ? "" : "transition-colors"}`}
+                        className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 transition-colors`}
                       >
                         <opt.icon aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-600" />
                         <span className="flex-1">{opt.label}</span>
