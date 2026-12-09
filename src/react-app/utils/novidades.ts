@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-09-cadastro-aberto",
+    data: "2026-12-09",
+    titulo: "Crie sua conta sem esperar aprovação",
+    texto: "Quem se cadastra já entra na hora, com os editores, o Bloco de notas, os mapas mentais e as ferramentas pessoais. Basta confirmar o e-mail pelo link que chega na caixa de entrada.",
+    onde: { rotulo: "Criar conta", caminho: "/cadastro" },
+  },
+  {
     id: "2026-12-08-games-capas-biblioteca",
     data: "2026-12-08",
     titulo: "Nord Games: nomes e capas da biblioteca",

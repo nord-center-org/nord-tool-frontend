@@ -14,6 +14,7 @@ import { ObraProvider } from "@/react-app/hooks/useObra";
 import CadastroPage from "@/react-app/pages/Cadastro";
 import EsqueciSenhaPage from "@/react-app/pages/EsqueciSenha";
 import RedefinirSenhaPage from "@/react-app/pages/RedefinirSenha";
+import ConfirmarEmailPage from "@/react-app/pages/ConfirmarEmail";
 import FinanceiroPage from "@/react-app/pages/Financeiro";
 import ConcretagemInProgress from "@/react-app/components/Placeholder";
 import RelatorioFotograficoPage from "@/react-app/pages/RelatorioFotografico";
@@ -107,6 +108,7 @@ export default function App() {
           <Route path="/cadastro" element={<CadastroPage />} />
           <Route path="/esqueci-senha" element={<EsqueciSenhaPage />} />
           <Route path="/redefinir-senha" element={<RedefinirSenhaPage />} />
+          <Route path="/confirmar-email" element={<ConfirmarEmailPage />} />
           <Route path="/camera-servico" element={<Suspense fallback={null}><CameraServico /></Suspense>} />
           <Route path="/" element={<RotaProtegida><ObraProvider><Layout /></ObraProvider></RotaProtegida>}>
             <Route index element={<HomePage />} />

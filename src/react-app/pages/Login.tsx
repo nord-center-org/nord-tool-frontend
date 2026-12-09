@@ -7,6 +7,7 @@ import { useAuth } from "@/react-app/hooks/useAuth";
 import { destinoSeguro } from "@/react-app/utils/sessao";
 import { menosMovimento } from "@/react-app/utils/movimento";
 import { ApiError } from "@/react-app/services/apiClient";
+import { authService } from "@/react-app/services/AuthService";
 import { forcaSenha, problemaNaSenha } from "@/react-app/utils/cadastro";
 
 const ROTULO_FORCA = ["", "fraca", "boa", "forte"];
@@ -18,6 +19,9 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+  // Acessos v4: conta sem e-mail confirmado depois do prazo; oferece mandar o link de novo.
+  const [semConfirmar, setSemConfirmar] = useState(false);
+  const [reenvio, setReenvio] = useState<"enviando" | string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [focoSenha, setFocoSenha] = useState(false);
   const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -59,10 +63,22 @@ export default function LoginPage() {
     }
   };
 
+  const reenviarConfirmacao = async () => {
+    setReenvio("enviando");
+    try {
+      const r = await authService.reenviarConfirmacao(email.trim());
+      setReenvio(r?.txMensagem ?? "Se o e-mail estiver cadastrado, enviamos um novo link.");
+    } catch (e) {
+      setReenvio(e instanceof ApiError ? e.message : "Não foi possível conectar ao servidor. Tente novamente.");
+    }
+  };
+
   const enviar = async (evento: FormEvent) => {
     evento.preventDefault();
     if (enviando) return;
     setErro(null);
+    setSemConfirmar(false);
+    setReenvio(null);
     setEnviando(true);
     try {
       await entrar(email.trim(), senha);
@@ -79,6 +95,7 @@ export default function LoginPage() {
       window.setTimeout(() => setReacao(r => (r === "triste" ? null : r)), 1400);
       // Erro da API traz a mensagem do backend; falha de rede (TypeError do fetch) vira um aviso legível.
       setErro(e instanceof ApiError ? e.message : "Não foi possível conectar ao servidor. Tente novamente.");
+      setSemConfirmar(e instanceof ApiError && e.cdErro === "EMAIL_NAO_CONFIRMADO");
       setSenha("");
     } finally {
       setEnviando(false);
@@ -137,7 +154,17 @@ export default function LoginPage() {
           </p>
         )}
         {erro && (
-          <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">{erro}</p>
+          <div role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+            <p>{erro}</p>
+            {semConfirmar && (reenvio && reenvio !== "enviando" ? (
+              <p className="mt-2 text-slate-600">{reenvio}</p>
+            ) : (
+              <button type="button" disabled={reenvio === "enviando"} onClick={reenviarConfirmacao}
+                className="mt-2 font-semibold text-blue-700 underline hover:text-blue-800 disabled:opacity-60">
+                {reenvio === "enviando" ? "Enviando..." : "Mandar o link de confirmação de novo"}
+              </button>
+            ))}
+          </div>
         )}
 
         <div className="space-y-4">
