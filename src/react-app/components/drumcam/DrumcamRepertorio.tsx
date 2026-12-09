@@ -144,7 +144,7 @@ function Mesa({ aoMudarGravacao }: { aoMudarGravacao?: (ativa: boolean) => void 
       {!sendoCamera && <Suspense fallback={<p className="grid h-60 place-items-center text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" /></p>}>
         {/* O Estúdio fica montado nas outras abas: a gravação, a música e a Sala de Voz não param ao trocar de aba. */}
         <div className={aba === "estudio" ? "" : "hidden"} aria-hidden={aba !== "estudio"}>
-          <EstudioDrumcam aoGravar={id => setAbrirNaGaleria(id)} aoMudarGravacao={reportar} />
+          <EstudioDrumcam ativa={aba === "estudio"} aoGravar={id => setAbrirNaGaleria(id)} aoMudarGravacao={reportar} />
         </div>
         {aba === "monitor" && <><MonitorDrumcam /><AcessoTemporarioCameras /><Cameras serCamera={() => { if (!gravacaoAtiva) serCamera(); }} /></>}
         {aba === "galeria" && <GaleriaDrumcam abrir={abrirNaGaleria} aoAbrir={limparAbrir} />}
