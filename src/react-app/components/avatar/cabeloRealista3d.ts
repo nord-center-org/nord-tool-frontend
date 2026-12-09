@@ -1,0 +1,273 @@
+import * as T from "three";
+import type { Mecha3d } from "./mechasEstudio3d";
+
+/**
+ * Cabelo por fios: milhares de fios finos que nascem do couro cabeludo e seguem o penteado, com shader próprio
+ * (modelo de Kajiya-Kay com dois brilhos deslocados ao longo do fio, raiz sombreada e variação de cor por fio).
+ * Os fios são fitas que sempre encaram a câmera, afinando até a ponta; não precisam de textura nem de transparência.
+ */
+export type PontoEscalpo = (u: number, ang: number, extra?: number) => number[];
+export interface OpcoesCabelo {
+  /** Ponto do casco do penteado: u vai do alto da cabeça (0) até a linha do cabelo (1); ang é o azimute. */
+  ponto: PontoEscalpo;
+  corte: string;
+  cor: string;
+  grisalho: boolean;
+  /** Guias das partes compridas (rabo, coque, longo…); cada uma vira um feixe de fios. */
+  guias: readonly Mecha3d[];
+  detalhe: boolean;
+  curto: boolean;
+}
+
+const ruido = (i: number) => { const n = Math.sin(i * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
+const CACHEADOS = ["afro", "cacheado", "cachosLongos", "ondulado", "ondasLongas"];
+/** Cortes soltos: cada fio nasce no couro cabeludo, desce colado à cabeça e cai com a gravidade. */
+const SOLTOS: Record<string, { comp: number; franja: number; onda: number; cacho: number }> = {
+  longo: { comp: .27, franja: 0, onda: .003, cacho: 0 },
+  longoLiso: { comp: .27, franja: .022, onda: .002, cacho: 0 },
+  chanel: { comp: .085, franja: 0, onda: .002, cacho: 0 },
+  ondasLongas: { comp: .28, franja: 0, onda: .016, cacho: 0 },
+  cachosLongos: { comp: .21, franja: 0, onda: 0, cacho: .011 },
+};
+
+export function cabeloRealista(o: OpcoesCabelo) {
+  const pos: number[] = [], tan: number[] = [], lado: number[] = [], larg: number[] = [], vv: number[] = [], cor: number[] = [], semente: number[] = [], balanco: number[] = [], idx: number[] = [];
+  const v = (p: number[]) => new T.Vector3(p[0], p[1], p[2]);
+  const t0 = new T.Vector3();
+  /** Uma fita por fio: dois vértices por ponto, mesma linha central; o shader abre a largura de frente para a câmera. */
+  /** `peso`: quanto cada ponto balança (0 = preso ao couro; a ponta solta chega a 1). */
+  function fio(pts: T.Vector3[], largura: number, c: T.Color, s: number, peso: (j: number) => number = j => .12 * (j / (pts.length - 1)) ** 2) {
+    const base = pos.length / 3;
+    pts.forEach((p, j) => {
+      const a = pts[Math.max(0, j - 1)], b = pts[Math.min(pts.length - 1, j + 1)];
+      t0.subVectors(b, a).normalize();
+      const t = j / (pts.length - 1), w = largura * (1 - T.MathUtils.smoothstep(t, .55, 1) * .92);
+      const q = peso(j);
+      for (const l of [-1, 1]) { pos.push(p.x, p.y, p.z); tan.push(t0.x, t0.y, t0.z); lado.push(l); larg.push(w); vv.push(t); cor.push(c.r, c.g, c.b); semente.push(s); balanco.push(q); }
+      if (j < pts.length - 1) { const k = base + j * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    });
+  }
+  const base = new T.Color(o.cor), branco = new T.Color("#dcdad4"), claro = base.clone().lerp(new T.Color("#f3dcb0"), .28);
+  const corDoFio = (r: number) => {
+    const c = base.clone().multiplyScalar(.86 + .24 * ruido(r * 3.1));
+    if (ruido(r * 5.7) < .08) c.lerp(claro, .35); // fios queimados de sol
+    if (o.grisalho && ruido(r * 7.3) < .5) c.copy(branco).multiplyScalar(.85 + .2 * ruido(r));
+    return c;
+  };
+  const cacheado = CACHEADOS.includes(o.corte), afro = o.corte === "afro";
+  const largura = o.detalhe ? .00052 : .0011;
+
+  const solto = SOLTOS[o.corte];
+  if (solto) cabeloSolto(solto);
+  // 1) Camada rente ao couro: fios penteados do alto da cabeça para a linha do cabelo.
+  const preso = !solto && o.guias.some(g => g.pontos.length >= 2);
+  const raizes = solto || preso ? 0 : o.detalhe ? (o.curto ? 7000 : 9500) : 2400;
+  const segmentos = o.curto ? 3 : 7;
+  for (let i = 0; i < raizes; i++) {
+    const u0 = Math.sqrt(ruido(i + .5)) * .985, ang = ruido(i + 1.7) * Math.PI * 2;
+    const comp = o.curto ? .05 + .05 * ruido(i + 2.9) : afro ? .12 + .06 * ruido(i + 2.9) : .2 + .2 * ruido(i + 2.9);
+    const deriva = (ruido(i + 4.1) - .5) * (o.corte === "lateral" ? .5 : .22) + (o.corte === "lateral" ? .18 : 0);
+    const amp = afro ? .045 : cacheado ? .022 : .004, fase = ruido(i + 6.3) * 6.28;
+    // Linha do cabelo: parte dos fios nasce na própria borda (com recorte irregular) e é penteada para trás,
+    // então a borda mostra raízes finas em vez de um degrau de pontas.
+    const borda = ruido(i + 8.8) < (o.curto ? .3 : .26), limite = .955 + .04 * ruido(i + 3.3);
+    const inicio = borda ? .955 + .07 * ruido(i + 5.5) - .025 * Math.abs(Math.sin(ang * 3 + ruido(i) * .6)) : u0;
+    const pts: T.Vector3[] = [];
+    for (let j = 0; j <= segmentos; j++) {
+      const t = j / segmentos, u = borda ? inicio - comp * .8 * t : Math.min(limite, u0 + comp * t);
+      const a = ang + deriva * t + amp * Math.sin(t * (afro ? 14 : 9) + fase);
+      const ergue = .00025 + .0011 * Math.sin(Math.PI * t) * (cacheado ? 2.2 : 1) + (afro ? .0016 * (1 + Math.cos(t * 14 + fase)) : 0);
+      pts.push(v(o.ponto(u, a, ergue)));
+    }
+    fio(pts, largura * (o.curto ? .8 : 1) * (borda ? .7 : 1), corDoFio(i), ruido(i + 9.9));
+  }
+
+  // Contorno (só cabelo curto solto): costeletas na frente da orelha e nuca rareando, rentes à pele.
+  if (!solto && !preso && !["careca", "moicano", "afro"].includes(o.corte)) {
+    const n = o.detalhe ? 4200 : 900;
+    for (let i = 0; i < n; i++) {
+      const s = 20000 + i, nuca = ruido(s) < .45, l = ruido(s + .7) < .5 ? -1 : 1;
+      const ang = nuca ? Math.PI + (ruido(s + 1.3) - .5) * 1.9 : l * (1.18 + .22 * ruido(s + 1.3));
+      const alcance = nuca ? .16 : o.corte === "undercut" || o.corte === "degrade" ? .12 : .3;
+      const u0 = .96 + alcance * ruido(s + 2.1) ** 1.6;
+      if (ruido(s + 3.7) < (u0 - .96) / alcance * .55) continue; // mais ralo na ponta
+      const pts: T.Vector3[] = [];
+      for (let j = 0; j <= 3; j++) { const t = j / 3; pts.push(v(o.ponto(u0 + .05 * t, ang + .02 * t * l, .0002 + .0004 * Math.sin(Math.PI * t)))); }
+      fio(pts, largura * .6, corDoFio(s), ruido(s + 4.4));
+    }
+  }
+
+  // 2) Cabelo preso (rabo, coques, tranças, dreads, maria-chiquinha): cada fio nasce no couro, é puxado rente à
+  // cabeça até o ponto onde a mecha começa e segue por ela; perto da raiz da mecha os fios se juntam (amarração).
+  if (preso) {
+    const guias = o.guias.filter(g => g.pontos.length >= 2).map(g => ({ g, curva: new T.CatmullRomCurve3([...g.pontos]), u: 0, a: 0 }));
+    // Ponto do couro mais perto de onde cada mecha começa (busca em grade).
+    for (const x of guias) {
+      let melhor = Infinity;
+      for (let i = 0; i <= 24; i++) for (let j = 0; j < 72; j++) {
+        const u = i / 24, a = j / 72 * Math.PI * 2 - Math.PI, d = v(o.ponto(u, a, 0)).distanceTo(x.g.pontos[0]);
+        if (d < melhor) { melhor = d; x.u = u; x.a = a; }
+      }
+    }
+    const n = o.detalhe ? 7000 : 1500, cima = new T.Vector3(0, 1, 0), lateral = new T.Vector3(), normal = new T.Vector3(), raiz = new T.Vector3();
+    for (let i = 0; i < n; i++) {
+      const s = 40000 + i, u0 = Math.sqrt(ruido(s)) * .97, ang = (ruido(s + 1.1) - .5) * Math.PI * 2;
+      raiz.fromArray(o.ponto(u0, ang, 0));
+      // Mecha de destino: a mais próxima da raiz, com sorteio entre as vizinhas (tranças e dreads ficam cheias).
+      const ordem = guias.map((x, k) => [x.g.pontos[0].distanceTo(raiz) * (1 + .5 * ruido(s * 3 + k)), k]).sort((p, q) => p[0] - q[0]);
+      const x = guias[ordem[Math.min(ordem.length - 1, Math.floor(ruido(s + 2.2) * Math.min(3, ordem.length)))][1]];
+      let da = x.a - ang; da -= Math.round(da / (Math.PI * 2)) * Math.PI * 2;
+      const pts: T.Vector3[] = [];
+      for (let j = 0; j <= 8; j++) {
+        const t = j / 8, e = t * t * (3 - 2 * t);
+        pts.push(v(o.ponto(u0 + (x.u - u0) * e, ang + da * e, .0005 + .0012 * Math.sin(Math.PI * t))));
+      }
+      const r = x.g.raio * 1.5 * Math.sqrt(ruido(s + .3)), phi = ruido(s + 1.7) * 6.28, fim = .84 + .18 * ruido(s + 2.9);
+      for (let j = 1; j <= 14; j++) {
+        const t = j / 14 * Math.min(1, fim), p = x.curva.getPoint(t);
+        x.curva.getTangent(t, t0);
+        lateral.crossVectors(t0, Math.abs(t0.y) > .95 ? new T.Vector3(1, 0, 0) : cima).normalize();
+        normal.crossVectors(lateral, t0).normalize();
+        const junta = .45 + .55 * Math.sin(Math.PI * Math.min(1, t * 1.6)) * (1 - .45 * t), giro = phi + (x.g.torcao ?? 0) * .02 * t;
+        p.addScaledVector(lateral, Math.cos(giro) * r * junta + .0011 * t * Math.sin(j * 1.9 + s))
+          .addScaledVector(normal, Math.sin(giro) * r * junta * (x.g.achatamento ?? 1));
+        pts.push(p);
+      }
+      fio(pts, largura * .85, corDoFio(s), ruido(s + 7.7), j => j <= 8 ? 0 : ((j - 8) / 14) ** 1.2);
+    }
+  }
+
+  /**
+   * Fio inteiro: raiz em qualquer ponto do couro, desce rente ao casco até a linha do cabelo (abrindo a risca no meio,
+   * ou caindo na testa quando há franja) e dali pende com a gravidade, afastado da cabeça e das orelhas.
+   * Fios vizinhos formam mechas: ondulam juntos e se juntam na ponta; o comprimento varia (pontas desfiadas).
+   */
+  function cabeloSolto(c: { comp: number; franja: number; onda: number; cacho: number }) {
+    const n = o.detalhe ? 7000 : 1500, MECHAS = 64, baixo = new T.Vector3(0, -1, 0), fora = new T.Vector3(), roda = new T.Vector3();
+    for (let i = 0; i < n; i++) {
+      const s = 30000 + i, u0 = Math.sqrt(ruido(s)) * .92, ang = (ruido(s + 1.1) - .5) * Math.PI * 2;
+      const franja = c.franja > 0 && Math.abs(ang) < .8;
+      const lado = ang === 0 ? 1 : Math.sign(ang);
+      const alvo = franja ? ang * .9 : Math.abs(ang) < 1.25 ? lado * (1.25 + .25 * ruido(s + 2.3)) : ang;
+      const pts: T.Vector3[] = [];
+      for (let j = 0; j <= 8; j++) {
+        const t = j / 8, u = u0 + (1 - u0) * t, a = ang + (alvo - ang) * Math.sqrt(t);
+        pts.push(v(o.ponto(u, a, .0004 + .0014 * Math.sin(Math.PI * t) + .0008 * t)));
+      }
+      const saida = pts[pts.length - 1];
+      fora.set(saida.x, 0, saida.z - .004).normalize(); roda.set(-fora.z, 0, fora.x);
+      const mecha = Math.floor((alvo / (Math.PI * 2) + .5) * MECHAS), centro = ((mecha + .5) / MECHAS - .5) * Math.PI * 2;
+      const fase = ruido(mecha + 77) * 6.28, orelha = Math.exp(-(((Math.abs(alvo) - Math.PI / 2) / .45) ** 2));
+      const comp = franja ? c.franja * (.88 + .18 * ruido(s + 3.1)) : c.comp * (.9 + .15 * ruido(s + 3.1)) * (.75 + .25 * Math.min(1, Math.abs(alvo) / 1.6));
+      const passos = franja ? 4 : 14;
+      // Sai do couro na direção em que vinha penteado e curva aos poucos para baixo (sem quina no "ombro" do penteado).
+      const eixo = saida.clone(), dir = saida.clone().sub(pts[pts.length - 2]).normalize(), passo = comp / passos;
+      const entra = dir.dot(fora); if (entra < .15) dir.addScaledVector(fora, .15 - entra).normalize(); // nunca para dentro do pescoço
+      const costas = Math.max(0, -Math.cos(alvo));
+      for (let j = 1; j <= passos; j++) {
+        const t = j / passos, d = comp * t;
+        dir.lerp(baixo, T.MathUtils.smoothstep(d, 0, franja ? .012 : .045) * .6 + .08).normalize();
+        eixo.addScaledVector(dir, passo);
+        const p = eixo.clone();
+        // Logo abaixo da saída o fio passa por cima da orelha; depois a gravidade e o próprio peso fecham a cortina rente ao pescoço.
+        p.addScaledVector(fora, (franja ? .0015 + .002 * t : .003 + .006 * Math.sqrt(t) - Math.min(.016, d * .11) * (1 - costas)) + .012 * orelha * Math.sin(Math.PI * Math.min(1, d / .07)));
+        p.addScaledVector(roda, (centro - alvo) * .09 * .75 * T.MathUtils.smoothstep(t, .3, 1) + c.onda * Math.sin(d * 42 + fase) * t + .0004 * t * Math.sin(j * 2.3 + s));
+        if (c.cacho) { const g = d / .035 * 6.28 + fase, k = c.cacho * Math.min(1, t * 4); p.addScaledVector(fora, Math.cos(g) * k).addScaledVector(roda, Math.sin(g) * k); }
+        pts.push(p);
+      }
+      fio(pts, largura * .85, corDoFio(s), ruido(s + 4.4), j => j <= 8 ? 0 : ((j - 8) / passos) ** 1.3);
+    }
+  }
+
+  const geometria = new T.BufferGeometry();
+  geometria.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geometria.setAttribute("tangente", new T.Float32BufferAttribute(tan, 3));
+  geometria.setAttribute("lado", new T.Float32BufferAttribute(lado, 1));
+  geometria.setAttribute("largura", new T.Float32BufferAttribute(larg, 1));
+  geometria.setAttribute("ao", new T.Float32BufferAttribute(vv, 1));
+  geometria.setAttribute("corFio", new T.Float32BufferAttribute(cor, 3));
+  geometria.setAttribute("semente", new T.Float32BufferAttribute(semente, 1));
+  geometria.setAttribute("solto", new T.Float32BufferAttribute(balanco, 1));
+  geometria.setIndex(idx);
+  geometria.computeBoundingSphere();
+  const material = materialCabelo();
+  // Física: o cabelo solto atrasa em relação ao giro da cabeça (mola amortecida) e uma brisa leve mexe as mechas.
+  let atraso = 0, velocidade = 0;
+  const atualizar = (dt: number, aceleracaoGiro: number, intensidade = 1) => {
+    const h = Math.min(.05, Math.max(0, dt));
+    velocidade += (-38 * atraso - 4.2 * velocidade - aceleracaoGiro) * h;
+    atraso = T.MathUtils.clamp(atraso + velocidade * h, -.6, .6);
+    material.uniforms.atraso.value = atraso;
+    material.uniforms.tempo.value += h;
+    material.uniforms.intensidade.value = intensidade;
+  };
+  return { geometria, material, atualizar };
+}
+
+/** Kajiya-Kay com dois brilhos (branco perto da raiz, colorido e cintilante mais à ponta), luzes da cena do three. */
+export function materialCabelo() {
+  return new T.ShaderMaterial({
+    lights: true,
+    side: T.DoubleSide,
+    uniforms: T.UniformsUtils.merge([T.UniformsLib.lights, { tempo: { value: 0 }, atraso: { value: 0 }, intensidade: { value: 1 } }]),
+    vertexShader: `
+      attribute vec3 tangente; attribute float lado; attribute float largura; attribute float ao; attribute vec3 corFio; attribute float semente; attribute float solto;
+      uniform float tempo; uniform float atraso; uniform float intensidade;
+      varying vec3 vT; varying vec3 vPos; varying float vV; varying vec3 vCor; varying float vSemente;
+      void main(){
+        // Atraso do giro: a parte solta gira menos que a cabeça em torno do eixo vertical do crânio.
+        vec2 r = position.xz - vec2(0.0,.004);
+        float g = atraso * solto, cs = cos(g), sn = sin(g);
+        vec3 p = vec3(r.x*cs - r.y*sn, position.y, r.x*sn + r.y*cs + .004);
+        // Brisa: as mechas vizinhas se movem juntas (fase pela direção em volta da cabeça) e cada fio treme um pouco.
+        float fase = atan(position.x, position.z - .004) * 3.0, brisa = solto * intensidade;
+        p.x += (sin(tempo*1.6 + fase)*.0032 + sin(tempo*4.3 + semente*40.0)*.0006) * brisa;
+        p.z += (cos(tempo*1.2 + fase*1.3)*.0024) * brisa;
+        p.y += sin(tempo*1.6 + fase)*.0012 * brisa * solto;
+        vec3 tg = vec3(tangente.x*cs - tangente.z*sn, tangente.y, tangente.x*sn + tangente.z*cs);
+        vec4 mv = modelViewMatrix * vec4(p,1.0);
+        vec3 t = normalize((modelViewMatrix * vec4(tg,0.0)).xyz);
+        vec3 olhar = normalize(-mv.xyz);
+        vec3 abre = normalize(cross(t, olhar) + 1e-5);
+        // Nunca mais fino que ~1 pixel: fio sumindo e voltando cintila.
+        float w = max(largura, -mv.z * .00045 * (1.0 - smoothstep(.5, 1.0, ao) * .97));
+        mv.xyz += abre * w * lado;
+        vT = t; vPos = mv.xyz; vV = ao; vCor = corFio; vSemente = semente;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      #include <common>
+      #include <lights_pars_begin>
+      varying vec3 vT; varying vec3 vPos; varying float vV; varying vec3 vCor; varying float vSemente;
+      float kk(vec3 t, vec3 h, float e){ float th = dot(t,h); return pow(sqrt(max(0.0,1.0-th*th)), e); }
+      void main(){
+        vec3 T0 = normalize(vT), V = normalize(-vPos);
+        vec3 N = normalize(V - T0*dot(V,T0));
+        float raiz = mix(.38, 1.0, smoothstep(0.0, .45, vV));
+        vec3 base = vCor * mix(.72, 1.0, smoothstep(0.0, .3, vV));
+        vec3 cor = base * ambientLightColor * RECIPROCAL_PI * raiz;
+        #if NUM_HEMI_LIGHTS > 0
+        for(int i=0;i<NUM_HEMI_LIGHTS;i++){
+          float w = .5 + .5*dot(N, hemisphereLights[i].direction);
+          cor += base * mix(hemisphereLights[i].groundColor, hemisphereLights[i].skyColor, w) * RECIPROCAL_PI * raiz;
+        }
+        #endif
+        #if NUM_DIR_LIGHTS > 0
+        float brilho = .55 + .9 * fract(sin(vSemente*91.7 + floor(vV*9.0)*13.1)*4375.5);
+        for(int i=0;i<NUM_DIR_LIGHTS;i++){
+          vec3 L = directionalLights[i].direction;
+          float tl = dot(T0, L);
+          float difuso = mix(.3, 1.0, sqrt(max(0.0, 1.0 - tl*tl))) * (.55 + .45*max(0.0, dot(N, L)));
+          vec3 H = normalize(L + V);
+          float s1 = kk(normalize(T0 + N*.12), H, 90.0);
+          float s2 = kk(normalize(T0 - N*.1), H, 22.0) * brilho;
+          vec3 luz = directionalLights[i].color * RECIPROCAL_PI * raiz;
+          cor += luz * (base*difuso + vec3(.075)*s1 + base*.38*s2);
+        }
+        #endif
+        gl_FragColor = vec4(cor, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}

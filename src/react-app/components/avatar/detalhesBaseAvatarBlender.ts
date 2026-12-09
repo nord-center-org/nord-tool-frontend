@@ -1,0 +1,335 @@
+import * as T from "three";
+import { BATONS, CORES_CABELO, CORES_CAPACETE, FUNCOES } from "../../utils/avatar.ts";
+import { CORES_OLHOS, type AvatarConfigEstudio as AvatarConfig } from "../../utils/avatarEstudio.ts";
+import { cabeloRealista } from "./cabeloRealista3d.ts";
+import { criarComprimento, malhaMechas, type Mecha3d } from "./mechasEstudio3d.ts";
+
+const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
+const gauss=(n:number,m:number,l:number)=>Math.exp(-(((n-m)/l)**2));
+const escalaOlho={normal:[1,1,0],amendoado:[1.07,.83,0],redondo:[.92,1.20,0],puxado:[1.10,.8,.18],
+  caido:[1.02,.93,-.16],pequeno:[.83,.82,0],grande:[1.16,1.16,0],semicerrado:[1,.59,0]} as const;
+const expressao={normal:[1,0],feliz:[.74,.002],piscando:[1,0],sereno:[.86,-.001],surpreso:[1.22,.001],bravo:[.80,-.002]} as const;
+
+// A malha real é indexada uma vez por construção. Os raios só testam triângulos
+// na região atingida, e não replicam o nó de cabeça no grafo do avatar.
+function criarProjecaoCabeca(g:T.BufferGeometry,minY:number){
+  type Tri={a:T.Vector3;b:T.Vector3;c:T.Vector3;centro:T.Vector3};
+  type No={caixa:T.Box3;ts:Tri[]|null;ramos:[No,No]|null};
+  const p=g.getAttribute("position"),idx=g.getIndex(),tris:Tri[]=[];
+  const e=(i:number)=>v(p.getX(i),p.getY(i),p.getZ(i));
+  if(idx)for(let i=0;i<idx.count;i+=3){
+    const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2);
+    if(Math.max(p.getY(a),p.getY(b),p.getY(c))<minY)continue;
+    const A=e(a),B=e(b),C=e(c);
+    tris.push({a:A,b:B,c:C,centro:A.clone().add(B).add(C).multiplyScalar(1/3)});
+  }
+  function no(ts:Tri[]):No{
+    const caixa=new T.Box3();
+    for(const t of ts)caixa.expandByPoint(t.a).expandByPoint(t.b).expandByPoint(t.c);
+    if(ts.length<=14)return {caixa,ts,ramos:null};
+    const s=caixa.getSize(new T.Vector3());
+    const eixo=s.x>s.y?(s.x>s.z?"x":"z"):(s.y>s.z?"y":"z");
+    ts.sort((a,b)=>a.centro[eixo]-b.centro[eixo]);
+    const m=ts.length>>1;
+    return {caixa,ts:null,ramos:[no(ts.slice(0,m)),no(ts.slice(m))]};
+  }
+  const arvore=no(tris),r=new T.Ray(),point=new T.Vector3(),alvo=new T.Vector3();
+  return (origem:T.Vector3,direcao:T.Vector3,alcance:number)=>{
+    r.set(origem,direcao);
+    let perto=alcance;
+    const visitar=(atual:No)=>{
+      if(!r.intersectsBox(atual.caixa))return;
+      if(atual.ts)for(const tri of atual.ts){
+        if(!r.intersectTriangle(tri.a,tri.b,tri.c,false,point))continue;
+        const d=origem.distanceTo(point);
+        if(d<perto){perto=d;alvo.copy(point);}
+      }
+      else atual.ramos?.forEach(visitar);
+    };
+    visitar(arvore);
+    return perto===alcance?null:alvo.clone();
+  };
+}
+
+/** Landmarks refer to the source Blender vertex indices, unchanged across Studio morphs. */
+function marco(p:T.BufferAttribute|T.InterleavedBufferAttribute){
+  const olho=[v(p.getX(1056),p.getY(1056),p.getZ(1056)),v(p.getX(7748),p.getY(7748),p.getZ(7748))] as const;
+  const boca=v(p.getX(495),p.getY(495),p.getZ(495));
+  const topo=p.getY(879), testa=p.getY(237), orelhas=[v(p.getX(5520),p.getY(5520),p.getZ(5520)),v(p.getX(12119),p.getY(12119),p.getZ(12119))] as const;
+  const sx=(orelhas[1].x-orelhas[0].x)/.1636;
+  const sy=(topo-boca.y)/.2017;
+  return {olho,boca,topo,testa,orelhas,sx,sy,nuca:p.getZ(5379)};
+}
+
+/** Modify only native front-face vertices; no alternative head or copied body is introduced. */
+export function deformarExpressoesBaseBlender(pos:Float32Array,c:Partial<AvatarConfig>){
+  if(!c.boca&&!c.olhos&&!c.formatoOlhos&&!c.tracos)return;
+  if(pos.length/3<13380)return;
+  const {olho,boca,sx,sy}=marco(new T.BufferAttribute(pos,3));
+  const [wx,wy,inc]=escalaOlho[c.formatoOlhos??"normal"];
+  const [abertura,levantar]=expressao[c.olhos??"normal"];
+  const mapeamento={seria:[0,0],sorriso:[.006,.001],canto:[.005,.001],aberta:[.001,.014],risada:[.008,.013]} as const;
+  const [sorriso,aberturaBoca]=mapeamento[c.boca??"seria"];
+  for(let i=0;i<pos.length;i+=3){
+    const x=pos[i],y=pos[i+1],z=pos[i+2],lado=x<0?-1:1,o=olho[lado<0?0:1];
+    if(y<boca.y-.050*sy||y>o.y+.048*sy||z<.049)continue;
+    const orb=gauss(x,o.x,.033*sx)*gauss(y,o.y,.022*sy)*T.MathUtils.smoothstep(z,.048,.083);
+    const abre=abertura*(c.olhos==="piscando"&&lado<0?.31:1);
+    pos[i]+=orb*(x-o.x)*(wx-1)*.58;
+    pos[i+1]+=orb*((y-o.y)*(wy*abre-1)*.73+(x-o.x)*inc*lado+levantar*sy);
+    const b=gauss(x,0,.036*sx)*gauss(y,boca.y+.006*sy,.022*sy)*T.MathUtils.smoothstep(z,.052,.089);
+    const canto=gauss(Math.abs(x),.022*sx,.014*sx);
+    pos[i+1]+=b*(canto*sorriso*(c.boca==="canto"&&lado<0?.1:1)+Math.tanh((y-boca.y)/(.006*sy))*aberturaBoca*.45)*sy;
+    if(c.tracos==="masculino")pos[i]+=.009*lado*sx*gauss(y,boca.y-.029*sy,.023*sy)*gauss(Math.abs(x),.043*sx,.024*sx);
+    if(c.tracos==="feminino")pos[i+2]+=b*.0013*sy;
+  }
+}
+
+export function detalhesBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfig>){
+  const raiz=new T.Group(), geos=new Set<T.BufferGeometry>(), mats=new Set<T.Material>();
+  raiz.name="Detalhes do mesmo avatar Blender";
+  const dispose=()=>{geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());};
+  const olhos=Boolean(c.formatoOlhos||c.corOlhos||c.olhos);
+  const rosto=olhos||Boolean(c.sobrancelha||(c.batom&&c.batom!=="nenhum")||(c.boca&&["aberta","risada"].includes(c.boca))||(c.detalhe&&c.detalhe!=="nenhum")||(c.barba&&c.barba!=="nenhuma"));
+  const extras=Boolean(c.capacete||(c.enfeite&&c.enfeite!=="nenhum")||(c.acessorio&&c.acessorio!=="nenhum"));
+  if(!rosto&&!extras)return {raiz,dispose};
+  const pos=corpo.geometry.getAttribute("position");
+  if(pos.count<13380)return {raiz,dispose};
+  const {olho,boca,topo,testa,orelhas,sx,sy,nuca}=marco(pos);
+  const material=(cor:T.ColorRepresentation,opts:T.MeshStandardMaterialParameters={})=>{
+    const m=new T.MeshStandardMaterial({color:cor,roughness:.68,...opts});mats.add(m);return m;
+  };
+  const mesh=(g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0)=>{
+    const o=new T.Mesh(g,m);o.position.set(x,y,z);geos.add(g);raiz.add(o);return o;
+  };
+  const esfera=new T.SphereGeometry(1,20,12);
+  const ovoid=(m:T.Material,x:number,y:number,z:number,rx:number,ry:number,rz:number)=>{
+    const o=mesh(esfera,m,x,y,z);o.scale.set(rx,ry,rz);return o;
+  };
+  geos.add(esfera);
+  const linha=(m:T.Material,pts:T.Vector3[],r:number)=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),Math.max(7,pts.length*2),r,7,false),m);
+
+  const projecao=criarProjecaoCabeca(corpo.geometry,boca.y-.083*sy);
+  const frente=v(0,0,-1);
+  const projetar=(x:number,y:number,delta=.0007,fallback=.088)=>{
+    return v(x,y,(projecao(v(x,y,.40),frente,.8)?.z??fallback)+delta);
+  };
+  const tocar=(g:T.BufferGeometry,m:T.Material)=>mesh(g,m);
+  // Projected ellipse with submillimetre separation. Both makeup and eyes follow the edited surface.
+  function disco(m:T.Material,x:number,y:number,w:number,h:number,delta=.0011,inclinacao=0,cor?:(r:number,ang:number)=>T.Color){
+    const p:number[]=[],ix:number[]=[],C:number[]=[];
+    const seg=32,aneis=4;
+    for(let j=0;j<=aneis;j++)for(let i=0;i<=seg;i++){
+      const a=i/seg*2*Math.PI,r=j/aneis,dx=Math.cos(a)*w*r,dy=Math.sin(a)*h*r+dx*inclinacao;
+      p.push(...projetar(x+dx,y+dy,delta).toArray());
+      if(cor)C.push(...cor(r,a).toArray());
+      if(j<aneis&&i<seg){const q=j*(seg+1)+i;ix.push(q,q+seg+1,q+seg+2,q,q+seg+2,q+1);}
+    }
+    const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));
+    if(cor)g.setAttribute("color",new T.Float32BufferAttribute(C,3));
+    g.setIndex(ix);g.computeVertexNormals();return tocar(g,m);
+  }
+  const corCabelo=new T.Color(CORES_CABELO[c.corCabelo??"castanho"]);
+  const escuro=material("#271f20"),ouro=material("#c9a575",{metalness:.56,roughness:.35});
+  const claro=material("#ece8df",{roughness:.36});
+  if(olhos){
+    const alvoCor=new T.Color(CORES_OLHOS[c.corOlhos??"castanho"]);
+    const vel=material("#e3dfd6",{side:T.DoubleSide});
+    const iris=material("#fff",{vertexColors:true,side:T.DoubleSide,roughness:.39});
+    const [wx,wy,inc]=escalaOlho[c.formatoOlhos??"normal"];
+    const [abre,delta]=expressao[c.olhos??"normal"];
+    for(const [i,p] of olho.entries()){
+      const lado=i===0?-1:1, x=p.x,y=p.y+.0007*sy+delta*.35*sy;
+      const w=.0107*sx*wx,h=.0035*sy*wy*abre*(c.olhos==="piscando"&&i===0?.40:1);
+      disco(vel,x,y,w,h,.0009,inc*lado);
+      // Flat aperture follows the photographed iris without putting a visible sphere over the eyelids.
+      disco(iris,x,y,.0042*sx*wx,Math.min(h*.98,.0040*sy),.0016,inc*lado,(r,a)=>{
+        if(r<.27)return new T.Color("#141214");
+        return alvoCor.clone().multiplyScalar((.77+.23*Math.sin(19*a+r*7)**2)*(r>.77?.56:1));
+      });
+    }
+  }
+  if(c.sobrancelha){
+    const tipo=c.sobrancelha, mat=material(corCabelo.clone().multiplyScalar(.65));
+    for(const [i,p] of olho.entries()){
+      const lado=i===0?-1:1;
+      const y=p.y+.018*sy,arc=tipo==="arqueada"?.008:.0038;
+      const pts=Array.from({length:10},(_,j)=>{const t=j/9;return projetar(p.x+lado*(-.013+.034*t)*sx,y+sy*(arc*Math.sin(Math.PI*t)-.004*t));});
+      linha(mat,pts,(tipo==="grossa"?.00165:tipo==="fina"?.00068:.00108)*sx);
+    }
+  }
+  if(c.batom&&c.batom!=="nenhum"){
+    const batom=material(BATONS[c.batom],{roughness:.42,side:T.DoubleSide});
+    disco(batom,0,boca.y+.008*sy,.026*sx,.0073*sy,.0008);
+  }
+  if(c.boca==="aberta"||c.boca==="risada"){
+    const interior=material("#381d20",{side:T.DoubleSide,roughness:.89});
+    disco(interior,0,boca.y+.006*sy,.022*sx,(c.boca==="risada"?.0056:.0045)*sy,.0015);
+    if(c.boca==="risada")disco(claro,0,boca.y+.008*sy,.015*sx,.00145*sy,.0021);
+  }
+  if(c.detalhe==="sardas"||c.detalhe==="pinta"){
+    const tom=material("#85523a");
+    const pontos=c.detalhe==="pinta"?[[.044,.021]]:[-1,1].flatMap(s=>Array.from({length:11},(_,i)=>[s*(.021+(i%6)*.0066),.030+(i%4)*.0046]));
+    for(const [x,y] of pontos){const p=projetar(x*sx,boca.y+y*sy,.0005);const r=(c.detalhe==="pinta"?.0014:.00063)*sx;
+      ovoid(tom,p.x,p.y,p.z,r,r*.86,r*.48);}
+  }
+  if(c.detalhe==="bochechas"){
+    const rubor=material("#af514b",{side:T.DoubleSide,transparent:true,opacity:.22,depthWrite:false});
+    for(const lado of [-1,1])disco(rubor,lado*.053*sx,boca.y+.038*sy,.013*sx,.009*sy,.0008,.1*lado);
+  }
+  if(c.barba&&c.barba!=="nenhuma"){
+    const cor=corCabelo.clone().multiplyScalar(.70);
+    const tipo=c.barba, fios:Mecha3d[]=[];
+    const criar=(x:number,y:number,larg:number,linhas:number,compr:number)=>{
+      for(let i=0;i<linhas*19;i++){
+        const r=Math.sin(i*79.3+x*50),rand=Math.cos(i*21.73);
+        const px=(x+(i%19/18-.5)*larg+.0012*r)*sx, py=boca.y+(y+Math.floor(i/19)*.0035+.0015*rand)*sy;
+        const p=projetar(px,py,.00028);
+        if(Math.abs(px)>.067*sx||p.z<.060)continue;
+        const l=compr*(.66+.34*r*r)*sy;
+        fios.push({pontos:[p,p.clone().add(v(.00038*r,-l*.5,.0004)),p.clone().add(v(.00075*r,-l,.0010))],
+          raio:(tipo==="rala"?.00019:.00034)*sx,cor:cor.clone().multiplyScalar(.66+.40*r*r)});
+      }
+    };
+    if(["bigode","cavanhaque","cheia"].includes(tipo)){
+      criar(-.014,.020,.024,3,.0038);criar(.014,.020,.024,3,.0038);
+    }
+    if(["cavanhaque","cheia","rala"].includes(tipo))criar(0,-.023,tipo==="cavanhaque"?.046:.061,4,tipo==="cheia"?.008:.0032);
+    if(["cheia","rala","costeleta"].includes(tipo)){
+      for(const s of [-1,1]){
+        criar(s*.041,tipo==="costeleta"?.019:-.011,tipo==="costeleta"?.019:.032,5,tipo==="cheia"?.007:.0032);
+      }
+    }
+    if(fios.length)tocar(malhaMechas(fios,4,4),material("#fff",{vertexColors:true,roughness:.86,side:T.DoubleSide}));
+  }
+
+  if(c.capacete){
+    const cargo=c.funcao??"engenheiro";
+    const cor=CORES_CAPACETE[c.corCapacete??"funcao"]||FUNCOES[cargo].capacete;
+    const casco=material(cor,{roughness:.36});
+    const y=topo-.086*sy, z=(nuca+.092)*.47;
+    const o=mesh(new T.SphereGeometry(1,48,26,0,Math.PI*2,0,Math.PI*.535),casco,0,y,z);
+    o.scale.set(.104*sx,.105*sy,.115*sx);
+    const aba=mesh(new T.CylinderGeometry(1,1,.007*sy,48),casco,0,y-.003*sy,z+.011*sx);
+    aba.scale.set(.113*sx,1,.129*sx);
+    const reforco=ovoid(casco,0,y+.094*sy,z,.014*sx,.016*sy,.075*sx);reforco.name="Nervura do capacete";
+  }
+  if(c.acessorio==="oculos"||c.acessorio==="oculosSol"||c.acessorio==="oculosSeguranca"){
+    const seguranca=c.acessorio==="oculosSeguranca",sol=c.acessorio==="oculosSol";
+    const arma=material(seguranca?"#31434b":"#1c2026",{metalness:.2,roughness:.46});
+    const vidro=material(sol?"#222e3e":seguranca?"#93bacb":"#89b8c0",{transparent:true,opacity:sol?.79:.23,depthWrite:false,roughness:.16});
+    for(const [i,p] of olho.entries()){
+      const lado=i===0?-1:1,w=(seguranca?.024:.018)*sx,h=(sol?.014:.013)*sy,y=p.y-.001*sy;
+      const z=projetar(p.x,y).z+.025*sx;
+      const a=mesh(new T.TorusGeometry(1,(sol?.0023:.0015)/.019,8,38),arma,p.x,y,z);a.scale.set(w,h,.019*sx);
+      ovoid(vidro,p.x,y,z,w*.94,h*.91,.003*sx);
+      const o=orelhas[i];linha(arma,[v(p.x+lado*w,y+.005*sy,z),v(o.x+lado*.009*sx,p.y+.007*sy,o.z+.043*sx),o.clone().add(v(lado*.004*sx,.025*sy,0))],.0014*sx);
+    }
+    const a=olho[0],b=olho[1], z=projetar(0,(a.y+b.y)/2).z+.014*sx,y=(a.y+b.y)/2;
+    linha(arma,[v(a.x+.017*sx,y,z),v(0,y+.005*sy,z+.0018*sx),v(b.x-.017*sx,y,z)],.0015*sx);
+  }
+  for(const [i,o] of orelhas.entries()){
+    const lado=i===0?-1:1;
+    if(c.acessorio==="brinco"||c.enfeite==="perola")ovoid(c.enfeite==="perola"?claro:ouro,o.x,o.y-.014*sy,o.z+.008*sx,.004*sx,.004*sy,.003*sx);
+    if(c.enfeite==="argola"){
+      const aro=mesh(new T.TorusGeometry(.009*sx,.0015*sx,9,30),ouro,o.x,o.y-.019*sy,o.z+.006*sx);
+      aro.rotation.y=lado*.38;
+    }
+    if(c.acessorio==="protetorAuricular"){
+      ovoid(escuro,o.x+lado*.015*sx,o.y+.012*sy,o.z,.017*sx,.034*sy,.029*sx);
+      const copo=material("#df9c2c");
+      ovoid(copo,o.x+lado*.026*sx,o.y+.012*sy,o.z,.010*sx,.027*sy,.022*sx);
+    }
+  }
+  if(c.acessorio==="protetorAuricular")
+    linha(escuro,Array.from({length:13},(_,i)=>{const t=i/12*Math.PI;return v(.105*sx*Math.cos(t),topo-.122*sy+.132*sy*Math.sin(t),-.002);}),.005*sx);
+  if(c.acessorio==="lapis"){
+    const o=orelhas[1];linha(material("#e5a234"),[o.clone().add(v(.007,-.024,.006)),o.clone().add(v(.007,.025,.011)),o.clone().add(v(.008,.051,.014))],.0023*sx);
+    ovoid(escuro,o.x+.008,o.y+.053,o.z+.014,.0023,.0026,.0023);
+  }
+  if(c.acessorio==="mascara"){
+    const y=boca.y+.019*sy,z=projetar(0,y).z+.003;
+    ovoid(claro,0,y,z,.058*sx,.037*sy,.026*sx);
+    for(const [i,o] of orelhas.entries()){
+      const lado=i===0?-1:1;linha(claro,[v(lado*.047*sx,y+.016*sy,z),o.clone().add(v(0,.013*sy,.002)),v(lado*.046*sx,y-.020*sy,z)],.0011*sx);
+    }
+  }
+  if(c.acessorio==="radio"){
+    const tamanho=topo/1.7491,radio=material("#232930");
+    const x=-.101*tamanho,y=.923*tamanho,z=.120;
+    mesh(new T.BoxGeometry(.049,.076,.026),radio,x,y,z);
+    linha(radio,[v(x-.013,y+.035,z),v(x-.016,y+.074,z),v(x-.021,y+.098,z)],.0028);
+    for(let i=0;i<3;i++)mesh(new T.BoxGeometry(.023,.0014,.0014),claro,x,y-(i+1)*.005,z+.013);
+  }
+  if(!c.capacete&&(c.enfeite==="tiara"||c.enfeite==="laco"||c.enfeite==="flor")){
+    const fita=material("#a34b63");
+    if(c.enfeite==="tiara")linha(fita,Array.from({length:16},(_,i)=>{
+      const t=i/15*Math.PI;return v(.086*sx*Math.cos(t),topo-.082*sy+.088*sy*Math.sin(t),.004*sx);
+    }),.0033*sx);
+    else{
+      const x=.047*sx,y=testa+.040*sy,z=projetar(x,y,.010).z;
+      if(c.enfeite==="flor")for(let i=0;i<5;i++){
+        const a=i/5*2*Math.PI;ovoid(fita,x+Math.cos(a)*.008*sx,y+Math.sin(a)*.008*sy,z,.006*sx,.007*sy,.004*sx);
+      }
+      else for(const lado of [-1,1]){const l=ovoid(fita,x+lado*.010*sx,y,z,.013*sx,.009*sy,.004*sx);l.rotation.z=lado*.29;}
+      ovoid(ouro,x,y,z+.003,.0045*sx,.0045*sy,.003*sx);
+    }
+  }
+  return {raiz,dispose};
+}
+
+
+/** Fios e penteados acompanham o escalpo do Blender; as guias não substituem a cabeça. */
+export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof typeof CORES_CABELO){
+  if(corte==="careca")return null;
+  const raiz=new T.Group(),g=corpo.geometry,pos=g.getAttribute("position"),med=marco(pos);
+  const {topo,sx,sy,olho,nuca}=med;
+  const centro=v(0,topo-.110*sy,-.035);
+  for(let i=0,soma=0,n=0;i<pos.count;i++){
+    if(pos.getY(i)>topo-.075*sy){soma+=pos.getZ(i);n++;if(n)centro.z=soma/n;}
+  }
+  const projecao=criarProjecaoCabeca(g,topo-.30*sy);
+  const direcao=new T.Vector3();
+  const segmentos=40,aneis=16,pontos:T.Vector3[]=[],diferenca=.0002;
+  const rasteiro=corte==="raspado"||corte==="degrade",curto=rasteiro||corte==="curto";
+  const longo=["longo","longoLiso","cachosLongos","trancas","dreads","chanel","rabo","mariaChiquinha","ondasLongas"].includes(corte);
+  for(let i=0;i<=aneis;i++)for(let j=0;j<=segmentos;j++){
+    const az=j/segmentos*Math.PI*2,f=Math.cos(az),s=Math.sin(az),l=Math.abs(s),u=i/aneis;
+    const frente=Math.max(0,f),traseira=Math.max(0,-f);
+    const franja=["franja","pixie","longoLiso"].includes(corte)?.24*gauss(s,-.20,.67)*frente:
+      corte==="lateral"?.09*gauss(s,-.26,.52)*frente:0;
+    const limite=1.48-.28*frente+(longo?.53:.43)*traseira-.20*l**5+franja;
+    const t=.002+u*limite;
+    direcao.set(Math.sin(t)*s,Math.cos(t),Math.sin(t)*f);
+    const hit=projecao(centro.clone().addScaledVector(direcao,.30),direcao.clone().negate(),.43);
+    const perfil=Math.sin(Math.PI*u)**1.2;
+    const volume=corte==="topete"?.036*gauss(s,-.26,.50)*frente**2:corte==="moicano"?.037*gauss(s,0,.23):
+      corte==="afro"?.029:corte==="undercut"?.031*gauss(s,0,.36)*(.7+.3*frente):
+      corte==="lateral"?.011*gauss(s,-.20,.55):["cacheado","cachosLongos","ondulado","ondasLongas"].includes(corte)?.014:
+      corte==="pixie"?.009:corte==="degrade"?.006*(1-l):rasteiro?.0006:.004;
+    const irregular=["afro","cacheado","cachosLongos"].includes(corte)?.0027*Math.sin(az*23+23*u)*Math.sin(37*u):0;
+    pontos.push((hit??centro.clone().addScaledVector(direcao,.095)).addScaledVector(direcao,
+      diferenca+(curto?.0022:.0045)+(volume+irregular)*perfil));
+  }
+  const mat=new T.MeshStandardMaterial({color:CORES_CABELO[cor],roughness:.82,side:T.DoubleSide});
+  const casco=new T.BufferGeometry(),indices:number[]=[];
+  casco.setAttribute("position",new T.Float32BufferAttribute(pontos.flatMap(v=>v.toArray()),3));
+  for(let i=0;i<aneis;i++)for(let j=0;j<segmentos;j++){
+    const k=i*(segmentos+1)+j,l=k+segmentos+1;indices.push(k,k+1,l,l,k+1,l+1);
+  }
+  casco.setIndex(indices);casco.computeVertexNormals();raiz.add(new T.Mesh(casco,mat));
+  const ponto=(u:number,ang:number,extra=0)=>{
+    const y=T.MathUtils.clamp(u,0,1)*aneis,x=((ang/(Math.PI*2)%1+1)%1)*segmentos;
+    const i=Math.min(aneis-1,Math.floor(y)),j=Math.floor(x),v=y-i,t=x-j,k=i*(segmentos+1)+j,l=k+segmentos+1;
+    const p=pontos[k].clone().lerp(pontos[k+1],t).lerp(pontos[l].clone().lerp(pontos[l+1],t),v);
+    if(extra)p.addScaledVector(p.clone().sub(centro).normalize(),extra);
+    return p.toArray();
+  };
+  const raizY=(olho[0].y+olho[1].y)*.5-.0172*sy;
+  const guias=criarComprimento(corte,new T.Color(CORES_CABELO[cor]),false).map(guia=>({
+    ...guia,pontos:guia.pontos.map(p=>v(p.x*sx,p.y*sy+raizY,p.z*sx+(nuca+.0904))),raio:guia.raio*sx,
+  }));
+  const fios=cabeloRealista({ponto,corte,cor:CORES_CABELO[cor],grisalho:cor==="grisalho",guias,detalhe:false,curto:rasteiro});
+  raiz.add(new T.Mesh(fios.geometria,fios.material));
+  return {raiz,dispose:()=>{casco.dispose();mat.dispose();fios.geometria.dispose();fios.material.dispose();}};
+}

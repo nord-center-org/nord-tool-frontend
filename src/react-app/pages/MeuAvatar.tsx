@@ -90,8 +90,8 @@ export default function MeuAvatarPage() {
 
   return (
     <div className="mx-auto space-y-4 pb-10">
-      <CabecalhoPagina icone={Smile} titulo="Meu avatar" subtitulo="Monte o seu boneco: ele aparece no menu e na home com a equipe."
-        acoes={<Link to="/configuracoes" className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100"><ArrowLeft className="h-4 w-4" /> Configurações</Link>} />
+      <CabecalhoPagina icone={Smile} titulo="Avatar clássico" subtitulo="Monte o seu boneco: ele aparece no menu e na home com a equipe."
+        acoes={<div className="flex flex-wrap gap-2"><Link to="/conta/avatar" className="inline-flex items-center rounded-xl bg-teal-700 px-3 py-2 text-sm font-bold text-white">Abrir Estúdio 3D</Link><Link to="/configuracoes" className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100"><ArrowLeft className="h-4 w-4" /> Configurações</Link></div>} />
 
       <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
         <section className="space-y-4 lg:sticky lg:top-4 lg:self-start" aria-label="Prévia">
