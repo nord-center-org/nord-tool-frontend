@@ -69,6 +69,65 @@ function PreviaCompartilhada({ acesso, fechar }: { acesso: AcessoCamera; fechar:
   );
 }
 
+/** A Mesa usa o mesmo acesso somente de visualização do Monitoramento, fora do Programa. */
+export function CamerasRecebidasNaMesa() {
+  const [recebidas, setRecebidas] = useState<AcessoCamera[] | null>(null);
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [erro, setErro] = useState(false);
+
+  useEffect(() => {
+    const consulta = new AbortController();
+    let proxima: ReturnType<typeof setTimeout>;
+    async function atualizar() {
+      try {
+        const lista = await api.listar(consulta.signal);
+        if (consulta.signal.aborted) return;
+        const porCamera = new Map<string, AcessoCamera>();
+        for (const acesso of lista ?? []) {
+          if (acesso.enviado || Date.parse(acesso.expiraEm) <= Date.now()) continue;
+          const chave = acesso.camera || acesso.id;
+          const anterior = porCamera.get(chave);
+          if (!anterior || Date.parse(anterior.expiraEm) < Date.parse(acesso.expiraEm)) porCamera.set(chave, acesso);
+        }
+        setRecebidas([...porCamera.values()]);
+        setErro(false);
+      } catch {
+        if (!consulta.signal.aborted) setErro(true);
+      }
+      if (!consulta.signal.aborted) proxima = setTimeout(() => { void atualizar(); }, 10_000);
+    }
+    void atualizar();
+    return () => { consulta.abort(); clearTimeout(proxima); };
+  }, []);
+
+  const assistindo = recebidas?.find(a => a.id === selecionado);
+  return (
+    <section aria-label="Câmeras compartilhadas" className="mt-2 space-y-2 border-t border-white/10 pt-2">
+      <h4 className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+        <Eye className="h-4 w-4 text-sky-300" /> Câmeras compartilhadas
+      </h4>
+      {erro && <p className="text-xs text-amber-200" role="status">Não foi possível atualizar a lista. Tentando novamente.</p>}
+      {!erro && !recebidas && <p className="text-xs text-slate-400">Consultando acessos.</p>}
+      {!erro && recebidas?.length === 0 && <p className="text-xs text-slate-400">Ninguém compartilhou câmeras com você.</p>}
+      {!!recebidas?.length && <>
+        <p className="text-xs text-slate-400">Só para assistir. Não entram no Programa nem na gravação.</p>
+        <ul className="space-y-1">
+          {recebidas.map(a => (
+            <li key={a.id}>
+              <button type="button" aria-pressed={selecionado === a.id} onClick={() => setSelecionado(s => s === a.id ? null : a.id)}
+                className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-white/10 px-2 text-left text-xs text-slate-100 hover:bg-white/10 aria-pressed:border-sky-400/50 aria-pressed:bg-sky-500/10">
+                <Radio className="h-4 w-4 shrink-0 text-sky-300" />
+                <span className="min-w-0 flex-1 break-words">{a.nomeCamera}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {assistindo && <PreviaCompartilhada key={assistindo.id} acesso={assistindo} fechar={() => setSelecionado(null)} />}
+      </>}
+    </section>
+  );
+}
+
 export function AcessoTemporarioCameras() {
   const { cameras } = useAoVivo();
   const { pode } = useAuth();

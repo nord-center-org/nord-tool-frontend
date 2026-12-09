@@ -9,6 +9,7 @@ import {
 } from "@/react-app/utils/drumcamAoVivo";
 import { baixarCopiaGaleria } from "@/react-app/utils/exportarGaleria";
 import { useAoVivo, useConexao } from "./AoVivo";
+import { CamerasRecebidasNaMesa } from "./AcessoTemporarioCameras";
 import { Compositor, type TrilhaGravada } from "./compositor";
 import { faixas, galeria, idAleatorio, type Multicam, type MusicaGravada, type ItemGaleria } from "./armazenamento";
 import MusicaDeFundo, { type MusicaDaGravacao } from "./MusicaDeFundo";
@@ -36,15 +37,17 @@ interface Montagem { etapa: string; progresso: number }
  * câmera no programa, ajusta filtros e o mixer de áudio, e grava. "Rápido" grava o programa ao vivo; "Alta
  * qualidade" também manda cada câmera gravar no próprio aparelho e, no fim, monta o vídeo com os arquivos dela.
  */
-export default function EstudioDrumcam({ aoGravar, aoMudarGravacao }: { aoGravar?: (id: string) => void; aoMudarGravacao?: (ativa: boolean) => void }) {
+type PropsEstudio = { ativa: boolean; aoGravar?: (id: string) => void; aoMudarGravacao?: (ativa: boolean) => void };
+
+export default function EstudioDrumcam(props: PropsEstudio) {
   // O compositor nasce e morre com a tela (no modo estrito do React, a tela monta duas vezes).
   const [comp, setComp] = useState<Compositor | null>(null);
   useEffect(() => { const c = new Compositor("16:9"); setComp(c); return () => c.fechar(); }, []);
   if (!comp) return null;
-  return <Estudio comp={comp} aoGravar={aoGravar} aoMudarGravacao={aoMudarGravacao} />;
+  return <Estudio comp={comp} {...props} />;
 }
 
-function Estudio({ comp, aoGravar, aoMudarGravacao }: { comp: Compositor; aoGravar?: (id: string) => void; aoMudarGravacao?: (ativa: boolean) => void }) {
+function Estudio({ comp, ativa, aoGravar, aoMudarGravacao }: PropsEstudio & { comp: Compositor }) {
   const { cameras } = useAoVivo();
   const aoVivo = useMemo(() => cameras.filter(c => c.tipo === "aovivo"), [cameras]);
 
@@ -370,7 +373,7 @@ function Estudio({ comp, aoGravar, aoMudarGravacao }: { comp: Compositor; aoGrav
         </Painel>
         <Painel titulo="Fontes" acoes={<span className="text-[10px] text-slate-500">{usadas.length} no vídeo</span>}>
           {aoVivo.length === 0 ? (
-            <p className="p-2 text-xs text-slate-400">Nenhuma câmera ao vivo. Em outro celular, abra Estúdio → Gravação e toque em “Ser câmera”.</p>
+            <p className="p-2 text-xs text-slate-400">Nenhuma câmera sua ao vivo. Em outro celular, abra Estúdio → Gravação e toque em “Ser câmera”.</p>
           ) : (
             <ul className="space-y-1">
               {aoVivo.map(c => {
@@ -398,6 +401,7 @@ function Estudio({ comp, aoGravar, aoMudarGravacao }: { comp: Compositor; aoGrav
               })}
             </ul>
           )}
+          {ativa && <CamerasRecebidasNaMesa />}
         </Painel>
       </div>
 
