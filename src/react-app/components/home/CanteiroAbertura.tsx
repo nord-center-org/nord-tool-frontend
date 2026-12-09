@@ -52,7 +52,7 @@ export default function CanteiroAbertura({ periodo, publico = false, tema = null
     return () => { vivo = false; desmontar(); };
   }, [periodo, publico, tema, cenario, reduzirMovimento]);
   return (
-    <div className={`nt-obra-stage ${ativo ? "nt-obra-webgl" : ""}`} aria-hidden="true" data-canteiro-periodo={periodo} data-cenario-id={cenario.id} data-canteiro={ativo ? "3d" : "fallback"}>
+    <div className={`nt-obra-stage ${ativo ? "nt-obra-webgl" : ""}`} aria-hidden="true" data-movimento-reduzido={reduzirMovimento || undefined} data-canteiro-periodo={periodo} data-cenario-id={cenario.id} data-canteiro={ativo ? "3d" : "fallback"}>
       {fallback && !ativo && <div className="nt-obra-fallback">{fallback}</div>}
       <div className="nt-obra-canvas" ref={quadro} />
       <div className="nt-obra-luz" />
