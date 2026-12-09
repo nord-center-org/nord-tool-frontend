@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { linhaDoTempo, novosMesclados, resumoEntregas, rotuloCi, rotuloExecucao, tempoRelativo, tipoExecucao, type Entregas } from "./entregas.ts";
+import { CHAVE_GITHUB_PENDENTE, consumirRetornoGithub, inicioOAuthGithub, bloqueioMerge, ordenarEntregas, REPOSITORIOS_ENTREGAS, repoEntregaValido, urlOriginalEntrega, linhaDoTempo, novosMesclados, resumoEntregas, rotuloCi, rotuloExecucao, tempoRelativo, tipoExecucao, type Entregas } from "./entregas.ts";
 
 const base: Entregas = {
   configurado: true, organizacao: "org", atualizadoEm: "2026-12-05T13:00:00Z", erro: null,
@@ -62,4 +62,61 @@ test("tempo relativo em português", () => {
   assert.equal(tempoRelativo("2026-12-05T10:00:00Z", agora), "há 3 h");
   assert.equal(tempoRelativo("2026-12-04T13:00:00Z", agora), "ontem");
   assert.equal(tempoRelativo(null, agora), "");
+});
+
+test("merge falha fechado sem autorização, CI verde e commit exato em develop", () => {
+  const pr = { ...base.repositorios[0].abertos[0], ci: "SUCESSO" as const, destino: "develop", headSha: "a".repeat(40) };
+  assert.equal(bloqueioMerge(pr, true), null, "listas REST nem sempre informam mergeabilidade antes da confirmação");
+  assert.equal(bloqueioMerge({ ...pr, mergeavel: true }, true), null);
+  assert.match(bloqueioMerge(pr, false) ?? "", /não habilitado/);
+  assert.match(bloqueioMerge(pr, true, true) ?? "", /atualizada/);
+  assert.match(bloqueioMerge({ ...pr, ci: "RODANDO" }, true) ?? "", /CI/);
+  assert.match(bloqueioMerge({ ...pr, ci: null }, true) ?? "", /CI/);
+  assert.match(bloqueioMerge({ ...pr, rascunho: true }, true) ?? "", /pronto/);
+  assert.match(bloqueioMerge({ ...pr, mergeavel: false }, true) ?? "", /bloqueou/);
+  assert.match(bloqueioMerge({ ...pr, destino: "main" }, true) ?? "", /develop/);
+  assert.match(bloqueioMerge({ ...pr, headSha: "aabbaabb" }, true) ?? "", /commit/);
+});
+
+test("agrega os quatro repositórios e ordena sem alterar a origem", () => {
+  assert.deepEqual(Object.values(REPOSITORIOS_ENTREGAS), ["Scripts", "Backend", "Frontend", "Infra"]);
+  assert.equal(repoEntregaValido("nord-tool-backend"), true);
+  assert.equal(repoEntregaValido("outro-repo"), false);
+  assert.equal(repoEntregaValido("__proto__"), false);
+  const lista = [{ data: null }, { data: "2026-12-09T12:00:00Z" }, { data: "2026-12-09T16:00:00Z" }];
+  assert.deepEqual(ordenarEntregas(lista, e => e.data), [lista[2], lista[1], lista[0]]);
+  assert.equal(lista[0].data, null);
+});
+
+test("links de PRs/jobs apenas abrem a origem https do GitHub", () => {
+  assert.equal(urlOriginalEntrega("https://github.com/nord-center-org/nord-tool-frontend/pull/330"),
+    "https://github.com/nord-center-org/nord-tool-frontend/pull/330");
+  assert.equal(urlOriginalEntrega("https://github.com.fake.example/"), null);
+  assert.equal(urlOriginalEntrega("javascript:alert(1)"), null);
+  assert.equal(urlOriginalEntrega("http://github.com/"), null);
+});
+
+test("OAuth liga apenas à autorização HTTPS do GitHub e exige um único state", () => {
+  const state = "fixture_state_do_github_-123456789";
+  const caminho = "/login/oauth/authorize?state=" + state;
+  assert.deepEqual(inicioOAuthGithub("https://github.com" + caminho), { url: "https://github.com" + caminho, state });
+  for (const ruim of [
+    "https://github.com.evil.test" + caminho, "http://github.com" + caminho, "https://github.com:8080" + caminho,
+    "https://other@github.com" + caminho, "https://github.com/login?state=" + state, "https://github.com" + caminho + "#hash",
+    "https://github.com" + caminho + "&state=outra", "https://github.com/login/oauth/authorize?state=sem-estado-valido",
+  ]) assert.equal(inicioOAuthGithub(ruim), null, ruim);
+});
+
+test("OAuth confirmar aceita apenas o nonce da mesma aba, enquanto válido e uma vez", () => {
+  const state = "fixture_state_do_github_-123456789";
+  const itens = new Map<string, string>();
+  const storage = { getItem: (k: string) => itens.get(k) ?? null, removeItem: (k: string) => void itens.delete(k) };
+  const preencher = () => itens.set(CHAVE_GITHUB_PENDENTE, JSON.stringify({ state, iniciouEm: 1000 }));
+  preencher();
+  assert.equal(consumirRetornoGithub(storage, state + "outra", 1100), false);
+  assert.equal(consumirRetornoGithub(storage, state, 1100), true);
+  assert.equal(consumirRetornoGithub(storage, state, 1101), false);
+  preencher();
+  assert.equal(consumirRetornoGithub(storage, state, 601_000), false);
+  assert.equal(itens.size, 0);
 });

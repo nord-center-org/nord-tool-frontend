@@ -13,6 +13,10 @@ export interface PrEntrega {
   branch: string | null;
   url: string | null;
   rascunho: boolean;
+  origem?: string | null;
+  destino?: string | null;
+  headSha?: string | null;
+  mergeavel?: boolean | null;
   ci: EstadoCi | null;
   atualizadoEm: string | null;
   mescladoEm: string | null;
@@ -42,6 +46,10 @@ export interface RepositorioEntregas {
 
 export interface Entregas {
   configurado: boolean;
+  mergeHabilitado?: boolean;
+  githubConexaoDisponivel?: boolean;
+  githubConectado?: boolean;
+  githubLogin?: string | null;
   organizacao: string | null;
   atualizadoEm: string | null;
   erro: string | null;
@@ -148,4 +156,79 @@ export function tempoRelativo(iso: string | null, agora: Date): string {
   if (h < 24) return `há ${h} h`;
   const d = Math.round(h / 24);
   return d === 1 ? "ontem" : `há ${d} dias`;
+}
+
+export const REPOSITORIOS_ENTREGAS = {
+  "nord-tool-scripts-sql": "Scripts",
+  "nord-tool-backend": "Backend",
+  "nord-tool-frontend": "Frontend",
+  "nord-center-infra-agent": "Infra",
+} as const;
+export type RepoEntrega = keyof typeof REPOSITORIOS_ENTREGAS;
+export function repoEntregaValido(nome: string): nome is RepoEntrega {
+  return Object.prototype.hasOwnProperty.call(REPOSITORIOS_ENTREGAS, nome);
+}
+
+export interface JobEntrega {
+  id: number;
+  nome: string;
+  status: string | null;
+  conclusao: string | null;
+  url: string | null;
+  etapas: { nome: string; status: string | null; conclusao: string | null }[];
+}
+
+export function bloqueioMerge(pr: PrEntrega, habilitado: boolean, somenteLeitura = false): string | null {
+  if (!habilitado) return "Merge não habilitado para esta conta ou ambiente.";
+  if (somenteLeitura) return "Aguarde uma leitura atualizada do GitHub.";
+  if (pr.rascunho !== false) return "Marque o PR como pronto no GitHub.";
+  if (pr.destino !== "develop") return "Só é possível mesclar com destino a develop.";
+  if (!pr.headSha || !/^[a-f0-9]{40}$/i.test(pr.headSha)) return "Sem commit válido para confirmar.";
+  if (pr.mergeavel === false) return "O GitHub bloqueou o merge.";
+  if (pr.ci !== "SUCESSO") return "Aguarde as verificações do CI passarem.";
+  return null;
+}
+
+export function ordenarEntregas<T>(itens: T[], quando: (item: T) => string | null): T[] {
+  return [...itens].sort((a, b) => (quando(b) ?? "").localeCompare(quando(a) ?? ""));
+}
+
+export function urlOriginalEntrega(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const destino = new URL(url);
+    return destino.origin === "https://github.com" && !destino.username && !destino.password ? destino.href : null;
+  } catch { return null; }
+}
+
+export const CHAVE_GITHUB_PENDENTE = "@NordTool:entregas:github-pendente";
+const GITHUB_PENDENTE_MS = 10 * 60_000;
+
+export function stateGithubValido(state: string): boolean {
+  return /^[A-Za-z0-9_-]{24,200}$/.test(state);
+}
+
+export function inicioOAuthGithub(url: string): { url: string; state: string } | null {
+  try {
+    const destino = new URL(url);
+    const [state, ...extras] = destino.searchParams.getAll("state");
+    if (destino.origin !== "https://github.com" || destino.pathname !== "/login/oauth/authorize"
+      || destino.username || destino.password || destino.hash || extras.length || !state || !stateGithubValido(state)) return null;
+    return { url: destino.href, state };
+  } catch { return null; }
+}
+
+export function consumirRetornoGithub(
+  storage: Pick<Storage, "getItem" | "removeItem">,
+  state: string,
+  agora = Date.now(),
+): boolean {
+  if (!stateGithubValido(state)) return false;
+  try {
+    const anterior = JSON.parse(storage.getItem(CHAVE_GITHUB_PENDENTE) ?? "null") as { state?: unknown; iniciouEm?: unknown } | null;
+    if (anterior?.state !== state) return false;
+    storage.removeItem(CHAVE_GITHUB_PENDENTE);
+    return typeof anterior.iniciouEm === "number"
+      && Number.isFinite(anterior.iniciouEm) && agora - anterior.iniciouEm >= 0 && agora - anterior.iniciouEm < GITHUB_PENDENTE_MS;
+  } catch { return false; }
 }
