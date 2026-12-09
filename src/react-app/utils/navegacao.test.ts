@@ -15,16 +15,28 @@ test("busca ignora acento e maiúsculas e aceita várias palavras", () => {
   assert.equal(buscarNoMenu(GRUPOS_NAVEGACAO, "zzz").length, 0);
 });
 
-test("busca pelo nome do grupo traz as telas dele", () => {
+test("busca pelo nome antigo do grupo ainda acha as telas", () => {
   const r = buscarNoMenu(GRUPOS_NAVEGACAO, "gestão individual");
-  assert.equal(r.length, 1);
-  assert.ok(r[0].items.some(i => i.label === "Marketing"));
+  assert.deepEqual(r.map(g => g.title), ["Pessoal", "Estúdio e divulgação"]);
+  assert.ok(r[1].items.some(i => i.label === "Marketing"));
+  assert.ok(buscarNoMenu(GRUPOS_NAVEGACAO, "organizacional").flatMap(g => g.items).some(i => i.path === "/organizacional/cronograma"));
 });
 
-test("card da Gestão Individual tem as mesmas telas do menu", () => {
-  const g = GRUPOS_NAVEGACAO.find(x => x.title === "Gestão Individual")!;
-  for (const nome of ["Desenvolvimento acadêmico", "Caixinha", "Games", "Marketing"]) assert.ok(g.items.some(i => i.label === nome), nome);
+test("menu v2: Ferramentas intacta, primeiro o uso pessoal e depois a obra", () => {
+  assert.deepEqual(GRUPOS_NAVEGACAO.map(g => g.title), ["Visão Geral", "Ferramentas", "Pessoal", "Estúdio e divulgação",
+    "Planejamento da obra", "Campo", "Qualidade e materiais", "Entrega", "Equipe", "Ajuda"]);
+  assert.deepEqual(GRUPOS_NAVEGACAO.find(g => g.title === "Ferramentas")!.items.map(i => i.path), ["/ferramentas/mapas-mentais",
+    "/ferramentas/editor-pdf", "/ferramentas/editor-imagem", "/ferramentas/editor-video", "/ferramentas/editor-audio", "/ferramentas/design"]);
+  const pessoal = GRUPOS_NAVEGACAO.find(x => x.title === "Pessoal")!;
+  for (const nome of ["Bloco de notas", "Desenvolvimento acadêmico", "Caixinha", "Games"]) assert.ok(pessoal.items.some(i => i.label === nome), nome);
   for (const titulo of Object.keys(CARDS_DO_INICIO)) assert.ok(GRUPOS_NAVEGACAO.some(x => x.title === titulo), titulo);
+});
+
+test("quem só tem os acessos básicos não vê nenhum grupo da obra", () => {
+  const basicas = new Set(["/", "/sac", "/mapeamentos/bloco-notas", "/gestao/caixinha", "/gestao/treinos", "/gestao/academico",
+    "/gestao/games", ...GRUPOS_NAVEGACAO.find(g => g.title === "Ferramentas")!.items.map(i => i.path)]);
+  const r = gruposPermitidos(GRUPOS_NAVEGACAO, p => basicas.has(p));
+  assert.deepEqual(r.map(g => g.title), ["Visão Geral", "Ferramentas", "Pessoal", "Ajuda"]);
 });
 
 test("permissões escondem telas e grupos vazios", () => {

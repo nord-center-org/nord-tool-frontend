@@ -34,11 +34,11 @@ test("coordenadas inválidas não projetam marcadores fora do escritório", () =
   assert.equal(posicaoValida({ top: 43, left: 39, escala: Number.NaN, espelhar: false }), false);
   assert.equal(posicaoValida(null), false);
 });
-test("Central exige acesso próprio e está na Visão Geral", () => {
+test("Central exige acesso próprio e está no grupo Equipe", () => {
   assert.equal(moduloDaRota("/central-equipe"), "CENTRAL_EQUIPE");
   assert.equal(podeAbrirRota([], "/central-equipe"), false);
   assert.equal(podeAbrirRota([{cdModulo:"CENTRAL_EQUIPE",cdAcao:"LEITURA"}], "/central-equipe"), true);
-  assert.equal(GRUPOS_NAVEGACAO.find(g=>g.title==="Visão Geral")?.items.some(i=>i.path==="/central-equipe"), true);
+  assert.equal(GRUPOS_NAVEGACAO.find(g=>g.title==="Equipe")?.items.some(i=>i.path==="/central-equipe"), true);
 });
 
 test("sprites usam nomes aprovados e a pose corresponde à cena ilustrativa", () => {
