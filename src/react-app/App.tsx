@@ -33,6 +33,7 @@ import ArquivoSoltoNoEditor from "@/react-app/components/ArquivoSoltoNoEditor";
 import TemaProvider from "@/react-app/components/tema/TemaProvider";
 
 /** Escadinha 3D carrega three.js: fica num pedaço separado, baixado só quando a tela abre. */
+const MeuAvatarEstudio = lazy(() => import("@/react-app/pages/MeuAvatarEstudio"));
 const Escadinha = lazy(() => import("@/react-app/pages/Escadinha"));
 const CentralEquipe = lazy(() => import("@/react-app/pages/CentralEquipe"));
 const Sac = lazy(() => import("@/react-app/pages/Sac"));
@@ -119,7 +120,9 @@ export default function App() {
             <Route path="conta/senha" element={<AlterarSenhaPage />} />
             <Route path="conta/email" element={<AlterarEmailPage />} />
             <Route path="conta/dados" element={<MeusDadosPage />} />
-            <Route path="conta/avatar" element={<MeuAvatarPage />} />
+            <Route path="conta/avatar" element={<Suspense fallback={<CarregandoTela />}><MeuAvatarEstudio /></Suspense>} />
+            <Route path="conta/avatar/estudio-3d" element={<Suspense fallback={<CarregandoTela />}><MeuAvatarEstudio /></Suspense>} />
+            <Route path="conta/avatar/classico" element={<MeuAvatarPage />} />
             <Route path="lugia" element={<LugiaPage />} />
             <Route path="sac" element={<Suspense fallback={<CarregandoTela />}><Sac /></Suspense>} />
   
