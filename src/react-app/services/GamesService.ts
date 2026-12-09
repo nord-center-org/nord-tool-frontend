@@ -31,7 +31,7 @@ export interface GameSala { codigo: string; jogo: string; vaga: number; anfitria
 
 export interface ReplaySnes { geracao: number; quadros: unknown[]; disponivel: boolean; ate: number }
 
-export interface SalaSnesPublica { codigo: string; jogo: string; jogadores: number; espectadores: number; anfitriaoConectado: boolean; emPartida: boolean; anfitriaoNome?: string; maxJogadores?: number; nomesJogadores?: string[] }
+export interface SalaSnesPublica { codigo: string; jogo: string; jogadores: number; espectadores: number; anfitriaoConectado: boolean; emPartida: boolean; anfitriaoNome?: string; maxJogadores?: number; nomesJogadores?: string[]; podeSincronizar?: boolean }
 
 /** Salas do multiplayer (celular como controle). */
 export const salasService = {

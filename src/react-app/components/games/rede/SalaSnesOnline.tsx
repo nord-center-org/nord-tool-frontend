@@ -8,17 +8,28 @@ const botaoSala = "inline-flex min-h-11 items-center justify-center rounded-xl b
 export function PlayerSnesNaSala({ sessao }: { sessao: SessaoSnes }) {
   return <dialog ref={sessao.dialogo} aria-label="Partida de Super Nintendo"
     onCancel={e => { e.preventDefault(); sessao.sair(); }}
-    onClose={() => { if (sessao.jogoAtivo && !sessao.dialogo.current?.open) sessao.sair(); }}
+    onClose={sessao.aoFecharDialogo}
     className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-slate-950 p-0 text-white backdrop:bg-black/80">
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b border-white/15 px-3 py-2">
         <div className="min-w-40 flex-1">
           <p className="text-sm font-bold">{sessao.jogoAtivo}</p><p role="status" className="text-xs text-cyan-100">{sessao.estado}</p>
         </div>
-        {sessao.lobbyPronto && <button type="button" className={botaoSala} onClick={sessao.comecar}>Iniciar partida</button>}
-        <button type="button" className="min-h-10 rounded-lg border border-white/20 px-3 text-sm font-semibold" onClick={sessao.sair}>Voltar ao Nord Games</button>
+        {sessao.anfitriao && !sessao.partidaIniciada && <button type="button" disabled={!sessao.lobbyPronto} className={botaoSala} onClick={sessao.comecar}>Iniciar partida</button>}
+        {sessao.anfitriao && <button type="button" className="min-h-10 rounded-lg px-3 text-sm text-rose-300" onClick={() => void sessao.encerrar()}>Encerrar sala</button>}
+        <button type="button" className="min-h-10 rounded-lg border border-white/20 px-3 text-sm font-semibold" data-voltar-fechar onClick={sessao.sair}>Voltar ao Nord Games</button>
       </header>
-      <iframe ref={sessao.iframe} hidden={!sessao.exibirPlayer} title="Emulador Super Nintendo" allow="autoplay; fullscreen; gamepad" className="min-h-0 flex-1 border-0" />
+      {!sessao.partidaIniciada && <div className="grid flex-1 place-items-center p-6">
+        <section className="max-w-lg space-y-3 rounded-2xl border border-cyan-300/25 bg-slate-900 p-6 text-center" aria-label="Sala de espera">
+          <p className="text-xs font-bold uppercase tracking-widest text-cyan-300">Super Nintendo · Online</p>
+          <h2 className="text-2xl font-black">{sessao.exibirPlayer ? "Sala de espera" : "Preparando a partida"}</h2>
+          <p className="text-sm text-slate-200">{sessao.anfitriao
+            ? "Os outros jogadores encontram esta sala em Nord Games → Salas disponíveis. Você pode iniciar agora e receber jogadores depois."
+            : "O jogo começa quando o anfitrião iniciar a partida."}</p>
+        </section>
+      </div>}
+      <iframe ref={sessao.iframe} hidden={!sessao.exibirPlayer} title="Emulador Super Nintendo" allow="autoplay; fullscreen; gamepad"
+        className={sessao.partidaIniciada ? "min-h-0 flex-1 border-0" : "sr-only"} tabIndex={sessao.partidaIniciada ? 0 : -1} />
     </div>
   </dialog>;
 }
@@ -50,29 +61,30 @@ function useLista<T>(ativo: boolean, buscar: (signal: AbortSignal) => Promise<T[
 function AcaoSala({ sala, ocupado, entrar }: { sala: SalaSnesPublica; ocupado: boolean; entrar: () => void }) {
   const capacidade = sala.maxJogadores ?? TOTAL_SNES;
   const cheia = sala.jogadores >= capacidade;
+  const foraDaJanela = sala.emPartida && sala.podeSincronizar === false;
   return <>
     <p className="text-sm font-bold">Partida de {sala.anfitriaoNome || "Jogador"}</p>
     {sala.nomesJogadores?.length ? <p className="text-xs text-cyan-100">{sala.nomesJogadores.join(" · ")}</p> : null}
-    <p className="text-xs text-slate-300">{sala.jogadores}/{capacidade} jogadores · {sala.emPartida ? "Em andamento" : !sala.anfitriaoConectado ? "Aguardando reconexão" : cheia ? "Sala cheia" : "Aguardando jogadores"}</p>
-    <button type="button" className={botaoSala} disabled={ocupado || !sala.anfitriaoConectado || cheia && !sala.emPartida} onClick={entrar}>
-      {sala.emPartida ? "Assistir" : "Ingressar"}
+    <p className="text-xs text-slate-300">{sala.jogadores}/{capacidade} jogadores · {sala.emPartida ? "Em andamento" : !sala.anfitriaoConectado ? "Aguardando um anfitrião" : cheia ? "Sala cheia" : "Aguardando jogadores"}</p>
+    <button type="button" className={botaoSala} disabled={ocupado || foraDaJanela || cheia && !sala.emPartida} onClick={entrar}>
+      {foraDaJanela ? "Entrada indisponível" : sala.emPartida && cheia ? "Assistir" : "Ingressar"}
     </button>
   </>;
 }
 
-export default function SalaSnesOnline({ jogo, aoJogarLocal, ocupado, sessao }: {
-  jogo: JogoConta; aoJogarLocal: () => void; ocupado: boolean; sessao: SessaoSnes;
+export default function SalaSnesOnline({ jogo, ocupado, sessao }: {
+  jogo: JogoConta; ocupado: boolean; sessao: SessaoSnes;
 }) {
-  const { dados, falha } = useLista(true, salasService.listarSnes, 5000);
-  const partidas = dados?.filter(s => s.jogo === "sn-" + jogo.id) ?? [];
+  const { dados, falha } = useLista(SNES_ONLINE_HABILITADO, salasService.listarSnes, 5000);
+  const partidas = dados?.filter(s => s.jogo === "sn-" + jogo.id && s.anfitriaoConectado) ?? [];
+  if (!SNES_ONLINE_HABILITADO) return <p role="status" className="text-sm text-slate-300">As partidas online estão desativadas neste ambiente.</p>
   return <div className="space-y-3">
     {!falha && partidas.length ? <ul className="space-y-2" aria-label="Partidas online">
       {partidas.map(sala => <li key={sala.codigo} className="space-y-2 rounded-xl border border-white/15 p-3">
         <AcaoSala sala={sala} ocupado={ocupado || sessao.ocupado} entrar={() => void sessao.iniciar(jogo, sala)} />
       </li>)}
     </ul> : <button type="button" className={botaoSala + " w-full"} disabled={ocupado || sessao.ocupado || !dados && !falha} onClick={() => void sessao.iniciar(jogo)}>Jogar online</button>}
-    {falha && <p className="text-xs text-slate-300">Não foi possível listar salas. Você também pode jogar neste aparelho.</p>}
-    <button type="button" className="min-h-9 text-sm font-bold text-cyan-200 underline" disabled={ocupado || sessao.ocupado} onClick={aoJogarLocal}>Jogar sozinho neste aparelho</button>
+    {falha && <p className="text-xs text-slate-300">Não foi possível listar salas. Tentando novamente…</p>}
     {!sessao.jogoAtivo && sessao.estado && <p role="status" className="text-sm text-cyan-100">{sessao.estado}</p>}
   </div>;
 }

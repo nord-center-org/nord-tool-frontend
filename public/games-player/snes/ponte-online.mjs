@@ -1,6 +1,8 @@
 // A janela autenticada é a única ponte. O jogador não abre rede e não recebe
 // ROM, token, URL ou bilhete via mensagens. Nunca responder com targetOrigin '*'.
 import binario from './lake/bytes.mjs';
+import { shaDosBytes } from './sha256.mjs';
+export { shaDosBytes };
 
 export const PROTOCOLO_SNES = 1;
 const NONCE = /^[a-f0-9]{32}$/;
@@ -17,11 +19,6 @@ export function lerPartidaSnes(hash, jogo) {
   return { nonce: achou[1], jogo };
 }
 
-export async function shaDosBytes(bytes) {
-  const digest = await crypto.subtle.digest('SHA-256',bytes);
-  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
-}
-
 export const buildDoNucleo = () => shaDosBytes(new TextEncoder().encode(binario));
 
 /**
@@ -30,7 +27,7 @@ export const buildDoNucleo = () => shaDosBytes(new TextEncoder().encode(binario)
  * da partida vive nessa porta. A SPA deve fechar a partida dos dois lados se
  * perder a janela, não receber pong ou receber encerrado.
  */
-export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, mostrarCodigo, aoVivo }) {
+export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, mostrarCodigo, aoVivo, lider }) {
   const origem = window.location.origin;
   const pai = window.parent !== window ? window.parent : window.opener;
   if (typeof nonce !== 'string' || !NONCE.test(nonce) || !pai || pai === window || pai.closed || !/^https?:\/\//.test(origem)) {
@@ -61,25 +58,32 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
       mostrarCodigo?.(m.codigo);return;
     }
     if (temForma(m,['t']) && m.t==='parar') { terminar('anfitriao');return; }
-    if (pronto && !comecou && temForma(m,['t']) && m.t==='iniciar') {
-      comecou = true;ultimoQuadro = ultimoSinal = performance.now();
-      try { comecar(anfitriao, espectador, vaga); } catch { terminar('protocolo'); }
+    if (temForma(m,['t','anfitriao']) && m.t==='lider' && typeof m.anfitriao==='boolean' && !espectador) {
+      anfitriao = m.anfitriao;
+      ultimoQuadro = ultimoSinal = performance.now();
+      if (comecou) lider?.(anfitriao);
       return;
     }
-    if (comecou && espectador && reproduzindo && temForma(m,['t']) && m.t==='ao-vivo') {
+    if (pronto && !comecou && (temForma(m,['t']) || (temForma(m,['t','replay']) && m.replay===true)) && m.t==='iniciar') {
+      comecou = true;ultimoQuadro = ultimoSinal = performance.now();
+      reproduzindo ||= m.replay === true;
+      try { comecar(anfitriao, espectador, vaga, reproduzindo); } catch { terminar('protocolo'); }
+      return;
+    }
+    if (comecou && reproduzindo && temForma(m,['t']) && m.t==='ao-vivo') {
       reproduzindo = false;ultimoQuadro = ultimoSinal = performance.now();
-      try { aoVivo?.(); } catch { terminar('protocolo'); }
+      try { aoVivo?.(); porta.postMessage({t: "ao-vivo"}); } catch { terminar('protocolo'); }
       return;
     }
     if (comecou && temForma(m,['t','d']) && m.t==='quadro') {
       try {
-        if (espectador && reproduzindo && (!Array.isArray(m.d) || !Number.isSafeInteger(m.d[0]) || m.d[0] < 0 || m.d[0] >= LIMITE_REPRISE)) {
+        if (reproduzindo && (!Array.isArray(m.d) || !Number.isSafeInteger(m.d[0]) || m.d[0] < 0 || m.d[0] >= LIMITE_REPRISE)) {
           terminar('protocolo');return;
         }
         const resultado = quadro(m.d);
         if (resultado==='aceito') {
           ultimoQuadro=ultimoSinal=performance.now();
-          if (espectador && reproduzindo && m.d[0] % 64 === 63) porta.postMessage({t:'replay-ack',n:m.d[0]});
+          if (reproduzindo && m.d[0] % 64 === 63) porta.postMessage({t:'replay-ack',n:m.d[0]});
           return;
         }
         if (resultado==='repetido') return;
@@ -95,7 +99,7 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
     const jogador = temForma(m,['t','v','nonce','sha256','anfitriao','vaga']);
     const observador = temForma(m,['t','v','nonce','sha256','anfitriao','vaga','espectador'])
       && m.espectador === true && m.anfitriao === false && m.vaga === -1;
-    if ((!observador && (!jogador || !Number.isInteger(m.vaga) || m.vaga < 0 || m.vaga > 4 || m.anfitriao !== (m.vaga === 0))) || m.t !== 'nord-snes:init' || m.v !== PROTOCOLO_SNES
+    if ((!observador && (!jogador || !Number.isInteger(m.vaga) || m.vaga < 0 || m.vaga > 4)) || m.t !== 'nord-snes:init' || m.v !== PROTOCOLO_SNES
       || m.nonce !== nonce || typeof m.anfitriao !== 'boolean' || typeof m.sha256 !== 'string' || !SHA.test(m.sha256) || evento.ports.length !== 1
       || !(evento.ports[0] instanceof MessagePort)) return;
     anfitriao = m.anfitriao;
@@ -120,7 +124,7 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
   const timer = window.setInterval(()=>{
     const agora = performance.now();
     if (pai.closed || agora-ultimoSinal>LIMITE_SEM_MENSAGENS) terminar('ponte');
-    else if (comecou && agora-ultimoQuadro>LIMITE_SEM_MENSAGENS) terminar('sincronia');
+    else if (comecou && agora-ultimoQuadro>135000) terminar('sincronia');
   },1000);
   window.addEventListener('message',receberInit);
   window.addEventListener('pagehide',ocultar);
@@ -128,7 +132,7 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
   return {
     get ativo() { return !fechado; },
     entrada(mask) {
-      if (comecou && !espectador && !fechado && Number.isInteger(mask) && mask>=0 && mask<=0xfff && proximaEntrada<Number.MAX_SAFE_INTEGER) {
+      if (comecou && !espectador && !reproduzindo && !fechado && Number.isInteger(mask) && mask>=0 && mask<=0xfff && proximaEntrada<Number.MAX_SAFE_INTEGER) {
         porta.postMessage({t:'entrada',n:proximaEntrada++,mask});
       }
     },

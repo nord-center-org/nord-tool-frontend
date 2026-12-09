@@ -50,7 +50,7 @@ export const bibliotecaConta = {
     }
     const bin = await apiBlob(`${base}/${encodeURIComponent(jogo.id)}/arquivo`, { cache: "no-store" });
     if (bin.size !== jogo.bytes || bin.size > 8 * 1024 * 1024 + 512) throw new Error("A cópia não chegou inteira. Tente novamente.");
-    const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await bin.arrayBuffer())), v => v.toString(16).padStart(2, "0")).join("");
+    const sha256 = await s.shaDosBytes(await bin.arrayBuffer());
     if (sha256 !== jogo.sha256) throw new Error("A cópia não passou na conferência. Tente novamente.");
     const local = await s.importar(dono, new File([bin], jogo.nome), progresso);
     try { await s.vincularConta(dono, local.id, jogo.id); }
