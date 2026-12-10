@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
   ALTURA, BASE, ESTRADA, LARGURA, PONTOS_OBRA, TORRES, VIDA_BASE, atributos, novaPartidaDefesa, passoDefesa, precoMelhoria,
@@ -96,6 +97,7 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   }
 
   return {
+    slot: criarSlotNativo("defesa", [modo, mapa], vagas, () => ({ estado, tempo, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; faixa = novo.faixa; fundo = null; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaDefesa({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       parts.length = 0; raios.length = 0; textos.length = 0; faixa = null; pendentes = [];

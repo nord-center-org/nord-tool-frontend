@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import {
@@ -190,6 +191,7 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
   }
 
   return {
+    slot: criarSlotNativo("encaixe", [modo, tema, segundos], vagas, () => ({ estado, tempo }), novo => { estado = novo.estado; tempo = novo.tempo; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaEncaixe({ modo, segundos, jogadores: vagas.map(v => ({ bot: v.bot })) });
       flashes.length = 0;

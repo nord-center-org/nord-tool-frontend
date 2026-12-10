@@ -1,0 +1,15 @@
+.nord-console-ajustes { border-color: #334155; box-shadow: 0 20px 60px #0009; }
+.nord-console-ajustes .nord-console-abas {
+  display: flex; gap: 4px; overflow: auto; padding: 4px; width: 100%;
+  background: #020617; border: 1px solid #334155; border-radius: 10px;
+  box-sizing: border-box; scrollbar-width: thin;
+}
+.nord-console-ajustes .nord-console-abas button {
+  flex: 1 0 auto; min-height: 42px; min-width: 4.7rem; padding: 0 .65rem;
+  color: #cbd5e1; background: transparent; border: 0; border-radius: 7px;
+  font: 700 .8rem system-ui, sans-serif; cursor: pointer;
+}
+.nord-console-ajustes .nord-console-abas button:hover { background: #1e293b; }
+.nord-console-ajustes .nord-console-abas [aria-selected="true"] { color: #082f49; background: #67e8f9; }
+.nord-console-ajustes .nord-console-abas button:focus-visible { outline: 2px solid #fef3c7; outline-offset: -3px; }
+.nord-console-ajustes [data-settings-group][hidden] { display: none !important; }

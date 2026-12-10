@@ -37,8 +37,13 @@ de diagnóstico deste repositório, não uma ISO de terceiros no CI.
 Na outra conta do mesmo navegador a biblioteca deve aparecer vazia.
 A cópia local não sobe ao servidor; não faça backup distribuindo a ROM
 por Git. **Alterar capa** é opcional e usa uma imagem do próprio usuário.
-SNES guarda SRAM só em cartuchos que a suportam; os saves das novas entradas
-são separados por conta. PS2 não guarda memory card neste piloto.
+Na engrenagem, **Saves** mostra cinco slots locais por jogo e conta.
+SNES captura estado binário LakeSnes real em partida (não mostra para espectador),
+mas não permite carregar numa sala: o servidor ainda não distribui um estado
+inicial a todos os participantes. PS2 tem cópias dos arquivos dos dois memory
+cards, não instantâneo da VM: salve pelo menu do jogo antes de copiar; abrir
+pelo slot reinicia o disco da biblioteca com aquela cópia. Uma sessão iniciada
+por arquivo avulso sem item da biblioteca não oferece cópia/restauração.
 Sem sincronização entre dispositivos; limpar dados do site pode perder a
 cópia e o save. Console, aparelho físico e compatibilidade de outros títulos
 não são cobertos pela prova de navegador.

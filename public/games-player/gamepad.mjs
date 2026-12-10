@@ -76,6 +76,10 @@ export function codigosPressionados(pad, mapa, perfil = perfilGamepad(pad)) {
   return teclas;
 }
 
+const formasGamepad = [
+  "south", "east", "west", "north", "l1", "r1", "l2", "r2", "select", "start",
+  "l3", "r3", "up", "down", "left", "right", "home",
+];
 const rotulos = ["A / ×","B / ○","X / □","Y / △","LB / L1","RB / R1","LT / L2","RT / R2","Select","Start","L3","R3","↑","↓","←","→","Home"];
 function criarVisual(painel) {
   const el = (tag, classe, txt) => {
@@ -87,9 +91,11 @@ function criarVisual(painel) {
   raiz.hidden = true;
   raiz.setAttribute("aria-label","Teste ao vivo do gamepad");
   raiz.append(el("h4","gp-title","Teste ao vivo"), el("p","gp-help","Mova os analógicos e aperte os botões; o painel mostra o sinal do controle mesmo durante a pausa."));
+  const corpo = el("div","gp-controller");
   const sticks = el("div","gp-sticks");
   const agulhas = ["Analógico esquerdo","Analógico direito"].map((nome,i) => {
     const figure = el("div","gp-stick");
+    figure.dataset.stick = i ? "direito" : "esquerdo";
     const selo = el("strong","gp-stick-title",nome);
     const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 80 80"); svg.setAttribute("aria-hidden","true");
@@ -128,7 +134,8 @@ function criarVisual(painel) {
   const reset = el("button","gp-reset","Restaurar calibração padrão");
   reset.type="button"; reset.addEventListener("click",() => salvar());
   calib.append(el("p","gp-help","Mova uma alavanca para identificar o eixo correspondente antes de escolher o mapeamento."), eixosBrutos, opcoes, reset);
-  raiz.append(sticks,teclas,calib);
+  corpo.append(sticks, teclas);
+  raiz.append(corpo,calib);
   painel.append(raiz);
   let atual, formato, cfg, itens = [], brutos = [];
   function salvar(k,v) {
@@ -148,7 +155,12 @@ function criarVisual(painel) {
     if (formato !== id) {
       formato = id;
       cfg = undefined;
-      itens = Array.from(pad.buttons, (_,i) => el("span","gp-key",plano ? rotulos[i] ?? "B" + (i + 1) : "B" + (i + 1)));
+      corpo.classList.toggle("gp-controller-standard", plano);
+      itens = Array.from(pad.buttons, (_,i) => {
+        const item = el("span","gp-key",plano ? rotulos[i] ?? "B" + (i + 1) : "B" + (i + 1));
+        if (plano && formasGamepad[i]) item.dataset.posicao = formasGamepad[i];
+        return item;
+      });
       teclas.replaceChildren(...itens);
       const n = Math.min(32,pad.axes.length);
       brutos = Array.from({length:n},() => el("span","gp-key gp-coords"));

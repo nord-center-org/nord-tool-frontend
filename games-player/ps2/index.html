@@ -7,7 +7,7 @@
     <link rel="icon" href="/icones/icone-32.png?v=7" type="image/png" sizes="32x32">
     <title>PS2 no navegador · Nord Games</title>
     <script type="module" src="/src/react-app/games-player/ps2Player.ts"></script>
-  </head>
+  <link rel="stylesheet" href="/games-player/rom-slots.css"></head>
   <body>
     <main id="player">
       <div class="preparo"><a href="/gestao/games?aba=biblioteca">← Voltar à biblioteca</a>
@@ -42,9 +42,10 @@
           <section class="grupo-ajustes" data-settings-group data-search="som volume silenciar mudo autoplay ativar"><h3>&Aacute;udio</h3><p>O volume deste emulador é ajustado no aparelho.</p></section>
           <section class="grupo-ajustes" data-settings-group data-search="tela cheia resolução formato tamanho proporção zoom"><h3>V&iacute;deo</h3><label>Tamanho da tela <select data-video><option value="original">Ajustar sem cortar</option><option value="amplo">Tela maior sem cortar</option><option value="4:3">Formato 4:3</option><option value="16:9">Esticar para 16:9</option></select></label><button type="button" id="tela-cheia" hidden>Tela cheia</button></section>
           <section class="grupo-ajustes" data-settings-group data-search="gamepad joystick USB Bluetooth teclado toque virtual físico"><h3>Controles</h3><label><input type="checkbox" data-toque checked> Mostrar controle virtual</label><fieldset data-gamepad><legend>Controle f&iacute;sico</legend></fieldset></section>
-          <section class="grupo-ajustes" data-settings-group data-search="licença sessão emulador save fps desempenho compatibilidade instruções"><h3>Sobre a sess&atilde;o</h3><div id="sessao"></div><p id="fps" aria-live="off"></p><p>Com a tela em foco: setas, A (quadrado), Z (cruz), S (triângulo), X (círculo), Enter (Start), Backspace (Select). Analógicos: F/H/T/G e J/L/I/K; ombros: 1/2/3 e 8/9/0.</p><aside>
+          <section class="grupo-ajustes" data-settings-group data-rom-slots data-search="save slot guardar carregar progresso cartucho memory card"><h3>Saves</h3></section>
+<section class="grupo-ajustes" data-settings-group data-search="licença sessão emulador save fps desempenho compatibilidade instruções"><h3>Sobre a sess&atilde;o</h3><div id="sessao"></div><p id="fps" aria-live="off"></p><p>Com a tela em foco: setas, A (quadrado), Z (cruz), S (triângulo), X (círculo), Enter (Start), Backspace (Select). Analógicos: F/H/T/G e J/L/I/K; ombros: 1/2/3 e 8/9/0.</p><aside>
         <h2>Limites do piloto</h2>
-        <p>Nem toda ISO funciona. O desempenho varia por aparelho; o app Android ainda não foi validado. Nesta versão, saves não são preservados ao sair ou trocar o disco.</p>
+        <p>Nem toda ISO funciona. O desempenho varia por aparelho; o app Android ainda não foi validado. Ao sair, só as cópias feitas nos slots da biblioteca permanecem no navegador. Este núcleo não oferece instantâneos da máquina.</p>
         <a href="./runtime/LICENSE.txt">Licença do núcleo Play!</a>
       </aside></section><div class="acoes-menu"><button type="button" id="voltar-biblioteca">Voltar &agrave; biblioteca do NordTool</button></div><p id="erro-tela-cheia" role="status" hidden>O navegador n&atilde;o liberou a tela cheia.</p><button type="submit">Voltar ao jogo</button>
         </form></dialog>

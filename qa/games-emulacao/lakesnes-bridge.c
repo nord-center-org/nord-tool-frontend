@@ -59,3 +59,14 @@ int16_t *nord_samples(int n) {
   snes_setSamples(engine, samples, n);
   return samples;
 }
+
+/* A serialização nativa contém a máquina, nunca a ROM nem ponteiros WASM. */
+int nord_state_size(void) { return engine ? snes_saveState(engine, NULL) : 0; }
+int nord_state_save(uint8_t *data, int size) {
+  if (!engine || !data || size <= 0 || size != nord_state_size()) return 0;
+  return snes_saveState(engine, data) == size;
+}
+int nord_state_load(uint8_t *data, int size) {
+  if (!engine || !data || size < 64 || size != nord_state_size()) return 0;
+  return snes_loadState(engine, data, size);
+}

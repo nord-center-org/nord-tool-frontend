@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import { NOME_BOMBAS } from "@/react-app/utils/games/nomeBombas";
 import { novaCampanha, passoCampanha, entrarCampanha, ETAPAS_CAMPANHA } from "@/react-app/utils/games/campanhaBombas";
 import { posicaoRevanche, type ModoBombas } from "@/react-app/utils/games/bombas";
@@ -153,6 +154,16 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   }
 
   return {
+    slot: demonstracao ? undefined : criarSlotNativo("bombas", [modo, bioma], vagas,
+      () => ({ estado, anteriores, quedas, caidos, tempoTotal, reservas: vagas.map(v => v.reserva) }),
+      novo => {
+        estado = novo.estado; anteriores = novo.anteriores; quedas = novo.quedas;
+        caidos = novo.caidos; tempoTotal = novo.tempoTotal;
+        vagas.forEach((v, i) => { v.reserva = novo.reservas[i]; });
+        chaveCenario = ""; tremor = new Tremor(); deslocamento = [0, 0];
+        particulas.lista = []; textos.lista = []; pendentes = [];
+        cena?.reiniciar(); if (estado) atualizarHud(estado);
+      }),
     iniciarRodada() {
       const e = modo === "campanha" ? novaCampanha(vagas.map(v => v.nome), vagas.flatMap((v, i) => !v.reserva && !v.bot ? [i] : []), etapaInicial) : novaPartida({ modo, bioma, jogadores: vagas.map(v => ({ nome: v.nome, bot: v.bot })) });
       estado = e;

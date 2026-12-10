@@ -138,6 +138,24 @@ function clearArray(a) {a.fill(0);}
     gear.addEventListener("click", () => { soltar(); if (!ajustes.open) ajustes.showModal(); });
   }).finally(ajustarControleInicial);
 
+  let chavesSlotsSnes;
+  let atualizarSlotsSnes = () => {};
+  const donoSlotsSnes = import("../biblioteca.mjs").then(b => b.donoDaSessao).catch(() => () => "");
+  let sessaoDonoDosSlotsSnes = () => "";
+  void donoSlotsSnes.then(fn => { sessaoDonoDosSlotsSnes = fn; });
+  void import("../rom-slots.mjs").then(({ montarSlotsEmulador }) => {
+    atualizarSlotsSnes = montarSlotsEmulador({
+      painel: ajustes,
+      escopo: () => chavesSlotsSnes?.dono && chavesSlotsSnes.dono === sessaoDonoDosSlotsSnes() ? chavesSlotsSnes.escopo : null,
+      podeSalvar: () => !!emu && partidaOnline && !espectadorOnline && !emRepriseOnline && reprodutorOnline?.aplicados > 0,
+      podeCarregar: () => false,
+      capturar: () => ({
+        dados: {motor: chavesSlotsSnes.build, rom: chavesSlotsSnes.sha, estado: emu.capturarEstado()},
+        detalhe: "Quadro " + reprodutorOnline.aplicados,
+      }),
+      ajuda: "Captura o estado do cartucho neste navegador. Carregar está bloqueado nas salas: restaurar em um único aparelho quebraria a sincronia.",
+    });
+  }).catch(() => {});
   function situacao() {
     jogar.disabled = modoOnline || !input.files.length || !!emu || ocupado || !ctx;
     input.disabled = modoOnline || !!emu || ocupado || !ctx;
@@ -236,6 +254,7 @@ function clearArray(a) {a.fill(0);}
     audio?.stop();void audio?.actx?.close().catch(()=>{});
     audio=undefined;emu=undefined;db?.close();db=undefined;chave=undefined;revisao=0;
     if (ajustes.open) ajustes.close();
+    chavesSlotsSnes=undefined;void atualizarSlotsSnes();
     mostrarSessao(false);situacao();
   }
   function voltarBiblioteca() {
@@ -357,10 +376,12 @@ function clearArray(a) {a.fill(0);}
             motorPronto, import("./lake/lockstep.mjs"), ponte.buildDoNucleo(), validarCartucho(),
           ]);
           if (!ponteOnline.ativo) return;
+          const dono = await donoSlotsSnes.then(fn => fn());
           const maquina = await motor.criarMotor(dados,{multitap:true});
           if (!ponteOnline.ativo) { maquina.close();return; }
           maquina.cart.sram.fill(0);
           emu = maquina;
+          chavesSlotsSnes = {dono, escopo: "snes:" + dono + ":" + sha256, build, sha: sha256};
           reprodutorOnline = lockstep.criarReprodutorLockstep(emu,undefined,5);
           ocupado = false;situacao();
           mostrar("Cartucho pronto. Aguardando a partida online…");
@@ -381,6 +402,7 @@ function clearArray(a) {a.fill(0);}
           el("online-papel").textContent = espectador ? "Espectador" : "Player " + (vaga+1);
           mostrar("Partida online iniciando…");
           tela.focus({preventScroll:true});
+          void atualizarSlotsSnes();
           if (!espectador) habilitarSom();
           if (anfitriao) { pedirPulsoOnline(); relogioOnline = window.setInterval(pedirPulsoOnline, 10); }
         },
