@@ -1,3 +1,4 @@
+import { rng } from "./rngEstado.ts";
 /**
  * Bombas Táticas: regras clássicas do gênero de bombas em grade, sem React (testável em node).
  * Simulação determinística a 60 passos por segundo: mapa com pilares fixos e caixas destrutíveis, bomba com pavio,
@@ -161,16 +162,7 @@ export interface Configuracao {
 
 // ---------------------------------------------------------------- aleatório determinístico
 
-export function rng(semente: number): () => number {
-  let a = semente >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { rng };
 
 function sortear(e: Estado): number {
   // Avança a semente guardada no estado: a partida inteira é reproduzível.

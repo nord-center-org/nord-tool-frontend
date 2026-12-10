@@ -12,7 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PIN = "048a0d72568668f74e0cdf371dcd9e8efd614965"
-EXPORTS = "malloc free nord_close nord_load nord_tick nord_button nord_multitap nord_frame nord_pal nord_battery nord_battery_size nord_samples".split()
+EXPORTS = "malloc free nord_close nord_load nord_tick nord_button nord_multitap nord_frame nord_pal nord_battery nord_battery_size nord_samples nord_state_size nord_state_save nord_state_load".split()
 
 def main():
     source, clang = map(lambda p: Path(p).resolve(), sys.argv[1:])

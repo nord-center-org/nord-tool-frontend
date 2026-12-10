@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { classificacaoMicro, criarEstadoMicro, diferencaAngularMicro, entradaMicro, passoMicro, pontoPistaMicro, trechoMicro, PISTAS_MICRO,
   MICRO_LARGADA, MICRO_MEIA_PISTA, MICRO_SETOR, MICRO_TEMPO, MICRO_TPS, MICRO_VOLTAS,
@@ -167,6 +168,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   redimensionar();
   const ro = new ResizeObserver(redimensionar); ro.observe(caixa);
   return {
+    slot: criarSlotNativo("micro", [modo, pista, melhorias], vagas, () => ({ estado, anterior, posicoes }), novo => { estado = novo.estado; anterior = novo.anterior; posicoes = novo.posicoes;  }),
     iniciarRodada() { estado = montar(); anterior = estado; posicoes = classificacaoMicro(estado); },
     passo(entradas: Entrada[]) {
       atualizar(passoMicro(estado, estado.carros.map((_, i) => {

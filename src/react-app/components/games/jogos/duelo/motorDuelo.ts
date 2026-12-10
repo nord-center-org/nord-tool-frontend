@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import { mediaReacao, novaPartidaDuelo, passoDuelo, pontosDuelo, type EstadoDuelo, type ModoDuelo } from "@/react-app/utils/games/duelo";
@@ -39,7 +40,7 @@ export function criarMotorDuelo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   const textos: { quem: number; texto: string; cor: string; t: number }[] = [];
   const cacos: Particula[] = [];
   const poeira = Array.from({ length: 40 }, (_, i) => ({ x: (i * 37) % 100 / 100, y: 0.55 + ((i * 53) % 45) / 100, v: 0.5 + (i % 5) * 0.2 }));
-  const quebradas = new Set<number>();
+  let quebradas = new Set<number>();
   let rolo = -0.2;
 
   function redimensionar() {
@@ -193,6 +194,7 @@ export function criarMotorDuelo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
+    slot: criarSlotNativo("duelo", [modo, cenario], vagas, () => ({ estado, tempo, lento, focoLento, flash, aviso, rolo, quebradas }), novo => { estado = novo.estado; tempo = novo.tempo; lento = novo.lento; focoLento = novo.focoLento; flash = novo.flash; aviso = novo.aviso; rolo = novo.rolo; quebradas = novo.quebradas; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaDuelo({ modo, jogadores: vagas.map(v => ({ bot: v.bot })) });
       quebradas.clear();

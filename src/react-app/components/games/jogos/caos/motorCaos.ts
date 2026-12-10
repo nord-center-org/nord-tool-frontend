@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
@@ -169,6 +170,7 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
   };
 
   return {
+    slot: criarSlotNativo("caos", [modo, cidade], vagas, () => ({ estado, tempo, tremor }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaCaos({ modo, cidade, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = [];

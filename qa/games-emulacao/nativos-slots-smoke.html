@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8"><title>QA dos slots nativos</title>
+<pre id="resultado" aria-live="polite">Rodando…</pre>
+<div id="arena" style="width: 640px; height: 480px;"></div>
+<script type="module">
+import { avatarPadrao } from "../../src/react-app/utils/avatar.ts";
+const mods = import.meta.glob("../../src/react-app/components/games/jogos/*/*otor*.ts");
+const casos = {
+  arkanoid: ["motorArkanoid", "duelo"], batata: ["motorBatata"],
+  bombas: ["motorBombas", "sobrevivencia", "fabrica"], "bombas-campanha": ["motorBombas", "campanha", "fabrica"],
+  caos: ["motorCaos", "corrida", "centro"], cartas: ["motorCartas", "classico", "@MESAS_CARTAS"],
+  chefao: ["motorChefao", "coop", "golem"], coroa: ["motorCoroa", "coroa", "castelo"],
+  cozinha: ["motorCozinha", "coop", "bistro"], defesa: ["motorDefesa", "cooperativo", "@MAPAS_DEFESA"],
+  domino: ["motorDomino", "individual"], duelo: ["motorDuelo", "duelo", "@CENARIOS_DUELO"],
+  encaixe: ["motorEncaixe", "versus", "@TEMAS_ENCAIXE"], espacial: ["motorEspacial", "corrida", "nebulosa"],
+  fighter: ["MotorFight", "versus", "vulcao"], fps: ["motorFps", "matamata", "templo"],
+  futebol: ["MotorFutebol", "partida", "gramado"], hexagonos: ["motorHexagonos", "sumo", "@CENARIOS_HEX"],
+  horda: ["motorHorda", "ondas", "@CENARIOS_HORDA"], kart: ["motorKart", "gp", "verde"],
+  masmorra: ["motorMasmorra", "fuga", "@TEMAS_MASMORRA"], micro: ["MotorMicro", "voltas", "oficina"],
+  mineracao: ["motorMineracao", "corrida", "@MINAS"], naval: ["motorNaval", "classico", "@TEMAS_NAVAL"],
+  parkour: ["MotorParkour", "corrida", "templo"], pescaria: ["motorPescaria", "pescaria", "@MARES"],
+  reliquia: ["MotorReliquia", "versus", "templo"], ritmo: ["motorRitmo", "duelo", "medio"],
+  run: ["MotorRun", "copa", "costa"], tanques: ["motorTanques", "matamata", "deserto"],
+  torres: ["motorTorres", "batalha", "campo"], truco: ["motorTruco", "paulista"], tycoon: ["MotorTycoon", "tabuleiro"],
+};
+const hook = { morte() {}, vibrarLocal() {}, privado() {} };
+const vagas = [
+  { nome: "QA", bot: null, avatar: avatarPadrao(1) },
+  { nome: "Bot QA", bot: "medio", avatar: avatarPadrao(2) },
+];
+const caixa = document.querySelector("#arena");
+const resultado = document.querySelector("#resultado");
+const linhas = [];
+const passo = (m, t) => m.passo([{ a: t % 30 === 0, b: t % 45 === 0, direcao: t % 60 < 30 ? "direita" : "cima", eixoX: t % 60 < 30 ? 1 : 0, eixoY: t % 60 < 30 ? 0 : -1 }]);
+for (const [id, [arquivo, ...args]] of Object.entries(casos)) {
+  let motor;
+  try {
+    const carregar = Object.entries(mods).find(([nome]) => nome.endsWith("/" + arquivo + ".ts"))?.[1];
+    const modulo = await carregar();
+    const criar = Object.entries(modulo).find(([nome]) => nome.startsWith("criarMotor"))[1];
+    const opcoes = args.map(a => a.startsWith("@") ? Object.keys(modulo[a.slice(1)])[0] : a);
+    motor = criar(caixa, vagas, ...opcoes, hook);
+    motor.iniciarRodada();
+    for (let i = 0; i < 180; i++) passo(motor, i);
+    motor.desenhar(1, 1 / 60, "jogando", null);
+    const original = JSON.parse(JSON.stringify(motor.slot.salvar()));
+    for (let i = 0; i < 100; i++) passo(motor, i);
+    const esperado = JSON.stringify(motor.slot.salvar());
+    motor.destruir();
+    motor = criar(caixa, vagas, ...opcoes, hook, ...(id === "bombas-campanha" ? [2] : []));
+    motor.iniciarRodada();
+    if (!motor.slot.carregar(original)) throw new Error("restauração rejeitada");
+    const comparavel = JSON.stringify(original);
+    if (JSON.stringify(motor.slot.salvar()) !== comparavel) throw new Error("restauração incompleta");
+    for (let i = 0; i < 100; i++) passo(motor, i);
+    if (JSON.stringify(motor.slot.salvar()) !== esperado) throw new Error("sequência de jogo divergiu após restaurar");
+    motor.desenhar(1, 1 / 60, "jogando", null);
+    linhas.push("OK " + id + " (" + original.corpo.length + " caracteres)");
+  } catch (error) { linhas.push("ERRO " + id + ": " + (error?.stack || error)); }
+  finally { try { motor?.destruir(); } catch (error) { linhas.push("ERRO ao destruir " + id + ": " + error); } caixa.replaceChildren(); }
+  resultado.textContent = linhas.join("\n");
+}
+document.documentElement.dataset.terminou = "true";
+</script>

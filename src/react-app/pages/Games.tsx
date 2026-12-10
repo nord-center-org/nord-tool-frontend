@@ -515,7 +515,7 @@ export default function GamesPage() {
 
   // Fim de uma partida: guarda na conta (recorde, conquistas) e, na Copa, soma a colocação na tabela.
   const aoTerminar = useCallback((r: ResultadoBombas & { pontos?: number[] }) => {
-    if (!partida) return;
+    if (!partida || r.retomadaDeSlot) return;
     const chegada = partida.jogo === "micro" && chegadaFormula.current?.inicio === partida.inicio ? chegadaFormula.current.ids : null;
     const lugares = chegada?.length === partida.vagas.length
       ? partida.vagas.map((_, i) => chegada.indexOf(i) + 1)
@@ -609,6 +609,8 @@ export default function GamesPage() {
       onCoopLocal: !sala && !copaMista ? () => entrarModoTela(partida.jogo) : undefined,
       onFim: aoTerminar,
       remotas: sala ? remotas : undefined,
+      slotsMotivo: copa || serieFormula ? "Os slots salvam uma partida avulsa, não a sequência da Copa." : undefined,
+      slotsBloqueados: sala ? sala.estado !== "conectado" || sala.jogadores.some(j=>j.vaga>0&&j.conectado) : undefined,
       onFase: (f: FaseBombas) => paraTodos({ k: "fase", fase: f }),
       onQuadros: sala ? (q: { n: number; eventos: unknown[]; meta: MetaEspelho; quadro: (i: number) => unknown }) => {
         partida.vagas.forEach((v, i) => { if (v.controle !== undefined) transmissor.current?.quadro(v.controle, { n: q.n, s: q.quadro(i), ev: q.eventos, m: q.meta }); });

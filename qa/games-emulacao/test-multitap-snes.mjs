@@ -178,3 +178,23 @@ test('duas instâncias reais produzem as mesmas leituras com quadros da sala', a
     assert.equal(a.aplicados, b.aplicados);
   } finally { motorA.close(); motorB.close(); }
 });
+
+test('estado nativo restaura dois núcleos e continua a emulação de modo idêntico', async () => {
+  const a = await criarMotor(cartucho(), {multitap:true});
+  const b = await criarMotor(cartucho(), {multitap:true});
+  try {
+    aplicar(a, controles);
+    for (let i=0;i<4;i++) a.runFrame();
+    const estado = a.capturarEstado();
+    assert.equal(String.fromCharCode(...estado.subarray(0,4)), 'LSSF');
+    assert.ok(estado.length>0x20000);
+    assert.throws(() => b.restaurarEstado(estado.subarray(0,64)), /incompatível/);
+    const falso = estado.slice(); falso[0] = 0;
+    assert.throws(() => b.restaurarEstado(falso), /incompatível/);
+    b.restaurarEstado(estado);
+    assert.deepEqual(b.capturarEstado(), estado);
+    aplicar(a, [0,0,0,0x319,0]); aplicar(b, [0,0,0,0x319,0]);
+    a.runFrame(); b.runFrame();
+    assert.deepEqual(b.capturarEstado(), a.capturarEstado());
+  } finally { a.close(); b.close(); }
+});

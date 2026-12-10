@@ -1,0 +1,2 @@
+# Preserve exact audited bytes of the generated Play! loader.
+public/games-player/ps2/runtime/Play.js -text whitespace=-blank-at-eol

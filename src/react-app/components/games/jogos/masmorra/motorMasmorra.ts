@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
   PORTA, SH, SW, espinhosAltos, novaPartidaMasmorra, passoMasmorra, pontosMasmorra,
@@ -174,6 +175,7 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   }
 
   return {
+    slot: criarSlotNativo("masmorra", [modo, tema], vagas, () => ({ estado, anteriores, tempo, tremor, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaMasmorra({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       anteriores = estado.jogadores.map(j => ({ x: j.x, y: j.y }));

@@ -138,6 +138,34 @@ function clearArray(a) {a.fill(0);}
     gear.addEventListener("click", () => { soltar(); if (!ajustes.open) ajustes.showModal(); });
   }).finally(ajustarControleInicial);
 
+  let chavesSlotsSnes;
+  let atualizarSlotsSnes = () => {};
+  const donoSlotsSnes = import("../biblioteca.mjs").then(b => b.donoDaSessao).catch(() => () => "");
+  let sessaoDonoDosSlotsSnes = () => "";
+  void donoSlotsSnes.then(fn => { sessaoDonoDosSlotsSnes = fn; });
+  void import("../rom-slots.mjs").then(({ montarSlotsEmulador }) => {
+    atualizarSlotsSnes = montarSlotsEmulador({
+      painel: ajustes,
+      escopo: () => chavesSlotsSnes?.dono && chavesSlotsSnes.dono === sessaoDonoDosSlotsSnes() ? chavesSlotsSnes.escopo : null,
+      podeSalvar: () => !!emu && partidaOnline && !espectadorOnline && !emRepriseOnline && reprodutorOnline?.aplicados > 0,
+      podeCarregar: () => !!emu && partidaOnline && !espectadorOnline && !emRepriseOnline && !!ponteOnline?.ativo,
+      async carregar(dados) {
+        if (!chavesSlotsSnes || dados?.motor !== chavesSlotsSnes.build || dados?.rom !== chavesSlotsSnes.sha ||
+            !(dados.estado instanceof Uint8Array)) throw Error("O save não corresponde ao cartucho e ao emulador desta partida.");
+        const confirmacao = anfitriaoOnline
+          ? "Encerrar esta sala para todos e abrir uma nova a partir do save? Quem estiver jogando terá que entrar na nova sala."
+          : "Sair desta sala e abrir uma nova a partir do save? A sala atual continua para os outros jogadores.";
+        if (!window.confirm(confirmacao)) return "A partida atual não foi alterada.";
+        return ponteOnline.restaurarEmNovaSala(dados);
+      },
+      acaoCarregar: "Abrir sala",
+      capturar: () => ({
+        dados: {motor: chavesSlotsSnes.build, rom: chavesSlotsSnes.sha, estado: emu.capturarEstado()},
+        detalhe: "Quadro " + reprodutorOnline.aplicados,
+      }),
+      ajuda: "Guarde o estado do cartucho neste navegador. Para retomar, abra uma nova sala: todos entram no mesmo estado, inclusive quem chegar depois.",
+    });
+  }).catch(() => {});
   function situacao() {
     jogar.disabled = modoOnline || !input.files.length || !!emu || ocupado || !ctx;
     input.disabled = modoOnline || !!emu || ocupado || !ctx;
@@ -236,6 +264,7 @@ function clearArray(a) {a.fill(0);}
     audio?.stop();void audio?.actx?.close().catch(()=>{});
     audio=undefined;emu=undefined;db?.close();db=undefined;chave=undefined;revisao=0;
     if (ajustes.open) ajustes.close();
+    chavesSlotsSnes=undefined;void atualizarSlotsSnes();
     mostrarSessao(false);situacao();
   }
   function voltarBiblioteca() {
@@ -357,15 +386,24 @@ function clearArray(a) {a.fill(0);}
             motorPronto, import("./lake/lockstep.mjs"), ponte.buildDoNucleo(), validarCartucho(),
           ]);
           if (!ponteOnline.ativo) return;
+          const dono = await donoSlotsSnes.then(fn => fn());
           const maquina = await motor.criarMotor(dados,{multitap:true});
           if (!ponteOnline.ativo) { maquina.close();return; }
           maquina.cart.sram.fill(0);
           emu = maquina;
+          chavesSlotsSnes = {dono, escopo: "snes:" + dono + ":" + sha256, build, sha: sha256};
           reprodutorOnline = lockstep.criarReprodutorLockstep(emu,undefined,5);
           ocupado = false;situacao();
           mostrar("Cartucho pronto. Aguardando a partida online…");
           tela.focus();
           return {pal:emu.pal,build};
+        },
+        aplicarEstado(bytes) {
+          if (!emu || partidaOnline) throw Error("O núcleo não está pronto para receber o save.");
+          emu.restaurarEstado(bytes);
+          // O save pode ter sido feito enquanto alguém segurava um botão.
+          // O primeiro quadro da sala nova nasce com máscaras zeradas para todos.
+          for (let pad=1; pad<=5; pad++) for (let tecla=0; tecla<12; tecla++) emu.setPadButtonReleased(pad,tecla);
         },
         comecar(anfitriao, espectador, vaga, replay, eco) {
           ecoOnline = eco === true;
@@ -381,6 +419,7 @@ function clearArray(a) {a.fill(0);}
           el("online-papel").textContent = espectador ? "Espectador" : "Player " + (vaga+1);
           mostrar("Partida online iniciando…");
           tela.focus({preventScroll:true});
+          void atualizarSlotsSnes();
           if (!espectador) habilitarSom();
           if (anfitriao) { pedirPulsoOnline(); relogioOnline = window.setInterval(pedirPulsoOnline, 10); }
         },
@@ -422,6 +461,7 @@ function clearArray(a) {a.fill(0);}
           ocupado=false;
           sair();
           if (motivo === "cartucho") mostrar("Não foi possível validar o cartucho desta partida. Abra novamente pela biblioteca.");
+          else if (motivo === "save") mostrar("O save não pôde ser aplicado a este cartucho.");
           else mostrar("Partida online encerrada. Volte ao Nord Games para abrir outra.");
         },
       });

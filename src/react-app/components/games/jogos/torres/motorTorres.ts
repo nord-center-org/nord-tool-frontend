@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { LH, LW, TEMPO_DA_VEZ, TIROS_SOLO, bloco, novaPartidaTorres, passoTorres, type EstadoTorres, type EventoTorres, type ModoTorres, type Paisagem } from "@/react-app/utils/games/torres";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -52,6 +53,7 @@ export function criarMotorTorres(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   }
 
   return {
+    slot: criarSlotNativo("torres", [modo, paisagem], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaTorres({ modo, paisagem, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       parts.length = 0; faixa = null; pendentes = [];

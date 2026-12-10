@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
@@ -139,6 +140,7 @@ export function criarMotorTanques(caixa: HTMLDivElement, vagas: VagaJogo[], modo
   const lerpAng = (a: number, b: number, f: number) => { const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * f; };
 
   return {
+    slot: criarSlotNativo("tanques", [modo, arena], vagas, () => ({ estado, tempo, tremor }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaTanques({ modo, arena, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = [];

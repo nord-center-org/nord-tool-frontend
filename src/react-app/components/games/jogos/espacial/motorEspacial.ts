@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { H, SETORES, VOLTAS, W, novaPartidaEspacial, passoEspacial, pontosEspacial, type EstadoEspacial, type EventoEspacial, type ModoEspacial, type Setor } from "@/react-app/utils/games/espacial";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -51,6 +52,7 @@ export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   }
 
   return {
+    slot: criarSlotNativo("espacial", [modo, setor], vagas, () => ({ estado, anteriores, tempo, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaEspacial({ modo, setor, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       anteriores = estado.naves.map(n => ({ x: n.x, y: n.y }));

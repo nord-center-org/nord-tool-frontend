@@ -8,6 +8,7 @@ const NONCE = /^[a-f0-9]{32}$/;
 const SHA = /^[a-f0-9]{64}$/;
 const LIMITE_SEM_MENSAGENS = 15000;
 const LIMITE_REPRISE = 18000;
+const LIMITE_ESTADO = 1024*1024;
 const ID_JOGO = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const temForma = (obj, chaves) => obj !== null && typeof obj === 'object' && !Array.isArray(obj)
   && Object.keys(obj).length === chaves.length && chaves.every(k=>Object.hasOwn(obj,k));
@@ -26,17 +27,26 @@ export const buildDoNucleo = async () => shaDosBytes(new TextEncoder().encode((a
  * da partida vive nessa porta. A SPA deve fechar a partida dos dois lados se
  * perder a janela, não receber pong ou receber encerrado.
  */
-export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, mostrarCodigo, aoVivo, lider }) {
+export function conectarJanelaSnes(nonce, { iniciar, aplicarEstado, comecar, quadro, encerrar, mostrarCodigo, aoVivo, lider }) {
   const origem = window.location.origin;
   const pai = window.parent !== window ? window.parent : window.opener;
   if (typeof nonce !== 'string' || !NONCE.test(nonce) || !pai || pai === window || pai.closed || !/^https?:\/\//.test(origem)) {
     throw Error('Abra a partida online pelo Nord Games.');
   }
+  let troca = null, estadoAplicado = false;
   let porta, pronto = false, comecou = false, anfitriao = false, vaga = 0, espectador = false, reproduzindo = false, fechado = false, proximaEntrada = 0, ultimoQuadro = 0, ultimoSinal = performance.now();
 
   function terminar(motivo) {
     if (fechado) return;
     fechado = true;
+    if (troca) {
+      const atual = troca;
+      troca = null;
+      window.clearTimeout(atual.timer);
+      // Em caso de sucesso, a aplicação navega este mesmo iframe para a nova sala.
+      // Nada continua usando o núcleo ou estado da sala anterior.
+      atual.falha(Error("A sala anterior foi fechada."));
+    }
     window.clearInterval(timer);
     window.removeEventListener('message',receberInit);
     window.removeEventListener('pagehide',ocultar);
@@ -61,6 +71,27 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
       anfitriao = m.anfitriao;
       ultimoQuadro = ultimoSinal = performance.now();
       if (comecou) lider?.(anfitriao);
+      return;
+    }
+    if (pronto && !comecou && !estadoAplicado && temForma(m,['t','shaEstado','bytes']) && m.t==='estado-inicial') {
+      if (typeof m.shaEstado !== 'string' || !SHA.test(m.shaEstado) || !(m.bytes instanceof Uint8Array) ||
+          m.bytes.byteLength < 64 || m.bytes.byteLength > LIMITE_ESTADO || typeof aplicarEstado !== 'function') {
+        terminar('save');return;
+      }
+      try {
+        aplicarEstado(m.bytes);
+        estadoAplicado = true;
+        ultimoSinal = performance.now();
+        porta.postMessage({t:'estado-inicial-ok',shaEstado:m.shaEstado});
+      } catch { terminar('save'); }
+      return;
+    }
+    if (temForma(m,['t','motivo']) && m.t==='restaurar-erro' && typeof m.motivo==='string') {
+      const atual = troca;
+      if (!atual) return;
+      troca = null;
+      window.clearTimeout(atual.timer);
+      atual.falha(Error(m.motivo));
       return;
     }
     if (pronto && !comecou && m?.t==='iniciar' &&
@@ -143,6 +174,24 @@ export function conectarJanelaSnes(nonce, { iniciar, comecar, quadro, encerrar, 
       if (comecou && anfitriao && !espectador && !fechado && Number.isInteger(q) && q>=1 && q<=4) {
         porta.postMessage({t:'pulso',q});
       }
+    },
+    restaurarEmNovaSala(dados) {
+      if (!comecou || espectador || fechado || reproduzindo || troca || !dados ||
+          !SHA.test(dados.motor) || !SHA.test(dados.rom) || !(dados.estado instanceof Uint8Array) ||
+          dados.estado.byteLength < 64 || dados.estado.byteLength > LIMITE_ESTADO) {
+        return Promise.reject(Error('O save não pode ser carregado nesta sessão.'));
+      }
+      return new Promise((_ok, falha) => {
+        // O êxito substitui o player; uma falha fica no diálogo atual.
+        const timer = window.setTimeout(() => {
+          troca = null;
+          falha(Error('A nova sala demorou a responder. Confira as salas e tente novamente.'));
+        }, 45000);
+        troca = { falha, timer };
+        const estado = dados.estado.slice();
+        try { porta.postMessage({t:'restaurar-slot',host:anfitriao,dados:{...dados,estado}}, [estado.buffer]); }
+        catch (erro) { troca = null; window.clearTimeout(timer); falha(erro); }
+      });
     },
     fecharSala() {
       if (comecou && anfitriao && !espectador && !fechado) porta.postMessage({ t:'fechar-sala' });
