@@ -4,6 +4,7 @@ import { bibliotecaConta, type JogoConta } from "@/react-app/games-player/biblio
 import { salasService, type GameSala, type SalaSnesPublica } from "@/react-app/services/GamesService";
 import { urlDoSocket } from "@/react-app/utils/games/sala";
 import { AVISO_PREPARO_SNES, falhaAoPrepararSnes } from "./preparoSnes";
+import { decodificarEstadoInicialSnes, ehHashSnes, lerSaveSnes, type SaveSnes } from "./estadoInicialSnes";
 
 export const SNES_ONLINE_HABILITADO = import.meta.env.VITE_GAMES_SNES_ONLINE !== "false";
 const HASH = /^[0-9a-f]{64}$/;
@@ -27,6 +28,7 @@ function nonceNovo() {
 function ligarPartida(
   iframe: HTMLIFrameElement, localId: string, jogo: JogoConta, sala: GameSala,
   aoEstado: (texto: string) => void, aoFechar: (motivo: string) => void, aoLider: (lider: boolean) => void, aoInicio: () => void, aoJogar: () => void,
+  aoRestaurar: (save: SaveSnes, responder: (motivo: string) => void) => void,
 ) {
   const janela = iframe.contentWindow;
   if (!janela) throw new Error("O player não abriu.");
@@ -36,6 +38,9 @@ function ligarPartida(
   const socket = new WebSocket(urlDoSocket(API_BASE, origem, sala.bilhete));
   let aberto = true, passouPorta = false, prontoSocket = false, iniciou = false;
   let preparo: { sha256: string; motor: string; pal: boolean } | null = null;
+  let shaInicial: string | undefined, recebeuEstado = false, preparandoEstado = false, prontoEnviado = false;
+  const estadoPronto = () => !shaInicial || recebeuEstado;
+  const condizEstado = (v: unknown) => v === shaInicial;
   let quadro = 0, quadroPedido = 0, ultimoLocal = -1;
   let ecoServidor = false, ecoPlayer = false, inicioDireto = false, inicioPedido = false, registrouJogo = false;
   const registrarJogo = () => {
@@ -101,7 +106,7 @@ function ligarPartida(
   }
 
   function iniciarComReplay() {
-    if (!aberto || iniciou || !prontoSocket || !preparo || !verInicio) return;
+    if (!aberto || iniciou || !prontoSocket || !preparo || !verInicio || !estadoPronto()) return;
     if (preparo.motor !== verInicio.motor || preparo.pal !== verInicio.pal || preparo.sha256 !== verInicio.sha256) {
       fechar("Este cartucho ou emulador não corresponde à partida.", false);
       return;
@@ -177,13 +182,31 @@ function ligarPartida(
   }
 
   function iniciarComoHost(direto: boolean) {
-    if (inicioPedido || iniciou || !anfitriao || !preparo || !prontoSocket) return;
+    if (inicioPedido || iniciou || !anfitriao || !preparo || !prontoSocket || !estadoPronto() || !prontoEnviado) return;
     inicioPedido = enviar({ t: "snes-comecar", ...(direto ? { direto: true } : {}) });
     if (!inicioPedido) fechar("Não foi possível iniciar a partida.");
   }
   const mandarPronto = () => {
     if (!preparo || !prontoSocket) return;
-    if (!espectador && !enviar({ t: "snes-pronto", ...preparo })) { fechar("Conexão lenta."); return; }
+    if (shaInicial && !recebeuEstado) {
+      if (preparandoEstado) return;
+      preparandoEstado = true;
+      const esperado = { ...preparo, shaEstado: shaInicial };
+      aoEstado("Verificando o save da sala.");
+      void salasService.estadoInicialSnes(sala.codigo, abortarReplay.signal)
+        .then(r => decodificarEstadoInicialSnes(r, esperado))
+        .then(bytes => {
+          if (!aberto) return;
+          canal.port1.postMessage({ t: "estado-inicial", shaEstado: esperado.shaEstado, bytes }, [bytes.buffer]);
+        }).catch(erro => {
+          if (aberto) fechar(erro instanceof Error ? erro.message : "Não foi possível receber o save da sala.");
+        });
+      return;
+    }
+    if (!espectador && !prontoEnviado) {
+      prontoEnviado = enviar({ t: "snes-pronto", ...preparo, ...(shaInicial ? { shaEstado: shaInicial } : {}) });
+      if (!prontoEnviado) { fechar("Conexão lenta."); return; }
+    }
     iniciarComReplay();
     if (inicioDireto) iniciarComoHost(true);
   };
@@ -210,6 +233,22 @@ function ligarPartida(
       ultimoPong = performance.now();
       aoEstado("Abrindo a partida.");
       mandarPronto();
+    } else if (m.t === "estado-inicial-ok") {
+      if (!preparo || !shaInicial || !preparandoEstado || recebeuEstado || iniciou || m.shaEstado !== shaInicial) {
+        fechar("O emulador não confirmou o save inicial."); return;
+      }
+      recebeuEstado = true;
+      ultimoPong = performance.now();
+      aoEstado("Save pronto. Abrindo a partida.");
+      mandarPronto();
+    } else if (m.t === "restaurar-slot") {
+      const resposta = (motivo: string) => { if (aberto) canal.port1.postMessage({ t: "restaurar-erro", motivo }); };
+      const save = lerSaveSnes(m.dados);
+      if (!iniciou || espectador || replayAtivo || typeof m.host !== "boolean" || anfitriao !== m.host ||
+        !preparo || !save || save.rom !== jogo.sha256 || save.motor !== preparo.motor) {
+        resposta("Este save é incompatível ou a sala mudou. Verifique a sessão e tente novamente."); return;
+      }
+      aoRestaurar(save, resposta);
     } else if (m.t === "replay-ack" && replayAtivo && inteiroEntre(m.n, reconhecido, quadro - 1)) {
       reconhecido = m.n + 1;
       ultimoPulso = performance.now();
@@ -255,13 +294,18 @@ function ligarPartida(
       if (prontoSocket || m.jogo !== sala.jogo || m.codigo !== sala.codigo || m.vaga !== sala.vaga) {
         fechar("O bilhete não corresponde à sala."); return;
       }
+      if (m.shaEstado !== undefined && !ehHashSnes(m.shaEstado)) { fechar("O save inicial da sala é inválido."); return; }
+      shaInicial = m.shaEstado;
       ecoServidor = m.snesEco === true;
       inicioDireto = m.snesInicioDireto === true;
       prontoSocket = true;
       mandarPronto();
-    } else if (m.t === "snes-lobby" && !iniciou && anfitriao && typeof m.podeComecar === "boolean") {
-      if (m.podeComecar && !inicioDireto) iniciarComoHost(false);
-      else if (!m.podeComecar && !inicioDireto) inicioPedido = false;
+    } else if (m.t === "snes-lobby" && !iniciou) {
+      if (!condizEstado(m.shaEstado)) { fechar("O save inicial da sala mudou."); return; }
+      if (anfitriao && typeof m.podeComecar === "boolean") {
+        if (m.podeComecar && !inicioDireto) iniciarComoHost(false);
+        else if (!m.podeComecar && !inicioDireto) inicioPedido = false;
+      }
     } else if (m.t === "snes-host" && inteiroEntre(m.vaga, 0, TOTAL_SNES - 1) && inteiroEntre(m.proximo, 0, QUADRO_MAX)) {
       anfitriao = !espectador && m.vaga === sala.vaga;
       inicioPedido = false;
@@ -280,6 +324,7 @@ function ligarPartida(
         if (inicioDireto) iniciarComoHost(true);
       }
     } else if (m.t === "snes-iniciar") {
+      if (!condizEstado(m.shaEstado)) { fechar("O save de início não corresponde ao da sala."); return; }
       if (espectador || m.replay === true) {
         if (verInicio || !HASH.test(m.motor) || m.sha256 !== jogo.sha256 || typeof m.pal !== "boolean" ||
           !inteiroEntre(m.geracao, 0, QUADRO_MAX) || m.replayDisponivel !== true) {
@@ -290,7 +335,7 @@ function ligarPartida(
         iniciarComReplay();
         return;
       }
-      if (iniciou || !preparo || !prontoSocket) { fechar("A sala iniciou fora de ordem."); return; }
+      if (iniciou || !preparo || !prontoSocket || !estadoPronto()) { fechar("A sala iniciou fora de ordem."); return; }
       iniciou = true;
       aoInicio();
       ultimoPulso = performance.now();
@@ -334,7 +379,7 @@ function ligarPartida(
   window.addEventListener("message", saudar);
   const intervalo = window.setInterval(() => {
     const agora = performance.now();
-    const erroPreparo = falhaAoPrepararSnes(agora, inicioConexao, prontoSocket, emuladorConectouEm, preparo !== null);
+    const erroPreparo = falhaAoPrepararSnes(agora, inicioConexao, prontoSocket, emuladorConectouEm, preparo !== null && estadoPronto());
     if (erroPreparo) { fechar(erroPreparo); return; }
     if ((!preparo || !prontoSocket) && !avisouPreparo && agora - inicioConexao >= AVISO_PREPARO_SNES) {
       avisouPreparo = true;
@@ -347,8 +392,9 @@ function ligarPartida(
     if (passouPorta) canal.port1.postMessage({ t: "ping" });
     if (prontoSocket) enviar({ t: "ping" });
   }, 2500);
-  iframe.src = `${origem}/games-player/snes/index.html?jogo=${encodeURIComponent(localId)}#online=${nonce}`;
-  return { fechar };
+  // O mesmo cartucho em outra sala precisa de um novo documento, nao apenas trocar o hash.
+  iframe.src = `${origem}/games-player/snes/index.html?jogo=${encodeURIComponent(localId)}&sessao=${nonce}#online=${nonce}`;
+  return { fechar, get ativa() { return aberto; } };
 }
 
 
@@ -358,6 +404,7 @@ export function useSessaoSnes(dono: string, aoJogar?: (jogo: JogoConta) => void)
   const geracao = useRef(0);
   const abrindo = useRef(false);
   const ponte = useRef<ReturnType<typeof ligarPartida> | null>(null);
+  const trocando = useRef<number | null>(null);
   const ingresso = useRef<GameSala | null>(null);
   const [estado, setEstado] = useState("");
   const [ocupado, setOcupado] = useState(false);
@@ -395,6 +442,75 @@ export function useSessaoSnes(dono: string, aoJogar?: (jogo: JogoConta) => void)
     atual?.fechar("Você saiu da partida.");
   }, [dono]);
 
+  function ativar(vez: number, localId: string, jogo: JogoConta, dados: GameSala, status: (texto: string) => void) {
+    if (vez !== geracao.current || !iframe.current) return;
+    ingresso.current = dados;
+    lider.current = dados.anfitriao;
+    setAnfitriao(dados.anfitriao);
+    setPartidaIniciada(false);
+    ponte.current = ligarPartida(iframe.current, localId, jogo, dados, status, motivo => {
+      if (vez === geracao.current && trocando.current !== vez) desligar(motivo);
+    }, novo => {
+      if (vez !== geracao.current) return;
+      lider.current = novo;
+      setAnfitriao(novo);
+    }, () => { if (vez === geracao.current) setPartidaIniciada(true); },
+    () => { if (vez === geracao.current) aoJogar?.(jogo); },
+    (save, responder) => {
+      if (vez !== geracao.current || ingresso.current !== dados || trocando.current === vez) {
+        responder("A sessão mudou. Nenhuma nova sala foi aberta."); return;
+      }
+      void restaurarEmNovaSala(vez, localId, jogo, dados, save, responder);
+    });
+    setExibirPlayer(true);
+  }
+
+  async function restaurarEmNovaSala(
+    vez: number, localId: string, jogo: JogoConta, salaAnterior: GameSala, save: SaveSnes,
+    responder: (motivo: string) => void,
+  ) {
+    const anterior = ponte.current;
+    if (!anterior?.ativa || save.rom !== jogo.sha256 || !dono || !SNES_ONLINE_HABILITADO) {
+      responder("O cartucho ou a sessão mudou."); return;
+    }
+    trocando.current = vez;
+    setOcupado(true);
+    const abortar = new AbortController();
+    const timer = window.setTimeout(() => abortar.abort(), 40000);
+    let encerrouAnterior = false;
+    try {
+      if (lider.current) {
+        await salasService.encerrarSnes(salaAnterior.codigo, abortar.signal);
+        encerrouAnterior = true;
+      }
+      if (vez !== geracao.current) return;
+      const nova = await salasService.restaurarSnes("sn-" + jogo.id, save, abortar.signal);
+      if (vez !== geracao.current || !iframe.current) {
+        if (nova?.anfitriao) void salasService.encerrarSnes(nova.codigo).catch(() => {});
+        return;
+      }
+      if (!nova?.anfitriao || nova.jogo !== salaAnterior.jogo || nova.codigo === salaAnterior.codigo) {
+        throw new Error("A API não criou uma nova sala para o save.");
+      }
+      anterior.fechar("Você saiu para abrir o save em outra sala.");
+      // Nova geração impede que a resposta da sala anterior encerre o player novo.
+      const novaVez = ++geracao.current;
+      setEstado("Abrindo uma nova sala a partir do save.");
+      ativar(novaVez, localId, jogo, nova, texto => {
+        if (novaVez === geracao.current) setEstado(texto);
+      });
+    } catch (e) {
+      if (vez !== geracao.current) return;
+      const mensagem = e instanceof Error ? e.message : "Não foi possível abrir o save.";
+      if (encerrouAnterior || !anterior.ativa) {
+        desligar(mensagem + " O slot continua salvo no seu navegador.");
+      } else responder(mensagem);
+    } finally {
+      window.clearTimeout(timer);
+      if (trocando.current === vez) { trocando.current = null; setOcupado(false); }
+    }
+  }
+
   async function iniciar(jogo: JogoConta, sala?: SalaSnesPublica) {
     if (!SNES_ONLINE_HABILITADO || abrindo.current || ponte.current || !dono || !ID.test(jogo.id) || !dialogo.current || !iframe.current) return;
     abrindo.current = true;
@@ -411,18 +527,7 @@ export function useSessaoSnes(dono: string, aoJogar?: (jogo: JogoConta) => void)
       const dados = sala ? await salasService.entrarSnes(sala.codigo) : await salasService.criar("sn-" + jogo.id);
       if (vez !== geracao.current) return;
       if (!dados || dados.jogo !== "sn-" + jogo.id || !iframe.current) throw new Error("Não foi possível abrir a partida.");
-      ingresso.current = dados;
-      lider.current = dados.anfitriao;
-      setAnfitriao(dados.anfitriao);
-      ponte.current = ligarPartida(iframe.current, local.id, jogo, dados, status, motivo => {
-        if (vez === geracao.current) desligar(motivo);
-      }, novo => {
-        if (vez !== geracao.current) return;
-        lider.current = novo;
-        setAnfitriao(novo);
-      }, () => { if (vez === geracao.current) setPartidaIniciada(true); },
-      () => { if (vez === geracao.current) aoJogar?.(jogo); });
-      setExibirPlayer(true);
+      ativar(vez, local.id, jogo, dados, status);
     } catch (e) {
       if (vez === geracao.current) desligar(e instanceof Error ? e.message : "Não foi possível abrir a partida.");
     } finally {

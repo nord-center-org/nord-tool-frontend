@@ -3,6 +3,8 @@ import { bibliotecaLocal } from "./bibliotecaLocal";
 import { DiscoPs2, validarDiscoPs2 } from "./discoPs2";
 import { capturarCartoesPs2, restaurarCartoesPs2, validarCopiaCartaoPs2, type FsCartaoPs2 } from "./ps2MemoryCards";
 
+import { prepararEstadosPs2, suportaEstadosPs2 } from "./ps2InstantStates";
+
 type VmPs2 = {
   FS: FsCartaoPs2;
   HEAPU8: Uint8Array;
@@ -85,11 +87,11 @@ type PainelSlotsPs2 = {
     escopo: () => string | null;
     podeSalvar: () => boolean;
     podeCarregar: () => boolean;
-    capturar: () => {dados: unknown; detalhe: string};
-    carregar: (dados: unknown, escopo: string, n: number) => string;
-    ajuda: string;
-    acaoSalvar: string;
-    acaoCarregar: string;
+    capturar: () => Promise<{dados: unknown; detalhe: string}>;
+    carregar: (dados: unknown, escopo: string, n: number) => Promise<string>;
+    ajuda: () => string;
+    acaoSalvar: () => string;
+    acaoCarregar: () => string;
   }) => () => void;
   lerSlot: (escopo: string, n: number) => Promise<unknown>;
 };
@@ -97,6 +99,7 @@ type PainelSlotsPs2 = {
 const idJogoPs2 = new URLSearchParams(location.search).get("jogo");
 const seletorCartao = "@NordGames:ps2:carregar-slot";
 let escopoCartao: string | null = null;
+let estadosPs2: ReturnType<typeof prepararEstadosPs2> | undefined;
 let atualizarPainelCartoes = () => {};
 let donoCartao = "";
 let donoSessao = () => "";
@@ -110,17 +113,31 @@ void modSlots.then(m => {
   if (!m) return;
   atualizarPainelCartoes = m.montarSlotsEmulador({
     painel: ajustes,
-    escopo: () => donoCartao && donoCartao === donoSessao() ? escopoCartao : null,
-    podeSalvar: () => !!vm && jogoAberto && !falhaDoNucleo && player.classList.contains("jogando"),
-    podeCarregar: () => !!idJogoPs2 && !!vm && jogoAberto && !falhaDoNucleo,
-    ajuda: "Salve primeiro no menu do jogo. Cada slot copia os memory cards deste disco, não o quadro em execução. Carregar reinicia o jogo da biblioteca com o cartão selecionado.",
-    acaoSalvar: "Copiar cartão",
-    acaoCarregar: "Abrir com cartão",
-    capturar: () => {
-      if (!vm) throw Error("Abra um jogo para copiar os cartões.");
+    escopo: () => donoCartao && donoCartao === donoSessao() && escopoCartao
+      ? escopoCartao + (estadosPs2 ? ":estado-v1" : "") : null,
+    podeSalvar: () => !!vm && jogoAberto && !falhaDoNucleo && player.classList.contains("jogando")
+      && (!estadosPs2 || estadosPs2.disponivel),
+    podeCarregar: () => !!idJogoPs2 && !!vm && jogoAberto && !falhaDoNucleo
+      && (!estadosPs2 || estadosPs2.disponivel),
+    ajuda: () => estadosPs2
+      ? "Salve e carregue de onde parou, sem reiniciar o jogo. Slots locais por disco e conta; os memory cards não são substituídos ao carregar."
+      : "O núcleo antigo não oferece estado instantâneo. Salve no menu do jogo para copiar o cartão; carregar uma cópia reinicia o disco.",
+    acaoSalvar: () => estadosPs2 ? "Salvar estado" : "Copiar cartão",
+    acaoCarregar: () => estadosPs2 ? "Carregar estado" : "Abrir com cartão",
+    capturar: async () => {
+      if (!vm) throw Error("Abra um jogo para gravar um save.");
+      if (estadosPs2) {
+        const dados = await estadosPs2.capturar();
+        return {dados, detalhe:"Estado instantâneo"};
+      }
       return {dados:capturarCartoesPs2(vm.FS), detalhe:"Memory cards"};
     },
-    carregar: (dados, escopo, n) => {
+    carregar: async (dados, escopo, n) => {
+      if (estadosPs2) {
+        try { await estadosPs2.restaurar(dados); }
+        finally { ultimoQuadro = performance.now(); }
+        return "Slot " + n + " carregado sem reiniciar.";
+      }
       validarCopiaCartaoPs2(dados);
       if (!window.confirm("Reiniciar este disco com a cópia do cartão? O progresso fora dos slots pode ser perdido.")) {
         return "A sessão continua sem mudanças.";
@@ -200,6 +217,7 @@ async function abrir(arquivo: File): Promise<void> {
     const nome = arquivo.name;
     vm = await carregarNucleo();
     if (falhaDoNucleo) return;
+    estadosPs2 = suportaEstadosPs2(vm) ? prepararEstadosPs2(vm) : undefined;
     await modSessao;
     donoCartao = donoSessao();
     if (donoCartao && idJogoPs2 && /^[a-f0-9-]{36}$/i.test(idJogoPs2)) {
@@ -238,6 +256,10 @@ async function abrir(arquivo: File): Promise<void> {
     // Contar os quadros que o próprio núcleo produz, não o refresh do browser.
     let algumQuadro = false;
     medicao = window.setInterval(() => {
+      if (estadosPs2?.ocupado) {
+        ultimoQuadro = performance.now();
+        return;
+      }
       let quadros: number;
       try { quadros = nucleo.getFrames(); nucleo.clearStats(); }
       catch { falha("O núcleo PS2 interrompeu a partida. Esta versão pode não ser compatível com o jogo.", true); return; }
@@ -401,7 +423,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 function voltarBiblioteca(): void {
-  if (!jogoAberto || window.confirm("Voltar encerra a sessão. O progresso que não foi copiado para um slot pode ser perdido.")) {
+  if (!jogoAberto || window.confirm("Voltar encerra a sessão. O progresso que não foi salvo em um slot pode ser perdido.")) {
     jogoAberto = false; // A pessoa já confirmou a saída; evite um segundo aviso nativo.
     window.location.assign("/gestao/games?aba=biblioteca");
   }

@@ -148,12 +148,22 @@ function clearArray(a) {a.fill(0);}
       painel: ajustes,
       escopo: () => chavesSlotsSnes?.dono && chavesSlotsSnes.dono === sessaoDonoDosSlotsSnes() ? chavesSlotsSnes.escopo : null,
       podeSalvar: () => !!emu && partidaOnline && !espectadorOnline && !emRepriseOnline && reprodutorOnline?.aplicados > 0,
-      podeCarregar: () => false,
+      podeCarregar: () => !!emu && partidaOnline && !espectadorOnline && !emRepriseOnline && !!ponteOnline?.ativo,
+      async carregar(dados) {
+        if (!chavesSlotsSnes || dados?.motor !== chavesSlotsSnes.build || dados?.rom !== chavesSlotsSnes.sha ||
+            !(dados.estado instanceof Uint8Array)) throw Error("O save não corresponde ao cartucho e ao emulador desta partida.");
+        const confirmacao = anfitriaoOnline
+          ? "Encerrar esta sala para todos e abrir uma nova a partir do save? Quem estiver jogando terá que entrar na nova sala."
+          : "Sair desta sala e abrir uma nova a partir do save? A sala atual continua para os outros jogadores.";
+        if (!window.confirm(confirmacao)) return "A partida atual não foi alterada.";
+        return ponteOnline.restaurarEmNovaSala(dados);
+      },
+      acaoCarregar: "Abrir sala",
       capturar: () => ({
         dados: {motor: chavesSlotsSnes.build, rom: chavesSlotsSnes.sha, estado: emu.capturarEstado()},
         detalhe: "Quadro " + reprodutorOnline.aplicados,
       }),
-      ajuda: "Captura o estado do cartucho neste navegador. Carregar está bloqueado nas salas: restaurar em um único aparelho quebraria a sincronia.",
+      ajuda: "Guarde o estado do cartucho neste navegador. Para retomar, abra uma nova sala: todos entram no mesmo estado, inclusive quem chegar depois.",
     });
   }).catch(() => {});
   function situacao() {
@@ -388,6 +398,13 @@ function clearArray(a) {a.fill(0);}
           tela.focus();
           return {pal:emu.pal,build};
         },
+        aplicarEstado(bytes) {
+          if (!emu || partidaOnline) throw Error("O núcleo não está pronto para receber o save.");
+          emu.restaurarEstado(bytes);
+          // O save pode ter sido feito enquanto alguém segurava um botão.
+          // O primeiro quadro da sala nova nasce com máscaras zeradas para todos.
+          for (let pad=1; pad<=5; pad++) for (let tecla=0; tecla<12; tecla++) emu.setPadButtonReleased(pad,tecla);
+        },
         comecar(anfitriao, espectador, vaga, replay, eco) {
           ecoOnline = eco === true;
           espectadorOnline = espectador;
@@ -444,6 +461,7 @@ function clearArray(a) {a.fill(0);}
           ocupado=false;
           sair();
           if (motivo === "cartucho") mostrar("Não foi possível validar o cartucho desta partida. Abra novamente pela biblioteca.");
+          else if (motivo === "save") mostrar("O save não pôde ser aplicado a este cartucho.");
           else mostrar("Partida online encerrada. Volte ao Nord Games para abrir outra.");
         },
       });

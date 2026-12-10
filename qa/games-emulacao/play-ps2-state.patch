@@ -1,0 +1,74 @@
+diff --git a/Source/ui_js/CMakeLists.txt b/Source/ui_js/CMakeLists.txt
+index cf3518e4..aace8794 100644
+--- a/Source/ui_js/CMakeLists.txt
++++ b/Source/ui_js/CMakeLists.txt
+@@ -54,0 +55 @@ target_link_options(Play PRIVATE "--bind")
++target_link_options(Play PRIVATE "-sDYNAMIC_EXECUTION=0")
+diff --git a/Source/ui_js/Main.cpp b/Source/ui_js/Main.cpp
+index 999e24ca..c13c62b6 100644
+--- a/Source/ui_js/Main.cpp
++++ b/Source/ui_js/Main.cpp
+@@ -1,0 +2,2 @@
++#include <chrono>
++#include <future>
+@@ -141,0 +144,40 @@ void clearStats()
++// NordTool: only one native checkpoint operation may be pending. Copying the
++// ZIP is deferred until the worker reports completion; never wait on the UI thread.
++static std::future<bool> nordStateJob;
++static constexpr const char* NORD_STATE_PATH = "/work/nordtool-state.zip";
++
++bool nordStartState(bool save)
++{
++	if(!g_virtualMachine || nordStateJob.valid()) return false;
++	try
++	{
++		nordStateJob = save
++			? g_virtualMachine->SaveState(NORD_STATE_PATH)
++			: g_virtualMachine->LoadState(NORD_STATE_PATH);
++		return nordStateJob.valid();
++	}
++	catch(...)
++	{
++		return false;
++	}
++}
++
++int nordPollState()
++{
++	if(!nordStateJob.valid()) return -1;
++	if(nordStateJob.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) return 0;
++	try
++	{
++		return nordStateJob.get() ? 1 : -1;
++	}
++	catch(...)
++	{
++		return -1;
++	}
++}
++
++void nordResumeState()
++{
++	if(g_virtualMachine) g_virtualMachine->NordResumeState();
++}
++
+@@ -149,0 +192,3 @@ EMSCRIPTEN_BINDINGS(Play)
++	function("nordStartState", &nordStartState);
++	function("nordPollState", &nordPollState);
++	function("nordResumeState", &nordResumeState);
+diff --git a/Source/ui_js/Ps2VmJs.cpp b/Source/ui_js/Ps2VmJs.cpp
+index b779dbe8..03714f9e 100644
+--- a/Source/ui_js/Ps2VmJs.cpp
++++ b/Source/ui_js/Ps2VmJs.cpp
+@@ -65,0 +66,5 @@ void CPs2VmJs::BootElf(std::string path)
++void CPs2VmJs::NordResumeState()
++{
++	m_mailBox.SendCall([this]() { if(GetStatus() == PAUSED) ResumeImpl(); });
++}
++
+diff --git a/Source/ui_js/Ps2VmJs.h b/Source/ui_js/Ps2VmJs.h
+index 4484d5d1..a44fb43e 100644
+--- a/Source/ui_js/Ps2VmJs.h
++++ b/Source/ui_js/Ps2VmJs.h
+@@ -11,0 +12 @@ public:
++	void NordResumeState();

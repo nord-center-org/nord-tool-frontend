@@ -72,7 +72,8 @@ export function montarSlotsEmulador({painel, escopo, capturar, carregar, podeSal
     no.textContent = texto;
     return no;
   };
-  const descricao = criar("p", ajuda);
+  const texto = v => typeof v === "function" ? v() : v;
+  const descricao = criar("p", texto(ajuda));
   const aviso = criar("p");
   aviso.setAttribute("role", "status");
   grupo.append(descricao);
@@ -84,13 +85,13 @@ export function montarSlotsEmulador({painel, escopo, capturar, carregar, podeSal
     linha.className = "rom-save-slot";
     const nome = criar("strong", "Slot " + n);
     const info = criar("small", "Vazio");
-    const salvar = criar("button", acaoSalvar);
-    const abrir = criar("button", acaoCarregar);
+    const salvar = criar("button", texto(acaoSalvar));
+    const abrir = criar("button", texto(acaoCarregar));
     salvar.type = abrir.type = "button";
     salvar.dataset.slotAction = "save";
     abrir.dataset.slotAction = "load";
-    salvar.setAttribute("aria-label", acaoSalvar + " no slot " + n);
-    abrir.setAttribute("aria-label", acaoCarregar + " do slot " + n);
+    salvar.setAttribute("aria-label", texto(acaoSalvar) + " no slot " + n);
+    abrir.setAttribute("aria-label", texto(acaoCarregar) + " do slot " + n);
     salvar.addEventListener("click", () => void operar(n, false));
     abrir.addEventListener("click", () => void operar(n, true));
     linha.append(nome, info, salvar, abrir);
@@ -100,7 +101,12 @@ export function montarSlotsEmulador({painel, escopo, capturar, carregar, podeSal
   grupo.append(lista, aviso);
   let listaAtual = [], escopoAtual = null, ocupado = false, geracao = 0;
   function desenhar() {
+    descricao.textContent = texto(ajuda);
     controles.forEach(({info, salvar, abrir}, i) => {
+      salvar.textContent = texto(acaoSalvar);
+      abrir.textContent = texto(acaoCarregar);
+      salvar.setAttribute("aria-label", salvar.textContent + " no slot " + (i + 1));
+      abrir.setAttribute("aria-label", abrir.textContent + " do slot " + (i + 1));
       const meta = listaAtual[i];
       info.textContent = !escopoAtual ? "Sem jogo ativo" : meta
         ? new Date(meta.data).toLocaleString("pt-BR") + (meta.detalhe ? " · " + meta.detalhe : "") : "Vazio";
@@ -124,7 +130,8 @@ export function montarSlotsEmulador({painel, escopo, capturar, carregar, podeSal
   async function operar(n, abrindo) {
     const e = escopo();
     if (!e || e !== escopoAtual || ocupado || !(abrindo ? podeCarregar() : podeSalvar())) return;
-    if (!abrindo && listaAtual[n - 1] && !window.confirm("Substituir o conteúdo do slot " + n + "?")) return;
+    const anterior = listaAtual[n - 1];
+    if (!abrindo && anterior && !window.confirm("Substituir o conteúdo do slot " + n + "?")) return;
     ocupado = true;
     desenhar();
     try {
@@ -136,7 +143,7 @@ export function montarSlotsEmulador({painel, escopo, capturar, carregar, podeSal
       } else {
         const {dados, detalhe} = await capturar();
         if (e !== escopo()) throw Error("O jogo ou a conta mudou. Nenhum save foi sobrescrito.");
-        await gravarSlot(e, n, dados, detalhe, listaAtual[n - 1]);
+        await gravarSlot(e, n, dados, detalhe, anterior);
         aviso.textContent = "Slot " + n + " guardado neste navegador.";
       }
     } catch (erro) {
