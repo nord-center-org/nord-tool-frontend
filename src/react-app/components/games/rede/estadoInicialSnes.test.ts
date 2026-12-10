@@ -46,8 +46,17 @@ test("save recebido do player exige metadados válidos e limite de memória", ()
 
 
 test("save do LakeSnes real passa pelo contrato e produz a mesma sequência nos dois clientes", async () => {
-  // O núcleo do player é importado como JavaScript comum neste teste de Node.
-  const { criarMotor } = await import("../../../../../public/games-player/snes/lake/motor.mjs");
+  // O núcleo JavaScript pertence ao player isolado, fora da compilação do app.
+  type MotorTeste = {
+    runFrame(): void;
+    capturarEstado(): Uint8Array;
+    restaurarEstado(bytes: Uint8Array): void;
+    close(): void;
+  };
+  const caminhoMotor = "../../../../../public/games-player/snes/lake/motor.mjs";
+  const { criarMotor } = await import(caminhoMotor) as {
+    criarMotor(rom: Uint8Array, opcoes: { multitap: boolean }): Promise<MotorTeste>;
+  };
   const rom = new Uint8Array(32768).fill(0xea);
   rom.set([0x78, 0x18, 0xfb, 0x80, 0xfe]);
   rom.set(new TextEncoder().encode("NORDTOOL MECHANIC QA "), 0x7fc0);
