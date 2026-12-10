@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
+import { PESOS_RIG_BASE_AVATAR, RIG_BASE_AVATAR } from "./dadosRigBaseAvatar.ts";
 import { DELTA_BRACOS_BASE } from "./deltaBracosBase.ts";
 import { geometriaBaseAvatarBlender, montarBaseAvatarBlender } from "./baseAvatarBlender.ts";
 
@@ -39,22 +40,58 @@ test("o ajuste de altura deforma a mesma malha",()=>{
 });
 
 
-test("refino vindo do Blender altera só a transição dos braços",()=>{
+test("escultura remodela os braços e deixa punhos e mãos imóveis no repouso",()=>{
   const g=geometriaBaseAvatarBlender();
-  const rest=g.getAttribute("referenciaRoupa");
-  const atual=g.getAttribute("position");
+  const rest=g.getAttribute("referenciaRoupa"), atual=g.getAttribute("position");
   const delta=new DataView(Uint8Array.from(atob(DELTA_BRACOS_BASE),c=>c.charCodeAt(0)).buffer);
   assert.equal(delta.byteLength % 8,0);
-  assert.ok(delta.byteLength>800);
-  let ultimo=-1;
+  assert.ok(delta.byteLength>2800);
+  let ultimo=-1, mudanca=0, fechaDobra=0, volumeBiceps=0, maos=0;
   for(let i=0;i<delta.byteLength;i+=8){
     const v=delta.getUint16(i,true);
     assert.ok(v>ultimo&&v<rest.count);
     ultimo=v;
-    assert.ok(Math.abs(rest.getX(v))>.15&&rest.getY(v)>1.01&&rest.getY(v)<1.46);
-    assert.ok(Math.hypot(atual.getX(v)-rest.getX(v),atual.getY(v)-rest.getY(v),atual.getZ(v)-rest.getZ(v))<.00162);
+    const x=Math.abs(rest.getX(v)), y=rest.getY(v), lado=Math.sign(rest.getX(v));
+    assert.ok(x>.153&&y>1.054&&y<1.434);
+    const dx=lado*(atual.getX(v)-rest.getX(v));
+    const d=Math.hypot(dx,atual.getY(v)-y,atual.getZ(v)-rest.getZ(v));
+    assert.ok(d<.0191);
+    mudanca=Math.max(mudanca,d);
+    if(y>1.16&&y<1.215&&x<.209&&dx>.007)fechaDobra++;
+    if(y>1.25&&y<1.325&&x<.213&&dx<-.005)volumeBiceps++;
   }
+  for(let i=0;i<rest.count;i++){
+    if(Math.abs(rest.getX(i))<.181||rest.getY(i)<=.91||rest.getY(i)>=1.054)continue;
+    assert.equal(atual.getX(i),rest.getX(i));
+    assert.equal(atual.getY(i),rest.getY(i));
+    assert.equal(atual.getZ(i),rest.getZ(i));
+    maos++;
+  }
+  assert.ok(mudanca>.009&&fechaDobra>14&&volumeBiceps>14&&maos>200);
   g.dispose();
+});
+
+test("a compensação da dobra ao levantar o braço não arrasta as mãos nem o tronco",()=>{
+  const g=geometriaBaseAvatarBlender(),h=geometriaBaseAvatarBlender({}, {}, true);
+  const a=g.getAttribute("position").array,b=h.getAttribute("position").array;
+  const pesos=new DataView(Uint8Array.from(atob(PESOS_RIG_BASE_AVATAR),c=>c.charCodeAt(0)).buffer);
+  let compensados=0;
+  for(let i=0;i<a.length;i+=3){
+    const antigo=[0,0,0];
+    let total=0;
+    for(let j=0;j<4;j++){
+      const o=i*4+j*3,w=pesos.getUint16(o+1,true);
+      if(!w)continue;
+      const m=RIG_BASE_AVATAR.palette[pesos.getUint8(o)];total+=w;
+      for(let c=0;c<3;c++)antigo[c]+=(m[0][c]*a[i]+m[1][c]*a[i+1]+m[2][c]*a[i+2]+m[3][c])*w;
+    }
+    const d=Math.hypot(...antigo.map((n,k)=>n/total-b[i+k]));
+    assert.ok(d<.02);
+    if(a[i+1]<1.054||Math.abs(a[i])<.145)assert.ok(d<.00001);
+    if(a[i+1]>1.11&&a[i+1]<1.38&&d>.001)compensados++;
+  }
+  assert.ok(compensados>45);
+  g.dispose();h.dispose();
 });
 
 test("os olhos neutros preenchem a órbita e a pálpebra encobre a borda",()=>{
