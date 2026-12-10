@@ -3,6 +3,8 @@ import { IDX_BASE_BLENDER, INDICES_PELE_BASE_BLENDER, POS_BASE_BLENDER } from ".
 import { CONFIG_BASE_AVATAR, CORES_PELE_BASE, type ConfigBaseAvatar } from "./configBaseAvatar.ts";
 import { detalhesBaseAvatarBlender, deformarExpressoesBaseBlender, encaixarCabeloAvatarBlender } from "./detalhesBaseAvatarBlender.ts";
 import { montarRoupasBaseAvatarBlender } from "./roupasBaseAvatarBlender.ts";
+import { DELTA_BRACOS_BASE } from "./deltaBracosBase.ts";
+import { tonsPeleAvatar } from "./peleAvatarRealista.ts";
 import { superficieEstudio } from "./superficieEstudio3d.ts";
 import { aplicarMusculaturaRigBase, aplicarPoseRigBase, ORIGEM_RIG_BASE } from "./rigBaseAvatarBlender.ts";
 
@@ -51,8 +53,13 @@ export function geometriaBaseAvatarBlender(m:ConfigBaseAvatar["medidas"]={}, apa
     const bruto=Float32Array.from(inteiro16(POS_BASE_BLENDER,true),n=>n/10000);
     posOriginal=bruto.slice();
     referenciaRoupa=bruto;
+    const delta=new DataView(Uint8Array.from(atob(DELTA_BRACOS_BASE),c=>c.charCodeAt(0)).buffer);
+    for(let i=0;i<delta.byteLength;i+=8){
+      const alvo=delta.getUint16(i,true)*3;
+      for(let eixo=0;eixo<3;eixo++)posOriginal[alvo+eixo]+=delta.getInt16(i+2+2*eixo,true)/1e6;
+    }
     suavizarManequim(posOriginal,faces);
-    peleBase=new Float32Array(bruto.length).fill(1);
+    peleBase=tonsPeleAvatar(bruto);
   }
   const pos=posOriginal.slice();
   const a=(k:keyof typeof m)=>((m[k]??50)-50)/50;
@@ -97,7 +104,7 @@ export function montarBaseAvatarBlender(c:ConfigBaseAvatar=CONFIG_BASE_AVATAR,br
   const raiz=new T.Group();
   const g=geometriaBaseAvatarBlender(c.medidas,c.aparencia,bracosLevantados);
   const pele=superficieEstudio(new T.MeshStandardMaterial({
-    color:CORES_PELE_BASE[c.pele],roughness:.61,vertexColors:true,envMapIntensity:.2,
+    color:CORES_PELE_BASE[c.pele],roughness:.64,vertexColors:true,envMapIntensity:.2,
   }),"pele");
   const materiais=[pele,pele];
   const corpo=new T.Mesh(g,materiais);
@@ -108,7 +115,7 @@ export function montarBaseAvatarBlender(c:ConfigBaseAvatar=CONFIG_BASE_AVATAR,br
   if(camadas.raiz.children.length)raiz.add(camadas.raiz);
   const detalhes=detalhesBaseAvatarBlender(corpo,{...c.aparencia,acessorio:c.aparencia.acessorio==="radio"?undefined:c.aparencia.acessorio});
   if(detalhes.raiz.children.length){detalhes.raiz.userData.acompanhaCabeca=true;raiz.add(detalhes.raiz);}
-  const cabelo=c.aparencia.capacete?null:encaixarCabeloAvatarBlender(corpo,c.cabelo,c.corCabelo);
+  const cabelo=c.aparencia.capacete?null:encaixarCabeloAvatarBlender(corpo,c.cabelo,c.corCabelo,CORES_PELE_BASE[c.pele]);
   if(cabelo){cabelo.raiz.userData.acompanhaCabeca=true;raiz.add(cabelo.raiz);}
   return {raiz,dispose:()=>{
     cabelo?.dispose();detalhes.dispose();camadas.dispose();g.dispose();pele.dispose();
