@@ -80,6 +80,7 @@ let medicao: number | undefined;
 let intervalAbertura: number | undefined;
 let ultimoQuadro = 0;
 const LIMITE_SEM_QUADROS = 8000;
+const VERSAO_NUCLEO = "ps2-81f8504e61580166";
 
 type PainelSlotsPs2 = {
   montarSlotsEmulador: (a: {
@@ -175,10 +176,16 @@ function falha(mensagem: string, reiniciar = false): void {
 async function carregarNucleo(): Promise<VmPs2> {
   if (vm) return vm;
   const base = new URL("./runtime/", window.location.href);
-  const codigo = new URL("Play.js", base).href;
+  function arquivoDoNucleo(nome: string) {
+    const url = new URL(nome, base);
+    // Mantém JS, WASM e worker da mesma compilação no cache do navegador.
+    url.searchParams.set("v", VERSAO_NUCLEO);
+    return url.href;
+  }
+  const codigo = arquivoDoNucleo("Play.js");
   const modulo: { default: InstanciarPs2 } = await import(/* @vite-ignore */ codigo);
   const instancia = await modulo.default({
-    locateFile: (arquivo) => new URL(arquivo, base).href,
+    locateFile: arquivoDoNucleo,
     mainScriptUrlOrBlob: codigo,
     onAbort: () => falha("O núcleo encontrou um problema. Tente outro disco ou navegador.", true),
   });

@@ -38,15 +38,12 @@ Na outra conta do mesmo navegador a biblioteca deve aparecer vazia.
 A cópia local não sobe ao servidor; não faça backup distribuindo a ROM
 por Git. **Alterar capa** é opcional e usa uma imagem do próprio usuário.
 Na engrenagem, **Saves** mostra cinco slots locais por jogo e conta.
-SNES captura estado binário LakeSnes real em partida (não mostra para espectador),
-mas não permite carregar numa sala: o servidor ainda não distribui um estado
-inicial a todos os participantes. PS2 tem cópias dos arquivos dos dois memory
-cards, não instantâneo da VM: salve pelo menu do jogo antes de copiar; abrir
-pelo slot reinicia o disco da biblioteca com aquela cópia. Uma sessão iniciada
-por arquivo avulso sem item da biblioteca não oferece cópia/restauração.
-Sem sincronização entre dispositivos; limpar dados do site pode perder a
-cópia e o save. Console, aparelho físico e compatibilidade de outros títulos
-não são cobertos pela prova de navegador.
+No SNES, retomar um slot abre uma nova sala sincronizada: quem chega depois
+aplica o mesmo estado inicial antes dos quadros da partida. No PS2, o estado
+instantâneo recompilado retoma a VM sem reinicializar o disco; cópia do cartão
+continua como alternativa se o navegador estiver com o núcleo anterior.
+Veja [Configurações e saves](CONFIGURACOES-E-SAVES.md) e o teste real de retomada
+em test-ps2-state-browser.cjs com a imagem sintética gerada pela opção --estado.
 
 Em Railway, o frontend é empacotado pelo Railpack Vite e servido por Caddy.
 O `Caddyfile` precisa entregar COOP/COEP somente na rota do PS2, CSP sem rede
