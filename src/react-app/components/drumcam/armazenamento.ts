@@ -8,6 +8,8 @@
  */
 import type { Camada, Canal, Filtro, Formato } from "@/react-app/utils/drumcamAoVivo";
 
+import { contaGaleria, elegivelNuvem, enviarGravacaoNuvem, podeEnviarGravacoes } from "./gravacoesNuvem";
+
 const BANCO = "nordtool-drumcam";
 const VERSAO = 2;
 
@@ -38,6 +40,7 @@ export interface MusicaGravada {
 
 export interface ItemGaleria {
   id: string;
+  conta?: number;
   tipo: "video" | "foto";
   nome: string;
   origem: "estudio" | "montagem" | "movimento" | "foto" | "clipe" | "edicao";
@@ -88,14 +91,20 @@ function confirmarTransacao(tx: IDBTransaction): Promise<void> {
 export const galeria = {
   async listar(): Promise<ItemGaleria[]> {
     const itens = await pedido((await loja("galeria", "readonly")).getAll()) as ItemGaleria[];
-    return itens.sort((a, b) => b.criadoEm - a.criadoEm);
+    const conta = contaGaleria();
+    return itens.filter(i => i.conta === undefined || i.conta === conta).sort((a, b) => b.criadoEm - a.criadoEm);
   },
   async salvar(item: ItemGaleria) {
+    const conta = contaGaleria();
+    const comDono = { ...item, conta: item.conta ?? conta };
     const tx = (await banco()).transaction("galeria", "readwrite");
     const fim = confirmarTransacao(tx);
-    tx.objectStore("galeria").put(item);
+    tx.objectStore("galeria").put(comDono);
     await fim;
     notificar();
+    if (conta && contaGaleria() === conta && podeEnviarGravacoes() && elegivelNuvem(comDono)) {
+      void enviarGravacaoNuvem(comDono).catch(() => { /* A Galeria oferece nova tentativa e preserva o original. */ });
+    }
   },
   async renomear(id: string, nome: string) {
     const l = await loja("galeria", "readwrite");

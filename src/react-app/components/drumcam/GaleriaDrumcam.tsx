@@ -6,13 +6,15 @@ import { baixarCopiaGaleria } from "@/react-app/utils/exportarGaleria";
 import { aoMudarGaleria, galeria, type ItemGaleria } from "./armazenamento";
 import { BotaoIcone, Painel } from "./ui";
 
+import GravacoesNaNuvem from "./GravacoesNaNuvem";
+
 const EditorVideo = lazy(() => import("./editor/EditorVideo"));
 
 const ORIGENS: Record<ItemGaleria["origem"], string> = { estudio: "Estúdio", montagem: "Alta qualidade", movimento: "Movimento", foto: "Foto", clipe: "Clipe", edicao: "Editado" };
 type Filtro = "todos" | "video" | "foto" | "movimento";
 
 /**
- * Galeria do estúdio e do monitoramento: os vídeos e as fotos ficam neste aparelho e tocam aqui mesmo, sem baixar.
+ * Galeria do Estúdio: originais neste aparelho e vídeos finalizados disponíveis na conta.
  * Dá para renomear, baixar e apagar. v7: clicar abre só a prévia (com Editar, Renomear, Baixar e Apagar); a claquete abre o editor direto.
  */
 export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | null; aoAbrir?: () => void }) {
@@ -73,6 +75,7 @@ export default function GaleriaDrumcam({ abrir, aoAbrir }: { abrir?: string | nu
           ))}
         </ul>
       )}
+      {(filtro === "todos" || filtro === "video") && <GravacoesNaNuvem locais={itens} />}
       {aberto && <Visualizador item={aberto} fechar={() => setAberto(null)} editar={aberto.tipo === "video" ? () => { setEditando(aberto); setAberto(null); } : undefined} />}
       {editando && (
         <Suspense fallback={<div className="fixed inset-0 z-[95] grid place-items-center bg-[#0f1115] text-sm text-slate-400"><span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Abrindo o editor…</span></div>}>
