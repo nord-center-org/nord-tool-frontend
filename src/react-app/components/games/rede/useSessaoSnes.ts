@@ -6,6 +6,8 @@ import { urlDoSocket } from "@/react-app/utils/games/sala";
 import { AVISO_PREPARO_SNES, falhaAoPrepararSnes } from "./preparoSnes";
 import { decodificarEstadoInicialSnes, ehHashSnes, lerSaveSnes, type SaveSnes } from "./estadoInicialSnes";
 
+import { cortarRepetidosSnes } from './quadrosSnes';
+
 export const SNES_ONLINE_HABILITADO = import.meta.env.VITE_GAMES_SNES_ONLINE !== "false";
 const HASH = /^[0-9a-f]{64}$/;
 const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -360,13 +362,20 @@ function ligarPartida(
       void sincronizar();
     } else if (m.t === "snes-quadros" && iniciou && (!anfitriao || eco())) {
       const lote = m.d;
-      if (!Array.isArray(lote) || lote.length < 1 || lote.length > 8 || (anfitriao && quadro + lote.length > quadroPedido)
-        || !lote.every((d, i) => quadroValido(d) && d[0] === quadro + i)) {
+      if (!Array.isArray(lote) || lote.length < 1 || lote.length > 8 ||
+        !lote.every((d, i) => quadroValido(d) && d[0] === lote[0][0] + i)) {
         fechar("A partida perdeu a sincronia. Abra outra sala."); return;
       }
-      quadro += lote.length;
+      const atual = !anfitriao && verInicio && m.geracao === geracaoReplay
+        ? cortarRepetidosSnes(lote as Quadro[], quadro)
+        : lote[0][0] === quadro ? lote as Quadro[] : null;
+      if (!atual || (anfitriao && quadro + atual.length > quadroPedido)) {
+        fechar("A partida perdeu a sincronia. Abra outra sala."); return;
+      }
+      if (!atual.length) return;
+      quadro += atual.length;
       ultimoPulso = performance.now();
-      for (const d of lote) canal.port1.postMessage({ t: "quadro", d });
+      for (const d of atual) canal.port1.postMessage({ t: "quadro", d });
     } else if (m.t === "snes-pausa") {
       fechar("Um jogador desconectou. Você pode voltar pela ficha do jogo.", false);
     } else if (m.t === "fechada" || m.t === "erro") {
