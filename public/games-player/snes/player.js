@@ -59,7 +59,7 @@ function clearArray(a) {a.fill(0);}
   const modoOnline = location.hash.startsWith("#online");
   el("sair-jogo").hidden = !modoOnline;
   let ponteOnline, reprodutorOnline, mascaraOnline = 0, ecoOnline = false;
-  let espectadorOnline = false, emRepriseOnline = false;
+  let espectadorOnline = false, emRepriseOnline = false, primeiroQuadroVisivel = false;
   let janelaPulsos;
   let partidaOnline = false, anfitriaoOnline = false, proximoPulso, pedidosPendentes = 0, relogioOnline;
   const mostrar = mensagem => {estado.textContent = mensagem;};
@@ -350,10 +350,14 @@ function clearArray(a) {a.fill(0);}
   }
   function desenharOnline() {
     quadro = undefined;
-    if (!emu || !partidaOnline || document.hidden) return;
+    if (!emu || !partidaOnline || emRepriseOnline || document.hidden || !reprodutorOnline?.aplicados) return;
     try {
       emu.setPixels(img.data);
       ctx.putImageData(img,0,0);
+      if (!primeiroQuadroVisivel) {
+        primeiroQuadroVisivel = true;
+        ponteOnline.mostrouQuadro();
+      }
     } catch { ponteOnline?.terminar("sincronia"); }
   }
   async function abrirOnline() {

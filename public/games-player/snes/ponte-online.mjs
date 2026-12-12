@@ -152,7 +152,7 @@ export function conectarJanelaSnes(nonce, { iniciar, aplicarEstado, comecar, qua
         terminar('cartucho');return;
       }
       pronto = true;
-      porta.postMessage({ t:'pronto',v:PROTOCOLO_SNES,sha256:m.sha256,pal:r.pal,build:r.build,eco:true });
+      porta.postMessage({ t:'pronto',v:PROTOCOLO_SNES,sha256:m.sha256,pal:r.pal,build:r.build,eco:true,quadroVisivel:true });
     }).catch(()=>terminar('cartucho'));
   }
   const timer = window.setInterval(()=>{
@@ -165,6 +165,9 @@ export function conectarJanelaSnes(nonce, { iniciar, aplicarEstado, comecar, qua
   pai.postMessage({t:'nord-snes:hello',v:PROTOCOLO_SNES,nonce},origem);
   return {
     get ativo() { return !fechado; },
+    mostrouQuadro() {
+      if (comecou && !reproduzindo && !fechado) porta.postMessage({t:'quadro-visivel'});
+    },
     entrada(mask) {
       if (comecou && !espectador && !reproduzindo && !fechado && Number.isInteger(mask) && mask>=0 && mask<=0xfff && proximaEntrada<Number.MAX_SAFE_INTEGER) {
         porta.postMessage({t:'entrada',n:proximaEntrada++,mask});
