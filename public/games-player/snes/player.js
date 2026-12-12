@@ -60,6 +60,7 @@ function clearArray(a) {a.fill(0);}
   el("sair-jogo").hidden = !modoOnline;
   let ponteOnline, reprodutorOnline, mascaraOnline = 0, ecoOnline = false;
   let espectadorOnline = false, emRepriseOnline = false, primeiroQuadroVisivel = false;
+  let ultimoDesenhoOnline = 0;
   let janelaPulsos;
   let partidaOnline = false, anfitriaoOnline = false, proximoPulso, pedidosPendentes = 0, relogioOnline;
   const mostrar = mensagem => {estado.textContent = mensagem;};
@@ -350,15 +351,26 @@ function clearArray(a) {a.fill(0);}
   }
   function desenharOnline() {
     quadro = undefined;
-    if (!emu || !partidaOnline || emRepriseOnline || document.hidden || !reprodutorOnline?.aplicados) return;
+    if (!emu || !partidaOnline || emRepriseOnline || (document.hidden && primeiroQuadroVisivel) || !reprodutorOnline?.aplicados) return;
     try {
       emu.setPixels(img.data);
       ctx.putImageData(img,0,0);
+      ultimoDesenhoOnline = performance.now();
       if (!primeiroQuadroVisivel) {
         primeiroQuadroVisivel = true;
-        ponteOnline.mostrouQuadro();
+        ponteOnline?.mostrouQuadro?.();
       }
     } catch { ponteOnline?.terminar("sincronia"); }
+  }
+  function agendarImagemOnline() {
+    // O primeiro quadro libera a camada de preparo; não pode depender do compositor
+    // do iframe já estar animando. Depois, mantém um desenho por refresh.
+    if (!primeiroQuadroVisivel) desenharOnline();
+    else if (!document.hidden && quadro !== undefined && performance.now() - ultimoDesenhoOnline > 100) {
+      // Se o WebView adiar a composição, não fique preso num quadro inicial preto.
+      cancelAnimationFrame(quadro);
+      desenharOnline();
+    } else if (quadro === undefined) quadro=requestAnimationFrame(desenharOnline);
   }
   async function abrirOnline() {
     el("rom-label").hidden = input.hidden = jogar.hidden = guardar.hidden = true;
@@ -412,7 +424,7 @@ function clearArray(a) {a.fill(0);}
           // O primeiro quadro da sala nova nasce com máscaras zeradas para todos.
           for (let pad=1; pad<=5; pad++) for (let tecla=0; tecla<12; tecla++) emu.setPadButtonReleased(pad,tecla);
         },
-        comecar(anfitriao, espectador, vaga, replay, eco) {
+        comecar(anfitriao, espectador, vaga, replay, eco, relogioServidor) {
           ecoOnline = eco === true;
           espectadorOnline = espectador;
           emRepriseOnline = replay;
@@ -428,14 +440,14 @@ function clearArray(a) {a.fill(0);}
           tela.focus({preventScroll:true});
           void atualizarSlotsSnes();
           if (!espectador) habilitarSom();
-          if (anfitriao) { pedirPulsoOnline(); relogioOnline = window.setInterval(pedirPulsoOnline, 10); }
+          if (anfitriao && !relogioServidor) { pedirPulsoOnline(); relogioOnline = window.setInterval(pedirPulsoOnline, 10); }
         },
-        lider(agoraHospeda) {
+        lider(agoraHospeda, relogioServidor) {
           anfitriaoOnline = agoraHospeda;
           proximoPulso = undefined;
           pedidosPendentes = 0; janelaPulsos.limpar();
           window.clearInterval(relogioOnline);
-          if (agoraHospeda) relogioOnline = window.setInterval(pedirPulsoOnline, 10);
+          if (agoraHospeda && !relogioServidor) relogioOnline = window.setInterval(pedirPulsoOnline, 10);
           ponteOnline.entrada(mascaraOnline);
           situacao();
         },
@@ -443,7 +455,7 @@ function clearArray(a) {a.fill(0);}
           emRepriseOnline = false;
           mostrar(espectadorOnline ? "Assistindo ao vivo." : "Controle ativo. Você entrou na partida.");
           habilitarSom();
-          if (quadro === undefined) quadro=requestAnimationFrame(desenharOnline);
+          agendarImagemOnline();
         },
         quadro(pacote) {
           const recebeu = reprodutorOnline?.receber(pacote);
@@ -455,7 +467,7 @@ function clearArray(a) {a.fill(0);}
             if (emRepriseOnline) return recebeu;
             if (!espectadorOnline && reprodutorOnline.aplicados===1) mostrar("Partida online em execução.");
             if (audio?.actx?.state === "running") { emu.setSamples(audio.sampleBufferL,audio.sampleBufferR,audio.samplesPerFrame);audio.nextBuffer(); }
-            if (quadro === undefined) quadro=requestAnimationFrame(desenharOnline);
+            agendarImagemOnline();
           }
           return recebeu;
         },
