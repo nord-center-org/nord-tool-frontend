@@ -875,7 +875,7 @@ export default function GamesPage() {
         </nav>
 
         {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} /><SalasDisponiveisSnes sessao={sessaoSnes} /></div> : aba === "inicio" ? (
-          <LauncherGames recentes={recentes} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
+          <LauncherGames dono={dono} recentes={recentes} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
         ) : (
           <section aria-labelledby="games-biblioteca" className="space-y-4">
             <BibliotecaImportada sessaoSnes={sessaoSnes} key={usuario?.id ?? 0} dono={dono} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}

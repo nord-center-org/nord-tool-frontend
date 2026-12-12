@@ -39,6 +39,12 @@ function ligarPartida(
   const canal = new MessageChannel();
   const socket = new WebSocket(urlDoSocket(API_BASE, origem, sala.bilhete));
   let aberto = true, passouPorta = false, prontoSocket = false, iniciou = false;
+  let podeSinalizarQuadro = false, mostrouQuadro = false, esperandoQuadroDesde: number | null = null;
+  function pedirPrimeiroQuadro() {
+    if (!podeSinalizarQuadro) { aoInicio(); return; }
+    esperandoQuadroDesde = performance.now();
+    aoEstado('Sincronizado. Preparando a primeira imagem do jogo.');
+  }
   let preparo: { sha256: string; motor: string; pal: boolean } | null = null;
   let shaInicial: string | undefined, recebeuEstado = false, preparandoEstado = false, prontoEnviado = false;
   const estadoPronto = () => !shaInicial || recebeuEstado;
@@ -114,7 +120,7 @@ function ligarPartida(
       return;
     }
     iniciou = true;
-    aoInicio();
+    if (!podeSinalizarQuadro) aoInicio();
     geracaoReplay = verInicio.geracao;
     replayAtivo = true;
     ultimoPulso = performance.now();
@@ -176,7 +182,8 @@ function ligarPartida(
           encaminhar(d);
         }
         canal.port1.postMessage({ t: "ao-vivo" });
-        aoEstado(espectador ? "Assistindo ao vivo." : "Seu controle está ativo na partida.");
+        if (podeSinalizarQuadro) pedirPrimeiroQuadro();
+        else aoEstado(espectador ? "Assistindo ao vivo." : "Seu controle está ativo na partida.");
       }
     } catch (e) {
       if (aberto) fechar(e instanceof Error ? e.message : "A transmissão não pôde ser sincronizada.", false);
@@ -231,10 +238,16 @@ function ligarPartida(
         fechar("O cartucho ou o emulador não corresponde à sala."); return;
       }
       ecoPlayer = m.eco === true;
+      podeSinalizarQuadro = m.quadroVisivel === true;
       preparo = { sha256: jogo.sha256, motor: m.build, pal: m.pal };
       ultimoPong = performance.now();
       aoEstado("Abrindo a partida.");
       mandarPronto();
+    } else if (m.t === 'quadro-visivel' && iniciou && !replayAtivo && podeSinalizarQuadro && !mostrouQuadro) {
+      mostrouQuadro = true;
+      esperandoQuadroDesde = null;
+      aoInicio();
+      aoEstado(espectador ? 'Assistindo ao vivo.' : verInicio ? 'Seu controle está ativo na partida.' : 'Partida iniciada.');
     } else if (m.t === "estado-inicial-ok") {
       if (!preparo || !shaInicial || !preparandoEstado || recebeuEstado || iniciou || m.shaEstado !== shaInicial) {
         fechar("O emulador não confirmou o save inicial."); return;
@@ -339,10 +352,10 @@ function ligarPartida(
       }
       if (iniciou || !preparo || !prontoSocket || !estadoPronto()) { fechar("A sala iniciou fora de ordem."); return; }
       iniciou = true;
-      aoInicio();
       ultimoPulso = performance.now();
       canal.port1.postMessage({ t: "iniciar", ...sinalEco() });
-      aoEstado("Partida iniciada.");
+      pedirPrimeiroQuadro();
+      if (!podeSinalizarQuadro) aoEstado("Partida iniciada.");
       registrarJogo();
     } else if (m.t === "snes-entrada" && iniciou && anfitriao && inteiroEntre(m.vaga, 0, TOTAL_SNES - 1) && m.vaga !== sala.vaga && inteiroEntre(m.n, 0, QUADRO_MAX) && m.n > sequencias[m.vaga] && inteiroEntre(m.mask, 0, MASCARA)) {
       sequencias[m.vaga] = m.n;
@@ -388,6 +401,10 @@ function ligarPartida(
   window.addEventListener("message", saudar);
   const intervalo = window.setInterval(() => {
     const agora = performance.now();
+    if (esperandoQuadroDesde !== null && document.hidden) esperandoQuadroDesde = agora;
+    if (esperandoQuadroDesde !== null && agora - esperandoQuadroDesde > 20_000) {
+      fechar('A partida conectou, mas não recebeu a imagem inicial. Tente ingressar de novo.'); return;
+    }
     const erroPreparo = falhaAoPrepararSnes(agora, inicioConexao, prontoSocket, emuladorConectouEm, preparo !== null && estadoPronto());
     if (erroPreparo) { fechar(erroPreparo); return; }
     if ((!preparo || !prontoSocket) && !avisouPreparo && agora - inicioConexao >= AVISO_PREPARO_SNES) {
