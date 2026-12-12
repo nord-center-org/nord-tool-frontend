@@ -60,6 +60,7 @@ function clearArray(a) {a.fill(0);}
   el("sair-jogo").hidden = !modoOnline;
   let ponteOnline, reprodutorOnline, mascaraOnline = 0, ecoOnline = false;
   let espectadorOnline = false, emRepriseOnline = false;
+  let janelaPulsos;
   let partidaOnline = false, anfitriaoOnline = false, proximoPulso, pedidosPendentes = 0, relogioOnline;
   const mostrar = mensagem => {estado.textContent = mensagem;};
 
@@ -342,8 +343,9 @@ function clearArray(a) {a.fill(0);}
     proximoPulso ??= agora;
     if (agora < proximoPulso) return;
     const devidos = Math.floor((agora-proximoPulso)/passo)+1;
-    const q = Math.min(4,devidos,(ecoOnline ? 18 : 8)-pedidosPendentes-reprodutorOnline.pendentes);
-    if (q>0) { pedidosPendentes+=q;ponteOnline.pulso(q); }
+    const vagas = ecoOnline ? janelaPulsos.vagas(passo,reprodutorOnline.pendentes) : 8-pedidosPendentes-reprodutorOnline.pendentes;
+    const q = Math.min(4,devidos,vagas);
+    if (q>0) { if (ecoOnline) janelaPulsos.registrar(agora,q); else pedidosPendentes+=q; ponteOnline.pulso(q); }
     proximoPulso = devidos>4 ? agora+passo : proximoPulso+devidos*passo;
   }
   function desenharOnline() {
@@ -363,7 +365,8 @@ function clearArray(a) {a.fill(0);}
     ocupado = true;situacao();
     mostrar("Conectando à janela do Nord Games…");
     try {
-      const ponte = await import("./ponte-online.mjs");
+      const [ponte, pulsos] = await Promise.all([import('./ponte-online.mjs'), import('./lake/pulsos.mjs')]);
+      janelaPulsos = pulsos.criarJanelaDePulsosSnes();
       const {nonce} = ponte.lerPartidaSnes(location.hash,jogo);
       // O núcleo é público e pode compilar enquanto a ponte negocia. A ROM só
       // é tocada após o init autenticado, e só entra no núcleo após validar o hash.
@@ -413,7 +416,7 @@ function clearArray(a) {a.fill(0);}
           partidaOnline = true;
           anfitriaoOnline = anfitriao;
           proximoPulso = undefined;
-          pedidosPendentes = 0;
+          pedidosPendentes = 0; janelaPulsos.limpar();
           mostrarSessao(true);
           situacao();
           el("online-papel").textContent = espectador ? "Espectador" : "Player " + (vaga+1);
@@ -426,7 +429,7 @@ function clearArray(a) {a.fill(0);}
         lider(agoraHospeda) {
           anfitriaoOnline = agoraHospeda;
           proximoPulso = undefined;
-          pedidosPendentes = 0;
+          pedidosPendentes = 0; janelaPulsos.limpar();
           window.clearInterval(relogioOnline);
           if (agoraHospeda) relogioOnline = window.setInterval(pedirPulsoOnline, 10);
           ponteOnline.entrada(mascaraOnline);
@@ -441,7 +444,7 @@ function clearArray(a) {a.fill(0);}
         quadro(pacote) {
           const recebeu = reprodutorOnline?.receber(pacote);
           if (recebeu === "aceito") {
-            pedidosPendentes = Math.max(0,pedidosPendentes-1);
+            if (anfitriaoOnline && ecoOnline) janelaPulsos.confirmar(performance.now()); else pedidosPendentes = Math.max(0,pedidosPendentes-1);
             // A ordem da emulação é a do protocolo, não a frequência de
             // pintura da aba. Uma pausa de render não enche a fila do convidado.
             reprodutorOnline.avancar();
