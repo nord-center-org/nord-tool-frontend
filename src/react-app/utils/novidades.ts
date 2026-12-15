@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-truco-3d",
+    data: "2026-12-15",
+    titulo: "Truco em 3D",
+    texto: "Mesa de feltro, cartas animadas e informações de vira, manilha e tentos mais fáceis de ver.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
