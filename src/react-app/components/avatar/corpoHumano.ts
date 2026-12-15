@@ -34,6 +34,15 @@ export function carregarCorpoHumano() {
 }
 export const corpoHumanoPronto = () => !!dados;
 
+let bracos: Float32Array | undefined;
+/** Quanto cada vértice pertence ao braço (braço + antebraço + mão), de 0 a 1. Ombro conta como tronco. */
+export function pesoBracoCorpoHumano() {
+  if (bracos || !dados) return bracos;
+  const pw = dados.pesos, r = new Float32Array(dados.base.length / 3);
+  for (let o = 0; o < pw.byteLength; o += 6) r[pw.getUint16(o, true)] = (pw.getUint8(o + 4) + pw.getUint8(o + 5)) / 255;
+  return (bracos = r);
+}
+
 export type ParametrosCorpo = { genero: number; peso: number; musculatura: number; altura: number; proporcoes: number; busto: number };
 export type MedidasCorpo = Partial<Record<"genero" | "peso" | "musculatura" | "alturaCorpo" | "proporcoes" | "busto", number>>;
 

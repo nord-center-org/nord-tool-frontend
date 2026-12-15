@@ -1,6 +1,6 @@
 import { ACESSORIOS, BARBAS, BATONS, BOCAS, CABELOS, CORES_CABELO, CORES_CAPACETE, DETALHES, ENFEITES, FORMATOS_OLHOS, FUNDOS, FUNCOES, OLHOS, PELES, SOBRANCELHAS, TRACOS } from "../../utils/avatar.ts";
 import { CALCADOS, CORES_CALCA, CORES_OLHOS, CORTES_ESTUDIO, ESTAMPAS, type AvatarConfigEstudio as AvatarConfig } from "../../utils/avatarEstudio.ts";
-import { CAMPOS_CORPO, CAMPOS_ROSTO, PALETA_ESTUDIO, ROUPAS_ESTUDIO, type CampoProporcao } from "../../utils/avatarEstudio.ts";
+import { CAMPOS_CORPO, CAMPOS_ROSTO, PALETA_ESTUDIO, PECAS_BAIXO, PECAS_CIMA, ROUPAS_ESTUDIO, type CampoProporcao, type PecaBaixo, type PecaCima } from "../../utils/avatarEstudio.ts";
 
 export const CORES_PELE_BASE={original:"#ae8973",...PELES};
 export const CORES_ROUPA_BASE={original:"#6c7473",...PALETA_ESTUDIO};
@@ -10,10 +10,10 @@ export { CORES_CABELO };
 const rosto={tracos:TRACOS,formatoOlhos:FORMATOS_OLHOS,olhos:OLHOS,corOlhos:Object.keys(CORES_OLHOS),sobrancelha:SOBRANCELHAS,
   boca:BOCAS,batom:Object.keys(BATONS),detalhe:DETALHES};
 const cabelo={barba:BARBAS,enfeite:ENFEITES};
-const roupa={estiloRoupa:ROUPAS_ESTUDIO,corCalca:Object.keys(CORES_CALCA),estampa:ESTAMPAS,calcado:CALCADOS,
+const roupa={estiloRoupa:ROUPAS_ESTUDIO,pecaCima:PECAS_CIMA,pecaBaixo:PECAS_BAIXO,corCalca:Object.keys(CORES_CALCA),estampa:ESTAMPAS,calcado:CALCADOS,
   funcao:Object.keys(FUNCOES),corCapacete:Object.keys(CORES_CAPACETE),acessorio:ACESSORIOS};
 const opcoes={...rosto,...cabelo,...roupa};
-type Aparencia=Pick<Partial<AvatarConfig>,keyof typeof opcoes|"capacete">;
+type Aparencia=Pick<Partial<AvatarConfig>,keyof typeof opcoes|"capacete"|"colete">;
 export type ConfigBaseAvatar={
   medidas:Partial<Record<CampoProporcao,number>>;
   aparencia:Aparencia;
@@ -41,6 +41,7 @@ export function lerConfigBaseAvatar(json:string|null):ConfigBaseAvatar{
       if(typeof v==="string"&&(lista as readonly string[]).includes(v))selecao[k]=v;
     }
     if(c.aparencia?.capacete===true)selecao.capacete=true;
+    if(c.aparencia?.colete===true)selecao.colete=true;
     return {medidas,aparencia:selecao,
       pele:pertence(CORES_PELE_BASE,c.pele)?c.pele:"original",
       roupa:pertence(CORES_ROUPA_BASE,c.roupa)?c.roupa:"original",
@@ -64,6 +65,19 @@ const ESTILOS:Peso<(typeof ROUPAS_ESTUDIO)[number]>={casual:4,social:2,esportivo
 const CALCAS:Record<(typeof ROUPAS_ESTUDIO)[number],Peso<keyof typeof CORES_CALCA>>={
   casual:{jeans:5,caqui:1.5,preta:1.5,branca:.6,cinza:1},social:{preta:3,cinza:2,caqui:.6},
   esportivo:{preta:2,cinza:2,padrao:1},obra:{jeans:3,caqui:2,verdeMilitar:1},funcao:{padrao:3,jeans:1}};
+type Estilo=(typeof ROUPAS_ESTUDIO)[number];
+const CIMA:Record<Estilo,[Peso<PecaCima>,Peso<PecaCima>]>={ // [masculino, feminino]
+  casual:[{camiseta:4,polo:1.5,moletom:1,jaqueta:1,mangaLonga:1},{camiseta:3,regata:1.5,mangaLonga:1,vestido:1.5,jaqueta:.8,moletom:.6}],
+  social:[{camisaSocial:4,polo:1},{camisaSocial:3,vestido:1.2,vestidoLongo:.6}],
+  esportivo:[{camiseta:2,regata:2,moletom:1},{regata:2,camiseta:1.5,moletom:1}],
+  obra:[{camiseta:3,mangaLonga:1,macacao:1.2},{camiseta:3,mangaLonga:1,macacao:1}],
+  funcao:[{camiseta:2,polo:1},{camiseta:2,polo:1}]};
+const BAIXO:Record<Estilo,[Peso<PecaBaixo>,Peso<PecaBaixo>]>={
+  casual:[{jeans:4,calca:1,bermuda:1.5},{jeans:3,saia:1.2,short:1,legging:.8,saiaLonga:.6}],
+  social:[{calca:1},{calca:2,saia:1.5,saiaLonga:.7}],
+  esportivo:[{bermuda:2,calca:.6},{short:2,legging:1.5,bermuda:.6}],
+  obra:[{calca:2,jeans:2},{calca:2,jeans:2}],
+  funcao:[{calca:2,jeans:1},{calca:2,jeans:1}]};
 const SAPATOS:Record<(typeof ROUPAS_ESTUDIO)[number],Peso<(typeof CALCADOS)[number]>>={
   casual:{tenis:3,casual:2},social:{social:1},esportivo:{tenis:1},obra:{botina:1},funcao:{padrao:2,botina:1}};
 
@@ -109,6 +123,9 @@ export function gerarBaseAvatar(c:ConfigBaseAvatar, travas:Travas, sorte=Math.ra
     medidas.busto=valor(50,15);
     const estilo=pesar(ESTILOS);
     ap.estiloRoupa=estilo;
+    ap.pecaCima=pesar(CIMA[estilo][masc?0:1]);
+    ap.pecaBaixo=pesar(BAIXO[estilo][masc?0:1]);
+    if(estilo==="obra"&&ap.pecaCima!=="macacao")ap.colete=true;
     ap.estampa=pesar<NonNullable<AvatarConfig["estampa"]>>(estilo==="social"?{lisa:6,riscas:2,xadrez:.4}:
       estilo==="obra"?{lisa:5,xadrez:2,camuflada:.6}:{lisa:6,listrada:1.2,xadrez:1.4,riscas:.6,camuflada:.4});
     ap.corCalca=pesar(CALCAS[estilo]);

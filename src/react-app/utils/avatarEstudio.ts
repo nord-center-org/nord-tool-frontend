@@ -33,7 +33,24 @@ export const ROTULOS_CALCADO = {padrao:"Do estilo",botina:"Botina de segurança"
 export type CampoProporcao = keyof typeof PROPORCOES_ESTUDIO;
 export type TravasAvatar = {rosto:boolean;cabelo:boolean;roupa:boolean};
 
+/** Guarda-roupa peça por peça. Vestidos e macacão ocupam as partes de cima e de baixo. */
+export const PECAS_CIMA = ["camiseta","regata","mangaLonga","polo","camisaSocial","moletom","jaqueta","vestido","vestidoLongo","macacao"] as const;
+export type PecaCima=(typeof PECAS_CIMA)[number];
+export const PECAS_INTEIRAS:readonly PecaCima[] = ["vestido","vestidoLongo","macacao"];
+export const ROTULOS_CIMA:Record<PecaCima,string> = {camiseta:"Camiseta",regata:"Regata",mangaLonga:"Manga longa",polo:"Polo",camisaSocial:"Camisa social",
+  moletom:"Moletom",jaqueta:"Jaqueta",vestido:"Vestido",vestidoLongo:"Vestido longo",macacao:"Macacão de obra"};
+export const PECAS_BAIXO = ["calca","jeans","legging","bermuda","short","saia","saiaLonga"] as const;
+export type PecaBaixo=(typeof PECAS_BAIXO)[number];
+export const ROTULOS_BAIXO:Record<PecaBaixo,string> = {calca:"Calça",jeans:"Calça jeans",legging:"Legging",bermuda:"Bermuda",short:"Short",saia:"Saia",saiaLonga:"Saia longa"};
+/** Estilos prontos viram um conjunto de peças; a pessoa pode trocar cada peça depois. */
+export const CONJUNTOS_ESTILO:Record<(typeof ROUPAS_ESTUDIO)[number],{cima:PecaCima;baixo:PecaBaixo}> = {
+  funcao:{cima:"camiseta",baixo:"calca"},casual:{cima:"camiseta",baixo:"jeans"},social:{cima:"camisaSocial",baixo:"calca"},
+  esportivo:{cima:"regata",baixo:"bermuda"},obra:{cima:"camiseta",baixo:"calca"},
+};
 export type AvatarConfigEstudio=Omit<AvatarConfig,"corOlhos">&{
+  pecaCima?:PecaCima;
+  pecaBaixo?:PecaBaixo;
+  colete?:boolean;
   corOlhos:keyof typeof CORES_OLHOS;
   estiloRoupa?:(typeof ROUPAS_ESTUDIO)[number];
   corRoupa?:(typeof CORES_ESTUDIO)[number];
@@ -41,3 +58,12 @@ export type AvatarConfigEstudio=Omit<AvatarConfig,"corOlhos">&{
   corCalca?:CorCalca;
   calcado?:Calcado;
 };
+
+/** Peças vestidas: as escolhas de peça mandam; sem elas, o estilo pronto antigo vira um conjunto. */
+export function pecasAvatar(c:Pick<AvatarConfigEstudio,"estiloRoupa"|"pecaCima"|"pecaBaixo">){
+  const conjunto=c.estiloRoupa?CONJUNTOS_ESTILO[c.estiloRoupa]:undefined;
+  const cima=c.pecaCima??conjunto?.cima;
+  const inteira=!!cima&&PECAS_INTEIRAS.includes(cima);
+  const baixo:PecaBaixo|undefined=inteira?undefined:c.pecaBaixo??conjunto?.baixo??(cima?"calca":undefined);
+  return {cima,baixo,inteira};
+}

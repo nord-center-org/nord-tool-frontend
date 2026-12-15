@@ -11,13 +11,14 @@ import {
 } from "@/react-app/components/avatar/configBaseAvatar";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import {useAuth} from "@/react-app/hooks/useAuth";
-import {CAMPOS_CORPO,CAMPOS_ROSTO,PROPORCOES_ESTUDIO,ROUPAS_ESTUDIO,ROTULOS_CALCA,ROTULOS_CALCADO,ROTULOS_CORTE,
-  ROTULOS_ESTAMPA,ROTULOS_ROUPA,type CampoProporcao} from "@/react-app/utils/avatarEstudio";
+import {CAMPOS_CORPO,CAMPOS_ROSTO,CONJUNTOS_ESTILO,PECAS_BAIXO,PECAS_CIMA,PROPORCOES_ESTUDIO,ROUPAS_ESTUDIO,ROTULOS_BAIXO,ROTULOS_CALCA,
+  ROTULOS_CALCADO,ROTULOS_CIMA,ROTULOS_CORTE,ROTULOS_ESTAMPA,ROTULOS_ROUPA,pecasAvatar,type CampoProporcao} from "@/react-app/utils/avatarEstudio";
 import { ACESSORIOS, BARBAS, BATONS, BOCAS, CORES_CAPACETE, DETALHES, ENFEITES, FORMATOS_OLHOS, FUNCOES, OLHOS, SOBRANCELHAS, TRACOS } from "@/react-app/utils/avatar";
 import { CALCADOS, CORES_CALCA, CORES_OLHOS, ESTAMPAS } from "@/react-app/utils/avatarEstudio";
 
 const partes=[
-  {id:"corpo",rotulo:"Corpo",dica:"Proporções e roupa"},
+  {id:"corpo",rotulo:"Corpo",dica:"Proporções reais"},
+  {id:"roupa",rotulo:"Roupa",dica:"Peças, cores e calçados"},
   {id:"rosto",rotulo:"Rosto",dica:"Traços e tom de pele"},
   {id:"cabelo",rotulo:"Cabelo",dica:"Corte e cor"},
   {id:"cena",rotulo:"Cenário",dica:"Fundo e iluminação"},
@@ -88,6 +89,7 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
   const aparencia=<K extends keyof ConfigBaseAvatar["aparencia"],>(k:K,v:ConfigBaseAvatar["aparencia"][K])=>{
     mudar({aparencia:{...config.aparencia,[k]:v}});
   };
+  const vestido=pecasAvatar(config.aparencia);
   const sliders=(campos:readonly CampoProporcao[])=><div className="grid gap-4 sm:grid-cols-2">{campos.map(k=>{
     const doCorpo=(CAMPOS_CORPO as readonly string[]).includes(k);
     const valor=doCorpo?valorMedidaCorpo(config.medidas,k as keyof MedidasCorpo,config.aparencia.tracos):config.medidas[k]??50;
@@ -158,27 +160,44 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
         </div>
       </section>
       <div className="min-w-0 space-y-4">
-        <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Partes do avatar">
-          {partes.map(p=><button key={p.id} type="button" aria-pressed={aba===p.id} onClick={()=>{setAba(p.id);if(p.id!=="cena")setVista(p.id==="corpo"?"corpo":"rosto");}}
+        <nav className="grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Partes do avatar">
+          {partes.map(p=><button key={p.id} type="button" aria-pressed={aba===p.id} onClick={()=>{setAba(p.id);if(p.id!=="cena")setVista(p.id==="corpo"||p.id==="roupa"?"corpo":"rosto");}}
             className={botao+" min-h-16 p-2 text-left"}>{p.rotulo}<span className="mt-1 block text-[11px] font-normal">{p.dica}</span></button>)}
         </nav>
         {aba==="corpo"&&<>
           <Grupo titulo="Proporções do corpo">{sliders(CAMPOS_CORPO)}</Grupo>
-          <Grupo titulo="Vestuário">
-            {escolhas(ROUPAS_ESTUDIO,config.aparencia.estiloRoupa,v=>aparencia("estiloRoupa",v),ROTULOS_ROUPA,"Sem roupa")}
-            {config.aparencia.estiloRoupa&&<div className="mt-4 space-y-4">
-              <div><h4 className="mb-2 text-xs font-bold text-slate-600">Cor da camisa</h4>{paleta(CORES_ROUPA_BASE,config.roupa,roupa=>mudar({roupa}),"Roupa")}</div>
+        </>}
+        {aba==="roupa"&&<>
+          <Grupo titulo="Looks prontos">
+            <p className="mb-3 text-xs text-slate-500">Um atalho que veste as duas partes de uma vez. Depois troque peça por peça.</p>
+            {escolhas(ROUPAS_ESTUDIO,config.aparencia.estiloRoupa,v=>{
+              const conjunto=v?CONJUNTOS_ESTILO[v]:undefined;
+              mudar({aparencia:{...config.aparencia,estiloRoupa:v,pecaCima:conjunto?.cima,pecaBaixo:conjunto?.baixo,colete:v==="obra"?true:undefined}});
+            },ROTULOS_ROUPA,"Sem roupa")}
+          </Grupo>
+          <Grupo titulo="Parte de cima">
+            {escolhas(PECAS_CIMA,vestido.cima,v=>mudar({aparencia:{...config.aparencia,pecaCima:v,estiloRoupa:config.aparencia.estiloRoupa??(v?"casual":undefined)}}),ROTULOS_CIMA)}
+            {vestido.cima&&<div className="mt-4 space-y-4">
+              <div><h4 className="mb-2 text-xs font-bold text-slate-600">Cor</h4>{paleta(CORES_ROUPA_BASE,config.roupa,roupa=>mudar({roupa}),"Parte de cima")}</div>
               <div><h4 className="mb-2 text-xs font-bold text-slate-600">Estampa</h4>{escolhas(ESTAMPAS,config.aparencia.estampa??"lisa",v=>aparencia("estampa",v),ROTULOS_ESTAMPA)}</div>
-              <div><h4 className="mb-2 text-xs font-bold text-slate-600">Cor da calça</h4>{escolhas(Object.keys(CORES_CALCA) as (keyof typeof CORES_CALCA)[],config.aparencia.corCalca??"padrao",v=>aparencia("corCalca",v),ROTULOS_CALCA)}</div>
             </div>}
           </Grupo>
+          {vestido.cima&&!vestido.inteira&&<Grupo titulo="Parte de baixo">
+            {escolhas(PECAS_BAIXO,vestido.baixo,v=>aparencia("pecaBaixo",v),ROTULOS_BAIXO)}
+            <div className="mt-4"><h4 className="mb-2 text-xs font-bold text-slate-600">Cor</h4>{escolhas(Object.keys(CORES_CALCA) as (keyof typeof CORES_CALCA)[],config.aparencia.corCalca??"padrao",v=>aparencia("corCalca",v),ROTULOS_CALCA)}</div>
+          </Grupo>}
           <Grupo titulo="Calçados">{escolhas(CALCADOS,config.aparencia.calcado,v=>aparencia("calcado",v),ROTULOS_CALCADO,"Descalço")}</Grupo>
           <Grupo titulo="Função e equipamento de obra">
             {escolhas(Object.keys(FUNCOES) as (keyof typeof FUNCOES)[],config.aparencia.funcao,v=>aparencia("funcao",v),
               Object.fromEntries(Object.entries(FUNCOES).map(([k,v])=>[k,v.rotulo])),"Sem função")}
-            <label className="mt-3 inline-flex min-h-9 items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" checked={Boolean(config.aparencia.capacete)} onChange={e=>aparencia("capacete",e.target.checked||undefined)}/>Usar capacete
-            </label>
+            <div className="mt-3 flex flex-wrap gap-x-5">
+              <label className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={Boolean(config.aparencia.capacete)} onChange={e=>aparencia("capacete",e.target.checked||undefined)}/>Usar capacete
+              </label>
+              {vestido.cima&&!vestido.inteira&&<label className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={config.aparencia.colete===true} onChange={e=>aparencia("colete",e.target.checked||undefined)}/>Colete refletivo
+              </label>}
+            </div>
             {config.aparencia.capacete&&<div className="mt-2">{escolhas(Object.keys(CORES_CAPACETE) as (keyof typeof CORES_CAPACETE)[],
               config.aparencia.corCapacete??"funcao",v=>aparencia("corCapacete",v),{funcao:"Da função"})}</div>}
           </Grupo>

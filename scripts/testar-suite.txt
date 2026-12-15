@@ -208,3 +208,4 @@ src/react-app/components/games/rede/quadrosSnes.test.ts
 tests/snes-ponte-visual.test.mjs
 src/react-app/components/avatar/acabamentoAvatar3d.test.ts
 src/react-app/components/avatar/baseAvatarBlender.test.ts
+src/react-app/components/avatar/roupasBaseAvatarBlender.test.ts
