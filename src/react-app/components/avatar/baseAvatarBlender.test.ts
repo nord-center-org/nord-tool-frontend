@@ -100,3 +100,23 @@ test("a cor regional da pele permanece a mesma ao editar ou posar",()=>{
   assert.ok(a.getY(495)<.93);
   g.dispose();pose.dispose();
 });
+
+test("pés com afastamento natural e peito de acordo com o gênero",()=>{
+  const medir=(genero:number)=>{
+    const g=geometriaBaseAvatarBlender({genero}),p=g.getAttribute("position").array as Float32Array;
+    g.computeBoundingBox();const H=g.boundingBox!.max.y-g.boundingBox!.min.y,y0=g.boundingBox!.min.y;
+    let soma=0,n=0;for(let i=0;i<p.length;i+=3)if(p[i+1]-y0<.04*H){soma+=Math.abs(p[i]);n++;}
+    // Queda do peito: o lado do tórax na altura do busto avança mais do que 4% da altura abaixo dele.
+    let melhor=-1;
+    for(let y=.66;y<.78;y+=.005){
+      let zb=-9,zs=-9;
+      for(let i=0;i<p.length;i+=3){const yy=(p[i+1]-y0)/H,ax=Math.abs(p[i]);if(ax<.035||ax>.13)continue;
+        if(Math.abs(yy-y)<.005)zb=Math.max(zb,p[i+2]);if(Math.abs(yy-(y-.04))<.005)zs=Math.max(zs,p[i+2]);}
+      melhor=Math.max(melhor,zb-zs);
+    }
+    g.dispose();return {pes:soma/n*2,H,peito:melhor};
+  };
+  const m=medir(88),f=medir(12);
+  for(const c of [m,f])assert.ok(c.pes>.15&&c.pes<.3,`pés a ${c.pes.toFixed(3)} m um do outro`);
+  assert.ok(f.peito>m.peito+.004,"o peito feminino tem volume que o masculino não tem");
+});

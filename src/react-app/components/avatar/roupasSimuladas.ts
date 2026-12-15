@@ -146,7 +146,7 @@ export function vestirRoupaSimulada(r: RoupaSimulada, pos: ArrayLike<number>, no
  * Onde a pele, ao mexer o braço ou mudar o corpo, passa por fora do pano (axila, cava, quadril),
  * o pano é empurrado para fora ao longo da normal da pele, até ficar a `folga` dela.
  */
-export function afastarDaPele(pano: Float32Array, n: number, pos: ArrayLike<number>, nor: ArrayLike<number>, folga = .004, raio = .025) {
+export function afastarDaPele(pano: Float32Array, n: number, pos: ArrayLike<number>, nor: ArrayLike<number>, folga = .004, raio = .025, abaixoDe = Infinity) {
   const C = raio, grade = new Map<number, number[]>();
   const chave = (x: number, y: number, z: number) => ((Math.floor(x / C) + 512) * 1024 + (Math.floor(y / C) + 512)) * 1024 + (Math.floor(z / C) + 512);
   for (let i = 0; i < pos.length / 3; i++) {
@@ -155,6 +155,7 @@ export function afastarDaPele(pano: Float32Array, n: number, pos: ArrayLike<numb
   }
   for (let passo = 0; passo < 2; passo++) for (let j = 0; j < n; j++) {
     const x = pano[3 * j], y = pano[3 * j + 1], z = pano[3 * j + 2];
+    if (y > abaixoDe) continue;
     const cx = Math.floor(x / C), cy = Math.floor(y / C), cz = Math.floor(z / C);
     let ex = 0, ey = 0, ez = 0, maior = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {

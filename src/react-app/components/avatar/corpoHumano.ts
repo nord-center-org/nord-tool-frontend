@@ -48,7 +48,8 @@ export type MedidasCorpo = Partial<Record<"genero" | "peso" | "musculatura" | "a
 
 /** Valor que o controle mostra quando a conta ainda não mexeu nele. */
 export function valorMedidaCorpo(m: MedidasCorpo, k: keyof MedidasCorpo, tracos?: string) {
-  return m[k] ?? (k === "genero" ? (tracos === "feminino" ? 12 : tracos === "masculino" ? 88 : 50) : k === "proporcoes" ? 60 : 50);
+  return m[k] ?? (k === "genero" ? (tracos === "feminino" ? 12 : tracos === "masculino" ? 88 : 50) : k === "proporcoes" ? 60 :
+    k === "busto" && tracos === "feminino" ? 62 : 50);
 }
 
 const limitar = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -132,16 +133,64 @@ function dq({ R, t }: Tr) {
 
 export type PoseCorpo = "repouso" | "bracosLevantados";
 
+/** Gênero usado no peito: curva em S, 30% vira ~6% e 70% vira ~94%. */
+export const generoPeito = (g: number) => { const t = limitar((g - .25) / .5); return t * t * (3 - 2 * t); };
+let peitoCache: Float32Array | undefined;
+/**
+ * O MakeHuman deixa as pernas abertas em "A" (pés a ~24% da altura um do outro). Em pé e à vontade, os pés ficam
+ * mais ou menos na largura do quadril (~13 a 14% da altura, de centro a centro). As pernas são inclinadas para dentro
+ * a partir da virilha, retas, sem mexer no quadril nem nas mãos.
+ */
+function aproximarPes(pos: Float32Array, genero: number) {
+  const br = pesoBracoCorpoHumano()!;
+  // Altura medida fora dos braços: com os braços erguidos as mãos passam da cabeça.
+  let topo = 0;
+  for (let i = 1; i < pos.length; i += 3) if (br[(i - 1) / 3] < .5) topo = Math.max(topo, pos[i]);
+  let virilha = Infinity;
+  for (let i = 0; i < pos.length; i += 3) {
+    const y = pos[i + 1] / topo;
+    if (Math.abs(pos[i]) < .006 && y > .35 && y < .6 && br[i / 3] < .1) virilha = Math.min(virilha, pos[i + 1]);
+  }
+  if (!Number.isFinite(virilha)) return;
+  let soma = 0, n = 0;
+  for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] < .04 * topo) { soma += Math.abs(pos[i]); n++; }
+  const atual = soma / n, alvo = topo * (.066 + .005 * genero), d = atual - alvo;
+  if (!n || d <= 0) return;
+  const tornozelo = .06 * topo;
+  for (let i = 0; i < pos.length; i += 3) {
+    const y = pos[i + 1];
+    if (y >= virilha) continue;
+    let s = limitar((virilha - y) / (virilha - tornozelo));
+    s = s < .12 ? s * s / .24 : s - .06; // entra suave na virilha e segue reto
+    pos[i] -= Math.sign(pos[i]) * d * limitar(s / .94) * (1 - limitar(br[i / 3]));
+  }
+}
+/** Região do peito (0 a 1), tirada da área que o alvo de busto do MakeHuman mexe, com borda suave. */
+function mascaraPeito() {
+  if (peitoCache) return peitoCache;
+  const r = new Float32Array(dados!.base.length / 3), a = dados!.alvos.get("busto:maxcup");
+  if (a) {
+    let max = 0;
+    const m = Array.from(a.i, (_, k) => { const d = Math.hypot(a.d[3 * k], a.d[3 * k + 1], a.d[3 * k + 2]); max = Math.max(max, d); return d; });
+    m.forEach((d, k) => { const t = limitar(d / (max * .2)); r[a.i[k]] = t * t * (3 - 2 * t); });
+  }
+  return (peitoCache = r);
+}
+
 /** Gera as posições (13.380 vértices, metros, pés em y=0) de um corpo humano real. */
 export function gerarCorpoHumano(p: ParametrosCorpo, pose: PoseCorpo = "repouso") {
   if (!dados) throw new Error("Corpo humano ainda não carregado: chame carregarCorpoHumano().");
   const pos = dados.base.slice(), J = dados.juntas.slice();
-  for (const [nome, w] of pesosAlvos(p)) {
+  // No peito o gênero decide mais rápido: corpo masculino fica de peito masculino mesmo com um pouco de traço
+  // feminino na mistura (e vice-versa); fora do peito a mistura segue linear.
+  const pesos = pesosAlvos(p), pesosPeito = pesosAlvos({ ...p, genero: generoPeito(p.genero) }), peito = mascaraPeito();
+  for (const nome of new Set([...pesos.keys(), ...pesosPeito.keys()])) {
     const a = dados.alvos.get(nome);
     if (!a) continue;
+    const w = pesos.get(nome) ?? 0, wp = pesosPeito.get(nome) ?? 0;
     for (let k = 0; k < a.i.length; k++) {
-      const o = a.i[k] * 3;
-      pos[o] += w * a.d[3 * k] / 1e4; pos[o + 1] += w * a.d[3 * k + 1] / 1e4; pos[o + 2] += w * a.d[3 * k + 2] / 1e4;
+      const c = peito[a.i[k]], f = (w + (wp - w) * c) / 1e4, o = a.i[k] * 3;
+      pos[o] += f * a.d[3 * k]; pos[o + 1] += f * a.d[3 * k + 1]; pos[o + 2] += f * a.d[3 * k + 2];
     }
     for (let k = 0; k < J.length; k++) J[k] += w * a.j[k];
   }
@@ -184,5 +233,6 @@ export function gerarCorpoHumano(p: ParametrosCorpo, pose: PoseCorpo = "repouso"
   let chao = Infinity;
   for (let i = 1; i < pos.length; i += 3) chao = Math.min(chao, pos[i]);
   for (let i = 1; i < pos.length; i += 3) pos[i] -= chao;
+  aproximarPes(pos, p.genero);
   return pos;
 }

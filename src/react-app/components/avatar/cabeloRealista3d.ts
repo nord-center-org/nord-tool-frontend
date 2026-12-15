@@ -18,6 +18,8 @@ export interface OpcoesCabelo {
   detalhe: boolean;
   curto: boolean;
   linhaNatural?: boolean;
+  /** Centro da cabeça (para pentear e fazer o cabelo solto cair por fora dela). */
+  centro?: number[];
 }
 
 const ruido = (i: number) => { const n = Math.sin(i * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
@@ -145,39 +147,96 @@ export function cabeloRealista(o: OpcoesCabelo) {
    * Fios vizinhos formam mechas: ondulam juntos e se juntam na ponta; o comprimento varia (pontas desfiadas).
    */
   function cabeloSolto(c: { comp: number; franja: number; onda: number; cacho: number }) {
-    const n = o.detalhe ? 7000 : 1500, MECHAS = 64, baixo = new T.Vector3(0, -1, 0), fora = new T.Vector3(), roda = new T.Vector3();
+    // Mapa do couro: raio do casco em cada direção a partir do centro da cabeça (θ a partir do alto, φ em volta).
+    const NT = 36, NF = 72, R = new Float32Array(NT * NF), centro = v(o.centro ?? [0, 0, 0]);
+    if (!o.centro) { let n = 0; for (let i = 0; i <= 10; i++) for (let j = 0; j < 24; j++) { centro.add(v(o.ponto(i / 10, j / 24 * 6.28))); n++; } centro.multiplyScalar(1 / n); }
+    const rel = new T.Vector3();
+    const bin = (q: T.Vector3) => { const r = q.length(), th = Math.acos(T.MathUtils.clamp(q.y / r, -1, 1)), f = Math.atan2(q.x, q.z); return [th / Math.PI * NT, (f / (Math.PI * 2) + .5) * NF, r]; };
+    for (let i = 0; i <= 60; i++) for (let j = 0; j < 180; j++) {
+      const [bt, bf, r] = bin(rel.fromArray(o.ponto(i / 60, j / 180 * Math.PI * 2)).sub(centro));
+      const k = Math.min(NT - 1, Math.floor(bt)) * NF + (Math.floor(bf) % NF);
+      R[k] = Math.max(R[k], r);
+    }
+    let thMax = 0;
+    for (let a = 0; a < NT; a++) for (let b = 0; b < NF; b++) if (R[a * NF + b]) thMax = Math.max(thMax, a);
+    for (let passo = 0; passo < 6; passo++) for (let a = 0; a < NT; a++) for (let b = 0; b < NF; b++) {
+      const k = a * NF + b; if (R[k]) continue;
+      let s2 = 0, n = 0;
+      for (const [da, db] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const aa = a + da; if (aa < 0 || aa >= NT) continue; const r = R[aa * NF + (b + db + NF) % NF]; if (r) { s2 += r; n++; } }
+      if (n && a <= thMax + 1) R[k] = s2 / n;
+    }
+    const raioEm = (q: T.Vector3) => {
+      const [bt, bf] = bin(q), a = Math.floor(bt - .5), b = Math.floor(bf - .5), ta = bt - .5 - a, tb = bf - .5 - b;
+      const g = (x: number, y: number) => R[T.MathUtils.clamp(x, 0, NT - 1) * NF + ((y % NF) + NF) % NF];
+      const r00 = g(a, b), r01 = g(a, b + 1), r10 = g(a + 1, b), r11 = g(a + 1, b + 1);
+      if (!r00 || !r01 || !r10 || !r11) return 0;
+      return (r00 * (1 - tb) + r01 * tb) * (1 - ta) + (r10 * (1 - tb) + r11 * tb) * ta;
+    };
+    const larguraCabeca = Math.max(...Array.from({ length: 24 }, (_, j) => Math.abs(o.ponto(.75, j / 24 * 6.28)[0] - centro.x)));
+    const n = o.detalhe ? 9000 : 5200, baixo = new T.Vector3(0, -1, 0), passos = 22;
+    const fiosSoltos: { pts: T.Vector3[]; s: number; mecha: number; comp: number }[] = [];
     for (let i = 0; i < n; i++) {
-      const s = 30000 + i, u0 = Math.sqrt(ruido(s)) * .92, ang = (ruido(s + 1.1) - .5) * Math.PI * 2;
-      const franja = c.franja > 0 && Math.abs(ang) < .8;
-      const lado = ang === 0 ? 1 : Math.sign(ang);
-      const alvo = franja ? ang * .9 : Math.abs(ang) < 1.25 ? lado * (1.25 + .25 * ruido(s + 2.3)) : ang;
-      const pts: T.Vector3[] = [];
-      for (let j = 0; j <= 8; j++) {
-        const t = j / 8, u = u0 + (1 - u0) * t, a = ang + (alvo - ang) * Math.sqrt(t);
-        pts.push(v(o.ponto(u, a, .0004 + .0014 * Math.sin(Math.PI * t) + .0008 * t)));
-      }
-      const saida = pts[pts.length - 1];
-      fora.set(saida.x, 0, saida.z - .004).normalize(); roda.set(-fora.z, 0, fora.x);
-      const mecha = Math.floor((alvo / (Math.PI * 2) + .5) * MECHAS), centro = ((mecha + .5) / MECHAS - .5) * Math.PI * 2;
-      const fase = ruido(mecha + 77) * 6.28, orelha = Math.exp(-(((Math.abs(alvo) - Math.PI / 2) / .45) ** 2));
-      const comp = franja ? c.franja * (.88 + .18 * ruido(s + 3.1)) : c.comp * (.9 + .15 * ruido(s + 3.1)) * (.75 + .25 * Math.min(1, Math.abs(alvo) / 1.6));
-      const passos = franja ? 4 : 14;
-      // Sai do couro na direção em que vinha penteado e curva aos poucos para baixo (sem quina no "ombro" do penteado).
-      const eixo = saida.clone(), dir = saida.clone().sub(pts[pts.length - 2]).normalize(), passo = comp / passos;
-      const entra = dir.dot(fora); if (entra < .15) dir.addScaledVector(fora, .15 - entra).normalize(); // nunca para dentro do pescoço
-      const costas = Math.max(0, -Math.cos(alvo));
+      const s = 30000 + i, u0 = Math.sqrt(ruido(s)) * .96, ang = (ruido(s + 1.1) - .5) * Math.PI * 2;
+      const franja = c.franja > 0 && Math.abs(ang) < .8 && u0 > .45;
+      const raiz = v(o.ponto(u0, ang, 0));
+      // Na frente o couro do penteado desce até a testa; fio só nasce acima da linha do cabelo (rosto livre).
+      if (!franja && raiz.z - centro.z > .015 && raiz.y < centro.y + .03 + .02 * Math.max(0, 1 - Math.abs(raiz.x - centro.x) / .05)) continue;
+      const camada = .0006 + .0045 * ruido(s + 5.2) ** 1.6;
+      const comp = franja ? c.franja * (.9 + .2 * ruido(s + 3.1)) + (1 - u0) * .12 : c.comp * (.88 + .24 * ruido(s + 3.1)) + (1 - u0) * .17;
+      const passo = comp / passos, pts = [raiz.clone()], p = raiz.clone();
+      // Penteado: a partir da risca, para o lado e para trás; na frente nunca para o rosto (a não ser a franja).
+      rel.subVectors(raiz, centro).setY(0).normalize();
+      if (rel.z > 0 && !franja) rel.set(Math.sign(raiz.x - centro.x || 1) * (Math.abs(rel.x) + rel.z), 0, -.25 * rel.z).normalize();
+      const dir = rel.clone().multiplyScalar(franja ? .3 : .7).addScaledVector(baixo, .5).normalize();
+      if (franja) dir.add(new T.Vector3(0, 0, .6)).normalize();
+      let encosta = true;
       for (let j = 1; j <= passos; j++) {
-        const t = j / passos, d = comp * t;
-        dir.lerp(baixo, T.MathUtils.smoothstep(d, 0, franja ? .012 : .045) * .6 + .08).normalize();
-        eixo.addScaledVector(dir, passo);
-        const p = eixo.clone();
-        // Logo abaixo da saída o fio passa por cima da orelha; depois a gravidade e o próprio peso fecham a cortina rente ao pescoço.
-        p.addScaledVector(fora, (franja ? .0015 + .002 * t : .003 + .006 * Math.sqrt(t) - Math.min(.016, d * .11) * (1 - costas)) + .012 * orelha * Math.sin(Math.PI * Math.min(1, d / .07)));
-        p.addScaledVector(roda, (centro - alvo) * .09 * .75 * T.MathUtils.smoothstep(t, .3, 1) + c.onda * Math.sin(d * 42 + fase) * t + .0004 * t * Math.sin(j * 2.3 + s));
-        if (c.cacho) { const g = d / .035 * 6.28 + fase, k = c.cacho * Math.min(1, t * 4); p.addScaledVector(fora, Math.cos(g) * k).addScaledVector(roda, Math.sin(g) * k); }
-        pts.push(p);
+        // Encostado na cabeça o fio segue o penteado; solto no ar, a gravidade manda e ele para de abrir para os lados.
+        if (!encosta) { dir.x *= .55; dir.z *= .55; }
+        dir.addScaledVector(baixo, encosta ? .16 : .4);
+        // Risca: o que nasce na frente segue penteado para o lado até passar da têmpora (o rosto fica livre).
+        if (encosta && !franja && p.z - centro.z > -.02 && Math.abs(p.x - centro.x) < larguraCabeca * .95) dir.x += Math.sign(p.x - centro.x || 1) * .18;
+        // Abaixo da cabeça o peso do cabelo o puxa de leve para o pescoço (a cortina afina em vez de abrir em sino).
+        if (centro.y - p.y > .06) { rel.subVectors(p, centro).setY(0).normalize(); dir.addScaledVector(rel, -.05); }
+        dir.normalize();
+        p.addScaledVector(dir, passo);
+        rel.subVectors(p, centro);
+        const r = raioEm(rel), alvo = r ? r + camada * Math.min(1, j / 3) : 0;
+        encosta = !!alvo && rel.length() < alvo + .004;
+        if (alvo && rel.length() < alvo) {
+          rel.setLength(alvo); p.copy(centro).add(rel);
+          const nn = rel.clone().normalize(), d = dir.dot(nn); if (d < 0) dir.addScaledVector(nn, -d).normalize();
+        }
+        // Pescoço e rosto: o cabelo cai por fora (o resto do corpo é tratado depois, contra a pele de verdade).
+        const dy = centro.y - p.y;
+        if (dy > 0) {
+          const rx = p.x - centro.x, rz = p.z - (centro.z - .012), rr = Math.hypot(rx, rz), pesc = larguraCabeca * .62 + camada;
+          if (rr < pesc) { p.x = centro.x + rx / (rr || 1) * pesc; p.z = centro.z - .012 + rz / (rr || 1) * pesc; }
+        }
+        if (!franja && dy > -.01 && p.z - centro.z > .01 && Math.abs(p.x - centro.x) < larguraCabeca * .93 + camada) p.x = centro.x + Math.sign(p.x - centro.x || 1) * (larguraCabeca * .93 + camada);
+        pts.push(p.clone());
       }
-      fio(pts, largura * .85, corDoFio(s), ruido(s + 4.4), j => j <= 8 ? 0 : ((j - 8) / passos) ** 1.3);
+      const mecha = Math.floor((ang / (Math.PI * 2) + .5) * 44) + 44 * Math.floor(u0 * 2.99);
+      fiosSoltos.push({ pts, s, mecha, comp });
+    }
+    // Mechas: fios vizinhos se juntam na metade solta (média por mecha), ondulam juntos e as pontas desfiam.
+    const somas = new Map<number, { p: T.Vector3[]; n: number }>();
+    for (const f of fiosSoltos) {
+      let m = somas.get(f.mecha); if (!m) { m = { p: f.pts.map(() => new T.Vector3()), n: 0 }; somas.set(f.mecha, m); }
+      f.pts.forEach((q, j) => m!.p[j].add(q)); m.n++;
+    }
+    const roda = new T.Vector3();
+    for (const f of fiosSoltos) {
+      const m = somas.get(f.mecha)!, fase = ruido(f.mecha + 77) * 6.28, junta = .45 + .3 * ruido(f.s + 6.6);
+      f.pts.forEach((q, j) => {
+        const t = j / passos, alvo = m.p[j].clone().multiplyScalar(1 / m.n);
+        q.lerp(alvo, junta * T.MathUtils.smoothstep(t, .4, 1));
+        rel.subVectors(q, centro).setY(0).normalize(); roda.set(-rel.z, 0, rel.x);
+        const d = f.comp * t, k = T.MathUtils.smoothstep(t, .3, .7);
+        q.addScaledVector(roda, c.onda * Math.sin(d * 42 + fase) * k + .0006 * Math.sin(j * 2.3 + f.s) * t);
+        if (c.cacho) { const g = d / .035 * 6.28 + fase, kc = c.cacho * k; q.addScaledVector(rel, Math.cos(g) * kc).addScaledVector(roda, Math.sin(g) * kc); }
+      });
+      fio(f.pts, largura * .8, corDoFio(f.s), ruido(f.s + 4.4), j => ((j / passos) ** 1.4) * T.MathUtils.smoothstep(j / passos, .2, .5));
     }
   }
 
@@ -272,4 +331,30 @@ export function materialCabelo() {
         #include <colorspace_fragment>
       }`,
   });
+}
+
+/** Fios soltos fora de um penteado (barba, pelos): mesmas fitas e o mesmo shader do cabelo, sem balanço. */
+export function geometriaFios(fios: readonly { pts: T.Vector3[]; largura: number; cor: T.Color }[]) {
+  const pos: number[] = [], tan: number[] = [], lado: number[] = [], larg: number[] = [], vv: number[] = [], cor: number[] = [], semente: number[] = [], balanco: number[] = [], idx: number[] = [];
+  const t0 = new T.Vector3();
+  fios.forEach((f, s) => {
+    const base = pos.length / 3, n = f.pts.length;
+    f.pts.forEach((p, j) => {
+      t0.subVectors(f.pts[Math.min(n - 1, j + 1)], f.pts[Math.max(0, j - 1)]).normalize();
+      const t = j / (n - 1), w = f.largura * (1 - T.MathUtils.smoothstep(t, .55, 1) * .92);
+      for (const l of [-1, 1]) { pos.push(p.x, p.y, p.z); tan.push(t0.x, t0.y, t0.z); lado.push(l); larg.push(w); vv.push(t); cor.push(f.cor.r, f.cor.g, f.cor.b); semente.push(ruido(s + .37)); balanco.push(0); }
+      if (j < n - 1) { const k = base + j * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    });
+  });
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute("tangente", new T.Float32BufferAttribute(tan, 3));
+  g.setAttribute("lado", new T.Float32BufferAttribute(lado, 1));
+  g.setAttribute("largura", new T.Float32BufferAttribute(larg, 1));
+  g.setAttribute("ao", new T.Float32BufferAttribute(vv, 1));
+  g.setAttribute("corFio", new T.Float32BufferAttribute(cor, 3));
+  g.setAttribute("semente", new T.Float32BufferAttribute(semente, 1));
+  g.setAttribute("solto", new T.Float32BufferAttribute(balanco, 1));
+  g.setIndex(idx); g.computeBoundingSphere();
+  return g;
 }
