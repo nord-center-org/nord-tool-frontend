@@ -3,6 +3,7 @@ import { IDX_BASE_BLENDER, INDICES_PELE_BASE_BLENDER, POS_BASE_BLENDER } from ".
 import { CONFIG_BASE_AVATAR, CORES_PELE_BASE, type ConfigBaseAvatar } from "./configBaseAvatar.ts";
 import { detalhesBaseAvatarBlender, deformarExpressoesBaseBlender, encaixarCabeloAvatarBlender } from "./detalhesBaseAvatarBlender.ts";
 import { montarRoupasBaseAvatarBlender } from "./roupasBaseAvatarBlender.ts";
+import { oclusaoCavidades } from "./oclusaoAvatar.ts";
 import { tonsPeleAvatar } from "./peleAvatarRealista.ts";
 import { superficieEstudio } from "./superficieEstudio3d.ts";
 import { gerarCorpoHumano, parametrosCorpo } from "./corpoHumano.ts";
@@ -53,7 +54,10 @@ export function geometriaBaseAvatarBlender(m:ConfigBaseAvatar["medidas"]={}, apa
     // A base aprovada no Blender continua sendo a referência de regiões (roupa, tons de pele, máscaras do rosto):
     // a topologia é a mesma do corpo humano, vértice a vértice.
     referenciaRoupa=Float32Array.from(inteiro16(POS_BASE_BLENDER,true),n=>n/10000);
-    peleBase=tonsPeleAvatar(referenciaRoupa);
+    // Tom regional e sombra das cavidades (orelhas, narinas, dedos, axilas) vêm da base de referência:
+    // ficam iguais em qualquer pose ou ajuste, sem a pele "piscar" ao mexer num controle.
+    const ao=oclusaoCavidades(referenciaRoupa,faces,referenciaRoupa.length/3);
+    peleBase=tonsPeleAvatar(referenciaRoupa).map((v,i)=>v*ao[(i/3)|0]);
   }
   const ref=referenciaRoupa;
   // O corpo vem inteiro de corpos humanos reais; os controles só escolhem a mistura.

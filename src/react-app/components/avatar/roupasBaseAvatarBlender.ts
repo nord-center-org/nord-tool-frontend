@@ -4,6 +4,7 @@ import { FUNCOES } from "../../utils/avatar.ts";
 import { CORES_CALCA, PECAS_INTEIRAS, pecasAvatar, type AvatarConfigEstudio as AvatarConfig, type PecaBaixo, type PecaCima } from "../../utils/avatarEstudio.ts";
 import { PALETA_ESTUDIO } from "../../utils/avatarEstudio.ts";
 import { pesoBracoCorpoHumano } from "./corpoHumano.ts";
+import { oclusaoCavidades } from "./oclusaoAvatar.ts";
 import { POS_BASE_BLENDER } from "./dadosBaseAvatarBlender.ts";
 import { superficieEstudio } from "./superficieEstudio3d.ts";
 
@@ -29,13 +30,13 @@ function posOriginal(){
 
 // Marcos da base de referência: pulso ~1.03, cotovelo ~1.18, cintura 1.039, joelho ~.48, tornozelo ~.07.
 export const CORTES_CIMA:Record<PecaCima,CorteCima>={
-  camiseta:{manga:1.222,gola:"redonda",barra:1.0,volume:.012,suavizar:10,cor:"#357177"},
+  camiseta:{manga:1.222,gola:"redonda",barra:1.0,volume:.012,suavizar:16,cor:"#357177"},
   regata:{manga:2,semManga:true,gola:"redonda",barra:1.0,volume:.009,suavizar:8,cor:"#b9483f"},
   mangaLonga:{manga:1.035,gola:"redonda",barra:1.0,volume:.012,suavizar:10,punho:true,cor:"#6d5a7a"},
   polo:{manga:1.235,gola:"colarinho",barra:.995,volume:.013,suavizar:10,vista:"polo",golaAlta:.022,cor:"#3c547f"},
-  camisaSocial:{manga:1.03,gola:"colarinho",barra:.985,volume:.014,suavizar:11,vista:"botoes",punho:true,golaAlta:.028,cor:"#dddcd0"},
-  moletom:{manga:1.03,gola:"alta",barra:.975,volume:.026,suavizar:14,punho:true,cor:"#59626b"},
-  jaqueta:{manga:1.03,gola:"alta",barra:.965,volume:.031,suavizar:14,vista:"ziper",punho:true,golaAlta:.045,cor:"#2f3a4a"},
+  camisaSocial:{manga:1.03,gola:"colarinho",barra:.985,volume:.014,suavizar:20,vista:"botoes",punho:true,golaAlta:.028,cor:"#dddcd0"},
+  moletom:{manga:1.03,gola:"alta",barra:.975,volume:.026,suavizar:30,punho:true,cor:"#59626b"},
+  jaqueta:{manga:1.03,gola:"alta",barra:.965,volume:.031,suavizar:30,vista:"ziper",punho:true,golaAlta:.045,cor:"#2f3a4a"},
   vestido:{manga:2,semManga:true,gola:"alca",barra:1.0,volume:.009,suavizar:9,cor:"#8f4c5c"},
   vestidoLongo:{manga:2,semManga:true,gola:"v",barra:1.0,volume:.009,suavizar:9,cor:"#343b4d"},
   macacao:{manga:1.235,gola:"colarinho",barra:.95,volume:.02,suavizar:12,vista:"ziper",golaAlta:.02,cor:"#2c4f7c"},
@@ -290,6 +291,9 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   }
   const total=quantidade+extra.length;
   const todas=new Float32Array(total*3), todasCores=new Float32Array(total*3), todasForcas=new Float32Array(total);
+  // Vincos e dobras do tecido pegam um pouco de sombra de contato.
+  const ao=oclusaoCavidades(coords,m.faces,quantidade,nome==="sapato"?.25:.42,6);
+  for(let j=0;j<quantidade;j++)for(let c=0;c<3;c++)cores[3*j+c]*=ao[j];
   todas.set(coords);todasCores.set(cores);todasForcas.set(forca);
   for(const [k,e] of extra.entries()){
     const i=(quantidade+k)*3, j=e.j*3;
@@ -342,7 +346,7 @@ function fechamento(tipo:"botoes"|"polo"|"ziper",coords:Float32Array,refs:Float3
  * Saias e a parte de baixo dos vestidos não acompanham as pernas: são um cone de tecido
  * medido no corpo (cintura e quadril) que cai livre até a barra, com pregas suaves.
  */
-function saiaSolta(corpo:T.Mesh,yBarraRef:number,yTopoRef:number,base:T.Color,estampa:string,pregas:number){
+function saiaSolta(corpo:T.Mesh,yBarraRef:number,yTopoRef:number,base:T.Color,estampa:string,pregas:number,folga=.012){
   const g=corpo.geometry, p=g.getAttribute("position");
   const orig=(g.getAttribute("referenciaRoupa")?.array as Float32Array|undefined)??posOriginal();
   if(p.count!==orig.length/3)return null;
@@ -392,7 +396,7 @@ function saiaSolta(corpo:T.Mesh,yBarraRef:number,yTopoRef:number,base:T.Color,es
     for(let k=0;k<=aneis;k++){
       const y=T.MathUtils.lerp(yTopo,yBarra,k/aneis), t=k/aneis, r=perfis[k];
       // Justa no quadril, onde as mãos encostam; abre só da metade para baixo.
-      const evase=.012+.055*Math.max(0,(t-.3)/.7)**1.4;
+      const evase=folga+.055*Math.max(0,(t-.3)/.7)**1.4;
       for(let s=0;s<=seg;s++){
         const ang=s/seg*Math.PI*2;
         const prega=1+.035*t*Math.sin(ang*pregas+1.3)+.012*t*Math.sin(ang*pregas*2.3);
@@ -456,7 +460,9 @@ export function montarRoupasBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfi
   if(baixo){
     const cor=new T.Color(c.corCalca&&c.corCalca!=="padrao"?CORES_CALCA[c.corCalca]:cima==="macacao"?CORTES_CIMA.macacao.cor:CORES_BAIXO[baixo]);
     if(baixo==="saia"||baixo==="saiaLonga"){
-      const s=saiaSolta(corpo,baixo==="saia"?.52:.14,1.02,cor,"lisa",baixo==="saia"?9:13);
+      // A blusa fica por dentro da saia: o cós passa por fora do tecido de cima.
+      const folga=cima?CORTES_CIMA[cima].volume+.016:.012;
+      const s=saiaSolta(corpo,baixo==="saia"?.52:.14,1.02,cor,"lisa",baixo==="saia"?9:13,folga);
       if(s)raiz.add(s);
     }else{
       const k=CORTES_BAIXO[cima==="macacao"?"calca":baixo];
