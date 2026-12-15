@@ -1,5 +1,5 @@
 /**
- * Batalha de Banda: regras puras do jogo de ritmo (60 passos por segundo), de 1 a 8 jogadores, cada um na própria
+ * Guitar hero: regras puras do jogo de ritmo (60 passos por segundo), de 1 a 8 jogadores, cada um na própria
  * pista de 4 trilhas (← ↓ ↑ →). A música é gerada pela semente e pelo andamento; todos tocam a mesma partitura.
  *
  * - A nota cai até a linha; apertar a direção da trilha na hora acerta (perfeito ±50 ms, ótimo ±100 ms, bom ±150 ms).

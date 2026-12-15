@@ -1,3 +1,4 @@
+import { nomeJogo } from "@/react-app/utils/games/catalogo";
 import { useCallback, type ComponentProps } from "react";
 import MolduraPartida, { type VagaJogo } from "../../comum/MolduraPartida";
 import type { ModoCartas } from "@/react-app/utils/games/cartas";
@@ -18,7 +19,7 @@ export default function CartasDaVirada({ vagas, modo, mesa, ...resto }: Comum & 
     (caixa, ganchos) => criarMotorCartas(caixa, vagas, modo, mesa, ganchos, true), [vagas, modo, mesa]);
   return (
     <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={104}
-      titulo="UNO" contagemNoMotor telaLimpa controlesNaMesa modoRotulo={vagas.length === 1 ? `${ROTULOS[modo]} contra 3 bots` : ROTULOS[modo]}
+      titulo={nomeJogo("cartas")} contagemNoMotor telaLimpa controlesNaMesa modoRotulo={vagas.length === 1 ? `${ROTULOS[modo]} contra 3 bots` : ROTULOS[modo]}
       detalhe={`${MESAS_CARTAS[mesa].nome} · ${REGRA[modo]}`}
       botoes={{ a: "Jogar", b: "Comprar" }}
       ajudaTeclado="Setas escolhem a carta; para baixo marca ou desmarca; Espaco joga; X compra ou cancela; para cima grita UNO!"

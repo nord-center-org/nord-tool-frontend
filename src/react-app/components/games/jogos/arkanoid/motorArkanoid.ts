@@ -5,7 +5,7 @@ import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum
 
 const CORES=["#38bdf8","#fb7185","#fbbf24","#a78bfa","#34d399","#fb923c","#f472b6","#a3e635"];
 export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoArkanoid,ganchos:GanchosMotor):MotorJogo{
- const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","Arena Quebra-Blocos");caixa.appendChild(canvas);const ctx=canvas.getContext("2d")!;
+ const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","Arena Arkanoid");caixa.appendChild(canvas);const ctx=canvas.getContext("2d")!;
  let w=1,h=1,dpr=1,estado:EstadoArk|null=null;let avisados=new Set<number>();
  function redimensionar(){dpr=Math.min(2,window.devicePixelRatio||1);w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-8);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);}
  redimensionar();const ro=new ResizeObserver(redimensionar);ro.observe(caixa);

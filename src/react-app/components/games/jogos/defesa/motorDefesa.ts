@@ -21,10 +21,10 @@ export const ICONE_TORRE: Record<TipoTorre, string> = { flecha: "🏹", canhao: 
 const COR_INIMIGO: Record<TipoInimigo, string> = { normal: "#dc2626", rapido: "#f59e0b", blindado: "#6b7280", chefe: "#7e22ce" };
 const RAIO_INIMIGO: Record<TipoInimigo, number> = { normal: 0.35, rapido: 0.28, blindado: 0.45, chefe: 0.8 };
 
-/** Motor da Defesa de Base (canvas 2D, vista de cima): estrada, pontos de obra, torres, inimigos, cristais e a base. */
+/** Motor da Tower Defense (canvas 2D, vista de cima): estrada, pontos de obra, torres, inimigos, cristais e a base. */
 export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoDefesa, mapa: MapaDefesa, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mapa da Defesa de Base");
+  canvas.setAttribute("aria-label", "Mapa da Tower Defense");
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

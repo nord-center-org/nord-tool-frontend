@@ -41,12 +41,12 @@ function miniPeca(ctx: CanvasRenderingContext2D, tipo: TipoPeca, cx: number, cy:
 }
 
 /**
- * Motor do Encaixe Versus (canvas 2D): até 8 tabuleiros lado a lado, cada um com o avatar de corpo inteiro, a peça
+ * Motor do Tetris (canvas 2D): até 8 tabuleiros lado a lado, cada um com o avatar de corpo inteiro, a peça
  * guardada, as próximas, o fantasma, a barra de lixo chegando, o flash das linhas limpas e o "K.O." de quem caiu.
  */
 export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoEncaixe, tema: TemaEncaixe, ganchos: GanchosMotor, segundos?: number): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Tabuleiros do Encaixe Versus");
+  canvas.setAttribute("aria-label", "Tabuleiros do Tetris");
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

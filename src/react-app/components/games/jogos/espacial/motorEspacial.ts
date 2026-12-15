@@ -6,10 +6,10 @@ import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum
 import { som } from "../../audio/sintetizador";
 import { CORES_JOGADORES, spriteDoAvatar } from "../../central/sprites";
 
-/** Motor da Corrida Espacial (canvas 2D): estrelas, planetas com brilho, anéis numerados, naves com o rosto do piloto. */
+/** Motor da Space Run (canvas 2D): estrelas, planetas com brilho, anéis numerados, naves com o rosto do piloto. */
 export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoEspacial, setor: Setor, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Espaço da Corrida Espacial");
+  canvas.setAttribute("aria-label", "Espaço da Space Run");
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

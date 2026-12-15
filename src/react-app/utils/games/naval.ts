@@ -1,5 +1,5 @@
 /**
- * Guerra Naval: regras puras da batalha naval por turnos (60 passos por segundo), de 1 a 8 frotas.
+ * Naval war: regras puras da batalha naval por turnos (60 passos por segundo), de 1 a 8 frotas.
  *
  * - Grade 10 × 10 por frota com 5 navios (5, 4, 3, 3 e 2) sorteados sem se encostar (nem na diagonal).
  * - Na sua vez, mire numa frota rival e atire: água, acerto ou "afundou!" (o navio afundado é anunciado).

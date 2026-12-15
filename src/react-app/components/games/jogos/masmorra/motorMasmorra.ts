@@ -19,10 +19,10 @@ export type TemaMasmorra = keyof typeof TEMAS_MASMORRA;
 const NOME_ITEM = { coracao: "+Coração", vidaMax: "+Vida máx.", dano: "+Dano", velocidade: "+Velocidade", moeda: "+10", chave: "CHAVE!" } as const;
 interface Particula { x: number; y: number; vx: number; vy: number; t: number; vida: number; cor: string }
 
-/** Motor da Fuga da Masmorra (canvas 2D, visão de cima): a sala atual, portas, monstros, golpes e o minimapa. */
+/** Motor da Dungeon Knight (canvas 2D, visão de cima): a sala atual, portas, monstros, golpes e o minimapa. */
 export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoMasmorra, tema: TemaMasmorra, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Sala da Fuga da Masmorra");
+  canvas.setAttribute("aria-label", "Sala da Dungeon Knight");
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

@@ -1,5 +1,5 @@
 /**
- * Caos Urbano: regras puras (60 passos por segundo), de 1 a 8 carros numa cidade em grade (o motor desenha em 3D).
+ * Fast and Furious: regras puras (60 passos por segundo), de 1 a 8 carros numa cidade em grade (o motor desenha em 3D).
  *
  * - O carro acelera sozinho; ↓ freia e dá ré, ←/→ vira. A segurado é o nitro (gasta a barra, que recarrega devagar). B é o freio de
  *   mão: o carro derrapa (vira mais e perde velocidade, deixando marca no asfalto).

@@ -20,13 +20,13 @@ const COR_DRIFT = ["#ffffff", "#38bdf8", "#fb923c", "#c084fc"];
 const LARGURA_FOLHA = 128;
 const ALTURA_FOLHA = 48 * 7;
 
-/** Motor do Kart Turbo & Balões (three.js): pista em fita, karts com o avatar ao volante, itens e balões. */
+/** Motor do Nord Kart Deluxe (three.js): pista em fita, karts com o avatar ao volante, itens e balões. */
 export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoKart, pista: PistaKart, ganchos: GanchosMotor): MotorJogo {
   const tema = PISTAS_KART[pista];
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Pista do Kart Turbo & Balões");
+  renderer.domElement.setAttribute("aria-label", "Pista do Nord Kart Deluxe");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);
   const cena = new THREE.Scene();

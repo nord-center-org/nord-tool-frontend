@@ -19,12 +19,12 @@ export type TemaNaval = keyof typeof TEMAS_NAVAL;
 interface Particula { x: number; y: number; vx: number; vy: number; t: number; vida: number; cor: string; r: number }
 
 /**
- * Motor da Guerra Naval (canvas 2D): uma grade por frota no mar animado, com a mira de quem está na vez, fumaça e
+ * Motor da Naval war (canvas 2D): uma grade por frota no mar animado, com a mira de quem está na vez, fumaça e
  * fogo nos acertos, respingo na água, o casco dos navios afundados e, no fim, todas as frotas reveladas.
  */
 export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoNaval, tema: TemaNaval, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mar da Guerra Naval");
+  canvas.setAttribute("aria-label", "Mar da Naval war");
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

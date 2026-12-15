@@ -1,3 +1,4 @@
+import { nomeJogo } from "@/react-app/utils/games/catalogo";
 import { useCallback, type ComponentProps } from "react";
 import MolduraPartida, { type VagaJogo } from "../../comum/MolduraPartida";
 import { criarMotorTruco } from "./motorTruco";
@@ -14,7 +15,7 @@ export default function VazaBlefe({ vagas, modo, ...resto }: PropsComuns & { vag
     (caixa, ganchos) => criarMotorTruco(caixa, vagas, modo, ganchos), [vagas, modo]);
   return (
     <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={0}
-      titulo="Truco" modoRotulo={"Truco " + ROTULO[modo]}
+      titulo={nomeJogo("truco")} modoRotulo={"Truco " + ROTULO[modo]}
       detalhe={modo === "rapido" ? "Paulista · partida rápida até seis tentos" : modo === "paulista" ? "Manilha definida pela vira · alvo de 12 tentos" : "Manilhas fixas · mão inicial de 2 tentos"}
       botoes={{ a: "Jogar / aceitar", b: "Truco / correr" }}
       ajudaTeclado="←/→ escolhe a carta · Espaço/Z joga ou aceita · X/Shift pede Truco ou corre · ↓ corre durante a aposta · Esc/P pausa"

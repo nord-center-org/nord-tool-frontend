@@ -21,10 +21,10 @@ const COR_PEIXE: Record<TipoPeixe, [string, string]> = {
   atum: ["#60a5fa", "#1e3a8a"], tubarao: ["#94a3b8", "#334155"], aguaviva: ["rgba(244,114,182,.65)", "#f9a8d4"],
 };
 
-/** Motor da Pescaria & Submarino (canvas 2D, vista de lado): céu, mar, fundo, barcos com linha, submarinos e peixes. */
+/** Motor da Deep fishing (canvas 2D, vista de lado): céu, mar, fundo, barcos com linha, submarinos e peixes. */
 export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoPescaria, mar: MarPescaria, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mar da Pescaria & Submarino");
+  canvas.setAttribute("aria-label", "Mar da Deep fishing");
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

@@ -18,10 +18,10 @@ const ESCALA = [0, 3, 5, 7, 10, 12, 15, 17];
 const PROGRESSAO = [0, 5, 3, 7];
 const RAIZ = 110;
 
-/** Motor da Batalha de Banda (canvas 2D): uma pista de 4 trilhas por pessoa, a música tocada no compasso das notas. */
+/** Motor da Guitar hero (canvas 2D): uma pista de 4 trilhas por pessoa, a música tocada no compasso das notas. */
 export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoRitmo, andamento: Andamento, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Palco da Batalha de Banda");
+  canvas.setAttribute("aria-label", "Palco da Guitar hero");
   canvas.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

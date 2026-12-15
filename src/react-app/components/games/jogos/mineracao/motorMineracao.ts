@@ -18,10 +18,10 @@ export type MinaMineracao = keyof typeof MINAS;
 
 const COR_MINERIO: Partial<Record<Bloco, string>> = { 5: "#e2e8f0", 6: "#facc15", 7: "#67e8f9" };
 
-/** Motor da Corrida do Ouro (canvas 2D, vista de lado): subsolo em blocos, mineiros, dinamite, carrinhos e lava. */
+/** Motor da Dynamike Rush (canvas 2D, vista de lado): subsolo em blocos, mineiros, dinamite, carrinhos e lava. */
 export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoMineracao, mina: MinaMineracao, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mina da Corrida do Ouro");
+  canvas.setAttribute("aria-label", "Mina da Dynamike Rush");
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

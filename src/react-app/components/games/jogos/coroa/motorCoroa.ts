@@ -12,10 +12,10 @@ export const VISUAL_ARENA: Record<Arena, { nome: string; ceu: [string, string]; 
   nuvens: { nome: "Nuvens", ceu: ["#38bdf8", "#1e3a8a"], plataforma: "#e0f2fe", borda: "#ffffff" },
 };
 
-/** Motor da Coroa Maldita (canvas 2D, vista de lado): plataformas, a coroa (ou a bomba) e os corpos animados. */
+/** Motor da Usurper (canvas 2D, vista de lado): plataformas, a coroa (ou a bomba) e os corpos animados. */
 export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCoroa, arena: Arena, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Arena da Coroa Maldita");
+  canvas.setAttribute("aria-label", "Arena da Usurper");
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

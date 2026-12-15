@@ -22,12 +22,12 @@ const NOME_BANCADA = { arma: "Arma", vida: "Vida", dano: "Dano" } as const;
 interface Particula { x: number; y: number; vx: number; vy: number; t: number; vida: number; cor: string; r: number }
 
 /**
- * Motor da Horda Zumbi (canvas 2D, visão de cima): a casa com portas de tábuas e bancadas, zumbis, tiros, sangue e a
+ * Motor da Call of zombie (canvas 2D, visão de cima): a casa com portas de tábuas e bancadas, zumbis, tiros, sangue e a
  * escuridão da noite cortada pelas lanternas de cada jogador.
  */
 export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoHorda, cenario: CenarioHorda, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mapa da Horda Zumbi");
+  canvas.setAttribute("aria-label", "Mapa da Call of zombie");
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

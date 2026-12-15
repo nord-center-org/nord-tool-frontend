@@ -1,5 +1,5 @@
 /**
- * Kart Turbo & Balões: regras puras (60 passos por segundo), de 1 a 8 pilotos. A física é no plano (x, z); o motor
+ * Nord Kart Deluxe: regras puras (60 passos por segundo), de 1 a 8 pilotos. A física é no plano (x, z); o motor
  * desenha em 3D.
  *
  * - O kart acelera sozinho; ←/→ vira e ↓ freia. Segurar A numa curva faz drift, que carrega o turbo em três níveis

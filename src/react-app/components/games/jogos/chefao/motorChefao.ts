@@ -16,10 +16,10 @@ export const CHEFES: Record<TipoChefe, { nome: string; chao: [string, string]; c
 };
 const RAIO_CHEFE = 2.3;
 
-/** Motor do Chefão Colossal (canvas 2D): arena vista de cima, o chefe, os avisos no chão, os pilares e os heróis. */
+/** Motor do Big Boss (canvas 2D): arena vista de cima, o chefe, os avisos no chão, os pilares e os heróis. */
 export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoChefao, chefe: TipoChefe, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Arena do Chefão Colossal");
+  canvas.setAttribute("aria-label", "Arena do Big Boss");
   canvas.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

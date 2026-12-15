@@ -1,5 +1,5 @@
 /**
- * Chefão Colossal: regras puras do cooperativo contra um chefe gigante (60 passos por segundo), de 1 a 8 jogadores,
+ * Big Boss: regras puras do cooperativo contra um chefe gigante (60 passos por segundo), de 1 a 8 jogadores,
  * numa arena 2D vista de cima.
  *
  * - Setas andam; A atira (mira sozinha: lacaio colado, pilares do escudo, lacaios por perto, o chefe); B dá uma esquiva
