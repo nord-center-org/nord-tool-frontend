@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-banco-imobiliario-3d",
+    data: "2026-12-15",
+    titulo: "Banco imobiliário em 3D",
+    texto: "As 40 casas agora ocupam espaços próprios no tabuleiro. Peões, dados e construções mostram o que acontece a cada turno.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
