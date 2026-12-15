@@ -1,3 +1,4 @@
+import { criarMina3D, posMineiro } from "./Mina3D";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
@@ -18,32 +19,37 @@ export type MinaMineracao = keyof typeof MINAS;
 
 const COR_MINERIO: Partial<Record<Bloco, string>> = { 5: "#e2e8f0", 6: "#facc15", 7: "#67e8f9" };
 
-/** Motor da Dynamike Rush (canvas 2D, vista de lado): subsolo em blocos, mineiros, dinamite, carrinhos e lava. */
+/** Dynamike Rush: caverna lateral 3D, HUD e fallback em Canvas. */
 export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoMineracao, mina: MinaMineracao, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Mina da Dynamike Rush");
-  canvas.className = "rounded-lg";
+  canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   const M = MINAS[mina];
+  const superfície=mina==="deserto"?"#e5b95b":mina==="cristal"?"#ac97f4":"#8ead46";
+  const visual3d=criarMina3D(caixa,canvas,M,superfície,CORES_JOGADORES);
   const folhas = vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
   let estado: EstadoMineracao | null = null;
   let pendentes: unknown[] = [];
+  let antes:{x:number;y:number}[]=[];
   let w = 0, h = 0, t = 20, tempo = 0, tremor = 0;
   const parts: { x: number; y: number; vx: number; vy: number; t: number; vida: number; cor: string }[] = [];
   const textos: { x: number; y: number; texto: string; cor: string; t: number }[] = [];
   let faixa: { texto: string; cor: string; t: number } | null = null;
 
   function redimensionar() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(1.65, window.devicePixelRatio || 1);
     const cw = Math.max(1, caixa.clientWidth - 8), ch = Math.max(1, caixa.clientHeight - 8);
-    t = Math.max(6, Math.min(cw / LW, ch / LH));
+    t = Math.max(.15, Math.min(cw / LW, ch / LH));
     w = t * LW; h = t * LH;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    visual3d?.redimensionar(w,h,dpr);
   }
   redimensionar();
+  const observador=new ResizeObserver(redimensionar);observador.observe(caixa);
 
   const poeira = (x: number, y: number, cor: string, n: number) => {
     for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 3; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, t: 0, vida: 0.5, cor }); }
@@ -67,37 +73,45 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   }
 
   return {
-    slot: criarSlotNativo("mineracao", [modo, mina], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; pendentes = []; }),
+    slot: criarSlotNativo("mineracao", [modo, mina], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; pendentes = []; antes=[]; parts.length=0; textos.length=0; }),
     iniciarRodada() {
       estado = novaPartidaMineracao({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
-      parts.length = 0; textos.length = 0; faixa = null; pendentes = [];
+      parts.length = 0; textos.length = 0; faixa = null; pendentes = []; antes=[];
     },
     passo(entradas: Entrada[]) {
       const e = estado;
       if (!e) return null;
       const fim = () => ({ vencedor: e.vencedor, pontos: e.jogadores.map(j => j.pontos) });
       if (e.terminado) return fim();
+      antes=e.jogadores.map(({x,y})=>({x,y}));
       passoMineracao(e, entradas);
       efeitosDoPasso(e);
       if (pendentes.length < 400) pendentes.push(...e.eventos);
       return e.terminado ? fim() : null;
     },
-    desenhar(_alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
+    desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const e = estado;
       if (!e) return;
       tempo += dt;
       tremor = Math.max(0, tremor - dt);
+      ctx.clearRect(0,0,w,h);
       ctx.save();
-      if (tremor > 0) ctx.translate((Math.random() - 0.5) * tremor * 12, (Math.random() - 0.5) * tremor * 12);
+      const alpha=fase==="jogando"?alfa:1;
+      const visual=visual3d?.pintar(e,antes,alpha,tempo)??false;
+      canvas.dataset.visual=visual?"3d":"2d";
+      canvas.dataset.mineiros=String(e.jogadores.length);
+      if(!visual){
       const ceu = ctx.createLinearGradient(0, 0, 0, CHAO * t);
       ceu.addColorStop(0, M.ceu[0]); ceu.addColorStop(1, M.ceu[1]);
       ctx.fillStyle = ceu; ctx.fillRect(-20, -20, w + 40, CHAO * t + 20);
       ctx.fillStyle = M.fundo; ctx.fillRect(-20, CHAO * t, w + 40, h - CHAO * t + 20);
+      }
       // Blocos (com rachaduras pelo dano e brilho nos minérios).
       for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
         const b = bloco(e, x, y);
         if (!b) continue;
         const X = x * t, Y = y * t;
+        if(!visual){
         ctx.fillStyle = corBloco(b); ctx.fillRect(X, Y, t + 0.5, t + 0.5);
         ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(X, Y + t * 0.8, t, t * 0.2);
         if (y === CHAO && b === 1) { ctx.fillStyle = mina === "deserto" ? "#fbbf24" : "#65a30d"; ctx.fillRect(X, Y, t + 0.5, t * 0.22); }
@@ -107,11 +121,12 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
           for (const [px, py] of [[0.3, 0.3], [0.65, 0.5], [0.4, 0.7]]) { ctx.beginPath(); ctx.arc(X + px * t, Y + py * t, t * (b === 7 ? 0.13 : 0.11), 0, Math.PI * 2); ctx.fill(); }
           if (Math.sin(tempo * 3 + x * 7 + y) > 0.9) { ctx.fillStyle = "#fff"; ctx.fillRect(X + t * 0.6, Y + t * 0.25, 2, 2); }
         }
+        }
         const dano = e.danos[y * LW + x];
         if (dano > 0) { ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X + t * 0.2, Y + t * 0.2); ctx.lineTo(X + t * 0.5, Y + t * 0.55); ctx.lineTo(X + t * 0.8, Y + t * 0.35); if (dano > 1) { ctx.moveTo(X + t * 0.5, Y + t * 0.55); ctx.lineTo(X + t * 0.45, Y + t * 0.9); } ctx.stroke(); }
       }
       // Carrinhos.
-      for (const c of CARRINHOS) {
+      if(!visual)for (const c of CARRINHOS) {
         const X = c * t, Y = CHAO * t;
         ctx.fillStyle = "#475569"; ctx.fillRect(X - t * 0.9, Y - t * 0.85, t * 1.8, t * 0.6);
         ctx.fillStyle = "#facc15"; ctx.fillRect(X - t * 0.7, Y - t * 1.0, t * 1.4, t * 0.2);
@@ -126,10 +141,10 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
         for (let x = 0; x <= LW; x += 0.5) ctx.lineTo(x * t, Y + Math.sin(x * 1.3 + tempo * 3) * t * 0.12);
         ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
       }
-      // Dinamites.
-      for (const d of e.dinamites) {
-        ctx.fillStyle = "#dc2626"; ctx.fillRect(d.x * t - t * 0.12, d.y * t - t * 0.3, t * 0.24, t * 0.5);
-        if (Math.sin(tempo * 30) > 0) { ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.arc(d.x * t, d.y * t - t * 0.4, t * 0.1, 0, Math.PI * 2); ctx.fill(); }
+      // Marcador abstrato de evento, nas mesmas coordenadas da simulação.
+      if(!visual)for(const d of e.dinamites){
+        ctx.strokeStyle="#f7ce85";ctx.lineWidth=Math.max(.8,t*.045);
+        ctx.beginPath();ctx.arc(d.x*t,(d.y-.12)*t,t*(.19+.055*Math.sin(tempo*13+d.id)),0,Math.PI*2);ctx.stroke();
       }
       // Mineiros, com a lanterna do capacete e o bloco que a picareta alcança.
       e.jogadores.forEach((j, k) => {
@@ -138,17 +153,18 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
           const a = alvoDaPicareta(j);
           if (bloco(e, a.x, a.y) > 0) { ctx.strokeStyle = CORES_JOGADORES[k % 8]; ctx.lineWidth = 2; ctx.strokeRect(a.x * t + 1, a.y * t + 1, t - 2, t - 2); }
         }
-        if (j.y > CHAO) {
-          const luz = ctx.createRadialGradient(j.x * t, j.y * t, 0, j.x * t, j.y * t, t * 2.4);
+        const p=posMineiro(j,antes[k],alpha);
+        if (p.y > CHAO) {
+          const luz = ctx.createRadialGradient(p.x*t,p.y*t,0,p.x*t,p.y*t,t*2.4);
           luz.addColorStop(0, "rgba(254,240,138,.25)"); luz.addColorStop(1, "rgba(254,240,138,0)");
-          ctx.fillStyle = luz; ctx.fillRect(j.x * t - t * 2.4, j.y * t - t * 2.4, t * 4.8, t * 4.8);
+          ctx.fillStyle = luz; ctx.fillRect(p.x*t-t*2.4,p.y*t-t*2.4,t*4.8,t*4.8);
         }
         const comemora = (fase === "fimRodada" || fase === "fimPartida") && vencedor === k;
         ctx.globalAlpha = j.atordoado > 0 && Math.sin(tempo * 20) > 0 ? 0.5 : 1;
-        desenharCorpo(ctx, folhas[k], j.lado < 0 ? "esquerda" : "direita", comemora ? "vitoria" : j.vx ? "andando" : "parado", tempo + k * 0.3, j.x * t, (j.y + 0.45) * t, t * 1.1);
+        if(!visual)desenharCorpo(ctx, folhas[k], j.lado < 0 ? "esquerda" : "direita", comemora ? "vitoria" : j.vx ? "andando" : "parado", tempo + k * 0.3, p.x*t,(p.y+.45)*t, t * 1.1);
         ctx.globalAlpha = 1;
-        ctx.fillStyle = CORES_JOGADORES[k % 8]; ctx.fillRect(j.x * t - t * 0.3, (j.y - 0.62) * t, t * 0.6, t * 0.14);
-        if (j.carga.length) { ctx.font = `800 ${Math.max(9, t * 0.42)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fde68a"; ctx.fillText(`⛏${j.carga.length}`, j.x * t, (j.y - 1) * t); }
+        ctx.fillStyle = CORES_JOGADORES[k % 8]; ctx.fillRect(p.x*t-t*.3,(p.y-.62)*t,t*.6,t*.095);
+        if (j.carga.length) { ctx.font = `800 ${Math.max(9, t * 0.42)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fde68a"; ctx.fillText(`⛏${j.carga.length}`, p.x*t,(p.y-.93)*t); }
       });
       for (let k = parts.length - 1; k >= 0; k--) {
         const p = parts[k]; p.t += dt;
@@ -158,6 +174,7 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
       }
       ctx.globalAlpha = 1;
       ctx.restore();
+      if(tremor>0){ctx.fillStyle=`rgba(245,213,170,${tremor*.20})`;ctx.fillRect(0,0,w,2);}
       ctx.font = "800 13px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       for (let k = textos.length - 1; k >= 0; k--) {
         const x = textos[k]; x.t += dt;
@@ -185,12 +202,13 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
       };
     },
     redimensionar,
-    destruir() { canvas.remove(); },
+    destruir() { observador.disconnect();visual3d?.destruir();canvas.remove(); },
     quadro() { return estado ? serializar({ ...estado, eventos: [] }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
     aplicar(s: unknown, eventos: unknown[]) {
       const e = desserializar(s) as EstadoMineracao | null;
       if (!e || !Array.isArray(e.jogadores)) return;
+      antes=estado&&e.passo>=estado.passo?estado.jogadores.map(({x,y})=>({x,y})):[];
       estado = e;
       e.eventos = eventos.map(x => desserializar(x)) as EventoMineracao[];
       efeitosDoPasso(e);

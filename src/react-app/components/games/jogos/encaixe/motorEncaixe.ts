@@ -1,3 +1,4 @@
+import { criarCenaTetris, distribuirTetris, type PainelTetris } from "./CenaTetris";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -33,24 +34,27 @@ function bloco(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, c
   ctx.globalAlpha = 1;
 }
 
-function miniPeca(ctx: CanvasRenderingContext2D, tipo: TipoPeca, cx: number, cy: number, t: number, alfa = 1) {
+type PintarPeca = (x: number, y: number, t: number, cor: string, alfa?: number) => void;
+
+function miniPeca(pintar: PintarPeca, tipo: TipoPeca, cx: number, cy: number, t: number, alfa = 1) {
   const cels = celulasDaPeca(tipo, 0, 0, 0);
   const xs = cels.map(c => c[0]), ys = cels.map(c => c[1]);
   const w = Math.max(...xs) - Math.min(...xs) + 1, h = Math.max(...ys) - Math.min(...ys) + 1;
-  for (const [x, y] of cels) bloco(ctx, cx + (x - Math.min(...xs) - w / 2) * t, cy + (y - Math.min(...ys) - h / 2) * t, t, CORES_PECAS[TIPOS.indexOf(tipo)], alfa);
+  for (const [x, y] of cels) pintar(cx + (x - Math.min(...xs) - w / 2) * t, cy + (y - Math.min(...ys) - h / 2) * t, t, CORES_PECAS[TIPOS.indexOf(tipo)], alfa);
 }
 
 /**
- * Motor do Tetris (canvas 2D): até 8 tabuleiros lado a lado, cada um com o avatar de corpo inteiro, a peça
+ * Apresentação 3D com HUD e fallback em Canvas, até 8 tabuleiros, cada um com o avatar de corpo inteiro, a peça
  * guardada, as próximas, o fantasma, a barra de lixo chegando, o flash das linhas limpas e o "K.O." de quem caiu.
  */
 export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoEncaixe, tema: TemaEncaixe, ganchos: GanchosMotor, segundos?: number): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Tabuleiros do Tetris");
-  canvas.className = "rounded-lg";
+  canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   const cores = TEMAS_ENCAIXE[tema];
+  const cena = criarCenaTetris(caixa, canvas, cores.moldura, cores.fundo);
   const folhas = vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
   let estado: EstadoEncaixe | null = null;
   let pendentes: unknown[] = [];
@@ -75,13 +79,13 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     }
   }
   let tempo = 0;
-  let w = 0, h = 0;
+  let w = 0, h = 0, paineis: PainelTetris[] = [];
   const flashes: { tab: number; ys: number[]; t: number; texto: string }[] = [];
   const tremor = vagas.map(() => 0);
   const ordemNocaute: number[] = [];
 
   function redimensionar() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(1.65, window.devicePixelRatio || 1);
     w = Math.max(1, caixa.clientWidth - 8);
     h = Math.max(1, caixa.clientHeight - 8);
     canvas.width = Math.round(w * dpr);
@@ -89,15 +93,21 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paineis = distribuirTetris(w, h, vagas.length);
+    cena?.redimensionar(w, h, dpr);
   }
   redimensionar();
+  const observador = new ResizeObserver(redimensionar);
+  observador.observe(caixa);
 
-  function desenharTabuleiro(i: number, x0: number, y0: number, t: number, fase: FasePartida, vencedor: number | null) {
+  function desenharTabuleiro(i: number, x0: number, y0: number, t: number, fase: FasePartida, vencedor: number | null, visual: boolean) {
     const e = estado!;
     const tab = e.tabuleiros[i];
     const cor = CORES_JOGADORES[i];
-    const tx = x0 + t * 4.4 + (Math.random() - 0.5) * tremor[i] * t;
+    const tx = x0 + t * 4.4 + Math.sin(tempo * 40 + i) * .5 * tremor[i] * t;
     const ty = y0 + t * 3;
+    const pintar: PintarPeca = visual && cena ? cena.bloco : (x, y, tamanho, corP, alfa) => bloco(ctx, x, y, tamanho, corP, alfa);
+    if (visual) cena?.painel(x0, y0, tx, ty, t, cor, tempo);
     // Cabeçalho: avatar de corpo inteiro, nome e números.
     const comemora = fase === "fimPartida" || fase === "fimRodada" ? vencedor === i : false;
     desenharCorpo(ctx, folhas[i], "baixo", comemora ? "vitoria" : tab.vivo ? "parado" : "parado", tempo + i * 0.4, x0 + t * 2, ty - t * 0.2, t * 2.8);
@@ -108,10 +118,11 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     ctx.fillStyle = "rgba(255,255,255,.85)";
     ctx.font = `700 ${Math.round(t * 0.62)}px system-ui`;
     const meta = e.modo === "sprint" ? `${tab.linhas}/${META_SPRINT}` : e.modo === "maratona" ? `${tab.linhas}/${META_MARATONA} · nv ${nivelDe(tab)}` : `${tab.linhas} linhas`;
-    ctx.fillText(`${vagas[i].nome} · ${meta}`, tx + t * 1.6, ty - t * 1.6);
+    ctx.fillText(`${vagas[i].nome} · ${meta}`, tx + t * 1.9, ty - t * 1.6, t * 8.2);
     ctx.fillStyle = "rgba(255,255,255,.55)";
     ctx.fillText(`${tab.pontos.toLocaleString("pt-BR")} pts`, tx, ty - t * 0.5);
-    // Moldura e grade.
+    // A grade do fallback usa as mesmas coordenadas do palco 3D.
+    if (!visual) {
     ctx.fillStyle = cores.fundo;
     ctx.fillRect(tx, ty, LARGURA * t, ALTURA * t);
     ctx.strokeStyle = cores.grade;
@@ -124,11 +135,12 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     ctx.shadowBlur = t * 0.8;
     ctx.strokeRect(tx - 1, ty - 1, LARGURA * t + 2, ALTURA * t + 2);
     ctx.shadowBlur = 0;
+    }
     // Blocos parados.
     for (let y = ESCONDIDAS; y < tab.grade.length; y++) {
       for (let x = 0; x < LARGURA; x++) {
         const c = tab.grade[y][x];
-        if (c) bloco(ctx, tx + x * t, ty + (y - ESCONDIDAS) * t, t, CORES_PECAS[c === LIXO ? 7 : c - 1], tab.vivo ? 1 : 0.45);
+        if (c) pintar(tx + x * t, ty + (y - ESCONDIDAS) * t, t, CORES_PECAS[c === LIXO ? 7 : c - 1], tab.vivo ? 1 : 0.45);
       }
     }
     // Peça caindo e o fantasma.
@@ -141,10 +153,11 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
         ctx.strokeStyle = corP;
         ctx.globalAlpha = 0.5;
         ctx.lineWidth = Math.max(1, t * 0.1);
-        ctx.strokeRect(tx + cx * t + 1.5, ty + (cy - ESCONDIDAS) * t + 1.5, t - 3, t - 3);
+        const recuo = Math.min(2, t * .2);
+        ctx.strokeRect(tx + cx * t + recuo, ty + (cy - ESCONDIDAS) * t + recuo, t - 2 * recuo, t - 2 * recuo);
         ctx.globalAlpha = 1;
       }
-      for (const [cx, cy] of celulasDaPeca(p.tipo, p.rot, p.x, p.y)) if (cy >= ESCONDIDAS) bloco(ctx, tx + cx * t, ty + (cy - ESCONDIDAS) * t, t, corP);
+      for (const [cx, cy] of celulasDaPeca(p.tipo, p.rot, p.x, p.y)) if (cy >= ESCONDIDAS) pintar(tx + cx * t, ty + (cy - ESCONDIDAS) * t, t, corP);
     }
     // Lixo chegando (barra vermelha à esquerda).
     const pendente = tab.lixoPendente.reduce((a, b) => a + b, 0);
@@ -158,17 +171,22 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     ctx.font = `800 ${Math.round(t * 0.5)}px system-ui`;
     ctx.textAlign = "center";
     ctx.fillText("GUARDA", x0 + t * 2, ty + t * 0.9);
-    if (tab.guardada) miniPeca(ctx, tab.guardada, x0 + t * 2.1, ty + t * 2.4, t * 0.7, tab.podeGuardar ? 1 : 0.35);
+    if (tab.guardada) miniPeca(pintar, tab.guardada, x0 + t * 2.1, ty + t * 2.4, t * 0.7, tab.podeGuardar ? 1 : 0.35);
     const px = tx + LARGURA * t + t * 2.2;
     ctx.fillStyle = "rgba(255,255,255,.5)";
     ctx.fillText("PRÓXIMAS", px, ty + t * 0.9);
-    tab.fila.slice(0, 3).forEach((tipo, k) => miniPeca(ctx, tipo, px, ty + t * (2.4 + k * 2.6), t * 0.7));
+    tab.fila.slice(0, 3).forEach((tipo, k) => miniPeca(pintar, tipo, px, ty + t * (2.4 + k * 2.6), t * 0.7));
     // Flash das linhas limpas.
     for (const f of flashes) {
       if (f.tab !== i) continue;
       ctx.globalAlpha = Math.max(0, 1 - f.t / 0.35);
       ctx.fillStyle = "#ffffff";
-      for (const y of f.ys) ctx.fillRect(tx, ty + (y - ESCONDIDAS) * t, LARGURA * t, t);
+      for (const y of f.ys) {
+        if (y < ESCONDIDAS || y >= ESCONDIDAS + ALTURA) continue;
+        const yy = ty + (y - ESCONDIDAS) * t;
+        ctx.fillRect(tx, yy, LARGURA * t, t);
+        if (visual) cena?.impacto(tx, yy, t, f.t);
+      }
       ctx.globalAlpha = Math.max(0, 1 - f.t / 1.1);
       ctx.fillStyle = "#fde047";
       ctx.font = `900 ${Math.round(t * 1.1)}px system-ui`;
@@ -212,15 +230,21 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
       tempo += dt;
       for (let k = flashes.length - 1; k >= 0; k--) { flashes[k].t += dt; if (flashes[k].t > 1.2) flashes.splice(k, 1); }
       for (let k = 0; k < tremor.length; k++) tremor[k] = Math.max(0, tremor[k] - dt * 2);
-      ctx.clearRect(0, 0, w, h);
-      // Grade de tabuleiros: até 4 por linha; cada um ocupa 19 × 24 células.
-      const n = e.tabuleiros.length;
-      const colunas = n <= 4 ? n : Math.ceil(n / 2);
-      const linhas = Math.ceil(n / colunas);
-      const t = Math.max(6, Math.floor(Math.min(w / (colunas * 19), h / (linhas * 24))));
-      const larguraTotal = colunas * 19 * t, alturaTotal = linhas * 24 * t;
-      const ox = (w - larguraTotal) / 2, oy = (h - alturaTotal) / 2;
-      for (let i = 0; i < n; i++) desenharTabuleiro(i, ox + (i % colunas) * 19 * t, oy + Math.floor(i / colunas) * 24 * t, t, fase, vencedor);
+      if (paineis.length !== e.tabuleiros.length) paineis = distribuirTetris(w, h, e.tabuleiros.length);
+      const pintarQuadro = (visual: boolean) => {
+        ctx.clearRect(0, 0, w, h);
+        if (!visual) {
+          ctx.fillStyle = cores.fundo;
+          ctx.fillRect(0, 0, w, h);
+        }
+        paineis.forEach(({ x, y, t }, i) => {
+          if (t >= 1) desenharTabuleiro(i, x, y, t, fase, vencedor, visual);
+        });
+      };
+      let visual = cena?.iniciar() ?? false;
+      pintarQuadro(visual);
+      if (visual && !cena?.pintar()) { visual = false; pintarQuadro(false); }
+      canvas.dataset.visual = visual ? "3d" : "2d";
     },
     placar() {
       const e = estado;
@@ -249,6 +273,6 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
       e.eventos = eventos.map(x => desserializar(x)) as EstadoEncaixe["eventos"];
       efeitosDoPasso(e);
     },
-    destruir() { canvas.remove(); },
+    destruir() { observador.disconnect(); cena?.destruir(); canvas.remove(); },
   };
 }

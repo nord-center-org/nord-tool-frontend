@@ -1,3 +1,4 @@
+import { arranjarPistasRitmo, criarPalcoRitmo, posicaoTrilha, type PistaVisual } from "./PalcoRitmo";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
@@ -18,13 +19,14 @@ const ESCALA = [0, 3, 5, 7, 10, 12, 15, 17];
 const PROGRESSAO = [0, 5, 3, 7];
 const RAIZ = 110;
 
-/** Motor da Guitar hero (canvas 2D): uma pista de 4 trilhas por pessoa, a música tocada no compasso das notas. */
+/** Guitar hero (3D com HUD e fallback 2D): uma pista de 4 trilhas por pessoa, a música tocada no compasso das notas. */
 export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoRitmo, andamento: Andamento, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Palco da Guitar hero");
-  canvas.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
+  canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
+  const palco=criarPalcoRitmo(caixa,canvas);
   const avatares = vagas.map((v, i) => spriteDoAvatar(v.avatar, `ritmo-${i}-${JSON.stringify(v.avatar)}`));
 
   // Tela de uma pessoa só (o celular dela): só a própria pista, grande.
@@ -34,6 +36,15 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   let estado: EstadoRitmo | null = null;
   let pendentes: unknown[] = [];
   let tempo = 0;
+  let w=1,h=1,layout:PistaVisual[]=[];
+  function redimensionar(){
+    const d=Math.min(1.55,window.devicePixelRatio||1);
+    w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-8);
+    canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+    canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(d,0,0,d,0,0);
+    palco?.redimensionar(w,h,d);layout=arranjarPistasRitmo(w,h,so>=0?1:vagas.length);
+  }
+  redimensionar();const observador=new ResizeObserver(redimensionar);observador.observe(caixa);
   let melodiaTocada = new Set<number>();
   let ultimaColcheia = -1;
   const brilho: { j: number; l: number; ate: number; cor: string }[] = [];
@@ -87,9 +98,9 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     }
   }
 
-  function pista(e: EstadoRitmo, j: number, x0: number, y0: number, w: number, h: number, alfa: number) {
+  function pista(e: EstadoRitmo, j: number, x0: number, y0: number, w: number, h: number, alfa: number, visual: boolean) {
     const m = e.musicos[j];
-    const cab = Math.min(56, h * 0.13);
+    const cab = Math.min(53,Math.max(19,h*.15)),font=Math.max(8,Math.min(15,cab*.26,w*.16));
     // Cabeçalho: avatar, nome, pontos, multiplicador, público e energia.
     ctx.fillStyle = "rgba(15,23,42,.92)";
     ctx.fillRect(x0, y0, w, cab);
@@ -97,11 +108,12 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     const lado = cab - 8;
     ctx.drawImage(avatares[j], x0 + 4, y0 + 4, lado, lado);
     ctx.fillStyle = CORES_JOGADORES[j % 8];
-    ctx.font = `800 ${Math.max(10, cab * 0.24)}px system-ui,sans-serif`;
+    ctx.font = `800 ${font}px system-ui,sans-serif`;
     ctx.textAlign = "left";
     ctx.fillText(`P${j + 1}`, x0 + lado + 8, y0 + cab * 0.32);
     ctx.fillStyle = "#fff";
-    ctx.fillText(`${m.pontos.toLocaleString("pt-BR")}`, x0 + lado + 8 + cab * 0.55, y0 + cab * 0.32);
+    const sx=x0+lado+8+font*1.75;
+    ctx.fillText(`${m.pontos.toLocaleString("pt-BR")}`,sx,y0+cab*.32,Math.max(6,x0+w-sx-3));
     ctx.fillStyle = m.show ? "#38bdf8" : "#fde047";
     ctx.fillText(`×${multiplicador(m)}${m.combo >= 10 ? ` · ${m.combo}` : ""}`, x0 + lado + 8, y0 + cab * 0.6);
     const bx = x0 + lado + 8, bw = w - lado - 14;
@@ -111,18 +123,20 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     if (e.modo === "duelo") barra(bx + bw * 0.63, y0 + cab * 0.82, bw * 0.37, cab * 0.1, m.ataque, m.ataque >= 1 && Math.sin(tempo * 10) > 0 ? "#fbcfe8" : "#f472b6");
     // Pista.
     const py = y0 + cab + 2, ph = h - cab - 2;
-    const larg = w / 4;
+    if(ph<=2||w<7)return;
     // Nada da pista vaza para o cabeçalho.
     ctx.save();
     ctx.beginPath(); ctx.rect(x0, py, w, ph); ctx.clip();
     const grad = ctx.createLinearGradient(0, py, 0, py + ph);
     grad.addColorStop(0, "#0b1020"); grad.addColorStop(1, m.show ? "#0c4a6e" : "#1e1b4b");
-    ctx.fillStyle = grad;
-    ctx.fillRect(x0, py, w, ph);
+    if(visual)palco?.trilha(x0,py,w,ph,m.show,tempo);
+    else {ctx.fillStyle=grad;ctx.fillRect(x0,py,w,ph);}
     const espelho = m.efeito === "espelho";
-    for (let c = 0; c < 4; c++) {
-      ctx.fillStyle = c % 2 ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.06)";
-      ctx.fillRect(x0 + c * larg, py, larg, ph);
+    if(!visual)for(let c=0;c<4;c++){
+      const a=posicaoTrilha(x0,py,w,ph,c,py),b=posicaoTrilha(x0,py,w,ph,c,py+ph);
+      ctx.fillStyle=c%2?"#25345f":"#1e2a50";
+      ctx.beginPath();ctx.moveTo(a.x-a.larg/2,py);ctx.lineTo(a.x+a.larg/2,py);
+      ctx.lineTo(b.x+b.larg/2,py+ph);ctx.lineTo(b.x-b.larg/2,py+ph);ctx.closePath();ctx.fill();
     }
     // Linha do compasso descendo.
     const batida = 3600 / e.bpm, agora = e.passo + alfa;
@@ -135,16 +149,20 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       if (y < py) break;
       if (y > py + ph) continue;
       ctx.fillStyle = k % 4 === 0 ? "rgba(255,255,255,.18)" : "rgba(255,255,255,.06)";
-      ctx.fillRect(x0, y, w, k % 4 === 0 ? 2 : 1);
+      const {larg}=posicaoTrilha(x0,py,w,ph,0,y);
+      ctx.fillRect(x0+w/2-larg*2,y,larg*4,k%4===0?1.8:.75);
     }
+    const final=posicaoTrilha(x0,py,w,ph,0,linhaY).larg*4;
+    ctx.fillStyle="#c3d7ffc4";ctx.fillRect(x0+(w-final)/2,linhaY,final,Math.max(.8,w*.009));
     // Receptores.
     for (let l = 0; l < 4; l++) {
       const c = espelho ? 3 - l : l;
-      const cx = x0 + c * larg + larg / 2;
+      const {x:cx,larg}=posicaoTrilha(x0,py,w,ph,c,linhaY);
       const aceso = brilho.find(b => b.j === j && b.l === l && b.ate > tempo);
       ctx.strokeStyle = COR_TRILHA[l]; ctx.lineWidth = Math.max(2, larg * 0.06);
       ctx.fillStyle = aceso ? aceso.cor : "rgba(0,0,0,.35)";
-      ctx.beginPath(); ctx.arc(cx, linhaY, larg * 0.36, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if(visual)palco?.receptor(cx,linhaY,larg*.352,COR_TRILHA[l],!!aceso);
+      else{ctx.beginPath();ctx.arc(cx,linhaY,larg*.36,0,Math.PI*2);ctx.fill();ctx.stroke();}
       ctx.fillStyle = "rgba(255,255,255,.75)";
       ctx.font = `900 ${larg * 0.34}px system-ui,sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(SETA[espelho ? 3 - l : l], cx, linhaY + 1);
@@ -157,21 +175,27 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       const r = m.res[i];
       if (r >= 1 && r <= 3 && !n.d) continue;
       const c = espelho ? 3 - n.l : n.l;
-      const cx = x0 + c * larg + larg / 2;
+      const {x:cx,larg}=posicaoTrilha(x0,py,w,ph,c,y);
       if (n.d) {
         const yf = Math.max(py, yDe(n.t + n.d));
         const segurando = m.segurando === i;
         ctx.fillStyle = r === 4 ? "rgba(71,85,105,.6)" : segurando ? "#fff" : COR_TRILHA[n.l];
         ctx.globalAlpha = r === 1 && !segurando ? 0.25 : 0.7;
-        ctx.fillRect(cx - larg * 0.1, yf, larg * 0.2, Math.max(0, (segurando ? linhaY : y) - yf));
+        const yfim=Math.min(py+ph,segurando?linhaY:y),p1=posicaoTrilha(x0,py,w,ph,c,yf),p2=posicaoTrilha(x0,py,w,ph,c,yfim);
+        if(yfim>yf){
+          ctx.beginPath();ctx.moveTo(p1.x-p1.larg*.10,yf);ctx.lineTo(p1.x+p1.larg*.10,yf);
+          ctx.lineTo(p2.x+p2.larg*.10,yfim);ctx.lineTo(p2.x-p2.larg*.10,yfim);ctx.closePath();ctx.fill();
+        }
         ctx.globalAlpha = 1;
         if (r !== 0 && !segurando) continue;
         if (segurando) continue;
       }
-      if (y > py + ph + 30) continue;
+      const rVis=larg*.30,folga=Math.min(rVis,ph*.1);
+      if(y<py+folga||y>py+ph-folga)continue;
       ctx.fillStyle = r === 4 ? "#475569" : COR_TRILHA[n.l];
       ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(cx, y, larg * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if(visual)palco?.nota(cx,y,rVis,n.l,r===4?"#475569":COR_TRILHA[n.l]);
+      else{ctx.beginPath();ctx.arc(cx,y,rVis,0,Math.PI*2);ctx.fill();ctx.stroke();}
       ctx.fillStyle = "#fff"; ctx.font = `900 ${larg * 0.3}px system-ui,sans-serif`;
       ctx.fillText(SETA[espelho ? 3 - n.l : n.l], cx, y + 1);
     }
@@ -190,7 +214,7 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     for (const tx of textos) if (tx.j === j) {
       ctx.globalAlpha = Math.max(0, 1 - tx.t / 0.7);
       ctx.fillStyle = tx.cor; ctx.font = `900 ${Math.max(12, w * 0.09)}px system-ui,sans-serif`;
-      ctx.fillText(tx.texto, x0 + w / 2, linhaY - ph * 0.12 - tx.t * 60);
+      ctx.fillText(tx.texto,x0+w/2,linhaY-ph*.12-tx.t*60,Math.max(1,w-7));
       ctx.globalAlpha = 1;
     }
     ctx.textBaseline = "alphabetic";
@@ -219,24 +243,23 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     desenhar(alfa: number, dt: number, fase: FasePartida) {
       const e = estado;
       tempo += dt;
-      const d = Math.min(2, window.devicePixelRatio || 1);
-      const w = Math.max(1, caixa.clientWidth - 8), h = Math.max(1, caixa.clientHeight - 8);
-      if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) {
-        canvas.width = Math.round(w * d); canvas.height = Math.round(h * d);
-        canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
-      }
-      ctx.setTransform(d, 0, 0, d, 0, 0);
-      ctx.fillStyle = "#020617"; ctx.fillRect(0, 0, w, h);
-      if (!e) return;
+      if(!e)return;
       for (let k = textos.length - 1; k >= 0; k--) { textos[k].t += dt; if (textos[k].t > 0.7) textos.splice(k, 1); }
       for (let k = brilho.length - 1; k >= 0; k--) if (brilho[k].ate < tempo) brilho.splice(k, 1);
       const lista = so >= 0 ? [so] : e.musicos.map(m => m.id);
-      // Pistas lado a lado, cada uma no máximo 3/5 da altura de largura.
-      const gap = 6;
-      const lw = Math.min((w - gap * (lista.length + 1)) / lista.length, h * 0.62);
-      const total = lw * lista.length + gap * (lista.length - 1);
-      const a = fase === "jogando" ? alfa : 1;
-      lista.forEach((j, k) => pista(e, j, (w - total) / 2 + k * (lw + gap), 4, lw, h - 8, a));
+      if(layout.length!==lista.length)layout=arranjarPistasRitmo(w,h,lista.length);
+      const a=fase==="jogando"?alfa:1;
+      const pintar=(visual:boolean)=>{
+        ctx.clearRect(0,0,w,h);
+        if(!visual){ctx.fillStyle="#081227";ctx.fillRect(0,0,w,h);}
+        layout.forEach((p,k)=>pista(e,lista[k],p.x,p.y,p.w,p.h,a,visual));
+      };
+      let visual=palco?.iniciar()??false;
+      pintar(visual);
+      if(visual&&!palco?.pintar()){visual=false;pintar(false);}
+      canvas.dataset.visual=visual?"3d":"2d";
+      canvas.dataset.pistas=String(lista.length);
+
     },
     placar() {
       const e = estado;
@@ -250,7 +273,7 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
         })),
       };
     },
-    redimensionar() { /* o tamanho é recalculado a cada quadro */ },
+    redimensionar,
     // A partitura sai da semente: não vai no quadro.
     quadro() { return estado ? serializar({ ...estado, notas: undefined, eventos: [] }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
@@ -263,7 +286,7 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       e.eventos = eventos.map(x => desserializar(x)) as EventoRitmo[];
       efeitosDoPasso(e);
     },
-    destruir() { canvas.remove(); },
+    destruir() { observador.disconnect();palco?.destruir();canvas.remove(); },
   };
 }
 

@@ -6,6 +6,7 @@ import {
 } from "@/react-app/utils/games/masmorra";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
+import { criarCenaDungeon } from "./CenaDungeon";
 import { som } from "../../audio/sintetizador";
 import { CORES_JOGADORES, desenharCorpo, folhaDoCorpo } from "../../central/sprites";
 
@@ -19,15 +20,16 @@ export type TemaMasmorra = keyof typeof TEMAS_MASMORRA;
 const NOME_ITEM = { coracao: "+Coração", vidaMax: "+Vida máx.", dano: "+Dano", velocidade: "+Velocidade", moeda: "+10", chave: "CHAVE!" } as const;
 interface Particula { x: number; y: number; vx: number; vy: number; t: number; vida: number; cor: string }
 
-/** Motor da Dungeon Knight (canvas 2D, visão de cima): a sala atual, portas, monstros, golpes e o minimapa. */
+/** Dungeon Knight: o mesmo motor dirige a cena 3D, o espelho e o fallback. */
 export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoMasmorra, tema: TemaMasmorra, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Sala da Dungeon Knight");
-  canvas.className = "rounded-lg";
+  canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   const T = TEMAS_MASMORRA[tema];
-  const folhas = vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
+  const palco = criarCenaDungeon(caixa, canvas, vagas, tema);
+  let folhas: HTMLCanvasElement[] | undefined;
   let estado: EstadoMasmorra | null = null;
   let anteriores: { x: number; y: number }[] = [];
   let pendentes: unknown[] = [];
@@ -39,14 +41,17 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   function redimensionar() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(1, caixa.clientWidth - 8), ch = Math.max(1, caixa.clientHeight - 8);
-    t = Math.max(8, Math.min(cw / (SW + 2), ch / (SH + 2)));
+    t = Math.max(1, Math.min(cw / (SW + 2), ch / (SH + 2)));
     w = t * (SW + 2); h = t * (SH + 2);
     ox = t; oy = t;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    palco?.redimensionar(w, h);
   }
   redimensionar();
+  const resize = new ResizeObserver(redimensionar);
+  resize.observe(caixa);
   const X = (x: number) => ox + x * t, Y = (y: number) => oy + y * t;
 
   function respingo(x: number, y: number, cor: string, n = 10) {
@@ -83,8 +88,9 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
     }
   }
 
-  function inimigo(m: EstadoMasmorra["inimigos"][number]) {
+  function inimigo(m: EstadoMasmorra["inimigos"][number], somenteVida: boolean) {
     const x = X(m.x), y = Y(m.y);
+    if (!somenteVida) {
     if (m.tipo === "slime") {
       const pulo = Math.abs(Math.sin(tempo * 6 + m.id)) * t * 0.08;
       ctx.fillStyle = "#22c55e";
@@ -107,6 +113,7 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       ctx.fillStyle = "#57534e"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#292524"; for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + tempo; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, t * 0.22, 0, Math.PI * 2); ctx.fill(); }
       ctx.fillStyle = m.fase ? "#ef4444" : "#facc15"; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.2, t * 0.14, 0, Math.PI * 2); ctx.arc(x + r * 0.35, y - r * 0.2, t * 0.14, 0, Math.PI * 2); ctx.fill();
+    }
     }
     if (m.hp < m.hpMax) {
       const larg = m.tipo === "chefe" ? t * 2.4 : t * 0.7;
@@ -175,11 +182,12 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   }
 
   return {
-    slot: criarSlotNativo("masmorra", [modo, tema], vagas, () => ({ estado, anteriores, tempo, tremor, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; pendentes = []; }),
+    slot: criarSlotNativo("masmorra", [modo, tema], vagas, () => ({ estado, anteriores, tempo, tremor, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; pendentes = []; palco?.zerar(); parts.length = 0; textos.length = 0; }),
     iniciarRodada() {
       estado = novaPartidaMasmorra({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       anteriores = estado.jogadores.map(j => ({ x: j.x, y: j.y }));
       parts.length = 0; textos.length = 0; faixa = null; pendentes = [];
+      palco?.zerar();
     },
     passo(entradas: Entrada[]) {
       const e = estado;
@@ -198,28 +206,38 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       if (!e) return;
       tempo += dt;
       tremor = Math.max(0, tremor - dt);
+      const ativo = fase === "jogando";
+      const fim = fase === "fimRodada" || fase === "fimPartida";
+      const sx = tremor > 0 ? (Math.random() - 0.5) * tremor * 16 : 0;
+      const sy = tremor > 0 ? (Math.random() - 0.5) * tremor * 16 : 0;
+      const visual = palco?.desenhar(e, anteriores, ativo ? alfa : 1, dt, tempo, sx / t, sy / t, fim, vencedor) ?? false;
+      canvas.dataset.visual = visual ? "3d" : "2d";
+      ctx.clearRect(0, 0, w, h);
+      if (!visual) { ctx.fillStyle = T.parede; ctx.fillRect(0,0,w,h); }
       ctx.save();
-      if (tremor > 0) ctx.translate((Math.random() - 0.5) * tremor * 16, (Math.random() - 0.5) * tremor * 16);
-      sala(e);
-      for (const c of e.coletas) {
+      ctx.translate(sx, sy);
+      if (!visual) sala(e);
+      if (!visual) for (const c of e.coletas) {
         const y = Y(c.y) - Math.abs(Math.sin(tempo * 4 + c.id)) * t * 0.1;
         ctx.font = `900 ${t * 0.5}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(c.tipo === "moeda" ? "🪙" : c.tipo === "chave" ? "🗝️" : c.tipo === "coracao" ? "❤️" : c.tipo === "vidaMax" ? "💖" : c.tipo === "dano" ? "🗡️" : "👟", X(c.x), y);
       }
-      for (const m of e.inimigos) inimigo(m);
+      for (const m of e.inimigos) inimigo(m, visual);
       ctx.fillStyle = "#e7e5e4";
-      for (const p of e.projeteis) { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), t * 0.12, 0, Math.PI * 2); ctx.fill(); }
-      const ativo = fase === "jogando";
+      if (!visual) for (const p of e.projeteis) { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), t * 0.12, 0, Math.PI * 2); ctx.fill(); }
       for (const j of [...e.jogadores].sort((a, b) => a.y - b.y)) {
         const a = anteriores[j.id] ?? j;
         const px = ativo ? a.x + (j.x - a.x) * alfa : j.x, py = ativo ? a.y + (j.y - a.y) * alfa : j.y;
         const dir = Math.abs(j.olhar.x) > Math.abs(j.olhar.y) ? (j.olhar.x > 0 ? "direita" : "esquerda") : j.olhar.y > 0 ? "baixo" : "cima";
         const pisca = e.passo < j.invulAte && Math.floor(e.passo / 4) % 2 === 0;
         ctx.globalAlpha = j.fantasma ? 0.35 : pisca ? 0.5 : 1;
-        ctx.fillStyle = `${CORES_JOGADORES[j.id % 8]}55`;
-        ctx.beginPath(); ctx.ellipse(X(px), Y(py) + t * 0.3, t * 0.4, t * 0.15, 0, 0, Math.PI * 2); ctx.fill();
-        const comemora = (fase === "fimRodada" || fase === "fimPartida") && (vencedor === j.id || e.venceram);
-        desenharCorpo(ctx, folhas[j.id], dir, comemora ? "vitoria" : ativo && Math.abs(j.x - a.x) + Math.abs(j.y - a.y) > 0.001 ? "andando" : "parado", tempo + j.id * 0.3, X(px), Y(py) + t * 0.35, t * 1.3);
+        if (!visual) {
+          folhas ??= vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
+          ctx.fillStyle = `${CORES_JOGADORES[j.id % 8]}55`;
+          ctx.beginPath(); ctx.ellipse(X(px), Y(py) + t * 0.3, t * 0.4, t * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+          const comemora = (fase === "fimRodada" || fase === "fimPartida") && (vencedor === j.id || e.venceram);
+          desenharCorpo(ctx, folhas[j.id], dir, comemora ? "vitoria" : ativo && Math.abs(j.x - a.x) + Math.abs(j.y - a.y) > 0.001 ? "andando" : "parado", tempo + j.id * 0.3, X(px), Y(py) + t * 0.35, t * 1.3);
+        }
         // Golpe de espada: arco na frente.
         if (j.ataque > 12) {
           const ang = Math.atan2(j.olhar.y, j.olhar.x);
@@ -274,13 +292,13 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       };
     },
     redimensionar,
-    destruir() { canvas.remove(); },
+    destruir() { resize.disconnect(); palco?.destruir(); canvas.remove(); },
     quadro() { return estado ? serializar({ ...estado, eventos: [] }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
     aplicar(s: unknown, eventos: unknown[]) {
       const e = desserializar(s) as EstadoMasmorra | null;
       if (!e || !Array.isArray(e.jogadores) || !Array.isArray(e.salas)) return;
-      if (estado && e.passo < estado.passo) { parts.length = 0; textos.length = 0; faixa = null; }
+      if (estado && e.passo < estado.passo) { parts.length = 0; textos.length = 0; faixa = null; palco?.zerar(); }
       anteriores = (estado && estado.atual === e.atual ? estado : e).jogadores.map(j => ({ x: j.x, y: j.y }));
       estado = e;
       e.eventos = eventos.map(x => desserializar(x)) as EventoMasmorra[];

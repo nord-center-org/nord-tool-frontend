@@ -6,6 +6,7 @@ import {
 } from "@/react-app/utils/games/pescaria";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
+import { alturaBote, criarCenaDeepFishing, posicaoSub } from "./CenaDeepFishing";
 import { som } from "../../audio/sintetizador";
 import { CORES_JOGADORES, desenharCorpo, folhaDoCorpo } from "../../central/sprites";
 
@@ -21,15 +22,23 @@ const COR_PEIXE: Record<TipoPeixe, [string, string]> = {
   atum: ["#60a5fa", "#1e3a8a"], tubarao: ["#94a3b8", "#334155"], aguaviva: ["rgba(244,114,182,.65)", "#f9a8d4"],
 };
 
-/** Motor da Deep fishing (canvas 2D, vista de lado): céu, mar, fundo, barcos com linha, submarinos e peixes. */
+/** Deep fishing: renderização 3D e Canvas 2D compartilham o mesmo motor. */
 export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoPescaria, mar: MarPescaria, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mar da Deep fishing");
-  canvas.className = "rounded-lg";
+  canvas.setAttribute("aria-label", "Mar de Deep fishing");
+  canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   const M = MARES[mar];
-  const folhas = vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
+  const palco = criarCenaDeepFishing(caixa, canvas, vagas, mar);
+  type Pos = { x: number; y: number };
+  let anteriores: Pos[] = [];
+  let peixesAntes = new Map<number, Pos>();
+  let folhas: HTMLCanvasElement[] | undefined;
+  function capturar(e: EstadoPescaria | null) {
+    anteriores = e?.jogadores.map(({x,y}) => ({x,y})) ?? [];
+    peixesAntes = new Map(e?.peixes.map(({id,x,y}) => [id,{x,y}]) ?? []);
+  }
   let estado: EstadoPescaria | null = null;
   let pendentes: unknown[] = [];
   let w = 0, h = 0, t = 20, tempo = 0;
@@ -40,13 +49,16 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   function redimensionar() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(1, caixa.clientWidth - 8), ch = Math.max(1, caixa.clientHeight - 8);
-    t = Math.max(6, Math.min(cw / LW, ch / LH));
+    t = Math.max(1, Math.min(cw / LW, ch / LH));
     w = t * LW; h = t * LH;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    palco?.redimensionar(w,h);
   }
   redimensionar();
+  const observador = new ResizeObserver(redimensionar);
+  observador.observe(caixa);
 
   function texto(x: number, y: number, s: string, cor: string) { textos.push({ x, y, texto: s, cor, t: 0 }); }
 
@@ -87,65 +99,80 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   }
 
   return {
-    slot: criarSlotNativo("pescaria", [modo, mar], vagas, () => ({ estado, tempo, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; }),
+    slot: criarSlotNativo("pescaria", [modo, mar], vagas, () => ({ estado, tempo, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; palco?.zerar(); capturar(estado); bolhas.length = 0; textos.length = 0; }),
     iniciarRodada() {
       estado = novaPartidaPescaria({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       bolhas.length = 0; textos.length = 0; faixa = null; pendentes = [];
+      palco?.zerar(); capturar(estado);
     },
     passo(entradas: Entrada[]) {
       const e = estado;
       if (!e) return null;
       const fim = () => ({ vencedor: e.vencedor, pontos: e.jogadores.map(j => j.pontos) });
       if (e.terminado) return fim();
+      capturar(e);
       passoPescaria(e, entradas);
       efeitosDoPasso(e);
       if (pendentes.length < 400) pendentes.push(...e.eventos);
       return e.terminado ? fim() : null;
     },
-    desenhar(_alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
+    desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const e = estado;
       if (!e) return;
       tempo += dt;
-      const ceu = ctx.createLinearGradient(0, 0, 0, SUPERFICIE * t);
-      ceu.addColorStop(0, M.ceu[0]); ceu.addColorStop(1, M.ceu[1]);
-      ctx.fillStyle = ceu; ctx.fillRect(0, 0, w, SUPERFICIE * t);
-      const agua = ctx.createLinearGradient(0, SUPERFICIE * t, 0, h);
-      agua.addColorStop(0, M.agua[0]); agua.addColorStop(1, M.agua[1]);
-      ctx.fillStyle = agua; ctx.fillRect(0, SUPERFICIE * t, w, h - SUPERFICIE * t);
-      // Raios de luz e ondas.
-      ctx.fillStyle = "rgba(255,255,255,.05)";
-      for (let k = 0; k < 5; k++) { const x = ((k * 9 + tempo * 0.6) % (LW + 8)) - 4; ctx.beginPath(); ctx.moveTo(x * t, SUPERFICIE * t); ctx.lineTo((x + 2) * t, SUPERFICIE * t); ctx.lineTo((x + 6) * t, h); ctx.lineTo((x + 3) * t, h); ctx.fill(); }
-      ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2; ctx.beginPath();
-      for (let x = 0; x <= LW; x += 0.5) { const y = SUPERFICIE + Math.sin(x * 0.9 + tempo * 2) * 0.08; if (x === 0) ctx.moveTo(0, y * t); else ctx.lineTo(x * t, y * t); }
-      ctx.stroke();
-      // Fundo e algas.
-      ctx.fillStyle = M.areia; ctx.beginPath(); ctx.moveTo(0, h);
-      e.fundo.forEach((y, x) => { ctx.lineTo(x * t, y * t); ctx.lineTo((x + 1) * t, y * t); });
-      ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = M.alga; ctx.lineWidth = 3;
-      for (let x = 1.5; x < LW; x += 3.7) { const y = e.fundo[Math.floor(x)]; ctx.beginPath(); ctx.moveTo(x * t, y * t); ctx.quadraticCurveTo((x + Math.sin(tempo + x) * 0.5) * t, (y - 1) * t, (x + Math.sin(tempo * 1.3 + x) * 0.3) * t, (y - 2) * t); ctx.stroke(); }
-      // Tesouros.
-      for (const s of e.tesouros) {
-        ctx.fillStyle = "#92400e"; ctx.fillRect((s.x - 0.4) * t, (s.y - 0.3) * t, t * 0.8, t * 0.55);
-        ctx.fillStyle = "#facc15"; ctx.fillRect((s.x - 0.4) * t, (s.y - 0.1) * t, t * 0.8, t * 0.1); ctx.fillRect((s.x - 0.06) * t, (s.y - 0.2) * t, t * 0.12, t * 0.25);
+      const fim = fase === "fimRodada" || fase === "fimPartida";
+      const lerp = fase === "jogando" ? alfa : 1;
+      const visual = palco?.desenhar(e, anteriores, peixesAntes, lerp, dt, tempo, fim, vencedor) ?? false;
+      canvas.dataset.visual = visual ? "3d" : "2d";
+      ctx.clearRect(0, 0, w, h);
+      if (!visual) {
+        const ceu = ctx.createLinearGradient(0, 0, 0, SUPERFICIE * t);
+        ceu.addColorStop(0, M.ceu[0]); ceu.addColorStop(1, M.ceu[1]);
+        ctx.fillStyle = ceu; ctx.fillRect(0, 0, w, SUPERFICIE * t);
+        const agua = ctx.createLinearGradient(0, SUPERFICIE * t, 0, h);
+        agua.addColorStop(0, M.agua[0]); agua.addColorStop(1, M.agua[1]);
+        ctx.fillStyle = agua; ctx.fillRect(0, SUPERFICIE * t, w, h - SUPERFICIE * t);
+        // Raios de luz e ondas.
+        ctx.fillStyle = "rgba(255,255,255,.05)";
+        for (let k = 0; k < 5; k++) { const x = ((k * 9 + tempo * 0.6) % (LW + 8)) - 4; ctx.beginPath(); ctx.moveTo(x * t, SUPERFICIE * t); ctx.lineTo((x + 2) * t, SUPERFICIE * t); ctx.lineTo((x + 6) * t, h); ctx.lineTo((x + 3) * t, h); ctx.fill(); }
+        ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2; ctx.beginPath();
+        for (let x = 0; x <= LW; x += 0.5) { const y = SUPERFICIE + Math.sin(x * 0.9 + tempo * 2) * 0.08; if (x === 0) ctx.moveTo(0, y * t); else ctx.lineTo(x * t, y * t); }
+        ctx.stroke();
+        // Fundo e algas.
+        ctx.fillStyle = M.areia; ctx.beginPath(); ctx.moveTo(0, h);
+        e.fundo.forEach((y, x) => { ctx.lineTo(x * t, y * t); ctx.lineTo((x + 1) * t, y * t); });
+        ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = M.alga; ctx.lineWidth = 3;
+        for (let x = 1.5; x < LW; x += 3.7) { const y = e.fundo[Math.floor(x)]; ctx.beginPath(); ctx.moveTo(x * t, y * t); ctx.quadraticCurveTo((x + Math.sin(tempo + x) * 0.5) * t, (y - 1) * t, (x + Math.sin(tempo * 1.3 + x) * 0.3) * t, (y - 2) * t); ctx.stroke(); }
+        // Tesouros.
+        for (const s of e.tesouros) {
+          ctx.fillStyle = "#92400e"; ctx.fillRect((s.x - 0.4) * t, (s.y - 0.3) * t, t * 0.8, t * 0.55);
+          ctx.fillStyle = "#facc15"; ctx.fillRect((s.x - 0.4) * t, (s.y - 0.1) * t, t * 0.8, t * 0.1); ctx.fillRect((s.x - 0.06) * t, (s.y - 0.2) * t, t * 0.12, t * 0.25);
+        }
+        for (const p of e.peixes) peixe({ ...p, ...posicaoSub(p, peixesAntes.get(p.id), lerp) });
+        ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 2;
+        for (const a of e.arpoes) { ctx.beginPath(); ctx.moveTo((a.x - Math.sign(a.vx) * 0.7) * t, a.y * t); ctx.lineTo(a.x * t, a.y * t); ctx.stroke(); }
       }
-      for (const p of e.peixes) peixe(p);
-      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 2;
-      for (const a of e.arpoes) { ctx.beginPath(); ctx.moveTo((a.x - Math.sign(a.vx) * 0.7) * t, a.y * t); ctx.lineTo(a.x * t, a.y * t); ctx.stroke(); }
       // Jogadores.
       e.jogadores.forEach((j, k) => {
         const cor = CORES_JOGADORES[k % 8];
-        const comemora = (fase === "fimRodada" || fase === "fimPartida") && vencedor === k;
+        const comemora = fim && vencedor === k;
+        const pos = posicaoSub(j, anteriores[k],lerp);
         if (e.modo === "pescaria") {
-          const bx = j.x * t, by = (SUPERFICIE + Math.sin(tempo * 2 + k) * 0.06) * t;
-          desenharCorpo(ctx, folhas[k], j.olhando < 0 ? "esquerda" : "direita", comemora ? "vitoria" : "parado", tempo + k * 0.3, bx, by - t * 0.2, t * 1.4);
-          ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(bx - t * 1.1, by - t * 0.3); ctx.lineTo(bx + t * 1.1, by - t * 0.3); ctx.lineTo(bx + t * 0.8, by + t * 0.35); ctx.lineTo(bx - t * 0.8, by + t * 0.35); ctx.closePath(); ctx.fill();
+          const bx = pos.x * t, by = alturaBote(tempo,k) * t;
+          if (!visual) {
+            folhas ??= vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
+            desenharCorpo(ctx, folhas[k], j.olhando < 0 ? "esquerda" : "direita", comemora ? "vitoria" : "parado", tempo + k * 0.3, bx, by - t * 0.2, t * 1.4);
+            ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(bx - t * 1.1, by - t * 0.3); ctx.lineTo(bx + t * 1.1, by - t * 0.3); ctx.lineTo(bx + t * 0.8, by + t * 0.35); ctx.lineTo(bx - t * 0.8, by + t * 0.35); ctx.closePath(); ctx.fill();
+          }
           // Vara e linha (fica vermelha quando a tensão passa de 75%).
-          const px = bx + j.olhando * t * 0.9, py = by - t * 1.5;
-          ctx.strokeStyle = "#78350f"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, by - t * 0.6); ctx.lineTo(px, py); ctx.stroke();
-          const ay = j.anzolY * t;
+          const px = bx + j.olhando * t * 0.92, py = by - t * 1.49;
+          ctx.strokeStyle = visual ? "#775238" : "#78350f"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, by - t * 0.6); ctx.lineTo(px, py); ctx.stroke();
+          const fisgado = j.peixe === null ? undefined : e.peixes.find(p => p.id === j.peixe);
+          const alvo = fisgado ? posicaoSub(fisgado, peixesAntes.get(fisgado.id), lerp) : { x: pos.x, y: j.anzolY };
+          const ax = alvo.x * t, ay = alvo.y * t;
           ctx.strokeStyle = j.tensao > 0.75 ? "#ef4444" : "rgba(255,255,255,.85)"; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo(px, (py + ay) / 2 + (1 - j.tensao) * t, bx + (j.peixe !== null ? 0 : 0), ay); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo((px + ax) / 2 + (1 - j.tensao) * t * .34, (py + ay) / 2 + (1 - j.tensao) * t, ax, ay); ctx.stroke();
           if (j.peixe === null) { ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, ay + t * 0.15, t * 0.15, 0, Math.PI); ctx.stroke(); ctx.fillStyle = "#f43f5e"; ctx.fillRect(bx - 2, ay - 2, 4, 4); }
           else {
             ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(bx - t, by - t * 2.6, t * 2, 6);
@@ -153,12 +180,14 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
           }
         } else {
           if (j.voltaEm > e.passo) ctx.globalAlpha = 0.35;
-          const sx = j.x * t, sy = j.y * t, d = j.olhando;
-          ctx.fillStyle = cor; ctx.beginPath(); ctx.ellipse(sx, sy, t * 0.8, t * 0.45, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillRect(sx - t * 0.2, sy - t * 0.75, t * 0.4, t * 0.35);
-          ctx.fillStyle = "#e0f2fe"; ctx.beginPath(); ctx.arc(sx + d * t * 0.4, sy - t * 0.05, t * 0.2, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#334155"; ctx.fillRect(sx - d * t * 0.95, sy - t * 0.2, t * 0.18, t * 0.4);
-          if (Math.random() < 0.08 && j.y > SUPERFICIE + 0.5) bolhas.push({ x: j.x - d * 0.8, y: j.y, t: 0, r: 0.08 + Math.random() * 0.08 });
+          const sx = pos.x * t, sy = pos.y * t, d = j.olhando;
+          if (!visual) {
+            ctx.fillStyle = cor; ctx.beginPath(); ctx.ellipse(sx, sy, t * 0.8, t * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillRect(sx - t * 0.2, sy - t * 0.75, t * 0.4, t * 0.35);
+            ctx.fillStyle = "#e0f2fe"; ctx.beginPath(); ctx.arc(sx + d * t * 0.4, sy - t * 0.05, t * 0.2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#334155"; ctx.fillRect(sx - d * t * 0.95, sy - t * 0.2, t * 0.18, t * 0.4);
+            if (Math.random() < 0.08 && j.y > SUPERFICIE + 0.5) bolhas.push({ x: j.x - d * 0.8, y: j.y, t: 0, r: 0.08 + Math.random() * 0.08 });
+          }
           ctx.globalAlpha = 1;
           // Oxigênio e carga.
           const o = j.oxigenio / O2_MAX;
@@ -204,12 +233,14 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       };
     },
     redimensionar,
-    destruir() { canvas.remove(); },
+    destruir() { observador.disconnect(); palco?.destruir(); canvas.remove(); },
     quadro() { return estado ? serializar({ ...estado, eventos: [] }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
     aplicar(s: unknown, eventos: unknown[]) {
       const e = desserializar(s) as EstadoPescaria | null;
       if (!e || !Array.isArray(e.jogadores)) return;
+      if (estado && e.passo < estado.passo) { palco?.zerar(); bolhas.length = 0; textos.length = 0; faixa = null; }
+      capturar(estado && e.passo >= estado.passo ? estado : e);
       estado = e;
       e.eventos = eventos.map(x => desserializar(x)) as EventoPescaria[];
       efeitosDoPasso(e);
