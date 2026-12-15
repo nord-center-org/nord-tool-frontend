@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-batata-3d",
+    data: "2026-12-15",
+    titulo: "Batata Quente ganhou arena 3D",
+    texto: "Corra com avatares articulados, veja a recarga do dash e acompanhe de perto o tempo de quem está com a batata.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-09-menu-reorganizado",
     data: "2026-12-09",
     titulo: "Menu reorganizado",
