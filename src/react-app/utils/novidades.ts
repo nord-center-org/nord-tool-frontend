@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-arkanoid-3d",
+    data: "2026-12-15",
+    titulo: "Arkanoid em 3D",
+    texto: "Quebre blocos em tabuleiros com visual de fliperama. As pistas se organizam em uma grade para manter a bola e a raquete visíveis com até oito jogadores.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
