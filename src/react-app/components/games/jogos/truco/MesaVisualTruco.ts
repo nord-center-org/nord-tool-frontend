@@ -1,0 +1,132 @@
+import { forcaCartaTruco, type CartaTruco, type EstadoTruco } from "@/react-app/utils/games/truco";
+import { criarCenaTruco, type VisualCartaTruco } from "./CenaTruco";
+
+const NAIPES={paus:"♣",copas:"♥",espadas:"♠",ouros:"♦"} as const;
+const TIMES=["#62cee8","#f58d9e"];
+const FRENTE="#f5e7c9";
+const COR_FECHADA="#194453";
+
+export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome:(i:number)=>string, bot:(i:number)=>boolean){
+  const canvas=document.createElement("canvas");
+  canvas.setAttribute("aria-label","Mesa de Truco");
+  canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:12px";
+  caixa.appendChild(canvas);
+  const ctx=canvas.getContext("2d")!,cena=criarCenaTruco(caixa,canvas);
+  let w=1,h=1,tempo=0,contagemRemota:number[]|undefined,maoAnterior=-1;
+  const entradas=new Map<string,number>();
+  function size(){
+    const dpr=Math.min(1.65,window.devicePixelRatio||1);
+    w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-8);
+    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);
+    cena?.redimensionar(w,h,dpr);
+  }
+  size();const ro=new ResizeObserver(size);ro.observe(caixa);
+  function texto(s:string,x:number,y:number,fonte:number,c:string,larg?:number){
+    ctx.font="800 "+fonte+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=c;
+    if(larg!==undefined)ctx.fillText(s,x,y,Math.max(1,larg));else ctx.fillText(s,x,y);
+  }
+  function tarja(x:number,y:number,a:number,b:number,c:string,contorno?:string){
+    if(a<=0||b<=0)return;
+    ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,a,b,Math.min(7,b/3));ctx.fill();
+    if(contorno){ctx.strokeStyle=contorno;ctx.lineWidth=1;ctx.stroke();}
+  }
+  function arte(c:VisualCartaTruco,visual:boolean){
+    ctx.save();ctx.translate(c.x+c.w/2,c.y+c.h/2);ctx.rotate(c.ang??0);
+    const a=c.w,b=c.h;
+    if(!visual){
+      tarja(-a/2+1,-b/2+3,a,b,"#081821",c.selecionada?"#5cddd9":c.manilha?"#eeb66d":undefined);
+      tarja(-a/2,-b/2,a,b,c.carta?FRENTE:COR_FECHADA,c.selecionada?"#5cddd9":c.manilha?"#eeb66d":"#38515a");
+    }
+    if(c.carta){
+      const cor=c.carta.naipe==="copas"||c.carta.naipe==="ouros"?"#a6403c":"#183244";
+      ctx.strokeStyle=c.manilha?"#c18940":"#82745366";ctx.lineWidth=Math.max(.65,a*.018);
+      ctx.beginPath();ctx.roundRect(-a*.43,-b*.44,a*.86,b*.88,Math.min(6,b*.09));ctx.stroke();
+      texto(c.carta.valor,-a*.24,-b*.294,Math.max(7,Math.floor(a*.36)),cor);
+      texto(NAIPES[c.carta.naipe],0,-b*.015,Math.max(9,Math.floor(a*.68)),cor);
+      ctx.rotate(Math.PI);texto(c.carta.valor,-a*.24,-b*.294,Math.max(7,Math.floor(a*.36)),cor);
+    }else{
+      ctx.strokeStyle="#9ac9bf";ctx.lineWidth=Math.max(.5,a*.017);
+      ctx.beginPath();ctx.roundRect(-a*.40,-b*.425,a*.80,b*.85,Math.min(4,b*.10));ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,-b*.20);ctx.lineTo(a*.23,0);ctx.lineTo(0,b*.20);ctx.lineTo(-a*.23,0);ctx.closePath();ctx.stroke();
+      ctx.fillStyle="#bc9b63";ctx.beginPath();ctx.arc(0,0,Math.max(.6,a*.034),0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+  function marca(c:CartaTruco|null,e:EstadoTruco){return !!c&&forcaCartaTruco(c,e.variante,e.manilha)>=100;}
+  function pintar(e:EstadoTruco,sel:number,dt:number){
+    if(w<30||h<68)return;
+    const d=Math.min(.05,Math.max(0,dt)),previa=maoAnterior===e.mao;
+    tempo+=d;if(!previa){entradas.clear();maoAnterior=e.mao;}
+    const curto=h<350,compacto=w<480||curto;
+    const largura=Math.min(w-25,770),xx=(w-largura)/2;
+    const barY=curto?7:13,barH=curto?36:55,badgeY=barY+barH+6,badgeH=curto?17:23;
+    const n=e.jogadores,cols=Math.min(n,w<530?4:8),rows=Math.ceil(n/cols),seatW=largura/cols;
+    const topo=badgeY+rows*(badgeH+4);
+    const rx=Math.min(w*.46,630),ry=Math.max(18,h*.398),cx=w/2,cy=h*.486;
+    const mao=e.maos[vagaLocal]??[],tamanho=Math.min(curto?46:66,w*.14,h*.168),atlas:VisualCartaTruco[]=[];
+    const vaza=e.vazas.at(-1),jogadas=vaza?.jogadas??[];
+    const bandaW=largura*.72, cardW=Math.min(curto?28:52,bandaW/(Math.min(4,n)+.3)*.69),cardH=cardW*1.42;
+    const dispersao=cardW*1.28,maxMesa=w<530?4:8;
+    const campoY=Math.max(topo+33,h*.35);
+    const compactH=curto?cardH*.86:cardH;
+    const cardBaseX=cx+largura*.08;
+    const destino=(k:number)=>{
+      const fila=Math.floor(k/maxMesa),col=k%maxMesa,limite=Math.min(maxMesa,jogadas.length-fila*maxMesa);
+      return{x:cardBaseX+(col-(limite-1)*.5)*dispersao-cardW/2,y:campoY+fila*(compactH+5)};
+    };
+    const eventosAtivos=new Set<string>();
+    for(const [k,j]of jogadas.entries()){
+      const alvo=destino(k),key=e.mao+":"+e.vazas.length+":"+k+":"+j.jogador;
+      eventosAtivos.add(key);
+      if(!entradas.has(key))entradas.set(key,previa?tempo:tempo-.4);
+      const dec=Math.min(1,(tempo-(entradas.get(key)??0))/.31),q0=1-(1-dec)**3;
+      const bx=xx+(j.jogador%cols+.5)*seatW,by=badgeY+Math.floor(j.jogador/cols)*(badgeH+4)+badgeH;
+      const carta=j.coberta?null:j.carta;
+      atlas.push({x:bx-cardW/2+(alvo.x-bx+cardW/2)*q0,y:by+(alvo.y-by)*q0-Math.sin(dec*Math.PI)*Math.min(22,cardW*.48),
+        w:cardW,h:compactH,carta,manilha:marca(carta,e),ang:(k%2?.055:-.055)*q0,voo:3*(1-dec)});
+    }
+    for(const key of entradas.keys())if(!eventosAtivos.has(key))entradas.delete(key);
+    const vx=xx+largura*.12,vy=campoY-2;
+    if(e.variante==="paulista")atlas.push({x:vx-cardW/2,y:vy,w:cardW,h:compactH,carta:e.vira,ang:-.085});
+    const cw=tamanho,ch=tamanho*1.40,mY=h-ch-19,left=cx-(Math.max(1,mao.length)*cw+(mao.length-1)*7)/2;
+    mao.forEach((c,i)=>{
+      atlas.push({x:left+i*(cw+7),y:mY-(i===sel?Math.min(10,ch*.12):0),w:cw,h:ch,carta:c,selecionada:i===sel,manilha:marca(c,e)});
+    });
+    ctx.clearRect(0,0,w,h);
+    const visual=cena?.pintar(cx,cy,rx,ry,atlas)??false;
+    canvas.dataset.visual=visual?"3d":"2d";canvas.dataset.vagas=String(e.jogadores);
+    if(!visual){
+      const fundo=ctx.createLinearGradient(0,0,0,h);fundo.addColorStop(0,"#223345");fundo.addColorStop(1,"#090e1b");
+      ctx.fillStyle=fundo;ctx.fillRect(0,0,w,h);
+      ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);ctx.fillStyle="#155442";ctx.fill();ctx.strokeStyle="#bc9b63";ctx.lineWidth=4;ctx.stroke();
+    }
+    for(const c of atlas)arte(c,visual);
+    tarja(xx,barY,largura,barH,"#0d262aec","#a67f55");
+    texto(e.variante==="mineiro"?"MINEIRO":e.alvo===6?"RÁPIDO":"PAULISTA",xx+largura*.135,barY+(curto?10:15),compacto?8:12,"#f2cd91",largura*.22);
+    texto(e.placar[0]+" : "+e.placar[1],cx,barY+(curto?10:16),compacto?17:23,"#fff1cc",largura*.38);
+    texto(e.valorAposta+" tentos",xx+largura*.845,barY+(curto?10:15),compacto?9:12,e.pendente?"#fbd583":"#b9e0d3",largura*.24);
+    texto(e.ultimoEvento,cx,barY+(curto?26:39),compacto?9:12,"#e3efdf",largura-12);
+    for(let i=0;i<n;i++){
+      const x=xx+(i%cols)*seatW,y=badgeY+Math.floor(i/cols)*(badgeH+4),vez=e.proximo===i;
+      tarja(x+1,y,seatW-3,badgeH,vez?"#1b4340":"#142c35",vez?"#cba260":undefined);
+      const numero=contagemRemota?.[i]??e.maos[i]?.length??0;
+      texto("P"+(i+1)+" "+nome(i)+(bot(i)?" · CPU":""),x+seatW*.42,y+badgeH/2,compacto?8:11,TIMES[i%2],seatW*.68);
+      texto(String(numero),x+seatW*.86,y+badgeH/2,compacto?8:11,"#e3f0e2",seatW*.18);
+    }
+    if(!jogadas.length)texto("Aguardando a primeira carta",cardBaseX,campoY+compactH/2,compacto?10:15,"#d4e4d6",largura*.57);
+    if(e.variante==="paulista"){
+      texto("VIRA",vx,vy-8,compacto?8:10,"#efd6a4");
+      texto("Manilha "+e.manilha,vx,vy+compactH+10,compacto?8:11,"#f3ddb6",largura*.23);
+    }else{
+      texto("Manilhas fixas",vx,vy+compactH*.39,compacto?8:11,"#efd6a4",largura*.22);
+      texto("4♣  7♥  A♠  7♦",vx,vy+compactH*.67,compacto?8:12,"#e8eadb",largura*.23);
+    }
+    const base=h-9;
+    texto(e.encerrada?"Mão encerrada":e.pendente?"A aceita · B aumenta ou corre · ↓ corre":"←/→ escolhe · A joga · B pede Truco",cx,base,compacto?8:11,e.pendente&&!e.encerrada?"#face79":"#def0df",largura);
+  }
+  return {size,pintar,contagem(vals:number[]|undefined){contagemRemota=vals;},
+    reset(){maoAnterior=-1;entradas.clear();contagemRemota=undefined;},
+    destruir(){ro.disconnect();cena?.destruir();canvas.remove();},
+  };
+}
