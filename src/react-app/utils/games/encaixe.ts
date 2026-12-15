@@ -1,5 +1,5 @@
 /**
- * Encaixe Versus: regras puras do puzzle de peças que caem, no padrão do gênero (60 passos por segundo).
+ * Tetris: regras puras do puzzle de peças que caem, no padrão do gênero (60 passos por segundo).
  *
  * - Tabuleiro 10 × 20 (mais 2 linhas escondidas em cima), 7 peças sorteadas em sacos de 7 (todos recebem a mesma
  *   sequência), rotação com chutes de parede no padrão do gênero, segurar peça, queda rápida e queda suave.

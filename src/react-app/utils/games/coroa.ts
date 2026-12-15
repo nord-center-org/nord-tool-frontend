@@ -1,5 +1,5 @@
 /**
- * Coroa Maldita: regras puras do pique-pega de plataforma em arena (vista de lado, 60 passos por segundo), 1 a 8.
+ * Usurper: regras puras do pique-pega de plataforma em arena (vista de lado, 60 passos por segundo), 1 a 8.
  *
  * - Pulo (A) com pulo duplo no ar, investida (B) para o lado e pisão: cair na cabeça de alguém atordoa por meio
  *   segundo.

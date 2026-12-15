@@ -1,5 +1,5 @@
 /**
- * Pescaria & Submarino: regras puras (60 passos por segundo), de 1 a 8 jogadores, vista de lado.
+ * Deep fishing: regras puras (60 passos por segundo), de 1 a 8 jogadores, vista de lado.
  *
  * Pescaria: cada um num barco na superfície. ←/→ move o barco e ↑/↓ sobe e desce o anzol. Peixe que encosta no anzol
  * fica fisgado. A (segurado) puxa a linha e B solta. Puxar enquanto o peixe briga aumenta a tensão: passou do limite,

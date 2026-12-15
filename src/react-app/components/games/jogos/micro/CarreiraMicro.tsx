@@ -1,3 +1,4 @@
+import { nomeJogo } from "@/react-app/utils/games/catalogo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Flag, Gauge, Grip, Trophy, Zap } from "lucide-react";
@@ -61,7 +62,7 @@ function CorridaCarreira({ corrida, confirmar, sair, aviso }: {
     criarMotorMicro(caixa, vagas, "voltas", corrida.pista, ganchos, false,
       corrida.melhorias, ordem => receber.current(ordem)), [corrida, vagas]);
   return <div>
-    <MolduraPartida telaLimpa titulo="Fórmula 1" modoRotulo="Modo história" detalhe={PISTAS_MICRO[corrida.pista].nome}
+    <MolduraPartida telaLimpa titulo={nomeJogo("micro")} modoRotulo="Modo história" detalhe={PISTAS_MICRO[corrida.pista].nome}
       vagas={vagas} vitoriasParaVencer={1} bpm={0} botoes={{ a: "Turbo", b: "Freio" }} criarMotor={criar}
       ajudaTeclado="↑ acelera · ↓/X freia · ←/→ dirige · Espaço/Z: turbo · Esc/P: pausa"
       onSair={sair} avisoFim={aviso} acaoFim={{ rotulo: "Voltar ao campeonato", aoClicar: sair }} />

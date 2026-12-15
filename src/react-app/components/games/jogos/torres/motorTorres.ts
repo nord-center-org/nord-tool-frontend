@@ -13,10 +13,10 @@ export const PAISAGENS: Record<Paisagem, { nome: string; ceu: [string, string]; 
 };
 const COR_MATERIAL = ["", "#a16207", "#78716c", "#475569"];
 
-/** Motor das Torres em Colapso (canvas 2D, vista de lado): terreno, torres de blocos, reis, mira, vento e explosões. */
+/** Motor das Worms (canvas 2D, vista de lado): terreno, torres de blocos, reis, mira, vento e explosões. */
 export function criarMotorTorres(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoTorres, paisagem: Paisagem, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Campo das Torres em Colapso");
+  canvas.setAttribute("aria-label", "Campo das Worms");
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

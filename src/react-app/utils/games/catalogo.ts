@@ -32,45 +32,12 @@ export type Motivo = "grade" | "cartas" | "mira" | "estrada" | "pista" | "panela
 const CONTROLES_PADRAO = ["Setas/WASD: mover", "Espaço/Z: ação principal", "X/Shift: ação secundária", "Esc/P: pausa"];
 
 
-// Títulos de exibição escolhidos pelo responsável do NordTool. IDs e referências internas não mudam.
-const TITULOS_PUBLICOS: Readonly<Record<string, string | undefined>> = {
-  fighter: "Metal Slug",
-  fps: "Krunker",
-  ritmo: "Guitar hero",
-  batata: "Hot Potato",
-  bombas: NOME_BOMBAS,
-  caos: "Fast and Furious",
-  cartas: "UNO",
-  chefao: "Big Boss",
-  coroa: "Usurper",
-  mineracao: "Dynamike Rush",
-  espacial: "Space Run",
-  cozinha: "Overcooked",
-  defesa: "Tower Defense",
-  encaixe: "Tetris",
-  masmorra: "Dungeon Knight",
-  futebol: "Fifa Street",
-  naval: "Naval war",
-  horda: "Call of zombie",
-  tycoon: "Banco imobiliário",
-  kart: "Nord Kart Deluxe",
-  domino: "Dominó",
-  micro: "Fórmula 1",
-  run: "1945",
-  parkour: "Parkour",
-  pescaria: "Deep fishing",
-  arkanoid: "Arkanoid",
-  hexagonos: "Splef",
-  tanques: "Tank war",
-  torres: "Worms",
-};
-
 const OCULTOS_NA_VITRINE = new Set(["duelo", "reliquia"]);
 const naVitrine = (jogo: Jogo) => !OCULTOS_NA_VITRINE.has(jogo.id);
 
-const CATALOGO_ORIGINAL: Jogo[] = [
+export const JOGOS: Jogo[] = [
   {
-    id: "bombas", nome: "Bombas Táticas", resumo: "Arena em grade: exploda caixas, pegue power-ups e seja o último de pé.",
+    id: "bombas", nome: NOME_BOMBAS, resumo: "Arena em grade: exploda caixas, pegue power-ups e seja o último de pé.",
     categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 1, disponivel: true,
     modos: ["Sobrevivência", "Times", "Caça às Moedas", "Campanha"],
     regras: [
@@ -97,111 +64,111 @@ const CATALOGO_ORIGINAL: Jogo[] = [
     controles: ["Espaço/Z: atirar", "←/→: compensar o vento (segure contra o vento)", "Esc/P: pausa"], cores: ["#451a03", "#d97706", "#fef3c7"], motivo: "sol",
   },
   {
-    id: "encaixe", nome: "Encaixe Versus", resumo: "Puzzle de queda: combos mandam lixo para os rivais.",
+    id: "encaixe", nome: "Tetris", resumo: "Puzzle de queda: combos mandam lixo para os rivais.",
     categoria: "Puzzle", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 5, disponivel: true, modos: ["Versus", "Maratona", "Sprint"],
     regras: ["Complete linhas para limpar; as 7 peças vêm em sacos de 7, iguais para todos.", "Versus: 2 linhas mandam 1 de lixo, 3 mandam 2, 4 mandam 4 (mais combo e seguida); limpar linha cancela o lixo que vinha.", "Sprint: 40 linhas, quem chegar primeiro. Maratona (sozinho): chegue a 50 linhas.", "Topo cheio: fim de jogo."],
     controles: ["←/→: mover · ↓: descer · ↑: cair de vez", "Espaço/Z: girar", "X/Shift: guardar peça", "Esc/P: pausa"], cores: ["#082f49", "#06b6d4", "#a3e635"], motivo: "blocos",
   },
   {
-    id: "naval", nome: "Guerra Naval", resumo: "Esconda a frota, use o radar e afunde os navios rivais.",
+    id: "naval", nome: "Naval war", resumo: "Esconda a frota, use o radar e afunde os navios rivais.",
     categoria: "Estratégia", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 5, disponivel: true, modos: ["Clássico", "Salva", "Especiais"],
     regras: ["Cada frota tem 5 navios (5, 4, 3, 3 e 2) escondidos numa grade 10 × 10.", "Na sua vez, mire numa frota rival e atire: água, acerto ou afundou (o navio afundado é anunciado).", "Clássico: um tiro por vez. Salva: um tiro por navio seu de pé.", "Especiais: sonar (conta partes de navio num 3 × 3) e bombardeio em cruz, uma vez cada.", "Perdeu a frota inteira, está fora; vence a última frota. Sozinho: Caçada em até 60 tiros."],
     controles: ["Setas: mirar (na borda, passa para a próxima frota)", "Espaço/Z: atirar", "X: trocar arma (Especiais) ou frota"], cores: ["#0c4a6e", "#0ea5e9", "#e0f2fe"], motivo: "mar",
   },
   {
-    id: "horda", nome: "Horda Zumbi", resumo: "Visão de cima: lanterna, barricadas e ondas cada vez maiores.",
+    id: "horda", nome: "Call of zombie", resumo: "Visão de cima: lanterna, barricadas e ondas cada vez maiores.",
     categoria: "Cooperativo", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 6, disponivel: true, modos: ["Ondas", "Resgate", "Chefe"],
     regras: ["Todos juntos contra ondas de zumbis cada vez maiores; a casa tem 4 portas com barricadas.", "Zumbis quebram as tábuas; segure B na porta para repor (cada tábua dá dinheiro).", "Abates dão dinheiro: compre arma, vida e dano nas bancadas da casa.", "Caiu? Um aliado segura B perto por 2 s para levantar; sem ajuda em 30 s, volta na próxima onda.", "Ondas: até a 10ª (sozinho, 5ª). Resgate: leve 3 sobreviventes ao centro. Chefão: 3 ondas e o gigante."],
     controles: ["Setas: andar e mirar", "Espaço/Z: atirar (com mira assistida)", "X segurado: consertar, levantar aliado, comprar"], cores: ["#052e16", "#16a34a", "#d9f99d"], motivo: "zumbi",
   },
   {
-    id: "masmorra", nome: "Fuga da Masmorra", resumo: "Roguelite rápido: salas aleatórias, chaves, armadilhas e chefe.",
+    id: "masmorra", nome: "Dungeon Knight", resumo: "Roguelite rápido: salas aleatórias, chaves, armadilhas e chefe.",
     categoria: "Aventura", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 6, disponivel: true, modos: ["Fuga", "Desafio Diário"],
     regras: ["Masmorra sorteada: salas ligadas por portas, do início até o guardião.", "Entrou em sala com monstros, as portas trancam até todos caírem.", "A sala do guardião só abre com a chave, que fica fora do caminho principal.", "Baús dão melhorias (vida, dano, velocidade); espinhos sobem e descem.", "Quem zera vira fantasma e volta quando a sala for limpa; todos fantasmas = fim.", "Desafio Diário: a mesma masmorra para todo mundo no dia."],
     controles: ["Setas: andar", "Espaço/Z: espada", "X: esquiva"], cores: ["#1c1917", "#a8a29e", "#f59e0b"], motivo: "masmorra",
   },
   {
-    id: "coroa", nome: "Coroa Maldita", resumo: "Pique-pega vertical: fique com a coroa até o tempo acabar.",
+    id: "coroa", nome: "Usurper", resumo: "Pique-pega vertical: fique com a coroa até o tempo acabar.",
     categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 6, disponivel: true, modos: ["Coroa", "Pega-Pega"],
     regras: ["Plataformas: pulo com pulo duplo, investida e pisão (cair na cabeça atordoa).", "Coroa: encoste em quem está com ela para roubar; quem pega fica protegido 1 s.", "Com a coroa se anda um pouco mais devagar; vence quem somar mais tempo em 90 s.", "Pega-Pega: passe a bomba encostando; a cada 20 s ela explode e quem estiver com ela sai.", "Sozinho: pegue 20 moedas em 60 s."],
     controles: ["←/→: andar", "Espaço/Z ou ↑: pular", "↓: descer da plataforma", "X: investida"], cores: ["#4a044e", "#c026d3", "#fde68a"], motivo: "coroa",
   },
   {
-    id: "espacial", nome: "Corrida Espacial", resumo: "Inércia, propulsores, lasers e a gravidade dos planetas.",
+    id: "espacial", nome: "Space Run", resumo: "Inércia, propulsores, lasers e a gravidade dos planetas.",
     categoria: "Corrida", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 6, disponivel: true, modos: ["Corrida", "Asteroides", "Coleta"],
     regras: ["Naves com inércia: girar, acelerar e frear; o espaço dá a volta nas bordas.", "Planetas puxam pela gravidade; bater num planeta explode a nave (volta em 2 s).", "Laser atordoa outra nave por 1 s e quebra asteroides.", "Corrida: anéis na ordem, 2 voltas. Asteroides: mais pontos em 90 s. Coleta: mais cristais em 90 s.", "Sozinho: contra o relógio, meta de pontos ou de cristais."],
     controles: ["←/→: girar", "Espaço/Z ou ↑: acelerar", "↓: frear", "X: laser"], cores: ["#020617", "#6366f1", "#f0abfc"], motivo: "estrelas",
   },
   {
-    id: "torres", nome: "Torres em Colapso", resumo: "Construa e derrube: balística com vento e materiais.",
+    id: "torres", nome: "Worms", resumo: "Construa e derrube: balística com vento e materiais.",
     categoria: "Estratégia", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true, modos: ["Duelo", "Desafio"],
     regras: ["Cada um tem uma torre de blocos (madeira, pedra e aço) com o rei no topo.", "Na sua vez: ajuste ângulo e força e atire; o vento muda a cada vez.", "A explosão enfraquece os blocos; bloco sem apoio cai e a torre desaba.", "Rei atingido (ou esmagado por bloco) está fora; o último rei de pé vence.", "Bomba pesada: raio maior, uma por partida. Sozinho: 5 alvos em 12 tiros."],
     controles: ["←/→: ângulo", "↑/↓: força", "Espaço/Z: atirar", "X: bomba pesada"], cores: ["#422006", "#ca8a04", "#fef9c3"], motivo: "torre",
   },
   {
-    id: "defesa", nome: "Defesa de Base", resumo: "Engenheiros coletam, constroem torres e atiram juntos.",
+    id: "defesa", nome: "Tower Defense", resumo: "Engenheiros coletam, constroem torres e atiram juntos.",
     categoria: "Cooperativo", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true, modos: ["Cooperativo", "Infinito"],
     regras: ["Colete recursos no mapa.", "Erga torres nos pontos livres.", "Atire manualmente nas ondas."],
     controles: CONTROLES_PADRAO, cores: ["#172554", "#3b82f6", "#bfdbfe"], motivo: "muralha",
   },
   {
-    id: "pescaria", nome: "Pescaria & Submarino", resumo: "Oxigênio, linha, arpão, criaturas e tesouros.",
+    id: "pescaria", nome: "Deep fishing", resumo: "Oxigênio, linha, arpão, criaturas e tesouros.",
     categoria: "Aventura", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true, modos: ["Pescaria", "Mergulho"],
     regras: ["Controle o oxigênio.", "Física de linha e arpão.", "Tesouros no fundo."], controles: CONTROLES_PADRAO,
     cores: ["#083344", "#14b8a6", "#ccfbf1"], motivo: "bolhas",
   },
   {
-    id: "mineracao", nome: "Corrida do Ouro", resumo: "Cave, use dinamite, cuide da carga e entregue no carrinho.",
+    id: "mineracao", nome: "Dynamike Rush", resumo: "Cave, use dinamite, cuide da carga e entregue no carrinho.",
     categoria: "Estratégia", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true, modos: ["Corrida", "Sobrevivência"],
     regras: ["Picareta e dinamite.", "Carga pesada deixa lento.", "Desmoronamentos."], controles: CONTROLES_PADRAO,
     cores: ["#292524", "#eab308", "#fef08a"], motivo: "picareta",
   },
   {
-    id: "kart", nome: "Kart Turbo & Balões", resumo: "Pistas 3D com drift em faíscas, itens e arena de balões.",
+    id: "kart", nome: "Nord Kart Deluxe", resumo: "Pistas 3D com drift em faíscas, itens e arena de balões.",
     categoria: "Corrida", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 8, disponivel: true, modos: ["Grande Prêmio", "Arena de Balões"],
     regras: ["Drift carrega turbo em níveis.", "Itens: míssil, escudo, óleo, turbo.", "Balões: perde quem estourar todos."],
     controles: CONTROLES_PADRAO, cores: ["#1e3a8a", "#ef4444", "#fbbf24"], motivo: "pista",
   },
   {
-    id: "tanques", nome: "Tanques de Aço", resumo: "Arena 3D: muros destrutíveis, ricochete e minas.",
+    id: "tanques", nome: "Tank war", resumo: "Arena 3D: muros destrutíveis, ricochete e minas.",
     categoria: "Arena", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 8, disponivel: true, modos: ["Mata-Mata", "Times"],
     regras: ["Torre gira separada do chassi.", "Tiros ricocheteiam.", "Minas e muros destrutíveis."], controles: CONTROLES_PADRAO,
     cores: ["#1a2e05", "#65a30d", "#ecfccb"], motivo: "tanque",
   },
   {
-    id: "caos", nome: "Caos Urbano", resumo: "Cidade 3D procedural: fuga, entregas, derby e corrida de rua.",
+    id: "caos", nome: "Fast and Furious", resumo: "Cidade 3D procedural: fuga, entregas, derby e corrida de rua.",
     categoria: "Corrida", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 8, disponivel: true,
     modos: ["Fuga Policial", "Entrega Expressa", "Derby de Demolição", "Corrida de Rua"],
     regras: ["Drift com marcas e fumaça.", "Nitro.", "Níveis de procurado.", "Física de colisão."], controles: CONTROLES_PADRAO,
     cores: ["#18181b", "#f43f5e", "#22d3ee"], motivo: "estrada",
   },
   {
-    id: "hexagonos", nome: "Sumô dos Hexágonos", resumo: "Pisos que racham e caem: empurre os rivais com o dash.",
+    id: "hexagonos", nome: "Splef", resumo: "Pisos que racham e caem: empurre os rivais com o dash.",
     categoria: "Arena", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 4, disponivel: true, modos: ["Queda", "Sumô"],
     regras: ["O piso pisado brilha, racha e cai.", "Três camadas: quem cai vai para a de baixo; caiu da última, está fora.", "Dash empurra (com recarga) e o pulo atravessa buracos.", "Sumô: a borda desmorona com o tempo; empurre os rivais para fora.", "Último em pé vence; sozinho, sobreviva 60 s."], controles: ["Setas/WASD: andar", "Espaço/Z: dash", "X/Shift: pular", "Esc/P: pausa"],
     cores: ["#312e81", "#a855f7", "#f9a8d4"], motivo: "hexagono",
   },
   {
-    id: "fps", nome: "Arena Voxel", resumo: "Tiro em primeira pessoa rápido: slide, bunny hop e quatro armas.",
+    id: "fps", nome: "Krunker", resumo: "Tiro em primeira pessoa rápido: slide, bunny hop e quatro armas.",
     categoria: "Ação", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 9, disponivel: true,
     modos: ["Mata-Mata", "Captura de Bandeira", "Rei da Colina", "Contra Bots"],
     regras: ["Rifle, escopeta, sniper e pistola.", "Slide e bunny hop.", "Recuo e recarga."], controles: ["↑/↓: andar · ←/→: girar a visão", "Espaço/Z: atirar (mira assistida)", "X/Shift: pular; segure ao cair para deslizar", "Esc/P: pausa"],
     cores: ["#0f172a", "#38bdf8", "#f472b6"], motivo: "mira",
   },
   {
-    id: "cozinha", nome: "Cozinha Caótica", resumo: "Corte, cozinhe, lave pratos e entregue no tempo, sem incêndio.",
+    id: "cozinha", nome: "Overcooked", resumo: "Corte, cozinhe, lave pratos e entregue no tempo, sem incêndio.",
     categoria: "Cooperativo", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 9, disponivel: true, modos: ["Cooperativo", "Duelo de Cozinhas", "Desafio Solo"],
     regras: ["Pedidos com tempo e combo.", "Fogão sem atenção pega fogo.", "Pratos voltam sujos para lavar."], controles: ["Setas/WASD: andar", "Espaço/Z: pegar, soltar e juntar", "X/Shift: usar (cortar, lavar, apagar)", "Esc/P: pausa"],
     cores: ["#450a0a", "#f97316", "#fef3c7"], motivo: "panela",
   },
   {
-    id: "ritmo", nome: "Batalha de Banda", resumo: "Notas no tempo, combos e duelo que manda obstáculos.",
+    id: "ritmo", nome: "Guitar hero", resumo: "Notas no tempo, combos e duelo que manda obstáculos.",
     categoria: "Ritmo", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 9, disponivel: true, modos: ["Solo", "Duelo", "Banda"],
     regras: ["Acerte as notas no tempo.", "Combos multiplicam.", "BPM ajustável.", "Duelo envia obstáculos."], controles: ["←/↓/↑/→: as 4 trilhas", "X/Shift: Show (pontos em dobro)", "Espaço/Z: obstáculo no Duelo", "Esc/P: pausa"],
     cores: ["#3b0764", "#ec4899", "#22d3ee"], motivo: "notas",
   },
   {
-    id: "chefao", nome: "Chefão Colossal", resumo: "Chefe gigante em várias fases, de 1 a 8 jogadores.",
+    id: "chefao", nome: "Big Boss", resumo: "Chefe gigante em várias fases, de 1 a 8 jogadores.",
     categoria: "Cooperativo", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 9, disponivel: true, modos: ["Cooperativo", "Competitivo", "Boss Rush"],
     regras: ["Ataques telegrafados.", "Escudos quebráveis.", "Fases com padrões novos."], controles: ["Setas/WASD: andar", "Espaço/Z: atirar (mira sozinha)", "X/Shift: esquiva invulnerável", "Esc/P: pausa"],
     cores: ["#450a0a", "#dc2626", "#fca5a5"], motivo: "chefao",
@@ -215,7 +182,7 @@ const CATALOGO_ORIGINAL: Jogo[] = [
     cores: ["#14532d", "#22c55e", "#facc15"], motivo: "cartas",
   },
   {
-    id: "domino", nome: "Mesa de Dominó", resumo: "Encaixe peças pelas pontas, conte os pontos e feche a mesa.", categoria: "Estratégia", dimensao: "2D",
+    id: "domino", nome: "Dominó", resumo: "Encaixe peças pelas pontas, conte os pontos e feche a mesa.", categoria: "Estratégia", dimensao: "2D",
     minJogadores: 1, maxJogadores: 8, fase: 10, disponivel: true, modos: ["Individual", "Duplas", "Corrida até 50"],
     regras: ["Use peças duplo-seis e encaixe um dos lados com uma ponta aberta.", "A maior bucha inicia; sem bucha, começa a peça de maior soma.", "Se não houver encaixe, compre do monte; sem monte, passe.", "Quando a mesa tranca, vence o lado com menos pontos nas mãos.", "Fechar a mão soma os pontos restantes do lado adversário; a partida vai até 50."],
     controles: ["←/→: escolher peça", "↑/↓: trocar a ponta", "Espaço/Z: encaixar", "X/Shift: comprar, passar ou trocar a ponta"],
@@ -223,7 +190,7 @@ const CATALOGO_ORIGINAL: Jogo[] = [
   },
 
   {
-    id: "batata", nome: "Batata Quente", resumo: "Passe a bomba no contato, use investidas e sobreviva às explosões.",
+    id: "batata", nome: "Hot Potato", resumo: "Passe a bomba no contato, use investidas e sobreviva às explosões.",
     categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
     modos: ["Pega-Pega", "Copa (90 s)"],
     regras: ["A partida dura até 90 segundos; a bomba explode em pavio aleatório.", "Passe a bomba encostando em outro jogador; proteção curta impede repasse instantâneo.", "Quem segura a bomba quando o pavio zera é eliminado; a próxima bomba surge após 2 segundos.", "O dash acelera por um instante e recarrega em 2 segundos.", "Vence o último sobrevivente; no limite do tempo vence quem acumulou mais tempo vivo."],
@@ -231,7 +198,7 @@ const CATALOGO_ORIGINAL: Jogo[] = [
     cores: ["#082f49", "#06b6d4", "#facc15"], motivo: "grade",
   },
   {
-    id: "arkanoid", nome: "Quebra-Blocos", resumo: "Rebata esferas, vença o duelo de formações e sobreviva às ondas de blocos.",
+    id: "arkanoid", nome: "Arkanoid", resumo: "Rebata esferas, vença o duelo de formações e sobreviva às ondas de blocos.",
     categoria: "Puzzle", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
     modos: ["Duelo", "Muralha Coop", "Copa (120 s)"],
     regras: ["Cada participante rebate uma esfera para destruir a sua formação de blocos.", "O ângulo do rebote muda conforme o ponto em que a esfera atinge a barra.", "Blocos reforçados exigem impactos repetidos; blocos metálicos são obstáculos de ricochete.", "Cada jogador começa com três esferas; ficar sem vidas elimina a vaga.", "A Copa dura 120 segundos; vence a maior pontuação, com vidas como desempate."],
@@ -239,7 +206,7 @@ const CATALOGO_ORIGINAL: Jogo[] = [
     cores: ["#082f49", "#22d3ee", "#facc15"], motivo: "blocos",
   },
   {
-    id: "micro", nome: "Micro-Pistas", resumo: "Corrida top-down em circuitos de brinquedo: faça curvas, use turbo e complete três voltas.",
+    id: "micro", nome: "Fórmula 1", resumo: "Corrida top-down em circuitos de brinquedo: faça curvas, use turbo e complete três voltas.",
     categoria: "Corrida", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
     modos: ["Corrida de 3 voltas", "Copa (90 s)"],
     regras: ["Todos correm na mesma pista com câmera compartilhada.", "Acelere, freie, faça curvas e gaste turbo; a recarga acontece enquanto dirige.", "Passe pelos quatro checkpoints em sequência para completar cada volta.", "A Copa dura 90 segundos; a classificação usa voltas, checkpoints e pontos de condução."],
@@ -247,7 +214,7 @@ const CATALOGO_ORIGINAL: Jogo[] = [
     cores: ["#854d0e", "#f97316", "#38bdf8"], motivo: "pista",
   },
   {
-    id: "parkour", nome: "Parkour de Precisão", resumo: "Corra por percursos verticais, salte obstáculos e use dash para bater o tempo.",
+    id: "parkour", nome: "Parkour", resumo: "Corra por percursos verticais, salte obstáculos e use dash para bater o tempo.",
     categoria: "Ação", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
     modos: ["Corrida", "Copa (120 s)", "Coop"],
     regras: ["Corra até a chegada, mantendo o tempo e a pontuação.", "Salto tem buffer e janela de tolerância na saída de plataformas; o dash aéreo recarrega depois de tocar o chão.", "Fossos, serras e muros atrasam o corredor e fazem voltar ao último checkpoint com penalidade.", "Passe pelos checkpoints em ordem; a Copa termina em 120 segundos.", "No modo Coop, a equipe precisa concluir o percurso."],
@@ -255,7 +222,7 @@ const CATALOGO_ORIGINAL: Jogo[] = [
     cores: ["#312e81", "#a78bfa", "#38bdf8"], motivo: "masmorra",
   },
   {
-    id: "futebol", nome: "Futebol de Rua", resumo: "Partida arcade em campo reduzido: passe, chute carregado, carrinho e gol de ouro.",
+    id: "futebol", nome: "Fifa Street", resumo: "Partida arcade em campo reduzido: passe, chute carregado, carrinho e gol de ouro.",
     categoria: "Ação", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
     modos: ["Partida", "Copa (120 s)", "Time Coop"],
     regras: ["Times alternados disputam uma partida rápida em campo compartilhado.", "Aproxime-se da bola para dominar; segure o chute para carregar força e solte para disparar ou passar.", "Carrinhos têm recarga e podem desarmar o adversário.", "Goleiros controlados por IA protegem a linha; as tabelas do society devolvem a bola.", "A Copa dura 120 segundos; empate ativa o gol de ouro."],
@@ -263,25 +230,22 @@ const CATALOGO_ORIGINAL: Jogo[] = [
     cores: ["#14532d", "#22c55e", "#38bdf8"], motivo: "pista",
   },
   {
-    id: "fighter", nome: "Arena Elemental", resumo: "Lutadores 2.5D duelam com combos, ring-outs, projéteis e formas supremas.",
+    id: "fighter", nome: "Metal Slug", resumo: "Lutadores 2.5D duelam com combos, ring-outs, projéteis e formas supremas.",
     categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
     modos: ["Versus", "Copa (99 s)"],
     regras: ["Cada lutador começa com três vidas e 100 pontos de resistência.", "Ataques aumentam o dano e o empurrão; quem sai dos limites perde uma vida e reaparece.", "Combos carregam energia; orbes coletáveis dão energia adicional.", "Com a barra completa, o especial ativa a Forma Suprema, com invulnerabilidade breve e ataques mais fortes.", "Fogo, Natureza e Água formam um triângulo de vantagem elemental; a Copa dura 99 segundos."],
     controles: ["←/→ e WASD: mover", "↑ ou Espaço/Z: pular", "↓: queda rápida", "A: combo", "B: especial / forma suprema"],
     cores: ["#7f1d1d", "#f97316", "#38bdf8"], motivo: "hexagono",
   },
-  { id:"run",nome:"Operação Horizonte",resumo:"Avance por zonas industriais, resgate aliados e enfrente máquinas em combate lateral.",categoria:"Ação",dimensao:"2D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Copa (120 s)","Campanha (240 s)"],regras:["Elimine drones e mechas, some pontos e proteja suas três vidas.","Resgate aliados para bônus; caixas podem conceder armas especiais, granadas e blindagem.","A campanha atravessa Costa, Ferrovia e Fortaleza; a Copa é uma missão rápida."],controles:["←/→ e WASD: mover","Espaço/Z: disparar","X: granada","↓+X: alternar veículo"],cores:["#0e7490","#f97316","#facc15"],motivo:"chefao"},
+  { id:"run",nome:"1945",resumo:"Avance por zonas industriais, resgate aliados e enfrente máquinas em combate lateral.",categoria:"Ação",dimensao:"3D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Copa (120 s)","Campanha (240 s)"],regras:["Elimine drones e mechas, some pontos e proteja suas três vidas.","Resgate aliados para bônus; caixas podem conceder armas especiais, granadas e blindagem.","A campanha atravessa Costa, Ferrovia e Fortaleza; a Copa é uma missão rápida."],controles:["←/→ e WASD: mover","Espaço/Z: disparar","X: granada","↓+X: alternar veículo"],cores:["#0e7490","#f97316","#facc15"],motivo:"chefao"},
 
   {id:"reliquia",nome:"Relíquias do Vórtice",resumo:"Arena 2.5D: dispute relíquias, use habilidades e vença duelos-relâmpago.",categoria:"Arena",dimensao:"2D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Versus","Copa (120 s)","Campanha Coop"],regras:["Colete relíquias que surgem pela arena; ataques e esquivas definem os confrontos.","O encontro simultâneo ativa um duelo místico de 20 s valendo artefatos em disputa.","Na Copa vence quem juntar três artefatos ou liderar ao fim de 120 s; campanha cooperativa enfrenta rivais em sequência."],controles:["←/→: mover","Espaço/Z: combo","X/Shift: esquiva e habilidade"],cores:["#312e81","#a78bfa","#fef08a"],motivo:"estrelas"},
-  {id:"tycoon",nome:"Império de Bairro",resumo:"Compre terrenos, cobre aluguel e construa empreendimentos em um tabuleiro de 40 casas.",categoria:"Estratégia",dimensao:"2D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Tabuleiro","Speed Tycoon (180 s)","Aliança Coop"],regras:["Compre terrenos livres, pague aluguel, construa casas e some o valor das propriedades ao saldo.","A Copa Speed começa com propriedades e saldo reduzido; vence o maior patrimônio ao fim de 180 s.","No modo Aliança, jogadores compartilham o objetivo econômico contra outra equipe."],controles:["Espaço/Z: rolar dados e encerrar turno","X/Shift: comprar terreno ou construir"],cores:["#14532d","#facc15","#38bdf8"],motivo:"coroa"},
+  {id:"tycoon",nome:"Banco imobiliário",resumo:"Compre terrenos, cobre aluguel e construa empreendimentos em um tabuleiro de 40 casas.",categoria:"Estratégia",dimensao:"2D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Tabuleiro","Speed Tycoon (180 s)","Aliança Coop"],regras:["Compre terrenos livres, pague aluguel, construa casas e some o valor das propriedades ao saldo.","A Copa Speed começa com propriedades e saldo reduzido; vence o maior patrimônio ao fim de 180 s.","No modo Aliança, jogadores compartilham o objetivo econômico contra outra equipe."],controles:["Espaço/Z: rolar dados e encerrar turno","X/Shift: comprar terreno ou construir"],cores:["#14532d","#facc15","#38bdf8"],motivo:"coroa"},
 ];
 
-const nomesOriginais = new Map(CATALOGO_ORIGINAL.map(jogo => [jogo.id, jogo.nome]));
-
-export const JOGOS = CATALOGO_ORIGINAL.map(jogo => {
-  const nome = TITULOS_PUBLICOS[jogo.id];
-  return nome ? { ...jogo, nome } : jogo;
-});
+export function nomeJogo(id: string): string {
+  return JOGOS.find(jogo => jogo.id === id)?.nome ?? "Jogo";
+}
 
 export const JOGOS_DA_VITRINE = JOGOS.filter(naVitrine);
 
@@ -297,7 +261,7 @@ export function filtrarJogos(lista: Jogo[], f: FiltrosCentral, favoritos: Set<st
   if (f.plataforma && f.plataforma !== "nord") return [];
   return lista
     .filter(naVitrine)
-    .filter(j => !t || semAcento(`${j.nome} ${nomesOriginais.get(j.id) ?? ""} ${j.resumo} ${j.categoria} ${j.modos.join(" ")}`).includes(t))
+    .filter(j => !t || semAcento(`${j.nome} ${j.resumo} ${j.categoria} ${j.modos.join(" ")}`).includes(t))
     .filter(j => !f.categoria || j.categoria === f.categoria)
     .filter(j => f.jogadores === null || (j.minJogadores <= f.jogadores && j.maxJogadores >= f.jogadores))
     .filter(j => !f.dimensao || j.dimensao === f.dimensao)

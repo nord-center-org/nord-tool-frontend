@@ -1,6 +1,6 @@
 import { rng } from "./rngEstado.ts";
 /**
- * Bombas Táticas: regras clássicas do gênero de bombas em grade, sem React (testável em node).
+ * Bomberman: regras clássicas do gênero de bombas em grade, sem React (testável em node).
  * Simulação determinística a 60 passos por segundo: mapa com pilares fixos e caixas destrutíveis, bomba com pavio,
  * chama em cruz que para em pilar e destrói a primeira caixa, reação em cadeia, power-ups escondidos nas caixas
  * (bomba, fogo, patins, chute, luva, detonador, escudo, fogo total e caveira), morte súbita em espiral e bots.

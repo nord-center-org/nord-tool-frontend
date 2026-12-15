@@ -1,5 +1,5 @@
 /**
- * Tanques de Aço: regras puras (60 passos por segundo), de 1 a 8 tanques, numa arena em grade vista de cima (o motor
+ * Tank war: regras puras (60 passos por segundo), de 1 a 8 tanques, numa arena em grade vista de cima (o motor
  * desenha em 3D).
  *
  * - ↑/↓ anda para frente e para trás, ←/→ gira o chassi. A torre gira separada: mira sozinha no inimigo à vista mais

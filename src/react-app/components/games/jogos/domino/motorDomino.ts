@@ -9,7 +9,7 @@ const COR_TIME = ["#38bdf8", "#fb7185"] as const;
 
 export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo: "individual" | "duplas" | "rapido", ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mesa de Dominó Nord");
+  canvas.setAttribute("aria-label", "Dominó Nord");
   canvas.className = "rounded-xl";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
@@ -126,7 +126,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = "#052e16"; ctx.beginPath(); ctx.roundRect(w * .07, h * .08, w * .86, h * .65, 28); ctx.fill();
     ctx.strokeStyle = "#bef264"; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = "900 20px system-ui"; ctx.fillText("MESA DE DOMINÓ", w * .5, 28);
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = "900 20px system-ui"; ctx.fillText("DOMINÓ", w * .5, 28);
     ctx.font = "900 24px system-ui"; ctx.fillText(estado.placar[0] + "  —  " + estado.placar[1], w * .5, h * .17);
     ctx.font = "bold 13px system-ui"; ctx.fillText(estado.ultimaAcao + " · monte " + estado.monte.length, w * .5, h * .22);
     const maxTiles = Math.min(12, estado.mesa.length), start = Math.max(0, estado.mesa.length - maxTiles);

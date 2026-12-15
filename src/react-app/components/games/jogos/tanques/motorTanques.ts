@@ -19,13 +19,13 @@ const CORES_TIME = ["#ef4444", "#3b82f6"];
 const LARGURA_FOLHA = 128;
 const ALTURA_FOLHA = 48 * 7;
 
-/** Motor dos Tanques de Aço (three.js): arena em grade vista do alto, tanques com torre, tiros, minas e explosões. */
+/** Motor dos Tank war (three.js): arena em grade vista do alto, tanques com torre, tiros, minas e explosões. */
 export function criarMotorTanques(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoTanques, arena: ArenaTanques, ganchos: GanchosMotor): MotorJogo {
   const tema = ARENAS_TANQUES[arena];
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Arena dos Tanques de Aço");
+  renderer.domElement.setAttribute("aria-label", "Arena dos Tank war");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);
   const cena = new THREE.Scene();

@@ -1,5 +1,5 @@
 /**
- * Corrida do Ouro: regras puras da mineração vista de lado (60 passos por segundo), de 1 a 8 mineiros.
+ * Dynamike Rush: regras puras da mineração vista de lado (60 passos por segundo), de 1 a 8 mineiros.
  *
  * - O subsolo é uma grade de blocos: terra (1 golpe), cascalho (1 golpe, cai se ficar sem apoio), pedra (2 golpes),
  *   rocha dura (não quebra) e minérios (prata, ouro e diamante, 2 golpes). A picareta (A) cava na direção em que o

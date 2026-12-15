@@ -1,5 +1,5 @@
 /**
- * Defesa de Base: regras puras do tower defense cooperativo (60 passos por segundo), de 1 a 8 engenheiros.
+ * Tower Defense: regras puras do tower defense cooperativo (60 passos por segundo), de 1 a 8 engenheiros.
  *
  * - Os inimigos seguem a estrada da entrada (esquerda) até a base (direita). Cada um que chega tira vida da base;
  *   a base zerou, fim de jogo.

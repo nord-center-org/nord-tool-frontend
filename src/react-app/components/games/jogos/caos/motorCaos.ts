@@ -18,13 +18,13 @@ export const CIDADES_CAOS: Record<CidadeCaos, { nome: string; ceu: string; chao:
 const LARGURA_FOLHA = 128;
 const ALTURA_FOLHA = 48 * 7;
 
-/** Motor do Caos Urbano (three.js): cidade em grade com prédios, praças, carros, viaturas, encomendas e postos. */
+/** Motor do Fast and Furious (three.js): cidade em grade com prédios, praças, carros, viaturas, encomendas e postos. */
 export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCaos, cidade: CidadeCaos, ganchos: GanchosMotor): MotorJogo {
   const tema = CIDADES_CAOS[cidade];
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Cidade do Caos Urbano");
+  renderer.domElement.setAttribute("aria-label", "Cidade do Fast and Furious");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);
   const cena = new THREE.Scene();

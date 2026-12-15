@@ -21,7 +21,7 @@ const LARGURA_FOLHA = 128;
 const ALTURA_FOLHA = 48 * 7;
 
 /**
- * Motor 3D do Sumô dos Hexágonos (three.js): pisos hexagonais em instâncias que brilham e despencam, avatares de
+ * Motor 3D do Splef (three.js): pisos hexagonais em instâncias que brilham e despencam, avatares de
  * corpo inteiro como sprites voltados para a câmera (no estilo pixel do NordTool), sombra, câmera que acompanha a
  * camada em jogo e partículas. As regras ficam em utils/games/hexagonos.ts.
  */
@@ -30,7 +30,7 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Arena do Sumô dos Hexágonos");
+  renderer.domElement.setAttribute("aria-label", "Arena do Splef");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);
 
