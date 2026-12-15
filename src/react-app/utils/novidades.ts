@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-tetris-3d",
+    data: "2026-12-15",
+    titulo: "Tetris em 3D",
+    texto: "Peças chanfradas, tabuleiros em neon e uma grade que se adapta à tela sem mudar as regras do jogo.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
