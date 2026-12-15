@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-fifa-street-3d",
+    data: "2026-12-15",
+    titulo: "Fifa Street em 3D",
+    texto: "Entre em quadras remodeladas, com atletas animados, bola em destaque e placar de partida.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
