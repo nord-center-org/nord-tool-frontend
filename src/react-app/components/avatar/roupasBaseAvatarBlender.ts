@@ -117,7 +117,11 @@ function camada(corpo:T.Mesh,peca:Peca,estilo:Estilo,calcado:Calcado,c:Partial<A
     if(peca==="camisa"){
       const manga=suave(ax,.126,.209);
       volume+=.008*(1-manga)*Math.exp(-((y-1.14)**2)/.015)+.004*manga;
-      volume+=.0023*Math.sin(y*103+z*27+x*41)*(1-manga);
+      // A camisa passa por fora da calça. As duas peças partem da mesma pele;
+      // sem esta folga progressiva suas geometrias se cruzam perto da bainha.
+      const camisaSobreCalca=(1-suave(y,1.043,1.100))*(1-manga);
+      volume+=.015*camisaSobreCalca;
+      volume+=.0023*Math.sin(y*103+z*27+x*41)*(1-manga)*(1-.5*camisaSobreCalca);
     }else if(peca==="calca"){
       volume+=.009*Math.exp(-((y-.35)**2)/.04)+.002*Math.sin(y*83+ax*56);
     }else{

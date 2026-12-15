@@ -89,10 +89,7 @@ export function detalhesBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfig>){
   const raiz=new T.Group(), geos=new Set<T.BufferGeometry>(), mats=new Set<T.Material>();
   raiz.name="Detalhes do mesmo avatar Blender";
   const dispose=()=>{geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());};
-  const olhos=Boolean(c.formatoOlhos||c.corOlhos||c.olhos);
-  const rosto=olhos||Boolean(c.sobrancelha||(c.batom&&c.batom!=="nenhum")||(c.boca&&["aberta","risada"].includes(c.boca))||(c.detalhe&&c.detalhe!=="nenhum")||(c.barba&&c.barba!=="nenhuma"));
-  const extras=Boolean(c.capacete||(c.enfeite&&c.enfeite!=="nenhum")||(c.acessorio&&c.acessorio!=="nenhum"));
-  if(!rosto&&!extras)return {raiz,dispose};
+  // O avatar de repouso também tem olhos; a conta não precisa escolher um preset.
   const pos=corpo.geometry.getAttribute("position");
   if(pos.count<13380)return {raiz,dispose};
   const {olho,boca,topo,testa,orelhas,sx,sy,nuca}=marco(pos);
@@ -132,31 +129,77 @@ export function detalhesBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfig>){
   const corCabelo=new T.Color(CORES_CABELO[c.corCabelo??"castanho"]);
   const escuro=material("#271f20"),ouro=material("#c9a575",{metalness:.56,roughness:.35});
   const claro=material("#ece8df",{roughness:.36});
-  if(olhos){
+  {
     const alvoCor=new T.Color(CORES_OLHOS[c.corOlhos??"castanho"]);
-    const vel=material("#e3dfd6",{side:T.DoubleSide});
-    const iris=material("#fff",{vertexColors:true,side:T.DoubleSide,roughness:.39});
+    const globo=material("#fff",{vertexColors:true,side:T.DoubleSide,roughness:.34});
     const [wx,wy,inc]=escalaOlho[c.formatoOlhos??"normal"];
     const [abre,delta]=expressao[c.olhos??"normal"];
-    for(const [i,p] of olho.entries()){
-      const lado=i===0?-1:1, x=p.x,y=p.y+.0007*sy+delta*.35*sy;
-      const w=.0107*sx*wx,h=.0035*sy*wy*abre*(c.olhos==="piscando"&&i===0?.40:1);
-      disco(vel,x,y,w,h,.0009,inc*lado);
-      // Flat aperture follows the photographed iris without putting a visible sphere over the eyelids.
-      disco(iris,x,y,.0042*sx*wx,Math.min(h*.98,.0040*sy),.0016,inc*lado,(r,a)=>{
-        if(r<.27)return new T.Color("#141214");
-        return alvoCor.clone().multiplyScalar((.77+.23*Math.sin(19*a+r*7)**2)*(r>.77?.56:1));
-      });
-    }
-  }
-  if(c.sobrancelha){
-    const tipo=c.sobrancelha, mat=material(corCabelo.clone().multiplyScalar(.65));
+    const branco=new T.Color("#ded8d0"), canto=new T.Color("#a87368"),
+      pupila=new T.Color("#100e0e"), limbo=alvoCor.clone().multiplyScalar(.31),
+      reflexo=new T.Color("#dedbd1");
+    const cor=new T.Color(), seg=48, faixas=20;
     for(const [i,p] of olho.entries()){
       const lado=i===0?-1:1;
-      const y=p.y+.018*sy,arc=tipo==="arqueada"?.008:.0038;
-      const pts=Array.from({length:10},(_,j)=>{const t=j/9;return projetar(p.x+lado*(-.013+.034*t)*sx,y+sy*(arc*Math.sin(Math.PI*t)-.004*t));});
-      linha(mat,pts,(tipo==="grossa"?.00165:tipo==="fina"?.00068:.00108)*sx);
+      const piscou=c.olhos==="piscando"&&i===0;
+      // O marco do Blender fica na pálpebra superior. O vão medido na base
+      // está ~5 mm abaixo. Posiciona a córnea atrás da pálpebra, não sobre a pele.
+      const x=p.x,y=p.y-.0052*sy*wy*(piscou?.68:1)+delta*.2*sy;
+      const z=p.z-.0123*sy;
+      const rx=.0135*sx*wx,ry=.0118*sy*wy*abre*(piscou?.54:1),rz=.0128*sy;
+      const pp:number[]=[],cc:number[]=[],ix:number[]=[];
+      for(let j=0;j<=faixas;j++)for(let k=0;k<=seg;k++){
+        const ang=j/faixas*Math.PI*.55, t=k/seg*2*Math.PI;
+        const radial=Math.sin(ang), cx=Math.cos(t)*radial, cy=Math.sin(t)*radial;
+        const dx=cx*rx, dy=cy*ry;
+        const irrX=dx/(.0055*sx),irrY=(dy-.0001*sy)/(.0055*sy);
+        const r=Math.hypot(irrX,irrY),fibraAng=Math.atan2(irrY,irrX);
+        cor.copy(branco).lerp(canto,.25*T.MathUtils.smoothstep(-cx*lado,.43,1));
+        if(r<1.04){
+          const fibra=.84+.17*Math.sin(23*fibraAng+7*r)**2+.11*Math.sin(39*fibraAng-12*r);
+          cor.copy(alvoCor).multiplyScalar(fibra).lerp(limbo,T.MathUtils.smoothstep(r,.83,1));
+          cor.lerp(pupila,1-T.MathUtils.smoothstep(r,.35,.45));
+        }
+        const brilho=piscou?0:Math.exp(-(((irrX+.33)/.17)**2+((irrY-.43)/.14)**2));
+        cor.lerp(reflexo,.72*brilho);
+        pp.push(x+dx,y+dy+dx*inc*.75*lado,z+rz*Math.cos(ang)-dx*.12*lado);
+        cc.push(cor.r,cor.g,cor.b);
+        if(j<faixas&&k<seg){
+          const q=j*(seg+1)+k;
+          ix.push(q,q+seg+1,q+seg+2,q,q+seg+2,q+1);
+        }
+      }
+      const g=new T.BufferGeometry();
+      g.setAttribute("position",new T.Float32BufferAttribute(pp,3));
+      g.setAttribute("color",new T.Float32BufferAttribute(cc,3));g.setIndex(ix);g.computeVertexNormals();
+      tocar(g,globo).name=i===0?"Olho esquerdo":"Olho direito";
     }
+  }
+  {
+    const tipo=c.sobrancelha??"natural";
+    const fios:Mecha3d[]=[];
+    const densidade=tipo==="fina"?110:tipo==="grossa"?215:170;
+    const amostra=(n:number,semente:number)=>{
+      const h=Math.sin((n+1)*73.479+semente*16.591)*17358.5453123;
+      return h-Math.floor(h);
+    };
+    for(const [i,p] of olho.entries()){
+      const lado=i===0?-1:1;
+      const y=p.y+.0135*sy;
+      const arc=tipo==="arqueada"?.0063:.0039;
+      const volume=tipo==="grossa"?1.26:tipo==="fina"?.62:1;
+      for(let j=0;j<densidade;j++){
+        const t=(j+amostra(j,3+i)*.90)/densidade;
+        const x=p.x+lado*(-.015+.038*t)*sx;
+        const envelope=Math.pow(Math.sin(Math.PI*(.19+.8*t)),.65);
+        const baseY=y+sy*(arc*Math.sin(Math.PI*t*.91)-.0030*t+
+          .0044*volume*envelope*(amostra(j,14+i)-.50));
+        const dx=lado*sx*(.0010+.0027*t)*(.65+.40*amostra(j,6));
+        const dy=sy*(.0031*(1-t)-.0009*t)*volume*(.66+.45*amostra(j,27));
+        fios.push({pontos:[projetar(x,baseY,.00021),projetar(x+dx*.42,baseY+dy*.58,.00038),projetar(x+dx,baseY+dy,.00023)],
+          raio:(.000108+.000044*envelope)*sx,cor:corCabelo.clone().multiplyScalar(.58+.39*amostra(j,9))});
+      }
+    }
+    tocar(malhaMechas(fios,3,4),material("#fff",{vertexColors:true,roughness:.79,side:T.DoubleSide})).name="Sobrancelhas | fios";
   }
   if(c.batom&&c.batom!=="nenhum"){
     const batom=material(BATONS[c.batom],{roughness:.42,side:T.DoubleSide});
@@ -280,7 +323,7 @@ export function detalhesBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfig>){
 
 
 /** Fios e penteados acompanham o escalpo do Blender; as guias não substituem a cabeça. */
-export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof typeof CORES_CABELO){
+export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof typeof CORES_CABELO,pele?:T.ColorRepresentation){
   if(corte==="careca")return null;
   const raiz=new T.Group(),g=corpo.geometry,pos=g.getAttribute("position"),med=marco(pos);
   const {topo,sx,sy,olho,nuca}=med;
@@ -292,13 +335,17 @@ export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof 
   const direcao=new T.Vector3();
   const segmentos=40,aneis=16,pontos:T.Vector3[]=[],diferenca=.0002;
   const rasteiro=corte==="raspado"||corte==="degrade",curto=rasteiro||corte==="curto";
+  const curtoNatural=corte==="curto";
+  const albedo:number[]=[], raizCor=new T.Color(CORES_CABELO[cor]), mistura=new T.Color();
+  const peleCor=new T.Color(pele??"#ae8973");
   const longo=["longo","longoLiso","cachosLongos","trancas","dreads","chanel","rabo","mariaChiquinha","ondasLongas"].includes(corte);
   for(let i=0;i<=aneis;i++)for(let j=0;j<=segmentos;j++){
     const az=j/segmentos*Math.PI*2,f=Math.cos(az),s=Math.sin(az),l=Math.abs(s),u=i/aneis;
     const frente=Math.max(0,f),traseira=Math.max(0,-f);
     const franja=["franja","pixie","longoLiso"].includes(corte)?.24*gauss(s,-.20,.67)*frente:
       corte==="lateral"?.09*gauss(s,-.26,.52)*frente:0;
-    const limite=1.48-.28*frente+(longo?.53:.43)*traseira-.20*l**5+franja;
+    const entradas=curtoNatural?frente*(.21*gauss(l,.60,.22)-.035*gauss(s,-.13,.22))+.030*Math.sin(az*13):0;
+    const limite=1.48-.28*frente+(longo?.53:.43)*traseira-.20*l**5+franja-entradas;
     const t=.002+u*limite;
     direcao.set(Math.sin(t)*s,Math.cos(t),Math.sin(t)*f);
     const hit=projecao(centro.clone().addScaledVector(direcao,.30),direcao.clone().negate(),.43);
@@ -308,15 +355,22 @@ export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof 
       corte==="lateral"?.011*gauss(s,-.20,.55):["cacheado","cachosLongos","ondulado","ondasLongas"].includes(corte)?.014:
       corte==="pixie"?.009:corte==="degrade"?.006*(1-l):rasteiro?.0006:.004;
     const irregular=["afro","cacheado","cachosLongos"].includes(corte)?.0027*Math.sin(az*23+23*u)*Math.sin(37*u):0;
+    const base=curtoNatural?.0021*(1-T.MathUtils.smoothstep(u,.84,1)):(curto?.0022:.0045);
     pontos.push((hit??centro.clone().addScaledVector(direcao,.095)).addScaledVector(direcao,
-      diferenca+(curto?.0022:.0045)+(volume+irregular)*perfil));
+      diferenca+base+(volume+irregular)*perfil));
+    if(curtoNatural){
+      mistura.copy(raizCor).multiplyScalar(.68+.08*Math.cos(az*9+u*16));
+      mistura.lerp(peleCor,T.MathUtils.smoothstep(u,.89,1)*.965);
+      albedo.push(mistura.r,mistura.g,mistura.b);
+    }
   }
-  const mat=new T.MeshStandardMaterial({color:CORES_CABELO[cor],roughness:.82,side:T.DoubleSide});
+  const mat=new T.MeshStandardMaterial({color:curtoNatural?"#fff":CORES_CABELO[cor],vertexColors:curtoNatural,roughness:.82,side:T.DoubleSide});
   const casco=new T.BufferGeometry(),indices:number[]=[];
   casco.setAttribute("position",new T.Float32BufferAttribute(pontos.flatMap(v=>v.toArray()),3));
   for(let i=0;i<aneis;i++)for(let j=0;j<segmentos;j++){
     const k=i*(segmentos+1)+j,l=k+segmentos+1;indices.push(k,k+1,l,l,k+1,l+1);
   }
+  if(curtoNatural)casco.setAttribute("color",new T.Float32BufferAttribute(albedo,3));
   casco.setIndex(indices);casco.computeVertexNormals();raiz.add(new T.Mesh(casco,mat));
   const ponto=(u:number,ang:number,extra=0)=>{
     const y=T.MathUtils.clamp(u,0,1)*aneis,x=((ang/(Math.PI*2)%1+1)%1)*segmentos;
@@ -329,7 +383,7 @@ export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof 
   const guias=criarComprimento(corte,new T.Color(CORES_CABELO[cor]),false).map(guia=>({
     ...guia,pontos:guia.pontos.map(p=>v(p.x*sx,p.y*sy+raizY,p.z*sx+(nuca+.0904))),raio:guia.raio*sx,
   }));
-  const fios=cabeloRealista({ponto,corte,cor:CORES_CABELO[cor],grisalho:cor==="grisalho",guias,detalhe:false,curto:rasteiro});
+  const fios=cabeloRealista({ponto,corte,cor:CORES_CABELO[cor],grisalho:cor==="grisalho",guias,detalhe:false,curto:rasteiro,linhaNatural:curtoNatural});
   raiz.add(new T.Mesh(fios.geometria,fios.material));
   return {raiz,dispose:()=>{casco.dispose();mat.dispose();fios.geometria.dispose();fios.material.dispose();}};
 }

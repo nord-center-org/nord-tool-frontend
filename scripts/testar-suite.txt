@@ -206,3 +206,4 @@ src/react-app/games-player/ps2InstantStates.test.ts
 tests/snes-pulsos.test.mjs
 src/react-app/components/games/rede/quadrosSnes.test.ts
 tests/snes-ponte-visual.test.mjs
+src/react-app/components/avatar/acabamentoAvatar3d.test.ts

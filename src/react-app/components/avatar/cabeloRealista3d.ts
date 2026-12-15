@@ -17,6 +17,7 @@ export interface OpcoesCabelo {
   guias: readonly Mecha3d[];
   detalhe: boolean;
   curto: boolean;
+  linhaNatural?: boolean;
 }
 
 const ruido = (i: number) => { const n = Math.sin(i * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
@@ -55,23 +56,24 @@ export function cabeloRealista(o: OpcoesCabelo) {
     return c;
   };
   const cacheado = CACHEADOS.includes(o.corte), afro = o.corte === "afro";
-  const largura = o.detalhe ? .00052 : .0011;
+  const largura = o.detalhe ? .00052 : (o.linhaNatural?.00048:.0011);
 
   const solto = SOLTOS[o.corte];
   if (solto) cabeloSolto(solto);
   // 1) Camada rente ao couro: fios penteados do alto da cabeça para a linha do cabelo.
   const preso = !solto && o.guias.some(g => g.pontos.length >= 2);
-  const raizes = solto || preso ? 0 : o.detalhe ? (o.curto ? 7000 : 9500) : 2400;
+  const raizes = solto || preso ? 0 : o.detalhe ? (o.curto ? 7000 : 9500) : o.linhaNatural ? 3350 : 2400;
   const segmentos = o.curto ? 3 : 7;
   for (let i = 0; i < raizes; i++) {
     const u0 = Math.sqrt(ruido(i + .5)) * .985, ang = ruido(i + 1.7) * Math.PI * 2;
     const comp = o.curto ? .05 + .05 * ruido(i + 2.9) : afro ? .12 + .06 * ruido(i + 2.9) : .2 + .2 * ruido(i + 2.9);
-    const deriva = (ruido(i + 4.1) - .5) * (o.corte === "lateral" ? .5 : .22) + (o.corte === "lateral" ? .18 : 0);
+    const deriva = (ruido(i + 4.1) - .5) * (o.corte === "lateral" ? .5 : .22) + (o.corte === "lateral" ? .18 : o.linhaNatural ? .32 : 0);
     const amp = afro ? .045 : cacheado ? .022 : .004, fase = ruido(i + 6.3) * 6.28;
     // Linha do cabelo: parte dos fios nasce na própria borda (com recorte irregular) e é penteada para trás,
     // então a borda mostra raízes finas em vez de um degrau de pontas.
+    if(o.linhaNatural && u0>.86 && ruido(i+23) < .62*T.MathUtils.smoothstep(u0,.86,.99)) continue;
     const borda = ruido(i + 8.8) < (o.curto ? .3 : .26), limite = .955 + .04 * ruido(i + 3.3);
-    const inicio = borda ? .955 + .07 * ruido(i + 5.5) - .025 * Math.abs(Math.sin(ang * 3 + ruido(i) * .6)) : u0;
+    const inicio = borda && o.linhaNatural ? .87+.12*ruido(i+5.5) : borda ? .955 + .07 * ruido(i + 5.5) - .025 * Math.abs(Math.sin(ang * 3 + ruido(i) * .6)) : u0;
     const pts: T.Vector3[] = [];
     for (let j = 0; j <= segmentos; j++) {
       const t = j / segmentos, u = borda ? inicio - comp * .8 * t : Math.min(limite, u0 + comp * t);

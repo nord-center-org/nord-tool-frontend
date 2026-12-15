@@ -49,19 +49,92 @@ export function lerConfigBaseAvatar(json:string|null):ConfigBaseAvatar{
       corCabelo:pertence(CORES_CABELO,c.corCabelo)?c.corCabelo:"castanho"};
   }catch{return CONFIG_BASE_AVATAR;}
 }
-export function gerarBaseAvatar(c:ConfigBaseAvatar, travas:{rosto:boolean;cabelo:boolean;roupa:boolean}, sorte=Math.random):ConfigBaseAvatar{
-  const medidas={...c.medidas};
-  if(!travas.rosto)for(const k of CAMPOS_ROSTO)medidas[k]=32+Math.floor(sorte()*37);
-  if(!travas.roupa)for(const k of CAMPOS_CORPO)medidas[k]=31+Math.floor(sorte()*39);
-  const pick=<T,>(o:readonly T[])=>o[Math.floor(sorte()*o.length)];
-  return { ...c,medidas,
-    aparencia:{
-      ...c.aparencia,
-      ...(!travas.rosto?{corOlhos:pick(Object.keys(CORES_OLHOS) as AvatarConfig["corOlhos"][]),sobrancelha:pick(SOBRANCELHAS),olhos:"normal"}:{}),
-      ...(!travas.roupa?{estiloRoupa:pick(ROUPAS_ESTUDIO),estampa:pick(ESTAMPAS),corCalca:pick(Object.keys(CORES_CALCA) as NonNullable<AvatarConfig["corCalca"]>[]),calcado:pick(CALCADOS)}:{}),
-    },
-    pele:travas.rosto?c.pele:pick(Object.keys(CORES_PELE_BASE) as ConfigBaseAvatar["pele"][]),
-    roupa:travas.roupa?c.roupa:pick(Object.keys(CORES_ROUPA_BASE) as ConfigBaseAvatar["roupa"][]),
-    cabelo:travas.cabelo?c.cabelo:pick(CORTES_BASE),
-    corCabelo:travas.cabelo?c.corCabelo:pick(Object.keys(CORES_CABELO) as ConfigBaseAvatar["corCabelo"][])};
+type Travas={rosto:boolean;cabelo:boolean;roupa:boolean};
+type Peso<K extends string>=Partial<Record<K,number>>;
+/** Gerador previsível (mesma semente, mesmo avatar): usado para as opções geradas. */
+export function sementeAvatar(semente:number){
+  let a=semente>>>0;
+  return ()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};
+}
+const PESOS_PELE:Peso<keyof typeof CORES_PELE_BASE>={original:1,p1:.7,p2:1,p3:1,p4:1.1,p5:1.1,p6:1,p7:.9,p8:.7};
+const ESCURA=new Set(["p6","p7","p8"]), CLARA=new Set(["p1","p2"]);
+const CORTES_MASC:Peso<(typeof CORTES_BASE)[number]>={curto:3,lateral:2.4,degrade:2.6,undercut:1.6,raspado:1.6,topete:1.2,cacheado:1.1,afro:.9,ondulado:.9,careca:.5,dreads:.3,moicano:.2,coque:.2};
+const CORTES_FEM:Peso<(typeof CORTES_BASE)[number]>={longo:2.4,longoLiso:2,ondasLongas:2,cachosLongos:1.4,chanel:1.4,rabo:1.2,coqueAlto:1,coque:.8,pixie:.7,franja:.8,trancas:.7,afro:.8,cacheado:.9,ondulado:.9};
+const ESTILOS:Peso<(typeof ROUPAS_ESTUDIO)[number]>={casual:4,social:2,esportivo:2,funcao:1,obra:1};
+const CALCAS:Record<(typeof ROUPAS_ESTUDIO)[number],Peso<keyof typeof CORES_CALCA>>={
+  casual:{jeans:5,caqui:1.5,preta:1.5,branca:.6,cinza:1},social:{preta:3,cinza:2,caqui:.6},
+  esportivo:{preta:2,cinza:2,padrao:1},obra:{jeans:3,caqui:2,verdeMilitar:1},funcao:{padrao:3,jeans:1}};
+const SAPATOS:Record<(typeof ROUPAS_ESTUDIO)[number],Peso<(typeof CALCADOS)[number]>>={
+  casual:{tenis:3,casual:2},social:{social:1},esportivo:{tenis:1},obra:{botina:1},funcao:{padrao:2,botina:1}};
+
+/**
+ * Monta um avatar coerente, como num criador de personagens: corpo, rosto, cabelo e roupa
+ * combinam entre si (proporções correlacionadas, cores de cabelo naturais na maior parte,
+ * roupa e calçado do mesmo estilo). As travas mantêm o que a pessoa já escolheu.
+ */
+export function gerarBaseAvatar(c:ConfigBaseAvatar, travas:Travas, sorte=Math.random):ConfigBaseAvatar{
+  const pesar=<K extends string>(pesos:Peso<K>):K=>{
+    const lista=Object.entries(pesos) as [K,number][];
+    let r=sorte()*lista.reduce((s,[,p])=>s+p,0);
+    for(const [k,p] of lista){r-=p;if(r<=0)return k;}
+    return lista[lista.length-1][0];
+  };
+  const chance=(p:number)=>sorte()<p;
+  const normal=()=>Math.sqrt(-2*Math.log(1-sorte()))*Math.cos(2*Math.PI*sorte());
+  const valor=(media:number,desvio:number)=>Math.round(Math.max(6,Math.min(94,media+desvio*normal())));
+  const ap={...c.aparencia}, medidas={...c.medidas};
+  const masc=travas.rosto&&ap.tracos?ap.tracos==="masculino":chance(.5);
+  const pele=travas.rosto?c.pele:pesar(PESOS_PELE);
+  if(!travas.rosto){
+    for(const k of CAMPOS_ROSTO)medidas[k]=valor(50,9);
+    medidas.mandibula=valor(masc?60:42,8);medidas.queixo=valor(masc?56:46,8);
+    medidas.labios=valor(masc?44:57,9);medidas.macas=valor(masc?46:56,9);
+    ap.tracos=masc?"masculino":"feminino";
+    ap.formatoOlhos=pesar({normal:5,amendoado:2,redondo:1,puxado:1,caido:.7,pequeno:.6,grande:.6});
+    ap.olhos="normal";
+    ap.corOlhos=pesar<AvatarConfig["corOlhos"]>(ESCURA.has(pele)?{castanho:6,preto:4,mel:.6}:
+      CLARA.has(pele)?{castanho:3,azul:2,verde:1.2,azulClaro:1,avela:1,cinza:.6,mel:.6,verdeAgua:.3}:
+      {castanho:6,preto:1.5,mel:1.5,avela:1.2,verde:.8,azul:.5,ambar:.4});
+    ap.sobrancelha=pesar(masc?{normal:3,grossa:3}:{normal:3,fina:1.5,arqueada:2});
+    ap.batom=masc?"nenhum":chance(.32)?pesar<NonNullable<AvatarConfig["batom"]>>({nude:3,rosa:2,vinho:1,vermelho:1,coral:.6}):"nenhum";
+    ap.detalhe=CLARA.has(pele)&&chance(.18)?"sardas":chance(.07)?"pinta":"nenhum";
+  }
+  if(!travas.roupa){
+    // Um eixo de "massa corporal" puxa largura, cintura, barriga e quadril juntos.
+    const massa=normal(), forte=normal();
+    medidas.alturaCorpo=valor(masc?56:45,11);
+    medidas.larguraCorpo=valor(50+9*massa,5);
+    medidas.ombros=valor((masc?64:42)+4*massa+5*forte,6);
+    medidas.peito=masc?valor(10+6*Math.max(0,massa),5):valor(52+6*massa,12);
+    medidas.cintura=valor((masc?58:44)+10*massa,5);
+    medidas.quadril=valor((masc?38:60)+7*massa,6);
+    medidas.barriga=valor(42+15*Math.max(massa,-.4),6);
+    medidas.pernas=valor(50,8);
+    medidas.bracos=valor((masc?58:44)+8*forte,7);
+    const estilo=pesar(ESTILOS);
+    ap.estiloRoupa=estilo;
+    ap.estampa=pesar<NonNullable<AvatarConfig["estampa"]>>(estilo==="social"?{lisa:6,riscas:2,xadrez:.4}:
+      estilo==="obra"?{lisa:5,xadrez:2,camuflada:.6}:{lisa:6,listrada:1.2,xadrez:1.4,riscas:.6,camuflada:.4});
+    ap.corCalca=pesar(CALCAS[estilo]);
+    ap.calcado=pesar(SAPATOS[estilo]);
+  }
+  let cabelo=c.cabelo, corCabelo=c.corCabelo;
+  if(!travas.cabelo){
+    cabelo=pesar(masc?CORTES_MASC:CORTES_FEM);
+    const fantasia=chance(.06);
+    corCabelo=fantasia?pesar({azul:1,rosa:1,roxo:1,verde:.6}):
+      pesar<keyof typeof CORES_CABELO>(ESCURA.has(pele)?{preto:6,castanho:3.5,grisalho:.4}:
+        CLARA.has(pele)?{castanho:3,loiro:2.4,ruivo:1,acaju:.8,preto:1,platinado:.5,grisalho:.4}:
+        {castanho:5,preto:3,acaju:1,loiro:.8,ruivo:.3,grisalho:.5});
+    ap.barba=masc&&chance(.5)?pesar({rala:3,cheia:2,cavanhaque:1.4,bigode:.8,costeleta:.6}):"nenhuma";
+    ap.enfeite=!masc&&chance(.28)?pesar({argola:2,perola:2}):"nenhum";
+  }
+  return {...c,medidas,aparencia:ap,pele,
+    roupa:travas.roupa?c.roupa:pesar(Object.fromEntries(Object.keys(CORES_ROUPA_BASE).map(k=>[k,k==="original"||k==="funcao"?.5:1])) as Peso<ConfigBaseAvatar["roupa"]>),
+    cabelo,corCabelo};
+}
+
+/** Várias opções de uma vez, para escolher a que mais agrada. */
+export function gerarOpcoesAvatar(c:ConfigBaseAvatar,travas:Travas,quantidade=6,semente=Date.now()){
+  return Array.from({length:quantidade},(_,i)=>gerarBaseAvatar(c,travas,sementeAvatar(semente*31+i*7919)));
 }

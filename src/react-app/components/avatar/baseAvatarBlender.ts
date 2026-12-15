@@ -3,6 +3,8 @@ import { IDX_BASE_BLENDER, INDICES_PELE_BASE_BLENDER, POS_BASE_BLENDER } from ".
 import { CONFIG_BASE_AVATAR, CORES_PELE_BASE, type ConfigBaseAvatar } from "./configBaseAvatar.ts";
 import { detalhesBaseAvatarBlender, deformarExpressoesBaseBlender, encaixarCabeloAvatarBlender } from "./detalhesBaseAvatarBlender.ts";
 import { montarRoupasBaseAvatarBlender } from "./roupasBaseAvatarBlender.ts";
+import { DELTA_BRACOS_BASE } from "./deltaBracosBase.ts";
+import { tonsPeleAvatar } from "./peleAvatarRealista.ts";
 import { superficieEstudio } from "./superficieEstudio3d.ts";
 import { aplicarMusculaturaRigBase, aplicarPoseRigBase, ORIGEM_RIG_BASE } from "./rigBaseAvatarBlender.ts";
 
@@ -51,14 +53,19 @@ export function geometriaBaseAvatarBlender(m:ConfigBaseAvatar["medidas"]={}, apa
     const bruto=Float32Array.from(inteiro16(POS_BASE_BLENDER,true),n=>n/10000);
     posOriginal=bruto.slice();
     referenciaRoupa=bruto;
+    const delta=new DataView(Uint8Array.from(atob(DELTA_BRACOS_BASE),c=>c.charCodeAt(0)).buffer);
+    for(let i=0;i<delta.byteLength;i+=8){
+      const alvo=delta.getUint16(i,true)*3;
+      for(let eixo=0;eixo<3;eixo++)posOriginal[alvo+eixo]+=delta.getInt16(i+2+2*eixo,true)/1e6;
+    }
     suavizarManequim(posOriginal,faces);
-    peleBase=new Float32Array(bruto.length).fill(1);
+    peleBase=tonsPeleAvatar(bruto);
   }
   const pos=posOriginal.slice();
   const a=(k:keyof typeof m)=>((m[k]??50)-50)/50;
   aplicarMusculaturaRigBase(pos,a("bracos"));
   const largura=a("larguraCorpo"),altura=a("alturaCorpo"),pernas=a("pernas");
-  const ombros=a("ombros"),cintura=a("cintura"),quadril=a("quadril"),barriga=a("barriga");
+  const ombros=a("ombros"),cintura=a("cintura"),quadril=a("quadril"),barriga=a("barriga"),peitoral=a("peito");
   const lr=a("larguraRosto"),ar=a("alturaRosto"),nariz=a("nariz"),mandibula=a("mandibula"),queixo=a("queixo");
   const labios=a("labios"),macas=a("macas"),orelhas=a("orelhas"),boca=a("larguraBoca"),olho=a("tamanhoOlho"),dist=a("distanciaOlhos");
   for(let i=0;i<pos.length;i+=3){
@@ -77,6 +84,8 @@ export function geometriaBaseAvatarBlender(m:ConfigBaseAvatar["medidas"]={}, apa
       +.13*olho*(y-1.628)*zonaOlho*parteRosto*gauss(abs,.036,.024))*(1+.15*altura);
     pos[i+2]=z+.032*barriga*tronco*gauss(y,1.104,.098)*suave(z,.015,.085)
       -.015*quadril*tronco*gauss(y,.96,.084)*(1-suave(z,-.13,-.045))
+      // Volume do peito: 0 deixa o tórax plano (corpo masculino), 100 dá mais volume aos seios.
+      +.014*peitoral*tronco*gauss(abs,.088,.042)*gauss(y,1.274,.05)*suave(z,.03,.09)
       +parteRosto*(.022*nariz*gauss(abs,0,.024)*gauss(y,1.605,.048)+.012*labios*zonaBoca*gauss(abs,0,.037)
         +.013*macas*gauss(abs,.058,.03)*gauss(y,1.607,.045));
   }
@@ -97,7 +106,7 @@ export function montarBaseAvatarBlender(c:ConfigBaseAvatar=CONFIG_BASE_AVATAR,br
   const raiz=new T.Group();
   const g=geometriaBaseAvatarBlender(c.medidas,c.aparencia,bracosLevantados);
   const pele=superficieEstudio(new T.MeshStandardMaterial({
-    color:CORES_PELE_BASE[c.pele],roughness:.61,vertexColors:true,envMapIntensity:.2,
+    color:CORES_PELE_BASE[c.pele],roughness:.64,vertexColors:true,envMapIntensity:.2,
   }),"pele");
   const materiais=[pele,pele];
   const corpo=new T.Mesh(g,materiais);
@@ -108,7 +117,7 @@ export function montarBaseAvatarBlender(c:ConfigBaseAvatar=CONFIG_BASE_AVATAR,br
   if(camadas.raiz.children.length)raiz.add(camadas.raiz);
   const detalhes=detalhesBaseAvatarBlender(corpo,{...c.aparencia,acessorio:c.aparencia.acessorio==="radio"?undefined:c.aparencia.acessorio});
   if(detalhes.raiz.children.length){detalhes.raiz.userData.acompanhaCabeca=true;raiz.add(detalhes.raiz);}
-  const cabelo=c.aparencia.capacete?null:encaixarCabeloAvatarBlender(corpo,c.cabelo,c.corCabelo);
+  const cabelo=c.aparencia.capacete?null:encaixarCabeloAvatarBlender(corpo,c.cabelo,c.corCabelo,CORES_PELE_BASE[c.pele]);
   if(cabelo){cabelo.raiz.userData.acompanhaCabeca=true;raiz.add(cabelo.raiz);}
   return {raiz,dispose:()=>{
     cabelo?.dispose();detalhes.dispose();camadas.dispose();g.dispose();pele.dispose();

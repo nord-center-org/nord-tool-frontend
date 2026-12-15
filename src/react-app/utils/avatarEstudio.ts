@@ -22,10 +22,10 @@ export const PROPORCOES_ESTUDIO = {
   nariz:"Projeção do nariz", larguraBoca:"Largura da boca",
   alturaCorpo:"Altura do corpo", larguraCorpo:"Largura do corpo",
   mandibula:"Largura da mandíbula", queixo:"Comprimento do queixo", labios:"Volume dos lábios", macas:"Maçãs do rosto", orelhas:"Tamanho das orelhas",
-  ombros:"Largura dos ombros", cintura:"Cintura", quadril:"Quadril", barriga:"Barriga", pernas:"Comprimento das pernas", bracos:"Braços (musculatura)",
+  ombros:"Largura dos ombros", peito:"Volume do peito", cintura:"Cintura", quadril:"Quadril", barriga:"Barriga", pernas:"Comprimento das pernas", bracos:"Braços (musculatura)",
 } as const;
 export const CAMPOS_ROSTO = ["larguraRosto","alturaRosto","tamanhoOlho","distanciaOlhos","nariz","larguraBoca","mandibula","queixo","labios","macas","orelhas"] as const satisfies readonly CampoProporcao[];
-export const CAMPOS_CORPO = ["alturaCorpo","larguraCorpo","ombros","cintura","quadril","barriga","pernas","bracos"] as const satisfies readonly CampoProporcao[];
+export const CAMPOS_CORPO = ["alturaCorpo","larguraCorpo","ombros","peito","cintura","quadril","barriga","pernas","bracos"] as const satisfies readonly CampoProporcao[];
 export const ROTULOS_CORTE: Record<CorteEstudio,string> = {lateral:"Repartido de lado",undercut:"Undercut",degrade:"Degradê",pixie:"Pixie",ondasLongas:"Ondas longas",coqueAlto:"Coque alto"};
 export const ROTULOS_ESTAMPA = {lisa:"Lisa",listrada:"Listrada",xadrez:"Xadrez (flanela)",riscas:"Riscas finas",camuflada:"Camuflada"} as const;
 export const ROTULOS_CALCA: Record<CorCalca,string> = {padrao:"Do estilo",jeans:"Jeans",preta:"Preta",caqui:"Cáqui",cinza:"Cinza",verdeMilitar:"Verde militar",branca:"Branca"};
