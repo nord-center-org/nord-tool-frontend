@@ -13,16 +13,17 @@ export function PlayerSnesNaSala({ sessao }: { sessao: SessaoSnes }) {
   return <dialog ref={sessao.dialogo} aria-label="Partida de Super Nintendo"
     onCancel={e => { e.preventDefault(); if (!sessao.partidaIniciada) sessao.sair(); }}
     onClose={sessao.aoFecharDialogo}
-    className="fixed inset-0 m-0 h-dvh w-screen max-h-none max-w-none overflow-hidden border-0 bg-black p-0 text-white backdrop:bg-black/80">
-    {!sessao.partidaIniciada && <div className="absolute inset-0 grid place-items-center bg-slate-950 p-6">
+    className="fixed inset-0 m-0 h-screen w-screen max-h-none supports-[height:100dvh]:h-dvh max-w-none overflow-hidden border-0 bg-black p-0 text-white backdrop:bg-black/80">
+    {!sessao.partidaIniciada && <div className="absolute inset-0 z-10 grid place-items-center bg-slate-950 p-6">
       <div className="max-w-md space-y-4 text-center">
         <h2 className="text-xl font-black">{sessao.jogoAtivo || "Super Nintendo"}</h2>
         <p role="status" className="text-sm text-cyan-100">{sessao.estado || "Abrindo o jogo."}</p>
         <button type="button" onClick={sessao.sair} className={botaoCriarSala}>Cancelar</button>
       </div>
     </div>}
+    {/* No WebView, um frame de 1 px pode não ganhar ciclo de composição. A camada opaca mantém o preparo visível sem encolher o jogo. */}
     <iframe ref={sessao.iframe} hidden={!sessao.exibirPlayer} title="Emulador Super Nintendo" allow="autoplay; fullscreen; gamepad"
-      className={sessao.partidaIniciada ? "block h-full w-full border-0" : "sr-only"} tabIndex={sessao.partidaIniciada ? 0 : -1} />
+      className="absolute inset-0 h-full w-full border-0" aria-hidden={!sessao.partidaIniciada} tabIndex={sessao.partidaIniciada ? 0 : -1} />
   </dialog>;
 }
 

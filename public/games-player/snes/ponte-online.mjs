@@ -67,10 +67,10 @@ export function conectarJanelaSnes(nonce, { iniciar, aplicarEstado, comecar, qua
       mostrarCodigo?.(m.codigo);return;
     }
     if (temForma(m,['t']) && m.t==='parar') { terminar('anfitriao');return; }
-    if (temForma(m,['t','anfitriao']) && m.t==='lider' && typeof m.anfitriao==='boolean' && !espectador) {
+    if (m?.t==='lider' && temForma(m,['t','anfitriao', ...(typeof m.relogio === 'boolean' ? ['relogio'] : [])]) && typeof m.anfitriao==='boolean' && !espectador) {
       anfitriao = m.anfitriao;
       ultimoQuadro = ultimoSinal = performance.now();
-      if (comecou) lider?.(anfitriao);
+      if (comecou) lider?.(anfitriao, m.relogio === true);
       return;
     }
     if (pronto && !comecou && !estadoAplicado && temForma(m,['t','shaEstado','bytes']) && m.t==='estado-inicial') {
@@ -95,10 +95,10 @@ export function conectarJanelaSnes(nonce, { iniciar, aplicarEstado, comecar, qua
       return;
     }
     if (pronto && !comecou && m?.t==='iniciar' &&
-        temForma(m, ['t', ...(m.replay === true ? ['replay'] : []), ...(m.eco === true ? ['eco'] : [])])) {
+        temForma(m, ['t', ...(m.replay === true ? ['replay'] : []), ...(m.eco === true ? ['eco'] : []), ...(m.relogio === true ? ['relogio'] : [])])) {
       comecou = true;ultimoQuadro = ultimoSinal = performance.now();
       reproduzindo ||= m.replay === true;
-      try { comecar(anfitriao, espectador, vaga, reproduzindo, m.eco === true); } catch { terminar('protocolo'); }
+      try { comecar(anfitriao, espectador, vaga, reproduzindo, m.eco === true, m.relogio === true); } catch { terminar('protocolo'); }
       return;
     }
     if (comecou && reproduzindo && temForma(m,['t']) && m.t==='ao-vivo') {
@@ -152,7 +152,7 @@ export function conectarJanelaSnes(nonce, { iniciar, aplicarEstado, comecar, qua
         terminar('cartucho');return;
       }
       pronto = true;
-      porta.postMessage({ t:'pronto',v:PROTOCOLO_SNES,sha256:m.sha256,pal:r.pal,build:r.build,eco:true,quadroVisivel:true });
+      porta.postMessage({ t:'pronto',v:PROTOCOLO_SNES,sha256:m.sha256,pal:r.pal,build:r.build,eco:true,quadroVisivel:true,relogio:true });
     }).catch(()=>terminar('cartucho'));
   }
   const timer = window.setInterval(()=>{
