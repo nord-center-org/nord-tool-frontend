@@ -1,11 +1,12 @@
 import {useState,type ReactNode} from "react";
 import {Link} from "react-router";
-import {ArrowLeft,RotateCcw,Shuffle,Smile} from "lucide-react";
+import {ArrowLeft,LayoutGrid,RotateCcw,Shuffle,Smile} from "lucide-react";
 import AvatarPalco,{type LuzAvatar3D,type VistaAvatar3D} from "@/react-app/components/avatar/AvatarPalco";
 import PreviaFlutuanteAvatar from "@/react-app/components/avatar/PreviaFlutuanteAvatar";
+import OpcoesGeradasAvatar from "@/react-app/components/avatar/OpcoesGeradasAvatar";
 import {
   CONFIG_BASE_AVATAR,CORES_CABELO,CORES_PELE_BASE,CORES_ROUPA_BASE,CORTES_BASE,FUNDOS_BASE,
-  gerarBaseAvatar,lerConfigBaseAvatar,type ConfigBaseAvatar,
+  gerarBaseAvatar,gerarOpcoesAvatar,lerConfigBaseAvatar,type ConfigBaseAvatar,
 } from "@/react-app/components/avatar/configBaseAvatar";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import {useAuth} from "@/react-app/hooks/useAuth";
@@ -59,6 +60,7 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
   const [luz,setLuz]=useState<LuzAvatar3D>("neutra");
   const [reenquadrar,setReenquadrar]=useState(0);
   const [travas,setTravas]=useState({rosto:false,cabelo:false,roupa:false});
+  const [opcoes,setOpcoes]=useState<ConfigBaseAvatar[]|null>(null);
   const [status,setStatus]=useState<{erro:boolean;texto:string}|null>(null);
   const alterado=serializar(config)!==serializar(salvo);
   const mudar=(p:Partial<ConfigBaseAvatar>)=>{
@@ -128,8 +130,13 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
             <button type="button" onClick={()=>setReenquadrar(v=>v+1)} className={botao}>Reenquadrar</button>
           </div>
           <p className="text-xs text-slate-500">Arraste para mover. Use o botão direito para girar, e a roda ou a pinça para aproximar.</p>
-          <button type="button" disabled={Object.values(travas).every(Boolean)} onClick={()=>mudar(gerarBaseAvatar(config,travas))}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-3 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-45"><Shuffle className="h-4 w-4"/>Gerar automaticamente</button>
+          <div className="flex gap-2">
+            <button type="button" disabled={Object.values(travas).every(Boolean)} onClick={()=>mudar(gerarBaseAvatar(config,travas))}
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 px-3 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-45"><Shuffle className="h-4 w-4"/>Gerar automaticamente</button>
+            <button type="button" disabled={Object.values(travas).every(Boolean)} onClick={()=>setOpcoes(gerarOpcoesAvatar(config,travas))}
+              className={botao+" inline-flex items-center gap-1 disabled:opacity-40"}><LayoutGrid className="h-4 w-4"/>Ver 6 opções</button>
+          </div>
+          {opcoes&&<OpcoesGeradasAvatar opcoes={opcoes} aoEscolher={mudar} aoGerarOutras={()=>setOpcoes(gerarOpcoesAvatar(config,travas))} aoFechar={()=>setOpcoes(null)}/>}
           <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Preservar ao gerar">
             <span className="text-xs text-slate-500">Preservar ao gerar:</span>
             {(Object.keys(travasRotulos) as (keyof typeof travasRotulos)[]).map(k=><label key={k} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-slate-700">

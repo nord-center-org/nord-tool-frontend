@@ -65,7 +65,7 @@ export function geometriaBaseAvatarBlender(m:ConfigBaseAvatar["medidas"]={}, apa
   const a=(k:keyof typeof m)=>((m[k]??50)-50)/50;
   aplicarMusculaturaRigBase(pos,a("bracos"));
   const largura=a("larguraCorpo"),altura=a("alturaCorpo"),pernas=a("pernas");
-  const ombros=a("ombros"),cintura=a("cintura"),quadril=a("quadril"),barriga=a("barriga");
+  const ombros=a("ombros"),cintura=a("cintura"),quadril=a("quadril"),barriga=a("barriga"),peitoral=a("peito");
   const lr=a("larguraRosto"),ar=a("alturaRosto"),nariz=a("nariz"),mandibula=a("mandibula"),queixo=a("queixo");
   const labios=a("labios"),macas=a("macas"),orelhas=a("orelhas"),boca=a("larguraBoca"),olho=a("tamanhoOlho"),dist=a("distanciaOlhos");
   for(let i=0;i<pos.length;i+=3){
@@ -84,6 +84,8 @@ export function geometriaBaseAvatarBlender(m:ConfigBaseAvatar["medidas"]={}, apa
       +.13*olho*(y-1.628)*zonaOlho*parteRosto*gauss(abs,.036,.024))*(1+.15*altura);
     pos[i+2]=z+.032*barriga*tronco*gauss(y,1.104,.098)*suave(z,.015,.085)
       -.015*quadril*tronco*gauss(y,.96,.084)*(1-suave(z,-.13,-.045))
+      // Volume do peito: 0 deixa o tórax plano (corpo masculino), 100 dá mais volume aos seios.
+      +.014*peitoral*tronco*gauss(abs,.088,.042)*gauss(y,1.274,.05)*suave(z,.03,.09)
       +parteRosto*(.022*nariz*gauss(abs,0,.024)*gauss(y,1.605,.048)+.012*labios*zonaBoca*gauss(abs,0,.037)
         +.013*macas*gauss(abs,.058,.03)*gauss(y,1.607,.045));
   }

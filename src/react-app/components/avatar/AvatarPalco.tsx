@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { aplicarOclusaoAvatar, ligarRepousoAvatar, refinarMateriaisAvatar, sombraContatoAvatar } from "./acabamentoAvatar3d";
 import { FUNDOS_BASE, type ConfigBaseAvatar } from "./configBaseAvatar";
 import { protegerRodaAvatar } from "./gestosPalcoAvatar";
 import { montarBaseAvatarBlender } from "./baseAvatarBlender";
@@ -24,6 +26,8 @@ type Props={config:ConfigBaseAvatar; bracosLevantados?:boolean; vista:VistaAvata
 type Palco = {
   camera:T.PerspectiveCamera; controles:OrbitControls; cena:T.Scene; desenhar:(atualizarSombra?:boolean)=>void;
   modelo?:ReturnType<typeof montarBaseAvatarBlender>; base:T.MeshStandardMaterial;
+  /** Movimento de repouso do modelo atual e a retomada do laço de quadros. */
+  repouso?:ReturnType<typeof ligarRepousoAvatar>; retomar:()=>void; oclusao?:number;
   iluminar:(estilo:LuzAvatar3D)=>void;
   atualizarCamera:()=>void; enquadrarCorpo:()=>boolean; enquadramentoLivre:boolean; vistaAtual:VistaAvatar3D;
 };
@@ -33,6 +37,8 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
   const render=useRef<Palco|null>(null);
   const aoGirarRef=useRef(aoGirar);
   const [falhou,setFalhou]=useState(false);
+  // Se algum aparelho recusar os shaders do acabamento, o avatar volta ao visual anterior em vez de sumir.
+  const [semAcabamento,setSemAcabamento]=useState(false);
   const referenciaAnterior=useRef<{vista:VistaAvatar3D;altura:number;reenquadrar:number}|null>(null);
   useEffect(()=>{
     const el=caixa.current;
@@ -47,6 +53,10 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     gl.toneMapping=T.AgXToneMapping;
     gl.toneMappingExposure=1.15;
     gl.outputColorSpace=T.SRGBColorSpace;
+    gl.debug.onShaderError=(_contexto,_programa,vertice,fragmento)=>{
+      console.error("Avatar 3D: shader recusado, voltando ao acabamento simples.",_contexto.getShaderInfoLog(vertice),_contexto.getShaderInfoLog(fragmento));
+      setSemAcabamento(true);
+    };
     gl.domElement.style.cssText="display:block;width:100%;height:100%;touch-action:none";
     gl.domElement.setAttribute("aria-hidden","true");
     el.append(gl.domElement);
@@ -83,6 +93,14 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     key.shadow.camera.near=.4;key.shadow.camera.far=9;
     key.shadow.normalBias=.008;key.shadow.bias=-.00012;
     key.shadow.intensity=.62;
+    // Reflexos de estúdio (gerados aqui, sem arquivo HDR): dão brilho de pele, olhos e tecido.
+    const pmrem=new T.PMREMGenerator(gl);
+    const sala=new RoomEnvironment();
+    const reflexos=pmrem.fromScene(sala,.04).texture;
+    sala.dispose();
+    pmrem.dispose();
+    cena.environment=reflexos;cena.environmentIntensity=.32;
+    const contato=sombraContatoAvatar();cena.add(contato.malha);
     const preenchimento=new T.DirectionalLight("#e8efff",.44);preenchimento.position.set(2,1.45,2.2);
     const recorte=new T.DirectionalLight("#d7e4ff",1.37);recorte.position.set(2,3,-3);
     cena.add(ambiente,key,key.target,preenchimento,recorte);
@@ -98,7 +116,7 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     const iluminar=(estilo:LuzAvatar3D)=>{
       const l=luzes[estilo];
       key.color.set(l.principal);key.intensity=l.key;key.position.x=l.x;
-      ambiente.groundColor.set(l.fundo);ambiente.intensity=l.amb;
+      ambiente.groundColor.set(l.fundo);ambiente.intensity=l.amb*.82;
       preenchimento.color.set(l.apoio);preenchimento.intensity=l.fill;recorte.intensity=l.rim;
       desenhar(true);
     };
@@ -133,7 +151,23 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
       atualizarCamera();
       return true;
     };
-    render.current={camera,controles,cena,desenhar,base,iluminar,atualizarCamera,enquadrarCorpo,enquadramentoLivre:false,vistaAtual:"corpo"};
+    // Respiração e peso do corpo: ~30 quadros por segundo só enquanto o palco aparece na tela.
+    let quadro=0, ultimo=0, visivel=true;
+    const animar=(agora:number)=>{
+      quadro=0;
+      const p=render.current;
+      if(!p?.repouso||!visivel||document.hidden)return;
+      quadro=requestAnimationFrame(animar);
+      if(agora-ultimo<31)return;
+      ultimo=agora;
+      p.repouso.atualizar(agora/1000);
+      gl.render(cena,camera);
+    };
+    const retomar=()=>{if(!quadro&&visivel&&!document.hidden)quadro=requestAnimationFrame(animar);};
+    const naTela=new IntersectionObserver(([x])=>{visivel=x.isIntersecting;retomar();});
+    naTela.observe(el);
+    document.addEventListener("visibilitychange",retomar);
+    render.current={camera,controles,cena,desenhar,base,iluminar,atualizarCamera,enquadrarCorpo,enquadramentoLivre:false,vistaAtual:"corpo",retomar};
     const iniciarNavegacao=()=>{if(render.current)render.current.enquadramentoLivre=true;};
     controles.addEventListener("start",iniciarNavegacao);
     const aoMover=()=>{
@@ -155,7 +189,8 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     const lost=(ev:Event)=>{ev.preventDefault();setFalhou(true);};
     gl.domElement.addEventListener("webglcontextlost",lost);
     return ()=>{
-      liberarRoda();
+      liberarRoda();cancelAnimationFrame(quadro);naTela.disconnect();document.removeEventListener("visibilitychange",retomar);
+      clearTimeout(render.current?.oclusao);reflexos.dispose();contato.dispose();
       ajustar.disconnect(); controles.removeEventListener("change",aoMover); controles.removeEventListener("start",iniciarNavegacao); controles.dispose();
       render.current?.modelo?.dispose(); base.dispose(); disco.dispose(); key.shadow.dispose();render.current=null;
       gl.domElement.removeEventListener("webglcontextlost",lost);gl.dispose();gl.domElement.remove();
@@ -175,14 +210,29 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
         if(g.attributes.position.count>800 && g.type==="BufferGeometry")obj.castShadow=true;
       }
     });
+    clearTimeout(p.oclusao);
+    p.repouso=undefined;
+    if(!semAcabamento){
+      const descartarMateriais=refinarMateriaisAvatar(m.raiz);
+      const descartarBase=m.dispose;
+      m.dispose=()=>{descartarBase();descartarMateriais();};
+      p.repouso=ligarRepousoAvatar(m.raiz);
+    }
     p.modelo=m;p.cena.add(m.raiz);
+    // A oclusão leva algumas dezenas de ms: só depois que o controle para de mexer.
+    if(!semAcabamento)p.oclusao=window.setTimeout(()=>{
+      if(render.current?.modelo!==m)return;
+      aplicarOclusaoAvatar(m.raiz);
+      p.desenhar();
+    },180);
     p.base.color.set("#a8a39a");
     p.cena.background=new T.Color(FUNDOS_BASE[config.fundo]);
     p.enquadrarCorpo();
     p.desenhar(true);
+    p.retomar();
     });
     return ()=>cancelAnimationFrame(id);
-  },[config,falhou,bracosLevantados]);
+  },[config,falhou,bracosLevantados,semAcabamento]);
   useEffect(()=>{
     const p=render.current;
     if(!p || falhou) return;
