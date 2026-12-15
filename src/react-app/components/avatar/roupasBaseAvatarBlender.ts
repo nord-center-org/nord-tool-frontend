@@ -5,6 +5,7 @@ import { CORES_CALCA, PECAS_INTEIRAS, pecasAvatar, type AvatarConfigEstudio as A
 import { PALETA_ESTUDIO } from "../../utils/avatarEstudio.ts";
 import { pesoBracoCorpoHumano } from "./corpoHumano.ts";
 import { oclusaoCavidades } from "./oclusaoAvatar.ts";
+import { afastarDaPele, normaisCorpo, roupaSimulada, vestirRoupaSimulada } from "./roupasSimuladas.ts";
 import { POS_BASE_BLENDER } from "./dadosBaseAvatarBlender.ts";
 import { superficieEstudio } from "./superficieEstudio3d.ts";
 
@@ -220,6 +221,9 @@ function drapear(coords:Float32Array,refs:Float32Array,n:number,tronco:number,pe
   }
 }
 
+/** Ferramentas de modelagem (Blender) desligam o caimento para partir da peça colada ao corpo. */
+export const AJUSTES_ROUPA={caimento:true};
+
 const corPadraoCalcado:Record<Calcado,string>={padrao:"#554439",botina:"#4b3d33",tenis:"#eee9da",social:"#261f21",casual:"#755741"};
 type Pintura = (cor:T.Color,x:number,y:number,z:number,barra:boolean)=>number; // devolve a força da estampa (0..1)
 
@@ -229,13 +233,31 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   const orig=(g.getAttribute("referenciaRoupa")?.array as Float32Array|undefined)??posOriginal();
   const idx=g.getIndex();
   if(!idx||p.count!==orig.length/3||!n)return null;
-  const m=molde(corte,idx,orig);
-  const quantidade=m.vinculos.length;
+  // Peça com caimento simulado no Blender, quando existe; a procedural fica como reserva.
+  // Peça de cima simulada só com braços abaixados: ao erguer os braços ela abre na axila, e a procedural não.
+  const sim=nome==="sapato"||(nome==="camisa"&&corpo.userData.bracosLevantados)?undefined:roupaSimulada(corte.chave);
+  const m:Molde=sim?{vinculos:[],faces:sim.faces,bordas:sim.bordas}:molde(corte,idx,orig);
+  const quantidade=sim?sim.n:m.vinculos.length;
   const coords=new Float32Array(quantidade*3), cores=new Float32Array(quantidade*3), forca=new Float32Array(quantidade);
   const normais=new Float32Array(quantidade*3), refs=new Float32Array(quantidade*3);
   const normal=new T.Vector3(), cor=new T.Color();
   const presos=new Set<number>();
-  for(let j=0;j<quantidade;j++){
+  if(sim){
+    vestirRoupaSimulada(sim,p.array,n.array,idx.array,coords,normais);
+    afastarDaPele(coords,quantidade,p.array,n.array);
+    vestirRoupaSimulada(sim,orig,normaisCorpo(orig,idx.array),idx.array,refs);
+    for(let j=0;j<quantidade;j++){
+      const i=j*3, barra=sim.borda[j]===1;
+      if(barra)presos.add(j);
+      cor.copy(base);
+      forca[j]=pintar(cor,refs[i],refs[i+1],refs[i+2],barra);
+      cores.set([cor.r,cor.g,cor.b],i);
+    }
+  }
+  // Quanto cada vértice da peça é manga (pelo esqueleto): ferramentas que moldam a peça separam manga de tronco.
+  const bracoPeca=new Float32Array(quantidade), fontePeca=new Float32Array(quantidade*3), pesosBraco=pesoBracoCorpoHumano();
+  if(!sim)for(let j=0;j<quantidade;j++){const {a,b,t}=m.vinculos[j];bracoPeca[j]=pesosBraco?T.MathUtils.lerp(pesosBraco[a],pesosBraco[b],t):0;}
+  if(!sim)for(let j=0;j<quantidade;j++){
     const {a,b,t,barra}=m.vinculos[j], i=j*3;
     const x=T.MathUtils.lerp(orig[3*a],orig[3*b],t), y=T.MathUtils.lerp(orig[3*a+1],orig[3*b+1],t), z=T.MathUtils.lerp(orig[3*a+2],orig[3*b+2],t);
     refs.set([x,y,z],i);
@@ -244,6 +266,7 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
     let volume=corte.volume+(barra?.002:0);
     if(nome==="sapato")volume+=.012*suave(z,.035,.14);
     const rx=T.MathUtils.lerp(p.getX(a),p.getX(b),t), ry=T.MathUtils.lerp(p.getY(a),p.getY(b),t), rz=T.MathUtils.lerp(p.getZ(a),p.getZ(b),t);
+    fontePeca.set([rx,ry,rz],i);
     let py=ry+normal.y*volume;
     if(nome==="sapato"){
       // Uma sola comum evita projeções/dentes abaixo do plano dos pés.
@@ -256,8 +279,10 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
     forca[j]=pintar(cor,x,y,z,barra);
     cores.set([cor.r,cor.g,cor.b],i);
   }
-  drapear(coords,refs,quantidade,corte.tronco??0,corte.pernas??0);
-  suavizarTecido(coords,m.faces,quantidade,presos,corte.suavizar);
+  if(!sim){
+    if(AJUSTES_ROUPA.caimento)drapear(coords,refs,quantidade,corte.tronco??0,corte.pernas??0);
+    suavizarTecido(coords,m.faces,quantidade,presos,corte.suavizar);
+  }
   // Barras com espessura: a face interna continua a malha, nada de borda infinitamente fina.
   const extra:{j:number;dy:number;dn:number;escuro:number}[]=[];
   const interiores=new Map<number,number>();
@@ -292,7 +317,8 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   const total=quantidade+extra.length;
   const todas=new Float32Array(total*3), todasCores=new Float32Array(total*3), todasForcas=new Float32Array(total);
   // Vincos e dobras do tecido pegam um pouco de sombra de contato.
-  const ao=oclusaoCavidades(coords,m.faces,quantidade,nome==="sapato"?.25:.42,6);
+  // Na peça simulada a sombra das dobras foi assada no Blender (raios de verdade); nas outras, estimada pela curvatura.
+  const ao=sim?sim.ao.map(v=>.5+.5*v):oclusaoCavidades(coords,m.faces,quantidade,nome==="sapato"?.25:.42,6);
   for(let j=0;j<quantidade;j++)for(let c=0;c<3;c++)cores[3*j+c]*=ao[j];
   todas.set(coords);todasCores.set(cores);todasForcas.set(forca);
   for(const [k,e] of extra.entries()){
@@ -305,7 +331,9 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   resultado.setAttribute("position",new T.BufferAttribute(todas,3));
   resultado.setAttribute("color",new T.BufferAttribute(todasCores,3));
   resultado.setAttribute("estampa",new T.BufferAttribute(todasForcas,1));
-  resultado.setIndex([...m.faces,...facesExtras]);resultado.computeVertexNormals();resultado.computeBoundingSphere();
+  resultado.setIndex([...m.faces,...facesExtras]);
+  // Casca externa (sem as faces internas da barra e sem a gola), para ferramentas que moldam a peça.
+  resultado.userData.casca={vertices:quantidade,indices:m.faces.length,braco:bracoPeca,fonte:fontePeca};resultado.computeVertexNormals();resultado.computeBoundingSphere();
   const material=superficieEstudio(new T.MeshStandardMaterial({color:"#fff",vertexColors:true,roughness:nome==="sapato"?.64:.84,side:T.DoubleSide}),nome==="sapato"?"couro":"tecido",estampa);
   const mesh=new T.Mesh(resultado,material);mesh.name=nome;mesh.castShadow=true;mesh.receiveShadow=true;
   if(extras?.botoes)mesh.add(...fechamento(extras.botoes,todas,refs,normais,quantidade,base));
@@ -315,7 +343,14 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
 /** Botões, vista da polo ou zíper, presos aos vértices do tecido na frente do peito. */
 function fechamento(tipo:"botoes"|"polo"|"ziper",coords:Float32Array,refs:Float32Array,normais:Float32Array,n:number,base:T.Color){
   const linha:Array<{j:number;y:number}>=[];
-  for(let j=0;j<n;j++)if(Math.abs(refs[3*j])<.006&&refs[3*j+2]>.03)linha.push({j,y:refs[3*j+1]});
+  // Linha do meio da frente: em cada faixa de 1,5 cm de altura, o ponto do tecido mais à frente.
+  const faixas=new Map<number,{j:number;y:number;z:number}>();
+  for(let j=0;j<n;j++){
+    if(Math.abs(refs[3*j])>=.012||refs[3*j+2]<=.03)continue;
+    const k=Math.round(refs[3*j+1]/.015), atual=faixas.get(k);
+    if(!atual||coords[3*j+2]>atual.z)faixas.set(k,{j,y:refs[3*j+1],z:coords[3*j+2]});
+  }
+  for(const {j,y} of faixas.values())linha.push({j,y});
   linha.sort((a,b)=>b.y-a.y);
   if(!linha.length)return [];
   const objetos:T.Object3D[]=[];
@@ -323,6 +358,8 @@ function fechamento(tipo:"botoes"|"polo"|"ziper",coords:Float32Array,refs:Float3
   const perto=(y:number)=>linha.reduce((m,l)=>Math.abs(l.y-y)<Math.abs(m.y-y)?l:m,linha[0]);
   if(tipo==="ziper"){
     const pts=linha.filter(l=>l.y<=topo&&l.y>=fim).map(l=>new T.Vector3(coords[3*l.j]+normais[3*l.j]*.002,coords[3*l.j+1],coords[3*l.j+2]+normais[3*l.j+2]*.002));
+    // O pano tem dobras; o zíper corre liso por cima delas.
+    for(let passo=0;passo<3;passo++)for(let i=1;i+1<pts.length;i++)pts[i].lerpVectors(pts[i],pts[i-1].clone().add(pts[i+1]).multiplyScalar(.5),.6);
     if(pts.length>2){
       const tubo=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),pts.length*2,.0028,6,false),new T.MeshStandardMaterial({color:"#9aa1a6",metalness:.8,roughness:.35}));
       tubo.name="ziper";objetos.push(tubo);

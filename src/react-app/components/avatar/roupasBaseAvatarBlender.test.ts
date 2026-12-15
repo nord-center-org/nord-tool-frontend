@@ -84,3 +84,21 @@ test("colete só aparece quando marcado ou no estilo de obra antigo",()=>{
   assert.equal(cor({pecaCima:"camiseta",corRoupa:"grafite"}),0);
   assert.ok(cor({estiloRoupa:"obra"})>100);
 });
+
+test("peças simuladas no Blender vestem o corpo de pé e a procedural assume com os braços erguidos",async()=>{
+  const {roupaSimulada}=await import("./roupasSimuladas.ts");
+  for(const [cima,baixo] of [["camiseta","jeans"],["jaqueta","calca"],["moletom","bermuda"],["regata","short"],["polo","legging"]] as const){
+    const sc=roupaSimulada("cima:"+cima)!,sb=roupaSimulada("baixo:"+baixo)!;
+    assert.ok(sc&&sb,`${cima}/${baixo} simuladas carregadas`);
+    const {m,pecas}=vestir({tracos:"masculino",pecaCima:cima,pecaBaixo:baixo});
+    const gc=pecas.get("camisa")!.geometry,gb=pecas.get("calca")!.geometry;
+    const nc=gc.getAttribute("position").count;assert.ok(nc>=sc.n&&nc<sc.n*1.25,`${cima} usa a malha simulada (${nc}/${sc.n})`);
+    const nb=gb.getAttribute("position").count;assert.ok(nb>=sb.n&&nb<sb.n*1.25,`${baixo} usa a malha simulada (${nb}/${sb.n})`);
+    for(const g of [gc,gb])assert.ok((g.getAttribute("position").array as Float32Array).every(Number.isFinite));
+    const b=caixa(gc);assert.ok(b.min.y>.75&&b.max.y<1.6&&b.max.x-b.min.x<.75,`${cima}: ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)}`);
+    m.dispose();
+    const erguido=vestir({tracos:"masculino",pecaCima:cima,pecaBaixo:baixo},true);
+    assert.notEqual(erguido.pecas.get("camisa")!.geometry.getAttribute("position").count,nc,`${cima} erguido usa a procedural`);
+    erguido.m.dispose();
+  }
+});

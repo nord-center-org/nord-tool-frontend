@@ -7,7 +7,11 @@ import { oclusaoCavidades } from "./oclusaoAvatar.ts";
 import { tonsPeleAvatar } from "./peleAvatarRealista.ts";
 import { superficieEstudio } from "./superficieEstudio3d.ts";
 import { gerarCorpoHumano, parametrosCorpo } from "./corpoHumano.ts";
-export { carregarCorpoHumano, corpoHumanoPronto } from "./corpoHumano.ts";
+import { carregarCorpoHumano as carregarCorpo, corpoHumanoPronto as corpoPronto } from "./corpoHumano.ts";
+import { carregarRoupasSimuladas, roupasSimuladasProntas } from "./roupasSimuladas.ts";
+/** Corpo e roupas com caimento simulado chegam juntos, num pedaço separado do app. */
+export const carregarCorpoHumano = () => Promise.all([carregarCorpo(), carregarRoupasSimuladas()]).then(() => {});
+export const corpoHumanoPronto = () => corpoPronto() && roupasSimuladasProntas();
 
 function inteiro16(base64:string, comSinal:boolean) {
   const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
@@ -106,6 +110,7 @@ export function montarBaseAvatarBlender(c:ConfigBaseAvatar=CONFIG_BASE_AVATAR,br
   const corpo=new T.Mesh(g,materiais);
   corpo.name="NordTool | anatomia humana";
   corpo.userData.malhaCaminhada=true;
+  corpo.userData.bracosLevantados=bracosLevantados;
   raiz.add(corpo);
   const camadas=montarRoupasBaseAvatarBlender(corpo,{...c.aparencia,corRoupa:c.roupa==="original"?undefined:c.roupa});
   if(camadas.raiz.children.length)raiz.add(camadas.raiz);
