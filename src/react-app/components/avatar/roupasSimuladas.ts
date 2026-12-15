@@ -125,13 +125,15 @@ function ponto(t: number, u: number, v: number, dt: number, db: number, dn: numb
  * Grava as posições em `saida` e, se pedido, a normal da pele sob cada vértice em `normalPele`.
  * Na axila e na cava o vértice segue em parte o tronco e em parte o braço, sem rasgar ao erguer o braço.
  */
-export function vestirRoupaSimulada(r: RoupaSimulada, pos: ArrayLike<number>, nor: ArrayLike<number>, faces: ArrayLike<number>, saida: Float32Array, normalPele?: Float32Array) {
+export function vestirRoupaSimulada(r: RoupaSimulada, pos: ArrayLike<number>, nor: ArrayLike<number>, faces: ArrayLike<number>, saida: Float32Array, normalPele?: Float32Array, afinar = 0) {
   const o = [0, 0, 0, 0, 0, 0], q = [0, 0, 0, 0, 0, 0];
+  // `afinar` aproxima o pano da pele (a simulação usa uma colisão grossa); nunca abaixo de 3 mm.
+  const fino = (dn: number) => afinar > 0 && dn > .003 ? Math.max(.003, dn - afinar) : dn;
   for (let i = 0; i < r.n; i++) {
-    ponto(r.tri[i], r.u[i], r.v[i], r.desloca[3 * i], r.desloca[3 * i + 1], r.desloca[3 * i + 2], pos, nor, faces, o);
+    ponto(r.tri[i], r.u[i], r.v[i], r.desloca[3 * i], r.desloca[3 * i + 1], fino(r.desloca[3 * i + 2]), pos, nor, faces, o);
     const s = r.segunda.get(i), m = r.mistura[i];
     if (s && m > 0) {
-      ponto(s.tri, s.u, s.v, s.d[0], s.d[1], s.d[2], pos, nor, faces, q);
+      ponto(s.tri, s.u, s.v, s.d[0], s.d[1], fino(s.d[2]), pos, nor, faces, q);
       for (let e = 0; e < 6; e++) o[e] += (q[e] - o[e]) * m;
     }
     saida[3 * i] = o[0]; saida[3 * i + 1] = o[1]; saida[3 * i + 2] = o[2];

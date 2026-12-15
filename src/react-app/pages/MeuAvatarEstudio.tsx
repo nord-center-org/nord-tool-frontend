@@ -4,6 +4,7 @@ import {ArrowLeft,LayoutGrid,RotateCcw,Shuffle,Smile} from "lucide-react";
 import AvatarPalco,{type LuzAvatar3D,type VistaAvatar3D} from "@/react-app/components/avatar/AvatarPalco";
 import {valorMedidaCorpo,type MedidasCorpo} from "@/react-app/components/avatar/corpoHumano";
 import PreviaFlutuanteAvatar from "@/react-app/components/avatar/PreviaFlutuanteAvatar";
+import {ANIMACOES_AVATAR,type AnimacaoAvatar} from "@/react-app/components/avatar/animacaoAvatar";
 import OpcoesGeradasAvatar from "@/react-app/components/avatar/OpcoesGeradasAvatar";
 import {
   CONFIG_BASE_AVATAR,CORES_CABELO,CORES_PELE_BASE,CORES_ROUPA_BASE,CORTES_BASE,FUNDOS_BASE,
@@ -58,6 +59,7 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
   const [aba,setAba]=useState<Parte>("corpo");
   const [vista,setVista]=useState<VistaAvatar3D>("corpo");
   const [bracosLevantados,setBracosLevantados]=useState(false);
+  const [animacao,setAnimacao]=useState<AnimacaoAvatar|undefined>();
   const [angulo,setAngulo]=useState<Angulo|null>("tres");
   const [luz,setLuz]=useState<LuzAvatar3D>("neutra");
   const [reenquadrar,setReenquadrar]=useState(0);
@@ -117,7 +119,7 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
           <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-800">3D interativo</span>
         </div>
         <PreviaFlutuanteAvatar>
-          <AvatarPalco config={config} bracosLevantados={bracosLevantados} vista={vista} angulo={angulo} luz={luz} reenquadrar={reenquadrar} aoGirar={()=>setAngulo(null)}
+          <AvatarPalco config={config} bracosLevantados={bracosLevantados} animacao={animacao} vista={vista} angulo={angulo} luz={luz} reenquadrar={reenquadrar} aoGirar={()=>setAngulo(null)}
             fallback={<p className="text-sm font-bold text-slate-700">Prévia 3D indisponível neste navegador.</p>}/>
         </PreviaFlutuanteAvatar>
         <div className="space-y-3 p-4">
@@ -128,7 +130,12 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Posição dos braços">
             <span className="text-xs text-slate-500">Pose</span>
             {([{v:true,t:"Braços levantados"},{v:false,t:"Braços abaixados"}] as const).map(x=><button key={x.t} type="button"
-              className={botao} aria-pressed={bracosLevantados===x.v} onClick={()=>{setBracosLevantados(x.v);setVista("corpo");setReenquadrar(v=>v+1);}}>{x.t}</button>)}
+              className={botao} aria-pressed={bracosLevantados===x.v} onClick={()=>{setBracosLevantados(x.v);if(x.v)setAnimacao(undefined);setVista("corpo");setReenquadrar(v=>v+1);}}>{x.t}</button>)}
+          </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Animação de exemplo">
+            <span className="text-xs text-slate-500">Animação</span>
+            {ANIMACOES_AVATAR.map(x=><button key={x.chave} type="button" className={botao} aria-pressed={animacao===x.chave}
+              onClick={()=>{const nova=animacao===x.chave?undefined:x.chave;setAnimacao(nova);if(nova){setBracosLevantados(false);setVista("corpo");}}}>{x.rotulo}</button>)}
           </div>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Iluminação da prévia">
             <span className="text-xs text-slate-500">Luz</span>

@@ -9,7 +9,7 @@
  */
 
 type Alvo = { i: Uint16Array; d: Int16Array; j: number[] };
-type Dados = { base: Float32Array; juntas: number[]; nomes: string[]; pesos: DataView; alvos: Map<string, Alvo> };
+type Dados = { base: Float32Array; juntas: number[]; nomes: string[]; pesos: DataView; alvos: Map<string, Alvo>; ossos: string[]; pais: number[]; pesosCorpo: Uint8Array };
 
 let dados: Dados | undefined;
 let carregando: Promise<void> | undefined;
@@ -28,7 +28,8 @@ export function carregarCorpoHumano() {
       const ib = bytes(a.i), db = bytes(a.d);
       alvos.set(nome, { i: new Uint16Array(ib.buffer), d: new Int16Array(db.buffer), j: a.j });
     }
-    dados = { base, juntas: m.JUNTAS_CORPO_HUMANO, nomes: m.NOMES_JUNTAS_CORPO_HUMANO, pesos: new DataView(bytes(m.PESOS_BRACOS_CORPO_HUMANO).buffer), alvos };
+    dados = { base, juntas: m.JUNTAS_CORPO_HUMANO, nomes: m.NOMES_JUNTAS_CORPO_HUMANO, pesos: new DataView(bytes(m.PESOS_BRACOS_CORPO_HUMANO).buffer), alvos,
+      ossos: m.OSSOS_CORPO_HUMANO, pais: m.PAIS_OSSOS_CORPO_HUMANO, pesosCorpo: bytes(m.PESOS_CORPO_HUMANO) };
   });
   return carregando;
 }
@@ -41,6 +42,17 @@ export function pesoBracoCorpoHumano() {
   const pw = dados.pesos, r = new Float32Array(dados.base.length / 3);
   for (let o = 0; o < pw.byteLength; o += 6) r[pw.getUint16(o, true)] = (pw.getUint8(o + 4) + pw.getUint8(o + 5)) / 255;
   return (bracos = r);
+}
+
+/**
+ * Esqueleto reduzido do corpo inteiro (22 ossos do MakeHuman: bacia, coluna, pescoço, cabeça, ombros, braços e pernas)
+ * e os pesos de pele: 4 ossos por vértice, `indices` e `pesos` com 4 valores por vértice.
+ */
+export function esqueletoCorpoHumano() {
+  if (!dados) return undefined;
+  const n = dados.base.length / 3, indices = new Uint8Array(n * 4), pesos = new Float32Array(n * 4), b = dados.pesosCorpo;
+  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { indices[4 * i + k] = b[8 * i + k]; pesos[4 * i + k] = b[8 * i + 4 + k] / 255; }
+  return { ossos: dados.ossos, pais: dados.pais, indices, pesos };
 }
 
 export type ParametrosCorpo = { genero: number; peso: number; musculatura: number; altura: number; proporcoes: number; busto: number };
@@ -151,19 +163,21 @@ function aproximarPes(pos: Float32Array, genero: number) {
     const y = pos[i + 1] / topo;
     if (Math.abs(pos[i]) < .006 && y > .35 && y < .6 && br[i / 3] < .1) virilha = Math.min(virilha, pos[i + 1]);
   }
-  if (!Number.isFinite(virilha)) return;
+  if (!Number.isFinite(virilha)) return undefined;
   let soma = 0, n = 0;
   for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] < .04 * topo) { soma += Math.abs(pos[i]); n++; }
   const atual = soma / n, alvo = topo * (.066 + .005 * genero), d = atual - alvo;
-  if (!n || d <= 0) return;
+  if (!n || d <= 0) return undefined;
   const tornozelo = .06 * topo;
-  for (let i = 0; i < pos.length; i += 3) {
-    const y = pos[i + 1];
-    if (y >= virilha) continue;
+  /** Quanto um ponto da perna na altura y vem para dentro (o sinal segue o lado). */
+  const desvio = (y: number) => {
+    if (y >= virilha) return 0;
     let s = limitar((virilha - y) / (virilha - tornozelo));
     s = s < .12 ? s * s / .24 : s - .06; // entra suave na virilha e segue reto
-    pos[i] -= Math.sign(pos[i]) * d * limitar(s / .94) * (1 - limitar(br[i / 3]));
-  }
+    return d * limitar(s / .94);
+  };
+  for (let i = 0; i < pos.length; i += 3) pos[i] -= Math.sign(pos[i]) * desvio(pos[i + 1]) * (1 - limitar(br[i / 3]));
+  return desvio;
 }
 /** Região do peito (0 a 1), tirada da área que o alvo de busto do MakeHuman mexe, com borda suave. */
 function mascaraPeito() {
@@ -178,7 +192,7 @@ function mascaraPeito() {
 }
 
 /** Gera as posições (13.380 vértices, metros, pés em y=0) de um corpo humano real. */
-export function gerarCorpoHumano(p: ParametrosCorpo, pose: PoseCorpo = "repouso") {
+export function gerarCorpoHumanoComEsqueleto(p: ParametrosCorpo, pose: PoseCorpo = "repouso") {
   if (!dados) throw new Error("Corpo humano ainda não carregado: chame carregarCorpoHumano().");
   const pos = dados.base.slice(), J = dados.juntas.slice();
   // No peito o gênero decide mais rápido: corpo masculino fica de peito masculino mesmo com um pouco de traço
@@ -194,45 +208,96 @@ export function gerarCorpoHumano(p: ParametrosCorpo, pose: PoseCorpo = "repouso"
     }
     for (let k = 0; k < J.length; k++) J[k] += w * a.j[k];
   }
-  const junta = (n: string): V3 => { const i = dados!.nomes.indexOf(n) * 3; return [J[i], J[i + 1], J[i + 2]]; };
-  // Três transformações por lado: ombro, ombro∘úmero, ombro∘úmero∘antebraço (e mão).
-  const lados = [".L", ".R"].map((l, k) => {
+  const juntaMH = (n: string): V3 => { const i = dados!.nomes.indexOf(n) * 3; return [J[i], J[i + 1], J[i + 2]]; };
+  const media = (nomes: string[]): V3 => { const s: V3 = [0, 0, 0]; for (const n of nomes) { const v = juntaMH(n); s[0] += v[0] / nomes.length; s[1] += v[1] / nomes.length; s[2] += v[2] / nomes.length; } return s; };
+  // Os quatro dedos dobram juntos: pivô no meio dos nós dos dedos (e das juntas do meio).
+  const junta = (n: string): V3 => {
+    const m = /^finger2-([12])(\.[LR])$/.exec(n);
+    return m ? media([2, 3, 4, 5].map(d => `finger${d}-${m[1]}${m[2]}`)) : juntaMH(n);
+  };
+  // Rotações locais de cada osso (no referencial do mundo, em torno da cabeça do osso), compostas de pai para filho.
+  const locais = new Map<string, M3>();
+  const erguer = pose === "bracosLevantados";
+  [".L", ".R"].forEach((l, k) => {
     const sx = k === 0 ? 1 : -1;
-    const hs = junta("shoulder01" + l), hu = junta("upperarm01" + l), e = junta("lowerarm01" + l), pu = junta("wrist" + l);
-    const erguer = pose === "bracosLevantados";
-    const a = erguer ? .5 : .14;
-    const alvo: V3 = erguer ? [sx * Math.sin(a), Math.cos(a), .12] : [sx * Math.sin(a), -Math.cos(a), .02];
+    const hu = junta("upperarm01" + l), e = junta("lowerarm01" + l), pu = junta("wrist" + l);
+    // Em pé e à vontade: ombros um pouco caídos, braços soltos rente ao corpo, cotovelo levemente dobrado
+    // e as mãos viradas para as coxas.
+    const clav = erguer ? undefined : eixoAngulo([0, 0, 1], -sx * .05);
+    if (clav) locais.set("clavicle" + l, clav);
+    const a = erguer ? .5 : .15;
+    const alvoMundo: V3 = erguer ? [sx * Math.sin(a), Math.cos(a), .12] : [sx * Math.sin(a), -Math.cos(a), .045];
+    const alvo = clav ? mv(tr(clav), alvoMundo) : alvoMundo;
     const { eixo, ang } = entre(sub(e, hu), alvo);
     const parteOmbro = erguer ? .32 : .2;
-    const S = emTorno(eixoAngulo(eixo, parteOmbro * ang), hs);
-    const SU = compor(S, emTorno(eixoAngulo(eixo, (1 - parteOmbro) * ang), hu));
+    locais.set("shoulder01" + l, eixoAngulo(eixo, parteOmbro * ang));
+    locais.set("upperarm01" + l, eixoAngulo(eixo, (1 - parteOmbro) * ang));
     const Rf = eixoAngulo(eixo, ang), na = norm(alvo);
-    const alvoAnte: V3 = erguer ? [na[0], na[1], na[2] + .25] : [na[0], na[1], na[2] + .16];
+    const alvoAnte: V3 = erguer ? [na[0], na[1], na[2] + .25] : [na[0] - sx * .05, na[1], na[2] + .2];
     const { eixo: ex, ang: an } = entre(sub(pu, e), mv(tr(Rf), alvoAnte));
-    const SUL = compor(SU, emTorno(eixoAngulo(ex, an), e));
-    return [dq(S), dq(SU), dq(SUL)];
+    locais.set("lowerarm01" + l, eixoAngulo(ex, an));
+    if (!erguer) locais.set("wrist" + l, eixoAngulo([0, 0, 1], -sx * .12));
+    // Mão solta: dedos levemente curvados, nada de mão espalmada.
+    const nos = sub(juntaMH("finger2-1" + l), juntaMH("finger5-1" + l));
+    locais.set("finger2-1" + l, eixoAngulo(nos, sx * (erguer ? .15 : .32)));
+    locais.set("finger2-2" + l, eixoAngulo(nos, sx * (erguer ? .25 : .5)));
+    locais.set("finger1-2" + l, eixoAngulo(sub(juntaMH("finger1-2" + l), juntaMH("finger2-1" + l)), sx * .15));
   });
-  const pw = dados.pesos, b = new Float64Array(8);
-  for (let o = 0; o < pw.byteLength; o += 6) {
-    const i = pw.getUint16(o, true), lado = lados[pw.getUint8(o + 2)];
-    const ws = [pw.getUint8(o + 3) / 255, pw.getUint8(o + 4) / 255, pw.getUint8(o + 5) / 255];
-    const w0 = Math.max(0, 1 - ws[0] - ws[1] - ws[2]);
-    b.fill(0); b[0] = w0;
-    for (let k = 0; k < 3; k++) {
-      const q = lado[k], s = q[0] < 0 ? -ws[k] : ws[k]; // mesmo hemisfério da identidade
-      for (let c = 0; c < 8; c++) b[c] += s * q[c];
-    }
-    const n = Math.hypot(b[0], b[1], b[2], b[3]);
-    const [w, x, y, z, we, xe, ye, ze] = Array.from(b, v => v / n);
-    const o3 = i * 3, v: V3 = [pos[o3], pos[o3 + 1], pos[o3 + 2]];
-    const u: V3 = [x, y, z], uv = cross(u, v), uuv = cross(u, uv);
-    pos[o3] = v[0] + 2 * (w * uv[0] + uuv[0]) + 2 * (-we * x + xe * w - ye * z + ze * y);
-    pos[o3 + 1] = v[1] + 2 * (w * uv[1] + uuv[1]) + 2 * (-we * y + xe * z + ye * w - ze * x);
-    pos[o3 + 2] = v[2] + 2 * (w * uv[2] + uuv[2]) + 2 * (-we * z - xe * y + ye * x + ze * w);
-  }
+  // Cabeça levemente à frente e um quase nada inclinada: postura de quem está parado, não em sentido.
+  if (!erguer) { locais.set("neck01", eixoAngulo([1, 0, 0], .03)); locais.set("head", eixoAngulo([0, 0, 1], .025)); }
+  const { ossos, pais } = dados;
+  const globais: Tr[] = [];
+  ossos.forEach((o, b) => {
+    const R = locais.get(o), local: Tr = R ? emTorno(R, junta(o)) : { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+    globais[b] = pais[b] < 0 ? local : compor(globais[pais[b]], local);
+  });
+  // Juntas na pose final (a cabeça de cada osso vai com o pai; as pontas dos pés com o pé).
+  const aplicar = (T: Tr, v: V3): V3 => { const r = mv(T.R, v); return [r[0] + T.t[0], r[1] + T.t[1], r[2] + T.t[2]]; };
+  const juntasPose = ossos.map((o, b) => pais[b] < 0 ? junta(o) : aplicar(globais[pais[b]], junta(o)));
+  const pes = ossos.indexOf("foot.L"), pd = ossos.indexOf("foot.R");
+  juntasPose.push(aplicar(globais[pes], junta("toe1-1.L")), aplicar(globais[pd], junta("toe1-1.R")));
+  posarComOssos(pos, pos, globais.map(dq), esqueletoCorpoHumano()!);
   let chao = Infinity;
   for (let i = 1; i < pos.length; i += 3) chao = Math.min(chao, pos[i]);
   for (let i = 1; i < pos.length; i += 3) pos[i] -= chao;
-  aproximarPes(pos, p.genero);
-  return pos;
+  for (const j of juntasPose) j[1] -= chao;
+  const desvio = aproximarPes(pos, p.genero);
+  if (desvio) for (const j of juntasPose) j[0] -= Math.sign(j[0]) * desvio(j[1]);
+  return { pos, juntas: Float32Array.from(juntasPose.flat()) };
 }
+
+export function gerarCorpoHumano(p: ParametrosCorpo, pose: PoseCorpo = "repouso") {
+  return gerarCorpoHumanoComEsqueleto(p, pose).pos;
+}
+
+/**
+ * Pele com quatérnios duplos: cada vértice segue a mistura dos seus 4 ossos (volume preservado em ombro,
+ * cotovelo, quadril e joelho). `transformacoes` tem um quatérnio duplo [w,x,y,z | we,xe,ye,ze] por osso.
+ */
+export function posarComOssos(origem: ArrayLike<number>, saida: Float32Array, transformacoes: ArrayLike<number>[], pele: { indices: Uint8Array; pesos: Float32Array }) {
+  const n = origem.length / 3, { indices, pesos } = pele;
+  const raiz = transformacoes[0];
+  for (let i = 0; i < n; i++) {
+    let w = 0, x = 0, y = 0, z = 0, we = 0, xe = 0, ye = 0, ze = 0;
+    for (let k = 0; k < 4; k++) {
+      const p = pesos[4 * i + k];
+      if (!p) continue;
+      const q = transformacoes[indices[4 * i + k]];
+      // mesmo hemisfério da raiz: a mistura não troca de sinal no meio do caminho
+      const s = q[0] * raiz[0] + q[1] * raiz[1] + q[2] * raiz[2] + q[3] * raiz[3] < 0 ? -p : p;
+      w += s * q[0]; x += s * q[1]; y += s * q[2]; z += s * q[3]; we += s * q[4]; xe += s * q[5]; ye += s * q[6]; ze += s * q[7];
+    }
+    const l = Math.hypot(w, x, y, z) || 1;
+    w /= l; x /= l; y /= l; z /= l; we /= l; xe /= l; ye /= l; ze /= l;
+    const o = 3 * i, vx = origem[o], vy = origem[o + 1], vz = origem[o + 2];
+    const ux = y * vz - z * vy, uy = z * vx - x * vz, uz = x * vy - y * vx;
+    const uux = y * uz - z * uy, uuy = z * ux - x * uz, uuz = x * uy - y * ux;
+    saida[o] = vx + 2 * (w * ux + uux) + 2 * (-we * x + xe * w - ye * z + ze * y);
+    saida[o + 1] = vy + 2 * (w * uy + uuy) + 2 * (-we * y + xe * z + ye * w - ze * x);
+    saida[o + 2] = vz + 2 * (w * uz + uuz) + 2 * (-we * z - xe * y + ye * x + ze * w);
+  }
+}
+
+/** Quatérnio duplo de uma rotação (matriz 3x3, linha a linha) em torno de um ponto, depois de outra transformação. */
+export { dq as quaternioDuplo, emTorno as rotacaoEmTorno, compor as comporTransformacoes, eixoAngulo as rotacaoEixo };
+export type { Tr as Transformacao, M3 as Matriz3 };

@@ -3,7 +3,8 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { FUNCOES } from "../../utils/avatar.ts";
 import { CORES_CALCA, PECAS_INTEIRAS, pecasAvatar, type AvatarConfigEstudio as AvatarConfig, type PecaBaixo, type PecaCima } from "../../utils/avatarEstudio.ts";
 import { PALETA_ESTUDIO } from "../../utils/avatarEstudio.ts";
-import { pesoBracoCorpoHumano } from "./corpoHumano.ts";
+import { esqueletoCorpoHumano, pesoBracoCorpoHumano } from "./corpoHumano.ts";
+import { subdividirTecido, type AtributoTecido } from "./subdivisaoTecido.ts";
 import { oclusaoCavidades } from "./oclusaoAvatar.ts";
 import { afastarDaPele, normaisCorpo, roupaSimulada, vestirRoupaSimulada } from "./roupasSimuladas.ts";
 import { POS_BASE_BLENDER } from "./dadosBaseAvatarBlender.ts";
@@ -222,7 +223,8 @@ function drapear(coords:Float32Array,refs:Float32Array,n:number,tronco:number,pe
 }
 
 /** Ferramentas de modelagem (Blender) desligam o caimento para partir da peça colada ao corpo. */
-export const AJUSTES_ROUPA={caimento:true};
+/** caimento: drapeado das peças procedurais; alisar: passes que tiram do pano simulado os relevos miúdos da pele; definicao: subdivide o tecido simulado (malha mais lisa); afinar: quanto o pano simulado chega mais perto da pele. */
+export const AJUSTES_ROUPA={caimento:true,definicao:true,afinar:.0035,alisar:8,caimentoSimulado:.8};
 
 const corPadraoCalcado:Record<Calcado,string>={padrao:"#554439",botina:"#4b3d33",tenis:"#eee9da",social:"#261f21",casual:"#755741"};
 type Pintura = (cor:T.Color,x:number,y:number,z:number,barra:boolean)=>number; // devolve a força da estampa (0..1)
@@ -236,16 +238,15 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   // Peça com caimento simulado no Blender, quando existe; a procedural fica como reserva.
   // Peça de cima simulada só com braços abaixados: ao erguer os braços ela abre na axila, e a procedural não.
   const sim=nome==="sapato"||(nome==="camisa"&&corpo.userData.bracosLevantados)?undefined:roupaSimulada(corte.chave);
-  const m:Molde=sim?{vinculos:[],faces:sim.faces,bordas:sim.bordas}:molde(corte,idx,orig);
-  const quantidade=sim?sim.n:m.vinculos.length;
-  const coords=new Float32Array(quantidade*3), cores=new Float32Array(quantidade*3), forca=new Float32Array(quantidade);
-  const normais=new Float32Array(quantidade*3), refs=new Float32Array(quantidade*3);
+  let m:Molde=sim?{vinculos:[],faces:sim.faces,bordas:sim.bordas}:molde(corte,idx,orig);
+  let quantidade=sim?sim.n:m.vinculos.length;
+  let coords=new Float32Array(quantidade*3), cores=new Float32Array(quantidade*3), forca=new Float32Array(quantidade);
+  let normais=new Float32Array(quantidade*3), refs=new Float32Array(quantidade*3);
   const normal=new T.Vector3(), cor=new T.Color();
   const presos=new Set<number>();
   if(sim){
-    vestirRoupaSimulada(sim,p.array,n.array,idx.array,coords,normais);
-    afastarDaPele(coords,quantidade,p.array,n.array);
-    vestirRoupaSimulada(sim,orig,normaisCorpo(orig,idx.array),idx.array,refs);
+    vestirRoupaSimulada(sim,p.array,n.array,idx.array,coords,normais,AJUSTES_ROUPA.afinar);
+    vestirRoupaSimulada(sim,orig,normaisCorpo(orig,idx.array),idx.array,refs,undefined,AJUSTES_ROUPA.afinar);
     for(let j=0;j<quantidade;j++){
       const i=j*3, barra=sim.borda[j]===1;
       if(barra)presos.add(j);
@@ -255,7 +256,56 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
     }
   }
   // Quanto cada vértice da peça é manga (pelo esqueleto): ferramentas que moldam a peça separam manga de tronco.
-  const bracoPeca=new Float32Array(quantidade), fontePeca=new Float32Array(quantidade*3), pesosBraco=pesoBracoCorpoHumano();
+  let bracoPeca=new Float32Array(quantidade), fontePeca=new Float32Array(quantidade*3);
+  const pesosBraco=pesoBracoCorpoHumano();
+  // Ossos de cada vértice do pano, herdados dos pontos da pele a que ele está preso: na animação a manga segue o braço
+  // e a barra segue o quadril (não a mão que passa ao lado).
+  const esq=esqueletoCorpoHumano(), NO=esq?.ossos.length??0;
+  let densos=esq?new Float32Array(quantidade*NO):undefined;
+  const somar=(j:number,v:number,f:number)=>{for(let k=0;k<4;k++){const w=esq!.pesos[4*v+k];if(w>0)densos![j*NO+esq!.indices[4*v+k]]+=w*f;}};
+  if(densos){
+    const F=idx.array;
+    if(sim)for(let j=0;j<quantidade;j++){
+      const s=sim.segunda.get(j), mi=s?sim.mistura[j]:0, t=sim.tri[j], u=sim.u[j], v=sim.v[j];
+      somar(j,F[3*t],(1-u-v)*(1-mi));somar(j,F[3*t+1],u*(1-mi));somar(j,F[3*t+2],v*(1-mi));
+      if(s&&mi>0){somar(j,F[3*s.tri],(1-s.u-s.v)*mi);somar(j,F[3*s.tri+1],s.u*mi);somar(j,F[3*s.tri+2],s.v*mi);}
+    }
+    else for(let j=0;j<quantidade;j++){const {a,b,t}=m.vinculos[j];somar(j,a,1-t);somar(j,b,t);}
+  }
+  // Barras (punho, barra, gola) alisadas ao longo da volta: acabamento reto, sem a borda serrilhada da simulação.
+  if(sim){
+    const viz=new Map<number,number[]>();
+    for(const [a,b] of m.bordas){(viz.get(a)??viz.set(a,[]).get(a)!).push(b);(viz.get(b)??viz.set(b,[]).get(b)!).push(a);}
+    for(let passo=0;passo<4;passo++){
+      const novo=new Map<number,[number,number,number]>();
+      for(const [k,v] of viz){
+        if(v.length!==2)continue;
+        const [a,b]=v;
+        novo.set(k,[0,1,2].map(c=>.5*coords[3*k+c]+.25*(coords[3*a+c]+coords[3*b+c])) as [number,number,number]);
+      }
+      for(const [k,q] of novo)coords.set(q,3*k);
+    }
+  }
+  // Pano não marca relevo miúdo da pele (mamilo, costela): um alisamento que não encolhe a peça.
+  // A frente desce reta do peito (o pano mais fino não entra sob o busto nem marca a barriga).
+  if(sim&&nome==="camisa"&&AJUSTES_ROUPA.caimentoSimulado>0)drapear(coords,refs,quantidade,(corte.tronco??1)*AJUSTES_ROUPA.caimentoSimulado,0);
+  if(sim)suavizarTecido(coords,m.faces,quantidade,presos,AJUSTES_ROUPA.alisar);
+  // Onde a pele passaria por fora do pano (axila, cava, quadril), ele é empurrado para fora, a 3 mm dela.
+  if(sim)afastarDaPele(coords,quantidade,p.array,n.array,.003);
+  let aoSim=sim?sim.ao.map(v=>.5+.5*v):undefined;
+  // Mais definição: o pano simulado é subdividido (cada triângulo vira quatro), com as dobras mantidas e sem facetas.
+  if(sim&&AJUSTES_ROUPA.definicao){
+    const atributos:Record<string,AtributoTecido>={normais:{dados:normais,itens:3},refs:{dados:refs,itens:3},cores:{dados:cores,itens:3},forca:{dados:forca,itens:1},ao:{dados:aoSim!,itens:1}};
+    if(densos)atributos.pesos={dados:densos,itens:NO};
+    const d=subdividirTecido(coords,m.faces,atributos,m.bordas);
+    quantidade=d.vertices;coords=d.pos;refs=d.atributos.refs;cores=d.atributos.cores;forca=d.atributos.forca;aoSim=d.atributos.ao;
+    normais=d.atributos.normais;
+    for(let j=0;j<quantidade;j++){const l=Math.hypot(normais[3*j],normais[3*j+1],normais[3*j+2])||1;normais[3*j]/=l;normais[3*j+1]/=l;normais[3*j+2]/=l;}
+    if(densos)densos=d.atributos.pesos;
+    m={vinculos:[],faces:d.faces,bordas:d.bordas};
+    bracoPeca=new Float32Array(quantidade);fontePeca=new Float32Array(quantidade*3);
+  }
+
   if(!sim)for(let j=0;j<quantidade;j++){const {a,b,t}=m.vinculos[j];bracoPeca[j]=pesosBraco?T.MathUtils.lerp(pesosBraco[a],pesosBraco[b],t):0;}
   if(!sim)for(let j=0;j<quantidade;j++){
     const {a,b,t,barra}=m.vinculos[j], i=j*3;
@@ -286,7 +336,7 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   // Barras com espessura: a face interna continua a malha, nada de borda infinitamente fina.
   const extra:{j:number;dy:number;dn:number;escuro:number}[]=[];
   const interiores=new Map<number,number>();
-  for(const borda of m.bordas)for(const k of borda)if(!interiores.has(k)){interiores.set(k,quantidade+extra.length);extra.push({j:k,dy:0,dn:-.0037,escuro:.64});}
+  for(const borda of m.bordas)for(const k of borda)if(!interiores.has(k)){interiores.set(k,quantidade+extra.length);extra.push({j:k,dy:0,dn:sim?-.0022:-.0037,escuro:.64});}
   const facesExtras:number[]=[];
   for(const [a,b] of m.bordas)facesExtras.push(b,a,interiores.get(a)!,b,interiores.get(a)!,interiores.get(b)!);
   // Gola em pé (camisa, polo, jaqueta): uma faixa que sobe da borda do pescoço.
@@ -318,7 +368,7 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   const todas=new Float32Array(total*3), todasCores=new Float32Array(total*3), todasForcas=new Float32Array(total);
   // Vincos e dobras do tecido pegam um pouco de sombra de contato.
   // Na peça simulada a sombra das dobras foi assada no Blender (raios de verdade); nas outras, estimada pela curvatura.
-  const ao=sim?sim.ao.map(v=>.5+.5*v):oclusaoCavidades(coords,m.faces,quantidade,nome==="sapato"?.25:.42,6);
+  const ao=aoSim??oclusaoCavidades(coords,m.faces,quantidade,nome==="sapato"?.25:.42,6);
   for(let j=0;j<quantidade;j++)for(let c=0;c<3;c++)cores[3*j+c]*=ao[j];
   todas.set(coords);todasCores.set(cores);todasForcas.set(forca);
   for(const [k,e] of extra.entries()){
@@ -332,12 +382,91 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   resultado.setAttribute("color",new T.BufferAttribute(todasCores,3));
   resultado.setAttribute("estampa",new T.BufferAttribute(todasForcas,1));
   resultado.setIndex([...m.faces,...facesExtras]);
+  // Pele do pano para a animação: os 4 ossos mais fortes de cada vértice (as barras e a gola copiam o vértice de origem).
+  if(densos){
+    const indices=new Uint8Array(total*4), pesos=new Float32Array(total*4);
+    for(let j=0;j<total;j++){
+      const o=(j<quantidade?j:extra[j-quantidade].j)*NO, top:number[]=[];
+      for(let b=0;b<NO;b++)if(densos[o+b]>0){top.push(b);top.sort((x,y)=>densos![o+y]-densos![o+x]);if(top.length>4)top.pop();}
+      let soma=0;for(const b of top)soma+=densos[o+b];
+      top.forEach((b,k)=>{indices[4*j+k]=b;pesos[4*j+k]=densos![o+b]/(soma||1);});
+      if(!top.length)pesos[4*j]=1;
+    }
+    resultado.userData.pele={indices,pesos};
+  }
+  const origem=new Int32Array(total);for(let j=0;j<total;j++)origem[j]=j<quantidade?j:extra[j-quantidade].j;
+  resultado.userData.origem=origem;
   // Casca externa (sem as faces internas da barra e sem a gola), para ferramentas que moldam a peça.
   resultado.userData.casca={vertices:quantidade,indices:m.faces.length,braco:bracoPeca,fonte:fontePeca};resultado.computeVertexNormals();resultado.computeBoundingSphere();
   const material=superficieEstudio(new T.MeshStandardMaterial({color:"#fff",vertexColors:true,roughness:nome==="sapato"?.64:.84,side:T.DoubleSide}),nome==="sapato"?"couro":"tecido",estampa);
   const mesh=new T.Mesh(resultado,material);mesh.name=nome;mesh.castShadow=true;mesh.receiveShadow=true;
   if(extras?.botoes)mesh.add(...fechamento(extras.botoes,todas,refs,normais,quantidade,base));
   return mesh;
+}
+
+/**
+ * Onde a peça de fora passa por dentro da de baixo (barra da camisa sobre o cós), ela é empurrada para fora da outra,
+ * a 3 mm do tecido. A barra e a gola vão junto com o vértice de que saem; botões e zíper acompanham o pano.
+ */
+export function sobreporCamada(dentro:T.Mesh,fora:T.Mesh,folga=.003,raio=.03){
+  const gd=dentro.geometry, gf=fora.geometry, pd=gd.getAttribute("position"), pf=gf.getAttribute("position");
+  if(!gd.getAttribute("normal"))gd.computeVertexNormals();
+  const nd=gd.getAttribute("normal"), nCasca=gd.userData.casca?.vertices??pd.count;
+  const origem=gf.userData.origem as Int32Array|undefined, nFora=gf.userData.casca?.vertices??pf.count;
+  const C=raio, grade=new Map<number,number[]>();
+  const chave=(x:number,y:number,z:number)=>((Math.floor(x/C)+512)*1024+(Math.floor(y/C)+512))*1024+(Math.floor(z/C)+512);
+  for(let i=0;i<nCasca;i++){const k=chave(pd.getX(i),pd.getY(i),pd.getZ(i));(grade.get(k)??grade.set(k,[]).get(k)!).push(i);}
+  const desloca=new Float32Array(nFora*3);let mexeu=false;
+  for(let j=0;j<nFora;j++){
+    const x=pf.getX(j), y=pf.getY(j), z=pf.getZ(j), cx=Math.floor(x/C), cy=Math.floor(y/C), cz=Math.floor(z/C);
+    let melhor=Infinity, falta=0, ex=0, ey=0, ez=0;
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++){
+      const lista=grade.get(((cx+a+512)*1024+(cy+b+512))*1024+(cz+c+512));
+      if(!lista)continue;
+      for(const i of lista){
+        const dx=x-pd.getX(i), dy=y-pd.getY(i), dz=z-pd.getZ(i), d2=dx*dx+dy*dy+dz*dz;
+        if(d2>raio*raio||d2>=melhor)continue;
+        melhor=d2;
+        const d=dx*nd.getX(i)+dy*nd.getY(i)+dz*nd.getZ(i);
+        falta=d<folga&&d>-raio*.6?folga-d:0;ex=nd.getX(i);ey=nd.getY(i);ez=nd.getZ(i);
+      }
+    }
+    if(falta>0){desloca.set([ex*falta,ey*falta,ez*falta],3*j);mexeu=true;}
+  }
+  if(!mexeu)return;
+  // Alisa o deslocamento entre vizinhos para a barra não ficar ondulada.
+  const idx=gf.getIndex();
+  if(idx)for(let passo=0;passo<3;passo++){
+    const soma=new Float32Array(nFora*3), cont=new Float32Array(nFora);
+    for(let t=0;t<idx.count;t+=3)for(let k=0;k<3;k++){
+      const a=idx.getX(t+k), b=idx.getX(t+(k+1)%3);
+      if(a>=nFora||b>=nFora)continue;
+      for(let c=0;c<3;c++){soma[3*a+c]+=desloca[3*b+c];soma[3*b+c]+=desloca[3*a+c];}
+      cont[a]++;cont[b]++;
+    }
+    for(let j=0;j<nFora;j++){
+      if(!cont[j])continue;
+      const mx=soma[3*j]/cont[j], my=soma[3*j+1]/cont[j], mz=soma[3*j+2]/cont[j];
+      // Só espalha o empurrão para os vizinhos: quem precisava sair continua saindo o tanto que precisava.
+      if(Math.hypot(mx,my,mz)>Math.hypot(desloca[3*j],desloca[3*j+1],desloca[3*j+2]))desloca.set([(desloca[3*j]+mx)/2,(desloca[3*j+1]+my)/2,(desloca[3*j+2]+mz)/2],3*j);
+    }
+  }
+  for(let j=0;j<pf.count;j++){
+    const o=origem?origem[j]:j<nFora?j:-1;
+    if(o<0)continue;
+    pf.setXYZ(j,pf.getX(j)+desloca[3*o],pf.getY(j)+desloca[3*o+1],pf.getZ(j)+desloca[3*o+2]);
+  }
+  pf.needsUpdate=true;gf.computeVertexNormals();gf.computeBoundingSphere();
+  // Botões e zíper seguem o vértice do pano mais próximo.
+  const perto=(x:number,y:number,z:number)=>{let m=Infinity,k=0;for(let j=0;j<nFora;j++){const d=(pf.getX(j)-x)**2+(pf.getY(j)-y)**2+(pf.getZ(j)-z)**2;if(d<m){m=d;k=j;}}return k;};
+  for(const filho of fora.children){
+    const mf=filho as T.Mesh;
+    if(!mf.isMesh)continue;
+    if(mf.position.lengthSq()>0){const k=perto(mf.position.x,mf.position.y,mf.position.z);mf.position.x+=desloca[3*k];mf.position.y+=desloca[3*k+1];mf.position.z+=desloca[3*k+2];continue;}
+    const pt=mf.geometry.getAttribute("position");
+    for(let i=0;i<pt.count;i++){const k=perto(pt.getX(i),pt.getY(i),pt.getZ(i));pt.setXYZ(i,pt.getX(i)+desloca[3*k],pt.getY(i)+desloca[3*k+1],pt.getZ(i)+desloca[3*k+2]);}
+    pt.needsUpdate=true;mf.geometry.computeBoundingSphere();
+  }
 }
 
 /** Botões, vista da polo ou zíper, presos aos vértices do tecido na frente do peito. */
@@ -534,6 +663,9 @@ export function montarRoupasBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfi
         if(estilo==="esportivo"&&!c.pecaCima&&Math.abs(y-1.294-ax*.11)<.012&&ax>.05){cor.lerp(faixa,.75);return 0;}
         return barra?0:1;
       },c.estampa??"lisa",{gola:k.golaAlta,botoes:k.vista});
+    // A peça de cima cai por fora da calça: onde as duas se cruzam, o pano de cima passa por cima do cós.
+    const calca=raiz.getObjectByName("calca") as T.Mesh|undefined;
+    if(malha&&calca&&cima!=="macacao")sobreporCamada(calca,malha);
     if(malha)raiz.add(malha);
     if(cima==="vestido"||cima==="vestidoLongo"){
       const s=saiaSolta(corpo,cima==="vestido"?.5:.12,1.02,cor,c.estampa??"lisa",cima==="vestido"?10:14);

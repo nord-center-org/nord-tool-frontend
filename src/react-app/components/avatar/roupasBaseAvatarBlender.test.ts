@@ -92,8 +92,9 @@ test("peças simuladas no Blender vestem o corpo de pé e a procedural assume co
     assert.ok(sc&&sb,`${cima}/${baixo} simuladas carregadas`);
     const {m,pecas}=vestir({tracos:"masculino",pecaCima:cima,pecaBaixo:baixo});
     const gc=pecas.get("camisa")!.geometry,gb=pecas.get("calca")!.geometry;
-    const nc=gc.getAttribute("position").count;assert.ok(nc>=sc.n&&nc<sc.n*1.25,`${cima} usa a malha simulada (${nc}/${sc.n})`);
-    const nb=gb.getAttribute("position").count;assert.ok(nb>=sb.n&&nb<sb.n*1.25,`${baixo} usa a malha simulada (${nb}/${sb.n})`);
+    // A malha simulada sai subdividida: cada triângulo vira quatro.
+    const nc=gc.getAttribute("position").count;assert.equal(gc.userData.casca.indices,sc.faces.length*4,`${cima} usa a malha simulada subdividida`);
+    assert.equal(gb.userData.casca.indices,sb.faces.length*4,`${baixo} usa a malha simulada subdividida`);
     for(const g of [gc,gb])assert.ok((g.getAttribute("position").array as Float32Array).every(Number.isFinite));
     const b=caixa(gc);assert.ok(b.min.y>.75&&b.max.y<1.6&&b.max.x-b.min.x<.75,`${cima}: ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)}`);
     m.dispose();

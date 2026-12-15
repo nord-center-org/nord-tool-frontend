@@ -6,7 +6,7 @@ import { montarRoupasBaseAvatarBlender } from "./roupasBaseAvatarBlender.ts";
 import { oclusaoCavidades } from "./oclusaoAvatar.ts";
 import { tonsPeleAvatar } from "./peleAvatarRealista.ts";
 import { superficieEstudio } from "./superficieEstudio3d.ts";
-import { gerarCorpoHumano, parametrosCorpo } from "./corpoHumano.ts";
+import { gerarCorpoHumanoComEsqueleto, parametrosCorpo } from "./corpoHumano.ts";
 import { carregarCorpoHumano as carregarCorpo, corpoHumanoPronto as corpoPronto } from "./corpoHumano.ts";
 import { carregarRoupasSimuladas, roupasSimuladasProntas } from "./roupasSimuladas.ts";
 /** Corpo e roupas com caimento simulado chegam juntos, num pedaço separado do app. */
@@ -65,7 +65,9 @@ export function geometriaBaseAvatarBlender(m:ConfigBaseAvatar["medidas"]={}, apa
   }
   const ref=referenciaRoupa;
   // O corpo vem inteiro de corpos humanos reais; os controles só escolhem a mistura.
-  const pos=gerarCorpoHumano(parametrosCorpo(m,aparencia.tracos),bracosLevantados?"bracosLevantados":"repouso");
+  const {pos,juntas}=gerarCorpoHumanoComEsqueleto(parametrosCorpo(m,aparencia.tracos),bracosLevantados?"bracosLevantados":"repouso");
+  // Juntas do esqueleto na pose de repouso: a animação gira os ossos em torno delas.
+  g.userData.esqueleto=juntas;
   suavizarManequim(pos,faces,ref);
   const a=(k:keyof typeof m)=>((m[k]??50)-50)/50;
   const lr=a("larguraRosto"),ar=a("alturaRosto"),nariz=a("nariz"),mandibula=a("mandibula"),queixo=a("queixo");
