@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-deep-fishing-3d",
+    data: "2026-12-15",
+    titulo: "Deep fishing em 3D",
+    texto: "Pesque e mergulhe em três mares modelados em 3D. A linha acompanha o peixe fisgado, e a tensão e o oxigênio continuam visíveis.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
