@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import {
@@ -274,6 +275,7 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
+    slot: criarSlotNativo("naval", [modo, tema], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; avisos.length = 0; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaNaval({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       parts.length = 0;

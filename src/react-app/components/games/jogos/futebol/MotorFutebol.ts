@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type {Entrada} from "@/react-app/utils/games/bombas";
 import {criarEstadoFut,entradaFut,passoFut,type EstadoFut,type CampoFut,type ModoFut} from "@/react-app/utils/games/futebolArcade";
 import type {FasePartida,GanchosMotor,MotorJogo,VagaJogo} from "../../comum/MolduraPartida";
@@ -7,7 +8,8 @@ const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","
 function redimensionar(){dpr=Math.min(2,window.devicePixelRatio||1);w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-8);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);}redimensionar();const ro=new ResizeObserver(redimensionar);ro.observe(caixa);
 function roster(){const n=Math.max(2,vagas.length);return Array.from({length:n},(_,i)=>({bot:i>=vagas.length?"medio":vagas[i].bot}));}
 return{
-iniciarRodada(){const list=roster();e=criarEstadoFut({jogadores:list.length,modo,campo,bots:list.map(x=>x.bot)});ultimoGols=[0,0];},
+slot: criarSlotNativo("futebol", [modo, campo], vagas, () => ({ estado: e, ultimoGols }), novo => { e = novo.estado; ultimoGols = novo.ultimoGols;  }),
+    iniciarRodada(){const list=roster();e=criarEstadoFut({jogadores:list.length,modo,campo,bots:list.map(x=>x.bot)});ultimoGols=[0,0];},
 passo(ins:Entrada[]){if(!e)return null;const n=e.jogadores.length;const inputs=Array.from({length:n},(_,i)=>i<vagas.length?entradaFut(ins[i]?.direcao??null,ins[i]?.eixoX,ins[i]?.eixoY,ins[i]?.a??false,ins[i]?.b??false):{x:0,y:0,chute:false,carrinho:false});e=passoFut(e,inputs);
 if(e.gols[0]!==ultimoGols[0]||e.gols[1]!==ultimoGols[1]){for(const [i,p]of e.jogadores.entries())if(p.time=== (e.gols[0]>ultimoGols[0]?0:1)&&i<vagas.length)g.vibrarLocal(i,90);ultimoGols=[...e.gols];}
 if(!e.terminou)return null;const time=e.gols[0]===e.gols[1]?null:(e.gols[0]>e.gols[1]?0:1);const winners=time===null?[]:e.jogadores.filter(p=>p.time===time).map(p=>p.id);return{vencedor:winners.find(i=>i<vagas.length)??null,vencedores:winners.filter(i=>i<vagas.length),time,pontos:e.jogadores.map(p=>p.pontos)};},

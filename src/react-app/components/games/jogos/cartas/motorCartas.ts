@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import "./toqueUno.css";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -346,6 +347,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   };
 
   return {
+    slot: criarSlotNativo("cartas", [modo, mesa], vagas, () => ({ estado, abertura, finalTicks, tempo, giro, marcadas, chaveSelecao }), novo => { estado = novo.estado; abertura = novo.abertura; finalTicks = novo.finalTicks; tempo = novo.tempo; giro = novo.giro; marcadas = novo.marcadas; chaveSelecao = novo.chaveSelecao; acaoDireta = undefined; cliqueAnterior = undefined; alvosChave = ""; voos.length = 0; baloes.length = 0; enviados.clear(); pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaCartas({
         modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot, nome: v.nome })),

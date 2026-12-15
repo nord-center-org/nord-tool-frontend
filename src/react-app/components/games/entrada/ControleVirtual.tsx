@@ -4,12 +4,12 @@ import type { Direcao } from "@/react-app/utils/games/bombas";
 import { useConfigControles } from "./useConfigControles";
 import { vibrar, type Controles } from "./entrada";
 
-const TAM = { p: { pad: 128, botao: 64 }, m: { pad: 160, botao: 80 }, g: { pad: 200, botao: 96 } } as const;
-const SETAS: { d: Direcao; s: string; cls: string }[] = [
-  { d: "cima", s: "▲", cls: "left-1/2 top-1 -translate-x-1/2" },
-  { d: "baixo", s: "▼", cls: "bottom-1 left-1/2 -translate-x-1/2" },
-  { d: "esquerda", s: "◀", cls: "left-1 top-1/2 -translate-y-1/2" },
-  { d: "direita", s: "▶", cls: "right-1 top-1/2 -translate-y-1/2" },
+const TAM = { p: 104, m: 128, g: 150 } as const;
+const SETAS: { d: Direcao; s: string }[] = [
+  { d: "cima", s: "▲" },
+  { d: "baixo", s: "▼" },
+  { d: "esquerda", s: "◀" },
+  { d: "direita", s: "▶" },
 ];
 
 /**
@@ -87,6 +87,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
     el.addEventListener("pointermove", pMove);
     el.addEventListener("pointerup", pUp);
     el.addEventListener("pointercancel", pUp);
+    el.addEventListener("lostpointercapture", pUp);
     return () => {
       el.removeEventListener("touchstart", inicio);
       el.removeEventListener("touchmove", mover);
@@ -96,6 +97,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       el.removeEventListener("pointermove", pMove);
       el.removeEventListener("pointerup", pUp);
       el.removeEventListener("pointercancel", pUp);
+      el.removeEventListener("lostpointercapture", pUp);
       soltar();
     };
   }, [controles, cfg.estilo]);
@@ -108,6 +110,18 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       if (!el) continue;
       const apertar = (e: Event) => { e.preventDefault(); controles.virtual[k] = true; controles.tocar(k); vibrar(15); el.dataset.apertado = "1"; };
       const largar = () => { controles.virtual[k] = false; delete el.dataset.apertado; };
+      const keyDown = (e: KeyboardEvent) => {
+        if (e.code !== "Space" && e.code !== "Enter") return;
+        e.stopPropagation();
+        e.preventDefault();
+        if (!e.repeat) apertar(e);
+      };
+      const keyUp = (e: KeyboardEvent) => {
+        if (e.code !== "Space" && e.code !== "Enter") return;
+        e.stopPropagation();
+        e.preventDefault();
+        largar();
+      };
       const pDown = (e: PointerEvent) => { if (e.pointerType !== "touch") apertar(e); };
       const pUp = (e: PointerEvent) => { if (e.pointerType !== "touch") largar(); };
       const opc = { passive: false } as AddEventListenerOptions;
@@ -117,6 +131,10 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       el.addEventListener("pointerdown", pDown);
       el.addEventListener("pointerup", pUp);
       el.addEventListener("pointerleave", pUp);
+      el.addEventListener("pointercancel", pUp);
+      el.addEventListener("keydown", keyDown);
+      el.addEventListener("keyup", keyUp);
+      el.addEventListener("blur", largar);
       limpar.push(() => {
         el.removeEventListener("touchstart", apertar);
         el.removeEventListener("touchend", largar);
@@ -124,44 +142,42 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
         el.removeEventListener("pointerdown", pDown);
         el.removeEventListener("pointerup", pUp);
         el.removeEventListener("pointerleave", pUp);
+        el.removeEventListener("pointercancel", pUp);
+        el.removeEventListener("keydown", keyDown);
+        el.removeEventListener("keyup", keyUp);
+        el.removeEventListener("blur", largar);
         largar();
       });
     }
     return () => limpar.forEach(f => f());
   }, [controles, cfg.tamanho, cfg.canhoto]);
 
-  const botao = (ref: React.RefObject<HTMLButtonElement | null>, rotulo: string, cor: string) => (
-    <button ref={ref} type="button" aria-label={rotulo}
-      className="flex select-none items-center justify-center rounded-full text-sm font-black uppercase text-white shadow-lg ring-white/70 data-[apertado]:scale-95 data-[apertado]:ring-4"
-      style={{ background: cor, touchAction: "none", width: tam.botao, height: tam.botao }}>
-      {rotulo}
+  const botao = (ref: React.RefObject<HTMLButtonElement | null>, rotulo: string, letra: "A" | "B") => (
+    <button ref={ref} type="button" aria-label={rotulo} data-face={letra} className="ng-pad-face">
+      <span aria-hidden="true" className="ng-pad-letter">{letra}</span>
+      <span aria-hidden="true" className="ng-pad-action">{rotulo}</span>
     </button>
   );
 
-  const direcional = (
-    <div ref={area} role="group" aria-label="Direcional"
-      className="relative shrink-0 select-none rounded-full bg-white/10 ring-2 ring-white/20" style={{ touchAction: "none", width: tam.pad, height: tam.pad }}>
-      {SETAS.map(s => (
-        <span key={s.d} aria-hidden="true"
-          className={`absolute flex h-11 w-11 items-center justify-center rounded-full text-xl font-black ${s.cls} ${((s.d === "direita" && ativa.eixoX > 0) || (s.d === "esquerda" && ativa.eixoX < 0) || (s.d === "baixo" && ativa.eixoY > 0) || (s.d === "cima" && ativa.eixoY < 0)) ? "bg-white/40 text-white" : "text-white/70"}`}>{s.s}</span>
-      ))}
-      {cfg.estilo === "analogico" && (
-        <span ref={pino} aria-hidden="true" className="absolute left-1/2 top-1/2 h-14 w-14 rounded-full bg-white/30 shadow-[0_0_12px_rgba(255,255,255,.35)] ring-2 ring-white/50"
-          style={{ transform: "translate(-50%, -50%)" }} />
-      )}
-    </div>
-  );
-  const botoes = (
-    <div className={`flex items-end gap-3 ${cfg.canhoto ? "flex-row-reverse" : ""}`}>
-      <div className="mb-10">{botao(botaoB, rotuloB, "#7c3aed")}</div>
-      {botao(botaoA, rotuloA, "#e11d48")}
-    </div>
-  );
-
   return (
-    <div className={`pointer-events-auto flex w-full items-end justify-between gap-4 px-4 pb-4 pt-2 ${cfg.canhoto ? "flex-row-reverse" : ""}`} style={{ touchAction: "none" }}>
-      {direcional}
-      {botoes}
-    </div>
+    <>
+      <link rel="stylesheet" href="/games-player/gamepad-shell.css" precedence="default" />
+      <div className="ng-touch-shell" data-canhoto={cfg.canhoto ? "sim" : undefined}
+        style={{ "--ng-pad": String(tam) + "px" } as React.CSSProperties}>
+        <div ref={area} role="group" aria-label="Direcional" className="ng-touch-dpad"
+          data-analogico={cfg.estilo === "analogico" ? "" : undefined}>
+          {SETAS.map(s => (
+            <span key={s.d} aria-hidden="true" data-direcao={s.d}
+              data-ativo={((s.d === "direita" && ativa.eixoX > 0) || (s.d === "esquerda" && ativa.eixoX < 0) || (s.d === "baixo" && ativa.eixoY > 0) || (s.d === "cima" && ativa.eixoY < 0)) ? "" : undefined}>{s.s}</span>
+          ))}
+          {cfg.estilo === "analogico" && <span ref={pino} aria-hidden="true" className="ng-touch-stick" style={{ transform: "translate(-50%, -50%)" }} />}
+        </div>
+        <div className="ng-pad-engraving" aria-hidden="true"><strong>NORD</strong><span>G A M E S</span></div>
+        <div className="ng-pad-buttons" role="group" aria-label="Botões de ação">
+          {botao(botaoB, rotuloB, "B")}
+          {botao(botaoA, rotuloA, "A")}
+        </div>
+      </div>
+    </>
   );
 }

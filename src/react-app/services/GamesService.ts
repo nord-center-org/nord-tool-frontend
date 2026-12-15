@@ -1,3 +1,4 @@
+import type { EstadoInicialSalaSnes, SaveSnes } from "../components/games/rede/estadoInicialSnes";
 import { apiFetch } from "./apiClient";
 import { cabecalhoDispositivoSnes } from "./dispositivoSnes";
 
@@ -40,10 +41,21 @@ export const salasService = {
     method: "POST", body: JSON.stringify({ jogo }),
     headers: jogo.startsWith("sn-") ? cabecalhoDispositivoSnes() : undefined,
   }),
+  restaurarSnes: (jogo: string, save: SaveSnes, signal?: AbortSignal) => {
+    const parametros = new URLSearchParams({ jogo, motor: save.motor, sha256: save.rom });
+    return apiFetch<GameSala>(`/games/salas/snes/restaurar?${parametros}`, {
+      method: "POST", signal, cache: "no-store", body: save.estado,
+      headers: { ...cabecalhoDispositivoSnes(), "Content-Type": "application/octet-stream" },
+    });
+  },
+  estadoInicialSnes: (codigo: string, signal?: AbortSignal) => apiFetch<EstadoInicialSalaSnes>(
+    `/games/salas/snes/${encodeURIComponent(codigo)}/estado-inicial`,
+    { cache: "no-store", signal, headers: cabecalhoDispositivoSnes() },
+  ),
   listarNativas: (signal?: AbortSignal) => apiFetch<SalaSnesPublica[]>("/games/salas", { cache: "no-store", signal }),
   listarSnes: (signal?: AbortSignal) => apiFetch<SalaSnesPublica[]>("/games/salas/snes", { cache: "no-store", signal }),
   quadrosSnes: (codigo: string, desde: number, signal?: AbortSignal) => apiFetch<ReplaySnes>(`/games/salas/snes/${encodeURIComponent(codigo)}/quadros?desde=${desde}`, { cache: "no-store", signal, headers: cabecalhoDispositivoSnes() }),
-  encerrarSnes: (codigo: string) => apiFetch<void>(`/games/salas/snes/${encodeURIComponent(codigo)}`, { method: "DELETE", headers: cabecalhoDispositivoSnes() }),
+  encerrarSnes: (codigo: string, signal?: AbortSignal) => apiFetch<void>(`/games/salas/snes/${encodeURIComponent(codigo)}`, { method: "DELETE", signal, headers: cabecalhoDispositivoSnes() }),
   entrarSnes: (codigo: string) => apiFetch<GameSala>(`/games/salas/snes/${encodeURIComponent(codigo)}/entrar`, { method: "POST", headers: cabecalhoDispositivoSnes() }),
   entrar: (codigo: string) => apiFetch<GameSala>(`/games/salas/${encodeURIComponent(codigo)}/entrar`, { method: "POST" }),
 };

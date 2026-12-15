@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
   BPM, QUEDA, acerto, gerarPartitura, multiplicador, novaPartidaRitmo, passoRitmo, pontosRitmo,
@@ -201,6 +202,7 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
+    slot: criarSlotNativo("ritmo", [modo, andamento], vagas, () => ({ estado, tempo, melodiaTocada, ultimaColcheia }), novo => { estado = novo.estado; tempo = novo.tempo; melodiaTocada = novo.melodiaTocada; ultimaColcheia = novo.ultimaColcheia; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaRitmo({ modo, andamento, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = [];

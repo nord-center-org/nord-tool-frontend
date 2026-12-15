@@ -59,7 +59,9 @@ function clearArray(a) {a.fill(0);}
   const modoOnline = location.hash.startsWith("#online");
   el("sair-jogo").hidden = !modoOnline;
   let ponteOnline, reprodutorOnline, mascaraOnline = 0, ecoOnline = false;
-  let espectadorOnline = false, emRepriseOnline = false;
+  let espectadorOnline = false, emRepriseOnline = false, primeiroQuadroVisivel = false;
+  let ultimoDesenhoOnline = 0;
+  let janelaPulsos;
   let partidaOnline = false, anfitriaoOnline = false, proximoPulso, pedidosPendentes = 0, relogioOnline;
   const mostrar = mensagem => {estado.textContent = mensagem;};
 
@@ -138,6 +140,34 @@ function clearArray(a) {a.fill(0);}
     gear.addEventListener("click", () => { soltar(); if (!ajustes.open) ajustes.showModal(); });
   }).finally(ajustarControleInicial);
 
+  let chavesSlotsSnes;
+  let atualizarSlotsSnes = () => {};
+  const donoSlotsSnes = import("../biblioteca.mjs").then(b => b.donoDaSessao).catch(() => () => "");
+  let sessaoDonoDosSlotsSnes = () => "";
+  void donoSlotsSnes.then(fn => { sessaoDonoDosSlotsSnes = fn; });
+  void import("../rom-slots.mjs").then(({ montarSlotsEmulador }) => {
+    atualizarSlotsSnes = montarSlotsEmulador({
+      painel: ajustes,
+      escopo: () => chavesSlotsSnes?.dono && chavesSlotsSnes.dono === sessaoDonoDosSlotsSnes() ? chavesSlotsSnes.escopo : null,
+      podeSalvar: () => !!emu && partidaOnline && !espectadorOnline && !emRepriseOnline && reprodutorOnline?.aplicados > 0,
+      podeCarregar: () => !!emu && partidaOnline && !espectadorOnline && !emRepriseOnline && !!ponteOnline?.ativo,
+      async carregar(dados) {
+        if (!chavesSlotsSnes || dados?.motor !== chavesSlotsSnes.build || dados?.rom !== chavesSlotsSnes.sha ||
+            !(dados.estado instanceof Uint8Array)) throw Error("O save não corresponde ao cartucho e ao emulador desta partida.");
+        const confirmacao = anfitriaoOnline
+          ? "Encerrar esta sala para todos e abrir uma nova a partir do save? Quem estiver jogando terá que entrar na nova sala."
+          : "Sair desta sala e abrir uma nova a partir do save? A sala atual continua para os outros jogadores.";
+        if (!window.confirm(confirmacao)) return "A partida atual não foi alterada.";
+        return ponteOnline.restaurarEmNovaSala(dados);
+      },
+      acaoCarregar: "Abrir sala",
+      capturar: () => ({
+        dados: {motor: chavesSlotsSnes.build, rom: chavesSlotsSnes.sha, estado: emu.capturarEstado()},
+        detalhe: "Quadro " + reprodutorOnline.aplicados,
+      }),
+      ajuda: "Guarde o estado do cartucho neste navegador. Para retomar, abra uma nova sala: todos entram no mesmo estado, inclusive quem chegar depois.",
+    });
+  }).catch(() => {});
   function situacao() {
     jogar.disabled = modoOnline || !input.files.length || !!emu || ocupado || !ctx;
     input.disabled = modoOnline || !!emu || ocupado || !ctx;
@@ -236,6 +266,7 @@ function clearArray(a) {a.fill(0);}
     audio?.stop();void audio?.actx?.close().catch(()=>{});
     audio=undefined;emu=undefined;db?.close();db=undefined;chave=undefined;revisao=0;
     if (ajustes.open) ajustes.close();
+    chavesSlotsSnes=undefined;void atualizarSlotsSnes();
     mostrarSessao(false);situacao();
   }
   function voltarBiblioteca() {
@@ -313,17 +344,33 @@ function clearArray(a) {a.fill(0);}
     proximoPulso ??= agora;
     if (agora < proximoPulso) return;
     const devidos = Math.floor((agora-proximoPulso)/passo)+1;
-    const q = Math.min(4,devidos,(ecoOnline ? 18 : 8)-pedidosPendentes-reprodutorOnline.pendentes);
-    if (q>0) { pedidosPendentes+=q;ponteOnline.pulso(q); }
+    const vagas = ecoOnline ? janelaPulsos.vagas(passo,reprodutorOnline.pendentes) : 8-pedidosPendentes-reprodutorOnline.pendentes;
+    const q = Math.min(4,devidos,vagas);
+    if (q>0) { if (ecoOnline) janelaPulsos.registrar(agora,q); else pedidosPendentes+=q; ponteOnline.pulso(q); }
     proximoPulso = devidos>4 ? agora+passo : proximoPulso+devidos*passo;
   }
   function desenharOnline() {
     quadro = undefined;
-    if (!emu || !partidaOnline || document.hidden) return;
+    if (!emu || !partidaOnline || emRepriseOnline || (document.hidden && primeiroQuadroVisivel) || !reprodutorOnline?.aplicados) return;
     try {
       emu.setPixels(img.data);
       ctx.putImageData(img,0,0);
+      ultimoDesenhoOnline = performance.now();
+      if (!primeiroQuadroVisivel) {
+        primeiroQuadroVisivel = true;
+        ponteOnline?.mostrouQuadro?.();
+      }
     } catch { ponteOnline?.terminar("sincronia"); }
+  }
+  function agendarImagemOnline() {
+    // O primeiro quadro libera a camada de preparo; não pode depender do compositor
+    // do iframe já estar animando. Depois, mantém um desenho por refresh.
+    if (!primeiroQuadroVisivel) desenharOnline();
+    else if (!document.hidden && quadro !== undefined && performance.now() - ultimoDesenhoOnline > 100) {
+      // Se o WebView adiar a composição, não fique preso num quadro inicial preto.
+      cancelAnimationFrame(quadro);
+      desenharOnline();
+    } else if (quadro === undefined) quadro=requestAnimationFrame(desenharOnline);
   }
   async function abrirOnline() {
     el("rom-label").hidden = input.hidden = jogar.hidden = guardar.hidden = true;
@@ -334,7 +381,8 @@ function clearArray(a) {a.fill(0);}
     ocupado = true;situacao();
     mostrar("Conectando à janela do Nord Games…");
     try {
-      const ponte = await import("./ponte-online.mjs");
+      const [ponte, pulsos] = await Promise.all([import('./ponte-online.mjs'), import('./lake/pulsos.mjs')]);
+      janelaPulsos = pulsos.criarJanelaDePulsosSnes();
       const {nonce} = ponte.lerPartidaSnes(location.hash,jogo);
       // O núcleo é público e pode compilar enquanto a ponte negocia. A ROM só
       // é tocada após o init autenticado, e só entra no núcleo após validar o hash.
@@ -357,17 +405,26 @@ function clearArray(a) {a.fill(0);}
             motorPronto, import("./lake/lockstep.mjs"), ponte.buildDoNucleo(), validarCartucho(),
           ]);
           if (!ponteOnline.ativo) return;
+          const dono = await donoSlotsSnes.then(fn => fn());
           const maquina = await motor.criarMotor(dados,{multitap:true});
           if (!ponteOnline.ativo) { maquina.close();return; }
           maquina.cart.sram.fill(0);
           emu = maquina;
+          chavesSlotsSnes = {dono, escopo: "snes:" + dono + ":" + sha256, build, sha: sha256};
           reprodutorOnline = lockstep.criarReprodutorLockstep(emu,undefined,5);
           ocupado = false;situacao();
           mostrar("Cartucho pronto. Aguardando a partida online…");
           tela.focus();
           return {pal:emu.pal,build};
         },
-        comecar(anfitriao, espectador, vaga, replay, eco) {
+        aplicarEstado(bytes) {
+          if (!emu || partidaOnline) throw Error("O núcleo não está pronto para receber o save.");
+          emu.restaurarEstado(bytes);
+          // O save pode ter sido feito enquanto alguém segurava um botão.
+          // O primeiro quadro da sala nova nasce com máscaras zeradas para todos.
+          for (let pad=1; pad<=5; pad++) for (let tecla=0; tecla<12; tecla++) emu.setPadButtonReleased(pad,tecla);
+        },
+        comecar(anfitriao, espectador, vaga, replay, eco, relogioServidor) {
           ecoOnline = eco === true;
           espectadorOnline = espectador;
           emRepriseOnline = replay;
@@ -375,21 +432,22 @@ function clearArray(a) {a.fill(0);}
           partidaOnline = true;
           anfitriaoOnline = anfitriao;
           proximoPulso = undefined;
-          pedidosPendentes = 0;
+          pedidosPendentes = 0; janelaPulsos.limpar();
           mostrarSessao(true);
           situacao();
           el("online-papel").textContent = espectador ? "Espectador" : "Player " + (vaga+1);
           mostrar("Partida online iniciando…");
           tela.focus({preventScroll:true});
+          void atualizarSlotsSnes();
           if (!espectador) habilitarSom();
-          if (anfitriao) { pedirPulsoOnline(); relogioOnline = window.setInterval(pedirPulsoOnline, 10); }
+          if (anfitriao && !relogioServidor) { pedirPulsoOnline(); relogioOnline = window.setInterval(pedirPulsoOnline, 10); }
         },
-        lider(agoraHospeda) {
+        lider(agoraHospeda, relogioServidor) {
           anfitriaoOnline = agoraHospeda;
           proximoPulso = undefined;
-          pedidosPendentes = 0;
+          pedidosPendentes = 0; janelaPulsos.limpar();
           window.clearInterval(relogioOnline);
-          if (agoraHospeda) relogioOnline = window.setInterval(pedirPulsoOnline, 10);
+          if (agoraHospeda && !relogioServidor) relogioOnline = window.setInterval(pedirPulsoOnline, 10);
           ponteOnline.entrada(mascaraOnline);
           situacao();
         },
@@ -397,19 +455,19 @@ function clearArray(a) {a.fill(0);}
           emRepriseOnline = false;
           mostrar(espectadorOnline ? "Assistindo ao vivo." : "Controle ativo. Você entrou na partida.");
           habilitarSom();
-          if (quadro === undefined) quadro=requestAnimationFrame(desenharOnline);
+          agendarImagemOnline();
         },
         quadro(pacote) {
           const recebeu = reprodutorOnline?.receber(pacote);
           if (recebeu === "aceito") {
-            pedidosPendentes = Math.max(0,pedidosPendentes-1);
+            if (anfitriaoOnline && ecoOnline) janelaPulsos.confirmar(performance.now()); else pedidosPendentes = Math.max(0,pedidosPendentes-1);
             // A ordem da emulação é a do protocolo, não a frequência de
             // pintura da aba. Uma pausa de render não enche a fila do convidado.
             reprodutorOnline.avancar();
             if (emRepriseOnline) return recebeu;
             if (!espectadorOnline && reprodutorOnline.aplicados===1) mostrar("Partida online em execução.");
             if (audio?.actx?.state === "running") { emu.setSamples(audio.sampleBufferL,audio.sampleBufferR,audio.samplesPerFrame);audio.nextBuffer(); }
-            if (quadro === undefined) quadro=requestAnimationFrame(desenharOnline);
+            agendarImagemOnline();
           }
           return recebeu;
         },
@@ -422,6 +480,7 @@ function clearArray(a) {a.fill(0);}
           ocupado=false;
           sair();
           if (motivo === "cartucho") mostrar("Não foi possível validar o cartucho desta partida. Abra novamente pela biblioteca.");
+          else if (motivo === "save") mostrar("O save não pôde ser aplicado a este cartucho.");
           else mostrar("Partida online encerrada. Volte ao Nord Games para abrir outra.");
         },
       });

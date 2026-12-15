@@ -26,3 +26,67 @@
 .gp-field > label {display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem;max-width:100%;margin-right:.3rem}
 .gp-field > label select,.gp-field > button{max-width:100%;color:#eff6ff;background:#142840;border:1px solid #6586a4;border-radius:.35rem;padding:.25rem .4rem}
 .gp-field > p{margin:.4rem 0}
+/* The diagnostic follows the geometry of a physical controller.
+   Raw HID layouts keep the numbered diagnostics, without guessing a mapping. */
+.gp-controller{margin:.6rem auto}
+.gp-controller-standard{
+  display:grid;
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  grid-template-rows:1.7rem 1.5rem repeat(3,1.55rem) minmax(4.55rem,auto) 1.4rem auto;
+  gap:.18rem .09rem;
+  max-width:27rem;
+  padding:.5rem .45rem .45rem;
+  margin:.7rem auto;
+  border:1px solid #665e80;
+  border-radius:1.65rem 1.65rem 3.4rem 3.4rem / 1.45rem 1.45rem 2.55rem 2.55rem;
+  background:radial-gradient(ellipse at 50% 0,#373b56,#202939 61%,#171d2e);
+  box-shadow:inset 0 1px 1px #b7b2d53d,inset 0 -4px 0 #101522,0 9px 17px #03070f72;
+}
+.gp-controller-standard .gp-keys,.gp-controller-standard .gp-sticks{display:contents}
+.gp-controller-standard .gp-stick{
+  min-width:0;
+  align-self:center;
+  background:none;
+  padding:0;
+  gap:.05rem;
+}
+.gp-controller-standard .gp-stick svg{width:clamp(2.4rem,11vw,3.25rem);height:auto}
+.gp-controller-standard .gp-stick-title{font-size:.64rem;text-align:center}
+.gp-controller-standard .gp-stick .gp-coords{font-size:.58rem;white-space:nowrap}
+.gp-controller-standard [data-stick="esquerdo"]{grid-area:6 / 3 / 7 / span 4}
+.gp-controller-standard [data-stick="direito"]{grid-area:6 / 7 / 7 / span 4}
+.gp-controller-standard [data-posicao]{
+  display:grid;place-items:center;align-self:stretch;justify-self:stretch;
+  min-width:0;padding:.05rem .12rem;text-align:center;font-size:.62rem;line-height:1;
+  background:linear-gradient(#37445d,#253148);border-color:#75809a;
+  box-shadow:inset 0 -2px #141a2b;
+}
+.gp-controller-standard [data-posicao][data-pressionado="true"]{
+  background:#73efc1;border-color:#e2ffed;color:#0a271f;
+  box-shadow:inset 0 2px 5px #234d4760,0 0 .4rem #73efc18c;
+}
+.gp-controller-standard [data-posicao="l2"]{grid-area:1 / 2 / 2 / span 4}
+.gp-controller-standard [data-posicao="r2"]{grid-area:1 / 8 / 2 / span 4}
+.gp-controller-standard [data-posicao="l1"]{grid-area:2 / 2 / 3 / span 4}
+.gp-controller-standard [data-posicao="r1"]{grid-area:2 / 8 / 3 / span 4}
+.gp-controller-standard [data-posicao="up"]{grid-area:3 / 2 / 4 / span 1;border-radius:.35rem .35rem 0 0}
+.gp-controller-standard [data-posicao="down"]{grid-area:5 / 2 / 6 / span 1;border-radius:0 0 .35rem .35rem}
+.gp-controller-standard [data-posicao="left"]{grid-area:4 / 1 / 5 / span 1;border-radius:.35rem 0 0 .35rem}
+.gp-controller-standard [data-posicao="right"]{grid-area:4 / 3 / 5 / span 1;border-radius:0 .35rem .35rem 0}
+.gp-controller-standard::after{
+  content:"";grid-area:4 / 2 / 5 / span 1;border-radius:.12rem;
+  background:radial-gradient(circle,#425871 0 23%,#293850 25%);pointer-events:none;
+}
+.gp-controller-standard [data-posicao="north"]{grid-area:3 / 11 / 4 / span 1}
+.gp-controller-standard [data-posicao="west"]{grid-area:4 / 10 / 5 / span 1}
+.gp-controller-standard [data-posicao="east"]{grid-area:4 / 12 / 5 / span 1}
+.gp-controller-standard [data-posicao="south"]{grid-area:5 / 11 / 6 / span 1}
+.gp-controller-standard :is([data-posicao="north"],[data-posicao="west"],[data-posicao="east"],[data-posicao="south"]){
+  min-width:1.42rem;aspect-ratio:1;justify-self:center;border-radius:50%;white-space:nowrap;
+}
+.gp-controller-standard [data-posicao="select"]{grid-area:4 / 4 / 5 / span 3;margin-inline:.15rem;border-radius:1rem}
+.gp-controller-standard [data-posicao="start"]{grid-area:4 / 7 / 5 / span 3;margin-inline:.15rem;border-radius:1rem}
+.gp-controller-standard [data-posicao="home"]{grid-area:5 / 6 / 6 / span 2;justify-self:center;border-radius:1rem;padding-inline:.5rem}
+.gp-controller-standard [data-posicao="l3"]{grid-area:7 / 4 / 8 / span 2;border-radius:1rem}
+.gp-controller-standard [data-posicao="r3"]{grid-area:7 / 8 / 8 / span 2;border-radius:1rem}
+.gp-controller-standard .gp-key:not([data-posicao]){grid-row:8;grid-column:span 2}

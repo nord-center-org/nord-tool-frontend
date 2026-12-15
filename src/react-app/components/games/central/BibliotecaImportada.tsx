@@ -72,6 +72,7 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
   const [edicao, setEdicao] = useState<{ id: string; tipo: "snes" | "ps2" | "local"; nome: string } | null>(null);
   const arquivoPublicoInput = useRef<HTMLInputElement>(null);
   const [pendente, setPendente] = useState<File | null>(null);
+  const isoSomenteLocal = pendente !== null && /\.iso$/i.test(pendente.name) && isos === null;
   const [direitos, setDireitos] = useState(false);
   const isoInput = useRef<HTMLInputElement>(null);
   const jogoParaIso = useRef<string | null>(null);
@@ -94,7 +95,7 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
     let ativo = true;
     const ct = new AbortController();
     void catalogoIso.listar(ct.signal).then(itens => {
-      if (ativo) { setIsos(itens); setIsoIndisponivel(false); }
+      if (ativo) { setIsos(itens); setIsoIndisponivel(itens === null); }
     }).catch(() => { if (ativo) setIsoIndisponivel(true); });
     void bibliotecaConta.listar(ct.signal).then(itens => {
       if (ativo) { setSincronizados(itens ?? []); setStatusConta("pronta"); }
@@ -112,11 +113,11 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
   }
 
   function publicar() {
-    if (!podePublicar || !pendente || !direitos) return;
+    if (!podePublicar || !pendente || !direitos || isoSomenteLocal) return;
     const arquivo = pendente;
     void operacaoConta("Publicando no catálogo…", async () => {
       if (/\.iso$/i.test(arquivo.name)) {
-        if (!isos) throw new Error("O servidor ainda não aceita publicação de ISO.");
+        if (!isos) return;
         const jogo = await catalogoIso.enviar(arquivo, setProgresso, setEnvioIso);
         setIsos(atuais => [jogo, ...(atuais ?? []).filter(x => x.id !== jogo.id)]);
         setEnvioIso(null);
@@ -312,14 +313,24 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 font-black text-slate-950 [&::-webkit-details-marker]:hidden"><Upload size={18} aria-hidden /> Importar jogo</summary>
         <div className="absolute right-0 top-full mt-2 grid min-w-56 gap-1 rounded-xl border border-white/20 bg-slate-950 p-2 text-sm text-white shadow-xl">
           <button type="button" disabled={!!operacao || progresso !== null || (statusConta !== "pronta" && !isos)} onClick={() => selecionarArquivo(arquivoPublicoInput.current)} className="flex items-center gap-2 rounded-lg p-2 text-left hover:bg-white/15 disabled:opacity-40"><CloudUpload size={16} aria-hidden /> Publicar para todos</button>
-          <button type="button" disabled={!!operacao || progresso !== null} onClick={() => selecionarArquivo(input.current)} className="rounded-lg p-2 text-left hover:bg-white/15 disabled:opacity-40">Testar neste aparelho</button>
+          <button type="button" disabled={!!operacao || progresso !== null} onClick={() => selecionarArquivo(input.current)} className="rounded-lg p-2 text-left hover:bg-white/15 disabled:opacity-40">Importar só neste aparelho</button>
         </div>
       </details> : <button type="button" disabled={!dono || !!operacao || progresso !== null} onClick={() => selecionarArquivo(input.current)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 font-black text-slate-950 disabled:opacity-50"><Upload size={18} aria-hidden /> Importar jogo</button>}
     </div>
     {podePublicar && <>
         <input ref={arquivoPublicoInput} type="file" hidden aria-label="Cartucho para o catálogo" accept={isos ? ".sfc,.smc,.iso" : ".sfc,.smc"} onChange={e => { setPendente(e.target.files?.[0] ?? null); setDireitos(false); e.target.value = ""; }} />
         <input ref={capaCatalogoInput} type="file" hidden aria-label="Imagem da capa do catálogo" accept="image/png,image/jpeg,image/webp" onChange={e => { const imagem = e.target.files?.[0], id = jogoParaCapa.current; e.target.value = ""; jogoParaCapa.current = null; if (imagem && id) capaDoCatalogo(id, imagem); }} />
-        {pendente && <div className="space-y-2 rounded-lg bg-white/10 p-3 text-sm text-white">
+        {isoSomenteLocal && pendente ? <div className="space-y-2 rounded-lg bg-white/10 p-3 text-sm text-white">
+          <p><strong>{pendente.name}</strong> pode ser jogado neste aparelho. O catálogo compartilhado de PS2 está indisponível.</p>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" disabled={!!operacao || progresso !== null} onClick={() => {
+              const arquivo = pendente;
+              setPendente(null); setDireitos(false);
+              void importar(arquivo);
+            }} className="rounded-md bg-cyan-300 px-3 py-2 font-bold text-slate-950 disabled:opacity-40">Importar só neste aparelho</button>
+            <button type="button" onClick={() => { setPendente(null); setDireitos(false); }}>Cancelar</button>
+          </div>
+        </div> : pendente && <div className="space-y-2 rounded-lg bg-white/10 p-3 text-sm text-white">
           <p><strong>{pendente.name}</strong> ficará disponível para todos com acesso ao Nord Games.</p>
           <label className="flex items-start gap-2"><input type="checkbox" checked={direitos} disabled={!!operacao} onChange={e => setDireitos(e.target.checked)} /> Tenho autorização para disponibilizar este jogo aos usuários.</label>
           <div className="flex gap-3"><button type="button" disabled={!direitos || !!operacao} onClick={publicar} className="rounded-md bg-indigo-300 px-3 py-2 font-bold text-slate-950 disabled:opacity-40">Confirmar publicação</button><button type="button" disabled={!!operacao} onClick={() => { setPendente(null); setDireitos(false); }}>Cancelar</button></div>
@@ -339,7 +350,7 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
       const id = envioIso;
       void operacaoConta("Cancelando envio.", async () => { await catalogoIso.cancelar(id); setEnvioIso(null); setPendente(null); setDireitos(false); });
     }}>Descartar envio incompleto</button>}
-    {isoIndisponivel && <p role="status" className="text-xs text-white/65">Não foi possível carregar as ISOs compartilhadas.</p>}
+    {isoIndisponivel && !isoSomenteLocal && <p role="status" className="text-xs text-white/65">O catálogo compartilhado de PS2 está indisponível. Você ainda pode importar e jogar neste aparelho.</p>}
     {statusConta === "indisponivel" && <p role="status" className="text-xs text-white/65">Jogos compartilhados indisponíveis agora. As cópias neste aparelho não foram alteradas.</p>}
     <div className="grid gap-4 lg:grid-cols-[minmax(10rem,16rem)_minmax(0,1fr)]">
       <aside aria-label="Lista da biblioteca" className="sticky top-3 z-20 min-w-0 self-start rounded-2xl bg-slate-950/95 p-2.5 ring-1 ring-white/10 lg:top-4">

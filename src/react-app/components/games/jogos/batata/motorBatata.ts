@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { direcaoBotBatata, passoBatata, criarEstadoBatata, type EstadoBatata, type EntradaBatata } from "@/react-app/utils/games/batataQuente";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
@@ -20,7 +21,7 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
   const ctx = canvas.getContext("2d")!;
   const folhas = vagas.map(v => folhaDoCorpo(v.avatar, "batata-" + JSON.stringify(v.avatar)));
   let w = 1, h = 1, dpr = 1, tempo = 0, estado: EstadoBatata | null = null;
-  let antes: {x:number;y:number}[] = []; const mortos = new Set<number>();
+  let antes: {x:number;y:number}[] = []; let mortos = new Set<number>();
   function redimensionar() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     w = Math.max(1, caixa.clientWidth - 8); h = Math.max(1, caixa.clientHeight - 8);
@@ -31,6 +32,7 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
   redimensionar();
   const resize = new ResizeObserver(redimensionar); resize.observe(caixa);
   return {
+    slot: criarSlotNativo("batata", [], vagas, () => ({ estado, antes, tempo, mortos }), novo => { estado = novo.estado; antes = novo.antes; tempo = novo.tempo; mortos = novo.mortos;  }),
     iniciarRodada() {
       estado = criarEstadoBatata({ semente: (Math.random() * 0xffffffff) >>> 0, bots: vagas.slice(1).map(v => v.bot) });
       antes = estado.jogadores.map(p => ({x:p.x,y:p.y})); mortos.clear(); tempo = 0;

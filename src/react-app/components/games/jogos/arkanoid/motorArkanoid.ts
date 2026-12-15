@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { criarEstadoArk, entradaArk, entradaNpcArk, memoriaArkNpc, passoArk, type EstadoArk, type ModoArkanoid } from "@/react-app/utils/games/arkanoid";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
@@ -5,7 +6,7 @@ import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum
 const CORES=["#38bdf8","#fb7185","#fbbf24","#a78bfa","#34d399","#fb923c","#f472b6","#a3e635"];
 export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoArkanoid,ganchos:GanchosMotor):MotorJogo{
  const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","Arena Quebra-Blocos");caixa.appendChild(canvas);const ctx=canvas.getContext("2d")!;
- let w=1,h=1,dpr=1,estado:EstadoArk|null=null;const avisados=new Set<number>();
+ let w=1,h=1,dpr=1,estado:EstadoArk|null=null;let avisados=new Set<number>();
  function redimensionar(){dpr=Math.min(2,window.devicePixelRatio||1);w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-8);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);}
  redimensionar();const ro=new ResizeObserver(redimensionar);ro.observe(caixa);
  let memorias = vagas.map(() => memoriaArkNpc());
@@ -15,7 +16,8 @@ export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mo
    const a=e[i]; return entradaArk(a?.direcao,a?.eixoX,a?.a??false);
  }
  return {
-  iniciarRodada(){estado=criarEstadoArk({jogadores:vagas.length,modo});memorias=vagas.map(()=>memoriaArkNpc());avisados.clear();},
+  slot: criarSlotNativo("arkanoid", [modo], vagas, () => ({ estado, memorias, avisados }), novo => { estado = novo.estado; memorias = novo.memorias; avisados = novo.avisados;  }),
+    iniciarRodada(){estado=criarEstadoArk({jogadores:vagas.length,modo});memorias=vagas.map(()=>memoriaArkNpc());avisados.clear();},
   passo(entradas:Entrada[]){if(!estado)return null;const antes=estado;estado=passoArk(antes,antes.jogadores.map((_,i)=>entrada(i,entradas)));for(const [i,p] of estado.jogadores.entries())if(!p.vivo&&!avisados.has(i)){avisados.add(i);ganchos.morte(i);}return estado.terminou?{vencedor:estado.vencedor,pontos:estado.jogadores.map(p=>p.pontos)}:null;},
   placar(){return{tempo:estado?Math.ceil(estado.restante/60):120,jogadores:vagas.map((_,i)=>({vivo:estado?.jogadores[i]?.vivo??true,texto:estado?stateText(estado,i):"—"}))};},
   redimensionar,

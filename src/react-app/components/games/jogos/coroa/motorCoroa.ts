@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { ALT, ARENAS, LARG, META_MOEDAS, novaPartidaCoroa, passoCoroa, pontosCoroa, type Arena, type EstadoCoroa, type EventoCoroa, type ModoCoroa } from "@/react-app/utils/games/coroa";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -82,6 +83,7 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
+    slot: criarSlotNativo("coroa", [modo, arena], vagas, () => ({ estado, anteriores, tempo, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaCoroa({ modo, arena, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       anteriores = estado.jogadores.map(j => ({ x: j.x, y: j.y }));

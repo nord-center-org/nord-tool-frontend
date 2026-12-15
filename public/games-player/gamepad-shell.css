@@ -1,0 +1,194 @@
+/* Virtual handset: built-in Nord Games and isolated console players. */
+.ng-touch-shell,.ng-ps2-shell{
+  --ng-outline:#8585a3;
+  --ng-key:#29344b;
+  --ng-press:#d6ccff;
+  box-sizing:border-box;
+  border:1px solid var(--ng-outline);
+  border-radius:1.55rem 1.55rem 2.4rem 2.4rem / 1.4rem 1.4rem 1.8rem 1.8rem;
+  background:linear-gradient(162deg,#343c55 0%,#242d43 51%,#151d30 100%);
+  box-shadow:inset 0 1px #c3c3d347,inset 0 -4px #080f2382,0 5px 14px #080e1b98;
+  color:#f5f4ff;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.ng-touch-shell{
+  --ng-size:min(var(--ng-pad,128px),32vw);
+  display:grid;
+  grid-template-columns:var(--ng-size) minmax(0,1fr) minmax(0,var(--ng-size));
+  grid-template-areas:"pad brand actions";
+  align-items:center;
+  justify-items:center;
+  gap:.22rem;
+  width:min(29rem,calc(100% - 1rem));
+  margin:.25rem auto .45rem;
+  padding:.48rem .65rem .56rem;
+  pointer-events:auto;
+  touch-action:none;
+}
+.ng-touch-shell[data-canhoto="sim"]{grid-template-areas:"actions brand pad"}
+.ng-touch-shell .ng-touch-dpad{
+  grid-area:pad;position:relative;width:100%;aspect-ratio:1;touch-action:none;
+  display:grid;grid-template:repeat(3,1fr) / repeat(3,1fr);
+  border:1px solid #697994;border-radius:50%;overflow:hidden;
+  background:radial-gradient(circle at 43% 37%,#1f3349,#141f32 66%,#101727);
+  box-shadow:inset 0 2px 5px #080e1ddd,0 1px #7e8c9e5e;
+}
+.ng-touch-shell .ng-touch-dpad > [data-direcao]{
+  display:grid;place-items:center;font:800 .75rem/1 system-ui;color:#dceaff;
+  background:linear-gradient(#52607c,#29344b);border:1px solid #7385aa;
+  pointer-events:none;
+}
+.ng-touch-shell [data-direcao="cima"]{grid-area:1 / 2;border-radius:.6rem .6rem 0 0}
+.ng-touch-shell [data-direcao="baixo"]{grid-area:3 / 2;border-radius:0 0 .6rem .6rem}
+.ng-touch-shell [data-direcao="esquerda"]{grid-area:2 / 1;border-radius:.6rem 0 0 .6rem}
+.ng-touch-shell [data-direcao="direita"]{grid-area:2 / 3;border-radius:0 .6rem .6rem 0}
+.ng-touch-shell .ng-touch-dpad:not([data-analogico])::after{
+  content:"";grid-area:2 / 2;background:radial-gradient(circle,#597089 0 20%,#344763 23%);
+  border-radius:.12rem;pointer-events:none;
+}
+.ng-touch-shell [data-analogico] > [data-direcao]{color:#b6c5e1;background:none;border:0}
+.ng-touch-shell .ng-touch-dpad > [data-ativo]{
+  border-color:#bcf6df;color:#062822;background:linear-gradient(#abfedc,#5bebbd);
+}
+.ng-touch-shell .ng-touch-stick{
+  position:absolute;top:50%;left:50%;width:42%;height:42%;z-index:1;pointer-events:none;
+  border-radius:50%;border:2px solid #919db5;
+  background:radial-gradient(circle at 45% 35%,#586988 0 47%,#3a4c65 52%,#182134 77%);
+  box-shadow:inset 0 1px #e6eeff75,0 3px 7px #070d1a;
+}
+.ng-touch-shell .ng-pad-engraving{
+  grid-area:brand;display:grid;gap:.14rem;align-self:end;padding-bottom:.45rem;
+  color:#c5cdee;text-align:center;font:.57rem/1 system-ui;white-space:nowrap;
+}
+.ng-touch-shell .ng-pad-engraving strong{font-size:.74rem;font-weight:900;letter-spacing:.2em}
+.ng-touch-shell .ng-pad-buttons{
+  grid-area:actions;display:grid;grid-template-columns:1fr 1fr;
+  grid-template-rows:repeat(3,minmax(0,1fr));gap:.12rem;
+  width:100%;aspect-ratio:1;
+}
+.ng-touch-shell .ng-pad-face{
+  display:grid;align-content:center;justify-items:center;gap:.07rem;min-width:0;
+  padding:.12rem;border-radius:50%;aspect-ratio:1;align-self:center;
+  border:1px solid #c6bafe;color:#fff;
+  background:linear-gradient(#6259a4,#473c84);box-shadow:inset 0 -4px #251d52,0 2px 4px #0d1120c7;
+  font:700 .72rem/1 system-ui;touch-action:none;
+}
+.ng-touch-shell [data-face="B"]{grid-row:2 / 4;grid-column:1}
+.ng-touch-shell [data-face="A"]{grid-row:1 / 3;grid-column:2;background:linear-gradient(#407d8f,#246175);border-color:#a5d6e7;box-shadow:inset 0 -4px #164150,0 2px 4px #0d1120c7}
+.ng-touch-shell .ng-pad-letter{font-weight:950;font-size:clamp(.8rem,3vw,1.08rem)}
+.ng-touch-shell .ng-pad-action{
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(.48rem,1.7vw,.62rem);
+}
+.ng-touch-shell .ng-pad-face[data-apertado],.ng-touch-shell .ng-pad-face:active{
+  background:var(--ng-press);box-shadow:inset 0 2px 4px #42316d99;border-color:#fff;color:#1b1039;transform:translateY(1px);
+}
+.ng-touch-shell .ng-pad-face:focus-visible{outline:2px solid #a9f5ff;outline-offset:2px}
+@media (max-width:360px){
+  .ng-touch-shell{gap:.12rem;padding-inline:.35rem}
+  .ng-touch-shell .ng-pad-engraving{font-size:.5rem}
+  .ng-touch-shell .ng-pad-engraving strong{font-size:.62rem}
+}
+@media (orientation:landscape) and (max-height:480px){
+  .ng-touch-shell{--ng-size:min(var(--ng-pad,128px),23dvh);padding-block:.22rem .3rem;margin-block:.15rem}
+}
+
+
+/* The SNES retains its native D-pad / Y X B A diamond; the deck is molded
+   around those controls rather than changing any bit positions. */
+.jogando.mostrar-controle .palco > #controles:not([hidden]){
+  --pad:clamp(88px,28vw,136px);
+  width:min(calc(100% - .7rem),34rem);
+  margin:.15rem auto max(.27rem,env(safe-area-inset-bottom));
+  align-self:end;
+  gap:.38rem;
+  border:1px solid #7d7891;
+  border-radius:1.45rem 1.45rem 2.35rem 2.35rem / 1.35rem 1.35rem 1.75rem 1.75rem;
+  background:linear-gradient(166deg,#4b4d68,#303951 52%,#1c253b);
+  box-shadow:inset 0 1px #d3c6ff4d,inset 0 -4px #141b2d,0 4px 11px #0b1227;
+  padding:.4rem max(.58rem,env(safe-area-inset-right)) .65rem max(.58rem,env(safe-area-inset-left));
+}
+#controles .controle-ombros button{background:linear-gradient(#586280,#343e57);border-color:#97a4bf;min-height:36px}
+#controles .controle-direcional{background:radial-gradient(circle,#2d3853 0%,#1a2235 63%,#151b2c 65%);box-shadow:inset 0 1px 3px #0a0d16ad}
+#controles .controle-face{background:radial-gradient(circle at center,#a897d54f,#d5bdfa24 62%,transparent 65%)}
+#controles .controle-face button{background:linear-gradient(#7661bf,#4d3696);border-color:#d2bcff}
+#controles .controle-face .face-x,#controles .controle-face .face-y{background:linear-gradient(#a087d6,#7258b0)}
+#controles .controle-menu button{border-radius:1rem;min-height:34px}
+#controles button[data-held],#controles .controle-face .face-x[data-held],#controles .controle-face .face-y[data-held]{
+  background:#daceff;color:#1d1235;box-shadow:inset 0 2px 5px #46336a80;
+}
+@media (orientation:landscape) and (max-height:570px) and (any-pointer:coarse){
+  .jogando.mostrar-controle .palco > #controles:not([hidden]){
+    --pad:var(--faixa-controle,clamp(108px,38dvh,156px));
+    width:100%;margin:0;border:0;background:none;box-shadow:none;padding-block:0 .27rem;
+  }
+}
+@media (any-pointer:coarse){
+  .jogando.gamepad-conectado.mostrar-controle .palco > #controles:not([hidden]){display:none}
+}
+.jogando.assistindo.mostrar-controle .palco > #controles:not([hidden]){display:none}
+
+/* PS2: shoulder pairs, D-pad, face buttons and two lower sticks. */
+.jogando.mostrar-controle .palco > #toque.ng-ps2-shell:not([hidden]){
+  --ps-pad:clamp(93px,30vw,116px);
+  display:grid;
+  grid-template:"ombrosE centro ombrosD" auto "direcional centro acao" var(--ps-pad) "misturaE centro misturaD" auto / var(--ps-pad) minmax(0,1fr) var(--ps-pad);
+  row-gap:.24rem;column-gap:.45rem;align-content:center;
+  align-items:center;justify-content:center;justify-self:center;
+  width:min(calc(100% - .6rem),34rem);margin:.12rem auto max(.25rem,env(safe-area-inset-bottom));
+  max-height:none;overflow:visible;padding:.4rem .5rem .5rem;
+}
+#toque.ng-ps2-shell [data-grupo]{min-width:0}
+#toque.ng-ps2-shell [data-grupo="ombrosE"]{grid-area:ombrosE}
+#toque.ng-ps2-shell [data-grupo="ombrosD"]{grid-area:ombrosD;flex-direction:row-reverse}
+#toque.ng-ps2-shell :is([data-grupo="ombrosE"],[data-grupo="ombrosD"]){display:flex;gap:.25rem}
+#toque.ng-ps2-shell :is([data-grupo="ombrosE"],[data-grupo="ombrosD"]) button{width:50%;min-height:1.875rem}
+#toque.ng-ps2-shell [data-grupo="direcional"]{grid-area:direcional}
+#toque.ng-ps2-shell [data-grupo="acao"]{grid-area:acao}
+#toque.ng-ps2-shell [data-grupo="centro"]{grid-area:centro;display:grid;justify-content:center;align-content:center;gap:.35rem}
+#toque.ng-ps2-shell [data-grupo="centro"] button{min-height:1.875rem;border-radius:1rem;padding-inline:.52rem}
+#toque.ng-ps2-shell [data-grupo="analogicoE"]{grid-area:misturaE;justify-self:center}
+#toque.ng-ps2-shell [data-grupo="analogicoD"]{grid-area:misturaD;justify-self:center}
+#toque.ng-ps2-shell :is([data-grupo="direcional"],[data-grupo="acao"],[data-grupo^="analogico"]){
+  display:grid;grid-template:repeat(3,minmax(0,1fr)) / repeat(3,minmax(0,1fr));
+  width:var(--ps-pad);aspect-ratio:1;
+}
+#toque.ng-ps2-shell [data-grupo^="analogico"]{
+  width:calc(var(--ps-pad) * .92);background:radial-gradient(circle,#101727 0%,#192437 68%,transparent 70%);border-radius:50%;
+}
+#toque.ng-ps2-shell [data-posicao="cima"]{grid-area:1 / 2}
+#toque.ng-ps2-shell [data-posicao="baixo"]{grid-area:3 / 2}
+#toque.ng-ps2-shell [data-posicao="esquerda"]{grid-area:2 / 1}
+#toque.ng-ps2-shell [data-posicao="direita"]{grid-area:2 / 3}
+#toque.ng-ps2-shell [data-posicao="centro"]{grid-area:2 / 2}
+#toque.ng-ps2-shell button{
+  display:grid;place-items:center;min-height:0;min-width:0;
+  background:linear-gradient(#495673,#29344b);border:1px solid #8293b0;
+  box-shadow:inset 0 -3px #0c1325;color:#fcfcff;
+  padding:0;font:750 .75rem/1 system-ui;
+}
+#toque.ng-ps2-shell :is([data-grupo="acao"],[data-grupo^="analogico"]) button{border-radius:50%}
+#toque.ng-ps2-shell [data-grupo="acao"] button{font-size:1.03rem}
+#toque.ng-ps2-shell [data-grupo="acao"] [data-posicao="cima"]{color:#a4ffe5}
+#toque.ng-ps2-shell [data-grupo="acao"] [data-posicao="baixo"]{color:#c6d5ff}
+#toque.ng-ps2-shell [data-grupo="acao"] [data-posicao="esquerda"]{color:#ffc6f4}
+#toque.ng-ps2-shell [data-grupo="acao"] [data-posicao="direita"]{color:#ffcece}
+#toque.ng-ps2-shell [data-grupo="direcional"] button[data-posicao="cima"]{border-radius:.4rem .4rem 0 0}
+#toque.ng-ps2-shell [data-grupo="direcional"] button[data-posicao="baixo"]{border-radius:0 0 .4rem .4rem}
+#toque.ng-ps2-shell [data-grupo="direcional"] button[data-posicao="esquerda"]{border-radius:.4rem 0 0 .4rem}
+#toque.ng-ps2-shell [data-grupo="direcional"] button[data-posicao="direita"]{border-radius:0 .4rem .4rem 0}
+#toque.ng-ps2-shell [data-grupo="direcional"]::after{content:"";grid-area:2 / 2;border-radius:.12rem;background:radial-gradient(circle,#6880a0 0 21%,#354460 24%);pointer-events:none}
+#toque.ng-ps2-shell button[data-pressionado]{background:#daceff;color:#1c1439;border-color:#fff;box-shadow:inset 0 2px 4px #1d163a80}
+#toque.ng-ps2-shell button:focus-visible{outline:2px solid #a9f5ff;outline-offset:2px}
+@media (orientation:landscape) and (max-height:535px){
+  .jogando.mostrar-controle .palco > #toque.ng-ps2-shell:not([hidden]){
+    --ps-pad:clamp(70px,25dvh,92px);
+    grid-template:"ombrosE ombrosE centro ombrosD ombrosD" auto "direcional misturaE centro misturaD acao" auto / var(--ps-pad) var(--ps-pad) minmax(0,1fr) var(--ps-pad) var(--ps-pad);
+    padding-block:.28rem;column-gap:.28rem;
+  }
+}
+@media (pointer:coarse){
+  .jogando.mostrar-controle.gamepad-conectado .palco > #toque.ng-ps2-shell:not([hidden]){display:none}
+}

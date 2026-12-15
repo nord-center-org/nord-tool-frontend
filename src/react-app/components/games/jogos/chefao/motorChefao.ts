@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
   ALTURA, CORACOES, LARGURA, TEMPO, escudo, novaPartidaChefao, passoChefao, pontosChefao,
@@ -138,6 +139,7 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   }
 
   return {
+    slot: criarSlotNativo("chefao", [modo, chefe], vagas, () => ({ estado, tempo, chefeAnt, tremor, flash }), novo => { estado = novo.estado; tempo = novo.tempo; chefeAnt = novo.chefeAnt; tremor = novo.tremor; flash = novo.flash; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaChefao({ modo, chefe, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = []; faiscas.length = 0;

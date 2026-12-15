@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
   CARRINHOS, CHAO, LH, LW, META_SOLO, TEMPO, VALOR, alvoDaPicareta, bloco, novaPartidaMineracao, passoMineracao,
@@ -66,6 +67,7 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   }
 
   return {
+    slot: criarSlotNativo("mineracao", [modo, mina], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaMineracao({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       parts.length = 0; textos.length = 0; faixa = null; pendentes = [];

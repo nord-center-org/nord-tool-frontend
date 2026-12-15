@@ -13,11 +13,14 @@ type PonteDireta = {
 
 export type ResultadoCopiaGaleria = "salva" | "enviada" | "solicitada";
 const TAMANHO_PARTE = 256 * 1024;
+const TEMPO_ENDERECO_DOWNLOAD_MS = 10 * 60_000;
 
 export function ponteGaleria(janela: unknown): PonteDireta | PonteEmPartes | null {
   const n = (janela as { NordAndroid?: Partial<PonteEmPartes & PonteDireta> } | null)?.NordAndroid;
-  if (n && n.iniciarCopiaGaleria && n.gravarParteGaleria && n.concluirCopiaGaleria && n.cancelarCopiaGaleria) return n as PonteDireta;
-  if (n && n.inicioArquivo && n.parteArquivo && n.fimArquivo && n.cancelarArquivo) return n as PonteEmPartes;
+  if (n && typeof n.iniciarCopiaGaleria === "function" && typeof n.gravarParteGaleria === "function"
+    && typeof n.concluirCopiaGaleria === "function" && typeof n.cancelarCopiaGaleria === "function") return n as PonteDireta;
+  if (n && typeof n.inicioArquivo === "function" && typeof n.parteArquivo === "function"
+    && typeof n.fimArquivo === "function" && typeof n.cancelarArquivo === "function") return n as PonteEmPartes;
   return null;
 }
 
@@ -25,6 +28,25 @@ function base64(bytes: Uint8Array): string {
   let texto = "";
   for (let i = 0; i < bytes.length; i += 8192) texto += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(texto);
+}
+
+/** FileReader também funciona nos WebViews que ainda não expõem Blob.arrayBuffer(). */
+async function lerParte(blob: Blob): Promise<string> {
+  if (typeof FileReader !== "function") return base64(new Uint8Array(await blob.arrayBuffer()));
+  return new Promise<string>((resolve, reject) => {
+    const leitor = new FileReader();
+    const falhou = () => reject(new Error("O vídeo não pôde ser lido. Mantenha o original na Galeria e tente novamente."));
+    leitor.onerror = falhou;
+    leitor.onabort = falhou;
+    leitor.onload = () => {
+      const resultado = leitor.result;
+      if (typeof resultado !== "string") { falhou(); return; }
+      const prefixo = resultado.indexOf(";base64,");
+      if (prefixo < 0) { falhou(); return; }
+      resolve(resultado.slice(prefixo + ";base64,".length));
+    };
+    leitor.readAsDataURL(blob);
+  });
 }
 
 /** O APK 14 não garante um nome novo no Downloads compartilhado. */
@@ -37,29 +59,32 @@ function nomeDaCopiaLegada(nome: string): string {
 /** Só lê o Blob original. Não remonta o vídeo, não escreve na Galeria e não depende de interceptar um link blob:. */
 export async function copiarGaleriaNoAndroid(blob: Blob, nome: string, tipo: string, ponte: PonteDireta | PonteEmPartes, progresso: (bytes: number) => void): Promise<ResultadoCopiaGaleria> {
   if (!blob.size) throw new Error("O arquivo está vazio.");
-  const direta = "iniciarCopiaGaleria" in ponte;
-  const id = direta ? ponte.iniciarCopiaGaleria(nome, tipo, blob.size) : ponte.inicioArquivo(nomeDaCopiaLegada(nome), tipo);
+  const direta = "iniciarCopiaGaleria" in ponte && typeof ponte.iniciarCopiaGaleria === "function"
+    && typeof ponte.gravarParteGaleria === "function" && typeof ponte.concluirCopiaGaleria === "function"
+    && typeof ponte.cancelarCopiaGaleria === "function" ? ponte : null;
+  const legada = "inicioArquivo" in ponte ? ponte : null;
+  const id = direta ? direta.iniciarCopiaGaleria(nome, tipo, blob.size) : legada?.inicioArquivo(nomeDaCopiaLegada(nome), tipo);
   if (direta && id === "PERMISSAO_ARMAZENAMENTO") {
     throw new Error("Permita o acesso ao armazenamento para salvar em Downloads e toque em Baixar de novo. Se o Android não mostrar o pedido, confira as permissões do NordTool nas configurações.");
   }
   if (!id) throw new Error("O Android não conseguiu iniciar a cópia.");
   try {
     for (let i = 0; i < blob.size; i += TAMANHO_PARTE) {
-      const parte = new Uint8Array(await blob.slice(i, i + TAMANHO_PARTE).arrayBuffer());
-      const conteudo = base64(parte);
-      const gravou = direta ? ponte.gravarParteGaleria(id, conteudo) : ponte.parteArquivo(id, conteudo);
+      const fim = Math.min(i + TAMANHO_PARTE, blob.size);
+      const conteudo = await lerParte(blob.slice(i, fim));
+      const gravou = direta ? direta.gravarParteGaleria(id, conteudo) : legada?.parteArquivo(id, conteudo);
       if (!gravou) throw new Error("O Android não conseguiu gravar a cópia. Verifique o espaço livre e tente novamente.");
-      progresso(i + parte.length);
+      progresso(fim);
     }
     if (direta) {
-      if (!ponte.concluirCopiaGaleria(id)) throw new Error("O Android não conseguiu concluir a cópia. Verifique o espaço livre e tente novamente.");
+      if (!direta.concluirCopiaGaleria(id)) throw new Error("O Android não conseguiu concluir a cópia. Verifique o espaço livre e tente novamente.");
       return "salva";
     }
     // A ponte do APK 14.0 ainda copia do cache em segundo plano. Ela não confirma a gravação para o site.
-    ponte.fimArquivo(id);
+    legada?.fimArquivo(id);
     return "enviada";
   } catch (erro) {
-    try { if (direta) ponte.cancelarCopiaGaleria(id); else ponte.cancelarArquivo(id); } catch { /* não oculta o erro original */ }
+    try { if (direta) direta.cancelarCopiaGaleria(id); else legada?.cancelarArquivo(id); } catch { /* não oculta o erro original */ }
     throw erro;
   }
 }
@@ -68,7 +93,10 @@ export async function baixarCopiaGaleria(blob: Blob, nome: string, tipo: string,
   if (!blob.size) throw new Error("O arquivo está vazio.");
   const ponte = ponteGaleria(window);
   if (ponte) return copiarGaleriaNoAndroid(blob, nome, tipo, ponte, progresso);
-  if (navigator.userAgent.includes("NordToolAndroid")) {
+  // APKs antigos que já interceptam cliques blob: podem salvar pelo próprio clique,
+  // mesmo sem a ponte por partes. Só usamos o caminho se o APK instalou a interceptação.
+  const apk = navigator.userAgent.includes("NordToolAndroid");
+  if (apk && !(window as Window & { __nordAndroid?: boolean }).__nordAndroid) {
     throw new Error("Esta versão do app não consegue copiar o arquivo. Não desinstale o app: a gravação está na Galeria deste aparelho.");
   }
   const url = URL.createObjectURL(blob);
@@ -78,9 +106,11 @@ export async function baixarCopiaGaleria(blob: Blob, nome: string, tipo: string,
   a.rel = "noopener";
   document.body.appendChild(a);
   try { a.click(); } finally {
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
+    // O navegador pode assumir a URL somente depois do retorno do evento.
+    // Remover o link imediatamente cancela a navegação em alguns WebViews.
+    window.setTimeout(() => a.remove(), 1000);
+    window.setTimeout(() => URL.revokeObjectURL(url), TEMPO_ENDERECO_DOWNLOAD_MS);
   }
   // Não há confirmação de gravação pelo navegador.
-  return "solicitada";
+  return apk ? "enviada" : "solicitada";
 }

@@ -30,7 +30,23 @@ export async function criarMotor(dados, { multitap = false } = {}) {
       m.nord_button((pad-1)*12+i,pressed);
     }
   };
+  function comBufferDeEstado(operacao) {
+    const size=m.nord_state_size();
+    if (size<64 || size>1048576) throw Error('Tamanho de estado SNES incompatível.');
+    const ptr=m.malloc(size);
+    if (!ptr) throw Error('O aparelho não tem memória suficiente para este save.');
+    try { return operacao(ptr,size); } finally {m.free(ptr);}
+  }
   return {
+    capturarEstado:()=>comBufferDeEstado((ptr,size)=>{
+      if (!m.nord_state_save(ptr,size)) throw Error('Não foi possível capturar o estado SNES.');
+      return new Uint8Array(m.memory.buffer,ptr,size).slice();
+    }),
+    restaurarEstado:(bytes)=>comBufferDeEstado((ptr,size)=>{
+      if (!(bytes instanceof Uint8Array)||bytes.length!==size) throw Error('Tamanho de estado SNES incompatível.');
+      new Uint8Array(m.memory.buffer,ptr,size).set(bytes);
+      if (!m.nord_state_load(ptr,size)) throw Error('Estado incompatível com este núcleo ou cartucho.');
+    }),
     pal:Boolean(m.nord_pal()),
     jogadores,
     cart:{hasSram:m.nord_battery_size()>0,get sram(){return view();}},

@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Gamepad2, History, LibraryBig, Play, Sparkles, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, LibraryBig, Play, Sparkles, Users } from "lucide-react";
 import { Link } from "react-router";
 import CapaJogo from "./CapaJogo";
+import CarrosselRecentes from './CarrosselRecentes';
 import PrateleiraGames from "./PrateleiraGames";
 import type { JogoRecente } from "@/react-app/utils/games/jogosRecentes";
 import type { Jogo } from "@/react-app/utils/games/catalogo";
@@ -11,35 +12,21 @@ type Props = {
   totalJogos: number;
   bibliotecaUrl: string;
   onAbrir: (jogo: Jogo) => void;
+  dono: string;
   recentes: readonly JogoRecente[];
   onAbrirRecente: (jogo: JogoRecente) => void;
   copa?: ReactNode;
 };
 
 /** Rotação manual: funciona sem hover e não rouba o foco nem muda o jogo durante a leitura. */
-export default function LauncherGames({ destaques, totalJogos, bibliotecaUrl, onAbrir, recentes, onAbrirRecente, copa }: Props) {
+export default function LauncherGames({ destaques, totalJogos, bibliotecaUrl, onAbrir, dono, recentes, onAbrirRecente, copa }: Props) {
   const [id, setId] = useState<string | null>(null);
   const indice = Math.max(0, destaques.findIndex(j => j.id === id));
   const destaque = destaques[indice];
   const mudar = (delta: number) => setId(destaques[(indice + delta + destaques.length) % destaques.length]?.id ?? null);
   return (
     <div className="space-y-6">
-      <section aria-labelledby="games-recentes" className="rounded-2xl border border-cyan-300/25 bg-slate-950/80 p-4">
-        <h2 id="games-recentes" className="flex items-center gap-2 text-xl font-black text-white"><History className="h-5 w-5 text-cyan-300" aria-hidden />Jogados recentemente</h2>
-        {recentes.length === 0 ? <p className="mt-1 text-sm text-white/65">Seus últimos jogos aparecem aqui.</p> :
-          <ul className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-            {recentes.map(jogo => <li key={jogo.chave} className="min-w-0 sm:w-44">
-              <button type="button" onClick={() => onAbrirRecente(jogo)} title={jogo.nome}
-                className="flex min-h-14 w-full min-w-0 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-2 text-left text-white hover:border-cyan-300/50 hover:bg-cyan-300/10 focus-visible:ring-2 focus-visible:ring-cyan-300">
-                <Gamepad2 className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold">{jogo.nome}</span>
-                  <span className="block text-xs text-white/65">{jogo.tipo === "nord" ? "Nord Games" : jogo.tipo === "snes" ? "Super Nintendo" : "PlayStation 2"}</span>
-                </span>
-              </button>
-            </li>)}
-          </ul>}
-      </section>
+      <CarrosselRecentes dono={dono} recentes={recentes} onAbrir={onAbrirRecente} />
       {copa}
       <section aria-labelledby="games-destaques" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -54,17 +41,17 @@ export default function LauncherGames({ destaques, totalJogos, bibliotecaUrl, on
         {destaque && (
           <div aria-label="Carrossel de jogos em destaque" role="group" className="overflow-hidden rounded-3xl border border-white/15 bg-slate-950/80 shadow-[0_10px_60px_rgba(0,0,0,.45)]">
             <div className="relative grid min-w-0 sm:min-h-72 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-              <div aria-hidden className="relative h-48 overflow-hidden sm:h-auto">
-                <CapaJogo jogo={destaque} className="absolute left-0 top-0 w-full -translate-y-[14%] sm:top-1/2 sm:-translate-y-1/2" />
+              <div aria-hidden className="relative h-32 overflow-hidden sm:h-auto">
+                <CapaJogo jogo={destaque} className="absolute left-0 top-0 w-full -translate-y-[22%] sm:top-1/2 sm:-translate-y-1/2" />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent sm:bg-gradient-to-l sm:from-slate-950 sm:via-transparent" />
               </div>
-              <div className="relative flex min-w-0 flex-col justify-center gap-3 p-4 sm:p-7">
+              <div className="relative flex min-w-0 flex-col justify-center gap-2 p-3 sm:gap-3 sm:p-7">
                 <p className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-200">
                   {destaque.categoria} <span aria-hidden>•</span> {destaque.dimensao}
                   <span className="inline-flex items-center gap-1 text-white/70"><Users className="h-4 w-4" aria-hidden />{destaque.minJogadores} a {destaque.maxJogadores} jogadores</span>
                 </p>
-                <h3 className="break-words text-3xl font-black leading-none text-white sm:text-4xl lg:text-5xl" aria-live="polite">{destaque.nome}</h3>
-                <p className="max-w-xl text-sm text-white/80 sm:text-base">{destaque.resumo}</p>
+                <h3 className="break-words text-2xl font-black leading-none text-white sm:text-4xl lg:text-5xl" aria-live="polite">{destaque.nome}</h3>
+                <p className="max-w-xl text-sm leading-snug text-white/80 sm:text-base sm:leading-normal">{destaque.resumo}</p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button type="button" onClick={() => onAbrir(destaque)}
                     className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 font-black text-slate-950 transition hover:bg-cyan-200 focus-visible:ring-2 focus-visible:ring-white">

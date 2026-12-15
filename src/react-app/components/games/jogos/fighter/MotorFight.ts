@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type {Entrada} from "@/react-app/utils/games/bombas";
 import {criarEstadoFight,entradaFight,passoFight,type EstadoFight,type ArenaFight,type ModoFight} from "@/react-app/utils/games/arenaFighter";
 import type {FasePartida,GanchosMotor,MotorJogo,VagaJogo} from "../../comum/MolduraPartida";
@@ -7,7 +8,8 @@ export function criarMotorFight(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoF
 const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","Arena de Lutadores");caixa.appendChild(canvas);const ctx=canvas.getContext("2d")!;const folhas=vagas.map(v=>folhaDoCorpo(v.avatar,"fighter-"+JSON.stringify(v.avatar)));let w=1,h=1,dpr=1,e:EstadoFight|null=null;
 function redimensionar(){dpr=Math.min(2,window.devicePixelRatio||1);w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-8);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);}redimensionar();const ro=new ResizeObserver(redimensionar);ro.observe(caixa);
 return{
-iniciarRodada(){e=criarEstadoFight({jogadores:vagas.length,modo,arena,seed:(Math.random()*0xffffffff)>>>0,bots:vagas.map(v=>v.bot)});},
+slot: criarSlotNativo("fighter", [modo, arena], vagas, () => ({ estado: e }), novo => { e = novo.estado;   }),
+    iniciarRodada(){e=criarEstadoFight({jogadores:vagas.length,modo,arena,seed:(Math.random()*0xffffffff)>>>0,bots:vagas.map(v=>v.bot)});},
 passo(ins:Entrada[]){if(!e)return null;const old=e.jogadores.map(p=>p.stocks);e=passoFight(e,e.jogadores.map((_,i)=>entradaFight(ins[i]?.direcao??null,ins[i]?.eixoX,ins[i]?.eixoY,ins[i]?.a??false,ins[i]?.b??false)));e.jogadores.forEach((p,i)=>{if(p.stocks<old[i])g.morte(i);});if(!e.terminou)return null;return{vencedor:e.vencedor,vencedores:e.vencedor===null?[]:[e.vencedor],pontos:e.jogadores.map(p=>p.pontos)};},
 placar(){return{tempo:e?Math.ceil(e.restante/60):99,jogadores:vagas.map((_,i)=>({vivo:!!e&&e.jogadores[i].stocks>0,texto:e?"HP "+Math.max(0,e.jogadores[i].hp)+" · "+e.jogadores[i].stocks+" vidas · "+Math.round(e.jogadores[i].energia)+"%":"—"}))};},
 redimensionar,

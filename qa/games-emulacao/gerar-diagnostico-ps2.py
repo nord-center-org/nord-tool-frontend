@@ -1,5 +1,6 @@
 """Original PS2 boot fixture, with generated ISO9660 and MIPS code. No imported assets."""
 import struct as s
+import sys
 from pathlib import Path
 
 def pack(fmt,*args): return s.pack("<"+fmt,*args)
@@ -30,6 +31,12 @@ regs=[(0x1a,1),(0x4c,10<<16),(0x4e,1<<32),(0x40,(639<<16)|(447<<48)),(0x18,0),
 gif=pack("QQ",len(regs)|(1<<15)|(1<<60),0xe)+b"".join(pack("QQ",v,k) for k,v in regs)
 words += [*li(8,0x1000a000),*li(9,0x00100400),sw(9,8,0x10),addiu(9,0,len(regs)+1),sw(9,8,0x20),
           addiu(9,0,0x101),sw(9,8,0),imm(4,0,0,-1),0]
+if "--estado" in sys.argv:
+    # Incrementa um contador em RAM uma vez por VBlank; ler o mesmo contador
+    # nos ZIPs antes/depois de carregar prova retrocesso real do emulador.
+    words=words[:-2]+[lui(8,0x1200),lui(10,0x0010),addiu(11,0,0),
+        imm(35,9,8,0x1000),imm(12,9,9,8),imm(4,0,9,-3),0,
+        addiu(9,0,8),sw(9,8,0x1000),addiu(11,11,1),sw(11,10,0x250),imm(4,0,0,-9),0]
 code=pack("I"*len(words),*words).ljust(0x400,b"\0")+gif
 vaddr=0x00100000
 eh=b"\x7fELF\x01\x01\x01"+bytes(9)+pack("HHIIII I HHHHHH",2,8,1,vaddr,52,0,0x20920001,52,32,1,40,0,0)
@@ -70,4 +77,4 @@ sector(19,s.pack(">BBIHBB",1,0,20,1,0,0))
 sector(20,record(b"\0",20,sector_size,True)+record(b"\1",20,sector_size,True)+record(b"NORD_000.01;1",22,len(elf))+record(b"SYSTEM.CNF;1",21,len(cnf)))
 sector(21,cnf)
 iso[22*sector_size:22*sector_size+len(elf)]=elf
-Path("nordtool-color-diagnostic.iso").write_bytes(iso)
+Path("nordtool-state-diagnostic.iso" if "--estado" in sys.argv else "nordtool-color-diagnostic.iso").write_bytes(iso)

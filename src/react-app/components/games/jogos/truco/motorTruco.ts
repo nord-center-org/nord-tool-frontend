@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import { aplicarAcaoTruco, criarEstadoTruco, forcaCartaTruco, proximaMaoTruco, type EstadoTruco, type VarianteTruco } from "@/react-app/utils/games/truco";
 import { rng, type Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -173,6 +174,7 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
   redimensionar();
   return {
+    slot: criarSlotNativo("truco", [modo], vagas, () => ({ estado, passo, semente, rand, selecionadas, fimMaoEm, terminou, entradasAnt, pensaEm, ultimoPlacar }), novo => { estado = novo.estado; passo = novo.passo; semente = novo.semente; rand = novo.rand; selecionadas = novo.selecionadas; fimMaoEm = novo.fimMaoEm; terminou = novo.terminou; entradasAnt = novo.entradasAnt; pensaEm = novo.pensaEm; ultimoPlacar = novo.ultimoPlacar; privados.clear(); eventos = []; }),
     iniciarRodada, passo: passoJogo, desenhar,
     placar(): InfoPlacar {
       const restante = Math.max(0, TEMPO_LIMITE - passo);

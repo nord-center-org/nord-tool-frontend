@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
@@ -217,6 +218,7 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
   const lerpAng = (a: number, b: number, f: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
 
   return {
+    slot: criarSlotNativo("fps", [modo, mapa], vagas, () => ({ estado, tempo, tremor, coice, dano }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; coice = novo.coice; dano = novo.dano; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaFps({ modo, mapa, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = [];

@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
   LH, LW, META_SOLO, O2_MAX, PEIXES, SUPERFICIE, TEMPO, novaPartidaPescaria, passoPescaria,
@@ -86,6 +87,7 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   }
 
   return {
+    slot: criarSlotNativo("pescaria", [modo, mar], vagas, () => ({ estado, tempo, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaPescaria({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       bolhas.length = 0; textos.length = 0; faixa = null; pendentes = [];

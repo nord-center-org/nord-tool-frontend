@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { Entrada } from "@/react-app/utils/games/bombas";
@@ -163,6 +164,7 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   redimensionar();
 
   return {
+    slot: criarSlotNativo("hexagonos", [modo, cenario], vagas, () => ({ estado, tempo, tremor }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaHex({ modo, jogadores: vagas.map(v => ({ nome: v.nome, bot: v.bot })) });
       montarPisos(estado);

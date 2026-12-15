@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
   ALTURA, ARMAS, BANCADAS, CASA, LARGURA, PAREDES, PORTAS, PRECO, TABUAS_MAX, novaPartidaHorda, passoHorda, pontosHorda,
@@ -206,6 +207,7 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
+    slot: criarSlotNativo("horda", [modo, cenario], vagas, () => ({ estado, anteriores, tempo, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaHorda({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       anteriores = estado.jogadores.map(j => ({ x: j.x, y: j.y }));

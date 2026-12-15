@@ -4,6 +4,8 @@ import {
   ACOES, CONFIG_PADRAO, NOME_ACAO, nomeDaTecla, salvarConfig, trocarTecla, type AcaoControle, type ConfigControles,
 } from "@/react-app/utils/games/configControles";
 import { carregarAdaptadorGamepad, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
+import { AbasEmulador, type AbaEmulador } from "./AbasEmulador";
+import { som } from "../audio/sintetizador";
 import { useConfigControles } from "./useConfigControles";
 
 function Opcoes<T extends string>({ rotulo, valor, opcoes, aoMudar }: { rotulo: string; valor: T; opcoes: { v: T; r: string }[]; aoMudar: (v: T) => void }) {
@@ -62,7 +64,16 @@ function TesteGamepad() {
  * Preferências de controle deste aparelho: controle na tela, teclas do teclado e o controle de videogame.
  * {@code soToque} esconde a parte do teclado (no celular que é controle).
  */
-export default function PainelControles({ onFechar, soToque = false, acoesGerais }: { onFechar: () => void; soToque?: boolean; acoesGerais?: ReactNode }) {
+export default function PainelControles({ onFechar, soToque = false, acoesGerais, embutido = false, abaEmbutida }: {
+  onFechar: () => void; soToque?: boolean; acoesGerais?: ReactNode; embutido?: boolean; abaEmbutida?: "toque"|"controles"
+}) {
+  const [aba,setAba]=useState<AbaEmulador>(acoesGerais?"sistema":soToque?"toque":"controles");
+  const selecionada=abaEmbutida??aba;
+  const ler=(chave:string)=>{try{return localStorage.getItem("@NordGames:arena:"+chave);}catch{return null;}};
+  const salvar=(chave:string,valor:number|boolean)=>{try{localStorage.setItem("@NordGames:arena:"+chave,String(valor));}catch{/* preferências só nesta sessão */}};
+  const [volume,setVolume]=useState(()=>Math.max(0,Math.min(100,Number(ler("volume")??100)||0)));
+  const [mudo,setMudo]=useState(()=>ler("mudo")==="true");
+  const [tamanho,setTamanho]=useState(()=>Number(ler("tamanho")??100));
   const cfg = useConfigControles();
   const [ouvindo, setOuvindo] = useState<AcaoControle | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
@@ -81,20 +92,21 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
     return () => window.removeEventListener("keydown", tecla, true);
   }, [ouvindo, cfg]);
 
-  useEffect(() => { caixa.current?.focus(); }, []);
+  useEffect(() => { if(!embutido)caixa.current?.focus(); }, [embutido]);
 
-  return (
-    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={e => { if (e.target === e.currentTarget) onFechar(); }}>
-      <div ref={caixa} tabIndex={-1} role="dialog" aria-modal="true" aria-label={acoesGerais ? "Configurações do emulador" : "Controles"} data-sem-atalho
-        onKeyDown={e => { if (e.key === "Escape" && !ouvindo) onFechar(); }}
-        className="flex max-h-[92vh] w-full max-w-xl flex-col gap-3 overflow-y-auto rounded-t-3xl bg-slate-950 p-4 text-white shadow-[0_0_60px_rgba(34,211,238,.3)] ring-1 ring-cyan-400/30 outline-none sm:rounded-3xl">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-black uppercase italic tracking-tight">{acoesGerais ? "Configurações" : "Controles"}</h2>
-          <button type="button" data-voltar-fechar onClick={onFechar} aria-label="Fechar controles" className="rounded-lg p-1.5 text-white/60 hover:bg-white/10"><X className="h-5 w-5" /></button>
-        </div>
-        {acoesGerais}
-        <p className="text-xs text-white/50">Vale para este aparelho e já funciona na partida em andamento.</p>
-
+  const conteudo=<>
+    {selecionada==="sistema" && <section className="space-y-3"><p className="text-sm text-slate-400">Preferências gerais do Nord Games neste aparelho.</p>{acoesGerais}</section>}
+    {selecionada==="video" && <label className="grid gap-2 text-sm">Escala dos jogos Nord Games
+      <select className="rounded-xl border border-white/10 bg-slate-900 p-3" value={tamanho} onChange={e=>{const v=Number(e.target.value);setTamanho(v);salvar("tamanho",v);}}>
+        <option value={100}>Preencher tela</option><option value={85}>85%</option><option value={65}>65%</option>
+      </select>
+    </label>}
+    {selecionada==="audio" && <section className="space-y-3">
+      <label className="block text-sm">Volume · {volume}%<input type="range" className="block w-full accent-cyan-300" min="0" max="100" value={volume} onChange={e=>{const v=Number(e.target.value);setVolume(v);salvar("volume",v);som.definirVolume(v/100);}} /></label>
+      <Chave rotulo="Silenciar" valor={mudo} aoMudar={v=>{setMudo(v);salvar("mudo",v);som.definirMudo(v);}} />
+    </section>}
+    {selecionada==="slots" && <p className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">Abra um jogo e escolha <strong>Saves</strong> na engrenagem para ver os slots disponíveis.</p>}
+    {selecionada==="toque" &&
         <Secao icone={<Smartphone className="h-4 w-4" />} titulo="Controle na tela (toque)">
           {!soToque && <Opcoes rotulo="Mostrar" valor={cfg.naTela} aoMudar={v => mudar({ naTela: v })}
             opcoes={[{ v: "auto", r: "Automático" }, { v: "sempre", r: "Sempre" }, { v: "nunca", r: "Nunca" }]} />}
@@ -106,9 +118,9 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
             <Chave rotulo="Canhoto (direcional à direita)" valor={cfg.canhoto} aoMudar={v => mudar({ canhoto: v })} />
             <Chave rotulo="Vibrar" valor={cfg.vibrar} aoMudar={v => mudar({ vibrar: v })} />
           </div>
-        </Secao>
+        </Secao>}
 
-        {!soToque && (
+        {selecionada==="controles" && !soToque && (
           <Secao icone={<Keyboard className="h-4 w-4" />} titulo="Teclado">
             <ul className="space-y-1">
               {ACOES.map(a => (
@@ -130,14 +142,27 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
           </Secao>
         )}
 
+        {selecionada==="controles" &&
         <Secao icone={<Gamepad2 className="h-4 w-4" />} titulo="Controle de videogame">
           <p className="text-xs text-white/60">Conecte por Bluetooth ou USB e aperte qualquer botão para ele aparecer. Cruz ou analógico andam, A/X é o botão A, B/Y é o B e Start pausa.{soToque ? "" : " O 1º controle joga junto com o teclado; os outros podem entrar como novos jogadores na preparação da partida."}</p>
           <TesteGamepad />
           <div className="flex flex-wrap items-center gap-4">
             <Chave rotulo="Trocar A e B" valor={cfg.gamepadTrocarAB} aoMudar={v => mudar({ gamepadTrocarAB: v })} />
           </div>
-        </Secao>
+        </Secao>}
+  </>;
+  if(embutido)return conteudo;
+  const abas: readonly AbaEmulador[]=acoesGerais?["sistema","video","audio","controles","toque","slots"]:["controles","toque"];
+  return <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={e=>{if(e.target===e.currentTarget)onFechar();}}>
+    <div ref={caixa} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Configurações do emulador" data-sem-atalho
+      onKeyDown={e=>{if(e.key==="Escape"&&!ouvindo)onFechar();}}
+      className="flex max-h-[92dvh] w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-t-3xl bg-slate-950 p-4 text-white shadow-xl ring-1 ring-cyan-400/30 outline-none sm:rounded-2xl">
+      <div className="flex items-center justify-between gap-2">
+        <div><p className="text-[10px] font-black uppercase tracking-[.25em] text-cyan-300">Nord Games</p><h2 className="text-xl font-black">Configurações do emulador</h2></div>
+        <button type="button" data-voltar-fechar onClick={onFechar} aria-label="Fechar controles" className="grid h-10 w-10 place-items-center rounded-lg bg-white/10 text-white hover:bg-white/20"><X size={19} aria-hidden /></button>
       </div>
+      <AbasEmulador abas={abas} ativa={aba} mudar={setAba}>{conteudo}</AbasEmulador>
+      <p className="text-xs text-slate-400">As preferências são salvas neste aparelho.</p>
     </div>
-  );
+  </div>;
 }

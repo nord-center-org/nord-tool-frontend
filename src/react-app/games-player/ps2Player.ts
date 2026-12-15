@@ -1,9 +1,12 @@
 import "./ps2Player.css";
 import { bibliotecaLocal } from "./bibliotecaLocal";
 import { DiscoPs2, validarDiscoPs2 } from "./discoPs2";
+import { capturarCartoesPs2, restaurarCartoesPs2, validarCopiaCartaoPs2, type FsCartaoPs2 } from "./ps2MemoryCards";
+
+import { prepararEstadosPs2, suportaEstadosPs2 } from "./ps2InstantStates";
 
 type VmPs2 = {
-  FS: { mkdir: (pasta: string) => void };
+  FS: FsCartaoPs2;
   HEAPU8: Uint8Array;
   discImageDevice?: DiscoPs2;
   ccall: (nome: "initVm", retorno: "", parametros: [], valores: []) => void;
@@ -77,6 +80,77 @@ let medicao: number | undefined;
 let intervalAbertura: number | undefined;
 let ultimoQuadro = 0;
 const LIMITE_SEM_QUADROS = 8000;
+const VERSAO_NUCLEO = "ps2-81f8504e61580166";
+
+type PainelSlotsPs2 = {
+  montarSlotsEmulador: (a: {
+    painel: HTMLDialogElement;
+    escopo: () => string | null;
+    podeSalvar: () => boolean;
+    podeCarregar: () => boolean;
+    capturar: () => Promise<{dados: unknown; detalhe: string}>;
+    carregar: (dados: unknown, escopo: string, n: number) => Promise<string>;
+    ajuda: () => string;
+    acaoSalvar: () => string;
+    acaoCarregar: () => string;
+  }) => () => void;
+  lerSlot: (escopo: string, n: number) => Promise<unknown>;
+};
+
+const idJogoPs2 = new URLSearchParams(location.search).get("jogo");
+const seletorCartao = "@NordGames:ps2:carregar-slot";
+let escopoCartao: string | null = null;
+let estadosPs2: ReturnType<typeof prepararEstadosPs2> | undefined;
+let atualizarPainelCartoes = () => {};
+let donoCartao = "";
+let donoSessao = () => "";
+const apiBiblioteca = new URL("/games-player/biblioteca.mjs", location.origin).href;
+const modSessao = import(/* @vite-ignore */ apiBiblioteca)
+  .then((m: {donoDaSessao: () => string}) => { donoSessao = m.donoDaSessao; })
+  .catch(() => {});
+const apiSlots = new URL("/games-player/rom-slots.mjs", location.origin).href;
+const modSlots: Promise<PainelSlotsPs2 | undefined> = import(/* @vite-ignore */ apiSlots).catch(() => undefined);
+void modSlots.then(m => {
+  if (!m) return;
+  atualizarPainelCartoes = m.montarSlotsEmulador({
+    painel: ajustes,
+    escopo: () => donoCartao && donoCartao === donoSessao() && escopoCartao
+      ? escopoCartao + (estadosPs2 ? ":estado-v1" : "") : null,
+    podeSalvar: () => !!vm && jogoAberto && !falhaDoNucleo && player.classList.contains("jogando")
+      && (!estadosPs2 || estadosPs2.disponivel),
+    podeCarregar: () => !!idJogoPs2 && !!vm && jogoAberto && !falhaDoNucleo
+      && (!estadosPs2 || estadosPs2.disponivel),
+    ajuda: () => estadosPs2
+      ? "Salve e carregue de onde parou, sem reiniciar o jogo. Slots locais por disco e conta; os memory cards não são substituídos ao carregar."
+      : "O núcleo antigo não oferece estado instantâneo. Salve no menu do jogo para copiar o cartão; carregar uma cópia reinicia o disco.",
+    acaoSalvar: () => estadosPs2 ? "Salvar estado" : "Copiar cartão",
+    acaoCarregar: () => estadosPs2 ? "Carregar estado" : "Abrir com cartão",
+    capturar: async () => {
+      if (!vm) throw Error("Abra um jogo para gravar um save.");
+      if (estadosPs2) {
+        const dados = await estadosPs2.capturar();
+        return {dados, detalhe:"Estado instantâneo"};
+      }
+      return {dados:capturarCartoesPs2(vm.FS), detalhe:"Memory cards"};
+    },
+    carregar: async (dados, escopo, n) => {
+      if (estadosPs2) {
+        try { await estadosPs2.restaurar(dados); }
+        finally { ultimoQuadro = performance.now(); }
+        return "Slot " + n + " carregado sem reiniciar.";
+      }
+      validarCopiaCartaoPs2(dados);
+      if (!window.confirm("Reiniciar este disco com a cópia do cartão? O progresso fora dos slots pode ser perdido.")) {
+        return "A sessão continua sem mudanças.";
+      }
+      sessionStorage.setItem(seletorCartao, JSON.stringify({escopo, n}));
+      jogoAberto = false;
+      location.reload();
+      return "Reabrindo o jogo com o cartão selecionado.";
+    },
+  });
+});
+
 
 function falha(mensagem: string, reiniciar = false): void {
   aviso.textContent = mensagem;
@@ -87,6 +161,7 @@ function falha(mensagem: string, reiniciar = false): void {
     soltarGamepad();
     falhaDoNucleo = true;
     jogoAberto = false;
+    atualizarPainelCartoes();
     estado.textContent = "A emulação foi interrompida. O arquivo original não foi alterado.";
     input.disabled = true;
     elemento("seletor-iso").hidden = true;
@@ -101,10 +176,16 @@ function falha(mensagem: string, reiniciar = false): void {
 async function carregarNucleo(): Promise<VmPs2> {
   if (vm) return vm;
   const base = new URL("./runtime/", window.location.href);
-  const codigo = new URL("Play.js", base).href;
+  function arquivoDoNucleo(nome: string) {
+    const url = new URL(nome, base);
+    // Mantém JS, WASM e worker da mesma compilação no cache do navegador.
+    url.searchParams.set("v", VERSAO_NUCLEO);
+    return url.href;
+  }
+  const codigo = arquivoDoNucleo("Play.js");
   const modulo: { default: InstanciarPs2 } = await import(/* @vite-ignore */ codigo);
   const instancia = await modulo.default({
-    locateFile: (arquivo) => new URL(arquivo, base).href,
+    locateFile: arquivoDoNucleo,
     mainScriptUrlOrBlob: codigo,
     onAbort: () => falha("O núcleo encontrou um problema. Tente outro disco ou navegador.", true),
   });
@@ -143,6 +224,34 @@ async function abrir(arquivo: File): Promise<void> {
     const nome = arquivo.name;
     vm = await carregarNucleo();
     if (falhaDoNucleo) return;
+    estadosPs2 = suportaEstadosPs2(vm) ? prepararEstadosPs2(vm) : undefined;
+    await modSessao;
+    donoCartao = donoSessao();
+    if (donoCartao && idJogoPs2 && /^[a-f0-9-]{36}$/i.test(idJogoPs2)) {
+      // O mesmo item da biblioteca pode ter a ISO substituída. O fingerprint
+      // de regiões do disco impede abrir o cartão da edição antiga por engano.
+      const bloco = 65536;
+      const amostras = [0, Math.floor(arquivo.size/2), Math.max(0,arquivo.size-bloco)]
+        .map(p => arquivo.slice(p,p+bloco));
+      const bytes = await new Blob([String(arquivo.size), ...amostras]).arrayBuffer();
+      const hash = await crypto.subtle.digest("SHA-256", bytes);
+      const marca = Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2,"0")).join("");
+      escopoCartao = "ps2:" + donoCartao + ":" + idJogoPs2 + ":" + marca;
+    } else escopoCartao = null;
+    if (escopoCartao) {
+      let escolha: {escopo?: unknown; n?: unknown} | null = null;
+      try {
+        escolha = JSON.parse(sessionStorage.getItem(seletorCartao) ?? "null");
+        sessionStorage.removeItem(seletorCartao);
+      } catch { /* Navegador sem armazenamento de sessão. */ }
+      if (escolha?.escopo === escopoCartao && typeof escolha.n === "number") {
+        const slots = await modSlots;
+        if (!slots || donoCartao !== donoSessao()) throw Error("Não foi possível abrir a cópia do cartão.");
+        const dados = await slots.lerSlot(escopoCartao, escolha.n);
+        if (donoCartao !== donoSessao()) throw Error("A conta mudou antes de carregar a cópia do cartão.");
+        restaurarCartoesPs2(vm.FS, dados);
+      }
+    }
     vm.discImageDevice = new DiscoPs2(vm, arquivo, (m) => falha(m, true));
     const nucleo = vm;
     ultimoQuadro = performance.now();
@@ -154,6 +263,10 @@ async function abrir(arquivo: File): Promise<void> {
     // Contar os quadros que o próprio núcleo produz, não o refresh do browser.
     let algumQuadro = false;
     medicao = window.setInterval(() => {
+      if (estadosPs2?.ocupado) {
+        ultimoQuadro = performance.now();
+        return;
+      }
       let quadros: number;
       try { quadros = nucleo.getFrames(); nucleo.clearStats(); }
       catch { falha("O núcleo PS2 interrompeu a partida. Esta versão pode não ser compatível com o jogo.", true); return; }
@@ -164,6 +277,7 @@ async function abrir(arquivo: File): Promise<void> {
           algumQuadro = true;
           aviso.hidden = true;
           mostrarSessao(true);
+          atualizarPainelCartoes();
           tela.focus({ preventScroll: true });
         }
         fps.textContent = `${quadros} quadros/s`;
@@ -178,8 +292,10 @@ async function abrir(arquivo: File): Promise<void> {
     intervalAbertura = window.setTimeout(() => {
       if (!algumQuadro) falha("O núcleo ainda não produziu imagem. Este disco pode não ser compatível.");
     }, 18000);
-  } catch {
-    falha("Não foi possível iniciar a emulação. Tente outro disco ou navegador.", true);
+  } catch (erro) {
+    falha(erro instanceof Error && /cartão/i.test(erro.message)
+      ? erro.message + " Volte à biblioteca e tente de novo sem a cópia."
+      : "Não foi possível iniciar a emulação. Tente outro disco ou navegador.", true);
   }
 }
 
@@ -195,11 +311,39 @@ const controles = [
   ["R←", "KeyJ", "Analógico direito para esquerda"], ["R→", "KeyL", "Analógico direito para direita"],
 ] as const;
 const soltarTodos: Array<() => void> = [];
+// O layout não troca o mapeamento do núcleo: cada botão continua emitindo a tecla original.
+toque.classList.add("ng-ps2-shell");
+const gruposToque = {
+  ombrosE: "Gatilhos esquerdos", ombrosD: "Gatilhos direitos", direcional: "Direcional",
+  acao: "Botões de ação", centro: "Start e Select", analogicoE: "Analógico esquerdo",
+  analogicoD: "Analógico direito",
+} as const;
+type GrupoToque = keyof typeof gruposToque;
+const areasToque = new Map<GrupoToque, HTMLDivElement>();
+for (const [posicao, nome] of Object.entries(gruposToque) as [GrupoToque, string][]) {
+  const area = document.createElement("div");
+  area.dataset.grupo = posicao;
+  area.setAttribute("role", "group");
+  area.setAttribute("aria-label", nome);
+  areasToque.set(posicao, area);
+  toque.appendChild(area);
+}
+const layoutToque: Record<string, [GrupoToque, string]> = {
+  ArrowUp: ["direcional", "cima"], ArrowDown: ["direcional", "baixo"], ArrowLeft: ["direcional", "esquerda"], ArrowRight: ["direcional", "direita"],
+  KeyS: ["acao", "cima"], KeyZ: ["acao", "baixo"], KeyA: ["acao", "esquerda"], KeyX: ["acao", "direita"],
+  Enter: ["centro", "start"], Backspace: ["centro", "select"],
+  Digit1: ["ombrosE", "um"], Digit2: ["ombrosE", "dois"], Digit3: ["analogicoE", "centro"],
+  Digit8: ["ombrosD", "um"], Digit9: ["ombrosD", "dois"], Digit0: ["analogicoD", "centro"],
+  KeyT: ["analogicoE", "cima"], KeyG: ["analogicoE", "baixo"], KeyF: ["analogicoE", "esquerda"], KeyH: ["analogicoE", "direita"],
+  KeyI: ["analogicoD", "cima"], KeyK: ["analogicoD", "baixo"], KeyJ: ["analogicoD", "esquerda"], KeyL: ["analogicoD", "direita"],
+};
 
 for (const [rotulo, codigo, nome] of controles) {
   const botao = document.createElement("button");
   botao.type = "button";
-  botao.textContent = rotulo;
+  const [grupo, posicao] = layoutToque[codigo];
+  botao.dataset.posicao = posicao;
+  botao.textContent = grupo.startsWith("analogico") && posicao !== "centro" ? rotulo.slice(1) : rotulo;
   botao.setAttribute("aria-label", nome);
   const pressionados = new Set<number>();
   const emitir = (pressionado: boolean) => {
@@ -210,7 +354,7 @@ for (const [rotulo, codigo, nome] of controles) {
     if (pressionados.delete(ev.pointerId) && !pressionados.size) emitir(false);
   };
   botao.addEventListener("pointerdown", (ev) => {
-    if (!jogoAberto || falhaDoNucleo) return;
+    if (!jogoAberto || falhaDoNucleo || (ev.pointerType === "mouse" && ev.button !== 0)) return;
     ev.preventDefault();
     botao.setPointerCapture(ev.pointerId);
     if (!pressionados.size) emitir(true);
@@ -219,11 +363,31 @@ for (const [rotulo, codigo, nome] of controles) {
   botao.addEventListener("pointerup", soltar);
   botao.addEventListener("pointercancel", soltar);
   botao.addEventListener("lostpointercapture", soltar);
+  const tecla = (ev: KeyboardEvent) => ev.code === "Space" || ev.code === "Enter";
+  const idTeclado = -1;
+  botao.addEventListener("keydown", ev => {
+    if (!tecla(ev)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!jogoAberto || falhaDoNucleo || pressionados.has(idTeclado)) return;
+    if (!pressionados.size) emitir(true);
+    pressionados.add(idTeclado);
+  });
+  const soltarTecla = () => {
+    if (pressionados.delete(idTeclado) && !pressionados.size) emitir(false);
+  };
+  botao.addEventListener("keyup", ev => {
+    if (!tecla(ev)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    soltarTecla();
+  });
+  botao.addEventListener("blur", soltarTecla);
   soltarTodos.push(() => {
     if (pressionados.size) emitir(false);
     pressionados.clear();
   });
-  toque.appendChild(botao);
+  areasToque.get(grupo)?.appendChild(botao);
 }
 const moduloGamepad = new URL("/games-player/gamepad.mjs", window.location.origin).href;
 const painelGamepad = ajustes.querySelector<HTMLFieldSetElement>("[data-gamepad]");
@@ -266,7 +430,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 function voltarBiblioteca(): void {
-  if (!jogoAberto || window.confirm("Voltar encerra esta sessão. O piloto não guarda os saves ao sair.")) {
+  if (!jogoAberto || window.confirm("Voltar encerra a sessão. O progresso que não foi salvo em um slot pode ser perdido.")) {
     jogoAberto = false; // A pessoa já confirmou a saída; evite um segundo aviso nativo.
     window.location.assign("/gestao/games?aba=biblioteca");
   }

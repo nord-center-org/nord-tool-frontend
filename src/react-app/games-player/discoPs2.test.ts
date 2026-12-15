@@ -50,8 +50,8 @@ test("erro não confirma leitura parcial nem altera os bytes do heap", () => {
 test("snapshots JS e WASM são os mesmos auditados e acompanhados da licença", async () => {
   const pasta = new URL("../../../public/games-player/ps2/runtime/", import.meta.url);
   for (const [arquivo, hash] of [
-    ["Play.js", "c4be1ce908181d7ab21aa7e4bd5c046a739239018b4e659ef57cc33526879224"],
-    ["Play.wasm", "fb6788e6baa1a7e7af90cb2b8395d91d34d0f2d38d1887610c45fc6e2b149edd"],
+    ["Play.js", "45445545f6334723ada7b35233b4d0fe894057de7deb4aecb74a1359e62b8d25"],
+    ["Play.wasm", "81f8504e61580166cc390e4b377a53364c9381882a78625bda77fbf00f01dfcb"],
   ]) {
     assert.equal(createHash("sha256").update(await readFile(new URL(arquivo, pasta))).digest("hex"), hash);
   }

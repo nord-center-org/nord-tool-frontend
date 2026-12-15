@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import { aplicarAcaoDomino, criarEstadoDomino, proximaRodadaDomino, temJogadaDomino, type EstadoDomino, type PontaDomino } from "@/react-app/utils/games/domino";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -150,6 +151,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   }
   redimensionar();
   return {
+    slot: criarSlotNativo("domino", [modo], vagas, () => ({ estado, passo, semente, selecionadas, lados, entradasAnt, pensaEm, fimRodadaEm, terminou, ultimoEvento }), novo => { estado = novo.estado; passo = novo.passo; semente = novo.semente; selecionadas = novo.selecionadas; lados = novo.lados; entradasAnt = novo.entradasAnt; pensaEm = novo.pensaEm; fimRodadaEm = novo.fimRodadaEm; terminou = novo.terminou; ultimoEvento = novo.ultimoEvento; privados.clear(); eventos = []; }),
     iniciarRodada, passo: passoJogo, desenhar,
     placar(): InfoPlacar {
       const restante = Math.max(0, timeLimit - passo);

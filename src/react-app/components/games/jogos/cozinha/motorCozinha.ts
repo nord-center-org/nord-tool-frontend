@@ -1,3 +1,4 @@
+import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
@@ -231,6 +232,7 @@ export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo
   const DIR: Record<string, [number, number]> = { cima: [0, -1], baixo: [0, 1], esquerda: [-1, 0], direita: [1, 0] };
 
   return {
+    slot: criarSlotNativo("cozinha", [modo, tema], vagas, () => ({ estado, tempo }), novo => { estado = novo.estado; tempo = novo.tempo; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaCozinha({ modo, tema, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = [];

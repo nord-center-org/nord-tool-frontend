@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { copiarGaleriaNoAndroid, ponteGaleria } from "./exportarGaleria.ts";
+import { baixarCopiaGaleria, copiarGaleriaNoAndroid, ponteGaleria } from "./exportarGaleria.ts";
 
 function preparar(falha: "parte" | "fim" | null = null) {
   const partes: Uint8Array[] = [];
@@ -66,6 +66,49 @@ test("APK 14 recebe em pedaços, sem afirmar sucesso do Download em segundo plan
   assert.ok(nomes.every(nome => /^x-copia-[a-f0-9]{16}\.webm$/.test(nome)));
   assert.notEqual(nomes[0], nomes[1]);
   assert.equal(ponteGaleria({ NordAndroid: { inicioArquivo: () => "incompleta" } }), null);
+});
+
+test("uma ponte parcial não oculta os métodos válidos do APK anterior", async () => {
+  let gravou = false;
+  const ponte = {
+    iniciarCopiaGaleria: "not-a-function",
+    inicioArquivo: () => "legado",
+    parteArquivo: () => { gravou = true; return true; },
+    fimArquivo: () => {},
+    cancelarArquivo: () => {},
+  };
+  const detectada = ponteGaleria({ NordAndroid: ponte });
+  assert.ok(detectada);
+  assert.equal(await copiarGaleriaNoAndroid(new Blob(["vídeo"]), "ensaio.webm", "video/webm", detectada, () => {}), "enviada");
+  assert.ok(gravou);
+});
+
+test("só solicita o download de um APK antigo se a interceptação blob estiver instalada", async (t) => {
+  const blob = new Blob(["vídeo"], { type: "video/webm" });
+  const anterior = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { value: { userAgent: "NordToolAndroid/7.0" }, configurable: true });
+  t.after(() => { if (anterior) Object.defineProperty(globalThis, "navigator", anterior); else Reflect.deleteProperty(globalThis, "navigator"); });
+  const callbacks: (() => void)[] = [];
+  let clicou = 0;
+  let removeu = 0;
+  const janela = { __nordAndroid: false, setTimeout: (f: () => void) => callbacks.push(f) };
+  const link = { href: "", download: "", rel: "", click: () => clicou++, remove: () => removeu++ };
+  t.mock.method(URL, "createObjectURL", (recebido: Blob) => { assert.equal(recebido, blob); return "blob:teste"; });
+  const revogar = t.mock.method(URL, "revokeObjectURL", () => {});
+  Object.defineProperty(globalThis, "window", { value: janela, configurable: true });
+  Object.defineProperty(globalThis, "document", { value: { createElement: () => link, body: { appendChild: () => {} } }, configurable: true });
+  t.after(() => { Reflect.deleteProperty(globalThis, "window"); Reflect.deleteProperty(globalThis, "document"); });
+  await assert.rejects(baixarCopiaGaleria(blob, "ensaio.webm", blob.type, () => {}), /Não desinstale/);
+  assert.equal(clicou, 0);
+  janela.__nordAndroid = true;
+  assert.equal(await baixarCopiaGaleria(blob, "ensaio.webm", blob.type, () => {}), "enviada");
+  assert.equal(link.download, "ensaio.webm");
+  assert.equal(clicou, 1);
+  assert.equal(removeu, 0);
+  assert.equal(revogar.mock.calls.length, 0);
+  callbacks.forEach(f => f());
+  assert.equal(removeu, 1);
+  assert.equal(revogar.mock.calls.length, 1);
 });
 
 test("um blob vazio não abre uma cópia no Android", async () => {
