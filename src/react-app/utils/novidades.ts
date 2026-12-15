@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-domino-3d",
+    data: "2026-12-15",
+    titulo: "Dominó em 3D",
+    texto: "Mesa de madeira, peças em relevo e as duas pontas destacadas, inclusive quando a partida enche o tabuleiro.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
