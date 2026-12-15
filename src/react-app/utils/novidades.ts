@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-usurper-3d",
+    data: "2026-12-15",
+    titulo: "Usurper em 2.5D",
+    texto: "Corra pelo Castelo, pela Floresta e pelas Nuvens com plataformas 3D, avatares articulados e novos efeitos de pulo e investida.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
