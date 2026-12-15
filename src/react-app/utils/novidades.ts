@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-dynamike-rush-3d",
+    data: "2026-12-15",
+    titulo: "Dynamike Rush em 3D",
+    texto: "Cavernas em relevo, minérios facetados, mineiros articulados e carrinhos de entrega redesenhados.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
