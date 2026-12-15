@@ -6,6 +6,7 @@ import {
 } from "@/react-app/utils/games/defesa";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
+import { criarCenaTowerDefense, posicaoDefesa } from "./CenaTowerDefense";
 import { som } from "../../audio/sintetizador";
 import { CORES_JOGADORES, desenharCorpo, folhaDoCorpo } from "../../central/sprites";
 
@@ -21,15 +22,23 @@ export const ICONE_TORRE: Record<TipoTorre, string> = { flecha: "🏹", canhao: 
 const COR_INIMIGO: Record<TipoInimigo, string> = { normal: "#dc2626", rapido: "#f59e0b", blindado: "#6b7280", chefe: "#7e22ce" };
 const RAIO_INIMIGO: Record<TipoInimigo, number> = { normal: 0.35, rapido: 0.28, blindado: 0.45, chefe: 0.8 };
 
-/** Motor da Tower Defense (canvas 2D, vista de cima): estrada, pontos de obra, torres, inimigos, cristais e a base. */
+/** Tower Defense: o mesmo motor dirige a cena 3D, o canvas 2D e o espelho. */
 export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoDefesa, mapa: MapaDefesa, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mapa da Tower Defense");
-  canvas.className = "rounded-lg";
+  canvas.setAttribute("aria-label", "Mapa de Tower Defense");
+  canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   const M = MAPAS_DEFESA[mapa];
-  const folhas = vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
+  const palco = criarCenaTowerDefense(caixa, canvas, vagas, mapa);
+  type Pos = { x: number; y: number };
+  let folhas: HTMLCanvasElement[] | undefined;
+  let anteriores: Pos[] = [];
+  let inimigosAntes = new Map<number, Pos>();
+  function capturar(e: EstadoDefesa | null) {
+    anteriores = e?.jogadores.map(({x,y})=>({x,y})) ?? [];
+    inimigosAntes = new Map(e?.inimigos.map(({id,x,y})=>[id,{x,y}]) ?? []);
+  }
   let estado: EstadoDefesa | null = null;
   let pendentes: unknown[] = [];
   let w = 0, h = 0, t = 20, tempo = 0;
@@ -42,14 +51,17 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   function redimensionar() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(1, caixa.clientWidth - 8), ch = Math.max(1, caixa.clientHeight - 8);
-    t = Math.max(6, Math.min(cw / LARGURA, ch / ALTURA));
+    t = Math.max(1, Math.min(cw / LARGURA, ch / ALTURA));
     w = t * LARGURA; h = t * ALTURA;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fundo = null;
+    palco?.redimensionar(w,h);
   }
   redimensionar();
+  const observador = new ResizeObserver(redimensionar);
+  observador.observe(caixa);
 
   /** Chão, estrada e pontos de obra não mudam: desenha uma vez num canvas à parte. */
   function desenharFundo() {
@@ -97,44 +109,52 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   }
 
   return {
-    slot: criarSlotNativo("defesa", [modo, mapa], vagas, () => ({ estado, tempo, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; faixa = novo.faixa; fundo = null; pendentes = []; }),
+    slot: criarSlotNativo("defesa", [modo, mapa], vagas, () => ({ estado, tempo, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; faixa = novo.faixa; fundo = null; pendentes = []; palco?.zerar(); capturar(estado); parts.length = 0; raios.length = 0; textos.length = 0; }),
     iniciarRodada() {
       estado = novaPartidaDefesa({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       parts.length = 0; raios.length = 0; textos.length = 0; faixa = null; pendentes = [];
+      palco?.zerar(); capturar(estado);
     },
     passo(entradas: Entrada[]) {
       const e = estado;
       if (!e) return null;
       const fim = () => ({ vencedor: e.vencedor, pontos: e.jogadores.map(j => j.pontos) });
       if (e.terminado) return fim();
+      capturar(e);
       passoDefesa(e, entradas);
       efeitosDoPasso(e);
       if (pendentes.length < 400) pendentes.push(...e.eventos);
       return e.terminado ? fim() : null;
     },
-    desenhar(_alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
+    desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const e = estado;
       if (!e) return;
       tempo += dt;
-      if (!fundo) desenharFundo();
+      const fim = fase === "fimRodada" || fase === "fimPartida";
+      const lerp = fase === "jogando" ? alfa : 1;
+      const visual = palco?.desenhar(e, anteriores, inimigosAntes, lerp, dt, tempo, fim, vencedor) ?? false;
+      canvas.dataset.visual = visual ? "3d" : "2d";
+      if (!visual && !fundo) desenharFundo();
       ctx.clearRect(0, 0, w, h);
-      if (fundo) ctx.drawImage(fundo, 0, 0, w, h);
+      if (!visual && fundo) ctx.drawImage(fundo, 0, 0, w, h);
       // Base.
       const bx = BASE.x * t, by = BASE.y * t;
-      ctx.fillStyle = "#475569"; ctx.fillRect(bx - t * 1.1, by - t * 1.3, t * 2.2, t * 2.2);
-      ctx.fillStyle = "#64748b"; for (let k = 0; k < 3; k++) ctx.fillRect(bx - t * 1.1 + k * t * 0.8, by - t * 1.6, t * 0.6, t * 0.4);
-      ctx.fillStyle = "#1e293b"; ctx.fillRect(bx - t * 0.3, by + t * 0.2, t * 0.6, t * 0.7);
+      if (!visual) {
+        ctx.fillStyle = "#475569"; ctx.fillRect(bx - t * 1.1, by - t * 1.3, t * 2.2, t * 2.2);
+        ctx.fillStyle = "#64748b"; for (let k = 0; k < 3; k++) ctx.fillRect(bx - t * 1.1 + k * t * 0.8, by - t * 1.6, t * 0.6, t * 0.4);
+        ctx.fillStyle = "#1e293b"; ctx.fillRect(bx - t * 0.3, by + t * 0.2, t * 0.6, t * 0.7);
+      }
       ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(bx - t * 1.1, by + t * 1.05, t * 2.2, 5);
       ctx.fillStyle = e.vidaBase > VIDA_BASE * 0.3 ? "#22c55e" : "#ef4444"; ctx.fillRect(bx - t * 1.1, by + t * 1.05, (t * 2.2 * e.vidaBase) / VIDA_BASE, 5);
       // Cristais.
-      for (const c of e.cristais) {
+      if (!visual) for (const c of e.cristais) {
         const s = 1 + Math.sin(tempo * 4 + c.id) * 0.1;
         ctx.fillStyle = "#a855f7"; ctx.beginPath();
         ctx.moveTo(c.x * t, (c.y - 0.4 * s) * t); ctx.lineTo((c.x + 0.28) * t, c.y * t); ctx.lineTo(c.x * t, (c.y + 0.4 * s) * t); ctx.lineTo((c.x - 0.28) * t, c.y * t);
         ctx.closePath(); ctx.fill(); ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.fillRect((c.x - 0.06) * t, (c.y - 0.2) * t, t * 0.1, t * 0.2);
       }
       // Torres.
-      for (const tr of e.torres) {
+      if (!visual) for (const tr of e.torres) {
         const p = PONTOS_OBRA[tr.ponto];
         ctx.fillStyle = "#57534e"; ctx.beginPath(); ctx.arc(p.x * t, p.y * t, t * 0.55, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = COR_TORRE[tr.tipo]; ctx.beginPath(); ctx.arc(p.x * t, p.y * t, t * 0.42, 0, Math.PI * 2); ctx.fill();
@@ -146,12 +166,15 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       for (const i of e.inimigos) {
         const r = RAIO_INIMIGO[i.tipo];
         const lento = e.passo < i.lentoAte;
-        ctx.fillStyle = COR_INIMIGO[i.tipo]; ctx.beginPath(); ctx.arc(i.x * t, i.y * t, r * t, 0, Math.PI * 2); ctx.fill();
-        if (lento) { ctx.strokeStyle = "#bae6fd"; ctx.lineWidth = 2; ctx.stroke(); }
-        ctx.fillStyle = "#fff"; ctx.fillRect((i.x - r * 0.5) * t, (i.y - r * 0.3) * t, t * r * 0.3, t * r * 0.3); ctx.fillRect((i.x + r * 0.2) * t, (i.y - r * 0.3) * t, t * r * 0.3, t * r * 0.3);
+        const p = posicaoDefesa(i,inimigosAntes.get(i.id),lerp);
+        if (!visual) {
+          ctx.fillStyle = COR_INIMIGO[i.tipo]; ctx.beginPath(); ctx.arc(p.x * t, p.y * t, r * t, 0, Math.PI * 2); ctx.fill();
+          if (lento) { ctx.strokeStyle = "#bae6fd"; ctx.lineWidth = 2; ctx.stroke(); }
+          ctx.fillStyle = "#fff"; ctx.fillRect((p.x - r * 0.5) * t, (p.y - r * 0.3) * t, t * r * 0.3, t * r * 0.3); ctx.fillRect((p.x + r * 0.2) * t, (p.y - r * 0.3) * t, t * r * 0.3, t * r * 0.3);
+        }
         if (i.hp < i.hpMax) {
-          ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect((i.x - r) * t, (i.y - r - 0.25) * t, t * r * 2, 3);
-          ctx.fillStyle = "#4ade80"; ctx.fillRect((i.x - r) * t, (i.y - r - 0.25) * t, (t * r * 2 * Math.max(0, i.hp)) / i.hpMax, 3);
+          ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect((p.x - r) * t, (p.y - r - 0.25) * t, t * r * 2, 3);
+          ctx.fillStyle = "#4ade80"; ctx.fillRect((p.x - r) * t, (p.y - r - 0.25) * t, (t * r * 2 * Math.max(0, i.hp)) / i.hpMax, 3);
         }
       }
       // Engenheiros, com a torre escolhida em cima e o alcance dela quando está num ponto de obra.
@@ -167,13 +190,17 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           ctx.fillStyle = "rgba(15,23,42,.8)"; const tw = ctx.measureText(preco).width + 10; ctx.fillRect(p.x * t - tw / 2, (p.y - 2.1) * t - 9, tw, 18);
           ctx.fillStyle = "#fde68a"; ctx.fillText(preco, p.x * t, (p.y - 2.1) * t);
         }
-        const comemora = (fase === "fimRodada" || fase === "fimPartida") && vencedor === k;
-        desenharCorpo(ctx, folhas[k], j.mira.x < 0 ? "esquerda" : "direita", comemora ? "vitoria" : "parado", tempo + k * 0.3, j.x * t, (j.y + 0.5) * t, t * 1.3);
-        ctx.fillStyle = CORES_JOGADORES[k % 8]; ctx.beginPath(); ctx.arc(j.x * t, (j.y - 1.1) * t, t * 0.3, 0, Math.PI * 2); ctx.fill();
-        ctx.font = `${Math.max(9, t * 0.36)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(ICONE_TORRE[j.escolha], j.x * t, (j.y - 1.1) * t);
+        const onde = posicaoDefesa(j, anteriores[k], lerp);
+        const comemora = fim && vencedor === k;
+        if (!visual) {
+          folhas ??= vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
+          desenharCorpo(ctx, folhas[k], j.mira.x < 0 ? "esquerda" : "direita", comemora ? "vitoria" : Math.abs(j.x - (anteriores[k]?.x ?? j.x)) + Math.abs(j.y - (anteriores[k]?.y ?? j.y)) > .001 ? "andando" : "parado", tempo + k * 0.3, onde.x * t, (onde.y + 0.5) * t, t * 1.3);
+        }
+        ctx.fillStyle = CORES_JOGADORES[k % 8]; ctx.beginPath(); ctx.arc(onde.x * t, (onde.y - 1.1) * t, t * 0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.font = `${Math.max(9, t * 0.36)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(ICONE_TORRE[j.escolha], onde.x * t, (onde.y - 1.1) * t);
       });
       ctx.fillStyle = "#fef08a";
-      for (const b of e.balas) { ctx.beginPath(); ctx.arc(b.x * t, b.y * t, t * 0.1, 0, Math.PI * 2); ctx.fill(); }
+      if (!visual) for (const b of e.balas) { ctx.beginPath(); ctx.arc(b.x * t, b.y * t, t * 0.1, 0, Math.PI * 2); ctx.fill(); }
       for (let k = raios.length - 1; k >= 0; k--) {
         const r = raios[k]; r.t += dt;
         if (r.t > 0.15) { raios.splice(k, 1); continue; }
@@ -195,10 +222,13 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       }
       ctx.globalAlpha = 1;
       // Ouro, onda e vida da base.
-      ctx.fillStyle = "rgba(15,23,42,.8)"; ctx.fillRect(w / 2 - 140, 6, 280, 28);
-      ctx.fillStyle = "#e2e8f0"; ctx.font = "800 13px system-ui";
+      ctx.font = "800 " + (w < 430 ? 11 : 13) + "px system-ui";
       const onda = e.fase === "intervalo" ? `próxima onda em ${Math.ceil((e.faseAte - e.passo) / 60)}s` : `onda ${e.onda}${e.modo === "cooperativo" ? `/${e.meta}` : ""}`;
-      ctx.fillText(`💰 ${e.ouro} · 🏰 ${e.vidaBase}/${VIDA_BASE} · ${onda}`, w / 2, 20);
+      const resumo = `💰 ${e.ouro} · 🏰 ${e.vidaBase}/${VIDA_BASE} · ${onda}`;
+      const hw=Math.min(w-6,ctx.measureText(resumo).width+20);
+      ctx.fillStyle="#0b1526df";ctx.fillRect((w-hw)/2,6,hw,25);
+      ctx.fillStyle="#e2e8f0";
+      ctx.fillText(resumo,w/2,18,Math.max(1,hw-7));
       if (faixa) {
         faixa.t += dt;
         if (faixa.t > 2.2) faixa = null;
@@ -215,12 +245,14 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       };
     },
     redimensionar,
-    destruir() { canvas.remove(); },
+    destruir() { observador.disconnect(); palco?.destruir(); canvas.remove(); },
     quadro() { return estado ? serializar({ ...estado, eventos: [] }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
     aplicar(s: unknown, eventos: unknown[]) {
       const e = desserializar(s) as EstadoDefesa | null;
       if (!e || !Array.isArray(e.jogadores)) return;
+      if (estado && e.passo < estado.passo) { palco?.zerar(); parts.length = 0; raios.length = 0; textos.length = 0; faixa = null; }
+      capturar(estado && e.passo >= estado.passo ? estado : e);
       estado = e;
       e.eventos = eventos.map(x => desserializar(x)) as EventoDefesa[];
       efeitosDoPasso(e);

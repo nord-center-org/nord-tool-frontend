@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-tower-defense-3d",
+    data: "2026-12-15",
+    titulo: "Tower Defense em 3D",
+    texto: "Proteja a base no Campo, no Vulcão e na Geleira com torres e inimigos modelados em 3D. Os caminhos, alcances e saves continuam iguais.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
