@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-dungeon-knight-3d",
+    data: "2026-12-15",
+    titulo: "Dungeon Knight em 3D",
+    texto: "Explore pedra, gelo e fornalha com cavaleiros articulados, monstros em 3D e portas e armadilhas animadas. As regras e os saves continuam iguais.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
