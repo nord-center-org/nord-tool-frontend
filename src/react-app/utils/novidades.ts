@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-guitar-hero-3d",
+    data: "2026-12-15",
+    titulo: "Guitar hero em 3D",
+    texto: "Palco com luzes, notas em relevo e até oito pistas em uma grade que se ajusta à tela.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
