@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-big-boss-3d",
+    data: "2026-12-15",
+    titulo: "Big Boss em 3D",
+    texto: "Três arenas com chefes esculpidos, heróis articulados e avisos de ataque que continuam alinhados ao chão.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-games-dynamike-rush-3d",
     data: "2026-12-15",
     titulo: "Dynamike Rush em 3D",
