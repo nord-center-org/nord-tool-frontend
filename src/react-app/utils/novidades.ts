@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-arena-elemental-3d",
+    data: "2026-12-15",
+    titulo: "Arena Elemental em 3D",
+    texto: "Três arenas ganharam cenários e lutadores em 3D, com animações próprias para corrida, salto, ataque e forma suprema.",
+    onde: { rotulo: "Nord Games → Biblioteca", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-09-menu-reorganizado",
     data: "2026-12-09",
     titulo: "Menu reorganizado",
