@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-space-run-3d",
+    data: "2026-12-15",
+    titulo: "Space Run em 3D",
+    texto: "Pilote naves modeladas em 3D nos três setores, veja o próximo anel com mais clareza e atravesse as bordas sem deixar um rastro cortando a tela.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
