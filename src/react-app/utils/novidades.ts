@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-parkour-3d",
+    data: "2026-12-15",
+    titulo: "Parkour de Precisão em 2.5D",
+    texto: "Corra no Templo, no Cânion e na Fábrica com corredores em 3D, pistas com relevo e novas animações de salto e dash.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-09-menu-reorganizado",
     data: "2026-12-09",
     titulo: "Menu reorganizado",
