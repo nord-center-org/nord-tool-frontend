@@ -20,12 +20,12 @@ export const PROPORCOES_ESTUDIO = {
   larguraRosto:"Largura do rosto", alturaRosto:"Comprimento do rosto",
   tamanhoOlho:"Tamanho dos olhos", distanciaOlhos:"Distância entre os olhos",
   nariz:"Projeção do nariz", larguraBoca:"Largura da boca",
-  alturaCorpo:"Altura do corpo", larguraCorpo:"Largura do corpo",
+  genero:"Corpo feminino ↔ masculino", alturaCorpo:"Altura", peso:"Peso", musculatura:"Musculatura",
+  proporcoes:"Proporções (comuns ↔ atléticas)", busto:"Busto",
   mandibula:"Largura da mandíbula", queixo:"Comprimento do queixo", labios:"Volume dos lábios", macas:"Maçãs do rosto", orelhas:"Tamanho das orelhas",
-  ombros:"Largura dos ombros", peito:"Volume do peito", cintura:"Cintura", quadril:"Quadril", barriga:"Barriga", pernas:"Comprimento das pernas", bracos:"Braços (musculatura)",
 } as const;
 export const CAMPOS_ROSTO = ["larguraRosto","alturaRosto","tamanhoOlho","distanciaOlhos","nariz","larguraBoca","mandibula","queixo","labios","macas","orelhas"] as const satisfies readonly CampoProporcao[];
-export const CAMPOS_CORPO = ["alturaCorpo","larguraCorpo","ombros","peito","cintura","quadril","barriga","pernas","bracos"] as const satisfies readonly CampoProporcao[];
+export const CAMPOS_CORPO = ["genero","alturaCorpo","peso","musculatura","proporcoes","busto"] as const satisfies readonly CampoProporcao[];
 export const ROTULOS_CORTE: Record<CorteEstudio,string> = {lateral:"Repartido de lado",undercut:"Undercut",degrade:"Degradê",pixie:"Pixie",ondasLongas:"Ondas longas",coqueAlto:"Coque alto"};
 export const ROTULOS_ESTAMPA = {lisa:"Lisa",listrada:"Listrada",xadrez:"Xadrez (flanela)",riscas:"Riscas finas",camuflada:"Camuflada"} as const;
 export const ROTULOS_CALCA: Record<CorCalca,string> = {padrao:"Do estilo",jeans:"Jeans",preta:"Preta",caqui:"Cáqui",cinza:"Cinza",verdeMilitar:"Verde militar",branca:"Branca"};

@@ -2,6 +2,7 @@ import {useState,type ReactNode} from "react";
 import {Link} from "react-router";
 import {ArrowLeft,LayoutGrid,RotateCcw,Shuffle,Smile} from "lucide-react";
 import AvatarPalco,{type LuzAvatar3D,type VistaAvatar3D} from "@/react-app/components/avatar/AvatarPalco";
+import {valorMedidaCorpo,type MedidasCorpo} from "@/react-app/components/avatar/corpoHumano";
 import PreviaFlutuanteAvatar from "@/react-app/components/avatar/PreviaFlutuanteAvatar";
 import OpcoesGeradasAvatar from "@/react-app/components/avatar/OpcoesGeradasAvatar";
 import {
@@ -88,7 +89,10 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
     mudar({aparencia:{...config.aparencia,[k]:v}});
   };
   const sliders=(campos:readonly CampoProporcao[])=><div className="grid gap-4 sm:grid-cols-2">{campos.map(k=>{
-    const valor=config.medidas[k]??50;
+    const doCorpo=(CAMPOS_CORPO as readonly string[]).includes(k);
+    const valor=doCorpo?valorMedidaCorpo(config.medidas,k as keyof MedidasCorpo,config.aparencia.tracos):config.medidas[k]??50;
+    // O busto só existe na parte feminina da mistura.
+    if(k==="busto"&&valorMedidaCorpo(config.medidas,"genero",config.aparencia.tracos)>=90)return null;
     return <label key={k} className="block min-w-0 text-sm font-semibold text-slate-700">
       <span className="flex justify-between gap-2">{PROPORCOES_ESTUDIO[k]} <output className="tabular-nums text-slate-500">{valor}</output></span>
       <input type="range" min={0} max={100} value={valor} aria-label={PROPORCOES_ESTUDIO[k]} className="mt-1 h-8 w-full accent-teal-700"

@@ -33,7 +33,7 @@ export function lerConfigBaseAvatar(json:string|null):ConfigBaseAvatar{
     const medidas:ConfigBaseAvatar["medidas"]={};
     for(const k of [...CAMPOS_CORPO,...CAMPOS_ROSTO]){
       const v=c.medidas?.[k];
-      if(typeof v==="number"&&Number.isFinite(v)&&v!==50)medidas[k]=Math.max(0,Math.min(100,Math.round(v)));
+      if(typeof v==="number"&&Number.isFinite(v)&&(v!==50||k==="genero"))medidas[k]=Math.max(0,Math.min(100,Math.round(v)));
     }
     const selecao:Record<string,string|boolean>={};
     for(const [k,lista] of Object.entries(opcoes)){
@@ -100,17 +100,13 @@ export function gerarBaseAvatar(c:ConfigBaseAvatar, travas:Travas, sorte=Math.ra
     ap.detalhe=CLARA.has(pele)&&chance(.18)?"sardas":chance(.07)?"pinta":"nenhum";
   }
   if(!travas.roupa){
-    // Um eixo de "massa corporal" puxa largura, cintura, barriga e quadril juntos.
-    const massa=normal(), forte=normal();
-    medidas.alturaCorpo=valor(masc?56:45,11);
-    medidas.larguraCorpo=valor(50+9*massa,5);
-    medidas.ombros=valor((masc?64:42)+4*massa+5*forte,6);
-    medidas.peito=masc?valor(10+6*Math.max(0,massa),5):valor(52+6*massa,12);
-    medidas.cintura=valor((masc?58:44)+10*massa,5);
-    medidas.quadril=valor((masc?38:60)+7*massa,6);
-    medidas.barriga=valor(42+15*Math.max(massa,-.4),6);
-    medidas.pernas=valor(50,8);
-    medidas.bracos=valor((masc?58:44)+8*forte,7);
+    // Corpo: mistura de corpos humanos reais. Os eixos são independentes e ficam perto da média.
+    medidas.genero=valor(masc?86:14,6);
+    medidas.alturaCorpo=valor(50,14);
+    medidas.peso=valor(46,13);
+    medidas.musculatura=valor(masc?56:44,12);
+    medidas.proporcoes=valor(62,12);
+    medidas.busto=valor(50,15);
     const estilo=pesar(ESTILOS);
     ap.estiloRoupa=estilo;
     ap.estampa=pesar<NonNullable<AvatarConfig["estampa"]>>(estilo==="social"?{lisa:6,riscas:2,xadrez:.4}:

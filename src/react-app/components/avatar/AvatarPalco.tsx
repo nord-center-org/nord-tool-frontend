@@ -5,7 +5,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { aplicarOclusaoAvatar, ligarRepousoAvatar, refinarMateriaisAvatar, sombraContatoAvatar } from "./acabamentoAvatar3d";
 import { FUNDOS_BASE, type ConfigBaseAvatar } from "./configBaseAvatar";
 import { protegerRodaAvatar } from "./gestosPalcoAvatar";
-import { montarBaseAvatarBlender } from "./baseAvatarBlender";
+import { carregarCorpoHumano, corpoHumanoPronto, montarBaseAvatarBlender } from "./baseAvatarBlender";
 
 export type VistaAvatar3D = "corpo"|"rosto"|"maos"|"calcados";
 const vistas:Record<VistaAvatar3D,{alvo:number,dist:number,elevar:number}>={
@@ -39,6 +39,15 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
   const [falhou,setFalhou]=useState(false);
   // Se algum aparelho recusar os shaders do acabamento, o avatar volta ao visual anterior em vez de sumir.
   const [semAcabamento,setSemAcabamento]=useState(false);
+  // As formas do corpo humano ficam num arquivo à parte; a cena abre antes e o corpo entra quando chega.
+  const [corpoPronto,setCorpoPronto]=useState(corpoHumanoPronto);
+  const [alturaModelo,setAlturaModelo]=useState(1.7491);
+  useEffect(()=>{
+    if(corpoPronto)return;
+    let vivo=true;
+    carregarCorpoHumano().then(()=>{if(vivo)setCorpoPronto(true);},()=>{if(vivo)setFalhou(true);});
+    return ()=>{vivo=false;};
+  },[corpoPronto]);
   const referenciaAnterior=useRef<{vista:VistaAvatar3D;altura:number;reenquadrar:number}|null>(null);
   useEffect(()=>{
     const el=caixa.current;
@@ -198,10 +207,13 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
   },[]);
   useEffect(()=>{
     const p=render.current;
-    if(!p || falhou) return;
+    if(!p || falhou || !corpoPronto) return;
     // Reagende só o último ajuste de um movimento rápido do controle.
     const id=requestAnimationFrame(()=>{
     const m=montarBaseAvatarBlender(config,bracosLevantados);
+    const corpo=m.raiz.children[0] as T.Mesh;
+    corpo.geometry.computeBoundingBox();
+    if(!bracosLevantados)setAlturaModelo(corpo.geometry.boundingBox!.max.y);
     if(p.modelo){p.cena.remove(p.modelo.raiz);p.modelo.dispose();}
     m.raiz.traverse(obj=>{
       if(obj instanceof T.Mesh){
@@ -232,14 +244,15 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     p.retomar();
     });
     return ()=>cancelAnimationFrame(id);
-  },[config,falhou,bracosLevantados,semAcabamento]);
+  },[config,falhou,bracosLevantados,semAcabamento,corpoPronto]);
   useEffect(()=>{
     const p=render.current;
     if(!p || falhou) return;
     const enquadramento=vistas[vista];
-    const res=1+((config.medidas.alturaCorpo??50)-50)*.003, pernas=((config.medidas.pernas??50)-50)*.0024;
+    // O enquadramento acompanha a altura real do corpo gerado.
+    const res=Math.round(alturaModelo/1.7491*1000)/1000;
     const baseY=bracosLevantados&&vista==="maos"?1.68:enquadramento.alvo;
-    const y=(baseY+pernas*Math.min(1,baseY/.89))*res;
+    const y=baseY*res;
     const anterior=referenciaAnterior.current;
     referenciaAnterior.current={vista,altura:res,reenquadrar};
     const recomecar=!anterior||anterior.vista!==vista||anterior.altura!==res||anterior.reenquadrar!==reenquadrar;
@@ -255,7 +268,7 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     const destino=p.controles.target;
     p.camera.position.set(destino.x+Math.sin(rad)*dist*Math.cos(inclinacao),destino.y+dist*Math.sin(inclinacao),destino.z+Math.cos(rad)*dist*Math.cos(inclinacao));
     if(!p.enquadrarCorpo())p.atualizarCamera();
-  },[vista,angulo,config.medidas.alturaCorpo,config.medidas.pernas,reenquadrar,falhou,bracosLevantados]);
+  },[vista,angulo,alturaModelo,reenquadrar,falhou,bracosLevantados]);
   useEffect(()=>{if(!falhou)render.current?.iluminar(luz);},[luz,falhou]);
   useEffect(()=>{aoGirarRef.current=aoGirar;},[aoGirar]);
 
