@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-operacao-horizonte-3d",
+    data: "2026-12-15",
+    titulo: "Operação Horizonte em 3D",
+    texto: "Costa, Ferrovia e Fortaleza ganharam cenários e personagens 3D. A ação continua lateral, com animações próprias para agentes, drones e veículos.",
+    onde: { rotulo: "Nord Games → Biblioteca", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-09-menu-reorganizado",
     data: "2026-12-09",
     titulo: "Menu reorganizado",
