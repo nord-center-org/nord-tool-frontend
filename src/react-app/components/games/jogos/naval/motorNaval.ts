@@ -1,3 +1,4 @@
+import { arranjarGradesNaval, criarMesaNaval3D, type GradeNavalVisual } from "./MesaNaval3D";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -19,16 +20,16 @@ export type TemaNaval = keyof typeof TEMAS_NAVAL;
 interface Particula { x: number; y: number; vx: number; vy: number; t: number; vida: number; cor: string; r: number }
 
 /**
- * Motor da Naval war (canvas 2D): uma grade por frota no mar animado, com a mira de quem está na vez, fumaça e
- * fogo nos acertos, respingo na água, o casco dos navios afundados e, no fim, todas as frotas reveladas.
+ * Naval war: grades, marcadores e peças navais em 3D com HUD e fallback 2D. A frota rival intacta fica escondida.
  */
 export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoNaval, tema: TemaNaval, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Mar da Naval war");
-  canvas.className = "rounded-lg";
+  canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:12px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   const t = TEMAS_NAVAL[tema];
+  const mesa=criarMesaNaval3D(caixa,canvas,t);
   const folhas = vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
   let estado: EstadoNaval | null = null;
   let pendentes: unknown[] = [];
@@ -40,7 +41,7 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   let faixa: { texto: string; cor: string; t: number } | null = null;
 
   function redimensionar() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(1.65, window.devicePixelRatio || 1);
     w = Math.max(1, caixa.clientWidth - 8);
     h = Math.max(1, caixa.clientHeight - 8);
     canvas.width = Math.round(w * dpr);
@@ -48,28 +49,12 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    mesa?.redimensionar(w,h,dpr);
   }
   redimensionar();
 
-  /** Posição de cada grade: linhas e colunas que deixam as casas maiores. */
-  function layout(e: EstadoNaval) {
-    const k = e.frotas.length;
-    let melhor = { cols: 1, rows: 1, cel: 0 };
-    for (let cols = 1; cols <= k; cols++) {
-      const rows = Math.ceil(k / cols);
-      const cel = Math.min((w - 16) / cols / (N + 0.8), (h - 70) / rows / (N + 2.2));
-      if (cel > melhor.cel) melhor = { cols, rows, cel };
-    }
-    const cel = Math.floor(melhor.cel);
-    const gw = cel * N, bw = cel * (N + 0.8), bh = cel * (N + 2.2);
-    const x0 = (w - bw * melhor.cols) / 2, y0 = 60 + (h - 66 - bh * melhor.rows) / 2;
-    return e.frotas.map((_f, i) => {
-      const linha = Math.floor(i / melhor.cols), col = i % melhor.cols;
-      const naLinha = Math.min(melhor.cols, k - linha * melhor.cols);
-      const desloc = (melhor.cols - naLinha) * bw / 2;
-      return { x: x0 + desloc + col * bw + cel * 0.4, y: y0 + linha * bh + cel * 1.8, cel, gw };
-    });
-  }
+  const observador=new ResizeObserver(redimensionar);observador.observe(caixa);
+  function layout(e:EstadoNaval){return arranjarGradesNaval(w,h,e.frotas.length);}
 
   function centroCasa(e: EstadoNaval, fi: number, c: number) {
     const g = layout(e)[fi];
@@ -78,11 +63,11 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   function explodir(x: number, y: number, cel: number, fogo: boolean) {
-    const n = fogo ? 26 : 16;
+    const n = fogo ? 14 : 12;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = (0.5 + Math.random()) * cel * (fogo ? 3 : 2.2);
-      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - cel * 2, t: 0, vida: 0.5 + Math.random() * 0.5,
-        cor: fogo ? ["#fde047", "#f97316", "#ef4444", "#78716c"][i % 4] : ["#e0f2fe", "#bae6fd", "#ffffff"][i % 3], r: cel * (0.08 + Math.random() * 0.12) });
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, vida: 0.5 + Math.random() * 0.5,
+        cor: fogo ? ["#ffe8d4", "#ffa892", "#e990b7", "#9cbed7"][i % 4] : ["#e0f2fe", "#bae6fd", "#ffffff"][i % 3], r: cel * (0.08 + Math.random() * 0.12) });
     }
   }
 
@@ -154,12 +139,13 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     ctx.restore();
   }
 
-  function desenharGrade(e: EstadoNaval, fi: number, g: { x: number; y: number; cel: number; gw: number }, fase: FasePartida, vencedor: number | null) {
+  function desenharGrade(e: EstadoNaval, fi: number, g: GradeNavalVisual, fase: FasePartida, vencedor: number | null,visual:boolean) {
     const f = e.frotas[fi];
     const { x, y, cel, gw } = g;
     const dono = f.dono;
     const ehVez = e.modo !== "cacada" && dono === e.vez && !e.terminado;
     const alvoAtual = !e.terminado && e.cursor.frota === fi && e.tirosNaVez > 0 && e.passo >= e.esperaAte;
+    if(cel<1)return;
     // Cabeçalho: corpo do dono, nome e navios de pé.
     ctx.textBaseline = "middle";
     if (dono !== null) {
@@ -167,12 +153,12 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       const comemora = (fase === "fimRodada" || fase === "fimPartida") && vencedor === dono;
       desenharCorpo(ctx, folhas[dono], "baixo", comemora ? "vitoria" : "parado", tempo + dono * 0.4, x + cel * 0.6, y - cel * 0.15, cel * 1.6);
       ctx.fillStyle = cor;
-      ctx.font = `700 ${Math.max(11, cel * 0.5)}px system-ui, sans-serif`;
-      ctx.fillText(`${vagas[dono].nome}${ehVez ? "  ◀ na vez" : ""}`, x + cel * 1.4, y - cel * 1.1);
+      ctx.font = `700 ${Math.max(8,Math.min(17,cel*.54))}px system-ui, sans-serif`;
+      ctx.fillText(`${vagas[dono].nome}${ehVez ? "  ◀ na vez" : ""}`, x+cel*1.4,y-cel*1.1,Math.max(1,gw-cel*1.4));
     } else {
       ctx.fillStyle = "#e0f2fe";
-      ctx.font = `700 ${Math.max(11, cel * 0.5)}px system-ui, sans-serif`;
-      ctx.fillText("Frota inimiga escondida", x, y - cel * 1.1);
+      ctx.font = `700 ${Math.max(8,Math.min(17,cel*.54))}px system-ui, sans-serif`;
+      ctx.fillText("Frota inimiga escondida",x,y-cel*1.1,gw);
     }
     // Ícones dos navios (riscados quando afundam).
     f.navios.forEach((n, k) => {
@@ -183,6 +169,9 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     // Moldura (brilha para quem é o alvo da mira; dourada para a vez).
     ctx.save();
     ctx.globalAlpha = f.viva ? 1 : 0.45;
+    const contorno=alvoAtual?CORES_JOGADORES[e.vez%8]:ehVez?"#fbbf24":f.viva?"#b1c9da":"#687c90";
+    if(visual)mesa?.grade(g,contorno,f.viva);
+    else{
     ctx.fillStyle = t.casa;
     ctx.fillRect(x, y, gw, gw);
     ctx.strokeStyle = alvoAtual ? CORES_JOGADORES[e.vez % 8] : ehVez ? "#fbbf24" : "rgba(255,255,255,.35)";
@@ -194,34 +183,30 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       ctx.beginPath(); ctx.moveTo(x + k * cel, y); ctx.lineTo(x + k * cel, y + gw); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x, y + k * cel); ctx.lineTo(x + gw, y + k * cel); ctx.stroke();
     }
-    // Navios afundados e, no fim, todos.
-    const revelar = e.terminado;
+    }
+    // A geometria só recebe peças visíveis: frota própria em tela privada ou peça já afundada.
     f.navios.forEach(n => {
-      if (!n.afundado && !revelar && !(f.dono === minha && n.casas.length)) return;
+      if(!n.casas.length||(!n.afundado&&!(minha>=0&&dono===minha)))return;
       const [ax, ay] = coordenadas(n.casas[0]);
       const hor = n.casas.length > 1 && n.casas[1] - n.casas[0] === 1;
       const cx = x + (ax + (hor ? n.tam / 2 : 0.5)) * cel, cy = y + (ay + (hor ? 0.5 : n.tam / 2)) * cel;
-      casco(cx, cy, n.tam, hor, cel, n.afundado ? "#3f3f46" : revelar ? "#94a3b8" : "rgba(148,163,184,.55)");
+      if(visual)mesa?.peça(cx,cy,n.tam,hor,cel,n.afundado,CORES_JOGADORES[(dono??0)%8]);
+      else casco(cx,cy,n.tam,hor,cel,n.afundado?"#566176":"#b9dce4");
     });
     // Tiros.
     f.tiros.forEach((s, c) => {
       if (!s) return;
       const [cx, cy] = coordenadas(c);
       const px = x + (cx + 0.5) * cel, py = y + (cy + 0.5) * cel;
-      if (s === 1) {
-        ctx.strokeStyle = "rgba(255,255,255,.75)";
-        ctx.lineWidth = Math.max(1, cel * 0.07);
-        ctx.beginPath(); ctx.arc(px, py, cel * 0.16, 0, Math.PI * 2); ctx.stroke();
-      } else {
-        const tremula = 0.75 + Math.sin(tempo * 12 + c) * 0.25;
-        ctx.fillStyle = s === 3 ? "rgba(127,29,29,.85)" : `rgba(239,68,68,${tremula})`;
-        ctx.beginPath(); ctx.arc(px, py, cel * 0.3, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = `rgba(253,224,71,${s === 3 ? 0.4 : tremula})`;
-        ctx.beginPath(); ctx.arc(px, py - cel * 0.05, cel * 0.13, 0, Math.PI * 2); ctx.fill();
-        // Fumaça subindo.
-        ctx.fillStyle = "rgba(120,113,108,.35)";
-        const fy = (tempo * 0.8 + c * 0.37) % 1;
-        ctx.beginPath(); ctx.arc(px + Math.sin(tempo + c) * cel * 0.1, py - fy * cel * 0.8, cel * (0.1 + fy * 0.15), 0, Math.PI * 2); ctx.fill();
+      if(visual){mesa?.marca(px,py,cel,s,tempo);return;}
+      if(s===1){
+        ctx.strokeStyle="#a9e6fa";ctx.lineWidth=Math.max(.8,cel*.073);
+        ctx.beginPath();ctx.arc(px,py,cel*.19,0,2*Math.PI);ctx.stroke();
+      }else{
+        const r=s===2?cel*.27:cel*.18;
+        ctx.fillStyle=s===2?"#ff936d":"#f47b9f";
+        ctx.beginPath();ctx.moveTo(px,py-r);ctx.lineTo(px+r,py);ctx.lineTo(px,py+r);ctx.lineTo(px-r,py);ctx.closePath();ctx.fill();
+        if(s===2){ctx.strokeStyle="#f9e8d3";ctx.lineWidth=Math.max(.75,cel*.044);ctx.stroke();}
       }
     });
     // Leituras do sonar.
@@ -230,7 +215,8 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       ctx.strokeStyle = "rgba(103,232,249,.8)";
       ctx.setLineDash([4, 3]);
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(x + (sx - 1) * cel, y + (sy - 1) * cel, cel * 3, cel * 3);
+      const x0=Math.max(0,sx-1), y0=Math.max(0,sy-1),x1=Math.min(N,sx+2),y1=Math.min(N,sy+2);
+      ctx.strokeRect(x+x0*cel,y+y0*cel,(x1-x0)*cel,(y1-y0)*cel);
       ctx.setLineDash([]);
       ctx.fillStyle = "#67e8f9";
       ctx.font = `800 ${cel * 0.55}px system-ui, sans-serif`;
@@ -275,7 +261,7 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
-    slot: criarSlotNativo("naval", [modo, tema], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; avisos.length = 0; pendentes = []; }),
+    slot: criarSlotNativo("naval", [modo, tema], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; parts.length=0; avisos.length = 0; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaNaval({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       parts.length = 0;
@@ -299,16 +285,23 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       tempo += dt;
       tremor = Math.max(0, tremor - dt);
       ctx.save();
-      if (tremor > 0) ctx.translate((Math.random() - 0.5) * tremor * 14, (Math.random() - 0.5) * tremor * 14);
-      desenharMar(dt);
-      const grades = layout(e);
-      e.frotas.forEach((_f, i) => desenharGrade(e, i, grades[i], fase, vencedor));
+      const grades=layout(e);
+      const pintar=(visual:boolean)=>{
+        ctx.clearRect(0,0,w,h);
+        if(!visual)desenharMar(dt);
+        e.frotas.forEach((_f,i)=>desenharGrade(e,i,grades[i],fase,vencedor,visual));
+      };
+      let visual=mesa?.iniciar(tempo)??false;
+      pintar(visual);
+      if(visual&&!mesa?.pintar()){visual=false;pintar(false);}
+      canvas.dataset.visual=visual?"3d":"2d";
+      canvas.dataset.frotas=String(e.frotas.length);
       // Partículas.
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i];
         p.t += dt;
         if (p.t > p.vida) { parts.splice(i, 1); continue; }
-        p.vy += 900 * dt * 0.4;
+        p.vx *= Math.pow(.23,dt); p.vy *= Math.pow(.23,dt);
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         ctx.globalAlpha = 1 - p.t / p.vida;
@@ -319,25 +312,27 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       // Barra do topo: vez, arma e tempo.
       const j = e.jogadores[e.vez];
       ctx.fillStyle = "rgba(2,6,23,.6)";
-      ctx.fillRect(0, 0, w, 52);
+      const cab=h<310?42:51;
+      ctx.fillRect(0,0,w,cab);
+      if(tremor>0){ctx.fillStyle=`rgba(181,221,251,${tremor*.42})`;ctx.fillRect(0,cab-2,w,2);}
       ctx.textBaseline = "middle";
-      ctx.font = "800 18px system-ui, sans-serif";
+      ctx.font=`800 ${w<560?13:18}px system-ui,sans-serif`;
       ctx.fillStyle = CORES_JOGADORES[e.vez % 8];
       const resto = Math.max(0, TEMPO_VEZ * (e.modo === "salva" ? 2 : 1) - (e.passo - e.inicioVez));
       const quem = e.modo === "cacada" ? `Tiros: ${j.tiros}/${LIMITE_CACADA}` : `${vagas[e.vez].nome}${j.bot ? " (bot)" : ""}`;
       const extra = e.modo === "salva" ? ` · salva: ${e.tirosNaVez} tiro${e.tirosNaVez === 1 ? "" : "s"}` : "";
       const arma = e.modo === "especiais" ? ` · arma: ${e.arma === "tiro" ? "tiro" : e.arma === "sonar" ? `sonar (${j.especiais.sonar})` : `cruz (${j.especiais.cruz})`}` : "";
-      ctx.fillText(`${quem}${extra}${arma}`, 16, 26);
+      ctx.fillText(`${quem}${extra}${arma}`,12,h<310?12:20,w<700?w-24:w*.43);
       if (e.modo !== "cacada") {
         const seg = Math.max(0, Math.ceil((LIMITE_BATALHA - e.passo) / 60));
         const estreita = w < 760;
         ctx.font = `700 ${estreita ? 11 : 14}px system-ui, sans-serif`;
         ctx.textAlign = estreita ? "left" : "center";
         ctx.fillStyle = seg <= 60 ? "#f87171" : "rgba(226,232,240,.8)";
-        ctx.fillText(`Batalha: ${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")}${seg <= 60 ? " · depois vence a frota mais inteira" : ""}`, estreita ? 16 : w / 2, estreita ? 45 : 26);
+        ctx.fillText(`Batalha: ${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")}${seg <= 60 ? " · depois vence a frota mais inteira" : ""}`, estreita?12:w/2,estreita?cab-10:26,estreita?w-24:w*.26);
         ctx.textAlign = "left";
       }
-      if (e.modo !== "cacada" && !j.bot && !e.terminado) {
+      if(w>=760&&e.modo!=="cacada"&&!j.bot&&!e.terminado){
         ctx.fillStyle = "rgba(255,255,255,.15)";
         ctx.fillRect(w - 216, 20, 200, 12);
         ctx.fillStyle = resto < 300 ? "#f87171" : "#fbbf24";
@@ -369,7 +364,7 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
           ctx.font = "900 22px system-ui, sans-serif";
           ctx.textAlign = "right";
           ctx.fillStyle = faixa.cor;
-          ctx.fillText(faixa.texto, w - (e.modo !== "cacada" && !j.bot ? 232 : 16), 26);
+          if(w>=760)ctx.fillText(faixa.texto,w-(e.modo!=="cacada"&&!j.bot?232:16),26,w*.18);
           ctx.textAlign = "left";
           ctx.globalAlpha = 1;
         }
@@ -395,8 +390,8 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     quadro(para: number) {
       const e = estado;
       if (!e) return null;
-      // Navios inteiros dos outros ficam escondidos (só a própria frota e os afundados vão; no fim, todos).
-      const frotas = e.frotas.map(f => (e.terminado || f.dono === para ? f
+      // A frota própria só vai à vaga autorizada; rivais inteiros não são enviados nem no encerramento.
+      const frotas = e.frotas.map(f => (para>=0 && f.dono === para ? f
         : { ...f, navios: f.navios.map(n => (n.afundado ? n : { ...n, casas: [] })) }));
       return serializar({ ...e, frotas, eventos: [] });
     },
@@ -413,6 +408,6 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       e.eventos = eventos.map(x => desserializar(x)) as EstadoNaval["eventos"];
       tratarEventos(e);
     },
-    destruir() { canvas.remove(); },
+    destruir() { observador.disconnect();mesa?.destruir();canvas.remove(); },
   };
 }

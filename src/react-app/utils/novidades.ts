@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-15-games-naval-war-3d",
+    data: "2026-12-15",
+    titulo: "Naval war em 3D",
+    texto: "Oceano animado, peças em 3D e marcadores distintos para água, acerto e afundado.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
