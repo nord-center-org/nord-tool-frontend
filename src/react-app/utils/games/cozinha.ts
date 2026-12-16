@@ -1,5 +1,5 @@
 /**
- * Cozinha Caótica: regras puras do cooperativo de pedidos (60 passos por segundo), de 1 a 8 jogadores, numa cozinha
+ * Overcooked: regras puras do cooperativo de pedidos (60 passos por segundo), de 1 a 8 jogadores, numa cozinha
  * em grade (o motor desenha em 3D).
  *
  * - Setas andam; A pega/solta/junta o que está à frente; B usa (corta na tábua, lava na pia, apaga com o extintor).

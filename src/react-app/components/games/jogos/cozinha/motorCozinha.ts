@@ -22,13 +22,13 @@ const LARGURA_FOLHA = 128;
 const ALTURA_FOLHA = 48 * 7;
 const ALT_BALCAO = 0.9;
 
-/** Motor da Cozinha Caótica (three.js): cozinha vista do alto em ângulo, com balcões, fogões, pia, comida e fogo. */
+/** Motor da Overcooked (three.js): cozinha vista do alto em ângulo, com balcões, fogões, pia, comida e fogo. */
 export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCozinha, tema: TemaCozinha, ganchos: GanchosMotor): MotorJogo {
   const t = TEMAS_COZINHA[tema];
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Cozinha Caótica");
+  renderer.domElement.setAttribute("aria-label", "Overcooked");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);
   if (getComputedStyle(caixa).position === "static") caixa.style.position = "relative";

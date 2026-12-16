@@ -1,4 +1,4 @@
-/** Regras puras da Batata Quente: perseguição, dash, transferência e eliminação em arena. */
+/** Regras puras da Hot Potato: perseguição, dash, transferência e eliminação em arena. */
 import { rng, type Dificuldade } from "./bombas.ts";
 
 export const BATATA_TPS = 60;

@@ -20,7 +20,7 @@ type Comum = Omit<ComponentProps<typeof MolduraPartida>, "titulo" | "modoRotulo"
 
 const TITULO_MODO: Record<Modo, string> = { sobrevivencia: "Sobrevivência", times: "Times", moedas: "Caça às Moedas" };
 
-/** Bombas Táticas: a arena em grade dentro da moldura comum das partidas. */
+/** Bomberman: a arena em grade dentro da moldura comum das partidas. */
 export default function BombasTaticas({ vagas, modo, bioma, onModo, codigoSala, onAbrirSala, preparacao, modoArena, inicioDireto = false, etapaInicial = 0, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoBombas; bioma: Bioma; onModo?: (m: ModoBombas) => void; codigoSala?: string; onAbrirSala?: () => void; preparacao?: ReactNode; modoArena?: Modo; inicioDireto?: boolean; etapaInicial?: number }) {
   const [tela, setTela] = useState<"menu" | "jogo" | "opcoes">(inicioDireto ? "jogo" : "menu");
   const [modoInterno, setModoInterno] = useState<ModoBombas>(modo);

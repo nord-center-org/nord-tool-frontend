@@ -563,7 +563,7 @@ export default function GamesPage() {
       .catch(() => setPodio(p => p && { ...p, salvo: "erro" }));
   };
 
-  // Só Bombas Táticas oferece entrada durante a campanha; as demais partidas mantêm vagas fixas.
+  // Só Bomberman oferece entrada durante a campanha; as demais partidas mantêm vagas fixas.
   useEffect(() => {
     if (partida?.jogo !== "bombas") return;
     const candidatos: VagaBombas[] = (partida.modo === "campanha" ? sala?.jogadores ?? [] : []).filter(j => j.vaga > 0 && j.conectado).map(j => ({ nome: j.nome.split(" ")[0], bot: null, avatar: lerAvatar(j.avatar, j.idUsuario), controle: j.vaga }));

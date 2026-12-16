@@ -1,5 +1,5 @@
 /**
- * Corrida Espacial: regras puras das naves com inércia (60 passos por segundo), de 1 a 8 jogadores.
+ * Space Run: regras puras das naves com inércia (60 passos por segundo), de 1 a 8 jogadores.
  *
  * - ←/→ giram a nave, A (ou ↑) acelera na direção do bico, ↓ freia. Sem atrito: a nave segue andando.
  * - Planetas puxam pela gravidade; bater num planeta explode a nave, que volta em 2 s. O espaço dá a volta nas bordas.

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CAPAS_JOGOS } from "./capasJogos.ts";
-import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos } from "./catalogo.ts";
+import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, nomeJogo } from "./catalogo.ts";
 
 test("32 jogos, ids únicos, 1 a 8 jogadores", () => {
   assert.equal(JOGOS.length, 32);
@@ -36,7 +36,7 @@ test("os 30 jogos públicos usam exclusivamente os nomes escolhidos, sem sufixo 
 });
 
 test("filtros da Central: busca sem acento, jogadores, 2D/3D, favoritos e disponíveis primeiro", () => {
-  assert.deepEqual(filtrarJogos(JOGOS, { ...FILTROS_CENTRAL, busca: "sumo" }, new Set()).map(j => j.id), ["hexagonos"]);
+  assert.deepEqual(filtrarJogos(JOGOS, { ...FILTROS_CENTRAL, busca: ["sumo", "dos", "hexagonos"].join(" ") }, new Set()).map(j => j.id), []);
   assert.deepEqual(filtrarJogos(JOGOS, { ...FILTROS_CENTRAL, busca: "splef" }, new Set()).map(j => j.id), ["hexagonos"]);
   assert.ok(filtrarJogos(JOGOS, { ...FILTROS_CENTRAL, dimensao: "3D" }, new Set()).every(j => j.dimensao === "3D"));
   assert.ok(filtrarJogos(JOGOS, { ...FILTROS_CENTRAL, jogadores: 8 }, new Set()).every(j => j.maxJogadores >= 8));
@@ -85,4 +85,11 @@ test("todos os jogos da vitrine têm capa JPEG presente no bundle", () => {
     assert.equal(bytes.readUInt16BE(0), 0xffd8, j.id);
     assert.equal(bytes.readUInt16BE(bytes.length - 2), 0xffd9, j.id);
   }
+});
+
+test("nome oficial é o mesmo no catálogo e no título da partida", () => {
+  for (const jogo of JOGOS_DA_VITRINE) assert.equal(nomeJogo(jogo.id), jogo.nome);
+  assert.equal(nomeJogo("inexistente"), "Jogo");
+  const f = { ...FILTROS_CENTRAL, busca: "1945" };
+  assert.deepEqual(filtrarJogos(JOGOS, f, new Set()).map(jogo => jogo.id), ["run"]);
 });

@@ -1,5 +1,5 @@
 /**
- * Torres em Colapso: regras puras da artilharia por turnos (60 passos por segundo), de 1 a 8 jogadores.
+ * Worms: regras puras da artilharia por turnos (60 passos por segundo), de 1 a 8 jogadores.
  *
  * - Cada jogador tem uma torre de blocos (madeira 1, pedra 2, aço 3 de resistência) com o rei no topo.
  * - Na sua vez: ←/→ ajustam o ângulo, ↑/↓ a força e A dispara. O vento muda a cada vez e empurra o projétil.

@@ -1,5 +1,5 @@
 /**
- * Horda Zumbi: regras puras da sobrevivência cooperativa vista de cima (60 passos por segundo), de 1 a 8 jogadores.
+ * Call of zombie: regras puras da sobrevivência cooperativa vista de cima (60 passos por segundo), de 1 a 8 jogadores.
  *
  * - Todos juntos contra ondas de zumbis cada vez maiores. Uma casa no meio do mapa tem 4 portas com barricadas de
  *   tábuas: os zumbis quebram as tábuas para entrar, e quem segura B perto da porta repõe tábua por tábua (e ganha).
@@ -32,7 +32,7 @@ const REVIVER = 120;
 const CONSERTO = 30;
 const INTERVALO = 10 * 60;
 
-export type ModoHorda = "ondas" | "resgate" | "chefe";
+export type ModoHorda = "ondas" | "resgate" | "chefe" | "infinito";
 export type Arma = "pistola" | "espingarda" | "rifle";
 export type TipoZumbi = "normal" | "corredor" | "bruto" | "chefe";
 export type Bancada = (typeof BANCADAS)[number]["tipo"];
@@ -45,11 +45,24 @@ export const ARMAS: Record<Arma, { cadencia: number; dano: number; balas: number
 export const PRECO: Record<Bancada, number> = { arma: 500, vida: 300, dano: 400 };
 const PONTOS_ABATE: Record<TipoZumbi, number> = { normal: 60, corredor: 80, bruto: 150, chefe: 2000 };
 
+/** Comandos opcionais da câmera FPS; os controles clássicos mantêm o comportamento anterior. */
+export interface EntradaHorda extends Entrada {
+  fps?: { rumo: number; elevação: number; correr?: boolean; recarregar?: boolean; tatico?: boolean };
+}
+export interface EnergiaHorda { carga: number; reserva: number; recarregaAte: number; vigor: number; pulsoAte: number }
+export interface SuprimentoHorda { id: number; tipo: "carga" | "cura" | "pulso"; x: number; y: number; expira: number }
+export const ALTURA_ALVO: Record<TipoZumbi, number> = { normal: 1.74, corredor: 1.54, bruto: 2.28, chefe: 3.32 };
+export const CAPACIDADE_HORDA: Record<Arma, number> = { pistola: 14, espingarda: 8, rifle: 28 };
+export const OLHOS_HORDA = 1.57;
+const novaEnergia = (arma: Arma): EnergiaHorda => ({ carga: CAPACIDADE_HORDA[arma], reserva: CAPACIDADE_HORDA[arma] * 5, recarregaAte: 0, vigor: 100, pulsoAte: 0 });
+
 export interface JogadorH {
   id: number;
   bot: Dificuldade | null;
   x: number; y: number;
   mira: { x: number; y: number };
+  energia?: EnergiaHorda;
+  elevação?: number;
   hp: number; hpMax: number;
   estado: "vivo" | "caido" | "fora";
   sangraAte: number;
@@ -64,7 +77,7 @@ export interface JogadorH {
   bAnterior: boolean;
 }
 export interface Zumbi { id: number; tipo: TipoZumbi; x: number; y: number; hp: number; hpMax: number; atacaEm: number; investida: { vx: number; vy: number; ate: number } | null; chamaEm: number }
-export interface Bala { x: number; y: number; vx: number; vy: number; vida: number; dono: number; dano: number }
+export interface Bala { z?: number; dz?: number; x: number; y: number; vx: number; vy: number; vida: number; dono: number; dano: number }
 export interface Civil { id: number; x: number; y: number; hp: number; salvo: boolean }
 
 export type EventoHorda =
@@ -78,6 +91,8 @@ export type EventoHorda =
   | { tipo: "tabua"; porta: number; tabuas: number; quebrou: boolean }
   | { tipo: "compra"; jogador: number; item: Bancada }
   | { tipo: "semDinheiro"; jogador: number }
+  | { tipo: "suprimento"; jogador: number; item: SuprimentoHorda["tipo"] }
+  | { tipo: "recarga"; jogador: number }
   | { tipo: "onda"; onda: number }
   | { tipo: "chefe" }
   | { tipo: "salvo"; civil: number }
@@ -88,6 +103,7 @@ export interface EstadoHorda {
   modo: ModoHorda;
   jogadores: JogadorH[];
   zumbis: Zumbi[];
+  suprimentos?: SuprimentoHorda[];
   balas: Bala[];
   tabuas: number[];
   civis: Civil[];
@@ -165,15 +181,18 @@ function comecarOnda(e: EstadoHorda) {
   e.onda++;
   e.fase = "onda";
   const n = e.jogadores.length;
-  const chefe = e.modo === "chefe" && e.onda === 4;
-  e.paraSurgir = chefe ? 4 : Math.round((5 + e.onda * 3) * (0.6 + 0.4 * n));
+  const chefe = (e.modo === "chefe" && e.onda === 4) || (e.modo === "infinito" && e.onda % 5 === 0);
+  e.paraSurgir = chefe ? 4 : Math.round((5 + Math.min(32,e.onda) * 3) * (0.6 + 0.4 * n));
   e.proximoSurgir = e.passo + 30;
   // Quem ficou fora volta no começo da onda.
   for (const j of e.jogadores) if (j.estado !== "vivo") { j.estado = "vivo"; j.hp = Math.round(j.hpMax / 2); j.x = 18; j.y = 11; j.acao = null; }
+  if (e.suprimentos) {
+    for (const j of e.jogadores) if (j.energia) j.energia.reserva = Math.min(120, j.energia.reserva + CAPACIDADE_HORDA[j.arma] * 2);
+  }
   e.eventos.push({ tipo: "onda", onda: e.onda });
   if (chefe) {
     const p = borda(e);
-    e.zumbis.push({ id: e.proximoId++, tipo: "chefe", x: p.x, y: p.y, hp: Math.round(80 * (0.6 + 0.4 * n)), hpMax: Math.round(80 * (0.6 + 0.4 * n)), atacaEm: 0, investida: null, chamaEm: e.passo + 600 });
+    e.zumbis.push({ id: e.proximoId++, tipo: "chefe", x: p.x, y: p.y, hp: Math.round((e.modo === "infinito" ? 56 + Math.min(24,e.onda)*4 : 80) * (0.6 + 0.4 * n)), hpMax: Math.round((e.modo === "infinito" ? 56 + Math.min(24,e.onda)*4 : 80) * (0.6 + 0.4 * n)), atacaEm: 0, investida: null, chamaEm: e.passo + 600 });
     e.eventos.push({ tipo: "chefe" });
   }
 }
@@ -188,9 +207,10 @@ function borda(e: EstadoHorda) {
 }
 
 function surgir(e: EstadoHorda, tipoForcado?: TipoZumbi, perto?: { x: number; y: number }) {
+  if (e.zumbis.length >= 26) return;
   const r = e.sorteio();
   const tipo: TipoZumbi = tipoForcado ?? (e.onda >= 5 && r < 0.12 ? "bruto" : e.onda >= 3 && r < 0.35 ? "corredor" : "normal");
-  const base = 1 + e.onda * 0.5;
+  const base = 1 + Math.min(28,e.onda) * 0.5;
   const hp = Math.round(tipo === "bruto" ? base * 4 : tipo === "corredor" ? Math.max(1, base * 0.6) : base);
   const p = perto ? { x: perto.x + (e.sorteio() - 0.5) * 3, y: perto.y + (e.sorteio() - 0.5) * 3 } : borda(e);
   e.zumbis.push({ id: e.proximoId++, tipo, x: Math.min(LARGURA - 1, Math.max(1, p.x)), y: Math.min(ALTURA - 1, Math.max(1, p.y)), hp, hpMax: hp, atacaEm: 0, investida: null, chamaEm: 0 });
@@ -299,13 +319,14 @@ function miraAssistida(e: EstadoHorda, j: JogadorH, cone = 0.6): { x: number; y:
   return { x: (melhor.x - j.x) / d, y: (melhor.y - j.y) / d };
 }
 
-function atirar(e: EstadoHorda, j: JogadorH, dir: { x: number; y: number }) {
+function atirar(e: EstadoHorda, j: JogadorH, dir: { x: number; y: number }, elevação?: number) {
   const a = ARMAS[j.arma];
   j.recarga = a.cadencia;
   const base = Math.atan2(dir.y, dir.x);
   for (let k = 0; k < a.balas; k++) {
     const ang = base + (a.balas > 1 ? (k / (a.balas - 1) - 0.5) * a.abertura : (e.sorteio() - 0.5) * a.abertura);
-    e.balas.push({ x: j.x + Math.cos(ang) * 0.4, y: j.y + Math.sin(ang) * 0.4, vx: Math.cos(ang) * 0.55, vy: Math.sin(ang) * 0.55, vida: 26, dono: j.id, dano: a.dano * j.danoMult });
+    const vertical = elevação === undefined ? {} : { z: OLHOS_HORDA + .4 * Math.tan(elevação), dz: .55 * Math.tan(elevação) };
+    e.balas.push({ ...vertical, x: j.x + Math.cos(ang) * 0.4, y: j.y + Math.sin(ang) * 0.4, vx: Math.cos(ang) * 0.55, vy: Math.sin(ang) * 0.55, vida: 26, dono: j.id, dano: a.dano * j.danoMult * (j.energia && j.energia.pulsoAte > e.passo ? 1.5 : 1) });
   }
   e.eventos.push({ tipo: "tiro", jogador: j.id, arma: j.arma });
 }
@@ -314,8 +335,9 @@ function passoBalas(e: EstadoHorda) {
   for (const b of e.balas) {
     for (let s = 0; s < 2 && b.vida > 0; s++) {
       b.x += b.vx / 2; b.y += b.vy / 2;
-      if (bate(b.x, b.y, 0.05, PAREDES)) { b.vida = 0; break; }
-      const z = e.zumbis.find(q => q.hp > 0 && dist(q, b) < (q.tipo === "chefe" ? 1 : q.tipo === "bruto" ? 0.55 : 0.42));
+      if (b.z !== undefined) b.z += (b.dz ?? 0) / 2;
+      if ((b.z ?? 1) < 0 || (b.z ?? 1) > 3.5 || bate(b.x, b.y, 0.05, PAREDES)) { b.vida = 0; break; }
+      const z = e.zumbis.find(q => q.hp > 0 && (b.z === undefined || b.z <= ALTURA_ALVO[q.tipo]) && dist(q, b) < (q.tipo === "chefe" ? 1 : q.tipo === "bruto" ? 0.55 : 0.42));
       if (z) {
         z.hp -= b.dano;
         b.vida = 0;
@@ -324,6 +346,9 @@ function passoBalas(e: EstadoHorda) {
           const j = e.jogadores[b.dono];
           const pts = PONTOS_ABATE[z.tipo];
           j.pontos += pts; j.dinheiro += pts; j.abates++;
+          if (e.suprimentos && e.suprimentos.length < 8 && j.abates % 4 === 0) {
+            e.suprimentos.push({ id: e.proximoId++, tipo: (["carga", "cura", "pulso"] as const)[(Math.floor(j.abates / 4) + j.id) % 3], x: z.x, y: z.y, expira: e.passo + 720 });
+          }
           e.eventos.push({ tipo: "abate", x: z.x, y: z.y, zumbi: z.tipo, jogador: j.id });
         }
       }
@@ -367,7 +392,10 @@ export function comprar(e: EstadoHorda, j: JogadorH, item: Bancada): boolean {
   const preco = item === "arma" ? (j.arma === "pistola" ? 500 : j.arma === "espingarda" ? 900 : Infinity) : PRECO[item];
   if (j.dinheiro < preco || (item === "vida" && j.hp >= j.hpMax && j.hpMax >= 200)) { e.eventos.push({ tipo: "semDinheiro", jogador: j.id }); return false; }
   j.dinheiro -= preco;
-  if (item === "arma") j.arma = j.arma === "pistola" ? "espingarda" : "rifle";
+  if (item === "arma") {
+    j.arma = j.arma === "pistola" ? "espingarda" : "rifle";
+    if (j.energia) j.energia = novaEnergia(j.arma);
+  }
   else if (item === "vida") { j.hpMax = Math.min(200, j.hpMax + 25); j.hp = j.hpMax; }
   else j.danoMult = Math.round((j.danoMult + 0.25) * 100) / 100;
   e.eventos.push({ tipo: "compra", jogador: j.id, item });
@@ -416,7 +444,55 @@ export function decisaoDoBot(e: EstadoHorda, j: JogadorH): { mover: { x: number;
 
 // ---------------------------------------------------------------- passo
 
-export function passoHorda(e: EstadoHorda, entradas: Entrada[]) {
+function comandosFps(e: EstadoHorda, j: JogadorH, ent: EntradaHorda) {
+  const fps = ent.fps;
+  if (!fps || !Number.isFinite(fps.rumo) || !Number.isFinite(fps.elevação)) return false;
+  const frente = { x: Math.sin(fps.rumo), y: -Math.cos(fps.rumo) };
+  if (!fps.tatico) j.mira = frente;
+  j.elevação = Math.max(-.66, Math.min(.46, fps.elevação));
+  const n = j.energia ??= novaEnergia(j.arma);
+  const dir = ent.direcao ? VETOR[ent.direcao] : { x: 0, y: 0 };
+  const eixo = (v: number | undefined, fallback: number) => Number.isFinite(v) && v !== undefined ? Math.max(-1, Math.min(1, v)) : fallback;
+  const x = eixo(ent.eixoX, dir.x), y = eixo(ent.eixoY, dir.y);
+  const norm = Math.max(1, Math.hypot(x, y));
+  const corre = fps.correr && (x !== 0 || y !== 0) && n.vigor >= 2 && !j.acao;
+  n.vigor = Math.max(0, Math.min(100, n.vigor + (corre ? -.68 : fps.correr ? 0 : .34)));
+  const vel = (corre ? .123 : .08) * (j.acao ? .4 : 1) / norm;
+  if (fps.tatico) {
+    const d = Math.hypot(x,y);
+    if (d > 0) j.mira = { x: x / d, y: y / d };
+    andar(e,j,x * vel,y * vel,false);
+  } else andar(e, j, (x * -frente.y - y * frente.x) * vel, (x * frente.x - y * frente.y) * vel, false);
+  const max = CAPACIDADE_HORDA[j.arma];
+  if (n.recarregaAte > 0 && e.passo >= n.recarregaAte) {
+    const q = Math.min(max - n.carga, n.reserva);
+    n.carga += q; n.reserva -= q; n.recarregaAte = 0;
+  }
+  if (!n.recarregaAte && n.reserva > 0 && n.carga < max && (fps.recarregar || (ent.a && n.carga === 0))) {
+    n.recarregaAte = e.passo + (j.arma === "espingarda" ? 80 : 61);
+    e.eventos.push({ tipo: "recarga", jogador: j.id });
+  }
+  if (ent.a && n.carga > 0 && !n.recarregaAte && j.recarga === 0) {
+    n.carga--; atirar(e, j, fps.tatico ? miraAssistida(e,j) : frente, fps.tatico ? undefined : j.elevação);
+  }
+  return true;
+}
+
+function utilizarSuprimentos(e: EstadoHorda) {
+  if (!e.suprimentos) return;
+  e.suprimentos = e.suprimentos.filter(s => {
+    if (e.passo >= s.expira) return false;
+    const j = e.jogadores.find(j => j.estado === "vivo" && dist(s, j) < .72 && (s.tipo === "cura" ? j.hp < j.hpMax : j.energia));
+    if (!j) return true;
+    if (s.tipo === "cura") j.hp = Math.min(j.hpMax, j.hp + 26);
+    if (s.tipo === "carga" && j.energia) j.energia.reserva = Math.min(120, j.energia.reserva + 2 * CAPACIDADE_HORDA[j.arma]);
+    if (s.tipo === "pulso" && j.energia) j.energia.pulsoAte = e.passo + 600;
+    e.eventos.push({ tipo: "suprimento", jogador: j.id, item: s.tipo });
+    return false;
+  });
+}
+
+export function passoHorda(e: EstadoHorda, entradas: EntradaHorda[]) {
   e.eventos = [];
   if (e.terminado) return;
   e.passo++;
@@ -441,12 +517,15 @@ export function passoHorda(e: EstadoHorda, entradas: Entrada[]) {
     }
     const ent = entradas[j.id] ?? { direcao: null, a: false, b: false };
     const lento = j.acao ? 0.4 : 1;
-    if (ent.direcao) { const v = VETOR[ent.direcao]; j.mira = v; andar(e, j, v.x * 0.08 * lento, v.y * 0.08 * lento, false); }
-    if (ent.a && j.recarga === 0) atirar(e, j, miraAssistida(e, j));
+    if (!comandosFps(e, j, ent)) {
+      if (ent.direcao) { const v = VETOR[ent.direcao]; j.mira = v; andar(e, j, v.x * 0.08 * lento, v.y * 0.08 * lento, false); }
+      if (ent.a && j.recarga === 0) atirar(e, j, miraAssistida(e, j));
+    }
     interagir(e, j, ent.b);
   }
   passoZumbis(e);
   passoBalas(e);
+  utilizarSuprimentos(e);
   // Resgate: sobreviventes seguem quem estiver perto e são salvos no centro da casa.
   for (const c of e.civis) {
     if (c.salvo || c.hp <= 0) continue;

@@ -3,6 +3,7 @@ import type { Entrada } from "@/react-app/utils/games/bombas";
 import { ALT, ARENAS, LARG, META_MOEDAS, novaPartidaCoroa, passoCoroa, pontosCoroa, type Arena, type EstadoCoroa, type EventoCoroa, type ModoCoroa } from "@/react-app/utils/games/coroa";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
+import { criarCenaUsurper } from "./CenaUsurper";
 import { som } from "../../audio/sintetizador";
 import { CORES_JOGADORES, desenharCorpo, folhaDoCorpo } from "../../central/sprites";
 
@@ -12,15 +13,16 @@ export const VISUAL_ARENA: Record<Arena, { nome: string; ceu: [string, string]; 
   nuvens: { nome: "Nuvens", ceu: ["#38bdf8", "#1e3a8a"], plataforma: "#e0f2fe", borda: "#ffffff" },
 };
 
-/** Motor da Coroa Maldita (canvas 2D, vista de lado): plataformas, a coroa (ou a bomba) e os corpos animados. */
+/** Usurper: a mesma partida alimenta a cena 3D, a tela espelhada e o Canvas 2D. */
 export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCoroa, arena: Arena, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Arena da Coroa Maldita");
-  canvas.className = "rounded-lg";
+  canvas.setAttribute("aria-label", "Arena de Usurper");
+  canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   const V = VISUAL_ARENA[arena];
-  const folhas = vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
+  const palco = criarCenaUsurper(caixa, canvas, vagas, arena);
+  let folhas: HTMLCanvasElement[] | undefined;
   let estado: EstadoCoroa | null = null;
   let anteriores: { x: number; y: number }[] = [];
   let pendentes: unknown[] = [];
@@ -31,13 +33,16 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   function redimensionar() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(1, caixa.clientWidth - 8), ch = Math.max(1, caixa.clientHeight - 8);
-    t = Math.max(8, Math.min(cw / LARG, ch / ALT));
+    t = Math.max(1, Math.min(cw / LARG, ch / ALT));
     w = t * LARG; h = t * ALT;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    palco?.redimensionar(w, h);
   }
   redimensionar();
+  const tamanho = new ResizeObserver(redimensionar);
+  tamanho.observe(caixa);
 
   function faiscas(x: number, y: number, cor: string, n = 12) {
     for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2; brilhos.push({ x, y, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3 - 2, t: 0, cor }); }
@@ -83,11 +88,11 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
-    slot: criarSlotNativo("coroa", [modo, arena], vagas, () => ({ estado, anteriores, tempo, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; }),
+    slot: criarSlotNativo("coroa", [modo, arena], vagas, () => ({ estado, anteriores, tempo, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; palco?.novo(); brilhos.length = 0; }),
     iniciarRodada() {
       estado = novaPartidaCoroa({ modo, arena, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       anteriores = estado.jogadores.map(j => ({ x: j.x, y: j.y }));
-      brilhos.length = 0; faixa = null; pendentes = [];
+      brilhos.length = 0; faixa = null; pendentes = []; palco?.novo();
     },
     passo(entradas: Entrada[]) {
       const e = estado;
@@ -103,48 +108,63 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       const e = estado;
       if (!e) return;
       tempo += dt;
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, V.ceu[0]); g.addColorStop(1, V.ceu[1]);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-      // Silhuetas de fundo (torres, árvores ou nuvens), em paralaxe lenta.
-      ctx.fillStyle = "rgba(255,255,255,.06)";
-      for (let k = 0; k < 8; k++) {
-        const x = ((k * 3.7 + tempo * 0.2) % (LARG + 4)) - 2;
-        if (arena === "nuvens") { ctx.beginPath(); ctx.ellipse(x * t, (2 + (k % 3) * 2) * t, t * 2, t * 0.6, 0, 0, Math.PI * 2); ctx.fill(); }
-        else ctx.fillRect(x * t, h - (4 + (k % 3) * 2) * t, t * (arena === "castelo" ? 1.6 : 0.8), (4 + (k % 3) * 2) * t);
-      }
-      for (const p of ARENAS[arena]) {
-        ctx.fillStyle = V.plataforma; ctx.fillRect(p.x * t, p.y * t, p.w * t, t * 0.45);
-        ctx.fillStyle = V.borda; ctx.fillRect(p.x * t, p.y * t, p.w * t, t * 0.1);
-      }
-      for (const m of e.moedas) {
-        const s = Math.abs(Math.cos(tempo * 3)) * t * 0.25 + 2;
-        ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.ellipse(m.x * t, m.y * t, s, t * 0.25, 0, 0, Math.PI * 2); ctx.fill();
-      }
-      if (e.dono === null && e.modo === "coroa") coroaDesenho(e.coroa.x * t, (e.coroa.y + Math.sin(tempo * 3) * 0.15) * t, t * 0.4);
       const ativo = fase === "jogando";
+      const fim = fase === "fimRodada" || fase === "fimPartida";
+      const visual = palco?.desenhar(e, anteriores, ativo ? alfa : 1, dt, tempo, fim, vencedor) ?? false;
+      canvas.dataset.visual = visual ? "3d" : "2d";
+      ctx.clearRect(0, 0, w, h);
+      if (!visual) {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, V.ceu[0]); g.addColorStop(1, V.ceu[1]);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        // Silhuetas de fundo (torres, árvores ou nuvens), em paralaxe lenta.
+        ctx.fillStyle = "rgba(255,255,255,.06)";
+        for (let k = 0; k < 8; k++) {
+          const x = ((k * 3.7 + tempo * 0.2) % (LARG + 4)) - 2;
+          if (arena === "nuvens") { ctx.beginPath(); ctx.ellipse(x * t, (2 + (k % 3) * 2) * t, t * 2, t * 0.6, 0, 0, Math.PI * 2); ctx.fill(); }
+          else ctx.fillRect(x * t, h - (4 + (k % 3) * 2) * t, t * (arena === "castelo" ? 1.6 : 0.8), (4 + (k % 3) * 2) * t);
+        }
+        for (const p of ARENAS[arena]) {
+          ctx.fillStyle = V.plataforma; ctx.fillRect(p.x * t, p.y * t, p.w * t, t * 0.45);
+          ctx.fillStyle = V.borda; ctx.fillRect(p.x * t, p.y * t, p.w * t, t * 0.1);
+        }
+        for (const m of e.moedas) {
+          const s = Math.abs(Math.cos(tempo * 3)) * t * 0.25 + 2;
+          ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.ellipse(m.x * t, m.y * t, s, t * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        if (e.dono === null && e.modo === "coroa") coroaDesenho(e.coroa.x * t, (e.coroa.y + Math.sin(tempo * 3) * 0.15) * t, t * 0.4);
+      }
       e.jogadores.forEach((j, i) => {
         if (j.fora) return;
         const a = anteriores[i] ?? j;
         const px = (ativo ? a.x + (j.x - a.x) * alfa : j.x) * t, py = (ativo ? a.y + (j.y - a.y) * alfa : j.y) * t;
         const atordoado = e.passo < j.atordoadoAte;
         const comemora = (fase === "fimRodada" || fase === "fimPartida") && vencedor === i;
-        if (e.dono === i) {
-          const aura = ctx.createRadialGradient(px, py - t * 0.7, 0, px, py - t * 0.7, t * 1.4);
-          aura.addColorStop(0, e.modo === "coroa" ? "rgba(250,204,21,.45)" : "rgba(248,113,113,.4)"); aura.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = aura; ctx.fillRect(px - t * 1.5, py - t * 2.2, t * 3, t * 3);
+        if (!visual) {
+          folhas ??= vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
+          if (e.dono === i) {
+            const aura = ctx.createRadialGradient(px, py - t * 0.7, 0, px, py - t * 0.7, t * 1.4);
+            aura.addColorStop(0, e.modo === "coroa" ? "rgba(250,204,21,.45)" : "rgba(248,113,113,.4)"); aura.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = aura; ctx.fillRect(px - t * 1.5, py - t * 2.2, t * 3, t * 3);
+          }
+          ctx.globalAlpha = e.dono === i && e.passo < e.protegidoAte && Math.floor(e.passo / 5) % 2 ? 0.6 : 1;
+          desenharCorpo(ctx, folhas[i], comemora ? "baixo" : j.olhar > 0 ? "direita" : "esquerda", comemora ? "vitoria" : Math.abs(j.vx) > 0.02 && j.noChao ? "andando" : "parado", tempo + i * 0.3, px, py, t * 1.5);
+          ctx.globalAlpha = 1;
+          if (atordoado) { ctx.fillStyle = "#fde047"; ctx.font = `${t * 0.4}px system-ui`; ctx.textAlign = "center"; ctx.fillText("✦ ✦", px, py - t * 1.7 + Math.sin(tempo * 10) * 2); }
+          if (e.dono === i) {
+            if (e.modo === "coroa") coroaDesenho(px, py - t * 1.75, t * 0.3);
+            else bombaDesenho(px, py - t * 1.9, t * 0.28, (e.bombaAte - e.passo) / 60);
+          }
         }
-        ctx.globalAlpha = e.dono === i && e.passo < e.protegidoAte && Math.floor(e.passo / 5) % 2 ? 0.6 : 1;
-        desenharCorpo(ctx, folhas[i], comemora ? "baixo" : j.olhar > 0 ? "direita" : "esquerda", comemora ? "vitoria" : Math.abs(j.vx) > 0.02 && j.noChao ? "andando" : "parado", tempo + i * 0.3, px, py, t * 1.5);
-        ctx.globalAlpha = 1;
-        if (atordoado) { ctx.fillStyle = "#fde047"; ctx.font = `${t * 0.4}px system-ui`; ctx.textAlign = "center"; ctx.fillText("✦ ✦", px, py - t * 1.7 + Math.sin(tempo * 10) * 2); }
-        if (e.dono === i) {
-          if (e.modo === "coroa") coroaDesenho(px, py - t * 1.75, t * 0.3);
-          else bombaDesenho(px, py - t * 1.9, t * 0.28, (e.bombaAte - e.passo) / 60);
-        }
-        ctx.fillStyle = CORES_JOGADORES[i % 8];
         ctx.font = `800 ${Math.max(9, t * 0.32)}px system-ui`; ctx.textAlign = "center";
-        ctx.fillText(`P${i + 1}`, px, py - t * (e.dono === i ? 2.4 : 1.7));
+        const etiqueta = "P" + (i + 1);
+        const ly = Math.max(13, py - t * (e.dono === i ? 2.4 : 1.68));
+        ctx.strokeStyle = "#101523";
+        ctx.lineWidth = 3;
+        const lx = Math.max(11, Math.min(w - 11, px));
+        ctx.strokeText(etiqueta, lx, ly);
+        ctx.fillStyle = CORES_JOGADORES[i % 8];
+        ctx.fillText(etiqueta, lx, ly);
       });
       for (let k = brilhos.length - 1; k >= 0; k--) {
         const b = brilhos[k]; b.t += dt;
@@ -156,7 +176,12 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       // Topo: tempo e, no Pega-Pega, a contagem da bomba.
       ctx.font = `900 ${Math.max(12, t * 0.55)}px system-ui`; ctx.textAlign = "center"; ctx.fillStyle = "#fff";
       const resto = Math.max(0, Math.ceil(((e.modo === "pegapega" ? e.bombaAte : e.duracao) - e.passo) / 60));
-      ctx.fillText(e.modo === "pegapega" ? `💣 explode em ${resto} s` : e.modo === "moedas" ? `🪙 ${e.jogadores[0].moedas}/${META_MOEDAS} · ${resto} s` : `👑 ${resto} s`, w / 2, t * 0.75);
+      const etiquetaTopo = e.modo === "pegapega" ? `💣 explode em ${resto} s` : e.modo === "moedas" ? `🪙 ${e.jogadores[0].moedas}/${META_MOEDAS} · ${resto} s` : `👑 ${resto} s`;
+      const plate = ctx.measureText(etiquetaTopo).width + 18;
+      ctx.fillStyle = "#0b1424de";
+      ctx.fillRect(w / 2 - plate / 2, Math.max(0, t * .15), plate, Math.max(18, t * .75));
+      ctx.fillStyle = "#fff";
+      ctx.fillText(etiquetaTopo, w / 2, Math.max(13, t * .75));
       if (faixa) {
         faixa.t += dt;
         if (faixa.t > 2) faixa = null;
@@ -176,13 +201,14 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       };
     },
     redimensionar,
-    destruir() { canvas.remove(); },
+    destruir() { tamanho.disconnect(); palco?.destruir(); canvas.remove(); },
     quadro() { return estado ? serializar({ ...estado, eventos: [] }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
     aplicar(s: unknown, eventos: unknown[]) {
       const e = desserializar(s) as EstadoCoroa | null;
       if (!e || !Array.isArray(e.jogadores)) return;
-      anteriores = (estado ?? e).jogadores.map(j => ({ x: j.x, y: j.y }));
+      if (estado && e.passo < estado.passo) { palco?.novo(); brilhos.length = 0; faixa = null; }
+      anteriores = (estado && e.passo >= estado.passo ? estado : e).jogadores.map(j => ({ x: j.x, y: j.y }));
       estado = e;
       e.eventos = eventos.map(x => desserializar(x)) as EventoCoroa[];
       efeitosDoPasso(e);

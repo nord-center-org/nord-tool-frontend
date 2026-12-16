@@ -1,3 +1,4 @@
+import { nomeJogo } from "@/react-app/utils/games/catalogo";
 import { useCallback, type ComponentProps } from "react";
 import MolduraPartida, { type VagaJogo } from "../../comum/MolduraPartida";
 import { META_SOLO, type ModoPescaria } from "@/react-app/utils/games/pescaria";
@@ -5,7 +6,7 @@ import { MARES, criarMotorPescaria, type MarPescaria } from "./motorPescaria";
 
 type Comum = Omit<ComponentProps<typeof MolduraPartida>, "titulo" | "modoRotulo" | "detalhe" | "botoes" | "ajudaTeclado" | "criarMotor" | "vagas" | "textosSolo" | "bpm">;
 
-/** Pescaria & Submarino: pescaria com linha e tensão ou mergulho com oxigênio, arpão e tesouros, de 1 a 8. */
+/** Deep fishing: pescaria com linha e tensão ou mergulho com oxigênio, arpão e tesouros, de 1 a 8. */
 export default function PescariaSubmarino({ vagas, modo, mar, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoPescaria; mar: MarPescaria }) {
   const solo = vagas.length === 1;
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(
@@ -14,7 +15,7 @@ export default function PescariaSubmarino({ vagas, modo, mar, ...resto }: Comum 
   const regra = solo ? `faça ${META_SOLO[modo]} pontos em 3 minutos` : "3 minutos; vence quem fizer mais pontos";
   return (
     <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={88}
-      titulo="Pescaria & Submarino" modoRotulo={pesca ? "Pescaria" : "Mergulho"}
+      titulo={nomeJogo("pescaria")} modoRotulo={pesca ? "Pescaria" : "Mergulho"}
       detalhe={`${MARES[mar].nome} · ${regra}`}
       botoes={pesca ? { a: "Puxar", b: "Soltar" } : { a: "Arpão", b: "Impulso" }}
       ajudaTeclado={pesca

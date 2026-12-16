@@ -1,5 +1,5 @@
 /**
- * Fuga da Masmorra: regras puras do roguelite de salas em equipe (60 passos por segundo), de 1 a 8 jogadores.
+ * Dungeon Knight: regras puras do roguelite de salas em equipe (60 passos por segundo), de 1 a 8 jogadores.
  *
  * - A masmorra é sorteada: salas ligadas por portas num mapa 5 × 4, do início até a sala do chefe. Ao entrar numa sala
  *   com monstros, as portas trancam até todos caírem.

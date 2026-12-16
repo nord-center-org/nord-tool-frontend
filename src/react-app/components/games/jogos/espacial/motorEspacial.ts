@@ -3,18 +3,20 @@ import type { Entrada } from "@/react-app/utils/games/bombas";
 import { H, SETORES, VOLTAS, W, novaPartidaEspacial, passoEspacial, pontosEspacial, type EstadoEspacial, type EventoEspacial, type ModoEspacial, type Setor } from "@/react-app/utils/games/espacial";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
+import { criarCenaSpaceRun } from "./CenaSpaceRun";
 import { som } from "../../audio/sintetizador";
 import { CORES_JOGADORES, spriteDoAvatar } from "../../central/sprites";
 
-/** Motor da Corrida Espacial (canvas 2D): estrelas, planetas com brilho, anéis numerados, naves com o rosto do piloto. */
+/** Space Run: a apresentação 3D e o fallback leem o mesmo motor e espelho. */
 export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoEspacial, setor: Setor, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Espaço da Corrida Espacial");
-  canvas.className = "rounded-lg";
+  canvas.setAttribute("aria-label", "Arena de Space Run");
+  canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   const S = SETORES[setor];
-  const rostos = vagas.map(v => spriteDoAvatar(v.avatar, `rosto-${JSON.stringify(v.avatar)}`));
+  const palco = criarCenaSpaceRun(caixa, canvas, vagas, setor);
+  let rostos: HTMLCanvasElement[] | undefined;
   const estrelas = Array.from({ length: 140 }, (_v, i) => ({ x: (i * 97.3) % W, y: (i * 53.7) % H, b: 0.3 + ((i * 7) % 10) / 14 }));
   let estado: EstadoEspacial | null = null;
   let anteriores: { x: number; y: number }[] = [];
@@ -27,13 +29,16 @@ export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   function redimensionar() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(1, caixa.clientWidth - 8), ch = Math.max(1, caixa.clientHeight - 8);
-    t = Math.max(8, Math.min(cw / W, ch / H));
+    t = Math.max(1, Math.min(cw / W, ch / H));
     w = t * W; h = t * H;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    palco?.redimensionar(w, h);
   }
   redimensionar();
+  const observador = new ResizeObserver(redimensionar);
+  observador.observe(caixa);
 
   function estouro(x: number, y: number, cor: string, n: number, v = 4) {
     for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = Math.random() * v; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, vida: 0.4 + Math.random() * 0.5, cor }); }
@@ -52,11 +57,11 @@ export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   }
 
   return {
-    slot: criarSlotNativo("espacial", [modo, setor], vagas, () => ({ estado, anteriores, tempo, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; }),
+    slot: criarSlotNativo("espacial", [modo, setor], vagas, () => ({ estado, anteriores, tempo, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; palco?.reiniciar(); parts.length = 0; rastro.length = 0; }),
     iniciarRodada() {
       estado = novaPartidaEspacial({ modo, setor, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       anteriores = estado.naves.map(n => ({ x: n.x, y: n.y }));
-      parts.length = 0; rastro.length = 0; faixa = null; pendentes = [];
+      parts.length = 0; rastro.length = 0; faixa = null; pendentes = []; palco?.reiniciar();
     },
     passo(entradas: Entrada[]) {
       const e = estado;
@@ -72,54 +77,81 @@ export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       const e = estado;
       if (!e) return;
       tempo += dt;
-      ctx.fillStyle = "#020617"; ctx.fillRect(0, 0, w, h);
-      for (const s of estrelas) { ctx.globalAlpha = s.b * (0.7 + Math.sin(tempo * 2 + s.x) * 0.3); ctx.fillStyle = "#e0f2fe"; ctx.fillRect(s.x * t, s.y * t, 2, 2); }
-      ctx.globalAlpha = 1;
-      for (const p of S.planetas) {
-        const g = ctx.createRadialGradient(p.x * t, p.y * t, p.r * t * 0.6, p.x * t, p.y * t, p.r * t * 3);
-        g.addColorStop(0, `${p.cor}40`); g.addColorStop(1, `${p.cor}00`);
-        ctx.fillStyle = g; ctx.fillRect((p.x - p.r * 3) * t, (p.y - p.r * 3) * t, p.r * 6 * t, p.r * 6 * t);
-        const c = ctx.createRadialGradient((p.x - p.r * 0.3) * t, (p.y - p.r * 0.3) * t, 2, p.x * t, p.y * t, p.r * t);
-        c.addColorStop(0, "#ffffff"); c.addColorStop(0.15, p.cor); c.addColorStop(1, "#0f172a");
-        ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p.x * t, p.y * t, p.r * t, 0, Math.PI * 2); ctx.fill();
+      const ativo = fase === "jogando";
+      const visual = palco?.desenhar(e, anteriores, ativo ? alfa : 1, dt, tempo) ?? false;
+      canvas.dataset.visual = visual ? "3d" : "2d";
+      ctx.clearRect(0, 0, w, h);
+      if (!visual) {
+        ctx.fillStyle = "#020617"; ctx.fillRect(0, 0, w, h);
+        for (const s of estrelas) { ctx.globalAlpha = s.b * (0.7 + Math.sin(tempo * 2 + s.x) * 0.3); ctx.fillStyle = "#e0f2fe"; ctx.fillRect(s.x * t, s.y * t, 2, 2); }
+        ctx.globalAlpha = 1;
+        for (const p of S.planetas) {
+          const g = ctx.createRadialGradient(p.x * t, p.y * t, p.r * t * 0.6, p.x * t, p.y * t, p.r * t * 3);
+          g.addColorStop(0, `${p.cor}40`); g.addColorStop(1, `${p.cor}00`);
+          ctx.fillStyle = g; ctx.fillRect((p.x - p.r * 3) * t, (p.y - p.r * 3) * t, p.r * 6 * t, p.r * 6 * t);
+          const c = ctx.createRadialGradient((p.x - p.r * 0.3) * t, (p.y - p.r * 0.3) * t, 2, p.x * t, p.y * t, p.r * t);
+          c.addColorStop(0, "#ffffff"); c.addColorStop(0.15, p.cor); c.addColorStop(1, "#0f172a");
+          ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p.x * t, p.y * t, p.r * t, 0, Math.PI * 2); ctx.fill();
+        }
+        for (const r of e.rochas) {
+          ctx.fillStyle = "#78716c"; ctx.beginPath();
+          for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + r.id, rr = r.r * t * (0.8 + ((r.id * (k + 3)) % 5) / 15); ctx.lineTo(r.x * t + Math.cos(a) * rr, r.y * t + Math.sin(a) * rr); }
+          ctx.closePath(); ctx.fill();
+        }
+        for (const c of e.cristais) {
+          ctx.save(); ctx.translate(c.x * t, c.y * t); ctx.rotate(tempo * 2 + c.id);
+          ctx.fillStyle = "#22d3ee"; ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 10;
+          ctx.beginPath(); ctx.moveTo(0, -t * 0.3); ctx.lineTo(t * 0.2, 0); ctx.lineTo(0, t * 0.3); ctx.lineTo(-t * 0.2, 0); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+        ctx.strokeStyle = "#f43f5e"; ctx.lineWidth = 3;
+        for (const x of e.tiros) { ctx.beginPath(); ctx.moveTo(x.x * t, x.y * t); ctx.lineTo((x.x - x.vx * 0.6) * t, (x.y - x.vy * 0.6) * t); ctx.stroke(); }
       }
       if (e.modo === "corrida") {
-        S.aneis.forEach(([x, y], i) => {
-          const proximo = e.naves.some(n => !n.bot && n.anel % S.aneis.length === i);
-          ctx.strokeStyle = proximo ? "#facc15" : "rgba(250,204,21,.35)"; ctx.lineWidth = proximo ? 4 : 2;
-          ctx.beginPath(); ctx.arc(x * t, y * t, t * 1.1 + (proximo ? Math.sin(tempo * 6) * 2 : 0), 0, Math.PI * 2); ctx.stroke();
-          ctx.fillStyle = "rgba(250,204,21,.8)"; ctx.font = `800 ${t * 0.5}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillText(String(i === 0 ? "🏁" : i), x * t, y * t);
+        const indices = new Map<string, number[]>();
+        S.aneis.forEach(([x,y], i) => {
+          const chave = x + "/" + y, junto = indices.get(chave) ?? [];
+          junto.push(i); indices.set(chave,junto);
         });
+        for (const junto of indices.values()) {
+          const proximo = junto.find(i => e.naves.some(n => !n.bot && n.terminouEm === null && n.anel % S.aneis.length === i));
+          const i = proximo ?? junto[0], [x,y] = S.aneis[i];
+          if (!visual) {
+            ctx.strokeStyle = proximo !== undefined ? "#facc15" : "rgba(250,204,21,.35)";
+            ctx.lineWidth = proximo !== undefined ? 4 : 2;
+            ctx.beginPath(); ctx.arc(x*t,y*t,t*1.1,0,Math.PI*2); ctx.stroke();
+          }
+          const rotulo = i === 0 ? "🏁" : proximo === undefined ? junto.join("/") : String(i);
+          ctx.font = "800 "+Math.max(10,t*.51)+"px system-ui";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillStyle = proximo !== undefined ? "#fff0ad" : "#c5c9d2";
+          ctx.fillText(rotulo,x*t,y*t);
+        }
       }
-      for (const r of e.rochas) {
-        ctx.fillStyle = "#78716c"; ctx.beginPath();
-        for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + r.id, rr = r.r * t * (0.8 + ((r.id * (k + 3)) % 5) / 15); ctx.lineTo(r.x * t + Math.cos(a) * rr, r.y * t + Math.sin(a) * rr); }
-        ctx.closePath(); ctx.fill();
-      }
-      for (const c of e.cristais) {
-        ctx.save(); ctx.translate(c.x * t, c.y * t); ctx.rotate(tempo * 2 + c.id);
-        ctx.fillStyle = "#22d3ee"; ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 10;
-        ctx.beginPath(); ctx.moveTo(0, -t * 0.3); ctx.lineTo(t * 0.2, 0); ctx.lineTo(0, t * 0.3); ctx.lineTo(-t * 0.2, 0); ctx.closePath(); ctx.fill();
-        ctx.restore();
-      }
-      ctx.strokeStyle = "#f43f5e"; ctx.lineWidth = 3;
-      for (const x of e.tiros) { ctx.beginPath(); ctx.moveTo(x.x * t, x.y * t); ctx.lineTo((x.x - x.vx * 0.6) * t, (x.y - x.vy * 0.6) * t); ctx.stroke(); }
-      const ativo = fase === "jogando";
       e.naves.forEach((n, i) => {
         if (e.passo < n.explodidaAte || n.terminouEm !== null && e.modo === "corrida" && e.passo - n.terminouEm > 60) return;
         const a = anteriores[i] ?? n;
         const salto = Math.abs(n.x - a.x) > 3 || Math.abs(n.y - a.y) > 3;
         const px = (ativo && !salto ? a.x + (n.x - a.x) * alfa : n.x) * t, py = (ativo && !salto ? a.y + (n.y - a.y) * alfa : n.y) * t;
-        const cor = CORES_JOGADORES[i % 8];
-        if (Math.hypot(n.vx, n.vy) > 0.05) rastro.push({ x: px, y: py, t: 0, cor });
-        ctx.save(); ctx.translate(px, py); ctx.rotate(n.ang);
-        ctx.fillStyle = cor;
-        ctx.beginPath(); ctx.moveTo(t * 0.6, 0); ctx.lineTo(-t * 0.45, -t * 0.38); ctx.lineTo(-t * 0.25, 0); ctx.lineTo(-t * 0.45, t * 0.38); ctx.closePath(); ctx.fill();
-        ctx.restore();
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(rostos[i], px - t * 0.25, py - t * 0.25, t * 0.5, t * 0.5);
-        if (e.passo < n.atordoadaAte) { ctx.strokeStyle = "#67e8f9"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, t * 0.7, 0, Math.PI * 2); ctx.stroke(); }
+        if (!visual) {
+          rostos ??= vagas.map(v => spriteDoAvatar(v.avatar, `rosto-${JSON.stringify(v.avatar)}`));
+          const cor = CORES_JOGADORES[i % 8];
+          if (Math.hypot(n.vx, n.vy) > 0.05) rastro.push({ x: px, y: py, t: 0, cor });
+          ctx.save(); ctx.translate(px, py); ctx.rotate(n.ang);
+          ctx.fillStyle = cor;
+          ctx.beginPath(); ctx.moveTo(t * 0.6, 0); ctx.lineTo(-t * 0.45, -t * 0.38); ctx.lineTo(-t * 0.25, 0); ctx.lineTo(-t * 0.45, t * 0.38); ctx.closePath(); ctx.fill();
+          ctx.restore();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(rostos[i], px - t * 0.25, py - t * 0.25, t * 0.5, t * 0.5);
+          if (e.passo < n.atordoadaAte) { ctx.strokeStyle = "#67e8f9"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, t * 0.7, 0, Math.PI * 2); ctx.stroke(); }
+        } else {
+          const pxNome=Math.max(11,Math.min(w-11,px)), pyNome=Math.max(12,py-Math.max(9,t*.88));
+          ctx.font = "800 "+Math.max(10,t*.43)+"px system-ui";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.lineWidth=3; ctx.strokeStyle="#0a162a";
+          ctx.strokeText("P"+(i+1),pxNome,pyNome);
+          ctx.fillStyle=CORES_JOGADORES[i%8]; ctx.fillText("P"+(i+1),pxNome,pyNome);
+        }
       });
       for (let k = rastro.length - 1; k >= 0; k--) {
         const r = rastro[k]; r.t += dt;
@@ -135,7 +167,12 @@ export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       ctx.globalAlpha = 1;
       ctx.font = `900 ${Math.max(12, t * 0.55)}px system-ui`; ctx.textAlign = "center"; ctx.fillStyle = "#e0f2fe";
       const resto = Math.max(0, Math.ceil((e.duracao - e.passo) / 60));
-      ctx.fillText(e.modo === "corrida" ? `${VOLTAS} voltas pelos anéis · ${resto} s` : `${e.modo === "asteroides" ? "☄️ Asteroides" : "💎 Coleta"} · ${resto} s`, w / 2, t * 0.7);
+      const topo = e.modo === "corrida" ? `${VOLTAS} voltas pelos anéis · ${resto} s` : `${e.modo === "asteroides" ? "☄️ Asteroides" : "💎 Coleta"} · ${resto} s`;
+      const lw = ctx.measureText(topo).width + 16;
+      ctx.fillStyle="#071124d9"; ctx.fillRect((w-lw)/2,4,lw,Math.max(18,t*.81));
+      ctx.fillStyle="#e0f2fe"; ctx.textBaseline="middle";
+      ctx.fillText(topo,w/2,Math.max(12,t*.56));
+
       if (faixa) {
         faixa.t += dt;
         if (faixa.t > 2) faixa = null;
@@ -155,13 +192,14 @@ export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       };
     },
     redimensionar,
-    destruir() { canvas.remove(); },
+    destruir() { observador.disconnect(); palco?.destruir(); canvas.remove(); },
     quadro() { return estado ? serializar({ ...estado, eventos: [] }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
     aplicar(s: unknown, eventos: unknown[]) {
       const e = desserializar(s) as EstadoEspacial | null;
       if (!e || !Array.isArray(e.naves)) return;
-      anteriores = (estado ?? e).naves.map(n => ({ x: n.x, y: n.y }));
+      if (estado && e.passo < estado.passo) { palco?.reiniciar(); parts.length = 0; rastro.length = 0; faixa = null; }
+      anteriores = (estado && e.passo >= estado.passo ? estado : e).naves.map(n => ({ x: n.x, y: n.y }));
       estado = e;
       e.eventos = eventos.map(x => desserializar(x)) as EventoEspacial[];
       efeitosDoPasso(e);

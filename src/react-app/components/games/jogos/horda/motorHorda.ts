@@ -1,8 +1,11 @@
+import { criarCenaFpsHorda } from "./CenaFpsHorda";
+import { controlesFpsHorda } from "./controlesFpsHorda";
+import { desenharHudHorda } from "./hudFpsHorda";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
-  ALTURA, ARMAS, BANCADAS, CASA, LARGURA, PAREDES, PORTAS, PRECO, TABUAS_MAX, novaPartidaHorda, passoHorda, pontosHorda,
-  type EstadoHorda, type EventoHorda, type ModoHorda,
+  ALTURA, BANCADAS, CASA, LARGURA, PAREDES, PORTAS, PRECO, TABUAS_MAX, novaPartidaHorda, passoHorda, pontosHorda,
+  type EntradaHorda, type EstadoHorda, type EventoHorda, type ModoHorda,
 } from "@/react-app/utils/games/horda";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
@@ -17,19 +20,57 @@ export const CENARIOS_HORDA = {
 export type CenarioHorda = keyof typeof CENARIOS_HORDA;
 
 const COR_ZUMBI = { normal: "#65a30d", corredor: "#a3e635", bruto: "#4d7c0f", chefe: "#7f1d1d" } as const;
-const NOME_BANCADA = { arma: "Arma", vida: "Vida", dano: "Dano" } as const;
+const NOME_BANCADA = { arma: "Módulo", vida: "Vida", dano: "Dano" } as const;
 
 interface Particula { x: number; y: number; vx: number; vy: number; t: number; vida: number; cor: string; r: number }
 
 /**
- * Motor da Horda Zumbi (canvas 2D, visão de cima): a casa com portas de tábuas e bancadas, zumbis, tiros, sangue e a
+ * Motor da Call of zombie (canvas 2D, visão de cima): a casa com portas de tábuas e bancadas, zumbis, tiros, sangue e a
  * escuridão da noite cortada pelas lanternas de cada jogador.
  */
 export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoHorda, cenario: CenarioHorda, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mapa da Horda Zumbi");
+  canvas.setAttribute("aria-label", "Mapa da Call of zombie");
   canvas.className = "rounded-lg";
-  caixa.appendChild(canvas);
+  const palco = document.createElement("div");
+  palco.style.cssText = "position:relative;display:grid;place-items:center;overflow:hidden;background:#0b1521;touch-action:none";
+  palco.tabIndex = 0;
+  palco.setAttribute("aria-label", "Arena Call of zombie. M alterna o mapa tático.");
+  const hud = document.createElement("canvas");
+  hud.setAttribute("aria-hidden", "true");
+  hud.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+  palco.append(canvas, hud); caixa.appendChild(palco);
+  const hc = hud.getContext("2d")!;
+  const cena = criarCenaFpsHorda(palco, hud, cenario, CORES_JOGADORES);
+  const controle = controlesFpsHorda(palco, ganchos, vagas);
+  const comandosTela = document.createElement("div");
+  comandosTela.style.cssText = "position:absolute;right:10px;top:116px;z-index:1;display:none;gap:6px;align-items:flex-end";
+  function botãoTela(texto: string) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = texto;
+    b.style.cssText = "min-height:40px;padding:5px 9px;border-radius:8px;border:1px solid #71929d;background:#111e2df4;color:#e3f6f5;font:700 10px system-ui;touch-action:none";
+    comandosTela.appendChild(b); return b;
+  }
+  const rec = botãoTela("Recarregar"), corrida = botãoTela("Correr"), mapa = botãoTela("Mapa");
+  rec.onclick = () => controle.solicitarRecarga();
+  mapa.onclick = () => {
+    controle.alternarMapa();
+    mapa.textContent = controle.mapa ? "Primeira pessoa" : "Mapa";
+    mapa.setAttribute("aria-pressed", String(controle.mapa));
+  };
+  corrida.onpointerdown = e => { corrida.setPointerCapture(e.pointerId); controle.definirCorrida(true); corrida.setAttribute("aria-pressed","true"); };
+  corrida.onlostpointercapture = corrida.onpointerup = corrida.onpointercancel = () => { controle.definirCorrida(false); corrida.setAttribute("aria-pressed","false"); };
+  corrida.onkeydown = e => {
+    if (e.code === "Enter" || e.code === "Space") { e.preventDefault(); controle.definirCorrida(true); }
+  };
+  corrida.onkeyup = () => controle.definirCorrida(false);
+  corrida.onblur = () => controle.definirCorrida(false);
+  palco.appendChild(comandosTela);
+  const telaToque = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+  const privada = vagas.findIndex(v => v.privada);
+  const tirosVisuais = vagas.map(() => 0), impacto = vagas.map(() => 0);
+  let receber = false, fw = 1, fh = 1, dpr = 1;
+  let emFps = false;
   const ctx = canvas.getContext("2d")!;
   const luz = document.createElement("canvas");
   const lctx = luz.getContext("2d")!;
@@ -45,10 +86,14 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   let faixa: { texto: string; cor: string; t: number } | null = null;
 
   function redimensionar() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    fw = Math.max(1, caixa.clientWidth - 8); fh = Math.max(1, caixa.clientHeight - 8);
+    palco.style.width = fw + "px"; palco.style.height = fh + "px";
+    hud.width = Math.round(fw * dpr); hud.height = Math.round(fh * dpr);
+    hc.setTransform(dpr, 0, 0, dpr, 0, 0);
     w = Math.max(1, caixa.clientWidth - 8);
     h = Math.max(1, caixa.clientHeight - 8);
-    t = Math.max(6, Math.min(w / LARGURA, h / ALTURA));
+    t = Math.max(.1, Math.min(w / LARGURA, h / ALTURA));
     const cw = t * LARGURA, ch = t * ALTURA;
     ox = 0; oy = 0;
     canvas.width = Math.round(cw * dpr);
@@ -76,7 +121,7 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     for (const ev of e.eventos as EventoHorda[]) {
       switch (ev.tipo) {
         case "tiro": {
-          tiros++;
+          tiros++; tirosVisuais[ev.jogador] = 1;
           const j = e.jogadores[ev.jogador];
           flashes.push({ x: j.x + j.mira.x * 0.5, y: j.y + j.mira.y * 0.5, t: 0 });
           if (ev.arma === "espingarda") som.chute();
@@ -88,7 +133,7 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
           textos.push({ x: ev.x, y: ev.y, texto: `+${ev.zumbi === "chefe" ? 2000 : ev.zumbi === "bruto" ? 150 : ev.zumbi === "corredor" ? 80 : 60}`, cor: CORES_JOGADORES[ev.jogador % 8], t: 0 });
           if (ev.zumbi === "chefe") som.vitoria(); else som.bloco();
           break;
-        case "ferido": ganchos.vibrarLocal(ev.jogador, 40); sangue(e.jogadores[ev.jogador].x, e.jogadores[ev.jogador].y, 5); break;
+        case "ferido": impacto[ev.jogador] = 1; ganchos.vibrarLocal(ev.jogador, 40); sangue(e.jogadores[ev.jogador].x, e.jogadores[ev.jogador].y, 5); break;
         case "caiu":
           som.morte(); ganchos.morte(ev.jogador);
           faixa = { texto: `${vagas[ev.jogador].nome} caiu! Segure B perto para levantar`, cor: CORES_JOGADORES[ev.jogador % 8], t: 0 };
@@ -98,9 +143,16 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
         case "tabua": if (ev.quebrou) som.bloco(); else som.colocar(); break;
         case "compra":
           som.powerup();
-          textos.push({ x: e.jogadores[ev.jogador].x, y: e.jogadores[ev.jogador].y - 0.6, texto: ev.item === "arma" ? ARMAS[e.jogadores[ev.jogador].arma].nome : ev.item === "vida" ? "+Vida" : "+Dano", cor: "#fde047", t: 0 });
+          textos.push({ x: e.jogadores[ev.jogador].x, y: e.jogadores[ev.jogador].y - 0.6, texto: ev.item === "arma" ? ({pistola:"Faísca",espingarda:"Prisma",rifle:"Nova"})[e.jogadores[ev.jogador].arma] : ev.item === "vida" ? "+Vida" : "+Dano", cor: "#fde047", t: 0 });
           break;
         case "semDinheiro": som.alerta(); break;
+        case "recarga": if (ev.jogador === controle.humana || ev.jogador === privada) som.colocar(); break;
+        case "suprimento":
+          if (ev.jogador === controle.humana || ev.jogador === privada) {
+            faixa = { texto: ev.item === "carga" ? "Cargas recuperadas" : ev.item === "cura" ? "Energia vital recuperada" : "Amplificação por 10 s", cor: "#b4f6e6", t: 0 };
+            som.powerup();
+          }
+          break;
         case "onda": faixa = { texto: `Onda ${ev.onda}`, cor: "#f87171", t: 0 }; som.alerta(); break;
         case "chefe": faixa = { texto: "O CHEFÃO CHEGOU!", cor: "#ef4444", t: 0 }; som.maldicao(); break;
         case "salvo": som.moeda(); faixa = { texto: "Sobrevivente salvo! +300", cor: "#86efac", t: 0 }; break;
@@ -207,9 +259,12 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
-    slot: criarSlotNativo("horda", [modo, cenario], vagas, () => ({ estado, anteriores, tempo, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; }),
+    slot: criarSlotNativo("horda", [modo, cenario], vagas, () => ({ estado, anteriores, tempo, faixa }), novo => { estado = novo.estado; if (estado?.jogadores[controle.humana]) { const j = estado.jogadores[controle.humana]; controle.olharInicial(j.mira.x,j.mira.y,j.elevação); } anteriores = novo.anteriores; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaHorda({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
+      if (cena) estado.suprimentos = [];
+      controle.olharInicial(0,-1);
+      tirosVisuais.fill(0); impacto.fill(0);
       anteriores = estado.jogadores.map(j => ({ x: j.x, y: j.y }));
       parts.length = 0; textos.length = 0; flashes.length = 0; faixa = null; pendentes = [];
     },
@@ -218,7 +273,13 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       if (!e) return null;
       if (e.terminado) return { vencedor: e.vencedor, pontos: e.jogadores.map(j => pontosHorda(e, j)) };
       anteriores = e.jogadores.map(j => ({ x: j.x, y: j.y }));
-      passoHorda(e, entradas);
+      const comandos = !receber && (emFps || e.suprimentos || e.jogadores[controle.humana]?.energia) ? controle.passos(!emFps) : null;
+      if (comandos && controle.humana >= 0) {
+        const comFps: EntradaHorda[] = [...entradas];
+        const ent = entradas[controle.humana] ?? { a:false,b:false,direcao:null };
+        comFps[controle.humana] = { ...ent, a: ent.a || comandos.atirar, fps: comandos };
+        passoHorda(e,comFps);
+      } else passoHorda(e, entradas);
       efeitosDoPasso(e);
       if (pendentes.length < 400) pendentes.push(...e.eventos);
       return e.terminado ? { vencedor: e.vencedor, pontos: e.jogadores.map(j => pontosHorda(e, j)) } : null;
@@ -227,6 +288,34 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       const e = estado;
       if (!e) return;
       tempo += dt;
+      controle.soltarSePausado();
+      tirosVisuais.forEach((t,i)=>tirosVisuais[i]=Math.max(0,t-dt*7));
+      impacto.forEach((t,i)=>impacto[i]=Math.max(0,t-dt*2.9));
+      const principal = privada >= 0 ? privada : Math.max(0,controle.humana);
+      const prim = e.jogadores[principal];
+      const olhando = prim?.estado !== "fora" ? prim : e.jogadores.find(j=>j.estado==="vivo") ?? prim;
+      emFps = !controle.mapa && !!olhando && (cena?.desenhar(e,olhando.id,tempo,alfa,fw,fh,dpr,tirosVisuais[olhando.id]??0,impacto[principal]??0) ?? false);
+      const m = emFps ? "fps" : "tatico";
+      if (palco.dataset.visual !== m) palco.dataset.visual = m;
+      const exibirComandos = telaToque && !!cena && (emFps || controle.mapa);
+      const comandoDisplay = exibirComandos ? "flex" : "none";
+      if (comandosTela.style.display !== comandoDisplay) comandosTela.style.display = comandoDisplay;
+      const ocultar = !emFps || receber;
+      if (rec.hidden !== ocultar) { rec.hidden = ocultar; corrida.hidden = ocultar; }
+      canvas.style.visibility = emFps ? "hidden" : "";
+      hud.style.visibility = emFps ? "" : "hidden";
+      if (emFps && olhando) {
+        hc.clearRect(0,0,fw,fh);
+        if (faixa) { faixa.t += dt; if(faixa.t>2.2) faixa=null; }
+        desenharHudHorda(hc,e,olhando,fw,fh,impacto[principal]??0,faixa,controle.foco,controle.humana>=0&&!receber,controle.virtual);
+        if(olhando.id!==principal) {
+          hc.fillStyle="#d1f9ed";hc.font="700 12px system-ui";hc.textAlign="center";
+          hc.fillText("Espectador · vaga P"+(olhando.id+1),fw/2,Math.min(95,fh*.26));
+        }
+        parts.length=0; textos.length=0; flashes.length=0;
+        return;
+      }
+      cena?.esconder();
       cenarioFundo(e);
       // Sobreviventes do resgate.
       for (const c of e.civis) {
@@ -332,7 +421,7 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       };
     },
     redimensionar,
-    destruir() { canvas.remove(); },
+    destruir() { controle.destruir(); cena?.destruir(); palco.remove(); },
     quadro() {
       return estado ? serializar({ ...estado, eventos: [] }) : null;
     },
@@ -342,6 +431,7 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       return l;
     },
     aplicar(s: unknown, eventos: unknown[]) {
+      receber = true;
       const e = desserializar(s) as EstadoHorda | null;
       if (!e || !Array.isArray(e.jogadores)) return;
       if (estado && e.passo < estado.passo) { parts.length = 0; textos.length = 0; faixa = null; }
