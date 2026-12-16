@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-16-controle-chaves-v3",
+    data: "2026-12-16",
+    titulo: "Controle de Chaves mais completo",
+    texto: "Receba digitando o código, veja há quanto tempo cada chave está fora, retire várias de uma vez e exporte o histórico. Chaves atrasadas avisam quem liberou.",
+    onde: { rotulo: "Controle de Chaves", caminho: "/organizacional/controle-chaves" },
+  },
+  {
     id: "2026-12-16-games-worms-3d",
     data: "2026-12-16",
     titulo: "Worms em 3D",

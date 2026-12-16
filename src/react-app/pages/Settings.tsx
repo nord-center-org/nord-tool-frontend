@@ -11,6 +11,7 @@ import { OpcoesColaboradorService, type Empresa, type Cargo, type Permissao } fr
 import { FerramentaService, type Ferramenta } from "../services/FerramentaService";
 import { lerObraControleChaves, salvarObraControleChaves } from "../utils/preferenciasControleChaves";
 import CadastroSimples from "../components/CadastroSimples";
+import CargosLiberadoresConfig from "../components/controleChaves/CargosLiberadoresConfig";
 import CadastroFerramentas from "../components/CadastroFerramentas";
 import AcessosModal from "../components/administracao/AcessosModal";
 import ObrasModal from "../components/administracao/ObrasModal";
@@ -32,15 +33,6 @@ import { CATEGORIAS_CONFIG, OPCOES_CONFIG, categoriasVisiveis, type CategoriaCon
 const CanteiroConfig = lazy(() => import("../components/configuracoes/CanteiroConfig"));
 
 type AbaCadastro = "empresas" | "cargos" | "permissoes" | "ferramentas";
-
-const ROTULOS_OBRAS_CONTROLE_CHAVES: Record<string, string> = {
-  N1: "Nord 1",
-  N2: "Nord 2",
-  EN: "Energy",
-};
-
-const normalizarIdObraControleChaves = (id: unknown): string =>
-  typeof id === "string" && Object.prototype.hasOwnProperty.call(ROTULOS_OBRAS_CONTROLE_CHAVES, id) ? id : "";
 
 function Grupo({ categoria, ativo, children }: { categoria: CategoriaConfig; ativo: boolean; children: ReactNode }) {
   const titulo = CATEGORIAS_CONFIG.find(c => c.id === categoria)?.titulo;
@@ -64,6 +56,7 @@ function Item({ id, destacado, children }: { id: string; destacado: string | nul
 export default function SettingsPage() {
   const { usuario, sair } = useAuth();
   const ehAdmin = podeAcessar(usuario?.permissoes, "ADMINISTRACAO", "ADMIN");
+  const ehAdminChaves = podeAcessar(usuario?.permissoes, "CONTROLE_CHAVES", "ADMIN");
   const [acessosAberto, setAcessosAberto] = useState(false);
   const [noApp] = useState(() => !!infoDoApp(typeof navigator === "undefined" ? undefined : navigator.userAgent));
   const categorias = categoriasVisiveis(ehAdmin, noApp);
@@ -125,6 +118,8 @@ export default function SettingsPage() {
   const [erroObrasControleChaves, setErroObrasControleChaves] = useState("");
   const [carregandoObrasControleChaves, setCarregandoObrasControleChaves] = useState(true);
   const [tentativaObrasControleChaves, setTentativaObrasControleChaves] = useState(0);
+  const obraSalvaExiste = !obraControleChaves || carregandoObrasControleChaves || !!erroObrasControleChaves
+    || obrasControleChaves.some((obra) => obra.idObra === obraControleChaves);
 
   // Cadastros (Empresas, Cargos, Permissões, Ferramentas)
   const [showCadastros, setShowCadastros] = useState(false);
@@ -301,26 +296,32 @@ export default function SettingsPage() {
                     <label htmlFor="obra-controle-chaves" className="block text-xs font-bold text-slate-500 uppercase tracking-wider">Obra/Condomínio</label>
                     <select
                       id="obra-controle-chaves"
-                      value={normalizarIdObraControleChaves(obraControleChaves)}
+                      value={obraSalvaExiste ? obraControleChaves : ""}
                       onChange={(event) => setObraControleChaves(event.target.value)}
                       disabled={carregandoObrasControleChaves || !!erroObrasControleChaves}
                       className="w-full p-3 bg-white border border-slate-200 rounded-xl text-sm font-medium outline-none shadow-sm disabled:opacity-60"
                     >
                       <option value="">Todas as obras</option>
-                      {obrasControleChaves
-                        .map((obra) => normalizarIdObraControleChaves(obra.idObra))
-                        .filter(Boolean)
-                        .map((idObra) => (
-                          <option key={idObra} value={idObra}>{ROTULOS_OBRAS_CONTROLE_CHAVES[idObra]}</option>
-                        ))}
+                      {obrasControleChaves.map((obra) => (
+                        <option key={obra.idObra} value={obra.idObra}>{obra.nmObra}</option>
+                      ))}
                     </select>
                     {carregandoObrasControleChaves && <p className="text-sm text-slate-500">Carregando obras...</p>}
+                    {!obraSalvaExiste && (
+                      <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                        A obra salva antes não está mais na lista; o Controle de Chaves está mostrando todas. Escolha uma e salve.
+                      </p>
+                    )}
+                    {!carregandoObrasControleChaves && !erroObrasControleChaves && obrasControleChaves.length === 0 && (
+                      <p className="text-sm text-slate-500">Nenhuma obra cadastrada para as suas fases.</p>
+                    )}
                     {erroObrasControleChaves && (
                       <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                         <span>{erroObrasControleChaves}</span>
                         <button type="button" onClick={() => setTentativaObrasControleChaves((valor) => valor + 1)} className="shrink-0 font-semibold underline">Tentar novamente</button>
                       </div>
                     )}
+                    {ehAdminChaves && <CargosLiberadoresConfig />}
                   </div>
                 </div>
               </section>
