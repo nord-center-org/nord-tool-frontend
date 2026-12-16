@@ -69,7 +69,7 @@ export default function GamesControlePage() {
       const d = (m.d && typeof m.d === "object" ? m.d : {}) as Record<string, unknown>;
       if (d.k === "rtc") { void receptor.current?.receberSinal(d); return; }
       if (d.k === "quadro") { entregarQuadro(d); return; }
-      if (d.k === "partida") { const p = lerPartida(d); if (p) { setRodadaEmCurso(false); setPartidaEsp(p); if (p.soControle) setVerJogo(false); } return; }
+      if (d.k === "partida") { const p = lerPartida(d); if (p) { setRodadaEmCurso(false); setPartidaEsp(p); if (p.jogo === "arkanoid") setVerJogo(true); else if (p.soControle) setVerJogo(false); } return; }
       const a = lerAviso(m.d);
       if (!a) return;
       if (a.k === "lugar") setLugar({ indice: a.indice, cor: a.cor, jogo: a.jogo, modo: a.modo });

@@ -29,7 +29,8 @@ test("baralho de 108 e mãos de 7 (5 no Rápido); mesa começa com número", () 
   const r = novaPartidaCartas({ modo: "rapido", semente: 1, jogadores: [{ bot: null }, { bot: null }] });
   assert.ok(r.jogadores.every(j => j.mao.length === 5));
   const s = novaPartidaCartas({ modo: "classico", semente: 1, jogadores: [{ bot: null }] });
-  assert.equal(s.jogadores.length, 4, "sozinho: 3 bots completam a mesa");
+  assert.equal(s.jogadores.length, 2, "sozinho: apenas o adversário necessário");
+  assert.equal(s.jogadores[1].interno, true);
 });
 
 test("cor, número ou símbolo; +4 só sem carta da cor", () => {

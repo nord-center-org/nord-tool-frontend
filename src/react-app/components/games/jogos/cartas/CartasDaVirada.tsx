@@ -13,13 +13,13 @@ const REGRA: Record<ModoCartas, string> = {
   rapido: "5 cartas e 8 s por vez",
 };
 
-/** UNO: descarte por cor ou número, de 2 a 8 na mesa; sozinho, contra 3 bots. */
+/** UNO: descarte por cor ou número, de 2 a 8 na mesa; sozinho, contra 1 bot. */
 export default function CartasDaVirada({ vagas, modo, mesa, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoCartas; mesa: MesaCartas }) {
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(
     (caixa, ganchos) => criarMotorCartas(caixa, vagas, modo, mesa, ganchos, true), [vagas, modo, mesa]);
   return (
     <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={104}
-      titulo={nomeJogo("cartas")} contagemNoMotor telaLimpa controlesNaMesa modoRotulo={vagas.length === 1 ? `${ROTULOS[modo]} contra 3 bots` : ROTULOS[modo]}
+      titulo={nomeJogo("cartas")} contagemNoMotor telaLimpa controlesNaMesa modoRotulo={vagas.length === 1 ? `${ROTULOS[modo]} contra 1 bot` : ROTULOS[modo]}
       detalhe={`${MESAS_CARTAS[mesa].nome} · ${REGRA[modo]}`}
       botoes={{ a: "Jogar", b: "Comprar" }}
       ajudaTeclado="Setas escolhem a carta; para baixo marca ou desmarca; Espaco joga; X compra ou cancela; para cima grita UNO!"

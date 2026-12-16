@@ -94,3 +94,14 @@ test("bots tocam a música inteira nos três modos, de 1 a 8", () => {
     assert.ok(e.musicos.every(m => m.acertos > e.notas.length * 0.85));
   }
 });
+
+test("ritmo: CPU dificil nao toca com perfeicao mecanica, mas supera o facil", () => {
+  const jogar=(bot:"facil"|"dificil")=>{
+    const e=novaPartidaRitmo({modo:"duelo",andamento:"medio",semente:53,jogadores:[{bot},{bot:"medio"}]});
+    while(!e.terminado)passoRitmo(e,[P,P]);
+    const m=e.musicos[0]; return { pontos:m.pontos, erros:m.res.filter(r=>r===4).length };
+  };
+  const dificil=jogar("dificil");
+  assert.deepEqual(dificil,jogar("dificil"));
+  assert.ok(dificil.pontos>jogar("facil").pontos && dificil.erros>0);
+});

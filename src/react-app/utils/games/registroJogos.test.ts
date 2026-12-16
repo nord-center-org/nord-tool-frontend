@@ -27,6 +27,10 @@ test("modo efetivo: sozinho vai para o modo solo; times ímpar vira o primeiro m
 });
 
 test("preparação padrão por jogo", () => {
-  assert.deepEqual(configPadrao("hexagonos"), { modo: "queda", cenario: "neon", bots: 3, dificuldade: "medio", vitorias: 2, formato: "unica" });
+  assert.deepEqual(configPadrao("hexagonos"), { modo: "queda", cenario: "neon", bots: 0, dificuldade: "medio", vitorias: 2, formato: "unica" });
   assert.equal(configPadrao("desconhecido").modo, "sobrevivencia");
+});
+
+test("nenhum jogo nativo preenche a sala com bots por padrão", () => {
+  for (const id of Object.keys(JOGAVEIS)) assert.equal(configPadrao(id).bots, 0, id);
 });

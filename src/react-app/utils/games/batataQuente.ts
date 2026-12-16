@@ -41,7 +41,7 @@ function vencedorPorSobrevivencia(e: EstadoBatata): number | null {
 }
 
 export function criarEstadoBatata(op: { semente: number; bots?: (Dificuldade | null)[] }): EstadoBatata {
-  const bots = op.bots?.slice(0, 7) ?? ["medio", "medio", "medio"];
+  const bots = op.bots?.slice(0, 7) ?? ["medio"];
   const n = Math.max(1, Math.min(8, bots.length + 1));
   const jogadores = Array.from({ length: n }, (_, id) => {
     const ang = -Math.PI / 2 + 2 * Math.PI * id / n;

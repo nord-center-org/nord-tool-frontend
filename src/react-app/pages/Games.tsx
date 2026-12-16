@@ -441,7 +441,7 @@ export default function GamesPage() {
     // Cada celular recebe o que precisa para desenhar o mesmo jogo (nome, avatar e se é bot; nada da conta).
     const vagasEspelho = daPartida.map(v => ({ nome: v.nome, bot: v.bot, avatar: v.avatar }));
     daPartida.forEach((v, i) => {
-      if (v.controle !== undefined) transmissor.current?.partida(v.controle, { jogo, modo, cenario, vagas: vagasEspelho, eu: i, vitoriasParaVencer: vitorias, numero, soControle: modoTela });
+      if (v.controle !== undefined) transmissor.current?.partida(v.controle, { jogo, modo, cenario, vagas: vagasEspelho, eu: i, vitoriasParaVencer: vitorias, numero, soControle: modoTela && jogo !== "arkanoid" });
     });
     // Sozinho: cada tentativa é uma partida; Times só com número par.
     clienteSala.current?.enviar({ t: "fase", emPartida: true });
@@ -673,7 +673,7 @@ export default function GamesPage() {
         </Suspense>
       ) : partida.jogo === "arkanoid" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
-          <ArkanoidDuel key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoArkanoid} {...comuns} />
+          <ArkanoidDuel key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoArkanoid} telaPrincipal={modoTela} {...comuns} />
         </Suspense>
       ) : partida.jogo === "batata" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
@@ -791,7 +791,7 @@ export default function GamesPage() {
     if (menuDoJogo.id === "bombas") {
       try { faseSalvaBombas = Math.min(8, Math.max(0, Number.parseInt(localStorage.getItem("nord-bombas-checkpoint-v1") ?? "", 10) || 0)); } catch { /* sem armazenamento */ }
     }
-    return <><div className="fixed right-3 top-3 z-[90]"><BotaoConfigGames onClick={() => setPainelControles(true)} /></div><MenuArcade key={menuDoJogo.id} nome={menuDoJogo.nome} tema={menuDoJogo.id === "micro" ? "formula" : menuDoJogo.id === "cartas" ? "uno" : menuDoJogo.id === "bombas" ? "bombas" : undefined} arte={<CapaJogo jogo={menuDoJogo} />}
+    return <><div className="fixed right-3 top-3 z-[90]"><BotaoConfigGames onClick={() => setPainelControles(true)} /></div><MenuArcade key={menuDoJogo.id} jogoId={menuDoJogo.id} nome={menuDoJogo.nome} tema={menuDoJogo.id === "micro" ? "formula" : menuDoJogo.id === "cartas" ? "uno" : menuDoJogo.id === "bombas" ? "bombas" : menuDoJogo.id === "run" ? "aviacao" : undefined} arte={<CapaJogo jogo={menuDoJogo} />}
       voltar={() => navegar(abaUrl("biblioteca"), { replace: true })} abrirOnline={abrirOnline}
       fundoJogo={menuDoJogo.id === "bombas" ? <Suspense fallback={<p className="p-4 text-sm text-slate-300" role="status">Carregando arena...</p>}><ArenaBombasAoVivo bioma={cfg.cenario === "gelo" || cfg.cenario === "vulcao" ? cfg.cenario : "fabrica"} /></Suspense> : menuDoJogo.id === "micro" ? <Suspense fallback={<div className="h-full w-full bg-slate-900" />}><MicroAbertura3d pista={cfg.cenario as PistaMicro} /></Suspense> : menuDoJogo.id === "cartas" ? <Suspense fallback={null}><AberturaUno mesa={cfg.cenario as MesaCartas} /></Suspense> : undefined}
       opcoes={<ConfigPartida jogo={menuDoJogo.id} cfg={cfg} mudar={setCfg} humanos={humanos} />}
@@ -825,7 +825,7 @@ export default function GamesPage() {
       online={<div className="space-y-3">
         {conectada ? <>
           <p role="status" className="text-sm text-slate-200">Sala aberta · {salaDoJogo.jogadores.filter(j => j.conectado).length} online. Você pode iniciar e receber jogadores depois.</p>
-          {menuDoJogo.id === "micro" ? <BotaoPaddock disabled={humanos === 0} onClick={jogar}>Largar</BotaoPaddock> : <button type="button" disabled={humanos === 0} onClick={jogar} className="w-full bg-amber-300 p-3 font-black text-slate-950 disabled:opacity-50">Iniciar partida</button>}
+          {menuDoJogo.id === "micro" ? <BotaoPaddock disabled={humanos === 0} onClick={jogar}>Largar</BotaoPaddock> : <button type="button" disabled={humanos === 0} onClick={jogar} className="w-full bg-amber-300 p-3 font-black text-slate-950 disabled:opacity-50">{menuDoJogo.id === "run" ? "Decolar" : "Iniciar partida"}</button>}
           <button type="button" onClick={fecharSala} className="text-sm font-semibold text-rose-200 hover:underline">Encerrar sala</button>
         </> : erroSala ? <button type="button" onClick={abrirOnline} className="bg-amber-300 px-4 py-2 font-bold text-black">Tentar novamente</button> :
           <p role="status" className="text-sm">Abrindo sala…</p>}
@@ -944,6 +944,7 @@ export default function GamesPage() {
       {aberto && <FichaJogo key={aberto.id} nome={aberto.nome}
         subtitulo={`${aberto.categoria} · ${aberto.dimensao} · até ${aberto.maxJogadores} jogadores`}
         descricao={aberto.resumo} capa={<CapaJogo jogo={aberto} />} aoFechar={() => setAberto(null)}
+        tema={aberto.id === "run" ? "aviacao" : undefined}
         aoJogar={ehJogavel(aberto.id) ? () => abrirMenuDoJogo(aberto) : undefined}>
         {!ehJogavel(aberto.id) && <p className="text-sm text-slate-400">Ainda não disponível.</p>}
       </FichaJogo>}

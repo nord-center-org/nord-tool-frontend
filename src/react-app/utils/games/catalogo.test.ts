@@ -76,12 +76,16 @@ test("a curadoria nunca recomenda um título ausente ou indisponível", () => {
   assert.deepEqual(destaquesDaCentral([]), []);
 });
 
-test("todos os jogos da vitrine têm capa JPEG presente no bundle", () => {
+test("todos os jogos da vitrine têm capa local presente no bundle", () => {
   assert.deepEqual(Object.keys(CAPAS_JOGOS).sort(), JOGOS_DA_VITRINE.map(j => j.id).sort());
   for (const j of JOGOS_DA_VITRINE) {
     const capa = CAPAS_JOGOS[j.id];
-    assert.ok(capa?.startsWith("/games-player/capas/"), j.id);
+    assert.ok(capa && capa.startsWith("/games-player/capas/"), j.id);
     const bytes = readFileSync(new URL("../../../../public" + capa, import.meta.url));
+    if (capa.endsWith(".svg")) {
+      assert.match(bytes.toString("utf8"), /^<svg[^>]+viewBox="[^"]+"/, j.id);
+      continue;
+    }
     assert.equal(bytes.readUInt16BE(0), 0xffd8, j.id);
     assert.equal(bytes.readUInt16BE(bytes.length - 2), 0xffd9, j.id);
   }
