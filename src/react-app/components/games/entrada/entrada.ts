@@ -193,7 +193,7 @@ function carregarConfigCache(): ConfigControles {
 
 /** O mínimo de uma vaga para saber de onde vem a entrada dela. */
 export interface OrigemVaga { bot: unknown; controle?: number; gamepad?: number }
-interface RemotasLeitura { ler(vaga: number): { x: Direcao | null; a: boolean; b: boolean; p: boolean; eixoX?: number; eixoY?: number } }
+interface RemotasLeitura { ler(vaga: number): { x: Direcao | null; a: boolean; b: boolean; p: boolean; eixoX?: number; eixoY?: number; domino?: Entrada["domino"] } }
 
 /**
  * Lê a entrada de todas as vagas num passo: quem joga na tela (teclado, toque e o 1º gamepad livre), quem tem um
@@ -218,7 +218,7 @@ export class LeitorDaPartida {
         if (!r) return { direcao: null, a: false, b: false };
         pausa ||= r.p;
         if (r.p) inicios.push(i);
-        return { direcao: r.x, a: r.a, b: r.b, eixoX: r.eixoX, eixoY: r.eixoY };
+        return { direcao: r.x, a: r.a, b: r.b, eixoX: r.eixoX, eixoY: r.eixoY, ...(r.domino ? { domino: r.domino } : {}) };
       }
       if (v.gamepad !== undefined && !this.pads.has(i)) this.pads.set(i, new LeitorGamepad(v.gamepad));
       const pad = this.pads.get(i);

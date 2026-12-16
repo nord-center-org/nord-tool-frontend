@@ -1,10 +1,9 @@
-import { criarCenaUno, type CartaNaMesaUno } from "./CenaUno";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import "./toqueUno.css";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import {
-  AVISO_PASSOS, CORES, NOME_COR, corDe, podeJogarLote, novaPartidaCartas, passoCartas, podeJogar, pontosCartas, topo, valorDe,
+  AVISO_PASSOS, CORES, NOME_COR, corDe, loteDeNumero, podeJogarLote, novaPartidaCartas, passoCartas, podeJogar, pontosCartas, topo, valorDe,
   type AcaoDiretaUno, type Carta, type Cor, type EstadoCartas, type ModoCartas,
 } from "@/react-app/utils/games/cartas";
 import { cartasDistribuidas, interpolarCarta, unidade, UNO_ABERTURA, UNO_EMBARALHA, UNO_VOO_COMPRA, UNO_VOO_JOGADA, UNO_ATRASO_COMPRA, UNO_ULTIMO_VOO_TICKS, type PontoCarta } from "@/react-app/utils/games/animacaoCartas";
@@ -24,48 +23,55 @@ export const COR_HEX: Record<Cor | "w", string> = { r: "#e11d48", g: "#16a34a", 
 const ROTULO: Record<string, string> = { P: "⊘", I: "⇄", "+2": "+2", C: "✦", "+4": "+4" };
 
 /** Desenha uma carta (frente ou verso) com o canto superior esquerdo em x, y. */
-export function desenharCarta(ctx: CanvasRenderingContext2D, c: Carta | null, x: number, y: number, w: number, apagada = false, sombra = true) {
-  const h = w * 1.5, r = w * 0.115, m = w * .058;
+export function desenharCarta(ctx: CanvasRenderingContext2D, c: Carta | null, x: number, y: number, w: number, apagada = false) {
+  const h = w * 1.5, r = w * 0.12;
   ctx.save();
-  ctx.globalAlpha *= apagada ? .45 : 1;
-  if(sombra){
-    ctx.fillStyle="#04121b63";ctx.beginPath();ctx.roundRect(x+w*.037,y+w*.058,w,h,r);ctx.fill();
+  ctx.globalAlpha *= apagada ? 0.45 : 1;
+  ctx.fillStyle = "rgba(0,0,0,.35)";
+  ctx.beginPath(); ctx.roundRect(x + w * 0.04, y + w * 0.06, w, h, r); ctx.fill();
+  ctx.fillStyle = "#fafafa";
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
+  const m = w * 0.07;
+  if (!c) {
+    // Verso: preto com a elipse vermelha e a marca UNO.
+    ctx.fillStyle = "#18181b";
+    ctx.beginPath(); ctx.roundRect(x + m, y + m, w - 2 * m, h - 2 * m, r * 0.7); ctx.fill();
+    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.5);
+    ctx.fillStyle = "#e11d48"; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.3, h * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#facc15";
+    ctx.font = `italic 950 ${w * .31}px system-ui, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("UNO", x + w / 2, y + h / 2);
+    ctx.restore();
+    return;
   }
-  ctx.fillStyle="#f7efd9";ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
-  const cor=c?corDe(c):"w", v=c?valorDe(c):"";
-  const primary=c?(COR_HEX[cor]??"#112331"):"#103a43", grad=ctx.createLinearGradient(x,y,x+w,y+h);
-  grad.addColorStop(0,primary);grad.addColorStop(1,c?"#10212d":"#0e1c29");
-  ctx.fillStyle=grad;ctx.beginPath();ctx.roundRect(x+m,y+m,w-m*2,h-m*2,r*.63);ctx.fill();
-  ctx.strokeStyle=c?"#fff5cc80":"#9ee8dd99";ctx.lineWidth=Math.max(.65,w*.012);
-  ctx.beginPath();ctx.roundRect(x+m*1.65,y+m*1.65,w-m*3.3,h-m*3.3,r*.41);ctx.stroke();
-  const cx=x+w*.5,cy=y+h*.5;
-  ctx.fillStyle=c?"#f5ead0":"#1f5961";
-  ctx.beginPath();
-  for(let i=0;i<6;i++){
-    const a=Math.PI/3*i+Math.PI/6,kx=cx+Math.cos(a)*w*.34,ky=cy+Math.sin(a)*w*.43;
-    if(!i)ctx.moveTo(kx,ky);else ctx.lineTo(kx,ky);
+  const cor = corDe(c), v = valorDe(c);
+  ctx.fillStyle = COR_HEX[cor];
+  ctx.beginPath(); ctx.roundRect(x + m, y + m, w - 2 * m, h - 2 * m, r * 0.7); ctx.fill();
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.5);
+  if (cor === "w") {
+    // Elipse em quatro cores.
+    CORES.forEach((k, i) => {
+      ctx.fillStyle = COR_HEX[k];
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.ellipse(0, 0, w * 0.3, h * 0.36, 0, (i * Math.PI) / 2, ((i + 1) * Math.PI) / 2); ctx.fill();
+    });
+  } else {
+    ctx.fillStyle = "#fafafa"; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.3, h * 0.36, 0, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.closePath();ctx.fill();
-  if(!c){
-    for(let k=0;k<3;k++) {
-      ctx.strokeStyle=["#fad982","#b9f1e7","#e8749a"][k];ctx.lineWidth=w*.027;
-      ctx.beginPath();ctx.moveTo(cx-w*(.15-k*.021),cy+w*(-.10+k*.10));
-      ctx.lineTo(cx,cy+w*(-.21+k*.10));ctx.lineTo(cx+w*(.15-k*.021),cy+w*(-.10+k*.10));ctx.stroke();
-    }
-    ctx.restore();return;
-  }
-  if(cor==="w")CORES.forEach((k,i)=>{
-    ctx.fillStyle=COR_HEX[k];ctx.beginPath();ctx.arc(cx+(i-1.5)*w*.097,cy+w*.25,w*.032,0,Math.PI*2);ctx.fill();
-  });
-  const texto=/^\d$/.test(v)?v:ROTULO[v];
-  if(texto){
-    ctx.textAlign="center";ctx.textBaseline="middle";
-    ctx.font=`900 ${w*(texto.length>1?.33:.51)}px system-ui,sans-serif`;
-    ctx.fillStyle=cor==="w"?"#162e3a":primary;
-    ctx.fillText(texto,cx,cy);
-    ctx.font=`900 ${w*.16}px system-ui,sans-serif`;
-    ctx.fillStyle="#fff6e0";ctx.fillText(texto,x+w*.215,y+w*.229);
-    ctx.save();ctx.translate(x+w*.79,y+h-w*.23);ctx.rotate(Math.PI);ctx.fillText(texto,0,0);ctx.restore();
+  ctx.restore();
+  const texto = /^\d$/.test(v) ? v : ROTULO[v];
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  if (texto) {
+    ctx.font = `900 ${w * (texto.length > 1 ? 0.4 : 0.52)}px system-ui, sans-serif`;
+    ctx.lineWidth = w * 0.05;
+    ctx.strokeStyle = "#0f172a";
+    ctx.strokeText(texto, x + w / 2, y + h / 2);
+    ctx.fillStyle = cor === "w" ? "#fafafa" : COR_HEX[cor];
+    ctx.fillText(texto, x + w / 2, y + h / 2);
+    ctx.font = `900 ${w * 0.2}px system-ui, sans-serif`;
+    ctx.fillStyle = "#fafafa";
+    ctx.fillText(texto, x + w * 0.2, y + w * 0.22);
   }
   ctx.restore();
 }
@@ -77,24 +83,19 @@ interface Voo {
 const temposCarta = { jogar: UNO_VOO_JOGADA, comprar: UNO_VOO_COMPRA };
 
 /**
- * Motor do UNO com apresentação 3D e fallback 2D: mesa redonda com os jogadores em volta (corpo, nome e o leque de cartas
+ * Motor do UNO (canvas 2D): mesa em tela cheia com os jogadores em volta (corpo, nome e o leque de cartas
  * viradas), o monte e o descarte no centro com a cor da vez e o sentido girando. A mão de quem joga no teclado/tela
  * aparece embaixo; quem joga pelo celular vê a própria mão só no celular.
  */
 export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCartas, mesa: MesaCartas, ganchos: GanchosMotor, toqueDireto = false): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Mesa de UNO");
-  canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
-  const base=document.createElement("canvas");
-  base.style.cssText=canvas.style.cssText;base.setAttribute("aria-hidden","true");
-  const f2d=base.getContext("2d")!;
-  caixa.append(base,canvas);
+  canvas.className = "block";
+  caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   const fundoMesa = document.createElement("canvas");
   fundoMesa.width = 0;
   const tema = MESAS_CARTAS[mesa] ?? MESAS_CARTAS.feltro;
-  const cena=criarCenaUno(caixa,canvas,tema,desenharCarta);
-  const cartasVisuais:CartaNaMesaUno[]=[];
   const privada = vagas.findIndex(v => v.privada);
   const local = privada >= 0 ? privada : vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined);
   let folhas: HTMLCanvasElement[] = [];
@@ -106,20 +107,16 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   const enviados = new Map<number, string>();
 
   function redimensionar() {
-    const dpr = Math.min(1.75, window.devicePixelRatio || 1);
-    w = Math.max(1, caixa.clientWidth - 8);
-    h = Math.max(1, caixa.clientHeight - 8);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    w = Math.max(1, caixa.clientWidth);
+    h = Math.max(1, caixa.clientHeight);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    base.width=canvas.width;base.height=canvas.height;base.style.width=canvas.style.width;base.style.height=canvas.style.height;
-    f2d.setTransform(dpr,0,0,dpr,0,0);
-    cena?.redimensionar(w,h,dpr);
   }
   redimensionar();
-  const observador=new ResizeObserver(redimensionar);observador.observe(caixa);
 
   const temMao = local >= 0;
   /** Lugar de cada jogador em volta da mesa (o jogador local fica embaixo). */
@@ -151,30 +148,10 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     const lc = larguraCarta() * .7, k = Math.min(11, Math.max(0, indice)) - (Math.min(12, n) - 1) / 2;
     return { x: p.x + k * lc * .28, y: p.y + lc * .2, w: lc, ang: k * .07 };
   }
-  function cartaNoPonto(carta: Carta | null, p: PontoCarta, escalaX = 1, apagada = false) {
-    cartasVisuais.push({carta,ponto:p,dobra:escalaX,apagada});
-  }
-  function pintarFallback(c:{x:number;y:number},rx:number,ry:number){
-    if (!fundoMesa.width || fundoMesa.width !== canvas.width || fundoMesa.height !== canvas.height) {
-      fundoMesa.width=canvas.width;fundoMesa.height=canvas.height;
-      const f=fundoMesa.getContext("2d")!;f.setTransform(fundoMesa.width/w,0,0,fundoMesa.height/h,0,0);
-      const sala=f.createRadialGradient(c.x,c.y,0,c.x,c.y,Math.max(w,h)*.7);
-      sala.addColorStop(0,"#242a41");sala.addColorStop(1,"#070c16");
-      f.fillStyle=sala;f.fillRect(0,0,w,h);
-      function oval(dx:number,cor:string|CanvasGradient){
-        f.fillStyle=cor;f.beginPath();f.ellipse(c.x,c.y,Math.max(1,rx+dx),Math.max(1,ry+dx),0,0,Math.PI*2);f.fill();
-      }
-      oval(12,tema.aro);oval(5,"#c4956b");
-      const tecido=f.createRadialGradient(c.x-rx*.2,c.y-ry*.3,0,c.x,c.y,Math.max(rx,ry));
-      tecido.addColorStop(0,tema.centro);tecido.addColorStop(1,tema.borda);oval(0,tecido);
-      f.strokeStyle="#eacfa36c";f.lineWidth=1;f.setLineDash([2,4]);
-      f.beginPath();f.ellipse(c.x,c.y,Math.max(1,rx-9),Math.max(1,ry-9),0,0,Math.PI*2);f.stroke();
-    }
-    f2d.clearRect(0,0,w,h);f2d.drawImage(fundoMesa,0,0,w,h);
-    for(const {carta,ponto:p,dobra,apagada} of cartasVisuais){
-      f2d.save();f2d.translate(p.x,p.y);f2d.rotate(p.ang);f2d.scale(dobra??1,1);
-      desenharCarta(f2d,carta,-p.w/2,-p.w*.75,p.w,apagada);f2d.restore();
-    }
+  function cartaNoPonto(carta: Carta | null, p: PontoCarta, escalaX = 1) {
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang); ctx.scale(escalaX, 1);
+    desenharCarta(ctx, carta, -p.w / 2, -p.w * .75, p.w);
+    ctx.restore();
   }
   function legenda(texto: string, x: number, y: number, tamanho: number) {
     ctx.save();
@@ -256,6 +233,13 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
               ? { ...comum, tipo: "carta", indice: marcadas[0], carta: selecionadas[0] }
               : { ...comum, tipo: "lote", cartas: selecionadas } });
         }
+        const espelho = selecionadas.length ? loteDeNumero(e, local, marcadas[0]) : [];
+        if (espelho.length > 1 && espelho.length !== selecionadas.length) {
+          const largura = Math.min(192, w * .73);
+          alvos.push({ x: c.x - largura / 2, y: Math.max(0, y0 - mw * .46 - 128), w: largura, h: 42,
+            nome: `Espelhinho: jogar ${espelho.length} cartas iguais`, texto: `Espelhinho ×${espelho.length}`,
+            cor: "#4d710f", acao: { ...comum, tipo: "lote", cartas: espelho } });
+        }
         const comprar = e.etapa === "comprada" ? "Passar" : e.acumulado ? "Comprar +" + e.acumulado : "Comprar";
         const largura = Math.max(55, monte.w);
         alvos.push({ x: monte.x - largura / 2, y: monte.y - monte.w * .75, w: largura, h: monte.w * 1.5 + 23,
@@ -275,7 +259,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       b.type = "button";
       b.className = "uno-alvo";
       b.setAttribute("aria-label", a.nome);
-      Object.assign(b.style, { left: a.x + 4 + "px", top: a.y + 4 + "px", width: a.w + "px", height: a.h + "px" });
+      Object.assign(b.style, { left: a.x + "px", top: a.y + "px", width: a.w + "px", height: a.h + "px" });
       if (a.cor) b.style.setProperty("--uno-foco", a.cor);
       if (a.texto) {
         const texto = document.createElement("span");
@@ -415,9 +399,23 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       tempo += dt;
       giro += dt * e.sentido * 0.8;
       const c = centro();
-      const rx = w * 0.455, ry = temMao ? h * 0.35 : h * 0.43;
-      ctx.clearRect(0,0,w,h);
-      cartasVisuais.length=0;
+
+      if (!fundoMesa.width || fundoMesa.width !== canvas.width || fundoMesa.height !== canvas.height) {
+        fundoMesa.width = canvas.width; fundoMesa.height = canvas.height;
+        const f = fundoMesa.getContext("2d")!;
+        f.setTransform(fundoMesa.width / w, 0, 0, fundoMesa.height / h, 0, 0);
+        const feltro = f.createRadialGradient(w * .38, h * .32, 0, w * .5, h * .5, Math.hypot(w, h) * .57);
+        feltro.addColorStop(0, tema.centro); feltro.addColorStop(1, tema.borda);
+        f.fillStyle = feltro; f.fillRect(0, 0, w, h);
+        f.save();
+        // Fine, deterministic felt texture baked once, not on every frame.
+        for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) {
+          const p = (Math.imul(x + 113, y + 71) ^ Math.imul(y + 31, 95713)) & 15;
+          if (p < 5) { f.fillStyle = p > 2 ? "#ffffff19" : "#00000022"; f.fillRect(x, y, 1, 1); }
+        }
+        f.restore();
+      }
+      ctx.drawImage(fundoMesa, 0, 0, w, h);
       // Anel da cor da vez, com setas girando no sentido do jogo.
       const cw = larguraCarta() * 1.5;
       ctx.strokeStyle = COR_HEX[e.corAtual];
@@ -499,8 +497,11 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           const chegando = voos.filter(v => v.tipo === "comprar" && v.vaga === i).length;
           const n = Math.min(distribuindo ? agenda.pousadas(i) : Math.max(0, j.mao.length - chegando), 12);
           for (let k = 0; k < n; k++) {
-            const k0=k-(n-1)/2;
-            cartaNoPonto(null,{x:p.x+k0*lc*.28,y:p.y+lc*.2,w:lc,ang:k0*.07});
+            ctx.save();
+            ctx.translate(p.x + (k - (n - 1) / 2) * lc * 0.28, p.y + lc * 0.2);
+            ctx.rotate((k - (n - 1) / 2) * 0.07);
+            desenharCarta(ctx, null, -lc / 2, -lc * 0.75, lc);
+            ctx.restore();
           }
         }
         desenharCorpo(ctx, folhas[i], "baixo", comemora ? "vitoria" : "parado", tempo + i * 0.3, p.x, p.y - lc * 0.1, lc * 1.9);
@@ -510,10 +511,8 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         ctx.lineWidth = 3; ctx.strokeStyle = "rgba(2,6,23,.9)";
         const lugar = e.ordemChegada?.indexOf(i) ?? -1;
         const rot = lugar >= 0 ? `${lugar + 1}º · ${j.nome}` : `${j.nome}${j.bot ? " 🤖" : ""} · ${j.mao.length}`;
-        const limiteRot=Math.min(172,w*(e.jogadores.length>4?.264:.44));
-        const nomeX=Math.max(limiteRot/2+5,Math.min(w-limiteRot/2-5,p.x));
-        ctx.strokeText(rot, nomeX, p.y + lc * 1.15, limiteRot);
-        ctx.fillText(rot, nomeX, p.y + lc * 1.15, limiteRot);
+        ctx.strokeText(rot, p.x, p.y + lc * 1.15);
+        ctx.fillText(rot, p.x, p.y + lc * 1.15);
         if (j.mao.length === 1 && j.avisou) {
           ctx.fillStyle = "#facc15";
           ctx.font = `900 ${Math.max(10, lc * 0.3)}px system-ui, sans-serif`;
@@ -539,7 +538,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           const marcada = minhaVez && (marcadas.includes(k) || !!j.selecaoLote?.includes(k));
           const combinacao = (marcadas.length ? marcadas : j.selecaoLote ?? []).map(i => j.mao[i]);
           const serve = marcada || (combinacao.length ? podeJogarLote(e, local, [...combinacao, carta]) : podeJogar(e, j, carta) && (e.etapa !== "comprada" || carta === e.comprada));
-          cartaNoPonto(carta,{x:x0+k*mw*.62+mw*.5,y:y0-(sel?mw*.35:0)+mw*.75,w:mw,ang:0},1,minhaVez&&!serve);
+          desenharCarta(ctx, carta, x0 + k * mw * 0.62, y0 - (sel ? mw * 0.35 : 0), mw, minhaVez && !serve);
           if (sel) {
             ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3;
             ctx.beginPath(); ctx.roundRect(x0 + k * mw * 0.62 - 2, y0 - mw * 0.35 - 2, mw + 4, mw * 1.5 + 4, mw * 0.12); ctx.stroke();
@@ -551,7 +550,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
             : e.etapa === "comprada" ? "Espaço joga a carta comprada · X passa"
             : e.acumulado > 0 ? `+${e.acumulado}: jogue +2/+4 ou X para comprar tudo`
             : "←/→ escolhe · Espaço joga · X compra · ↑ grita UNO!";
-          ctx.fillText(dica, w / 2, y0 - mw * 0.55, Math.max(12,w-22));
+          ctx.fillText(dica, w / 2, y0 - mw * 0.55);
         }
       }
       // Escolha da cor do coringa (para todos verem).
@@ -615,10 +614,6 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         ctx.fillText(b.texto, p.x, p.y - lc * 2.2 - b.t * 20);
         ctx.globalAlpha = 1;
       }
-      const visual=cena?.pintar(c.x,c.y,rx,ry,COR_HEX[e.corAtual],cw*1.55,cartasVisuais)??false;
-      base.style.visibility=visual?"hidden":"";
-      if(!visual)pintarFallback(c,rx,ry);
-      canvas.dataset.visual=visual?"3d":"2d";
 
     },
     placar() {
@@ -642,7 +637,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       return serializar({
         ...e,
         pontosPrimeiro: e.terminado ? e.pontosPrimeiro : 0,
-        jogadores: e.jogadores.map(j => (j.id === para ? j : { ...j, mao: esconder(j.mao.length), selecaoLote: undefined })),
+        jogadores: e.jogadores.map(j => (j.id === para || e.terminado ? j : { ...j, mao: esconder(j.mao.length), selecaoLote: undefined })),
         monte: esconder(e.monte.length),
         comprada: e.vez === para ? e.comprada : null,
         eventos: [],
@@ -662,6 +657,6 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       e.eventos = eventos.map(x => desserializar(x)) as EstadoCartas["eventos"];
       tratarEventos(e, antes);
     },
-    destruir() { observador.disconnect();cena?.destruir();fundoMesa.width=fundoMesa.height=0;base.remove();canvas.remove();painelToque?.remove(); },
+    destruir() { fundoMesa.width = fundoMesa.height = 0; canvas.remove(); painelToque?.remove(); },
   };
 }

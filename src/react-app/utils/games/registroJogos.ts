@@ -340,7 +340,7 @@ export const ehJogavel = (id: string) => id in JOGAVEIS;
 export type Formato = "unica" | RodadasCopa;
 
 /** Preparação de uma partida; {@code bots} de 0 a 7 (sozinho, sem bots, também vale). */
-export interface ConfigJogo { modo: string; cenario: string; bots: number; dificuldade: Dificuldade; vitorias: number; formato: Formato }
+export interface ConfigJogo { naveRun?: import("./runGun.ts").NaveTipoRun; modo: string; cenario: string; bots: number; dificuldade: Dificuldade; vitorias: number; formato: Formato }
 
 export function configPadrao(id: string): ConfigJogo {
   const d = JOGAVEIS[id] ?? JOGAVEIS.bombas;

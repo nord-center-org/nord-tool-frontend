@@ -82,6 +82,7 @@ export function criarVisualRun3d(caixa: HTMLElement, vagas: number) {
         const v = anterior?.jogadores[p.id];
         const ant = v?.vivo ? v : p;
         posicionar(obj,lerp(ant.x,p.x,a),lerp(ant.y,p.y,a),.43,p.inclinacao,t);
+          obj.g.scale.x *= p.nave==="raia" ? 1.28 : p.nave==="vespa" ? .76 : 1;
       }
       anteriores.clear();
       for (const n of anterior?.inimigos ?? []) anteriores.set(n.id,n);

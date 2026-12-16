@@ -11,7 +11,7 @@ import { CORES_JOGADORES } from "../central/sprites";
  * O jogo inteiro no celular: monta o mesmo motor da tela e desenha cada quadro que chega (com os sons e efeitos dos
  * eventos). Entre dois quadros, o motor interpola o movimento. Mostra o placar, a contagem e as telas de fim.
  */
-export default function TelaEspelho({ partida, assinar }: { partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void }) {
+export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false }: { partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [meta, setMeta] = useState<MetaEspelho | null>(null);
   const [falhou, setFalhou] = useState(false);
@@ -38,6 +38,8 @@ export default function TelaEspelho({ partida, assinar }: { partida: PartidaEspe
       morte: (i: number) => { if (i === eu) vibrar([60, 40, 120]); },
       vibrarLocal: (i: number, p: number | number[]) => { if (i === eu) vibrar(p); },
       privado: () => undefined,
+      jogarDomino,
+      entradaAtiva: () => metaAtual?.fase === "jogando" && !metaAtual.pausado,
     };
     const desassinar = assinar(q => {
       // Quadro velho (chegou fora de ordem) é descartado; um número bem menor indica que a tela recomeçou a contagem.
@@ -79,14 +81,14 @@ export default function TelaEspelho({ partida, assinar }: { partida: PartidaEspe
       desassinar();
       motor?.destruir();
     };
-  }, [partida, assinar]);
+  }, [partida, assinar, jogarDomino]);
 
   const placar = meta?.placar;
   const vencedor = meta?.ultimo?.vencedor ?? null;
   const time = meta?.ultimo?.time ?? null;
   return (
     <div className="relative flex h-full w-full flex-col">
-      <ul className="flex shrink-0 gap-1 overflow-x-auto px-2 pb-1" aria-label="Placar">
+      {(!telaCheia || !["run", "domino", "cartas", "micro"].includes(partida.jogo)) && <ul className={`flex shrink-0 gap-1 overflow-x-auto px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`} aria-label="Placar">
         {partida.vagas.map((v, i) => {
           const j = placar?.jogadores[i];
           return (
@@ -98,16 +100,16 @@ export default function TelaEspelho({ partida, assinar }: { partida: PartidaEspe
           );
         })}
         {placar && <li className="ml-auto shrink-0 self-center rounded-lg bg-white/10 px-2 py-1 font-mono text-xs font-black tabular-nums">{Math.floor(placar.tempo / 60)}:{String(placar.tempo % 60).padStart(2, "0")}</li>}
-      </ul>
+      </ul>}
       <div ref={caixa} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden" aria-label="O jogo neste celular">
         {falhou && <p className="text-sm text-white/60">Este jogo ainda não aparece no celular: olhe a tela grande.</p>}
-        {!meta && !falhou && <p className="absolute text-sm text-white/60">Conectando ao jogo…</p>}
+        {!meta && !falhou && <p className="absolute z-10 text-sm text-white/60">Conectando ao jogo…</p>}
         {meta?.fase === "contagem" && (
-          <span key={meta.contagem} className="pointer-events-none absolute text-7xl font-black drop-shadow-[0_6px_0_rgba(0,0,0,.6)]">{meta.contagem > 0 ? meta.contagem : "JÁ!"}</span>
+          <span key={meta.contagem} className="pointer-events-none absolute z-10 text-7xl font-black drop-shadow-[0_6px_0_rgba(0,0,0,.6)]">{meta.contagem > 0 ? meta.contagem : "JÁ!"}</span>
         )}
-        {meta?.pausado && <p className="absolute rounded-xl bg-black/70 px-4 py-2 text-xl font-black">Pausado</p>}
+        {meta?.pausado && <p className="absolute z-10 rounded-xl bg-black/70 px-4 py-2 text-xl font-black">Pausado</p>}
         {(meta?.fase === "fimRodada" || meta?.fase === "fimPartida") && (
-          <div className="absolute inset-x-4 rounded-2xl bg-black/75 p-4 text-center">
+          <div className="absolute inset-x-4 z-10 rounded-2xl bg-black/75 p-4 text-center">
             <p className="text-xs font-black uppercase tracking-widest text-white/60">{meta.fase === "fimPartida" ? "Fim da partida" : `Fim da rodada ${meta.rodada}`}</p>
             <p className="mt-1 text-xl font-black">
               {time !== null ? `Time ${time === 0 ? "Ímpar" : "Par"} venceu` : vencedor === null ? "Empate!" : vencedor === partida.eu ? "🏆 Você venceu!" : `P${vencedor + 1} · ${partida.vagas[vencedor]?.nome ?? ""} venceu`}

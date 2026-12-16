@@ -112,6 +112,11 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
             opcoes={[{ v: "auto", r: "Automático" }, { v: "sempre", r: "Sempre" }, { v: "nunca", r: "Nunca" }]} />}
           <Opcoes rotulo="Direcional" valor={cfg.estilo} aoMudar={v => mudar({ estilo: v })}
             opcoes={[{ v: "analogico", r: "Analógico (arrastar)" }, { v: "setas", r: "Setas (tocar)" }]} />
+          {cfg.estilo === "analogico" && <>
+            <Opcoes rotulo="Posição do analógico" valor={cfg.baseAnalogico} aoMudar={v => mudar({ baseAnalogico: v })}
+              opcoes={[{ v: "fixa", r: "Fixo" }, { v: "dinamica", r: "Dinâmico (infinito)" }]} />
+            {cfg.baseAnalogico === "dinamica" && <p className="text-xs text-slate-300">Toque na área de movimento para posicionar o analógico. A base acompanha arrastos longos.</p>}
+          </>}
           <Opcoes rotulo="Tamanho" valor={cfg.tamanho} aoMudar={v => mudar({ tamanho: v })}
             opcoes={[{ v: "p", r: "Pequeno" }, { v: "m", r: "Médio" }, { v: "g", r: "Grande" }]} />
           <div className="flex flex-wrap gap-4 pt-1">

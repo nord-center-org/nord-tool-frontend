@@ -42,6 +42,9 @@ export default function GamesControlePage() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [mao, setMao] = useState<MaoPrivada | null>(null);
   /** O que o controle está mandando agora (mostrado na tela, para conferir que o toque chegou). */
+  const jogarDomino = useCallback((domino: import("@/react-app/utils/games/sala").ComandoDomino) => {
+    cliente.current?.enviar({ t: "entrada", d: { domino } });
+  }, []);
   const [sinal, setSinal] = useState<EntradaControle>(CONTROLE_SOLTO);
   const [painel, setPainel] = useState(false);
   // Espelho: o jogo inteiro neste celular.
@@ -172,6 +175,14 @@ export default function GamesControlePage() {
   const def = JOGAVEIS[jogoAtual];
   const botoes = def?.modos.find(m => m.valor === lugar?.modo)?.botoes ?? def?.botoes ?? { a: "A", b: "B" };
 
+  const vistaCheia = conexao !== "fechada" && !resultado && verJogo && !!partidaEsp && fase !== "lobby";
+  const mudarVista = () => {
+    const v = !verJogo;
+    setVerJogo(v);
+    try { localStorage.setItem("nord-games-ver-jogo", v ? "1" : "0"); } catch { /* sem armazenamento */ }
+  };
+  const mudarSom = () => { som.definirMudo(!mudo); setMudo(!mudo); };
+
   if (!conexao || (conexao === "fechada" && !cliente.current)) {
     return (
       <div className="mx-auto flex min-h-[70vh] max-w-sm flex-col justify-center gap-4 p-6">
@@ -199,7 +210,7 @@ export default function GamesControlePage() {
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-denso style={{ touchAction: "none" }} onPointerDown={() => som.destravar()} onTouchStart={() => som.destravar()}>
-      <header className="flex items-center gap-3 px-4 py-3" style={{ boxShadow: `inset 0 -3px 0 ${cor}` }}>
+      {!vistaCheia && <header className="flex items-center gap-3 px-4 py-3" style={{ boxShadow: `inset 0 -3px 0 ${cor}` }}>
         {eu && <AvatarCorpo config={lerAvatar(eu.avatar, eu.idUsuario)} altura={48} acao={resultado?.venceu ? "vitoria" : "parado"} />}
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-black" style={{ color: cor }}>{lugar ? `P${lugar.indice + 1}` : `Vaga ${minhaVaga ?? "-"}`} · {eu?.nome.split(" ")[0] ?? ""}</p>
@@ -210,22 +221,22 @@ export default function GamesControlePage() {
           {conexao === "conectado" ? "Conectado" : conexao === "fechada" ? "Sala fechada" : "Reconectando…"}
         </span>
         <button type="button" aria-pressed={verJogo} aria-label={verJogo ? "Ver só o controle" : "Ver o jogo aqui"} title={verJogo ? "Ver só o controle" : "Ver o jogo aqui"}
-          onClick={() => { const v = !verJogo; setVerJogo(v); try { localStorage.setItem("nord-games-ver-jogo", v ? "1" : "0"); } catch { /* sem armazenamento */ } }}
+          onClick={mudarVista}
           className={`rounded-xl p-2 ${verJogo ? "bg-cyan-500/30" : "bg-white/10"}`}>{verJogo ? <Monitor className="h-5 w-5" /> : <MonitorOff className="h-5 w-5" />}</button>
-        <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2">
+        <button type="button" onClick={mudarSom} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
         <BotaoConfigGames onClick={() => setPainel(true)} />
         <button type="button" onClick={() => { controles.tocar("pausa"); }} aria-label="Pausar" className="rounded-xl bg-white/10 p-2"><Pause className="h-5 w-5" /></button>
         <button type="button" onClick={sair} aria-label="Sair da sala" className="rounded-xl bg-white/10 p-2"><LogOut className="h-5 w-5" /></button>
-      </header>
+      </header>}
+      {vistaCheia && <div className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20"><BotaoConfigGames onClick={() => setPainel(true)} /></div>}
 
-      {partidaEsp?.jogo === "bombas" && partidaEsp.modo === "campanha" && <button type="button" onClick={() => controles.tocar("pausa")} className="mx-4 rounded-xl bg-amber-300 px-4 py-3 font-black text-slate-950">START · Entrar na campanha (1 vida extra)</button>}
-      <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+      {partidaEsp?.jogo === "bombas" && partidaEsp.modo === "campanha" && <button type="button" onClick={() => controles.tocar("pausa")} className={`rounded-xl bg-amber-300 px-3 py-2 font-black text-slate-950 ${vistaCheia ? "absolute left-3 top-14 z-20" : "mx-4"}`}>START · Entrar na campanha (1 vida extra)</button>}
+      <main className={`flex min-h-0 flex-1 flex-col items-center justify-center text-center ${vistaCheia ? "" : "gap-3 px-4"}`}>
         {conexao !== "fechada" && !resultado && verJogo && partidaEsp && fase !== "lobby" ? (
-          <div className="flex h-full w-full flex-col pt-1">
-            <TelaEspelho key={partidaEsp.numero} partida={partidaEsp} assinar={assinar} />
-            <p className="shrink-0 pb-1 text-[10px] text-white/40" aria-live="polite">{caminho === "direto" ? "Conexão direta pelo Wi-Fi" : "Pela internet (mais lento) · no mesmo Wi-Fi da tela fica mais fluido"}</p>
+          <div className="flex h-full w-full flex-col">
+            <TelaEspelho key={partidaEsp.numero} partida={partidaEsp} assinar={assinar} jogarDomino={jogarDomino} telaCheia />
           </div>
         ) : conexao === "fechada" ? (
           <>
@@ -255,20 +266,28 @@ export default function GamesControlePage() {
         )}
       </main>
 
-      {conexao !== "fechada" && (
-        <>
-          <p className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-white/50" aria-label="O que o controle está mandando">
+      {conexao !== "fechada" && !(partidaEsp?.jogo === "domino" && verJogo && fase !== "lobby") && (
+        <div className={vistaCheia ? "pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-10" : undefined}>
+          {!vistaCheia && <p className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-white/50" aria-label="O que o controle está mandando">
             Mandando:
             {(["cima", "baixo", "esquerda", "direita"] as const).map(d => (
               <span key={d} className={`rounded px-1.5 ${sinal.x === d ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>{{ cima: "↑", baixo: "↓", esquerda: "←", direita: "→" }[d]}</span>
             ))}
             <span className={`rounded px-1.5 ${sinal.a ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>A</span>
             <span className={`rounded px-1.5 ${sinal.b ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>B</span>
-          </p>
+          </p>}
           <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
-        </>
+        </div>
       )}
-      {painel && <PainelControles soToque onFechar={() => setPainel(false)} />}
+      {painel && <PainelControles soToque onFechar={() => setPainel(false)} acoesGerais={vistaCheia ? <section className="space-y-3">
+        <p role="status">{conexao === "reconectando" ? "Reconectando…" : caminho === "direto" ? "Conexão direta pelo Wi-Fi" : "Jogo pela internet"} · sala {cliente.current?.ingresso.codigo}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="min-h-11 rounded-lg bg-white/10 px-3" onClick={() => { mudarVista(); setPainel(false); }}>Ver só o controle</button>
+          <button type="button" className="min-h-11 rounded-lg bg-white/10 px-3" onClick={mudarSom}>{mudo ? "Ligar som" : "Desligar som"}</button>
+          <button type="button" className="min-h-11 rounded-lg bg-white/10 px-3" onClick={() => { controles.tocar("pausa"); setPainel(false); }}>Pausar / continuar</button>
+          <button type="button" className="min-h-11 rounded-lg bg-rose-900 px-3" onClick={sair}>Sair da sala</button>
+        </div>
+      </section> : undefined} />}
     </div>
   );
 }
