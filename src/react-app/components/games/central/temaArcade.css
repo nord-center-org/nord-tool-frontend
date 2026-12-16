@@ -1,0 +1,43 @@
+.nord-tema{color:#fff;background:var(--tema-fundo,#111420);--tema-painel:#252739;--tema-acento:#ffd390;--tema-luz:#6ab8bb}
+.nord-tema__ambiente{overflow:hidden;position:absolute;inset:0;pointer-events:none;z-index:-1}
+.nord-tema__ambiente::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 80% 24%,color-mix(in srgb,var(--tema-luz),transparent 64%),transparent 65%),radial-gradient(ellipse at 18% 80%,var(--tema-painel),transparent 62%)}
+.nord-tema__ambiente::after{content:"";position:absolute;inset:0;opacity:.19;background:repeating-linear-gradient(0deg,transparent 0 22px,var(--tema-luz) 23px 24px,transparent 25px 37px);mask-image:linear-gradient(90deg,transparent,#000)}
+.nord-tema[data-composicao=mesa] .nord-tema__ambiente::after{background:repeating-linear-gradient(113deg,transparent 0 30px,var(--tema-luz) 31px 32px,transparent 33px 55px)}
+.nord-tema[data-composicao=cabine] .nord-tema__ambiente::after{background:repeating-conic-gradient(from 18deg at 81% 30%,transparent 0 20deg,var(--tema-luz) 21deg,transparent 22deg 41deg)}
+.nord-tema[data-composicao=visor] .nord-tema__ambiente::after{background:radial-gradient(circle at 78% 38%,transparent 12%,var(--tema-luz) 12.3%,transparent 12.6% 16%,var(--tema-luz) 16.3%,transparent 16.6% 21%,var(--tema-luz) 21.3%,transparent 21.6%),repeating-linear-gradient(0deg,transparent 0 5px,var(--tema-luz) 6px 7px,transparent 8px)}
+.nord-tema__estrutura{margin:auto;width:min(100%,76rem);min-height:100dvh;display:grid;align-content:center;gap:1.25rem;padding:clamp(1rem,4.2vw,4rem)}
+.nord-tema__conteudo{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);grid-template-areas:"titulo capa" "acoes capa" "rodape capa";gap:clamp(.65rem,2.4vw,1.75rem) clamp(1.1rem,5vw,4rem);align-items:center}
+.nord-tema[data-composicao=mesa] .nord-tema__conteudo{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);grid-template-areas:"capa titulo" "capa acoes" "capa rodape"}
+.nord-tema__titulo{grid-area:titulo;min-width:0}
+.nord-tema__titulo h1{font:900 clamp(2.8rem,8.4vw,7rem)/.94 system-ui,sans-serif;letter-spacing:-.075em;text-wrap:balance;overflow-wrap:anywhere;color:var(--tema-acento);margin:.15em 0 .13em;text-shadow:0 .15em .4em #0007}
+.nord-tema[data-composicao=mesa] .nord-tema__titulo h1{font-family:Georgia,serif;letter-spacing:-.062em;text-shadow:2px 3px #0009}
+.nord-tema[data-composicao=cabine] .nord-tema__titulo h1{font-style:italic;font-variant-caps:all-small-caps;letter-spacing:-.045em}
+.nord-tema[data-composicao=visor] .nord-tema__titulo h1{font-variant-caps:all-small-caps;letter-spacing:-.04em}
+.nord-tema__selo,.nord-tema__codigo{color:var(--tema-acento);font:750 .7rem ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}
+.nord-tema__chamada{font-size:clamp(.82rem,1.75vw,1.1rem);max-width:32rem;color:#f2efe7;line-height:1.4}
+.nord-tema__capa{grid-area:capa;isolation:isolate;position:relative;width:min(100%,36rem);justify-self:center;overflow:hidden;aspect-ratio:3/4;max-height:76dvh;background:var(--tema-painel);border:1px solid color-mix(in srgb,var(--tema-acento),transparent 45%);box-shadow:0 18px 50px #0008;border-radius:.9rem}
+.nord-tema[data-composicao=mesa] .nord-tema__capa{border-radius:1.45rem;transform:rotate(-2deg);width:min(87%,26rem)}
+.nord-tema[data-composicao=cabine] .nord-tema__capa{border-radius:1.75rem .28rem 1.75rem .28rem;border-width:2px}
+.nord-tema[data-composicao=visor] .nord-tema__capa{border-radius:.25rem;box-shadow:0 0 20px color-mix(in srgb,var(--tema-luz),transparent 67%)}
+.nord-tema__capa > div{position:absolute;top:50%;inset-inline:0;transform:translateY(-50%)}
+.nord-tema__menu{grid-area:acoes;display:grid;gap:.47rem;width:min(100%,32rem)}
+.nord-tema__opcao{display:grid;grid-template-columns:1.25rem minmax(0,1fr) auto;align-items:center;gap:.52rem;min-height:2.85rem;padding:.45rem .68rem;text-align:left;color:#fff;background:color-mix(in srgb,var(--tema-painel),#050813 29%);border:1px solid color-mix(in srgb,var(--tema-luz),transparent 57%);border-radius:.38rem}
+.nord-tema__opcao[data-current=true],.nord-tema__opcao:focus-visible{color:#111827;background:var(--tema-acento);border-color:var(--tema-acento)}
+.nord-tema__opcao[data-current=true] .nord-tema__codigo,.nord-tema__opcao:focus-visible .nord-tema__codigo{color:#273647}
+.nord-tema__opcao:focus-visible,.nord-tema__voltar:focus-visible{outline:2px solid white;outline-offset:3px}
+.nord-tema__rodape{grid-area:rodape;color:#eee;font:650 .64rem ui-monospace,monospace;letter-spacing:.08em}
+.nord-tema__painel{width:min(100%,40rem);margin:auto;padding:clamp(1rem,3vw,1.9rem);background:color-mix(in srgb,var(--tema-painel),#0a1220 70%);border:1px solid color-mix(in srgb,var(--tema-acento),transparent 54%);border-top:4px solid var(--tema-acento);border-radius:.55rem;box-shadow:0 12px 60px #0008}
+.nord-tema__voltar{min-height:44px;color:var(--tema-acento)}
+@media(max-width:639px) and (orientation:portrait){
+ .nord-tema__conteudo,.nord-tema[data-composicao=mesa] .nord-tema__conteudo{grid-template-columns:minmax(0,1fr);grid-template-areas:"titulo" "capa" "acoes" "rodape"}
+ .nord-tema__titulo h1{font-size:clamp(2.15rem,10.5vw,4.6rem);text-wrap:initial}
+ .nord-tema__capa,.nord-tema[data-composicao=mesa] .nord-tema__capa{width:100%;max-height:26dvh;aspect-ratio:2.65;transform:none}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .nord-tema__estrutura{padding:.8rem 1.2rem}
+ .nord-tema__conteudo{gap:.52rem 1.4rem}
+ .nord-tema__titulo h1{font-size:clamp(2rem,12vh,3.8rem)}
+ .nord-tema__capa{max-height:91dvh}
+}
+
+@media(hover:hover){.nord-tema__opcao:not([data-current=true]):hover{filter:brightness(1.2)}}

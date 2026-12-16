@@ -1,0 +1,37 @@
+.aviacao-arcade{--voo-tinta:#ffe6ad;--voo-contraste:#aee9df;color:#eef4e9;background:#0c1625}
+.aviacao-arcade__fundo{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 75% 40%,#28475a,#0b1524 78%)}
+.aviacao-arcade__fundo::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(#d0e8eb09 0 1px,transparent 1px 5px);opacity:.7}
+.aviacao-arcade__corpo{width:min(100%,77rem);margin:auto;min-height:100dvh;padding:clamp(1rem,4vw,4rem);display:grid;align-content:center;gap:1.25rem}
+.aviacao-arcade__missao{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.07fr);grid-template-areas:"intro arte" "menu arte" "rodape arte";gap:clamp(.8rem,3vw,2.3rem);align-items:center}
+.aviacao-arcade__intro{grid-area:intro;min-width:0}
+.aviacao-arcade__intro p{color:var(--voo-contraste);text-transform:uppercase;letter-spacing:.23em;font:700 clamp(.64rem,1.3vw,.82rem) ui-monospace,monospace;letter-spacing:.22em}
+.aviacao-arcade__intro h1{color:var(--voo-tinta);font-family:Impact,"Arial Black",sans-serif;font-size:clamp(5rem,13vw,11rem);line-height:.83;letter-spacing:.035em;text-shadow:4px 4px #774c36,7px 7px #321e25;margin:.18em 0 .14em}
+.aviacao-arcade__intro strong{display:block;font-size:clamp(.73rem,1.5vw,1rem);letter-spacing:.2em;text-transform:uppercase;font-weight:800}
+.aviacao-arcade__arte{grid-area:arte;position:relative;overflow:hidden;min-height:0;aspect-ratio:4 / 4.5;max-height:75dvh;border:1px solid #e5c79178;border-radius:1.2rem 1.2rem .25rem .25rem;background:#0e1a2c}
+.aviacao-arcade__arte img{width:100%;height:100%;object-fit:cover;object-position:center 47%;animation:aviacao-flutuar 7s ease-in-out infinite alternate}
+.aviacao-arcade__arte figcaption{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;gap:6px;padding:.85rem;background:linear-gradient(transparent,#101827 63%);color:#fff0cd;font:700 clamp(.56rem,1.4vw,.74rem) ui-monospace,monospace;letter-spacing:.08em}
+.aviacao-arcade__menu{grid-area:menu;display:grid;gap:.45rem;color:#e7f1eb}
+.aviacao-arcade__opcao{width:100%;display:grid;grid-template-columns:2rem minmax(0,1fr) auto;align-items:center;gap:.85rem;min-height:3rem;padding:.45rem .7rem;background:#25374588;border:1px solid #73979055;text-align:left;border-radius:.35rem}
+.aviacao-arcade__opcao small{color:var(--voo-contraste);font:800 .66rem ui-monospace,monospace;letter-spacing:.1em}
+.aviacao-arcade__opcao[data-current=true],.aviacao-arcade__opcao:focus-visible{background:#ffe6ad;color:#192435;border-color:#ffe6ad}
+.aviacao-arcade__opcao[data-current=true] small,.aviacao-arcade__opcao:focus-visible small{color:#3f5260}
+.aviacao-arcade__opcao:focus-visible,.aviacao-arcade__voltar:focus-visible{outline:2px solid var(--voo-contraste);outline-offset:3px}
+.aviacao-arcade__rodape{grid-area:rodape;font:600 .68rem ui-monospace,monospace;letter-spacing:.08em;color:#b7ccc9}
+.aviacao-arcade__painel{width:min(100%,38rem);margin-inline:auto;border:1px solid #e5c7918a;border-top:4px solid var(--voo-tinta);background:#101d2a;padding:clamp(1rem,3vw,1.8rem);box-shadow:0 15px 55px #0007}
+.aviacao-arcade__voltar{min-height:44px;color:var(--voo-tinta);text-align:left}
+@keyframes aviacao-flutuar { from{transform:scale(1.05) translateY(0)} to{transform:scale(1.12) translateY(1.25%)} }
+@media(max-width:639px){
+ .aviacao-arcade__missao{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "arte" "menu" "rodape";gap:.85rem}
+ .aviacao-arcade__intro h1{font-size:clamp(3.7rem,19vw,6.3rem);margin-top:.12em}
+ .aviacao-arcade__arte{aspect-ratio:2.65;max-height:28dvh}
+ .aviacao-arcade__opcao{min-height:2.8rem}
+}
+@media(max-height:530px) and (orientation:landscape){
+ .aviacao-arcade__corpo{padding:.8rem 1.2rem}
+ .aviacao-arcade__missao{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"intro arte" "menu arte" "rodape arte";gap:.6rem 1.2rem}
+ .aviacao-arcade__intro h1{font-size:clamp(3rem,11vh,5rem)}
+ .aviacao-arcade__arte{max-height:92dvh;aspect-ratio:1.15}
+ .aviacao-arcade__opcao{min-height:2.75rem}
+}
+
+@media(hover:hover){.aviacao-arcade__opcao:not([data-current=true]):hover{filter:brightness(1.2)}}

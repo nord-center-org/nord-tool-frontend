@@ -1,5 +1,6 @@
 /** Arena fighter 2.5D: combate original em plano XY com energia, transformação, projéteis, orbes e ring-out. */
 import type {Dificuldade,Direcao} from "./bombas.ts";
+import { leituraBot, limitarBot, sorteBot } from "./perfisBot.ts";
 export const FIGHT_TPS=60,FIGHT_TEMPO=99*FIGHT_TPS;
 export type ModoFight="versus"|"copa";
 export type ArenaFight="vulcao"|"glaciar"|"industria";
@@ -13,9 +14,36 @@ function rng(e:EstadoFight){e.seed=(Math.imul(e.seed,1664525)+1013904223)>>>0;re
 export function criarEstadoFight(o:{jogadores:number;modo:ModoFight;arena:ArenaFight;seed:number;bots?:(Dificuldade|null)[]}):EstadoFight{return{passo:0,restante:FIGHT_TEMPO,modo:o.modo,arena:o.arena,jogadores:Array.from({length:Math.max(1,Math.min(8,o.jogadores))},(_,id)=>({id,bot:o.bots?.[id]??null,elemento:ELEMS[id%3],x:id%2?-.55:.55,z:(id%4)*.22-.33,y:0,vx:0,vz:0,vy:0,hp:100,dano:0,energia:0,stocks:3,fora:false,respawn:0,invulneravel:0,ataqueAte:0,especialAte:0,transformAte:0,aPrev:false,bPrev:false,pontos:0})),projeteis:[],orbes:[],seed:o.seed>>>0,terminou:false,vencedor:null}}
 const vantagem=(a:ElementoFight,b:ElementoFight)=>a==="brasa"&&b==="folha"||a==="folha"&&b==="mar"||a==="mar"&&b==="brasa"?1.2:a===b?1:.85;
 export function entradaFight(d:Direcao|null,x:number|undefined,z:number|undefined,a:boolean,b:boolean):EntradaFight{return{x:x??(d==="direita"?1:d==="esquerda"?-1:0),z:z??(d==="baixo"?1:d==="cima"?-1:0),jump:d==="cima",attack:a,special:b}}
+/** Decisions follow a personal cadence. Approach, circle, then commit instead of hopping every frame. */
+export function pensarBotFight(e: EstadoFight, p: Lutador): EntradaFight {
+  const neutro = { x:0, z:0, jump:false, attack:false, special:false };
+  if (!p.bot || p.fora) return neutro;
+  const { perfil, janela, reage } = leituraBot(e.passo, p.id, p.bot);
+  const alvo = e.jogadores.reduce<Lutador | undefined>((a,o) => o.id !== p.id && !o.fora &&
+    (!a || Math.hypot(o.x-p.x,o.z-p.z) < Math.hypot(a.x-p.x,a.z-p.z)) ? o : a, undefined);
+  if (!alvo) return neutro;
+  const dx = alvo.x-p.x, dz = alvo.z-p.z, distancia = Math.hypot(dx,dz);
+  const sinal = p.id%2 ? -1 : 1;
+  const lateral = sinal * (.025 + perfil.erro*.04) * Math.sin(e.passo/48+p.id*2);
+  const recuar = distancia < .08 && p.ataqueAte > e.passo + 6;
+  const rumo = recuar ? -.55 : distancia > .125 ? 1 : .28;
+  const bordaX = Math.abs(p.x) > .87 ? -Math.sign(p.x)*.5 : 0;
+  const bordaZ = Math.abs(p.z) > .72 ? -Math.sign(p.z)*.5 : 0;
+  const x = limitarBot((dx*rumo-dz*lateral*3)*10+bordaX)*perfil.ritmo;
+  const z = limitarBot((dz*rumo+dx*lateral*3)*10+bordaZ)*perfil.ritmo;
+  const tentativa = reage && sorteBot(p.id,janela) < perfil.iniciativa;
+  const ataque = tentativa && p.ataqueAte <= e.passo && distancia < .15 + (sorteBot(p.id,janela,1)-.5)*perfil.erro*.13;
+  const alcance = p.transformAte>0 ? .33 : .48;
+  const alinhado = Math.abs(dz)<.075 && (p.x<0 ? dx>0 : dx<0);
+  const especial = tentativa && !ataque && p.especialAte<=e.passo &&
+    ((p.energia>=100 && p.transformAte===0) || (distancia<alcance && (p.transformAte>0 || alinhado)));
+  const ameaca = e.projeteis.some(b=>b.dono!==p.id && Math.abs(b.z-p.z)<.12 && Math.abs(b.x-p.x)<.2 && (p.x-b.x)*b.vx>0);
+  return { x,z, attack:ataque, special:especial, jump:tentativa && p.y===0 && (ameaca || (distancia<.28 && sorteBot(p.id,janela,2)<.11)) };
+}
+
 export function passoFight(e0:EstadoFight,ins:EntradaFight[]):EstadoFight{if(e0.terminou)return e0;const e:EstadoFight={...e0,jogadores:e0.jogadores.map(p=>({...p})),projeteis:e0.projeteis.map(p=>({...p})),orbes:e0.orbes.map(p=>({...p}))};e.passo++;e.restante--;
 for(const p of e.jogadores){if(p.fora){if(p.respawn>0)p.respawn--;else if(p.stocks>0){p.x=p.id%2?-.6:.6;p.z=0;p.y=0;p.dano=0;p.hp=100;p.fora=false;p.invulneravel=e.passo+120;}continue;}p.invulneravel=Math.max(0,p.invulneravel-1);p.transformAte=Math.max(0,p.transformAte-1);
-let q=ins[p.id]??{x:0,z:0,jump:false,attack:false,special:false};if(p.bot){const o=e.jogadores.filter(x=>x.id!==p.id&&!x.fora).sort((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)-Math.hypot(p.x-b.x,p.z-b.z))[0];q=o?{x:Math.sign(o.x-p.x),z:Math.sign(o.z-p.z),jump:p.y===0,attack:Math.hypot(o.x-p.x,o.z-p.z)<.16,special:Math.hypot(o.x-p.x,o.z-p.z)<.5&&p.especialAte<=e.passo}:{x:0,z:0,jump:false,attack:false,special:false};}
+const q=p.bot?pensarBotFight({ ...e, jogadores:e0.jogadores, projeteis:e0.projeteis },p):ins[p.id]??{x:0,z:0,jump:false,attack:false,special:false};
 const a=q.attack&&!p.aPrev,b=q.special&&!p.bPrev;p.aPrev=q.attack;p.bPrev=q.special;
 p.vx+=q.x*.0005;p.vz+=q.z*.0005;const speed=p.transformAte>0?.009:.006;const sp=Math.hypot(p.vx,p.vz);if(sp>speed){p.vx*=speed/sp;p.vz*=speed/sp;}p.vx*=.78;p.vz*=.78;p.x+=p.vx;p.z+=p.vz;
 if(q.jump&&p.y===0)p.vy=.016;p.vy-=.0007;p.y=Math.max(0,p.y+p.vy);

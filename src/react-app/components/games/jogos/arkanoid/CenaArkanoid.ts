@@ -120,11 +120,13 @@ export function criarCenaArkanoid(caixa:HTMLElement,hud:HTMLCanvasElement) {
     const trilha=Array.from({length:6},(_,i)=>obj(esfera,i%2?luz:dourado,pecas,0,0,3,1,1,1));
     return {nucleo,halo,trilha,historico:[],idade:0};
   }
-  function montar(n:number){
+  function montar(ids:number[]){
+    const n=ids.length;
     telas=distribuirArk(w,h,n);estatico.clear();grades.splice(0).forEach(m=>m.dispose());
     const linhas:T.Mesh<T.BufferGeometry,T.Material>[]=[];
     for(const [i,b] of telas.entries()){
       const s=Math.max(1,b.w*.016);
+      const tom=tons[ids[i]%8];
       const {x,y,w:ww,h:hh}=b;
       obj(caixaGeo,escuro,estatico,x+ww/2,y+hh/2,-9,ww+2*s,hh+2*s,6);
       obj(caixaGeo,piso,estatico,x+ww/2,y+hh/2,-5,ww,hh,.74);
@@ -132,9 +134,9 @@ export function criarCenaArkanoid(caixa:HTMLElement,hud:HTMLCanvasElement) {
       for(const d of [-1,1]){
         const x2=x+(d===1?ww:0);
         obj(caixaGeo,metal,estatico,x2,y+hh/2,-1,Math.max(2,s),hh,1.6);
-        obj(caixaGeo,tons[i],estatico,x2+d*s*.47,y+hh*.52,0,Math.max(1,s*.44),hh*.87,.8);
+        obj(caixaGeo,tom,estatico,x2+d*s*.47,y+hh*.52,0,Math.max(1,s*.44),hh*.87,.8);
       }
-      obj(caixaGeo,tons[i],estatico,x+ww*.5,y+.010*hh,0,ww*.89,Math.max(1.3,hh*.007),1.2);
+      obj(caixaGeo,tom,estatico,x+ww*.5,y+.010*hh,0,ww*.89,Math.max(1.3,hh*.007),1.2);
       for(let k=1;k<6;k++){
         const x2=x+ww*k/6;
         linhas.push(obj(caixaGeo,linha,estatico,x2,y+hh*.5,-4.1,Math.max(.6,s*.23),hh*.87,.12));
@@ -144,7 +146,7 @@ export function criarCenaArkanoid(caixa:HTMLElement,hud:HTMLCanvasElement) {
       }
       for(const d of [-1,1])for(const r of [-1,1]){
         const x3=x+(d===1?ww-s*1.91:s*1.91),y3=y+(r===1?hh-s*1.94:s*1.94);
-        obj(caixaGeo,tons[i],estatico,x3,y3,.2,s*2.42,s*.49,.6);
+        obj(caixaGeo,tom,estatico,x3,y3,.2,s*2.42,s*.49,.6);
       }
     }
     if(linhas.length){
@@ -171,15 +173,15 @@ export function criarCenaArkanoid(caixa:HTMLElement,hud:HTMLCanvasElement) {
     reiniciar,
     desenhar(e:EstadoArk,antes:EstadoArk|null,alfa:number,dt:number){
       if(falhou)return false;
-      const k=e.jogadores.length+"";
-      if(modelo!==k){montar(e.jogadores.length);modelo=k;reiniciar();}
+      const ids=e.jogadores.map(p=>p.id),k=ids.join(",");
+      if(modelo!==k){montar(ids);modelo=k;reiniciar();}
       const d=Math.max(0,Math.min(dt,.065));
       let n=0,nDentes=0;
       for(const [i,p] of e.jogadores.entries()){
         const b=telas[i], previous=antes?.jogadores[i];
         const vol=Math.max(1,Math.min(b.w,b.h)), xR=b.x,yR=b.y;
         const raq=typeof previous?.paddle==="number"?T.MathUtils.lerp(previous.paddle,p.paddle,alfa):p.paddle;
-        const barra=barras[i];barra.visible=p.vivo;barra.position.set(xR+raq*b.w,-(yR+b.h*.919),3.15);
+        const barra=barras[p.id];barra.visible=p.vivo;barra.position.set(xR+raq*b.w,-(yR+b.h*.919),3.15);
         barra.scale.set(p.largura*b.w*.910,b.h*.016,3.4);
         p.blocos.forEach((o,j)=>{
           const chave=i+"/"+j,antesHp=colecao.get(chave);
@@ -190,7 +192,7 @@ export function criarCenaArkanoid(caixa:HTMLElement,hud:HTMLCanvasElement) {
           if(n>=cubos.instanceMatrix.count)return;
           const xdif=b.w*.079,ydif=b.h*.029;
           colocar(cubos,n,x,y,1.12,xdif,ydif,Math.min(7,vol*.034));
-          cor.set(corBlocoArk(o.y,i,o.hp,o.indestrutivel));cubos.setColorAt(n,cor);n++;
+          cor.set(corBlocoArk(o.y,p.id,o.hp,o.indestrutivel));cubos.setColorAt(n,cor);n++;
           if(o.hp>1||o.indestrutivel){
             const total=o.indestrutivel?2:1;
             for(let z=0;z<total&&nDentes<dentes.instanceMatrix.count;z++){
@@ -220,8 +222,8 @@ export function criarCenaArkanoid(caixa:HTMLElement,hud:HTMLCanvasElement) {
           const a=bx[q];a.nucleo.visible=false;a.halo.visible=false;a.trilha.forEach(o=>{o.visible=false;});a.historico.length=0;
         }
       }
-      for(let i=e.jogadores.length;i<barras.length;i++){
-        barras[i].visible=false;
+      for(let i=0;i<barras.length;i++)if(!ids.includes(i))barras[i].visible=false;
+      for(let i=e.jogadores.length;i<bolaPorCanal.length;i++){
         bolaPorCanal[i].forEach(b=>{b.nucleo.visible=false;b.halo.visible=false;b.trilha.forEach(o=>{o.visible=false;});});
       }
       cubos.count=n;cubos.instanceMatrix.needsUpdate=true;if(cubos.instanceColor)cubos.instanceColor.needsUpdate=true;

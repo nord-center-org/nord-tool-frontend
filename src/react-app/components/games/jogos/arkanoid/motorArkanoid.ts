@@ -1,11 +1,15 @@
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
+import { quadroArk, aplicarQuadroArk, visaoArk } from "@/react-app/utils/games/visaoArk";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { ARK_DURACAO, ARK_TPS, criarEstadoArk, entradaArk, entradaNpcArk, memoriaArkNpc, passoArk, type EstadoArk, type ModoArkanoid } from "@/react-app/utils/games/arkanoid";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { bolaVisualArk, CORES_ARK, corBlocoArk, criarCenaArkanoid, distribuirArk, type PainelArk } from "./CenaArkanoid";
 
 /** A cena e o fallback compartilham as coordenadas do motor de quebra-blocos. */
-export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoArkanoid,ganchos:GanchosMotor):MotorJogo {
+export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoArkanoid,ganchos:GanchosMotor,telaPrincipal=false):MotorJogo {
+  const privada=vagas.findIndex(v=>v.privada);
+  const eu=vagas.findIndex(v=>!v.bot&&v.controle===undefined&&v.gamepad===undefined);
+  const local=privada>=0?privada:telaPrincipal?-1:Math.max(0,eu);
   const canvas=document.createElement("canvas");
   canvas.setAttribute("aria-label","Arena Arkanoid");
   canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
@@ -20,7 +24,7 @@ export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mo
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
     canvas.style.width=w+"px";canvas.style.height=h+"px";
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    pistas=distribuirArk(w,h,estado?.jogadores.length??vagas.length);
+    pistas=distribuirArk(w,h,local>=0?1:vagas.length);
     cena?.redimensionar(w,h);
   }
   redimensionar();
@@ -48,6 +52,12 @@ export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mo
       }
       return estado.terminou?{vencedor:estado.vencedor,pontos:estado.jogadores.map(p=>p.pontos)}:null;
     },
+    quadro(para:number){return estado?quadroArk(estado,para):null;},
+    aplicar(dados){
+      if(!estado||privada<0)return;
+      const novo=aplicarQuadroArk(estado,privada,dados);if(!novo)return;
+      antes=estado;estado=novo;
+    },
     placar(){
       return {
         tempo: estado?Math.ceil(estado.restante/ARK_TPS):ARK_DURACAO/ARK_TPS,
@@ -59,11 +69,12 @@ export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mo
     },
     redimensionar,
     desenhar(alfa:number,dt:number,fase:FasePartida,vencedor:number|null){
-      const e=estado;
-      if(!e)return;
+      if(!estado)return;
+      const e=visaoArk(estado,local), anterior=antes&&visaoArk(antes,local);
+      canvas.dataset.pistas=String(e.jogadores.length);
       if(pistas.length!==e.jogadores.length)pistas=distribuirArk(w,h,e.jogadores.length);
       const lerp=fase==="jogando"?alfa:1;
-      const visual=cena?.desenhar(e,antes,lerp,dt)??false;
+      const visual=cena?.desenhar(e,anterior,lerp,dt)??false;
       canvas.dataset.visual=visual?"3d":"2d";
       ctx.clearRect(0,0,w,h);
       if(!visual){
@@ -71,8 +82,8 @@ export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mo
         ctx.fillStyle=f;ctx.fillRect(0,0,w,h);
       }
       for(const [i,p] of e.jogadores.entries()){
-        const {x,y,w:bw,h:bh}=pistas[i],previous=antes?.jogadores[i];
-        const cor=CORES_ARK[i%8];
+        const {x,y,w:bw,h:bh}=pistas[i],previous=anterior?.jogadores[i], id=p.id;
+        const cor=CORES_ARK[id%8];
         const pequena=bw<94, texto=Math.max(8,Math.min(14,bw*.093));
         ctx.save();
         ctx.translate(x,y);ctx.beginPath();ctx.rect(0,0,bw,bh);ctx.clip();
@@ -85,7 +96,7 @@ export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mo
           for(const b of p.blocos){
             if(!b.indestrutivel&&b.hp===0)continue;
             const x=b.x*bw,y=b.y*bh,w=bw*.085,h=bh*.032;
-            ctx.fillStyle=corBlocoArk(b.y,i,b.hp,b.indestrutivel);ctx.fillRect(x-w/2,y-h/2,w,h);
+            ctx.fillStyle=corBlocoArk(b.y,id,b.hp,b.indestrutivel);ctx.fillRect(x-w/2,y-h/2,w,h);
             ctx.strokeStyle="#ffffff77";ctx.lineWidth=.7;ctx.strokeRect(x-w/2,y-h/2,w,h);
           }
           const pos=(previous?.paddle??p.paddle)+(p.paddle-(previous?.paddle??p.paddle))*lerp;
@@ -96,7 +107,7 @@ export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mo
             ctx.arc(q.x*bw,q.y*bh,Math.max(2.2,Math.min(8.5,Math.min(bw,bh)*.018)),0,Math.PI*2);ctx.fill();
           });
         }
-        const etiqueta=pequena?"P"+(i+1):(vagas[i]?.nome||"P"+(i+1));
+        const etiqueta=pequena?"P"+(id+1):(vagas[id]?.nome||"P"+(id+1));
         const yy=Math.max(8,bh*.047);
         ctx.font="700 "+texto+"px system-ui";ctx.textBaseline="middle";
         ctx.fillStyle="#091525e0";ctx.fillRect(2,2,bw-4,yy*1.55);
@@ -114,7 +125,7 @@ export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mo
           ctx.fillStyle="#081221c4";ctx.fillRect(0,0,bw,bh);
           ctx.fillStyle="#fff2ed";ctx.font="800 "+Math.min(21,Math.max(11,bw*.15))+"px system-ui";
           ctx.textAlign="center";ctx.fillText("FORA",bw/2,bh/2,bw*.93);
-        }else if(!pequena&&p.bolas.some(b=>b.presa)&&fase==="jogando"&&!vagas[i]?.bot){
+        }else if(!pequena&&p.bolas.some(b=>b.presa)&&fase==="jogando"&&!vagas[id]?.bot){
           ctx.fillStyle="#cedff7";ctx.font="700 "+Math.max(9,Math.min(12,bw*.085))+"px system-ui";
           ctx.textAlign="center";ctx.fillText("Lance a bola",bw/2,bh*.756,bw*.93);
         }

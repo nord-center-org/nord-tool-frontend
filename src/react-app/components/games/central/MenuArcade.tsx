@@ -1,9 +1,14 @@
-import { Flag, Gauge, Settings2, UsersRound, ArrowLeftToLine, Radio, CirclePower, Layers3 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Flag, Gauge, Settings2, UsersRound, ArrowLeftToLine, Radio, CirclePower, Layers3, Plane } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import "./formulaCockpit.css";
 import "./unoMesa.css";
 import "./bombasArcade.css";
+import "./aviacaoArcade.css";
+import "./temaArcade.css";
+import { temaDaEntrada } from "@/react-app/utils/games/temasEntrada";
+
+const comandosVoo = { online: "DECOLAR", opcoes: "AJUSTAR", salas: "RÁDIO", voltar: "SAÍDA" } as const;
 
 type Tela = "titulo" | "online" | "rapido" | "historia" | "opcoes" | "salas";
 
@@ -56,13 +61,15 @@ function PecaBombas({ id }: { id: string }) {
   </svg>;
 }
 
-export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, abrirOnline, tema, rapido, historia, fundoJogo }: {
+export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, abrirOnline, tema, rapido, historia, fundoJogo, jogoId }: {
   nome: string; arte: ReactNode; opcoes: ReactNode; online: ReactNode; salas: ReactNode;
-  voltar: () => void; abrirOnline: () => void; tema?: "formula" | "uno" | "bombas"; rapido?: ReactNode; historia?: ReactNode; fundoJogo?: ReactNode;
+  voltar: () => void; abrirOnline: () => void; tema?: "formula" | "uno" | "bombas" | "aviacao"; rapido?: ReactNode; historia?: ReactNode; fundoJogo?: ReactNode; jogoId?: string;
 }) {
   const formula = tema === "formula";
   const uno = tema === "uno";
   const bombas = tema === "bombas";
+  const aviacao = tema === "aviacao";
+  const identidade = jogoId && !tema ? temaDaEntrada(jogoId) : undefined;
   const opcoesMenu = formula ? historia ? itensFormulaComHistoria : itensFormula : bombas && historia ? itensBombas : itens;
   const [tela, setTela] = useState<Tela>("titulo");
   const [indice, setIndice] = useState(0);
@@ -88,6 +95,91 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
     }, 70);
     return () => window.clearInterval(timer);
   }, [tela, opcoesMenu.length]);
+
+  const navegarTeclado = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    botoes.current[(atual.current + (e.key === "ArrowUp" ? -1 : 1) + opcoesMenu.length) % opcoesMenu.length]?.focus();
+  };
+
+  if (identidade) return (
+    <section className="nord-tema fixed inset-0 z-[80] isolate overflow-y-auto" data-composicao={identidade.composicao}
+      style={{ "--tema-fundo": identidade.corFundo, "--tema-painel": identidade.corPainel, "--tema-acento": identidade.corDestaque, "--tema-luz": identidade.corLuz } as CSSProperties}
+      aria-label={`Menu de ${nome}`} onKeyDown={e => {
+        if (e.key !== "Escape" || e.target instanceof HTMLSelectElement) return;
+        e.preventDefault(); e.stopPropagation();
+        if (tela === "titulo") voltar(); else setTela("titulo");
+      }}>
+      <div className="nord-tema__ambiente" aria-hidden="true" />
+      <div className="nord-tema__estrutura">
+        {tela === "titulo" ? <div className="nord-tema__conteudo">
+          <header className="nord-tema__titulo">
+            <p className="nord-tema__selo">Nord Games / {identidade.ambiente}</p>
+            <h1>{nome}</h1>
+            <p className="nord-tema__chamada">{identidade.chamada}</p>
+          </header>
+          <div className="nord-tema__capa">{arte}</div>
+          <nav aria-label={`Comandos de ${nome}`} className="nord-tema__menu" onKeyDown={navegarTeclado}>
+            {itens.map(([id,texto],i) => {
+              const Icone = iconesCorrida[id];
+              return <button type="button" key={id} ref={el => { botoes.current[i] = el; }}
+                className="nord-tema__opcao" data-current={indice === i}
+                onFocus={() => { atual.current = i; setIndice(i); }}
+                onClick={() => { if (id === "voltar") { voltar(); return; } setTela(id); if (id === "online") abrirOnline(); }}>
+                <Icone size={17} aria-hidden="true" /><b>{texto}</b><small className="nord-tema__codigo" aria-hidden="true">{identidade.comandos[id]}</small>
+              </button>;
+            })}
+          </nav>
+          <p className="nord-tema__rodape">↑ ↓ Selecionar · Enter / Start Confirmar</p>
+        </div> : <div className="nord-tema__painel space-y-4">
+          <header><p className="nord-tema__selo">{nome} / {identidade.ambiente}</p>
+            <h2 ref={painel} tabIndex={-1} className="mt-2 text-xl font-black uppercase outline-none">{titulos[tela]}</h2></header>
+          {tela === "online" ? online : tela === "opcoes" ? opcoes : salas}
+          <button type="button" onClick={() => setTela("titulo")} className="nord-tema__voltar font-mono text-sm font-bold hover:underline" data-voltar-fechar>‹ Voltar ao menu</button>
+        </div>}
+      </div>
+    </section>
+  );
+
+  if (aviacao) return (
+    <section className="aviacao-arcade fixed inset-0 z-[80] isolate overflow-y-auto" aria-label={`Menu de ${nome}`} onKeyDown={e => {
+      if (e.key !== "Escape" || e.target instanceof HTMLSelectElement) return;
+      e.preventDefault(); e.stopPropagation();
+      if (tela === "titulo") voltar(); else setTela("titulo");
+    }}>
+      <div className="aviacao-arcade__fundo" aria-hidden="true" />
+      <div className="aviacao-arcade__corpo">
+        {tela === "titulo" ? <div className="aviacao-arcade__missao">
+          <header className="aviacao-arcade__intro">
+            <p>Nord Games / Arcade de naves</p>
+            <h1>{nome}</h1>
+            <strong>Esquadrão dos céus</strong>
+          </header>
+          <figure className="aviacao-arcade__arte">
+            <img src="/games-player/capas/1945-esquadrao.svg" width={960} height={1280} alt="Três naves em formação sobre um mar de nuvens" />
+            <figcaption><span>HANGAR • ESQUADRÃO 01</span><span>ATÉ 8 PILOTOS</span></figcaption>
+          </figure>
+          <nav aria-label="Comandos do hangar" className="aviacao-arcade__menu" onKeyDown={navegarTeclado}>
+            {itens.map(([id,texto],i) => {
+              const Icone = id === "online" ? Plane : iconesCorrida[id];
+              return <button type="button" key={id} ref={el => { botoes.current[i] = el; }}
+                className="aviacao-arcade__opcao" data-current={indice === i}
+                onFocus={() => { atual.current = i; setIndice(i); }}
+                onClick={() => { if (id === "voltar") { voltar(); return; } setTela(id); if (id === "online") abrirOnline(); }}>
+                <Icone size={21} aria-hidden="true" /><b>{texto}</b><small aria-hidden="true">{comandosVoo[id]}</small>
+              </button>;
+            })}
+          </nav>
+          <p className="aviacao-arcade__rodape">↑ ↓ Selecionar · Enter / Start Confirmar</p>
+        </div> : <div className="aviacao-arcade__painel space-y-4">
+          <header><p className="font-mono text-xs font-bold uppercase tracking-widest text-teal-200">1945 / Hangar</p>
+            <h2 ref={painel} tabIndex={-1} className="mt-2 text-xl font-black uppercase text-amber-100 outline-none">{titulos[tela]}</h2></header>
+          {tela === "online" ? online : tela === "opcoes" ? opcoes : salas}
+          <button type="button" onClick={() => setTela("titulo")} className="aviacao-arcade__voltar font-mono text-sm font-bold hover:underline" data-voltar-fechar>‹ Voltar ao hangar</button>
+        </div>}
+      </div>
+    </section>
+  );
 
   return (
     <section className={`fixed inset-0 z-[80] isolate overflow-y-auto bg-black text-white ${bombas ? "arcade-bombas" : ""}`}

@@ -1,3 +1,4 @@
+import { quadroArk, aplicarQuadroArk, visaoArk } from "./visaoArk.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ARK_DURACAO, criarEstadoArk, passoArk } from "./arkanoid.ts";
@@ -20,4 +21,20 @@ test("bot prevê retorno com rebote e reage sem seguir cada frame", async () => 
  assert.deepEqual(entradaNpcArk(p, 1, "medio", m), antes);
  entradaNpcArk(p, m.proxima, "medio", m);
  assert.notEqual(m.alvo, alvoAntes);
+});
+
+test("Arkanoid: celular recebe somente sua pista e preserva a vaga original",()=>{
+  const e=criarEstadoArk({jogadores:8,modo:"duelo"});
+  e.jogadores[3].paddle=.6821;e.jogadores[3].blocos[1].hp=0;e.jogadores[0].pontos=9798;
+  const pacote=quadroArk(e,3);
+  assert.ok(JSON.stringify(pacote).length<600);
+  assert.ok(!JSON.stringify(pacote).includes("9798"));
+  const espelho=criarEstadoArk({jogadores:8,modo:"duelo"});
+  assert.equal(aplicarQuadroArk(espelho,2,pacote),null);
+  const atualizado=aplicarQuadroArk(espelho,3,pacote)!;
+  assert.equal(visaoArk(atualizado,3).jogadores.length,1);
+  assert.equal(visaoArk(atualizado,3).jogadores[0].id,3);
+  assert.equal(visaoArk(atualizado,3).jogadores[0].paddle,.6821);
+  assert.equal(visaoArk(atualizado,3).jogadores[0].blocos[1].hp,0);
+  assert.equal(visaoArk(e,-1).jogadores.length,8);
 });

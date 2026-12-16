@@ -13,6 +13,7 @@
  *   tiver mais pontos sem ser vaiado. Banda: o público é um só e todos somam; a banda vence se terminar a música.
  */
 import { rng, type Dificuldade, type Direcao, type Entrada } from "./bombas.ts";
+import { sorteBot } from "./perfisBot.ts";
 
 export type ModoRitmo = "solo" | "duelo" | "banda";
 export type Andamento = "lento" | "medio" | "rapido";
@@ -158,12 +159,13 @@ function acertar(e: EstadoRitmo, m: Musico, i: number, grau: number) {
 // ---------------------------------------------------------------- bots
 
 const PRECISAO: Record<Dificuldade, { acerta: number; espalha: number }> = {
-  facil: { acerta: 0.8, espalha: 7 }, medio: { acerta: 0.92, espalha: 4 }, dificil: { acerta: 0.985, espalha: 2 },
+  facil: { acerta: .84, espalha: 6 }, medio: { acerta: .91, espalha: 4.5 }, dificil: { acerta: .965, espalha: 3.2 },
 };
 
 /** O bot decide antes, nota a nota, quando vai apertar (ou se vai errar), com a semente da partida. */
 export function decisaoDoBot(e: EstadoRitmo, m: Musico): Entrada {
-  const p = PRECISAO[m.bot ?? "medio"];
+  const nivel = m.bot ?? "medio";
+  const p = PRECISAO[nivel];
   const b = m.energia >= 0.5 && !m.show;
   const a = m.ataque >= 1 && !m.aAnterior;
   // Segurando nota longa.
@@ -175,9 +177,16 @@ export function decisaoDoBot(e: EstadoRitmo, m: Musico): Entrada {
     if (m.res[i] !== 0) continue;
     const n = e.notas[i];
     // Desvio e erro sorteados pela nota (o mesmo bot sempre "planeja" igual aquela nota).
-    const h = rng(e.semente * 31 + i * 7 + m.id * 1013);
-    const errou = h() > p.acerta;
-    const desvio = Math.round((h() - 0.5) * 2 * p.espalha);
+    // A slightly early/late personal cadence persists through a phrase; dense
+    // passages and late-song lapses do not affect every difficulty equally.
+    const cpu = m.id + (e.semente >>> 0);
+    const frase = Math.floor(i / 12);
+    const pressa = i>0 && n.t-e.notas[i-1].t<14 ? 1 : 0;
+    const distraido = sorteBot(cpu,frase,4)<(nivel==="facil"?.22:nivel==="medio"?.15:.09);
+    const erroExtra = distraido ? .065 : 0;
+    const errou = sorteBot(cpu,i,5)>p.acerta-erroExtra-pressa*.032;
+    const cadencia = (sorteBot(cpu,frase,6)-.5) * p.espalha * .90;
+    const desvio = Math.round(cadencia + (sorteBot(cpu,i,7)-.5)*p.espalha*1.55 + pressa);
     if (errou) continue;
     if (e.passo === n.t + desvio - 1) return { direcao: null, a, b };
     if (e.passo >= n.t + desvio) return { direcao: dirPara(m, n.l), a, b };
