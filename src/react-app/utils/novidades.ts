@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-16-diario-obra-historico",
+    data: "2026-12-16",
+    titulo: "Diário de obras mais seguro",
+    texto: "Reabrir um dia pede o motivo e guarda o PDF anterior no histórico, apagar foto pede confirmação e dá para mudar a ordem das fotos e buscar no resumo e nas legendas.",
+    onde: { rotulo: "Organizacional → Diário de obras", caminho: "/organizacional/diario-obras" },
+  },
+  {
     id: "2026-12-16-games-worms-3d",
     data: "2026-12-16",
     titulo: "Worms em 3D",
