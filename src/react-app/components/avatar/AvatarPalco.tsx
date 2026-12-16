@@ -5,7 +5,10 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { aplicarOclusaoAvatar, ligarRepousoAvatar, refinarMateriaisAvatar, sombraContatoAvatar } from "./acabamentoAvatar3d";
 import { FUNDOS_BASE, type ConfigBaseAvatar } from "./configBaseAvatar";
 import { protegerRodaAvatar } from "./gestosPalcoAvatar";
-import { montarBaseAvatarBlender } from "./baseAvatarBlender";
+import { carregarCorpoHumano, corpoHumanoPronto, montarBaseAvatarBlender } from "./baseAvatarBlender";
+import { ligarAnimacaoAvatar, type AnimacaoAvatar } from "./animacaoAvatar";
+
+const ROSTO_PARADO={sorriso:0,abre:0,sobe:0,franze:0,piscar:0};
 
 export type VistaAvatar3D = "corpo"|"rosto"|"maos"|"calcados";
 const vistas:Record<VistaAvatar3D,{alvo:number,dist:number,elevar:number}>={
@@ -16,29 +19,42 @@ const vistas:Record<VistaAvatar3D,{alvo:number,dist:number,elevar:number}>={
 };
 export type LuzAvatar3D="neutra"|"janela"|"contraste";
 const luzes={
-  neutra:{principal:"#fff0df",apoio:"#e8efff",fundo:"#6c625b",key:2.34,amb:1.56,fill:.44,rim:1.37,x:-2.3},
+  neutra:{principal:"#fff0df",apoio:"#e8efff",fundo:"#6c625b",key:2.34,amb:1.56,fill:.5,rim:1.0,x:-2.3},
   janela:{principal:"#eaf2ff",apoio:"#fff0df",fundo:"#a18a77",key:2.48,amb:1.34,fill:.64,rim:.86,x:-3.8},
   contraste:{principal:"#fff0d5",apoio:"#c8ddff",fundo:"#4b454b",key:2.42,amb:.99,fill:.25,rim:1.79,x:2.6},
 };
 type Angulo = "frente"|"tres"|"perfil"|"costas";
 const az={frente:0,tres:.59,perfil:Math.PI/2,costas:Math.PI};
-type Props={config:ConfigBaseAvatar; bracosLevantados?:boolean; vista:VistaAvatar3D; angulo:Angulo|null; luz:LuzAvatar3D; reenquadrar:number; aoGirar:()=>void; fallback: ReactNode};
+type Props={config:ConfigBaseAvatar; bracosLevantados?:boolean; vista:VistaAvatar3D; angulo:Angulo|null; luz:LuzAvatar3D; reenquadrar:number; aoGirar:()=>void; fallback: ReactNode;
+  /** Animação de exemplo tocando em laço (caminhada, salto, aceno...); sem ela o avatar fica na pose parada. */
+  animacao?:AnimacaoAvatar};
 type Palco = {
   camera:T.PerspectiveCamera; controles:OrbitControls; cena:T.Scene; desenhar:(atualizarSombra?:boolean)=>void;
   modelo?:ReturnType<typeof montarBaseAvatarBlender>; base:T.MeshStandardMaterial;
   /** Movimento de repouso do modelo atual e a retomada do laço de quadros. */
   repouso?:ReturnType<typeof ligarRepousoAvatar>; retomar:()=>void; oclusao?:number;
+  /** Esqueleto do modelo atual (ligado só quando uma animação toca), qual toca e desde quando. */
+  esqueleto?:ReturnType<typeof ligarAnimacaoAvatar>|null; animacao?:AnimacaoAvatar; inicioAnimacao:number; posado:boolean; bracosLevantados:boolean; rostoVivo?:boolean;
   iluminar:(estilo:LuzAvatar3D)=>void;
   atualizarCamera:()=>void; enquadrarCorpo:()=>boolean; enquadramentoLivre:boolean; vistaAtual:VistaAvatar3D;
 };
 
-export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,luz,reenquadrar,aoGirar,fallback}:Props) {
+export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,luz,reenquadrar,aoGirar,fallback,animacao}:Props) {
   const caixa=useRef<HTMLDivElement>(null);
   const render=useRef<Palco|null>(null);
   const aoGirarRef=useRef(aoGirar);
   const [falhou,setFalhou]=useState(false);
   // Se algum aparelho recusar os shaders do acabamento, o avatar volta ao visual anterior em vez de sumir.
   const [semAcabamento,setSemAcabamento]=useState(false);
+  // As formas do corpo humano ficam num arquivo à parte; a cena abre antes e o corpo entra quando chega.
+  const [corpoPronto,setCorpoPronto]=useState(corpoHumanoPronto);
+  const [alturaModelo,setAlturaModelo]=useState(1.7491);
+  useEffect(()=>{
+    if(corpoPronto)return;
+    let vivo=true;
+    carregarCorpoHumano().then(()=>{if(vivo)setCorpoPronto(true);},()=>{if(vivo)setFalhou(true);});
+    return ()=>{vivo=false;};
+  },[corpoPronto]);
   const referenciaAnterior=useRef<{vista:VistaAvatar3D;altura:number;reenquadrar:number}|null>(null);
   useEffect(()=>{
     const el=caixa.current;
@@ -50,8 +66,8 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     gl.shadowMap.enabled=true;
     gl.shadowMap.type=T.PCFShadowMap;
     gl.shadowMap.autoUpdate=false;
-    gl.toneMapping=T.AgXToneMapping;
-    gl.toneMappingExposure=1.15;
+    gl.toneMapping=T.NeutralToneMapping;
+    gl.toneMappingExposure=1.4;
     gl.outputColorSpace=T.SRGBColorSpace;
     gl.debug.onShaderError=(_contexto,_programa,vertice,fragmento)=>{
       console.error("Avatar 3D: shader recusado, voltando ao acabamento simples.",_contexto.getShaderInfoLog(vertice),_contexto.getShaderInfoLog(fragmento));
@@ -156,18 +172,30 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     const animar=(agora:number)=>{
       quadro=0;
       const p=render.current;
-      if(!p?.repouso||!visivel||document.hidden)return;
+      const tocando=!!p?.animacao&&!!p.modelo&&!p.bracosLevantados;
+      if(!p||!(p.repouso||tocando||p.posado)||!visivel||document.hidden)return;
       quadro=requestAnimationFrame(animar);
       if(agora-ultimo<31)return;
       ultimo=agora;
-      p.repouso.atualizar(agora/1000);
+      p.repouso?.atualizar(agora/1000);
+      if(tocando){
+        // O esqueleto só é ligado na primeira vez que a animação toca neste modelo.
+        if(p.esqueleto===undefined)p.esqueleto=ligarAnimacaoAvatar(p.modelo!.raiz)??null;
+        if(p.esqueleto){p.esqueleto.atualizar(p.animacao!,(agora-p.inicioAnimacao)/1000,0,p.rostoVivo?undefined:ROSTO_PARADO);p.posado=true;gl.shadowMap.needsUpdate=true;}
+      }else if(p.posado){p.esqueleto?.repousar();p.posado=false;gl.shadowMap.needsUpdate=true;}
+      else if(p.rostoVivo&&p.modelo&&!p.bracosLevantados){
+        // Parado, o rosto continua vivo: troca de expressão de tempos em tempos e pisca.
+        if(p.esqueleto===undefined)p.esqueleto=ligarAnimacaoAvatar(p.modelo.raiz)??null;
+        p.esqueleto?.rostoVivo(agora/1000);
+      }
       gl.render(cena,camera);
     };
     const retomar=()=>{if(!quadro&&visivel&&!document.hidden)quadro=requestAnimationFrame(animar);};
     const naTela=new IntersectionObserver(([x])=>{visivel=x.isIntersecting;retomar();});
     naTela.observe(el);
     document.addEventListener("visibilitychange",retomar);
-    render.current={camera,controles,cena,desenhar,base,iluminar,atualizarCamera,enquadrarCorpo,enquadramentoLivre:false,vistaAtual:"corpo",retomar};
+    render.current={camera,controles,cena,desenhar,base,iluminar,atualizarCamera,enquadrarCorpo,enquadramentoLivre:false,vistaAtual:"corpo",retomar,
+      inicioAnimacao:performance.now(),posado:false,bracosLevantados:false};
     const iniciarNavegacao=()=>{if(render.current)render.current.enquadramentoLivre=true;};
     controles.addEventListener("start",iniciarNavegacao);
     const aoMover=()=>{
@@ -198,10 +226,13 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
   },[]);
   useEffect(()=>{
     const p=render.current;
-    if(!p || falhou) return;
+    if(!p || falhou || !corpoPronto) return;
     // Reagende só o último ajuste de um movimento rápido do controle.
     const id=requestAnimationFrame(()=>{
     const m=montarBaseAvatarBlender(config,bracosLevantados);
+    const corpo=m.raiz.children[0] as T.Mesh;
+    corpo.geometry.computeBoundingBox();
+    if(!bracosLevantados)setAlturaModelo(corpo.geometry.boundingBox!.max.y);
     if(p.modelo){p.cena.remove(p.modelo.raiz);p.modelo.dispose();}
     m.raiz.traverse(obj=>{
       if(obj instanceof T.Mesh){
@@ -211,7 +242,7 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
       }
     });
     clearTimeout(p.oclusao);
-    p.repouso=undefined;
+    p.repouso=undefined;p.esqueleto=undefined;p.posado=false;p.bracosLevantados=bracosLevantados;p.rostoVivo=config.aparencia.expressoesVivas!=="nao";
     if(!semAcabamento){
       const descartarMateriais=refinarMateriaisAvatar(m.raiz);
       const descartarBase=m.dispose;
@@ -222,6 +253,8 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     // A oclusão leva algumas dezenas de ms: só depois que o controle para de mexer.
     if(!semAcabamento)p.oclusao=window.setTimeout(()=>{
       if(render.current?.modelo!==m)return;
+      // A sombra de contato é medida na pose parada; a animação retoma no quadro seguinte.
+      if(p.posado){p.esqueleto?.repousar();p.posado=false;}
       aplicarOclusaoAvatar(m.raiz);
       p.desenhar();
     },180);
@@ -232,14 +265,15 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     p.retomar();
     });
     return ()=>cancelAnimationFrame(id);
-  },[config,falhou,bracosLevantados,semAcabamento]);
+  },[config,falhou,bracosLevantados,semAcabamento,corpoPronto]);
   useEffect(()=>{
     const p=render.current;
     if(!p || falhou) return;
     const enquadramento=vistas[vista];
-    const res=1+((config.medidas.alturaCorpo??50)-50)*.003, pernas=((config.medidas.pernas??50)-50)*.0024;
+    // O enquadramento acompanha a altura real do corpo gerado.
+    const res=Math.round(alturaModelo/1.7491*1000)/1000;
     const baseY=bracosLevantados&&vista==="maos"?1.68:enquadramento.alvo;
-    const y=(baseY+pernas*Math.min(1,baseY/.89))*res;
+    const y=baseY*res;
     const anterior=referenciaAnterior.current;
     referenciaAnterior.current={vista,altura:res,reenquadrar};
     const recomecar=!anterior||anterior.vista!==vista||anterior.altura!==res||anterior.reenquadrar!==reenquadrar;
@@ -255,9 +289,15 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     const destino=p.controles.target;
     p.camera.position.set(destino.x+Math.sin(rad)*dist*Math.cos(inclinacao),destino.y+dist*Math.sin(inclinacao),destino.z+Math.cos(rad)*dist*Math.cos(inclinacao));
     if(!p.enquadrarCorpo())p.atualizarCamera();
-  },[vista,angulo,config.medidas.alturaCorpo,config.medidas.pernas,reenquadrar,falhou,bracosLevantados]);
+  },[vista,angulo,alturaModelo,reenquadrar,falhou,bracosLevantados]);
   useEffect(()=>{if(!falhou)render.current?.iluminar(luz);},[luz,falhou]);
   useEffect(()=>{aoGirarRef.current=aoGirar;},[aoGirar]);
+  useEffect(()=>{
+    const p=render.current;
+    if(!p)return;
+    // Cada troca recomeça a animação do início.
+    p.animacao=animacao;p.inicioAnimacao=performance.now();p.retomar();
+  },[animacao,falhou]);
 
   return <div className="relative h-full">
     <div tabIndex={0} ref={caixa} data-preview={falhou?"fallback":"3d"} role="img" aria-label="Prévia 3D do avatar. Arraste para mover, use o botão direito ou as setas para girar e a roda ou pinça para aproximar."

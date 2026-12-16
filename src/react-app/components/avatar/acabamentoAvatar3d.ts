@@ -1,4 +1,5 @@
 import * as T from "three";
+import { ACABAMENTO_TECIDO } from "./superficieEstudio3d.ts";
 
 /**
  * Acabamento de estúdio do avatar: oclusão de ambiente assada nos vértices, materiais
@@ -141,7 +142,8 @@ export function aplicarOclusaoAvatar(raiz:T.Object3D,celula=.011,alcance=.2){
 function paraFisico(antigo:T.MeshStandardMaterial,extra:Partial<T.MeshPhysicalMaterialParameters>){
   const novo=new T.MeshPhysicalMaterial();
   T.MeshStandardMaterial.prototype.copy.call(novo,antigo);
-  novo.defines={STANDARD:"",PHYSICAL:""}; // a cópia da base apaga o define do material físico
+  // A cópia da base apaga o define do material físico; o da trama presa ao repouso continua.
+  novo.defines={...antigo.defines,STANDARD:"",PHYSICAL:""};
   // copy() não leva o shader customizado (microrrelevo e estampa do Estúdio).
   novo.onBeforeCompile=antigo.onBeforeCompile;
   novo.customProgramCacheKey=antigo.customProgramCacheKey;
@@ -167,15 +169,26 @@ export function refinarMateriaisAvatar(raiz:T.Object3D){
       if(malha.name==="NordTool | anatomia humana"){
         // Pele: brilho aveludado avermelhado nas bordas (imita a luz que atravessa a pele)
         // e uma camada fina de oleosidade que dá o reflexo do rosto.
+        // O veludo da borda segue o próprio tom (só um pouco mais quente) e é fraco: antes ele era vermelho
+        // e forte, e o corpo ficava com a frente escura e o contorno avermelhado em qualquer cor de pele.
         const tom=s.color.clone();
-        const borda=new T.Color(tom.r*1.15+.10,tom.g*.62+.02,tom.b*.52+.02);
-        return trocar(m,()=>paraFisico(s,{roughness:.56,sheen:.55,sheenRoughness:.42,sheenColor:borda,
-          specularIntensity:.55,specularColor:new T.Color("#fff4ee"),clearcoat:.07,clearcoatRoughness:.42,envMapIntensity:.55}));
+        const borda=tom.clone().lerp(new T.Color(tom.r*1.08+.03,tom.g*.9,tom.b*.82),.6).multiplyScalar(.55);
+        return trocar(m,()=>paraFisico(s,{roughness:.58,sheen:.22,sheenRoughness:.55,sheenColor:borda,
+          specularIntensity:.45,specularColor:new T.Color("#fff6f0"),clearcoat:.05,clearcoatRoughness:.45,envMapIntensity:.6}));
       }
       if(/^Olho/.test(malha.name))return trocar(m,()=>paraFisico(s,{roughness:.32,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:1}));
-      if(malha.name==="calca"||malha.name==="camisa")
-        return trocar(m,()=>paraFisico(s,{sheen:.6,sheenRoughness:.78,sheenColor:new T.Color("#ffffff").multiplyScalar(.35),envMapIntensity:.45}));
-      if(malha.name==="sapato")return trocar(m,()=>paraFisico(s,{clearcoat:.25,clearcoatRoughness:.5,envMapIntensity:.7}));
+      if(malha.name==="calca"||malha.name==="camisa"||malha.name==="intimaBaixo"||malha.name==="intimaCima"){
+        // Cada tecido tem o seu brilho: cetim e nylon refletem, moletom e veludo ficam aveludados.
+        const a=ACABAMENTO_TECIDO[s.userData.tecido as string]??{sheen:.6,sheenRugosidade:.78};
+        return trocar(m,()=>paraFisico(s,{sheen:a.sheen,sheenRoughness:a.sheenRugosidade,sheenColor:s.color.clone().lerp(new T.Color("#ffffff"),.5).multiplyScalar(.4),envMapIntensity:.45}));
+      }
+      if(malha.name==="sapato"){
+        // Verniz do social brilha; couro da botina tem um fosco acetinado; tênis e camurça ficam foscos.
+        const t=s.userData.tecido as string|undefined;
+        const verniz=t==="verniz"?.7:t==="couro"?.2:0;
+        return trocar(m,()=>paraFisico(s,{clearcoat:verniz,clearcoatRoughness:t==="verniz"?.12:.5,envMapIntensity:t==="verniz"?1:.6,
+          ...(t==="camurca"?{sheen:.7,sheenRoughness:.7,sheenColor:new T.Color(.28,.27,.26)}:{})}));
+      }
       return m;
     });
     malha.material=Array.isArray(malha.material)?novos:novos[0];

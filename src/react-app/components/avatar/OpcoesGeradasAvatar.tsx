@@ -13,7 +13,7 @@ async function fotografarOpcoes(configs:ConfigBaseAvatar[],aoFicarPronta:(i:numb
   try{
     gl.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
     gl.setSize(LARGURA,ALTURA,false);
-    gl.toneMapping=T.AgXToneMapping;gl.toneMappingExposure=1.15;gl.outputColorSpace=T.SRGBColorSpace;
+    gl.toneMapping=T.NeutralToneMapping;gl.toneMappingExposure=1.4;gl.outputColorSpace=T.SRGBColorSpace;
     gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFShadowMap;
     const cena=new T.Scene();
     const pmrem=new T.PMREMGenerator(gl), sala=new RoomEnvironment();
