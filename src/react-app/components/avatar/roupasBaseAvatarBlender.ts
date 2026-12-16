@@ -108,7 +108,7 @@ function regiaoSutia(){
     const ax=Math.abs(x), frente=suave(z,-.03,.05);
     const topo=T.MathUtils.lerp(1.236,1.256+.075*suave(ax,.0,.075)-.045*suave(ax,.11,.16),frente);
     const corpo=Math.min(y-1.192,topo-y);
-    const alca=Math.min(.010-Math.abs(ax-.088-.012*(1-frente)),1.5-y,y-1.2);
+    const alca=Math.min(.015-Math.abs(ax-.088-.012*(1-frente)),1.5-y,y-1.2);
     return Math.min(Math.max(corpo,alca),(.3-braco)*.2);
   };
 }
