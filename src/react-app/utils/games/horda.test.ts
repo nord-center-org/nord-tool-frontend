@@ -86,3 +86,73 @@ test("Chefe: na 4ª onda vem o chefe; Resgate: salvar os sobreviventes vence", (
   assert.equal(r.venceram, true);
   assert.ok(pontosHorda(r, r.jogadores[0]) >= 900 + 500);
 });
+
+test("FPS: movimento lateral relativo à câmera e corrida com vigor finito", () => {
+  const e = novaPartidaHorda({ modo: "ondas", semente: 21, jogadores: [{ bot: null }] });
+  const j = e.jogadores[0], x = j.x, y = j.y;
+  passoHorda(e,[{ ...P, eixoY:-1, fps:{ rumo:Math.PI/2, elevação:0, correr:true } }]);
+  assert.ok(j.x > x+.10 && Math.abs(j.y-y)<.001);
+  assert.ok(j.mira.x > .99 && j.energia && j.energia.vigor<100);
+  for(let i=0;i<200;i++) passoHorda(e,[{ ...P, eixoX:-1, fps:{ rumo:0, elevação:0, correr:true } }]);
+  assert.ok(j.energia && j.energia.vigor < 2);
+  for(let i=0;i<40;i++) passoHorda(e,[{ ...P, fps:{ rumo:0, elevação:0 } }]);
+  assert.ok(j.energia && j.energia.vigor > 11);
+});
+
+test("FPS: a elevação distingue um pulso no alvo de um que passa por cima", () => {
+  for (const alto of [false,true]) {
+    const e = novaPartidaHorda({ modo: "ondas", semente: 23, jogadores: [{ bot: null }] });
+    const j = e.jogadores[0];
+    e.zumbis.push({id:88,tipo:"normal",x:j.x,y:j.y-2.8,hp:1,hpMax:1,atacaEm:0,chamaEm:0,investida:null});
+    passoHorda(e,[{...P,a:true,fps:{rumo:0,elevação:alto?.45:-.08}}]);
+    for(let i=0;i<8;i++) passoHorda(e,[P]);
+    assert.equal(j.abates,alto?0:1);
+  }
+});
+
+test("FPS: mapa tático mantém o consumo, recarga e reservas da mesma partida", () => {
+  const e = novaPartidaHorda({ modo: "ondas", semente: 22, jogadores: [{ bot: null }] });
+  const j = e.jogadores[0], f={ rumo:0, elevação:-.08 };
+  passoHorda(e,[{ ...P, a:true, fps:f }]);
+  assert.equal(j.energia?.carga,13);
+  for(let i=0;i<16;i++) passoHorda(e,[{ ...P, a:true, fps:{...f,tatico:true} }]);
+  assert.equal(j.energia?.carga,12);
+  passoHorda(e,[{ ...P, fps:{...f,recarregar:true} }]);
+  assert.equal(e.eventos[0]?.tipo,"recarga");
+  for(let i=0;i<62;i++) passoHorda(e,[{ ...P, fps:f }]);
+  assert.equal(j.energia?.carga,14);
+  assert.equal(j.energia?.reserva,68);
+});
+
+test("FPS: itens de cura e pulso só são coletados uma vez; os vencidos somem", () => {
+  const e = novaPartidaHorda({ modo: "ondas", semente: 24, jogadores: [{ bot: null }] });
+  const j = e.jogadores[0];j.hp=55;
+  e.suprimentos=[
+    {id:1,tipo:"cura",x:j.x,y:j.y,expira:30},
+    {id:2,tipo:"pulso",x:j.x,y:j.y,expira:30},
+    {id:3,tipo:"carga",x:j.x,y:j.y,expira:1},
+  ];
+  passoHorda(e,[{...P,fps:{rumo:0,elevação:0}}]);
+  assert.equal(j.hp,81);
+  assert.ok(j.energia && j.energia.pulsoAte>e.passo);
+  assert.equal(e.suprimentos.length,0);
+  assert.equal(e.eventos.filter(ev=>ev.tipo==="suprimento").length,2);
+  passoHorda(e,[P]);
+  assert.equal(j.hp,81);
+  assert.equal(e.eventos.length,0);
+});
+
+test("Infinito: colosso em cada quinta onda sem encerrar a partida na meta clássica", () => {
+  const e = novaPartidaHorda({ modo:"infinito", semente:25, jogadores:[{bot:null}] });
+  e.onda=4; e.faseAte=1;
+  passoHorda(e,[P]);
+  assert.equal(e.onda,5);
+  assert.equal(e.zumbis[0]?.tipo,"chefe");
+  e.zumbis=[]; e.paraSurgir=0;
+  passoHorda(e,[P]);
+  assert.equal(e.terminado,false);
+  assert.equal(e.fase,"intervalo");
+  e.onda=9; e.faseAte=e.passo+1;
+  passoHorda(e,[P]);
+  assert.equal(e.onda,10);assert.equal(e.zumbis[0]?.tipo,"chefe");
+});

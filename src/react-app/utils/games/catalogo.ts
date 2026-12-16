@@ -76,10 +76,10 @@ export const JOGOS: Jogo[] = [
     controles: ["Setas: mirar (na borda, passa para a próxima frota)", "Espaço/Z: atirar", "X: trocar arma (Especiais) ou frota"], cores: ["#0c4a6e", "#0ea5e9", "#e0f2fe"], motivo: "mar",
   },
   {
-    id: "horda", nome: "Call of zombie", resumo: "Visão de cima: lanterna, barricadas e ondas cada vez maiores.",
-    categoria: "Cooperativo", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 6, disponivel: true, modos: ["Ondas", "Resgate", "Chefe"],
+    id: "horda", nome: "Call of zombie", resumo: "FPS cooperativo de horda: três cenários 3D, barricadas, ondas, resgate e chefão.",
+    categoria: "Cooperativo", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 6, disponivel: true, modos: ["Ondas", "Resgate", "Chefe", "Infinito"],
     regras: ["Todos juntos contra ondas de zumbis cada vez maiores; a casa tem 4 portas com barricadas.", "Zumbis quebram as tábuas; segure B na porta para repor (cada tábua dá dinheiro).", "Abates dão dinheiro: compre arma, vida e dano nas bancadas da casa.", "Caiu? Um aliado segura B perto por 2 s para levantar; sem ajuda em 30 s, volta na próxima onda.", "Ondas: até a 10ª (sozinho, 5ª). Resgate: leve 3 sobreviventes ao centro. Chefão: 3 ondas e o gigante."],
-    controles: ["Setas: andar e mirar", "Espaço/Z: atirar (com mira assistida)", "X segurado: consertar, levantar aliado, comprar"], cores: ["#052e16", "#16a34a", "#d9f99d"], motivo: "zumbi",
+    controles: ["WASD / setas: andar e mirar", "Espaço/Z: atirar (com mira assistida)", "X segurado: consertar, levantar aliado, comprar"], cores: ["#052e16", "#16a34a", "#d9f99d"], motivo: "zumbi",
   },
   {
     id: "masmorra", nome: "Dungeon Knight", resumo: "Roguelite rápido: salas aleatórias, chaves, armadilhas e chefe.",
@@ -101,7 +101,7 @@ export const JOGOS: Jogo[] = [
   },
   {
     id: "torres", nome: "Worms", resumo: "Construa e derrube: balística com vento e materiais.",
-    categoria: "Estratégia", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true, modos: ["Duelo", "Desafio"],
+    categoria: "Estratégia", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true, modos: ["Duelo", "Desafio"],
     regras: ["Cada um tem uma torre de blocos (madeira, pedra e aço) com o rei no topo.", "Na sua vez: ajuste ângulo e força e atire; o vento muda a cada vez.", "A explosão enfraquece os blocos; bloco sem apoio cai e a torre desaba.", "Rei atingido (ou esmagado por bloco) está fora; o último rei de pé vence.", "Bomba pesada: raio maior, uma por partida. Sozinho: 5 alvos em 12 tiros."],
     controles: ["←/→: ângulo", "↑/↓: força", "Espaço/Z: atirar", "X: bomba pesada"], cores: ["#422006", "#ca8a04", "#fef9c3"], motivo: "torre",
   },
@@ -169,7 +169,7 @@ export const JOGOS: Jogo[] = [
   },
   {
     id: "chefao", nome: "Big Boss", resumo: "Chefe gigante em várias fases, de 1 a 8 jogadores.",
-    categoria: "Cooperativo", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 9, disponivel: true, modos: ["Cooperativo", "Competitivo", "Boss Rush"],
+    categoria: "Cooperativo", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 9, disponivel: true, modos: ["Cooperativo", "Competitivo", "Boss Rush"],
     regras: ["Ataques telegrafados.", "Escudos quebráveis.", "Fases com padrões novos."], controles: ["Setas/WASD: andar", "Espaço/Z: atirar (mira sozinha)", "X/Shift: esquiva invulnerável", "Esc/P: pausa"],
     cores: ["#450a0a", "#dc2626", "#fca5a5"], motivo: "chefao",
   },

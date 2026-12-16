@@ -17,6 +17,27 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-16-games-worms-3d",
+    data: "2026-12-16",
+    titulo: "Worms em 3D",
+    texto: "Três paisagens em camadas, torres com materiais em relevo, reis animados e orbes de fantasia.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
+    id: "2026-12-16-games-call-of-zombie-fps",
+    data: "2026-12-16",
+    titulo: "Call of zombie em primeira pessoa",
+    texto: "Passe por três arenas 3D, enfrente ondas com sua equipe, busque suprimentos e alterne para o mapa tático quando quiser.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
+    id: "2026-12-15-games-big-boss-3d",
+    data: "2026-12-15",
+    titulo: "Big Boss em 3D",
+    texto: "Três arenas com chefes esculpidos, heróis articulados e avisos de ataque que continuam alinhados ao chão.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-15-games-dynamike-rush-3d",
     data: "2026-12-15",
     titulo: "Dynamike Rush em 3D",

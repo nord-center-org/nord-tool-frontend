@@ -6,7 +6,7 @@ import { CHEFES, criarMotorChefao } from "./motorChefao";
 
 type Comum = Omit<ComponentProps<typeof MolduraPartida>, "titulo" | "modoRotulo" | "detalhe" | "botoes" | "ajudaTeclado" | "criarMotor" | "vagas" | "textosSolo" | "bpm">;
 
-/** Big Boss (2D): chefe gigante em três fases, ataques avisados, escudo de pilares e esquiva, de 1 a 8. */
+/** Big Boss (3D): chefe gigante em três fases, ataques avisados, escudo de pilares e esquiva, de 1 a 8. */
 export default function ChefaoColossal({ vagas, modo, chefe, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoChefao; chefe: TipoChefe }) {
   const solo = vagas.length === 1;
   const efetivo: ModoChefao = solo && modo === "competitivo" ? "coop" : modo;

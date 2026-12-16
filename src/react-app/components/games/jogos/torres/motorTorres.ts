@@ -1,3 +1,4 @@
+import { criarVisualWorms } from "./VisualWorms";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { LH, LW, TEMPO_DA_VEZ, TIROS_SOLO, bloco, novaPartidaTorres, passoTorres, type EstadoTorres, type EventoTorres, type ModoTorres, type Paisagem } from "@/react-app/utils/games/torres";
@@ -18,20 +19,25 @@ export function criarMotorTorres(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Campo das Worms");
   canvas.className = "rounded-lg";
-  caixa.appendChild(canvas);
+  const palco = document.createElement("div");
+  palco.style.cssText = "position:relative;overflow:hidden;border-radius:.5rem;background:#172333";
+  canvas.style.cssText = "position:relative;display:block";
+  palco.append(canvas);
+  caixa.appendChild(palco);
   const ctx = canvas.getContext("2d")!;
   const P = PAISAGENS[paisagem];
+  const visual = criarVisualWorms(palco,canvas,P,CORES_JOGADORES);
   const folhas = vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
   let estado: EstadoTorres | null = null;
   let pendentes: unknown[] = [];
-  let w = 0, h = 0, t = 20, tempo = 0, tremor = 0;
+  let w = 0, h = 0, t = 20, tempo = 0, tremor = 0, dpr = 1;
   const parts: { x: number; y: number; vx: number; vy: number; t: number; vida: number; cor: string }[] = [];
   let faixa: { texto: string; cor: string; t: number } | null = null;
 
   function redimensionar() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(1, caixa.clientWidth - 8), ch = Math.max(1, caixa.clientHeight - 8);
-    t = Math.max(6, Math.min(cw / LW, ch / LH));
+    t = Math.max(.1, Math.min(cw / LW, ch / LH));
     w = t * LW; h = t * LH;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
@@ -73,8 +79,13 @@ export function criarMotorTorres(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       if (!e) return;
       tempo += dt;
       tremor = Math.max(0, tremor - dt);
+      ctx.clearRect(0,0,w,h);
+      const comemora = (fase === "fimRodada" || fase === "fimPartida") ? vencedor : null;
+      const em3d = visual?.desenhar(e,tempo,_alfa,w,h,dpr,parts,comemora) ?? false;
+      canvas.dataset.visual = em3d ? "3d" : "2d";
       ctx.save();
-      if (tremor > 0) ctx.translate((Math.random() - 0.5) * tremor * 14, (Math.random() - 0.5) * tremor * 14);
+      if (!em3d && tremor > 0) ctx.translate((Math.random() - 0.5) * tremor * 14, (Math.random() - 0.5) * tremor * 14);
+      if (!em3d) {
       const g = ctx.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0, P.ceu[0]); g.addColorStop(1, P.ceu[1]);
       ctx.fillStyle = g; ctx.fillRect(-20, -20, w + 40, h + 40);
@@ -96,12 +107,13 @@ export function criarMotorTorres(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       for (const a of e.alvos) {
         for (const [r, c] of [[0.6, "#dc2626"], [0.4, "#fff"], [0.2, "#dc2626"]] as [number, string][]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(a.x * t, a.y * t, r * t, 0, Math.PI * 2); ctx.fill(); }
       }
+      }
       // Reis, mira de quem está na vez.
       e.reis.forEach((r, i) => {
         if (!r.vivo) return;
         const comemora = (fase === "fimRodada" || fase === "fimPartida") && vencedor === i;
-        desenharCorpo(ctx, folhas[i], r.x * t > w / 2 ? "esquerda" : "direita", comemora ? "vitoria" : "parado", tempo + i * 0.3, r.x * t, r.y * t, t * 1.6);
-        ctx.fillStyle = "#facc15"; ctx.fillRect(r.x * t - t * 0.25, r.y * t - t * 1.75, t * 0.5, t * 0.18);
+        if (!em3d) desenharCorpo(ctx, folhas[i], r.x * t > w / 2 ? "esquerda" : "direita", comemora ? "vitoria" : "parado", tempo + i * 0.3, r.x * t, r.y * t, t * 1.6);
+        if (!em3d) { ctx.fillStyle = "#facc15"; ctx.fillRect(r.x * t - t * 0.25, r.y * t - t * 1.75, t * 0.5, t * 0.18); }
         if (e.vez === i && !e.projetil && !e.terminado) {
           const a = (r.angulo * Math.PI) / 180;
           ctx.strokeStyle = CORES_JOGADORES[i % 8]; ctx.lineWidth = 3; ctx.setLineDash([4, 4]);
@@ -113,7 +125,7 @@ export function criarMotorTorres(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           ctx.fillText(`${Math.round(-r.angulo)}° · ${Math.round(r.forca * 100)}%${r.arma === "bomba" ? " · 💣" : ""}`, r.x * t, (r.y - 2.4) * t);
         }
       });
-      if (e.projetil) {
+      if (!em3d && e.projetil) {
         ctx.fillStyle = e.projetil.arma === "bomba" ? "#18181b" : "#334155";
         ctx.beginPath(); ctx.arc(e.projetil.x * t, e.projetil.y * t, t * (e.projetil.arma === "bomba" ? 0.4 : 0.25), 0, Math.PI * 2); ctx.fill();
       }
@@ -121,6 +133,7 @@ export function criarMotorTorres(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         const p = parts[k]; p.t += dt;
         if (p.t > p.vida) { parts.splice(k, 1); continue; }
         p.vy += 12 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (em3d) continue;
         ctx.globalAlpha = 1 - p.t / p.vida; ctx.fillStyle = p.cor; ctx.fillRect(p.x * t - 2, p.y * t - 2, 4, 4);
       }
       ctx.globalAlpha = 1;
@@ -145,7 +158,7 @@ export function criarMotorTorres(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       };
     },
     redimensionar,
-    destruir() { canvas.remove(); },
+    destruir() { visual?.destruir(); palco.remove(); },
     quadro() { return estado ? serializar({ ...estado, eventos: [] }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
     aplicar(s: unknown, eventos: unknown[]) {
