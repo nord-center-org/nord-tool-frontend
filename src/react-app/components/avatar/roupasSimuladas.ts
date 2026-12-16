@@ -148,10 +148,12 @@ export function vestirRoupaSimulada(r: RoupaSimulada, pos: ArrayLike<number>, no
  * Onde a pele, ao mexer o braço ou mudar o corpo, passa por fora do pano (axila, cava, quadril),
  * o pano é empurrado para fora ao longo da normal da pele, até ficar a `folga` dela.
  */
-export function afastarDaPele(pano: Float32Array, n: number, pos: ArrayLike<number>, nor: ArrayLike<number>, folga = .004, raio = .025, abaixoDe = Infinity) {
+export function afastarDaPele(pano: Float32Array, n: number, pos: ArrayLike<number>, nor: ArrayLike<number>, folga = .004, raio = .025, abaixoDe = Infinity, ignorar?: ArrayLike<number>) {
   const C = raio, grade = new Map<number, number[]>();
   const chave = (x: number, y: number, z: number) => ((Math.floor(x / C) + 512) * 1024 + (Math.floor(y / C) + 512)) * 1024 + (Math.floor(z / C) + 512);
   for (let i = 0; i < pos.length / 3; i++) {
+    // `ignorar` (0 a 1 por vértice da pele): pele que não empurra este pano, como a mão encostada na calça.
+    if (ignorar && ignorar[i] > .5) continue;
     const k = chave(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]);
     (grade.get(k) ?? grade.set(k, []).get(k)!).push(i);
   }

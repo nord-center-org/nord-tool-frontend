@@ -192,6 +192,27 @@ function mascaraPeito() {
 }
 
 /** Gera as posições (13.380 vértices, metros, pés em y=0) de um corpo humano real. */
+/** Menor distância de cada mão (esquerda, direita) à perna e ao quadril do mesmo lado, já posados. */
+function folgaMaos(pos: Float32Array): [number, number] {
+  const esq = esqueletoCorpoHumano()!, braco = pesoBracoCorpoHumano()!, C = .02;
+  const mao = esq.ossos.map(o => /^(wrist|finger)/.test(o) ? (o.endsWith(".L") ? 0 : 1) : -1);
+  const grade = new Map<number, number[]>();
+  const chave = (x: number, y: number, z: number) => ((Math.floor(x / C) + 512) * 1024 + (Math.floor(y / C) + 512)) * 1024 + (Math.floor(z / C) + 512);
+  const n = pos.length / 3;
+  for (let i = 0; i < n; i++) if (braco[i] < .1) { const k = chave(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]); (grade.get(k) ?? grade.set(k, []).get(k)!).push(i); }
+  const folga = [.05, .05];
+  for (let j = 0; j < n; j++) {
+    const lado = mao[esq.indices[4 * j]];
+    if (lado < 0 || esq.pesos[4 * j] < .5) continue;
+    const x = pos[3 * j], y = pos[3 * j + 1], z = pos[3 * j + 2], cx = Math.floor(x / C), cy = Math.floor(y / C), cz = Math.floor(z / C);
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let c = -2; c <= 2; c++) {
+      const lista = grade.get(((cx + a + 512) * 1024 + (cy + b + 512)) * 1024 + (cz + c + 512));
+      if (lista) for (const i of lista) { const d = Math.hypot(x - pos[3 * i], y - pos[3 * i + 1], z - pos[3 * i + 2]); if (d < folga[lado]) folga[lado] = d; }
+    }
+  }
+  return [folga[0], folga[1]];
+}
+
 export function gerarCorpoHumanoComEsqueleto(p: ParametrosCorpo, pose: PoseCorpo = "repouso") {
   if (!dados) throw new Error("Corpo humano ainda não carregado: chame carregarCorpoHumano().");
   const pos = dados.base.slice(), J = dados.juntas.slice();
@@ -209,15 +230,12 @@ export function gerarCorpoHumanoComEsqueleto(p: ParametrosCorpo, pose: PoseCorpo
     for (let k = 0; k < J.length; k++) J[k] += w * a.j[k];
   }
   const juntaMH = (n: string): V3 => { const i = dados!.nomes.indexOf(n) * 3; return [J[i], J[i + 1], J[i + 2]]; };
-  const media = (nomes: string[]): V3 => { const s: V3 = [0, 0, 0]; for (const n of nomes) { const v = juntaMH(n); s[0] += v[0] / nomes.length; s[1] += v[1] / nomes.length; s[2] += v[2] / nomes.length; } return s; };
-  // Os quatro dedos dobram juntos: pivô no meio dos nós dos dedos (e das juntas do meio).
-  const junta = (n: string): V3 => {
-    const m = /^finger2-([12])(\.[LR])$/.exec(n);
-    return m ? media([2, 3, 4, 5].map(d => `finger${d}-${m[1]}${m[2]}`)) : juntaMH(n);
-  };
+  const junta = juntaMH;
   // Rotações locais de cada osso (no referencial do mundo, em torno da cabeça do osso), compostas de pai para filho.
+  const erguer = pose === "bracosLevantados", base = pos, D = dados;
+  const posar = (abre: [number, number]) => {
+  const pos = base.slice();
   const locais = new Map<string, M3>();
-  const erguer = pose === "bracosLevantados";
   [".L", ".R"].forEach((l, k) => {
     const sx = k === 0 ? 1 : -1;
     const hu = junta("upperarm01" + l), e = junta("lowerarm01" + l), pu = junta("wrist" + l);
@@ -225,7 +243,7 @@ export function gerarCorpoHumanoComEsqueleto(p: ParametrosCorpo, pose: PoseCorpo
     // e as mãos viradas para as coxas.
     const clav = erguer ? undefined : eixoAngulo([0, 0, 1], -sx * .05);
     if (clav) locais.set("clavicle" + l, clav);
-    const a = erguer ? .5 : .15;
+    const a = erguer ? .5 : .15 + abre[k];
     const alvoMundo: V3 = erguer ? [sx * Math.sin(a), Math.cos(a), .12] : [sx * Math.sin(a), -Math.cos(a), .045];
     const alvo = clav ? mv(tr(clav), alvoMundo) : alvoMundo;
     const { eixo, ang } = entre(sub(e, hu), alvo);
@@ -233,19 +251,30 @@ export function gerarCorpoHumanoComEsqueleto(p: ParametrosCorpo, pose: PoseCorpo
     locais.set("shoulder01" + l, eixoAngulo(eixo, parteOmbro * ang));
     locais.set("upperarm01" + l, eixoAngulo(eixo, (1 - parteOmbro) * ang));
     const Rf = eixoAngulo(eixo, ang), na = norm(alvo);
-    const alvoAnte: V3 = erguer ? [na[0], na[1], na[2] + .25] : [na[0] - sx * .05, na[1], na[2] + .2];
+    // Antebraço volta um pouco para dentro (mão perto da coxa), nunca abrindo para fora do cotovelo.
+    const alvoAnte: V3 = erguer ? [na[0], na[1], na[2] + .25] : [na[0] - sx * .15, na[1], na[2] + .2];
     const { eixo: ex, ang: an } = entre(sub(pu, e), mv(tr(Rf), alvoAnte));
     locais.set("lowerarm01" + l, eixoAngulo(ex, an));
-    if (!erguer) locais.set("wrist" + l, eixoAngulo([0, 0, 1], -sx * .12));
-    // Mão solta: dedos levemente curvados, nada de mão espalmada.
-    const nos = sub(juntaMH("finger2-1" + l), juntaMH("finger5-1" + l));
-    locais.set("finger2-1" + l, eixoAngulo(nos, sx * (erguer ? .15 : .32)));
-    locais.set("finger2-2" + l, eixoAngulo(nos, sx * (erguer ? .25 : .5)));
-    locais.set("finger1-2" + l, eixoAngulo(sub(juntaMH("finger1-2" + l), juntaMH("finger2-1" + l)), sx * .15));
+    if (!erguer) locais.set("wrist" + l, eixoAngulo([0, 0, 1], sx * .22));
+    // Mão solta: dedos juntos e curvados para a palma, mais no mindinho do que no indicador; polegar
+    // encostado ao lado do indicador. O eixo do indicador para o mindinho dobra os dedos para a palma.
+    const nos = sub(juntaMH("finger5-1" + l), juntaMH("finger2-1" + l));
+    const dir = (d: number) => norm(sub(juntaMH(`finger${d}-2${l}`), juntaMH(`finger${d}-1${l}`)));
+    const medio = dir(3);
+    const curva = erguer ? [.06, .08, .1, .12] : [.2, .27, .33, .4];
+    [2, 3, 4, 5].forEach((d, i) => {
+      // fecha o leque: cada dedo vai quase até a direção do médio
+      const f = dir(d), fecha = entre(f, norm([f[0] + (medio[0] - f[0]) * .8, f[1] + (medio[1] - f[1]) * .8, f[2] + (medio[2] - f[2]) * .8]));
+      locais.set(`finger${d}-1${l}`, mm(eixoAngulo(nos, sx * curva[i]), eixoAngulo(fecha.eixo, fecha.ang)));
+      locais.set(`finger${d}-2${l}`, eixoAngulo(nos, sx * curva[i] * 1.5));
+    });
+    const pol = norm(sub(juntaMH("finger1-3" + l), juntaMH("finger1-2" + l))), ind = dir(2);
+    const encosta = entre(pol, norm([pol[0] + (ind[0] - pol[0]) * .45, pol[1] + (ind[1] - pol[1]) * .45, pol[2] + (ind[2] - pol[2]) * .45]));
+    locais.set("finger1-2" + l, eixoAngulo(encosta.eixo, encosta.ang * (erguer ? .4 : 1)));
   });
   // Cabeça levemente à frente e um quase nada inclinada: postura de quem está parado, não em sentido.
   if (!erguer) { locais.set("neck01", eixoAngulo([1, 0, 0], .03)); locais.set("head", eixoAngulo([0, 0, 1], .025)); }
-  const { ossos, pais } = dados;
+  const { ossos, pais } = D;
   const globais: Tr[] = [];
   ossos.forEach((o, b) => {
     const R = locais.get(o), local: Tr = R ? emTorno(R, junta(o)) : { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
@@ -263,7 +292,20 @@ export function gerarCorpoHumanoComEsqueleto(p: ParametrosCorpo, pose: PoseCorpo
   for (const j of juntasPose) j[1] -= chao;
   const desvio = aproximarPes(pos, p.genero);
   if (desvio) for (const j of juntasPose) j[0] -= Math.sign(j[0]) * desvio(j[1]);
-  return { pos, juntas: Float32Array.from(juntasPose.flat()) };
+  return { pos, juntasPose };
+  };
+  // Mão encostada na coxa atravessaria a calça: em quadris largos o braço abre só o que falta para a mão
+  // ficar a uns 2 cm da perna (de cada lado, no máximo três ajustes).
+  const abre: [number, number] = [0, 0];
+  let r = posar(abre);
+  for (let volta = 0; !erguer && volta < 3; volta++) {
+    const folgas = folgaMaos(r.pos);
+    if (folgas.every(f => f >= .018)) break;
+    folgas.forEach((f, k) => { if (f < .018) abre[k] += (.022 - f) / .5; });
+    r = posar(abre);
+  }
+  const { pos: final, juntasPose } = r;
+  return { pos: final, juntas: Float32Array.from(juntasPose.flat()) };
 }
 
 export function gerarCorpoHumano(p: ParametrosCorpo, pose: PoseCorpo = "repouso") {
@@ -274,7 +316,7 @@ export function gerarCorpoHumano(p: ParametrosCorpo, pose: PoseCorpo = "repouso"
  * Pele com quatérnios duplos: cada vértice segue a mistura dos seus 4 ossos (volume preservado em ombro,
  * cotovelo, quadril e joelho). `transformacoes` tem um quatérnio duplo [w,x,y,z | we,xe,ye,ze] por osso.
  */
-export function posarComOssos(origem: ArrayLike<number>, saida: Float32Array, transformacoes: ArrayLike<number>[], pele: { indices: Uint8Array; pesos: Float32Array }) {
+export function posarComOssos(origem: ArrayLike<number>, saida: Float32Array, transformacoes: ArrayLike<number>[], pele: { indices: Uint8Array; pesos: Float32Array }, normaisOrigem?: ArrayLike<number>, normaisSaida?: Float32Array) {
   const n = origem.length / 3, { indices, pesos } = pele;
   const raiz = transformacoes[0];
   for (let i = 0; i < n; i++) {
@@ -295,6 +337,14 @@ export function posarComOssos(origem: ArrayLike<number>, saida: Float32Array, tr
     saida[o] = vx + 2 * (w * ux + uux) + 2 * (-we * x + xe * w - ye * z + ze * y);
     saida[o + 1] = vy + 2 * (w * uy + uuy) + 2 * (-we * y + xe * z + ye * w - ze * x);
     saida[o + 2] = vz + 2 * (w * uz + uuz) + 2 * (-we * z - xe * y + ye * x + ze * w);
+    // Normais giram junto (sem recalcular a malha a cada quadro).
+    if (normaisOrigem && normaisSaida) {
+      const nx = normaisOrigem[o], ny = normaisOrigem[o + 1], nz = normaisOrigem[o + 2];
+      const ax = y * nz - z * ny, ay = z * nx - x * nz, az = x * ny - y * nx;
+      normaisSaida[o] = nx + 2 * (w * ax + y * az - z * ay);
+      normaisSaida[o + 1] = ny + 2 * (w * ay + z * ax - x * az);
+      normaisSaida[o + 2] = nz + 2 * (w * az + x * ay - y * ax);
+    }
   }
 }
 

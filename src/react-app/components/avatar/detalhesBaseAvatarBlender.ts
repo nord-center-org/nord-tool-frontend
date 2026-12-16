@@ -53,7 +53,7 @@ function criarProjecaoCabeca(g:T.BufferGeometry,minY:number){
 }
 
 /** Landmarks refer to the source Blender vertex indices, unchanged across Studio morphs. */
-function marco(p:T.BufferAttribute|T.InterleavedBufferAttribute){
+export function marco(p:T.BufferAttribute|T.InterleavedBufferAttribute){
   const olho=[v(p.getX(1056),p.getY(1056),p.getZ(1056)),v(p.getX(7748),p.getY(7748),p.getZ(7748))] as const;
   const boca=v(p.getX(495),p.getY(495),p.getZ(495));
   const topo=p.getY(879), testa=p.getY(237), orelhas=[v(p.getX(5520),p.getY(5520),p.getZ(5520)),v(p.getX(12119),p.getY(12119),p.getZ(12119))] as const;

@@ -90,3 +90,55 @@ test("roupa acompanha o corpo: barra da camisa presa ao quadril, manga ao braço
   }
   m.dispose();
 });
+
+test("mãos naturais: dedos curvam para a palma e o antebraço não abre para fora", () => {
+  for (const tracos of ["masculino", "feminino"]) {
+    const m = montar({ tracos });
+    const j = (m.raiz.children[0] as T.Mesh).geometry.userData.esqueleto as Float32Array, { ossos } = esqueletoCorpoHumano()!;
+    const junta = (n: string) => { const b = ossos.indexOf(n); return [j[3 * b], j[3 * b + 1], j[3 * b + 2]]; };
+    for (const [lado, sx] of [["L", 1], ["R", -1]] as const) {
+      const punho = junta(`wrist.${lado}`), cotovelo = junta(`lowerarm01.${lado}`), ombro = junta(`upperarm01.${lado}`);
+      for (const d of [2, 3, 4, 5]) {
+        // A segunda falange fica para dentro (lado da palma) da linha reta punho → nó do dedo.
+        const p1 = junta(`finger${d}-1.${lado}`), p2 = junta(`finger${d}-2.${lado}`);
+        const k = Math.hypot(p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]) / Math.hypot(p1[0] - punho[0], p1[1] - punho[1], p1[2] - punho[2]);
+        const dobra = sx * (p2[0] - (p1[0] + (p1[0] - punho[0]) * k));
+        assert.ok(dobra < -.005, `${tracos} ${lado}: dedo ${d} dobra para dentro (${dobra.toFixed(4)})`);
+      }
+      assert.ok(sx * (punho[0] - cotovelo[0]) < .03, `${tracos} ${lado}: antebraço não abre para fora`);
+      assert.ok(sx * (punho[0] - ombro[0]) < .09, `${tracos} ${lado}: mão perto da linha do ombro`);
+    }
+    m.dispose();
+  }
+});
+
+test("rosto: troca de expressão sozinha, pisca e só mexe no rosto", async () => {
+  const { pesosRostoNoTempo } = await import("./expressoesAvatar.ts");
+  const amostras = Array.from({ length: 400 }, (_, i) => pesosRostoNoTempo(i * .05, 3));
+  const finas = Array.from({ length: 2000 }, (_, i) => pesosRostoNoTempo(i * .01, 3).piscar);
+  const piscadas = finas.filter((p, i) => p > .9 && !(finas[i - 1] > .9)).length;
+  assert.ok(piscadas >= 3 && piscadas <= 10, `pisca de vez em quando em 20 s (${piscadas} vezes)`);
+  assert.ok(finas.filter(p => p > .5).length < 150, "pisca rápido, não fica de olho fechado");
+  assert.ok(amostras.some(p => p.sorriso > .5) && amostras.some(p => p.sobe > .5 || p.franze > .4), "passa por mais de uma expressão");
+  assert.deepEqual(pesosRostoNoTempo(7.3, 3), pesosRostoNoTempo(7.3, 3), "a mesma semente repete a sequência");
+  // Troca suave: entre dois quadros seguidos nenhum canal (fora o piscar) pula.
+  for (let i = 1; i < amostras.length; i++) for (const c of ["sorriso", "abre", "sobe", "franze"] as const)
+    assert.ok(Math.abs(amostras[i][c] - amostras[i - 1][c]) < .25, `troca suave em ${c}`);
+
+  const m = montar({ tracos: "feminino" });
+  const corpo = m.raiz.children[0] as T.Mesh, repouso = posicoes(corpo).slice(), a = ligarAnimacaoAvatar(m.raiz)!;
+  const olhoFechado = { sorriso: 1, abre: .5, sobe: .5, franze: 0, piscar: 1 };
+  a.atualizar("parado", 0, 0, olhoFechado);
+  const comRosto = posicoes(corpo).slice();
+  a.atualizar("parado", 0, 0, { sorriso: 0, abre: 0, sobe: 0, franze: 0, piscar: 0 });
+  const semRosto = posicoes(corpo);
+  let mexidos = 0, maior = 0, cabecaY = Infinity;
+  for (let i = 0; i < repouso.length / 3; i++) {
+    const d = Math.hypot(comRosto[3 * i] - semRosto[3 * i], comRosto[3 * i + 1] - semRosto[3 * i + 1], comRosto[3 * i + 2] - semRosto[3 * i + 2]);
+    if (d > 1e-5) { mexidos++; maior = Math.max(maior, d); cabecaY = Math.min(cabecaY, repouso[3 * i + 1]); }
+  }
+  assert.ok(mexidos > 100, `a expressão mexe o rosto (${mexidos} vértices)`);
+  assert.ok(maior < .012, `mexe pouco, como pele (${maior.toFixed(4)} m)`);
+  assert.ok(cabecaY > 1.35, `só vértices do rosto (o mais baixo em y=${cabecaY.toFixed(2)})`);
+  m.dispose();
+});

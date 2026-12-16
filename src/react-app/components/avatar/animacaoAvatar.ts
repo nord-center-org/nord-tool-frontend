@@ -1,7 +1,7 @@
 /**
  * Animações de exemplo do avatar (parado, caminhada, salto e aceno), feitas no próprio aparelho.
  *
- * O corpo tem um esqueleto de 28 ossos tirado do MakeHuman (bacia, coluna, pescoço, cabeça, ombros,
+ * O corpo tem um esqueleto de 40 ossos tirado do MakeHuman (bacia, coluna, pescoço, cabeça, ombros,
  * braços, mãos, dedos, pernas e pés) com os pesos de pele dele. A pose de repouso do avatar é a pose de
  * ligação: cada quadro gira os ossos em torno das juntas dessa pose e a pele segue por quatérnios duplos.
  * As roupas herdam os pesos da pele mais próxima (como numa roupa de jogo); cabelo, olhos e o resto do
@@ -9,6 +9,7 @@
  * baixo tocar o piso (no salto, a altura do pulo vem somada).
  */
 import * as T from "three";
+import { aplicarRosto, camposRosto, pesosRostoNoTempo, type PesosRosto } from "./expressoesAvatar.ts";
 import { comporTransformacoes, esqueletoCorpoHumano, posarComOssos, quaternioDuplo, rotacaoEixo, rotacaoEmTorno, type Matriz3, type Transformacao } from "./corpoHumano.ts";
 
 export type AnimacaoAvatar = "parado" | "caminhada" | "salto" | "aceno";
@@ -179,8 +180,16 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
   const cabeca = ossos.indexOf("head");
   const posCorpo = corpo.geometry.getAttribute("position") as T.BufferAttribute;
   const repousoCorpo = (posCorpo.array as Float32Array).slice();
-  type Peca = { atributo: T.BufferAttribute; geometria: T.BufferGeometry; repouso: Float32Array; pele: Pele };
-  const pecas: Peca[] = [{ atributo: posCorpo, geometria: corpo.geometry, repouso: repousoCorpo, pele: esq }];
+  type Peca = { atributo: T.BufferAttribute; geometria: T.BufferGeometry; repouso: Float32Array; pele: Pele; normais?: T.BufferAttribute; normaisRepouso?: Float32Array };
+  // As normais de repouso giram com a pele: recalcular a malha toda a cada quadro custava quase metade do tempo.
+  const normais = (g: T.BufferGeometry) => {
+    const n = g.getAttribute("normal") as T.BufferAttribute | undefined;
+    return n && n.count === g.getAttribute("position").count && n.itemSize === 3 ? { normais: n, normaisRepouso: (n.array as Float32Array).slice() } : {};
+  };
+  // Rosto: as expressões mexem numa cópia da pose de repouso, antes de vestir a pele nos ossos.
+  const rosto = camposRosto(repousoCorpo), repousoComRosto = repousoCorpo.slice();
+  const sobrancelhas = raiz.getObjectByName("Sobrancelhas | fios"), ySobrancelhas = sobrancelhas?.position.y ?? 0;
+  const pecas: Peca[] = [{ atributo: posCorpo, geometria: corpo.geometry, repouso: repousoComRosto, pele: esq, ...normais(corpo.geometry) }];
   const rigidas: { obj: T.Object3D; base: T.Matrix4; pele?: Pele; centro?: V3 }[] = [];
   const ligar = (o: T.Object3D) => {
     if (o === corpo) return;
@@ -198,7 +207,7 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
         const repouso = (a.array as Float32Array).slice();
         // Roupa que já traz os ossos da pele a que está presa usa esses; o resto herda da pele mais próxima.
         const propria = m.geometry.userData.pele as Pele | undefined;
-        pecas.push({ atributo: a, geometria: m.geometry, repouso, pele: propria && propria.pesos.length === a.count * 4 ? propria : transferirPesos(repouso, repousoCorpo, esq) });
+        pecas.push({ atributo: a, geometria: m.geometry, repouso, pele: propria && propria.pesos.length === a.count * 4 ? propria : transferirPesos(repouso, repousoCorpo, esq), ...normais(m.geometry) });
       }
     }
     for (const f of o.children) ligar(f);
@@ -226,12 +235,18 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
     return g.map(x => ({ R: x.R, t: [x.t[0], x.t[1] + dy, x.t[2]] as V3 }));
   };
   const matriz = (x: Transformacao) => new T.Matrix4().set(x.R[0], x.R[1], x.R[2], x.t[0], x.R[3], x.R[4], x.R[5], x.t[1], x.R[6], x.R[7], x.R[8], x.t[2], 0, 0, 0, 1);
-  const posar = (pose: PoseAvatar) => {
+  const posar = (pose: PoseAvatar, expressao?: PesosRosto) => {
+    if (rosto) {
+      const e = expressao ?? { sorriso: 0, abre: 0, sobe: 0, franze: 0, piscar: 0 };
+      aplicarRosto(rosto, repousoCorpo, repousoComRosto, e);
+      // Os fios da sobrancelha são uma malha à parte: sobem e descem com a pele da testa.
+      if (sobrancelhas) sobrancelhas.position.y = ySobrancelhas + rosto.sobrancelha * (.85 * e.sobe - .4 * e.franze);
+    }
     const g = globais(pose), duplos = g.map(quaternioDuplo);
     for (const p of pecas) {
-      posarComOssos(p.repouso, p.atributo.array as Float32Array, duplos, p.pele);
+      posarComOssos(p.repouso, p.atributo.array as Float32Array, duplos, p.pele, p.normaisRepouso, p.normais?.array as Float32Array | undefined);
       p.atributo.needsUpdate = true;
-      p.geometria.computeVertexNormals();
+      if (p.normais) p.normais.needsUpdate = true; else p.geometria.computeVertexNormals();
     }
     const mCabeca = matriz(g[cabeca]), saida = new Float32Array(3);
     for (const r of rigidas) {
@@ -246,7 +261,10 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
     raiz.updateMatrixWorld(true);
   };
   return {
-    atualizar(tipo: AnimacaoAvatar, t: number) { posar(poseAnimacaoAvatar(tipo, t)); },
+    /** Posa no tempo t; o rosto troca de expressão sozinho e pisca (`semente` muda a sequência, `rosto` fixa uma). */
+    atualizar(tipo: AnimacaoAvatar, t: number, semente = 0, rosto?: PesosRosto) {
+      posar(poseAnimacaoAvatar(tipo, t), rosto ?? pesosRostoNoTempo(t, semente, tipo === "aceno" ? "alegre" : undefined));
+    },
     repousar() { posar({ ossos: {} }); },
     /** Só para testes: as transformações dos ossos numa pose. */
     globais,

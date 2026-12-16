@@ -271,6 +271,11 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
       if(s&&mi>0){somar(j,F[3*s.tri],(1-s.u-s.v)*mi);somar(j,F[3*s.tri+1],s.u*mi);somar(j,F[3*s.tri+2],s.v*mi);}
     }
     else for(let j=0;j<quantidade;j++){const {a,b,t}=m.vinculos[j];somar(j,a,1-t);somar(j,b,t);}
+    // Calça e sapato nunca vão com o braço: o peso que vier da mão encostada passa para a bacia.
+    if(nome!=="camisa"){
+      const braco=esq!.ossos.map(o=>/^(clavicle|shoulder|upperarm|lowerarm|wrist|finger)/.test(o)),raizB=esq!.ossos.indexOf("root");
+      for(let j=0;j<quantidade;j++)for(let b=0;b<NO;b++)if(braco[b]&&densos[j*NO+b]>0){densos[j*NO+raizB]+=densos[j*NO+b];densos[j*NO+b]=0;}
+    }
   }
   // Barras (punho, barra, gola) alisadas ao longo da volta: acabamento reto, sem a borda serrilhada da simulação.
   if(sim){
@@ -291,7 +296,8 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   if(sim&&nome==="camisa"&&AJUSTES_ROUPA.caimentoSimulado>0)drapear(coords,refs,quantidade,(corte.tronco??1)*AJUSTES_ROUPA.caimentoSimulado,0);
   if(sim)suavizarTecido(coords,m.faces,quantidade,presos,AJUSTES_ROUPA.alisar);
   // Onde a pele passaria por fora do pano (axila, cava, quadril), ele é empurrado para fora, a 3 mm dela.
-  if(sim)afastarDaPele(coords,quantidade,p.array,n.array,.003);
+  // A mão e o braço só empurram as mangas: encostados na calça, não deformam o pano dela.
+  if(sim)afastarDaPele(coords,quantidade,p.array,n.array,.003,.025,Infinity,nome==="camisa"?undefined:pesoBracoCorpoHumano());
   let aoSim=sim?sim.ao.map(v=>.5+.5*v):undefined;
   // Mais definição: o pano simulado é subdividido (cada triângulo vira quatro), com as dobras mantidas e sem facetas.
   if(sim&&AJUSTES_ROUPA.definicao){
@@ -582,6 +588,20 @@ function saiaSolta(corpo:T.Mesh,yBarraRef:number,yTopoRef:number,base:T.Color,es
   geo.setAttribute("color",new T.Float32BufferAttribute(cores,3));
   geo.setAttribute("estampa",new T.Float32BufferAttribute(forca,1));
   geo.setIndex(ix);geo.computeVertexNormals();
+  // Ossos da saia para as animações: o cós vai com a bacia e da altura das coxas para baixo ela acompanha as pernas,
+  // misturando as duas pelo lado. Herdar da pele mais próxima rasgava o tecido entre as pernas e
+  // puxava a saia junto com a mão.
+  const esq=esqueletoCorpoHumano();
+  if(esq){
+    const n=pos.length/3,indices=new Uint8Array(n*4),pesos=new Float32Array(n*4);
+    const raizB=esq.ossos.indexOf("root"),pe=esq.ossos.indexOf("upperleg01.L"),pd=esq.ossos.indexOf("upperleg01.R");
+    const porLado=(aneis+1)*(seg+1);
+    for(let j=0;j<n;j++){
+      const k=Math.floor((j%porLado)/(seg+1)),t=k/aneis,f=Math.min(1,3*t**.7),lado=T.MathUtils.smoothstep(pos[3*j],-.07,.07);
+      indices.set([raizB,pe,pd,0],4*j);pesos.set([1-f,f*lado,f*(1-lado),0],4*j);
+    }
+    geo.userData.pele={indices,pesos};
+  }
   const mesh=new T.Mesh(geo,superficieEstudio(new T.MeshStandardMaterial({color:"#fff",vertexColors:true,roughness:.82,side:T.DoubleSide}),"tecido",estampa));
   mesh.name="calca";mesh.castShadow=true;mesh.receiveShadow=true;
   return mesh;
