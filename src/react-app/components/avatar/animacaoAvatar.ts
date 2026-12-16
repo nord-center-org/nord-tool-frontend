@@ -266,6 +266,18 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
       posar(poseAnimacaoAvatar(tipo, t), rosto ?? pesosRostoNoTempo(t, semente, tipo === "aceno" ? "alegre" : undefined));
     },
     repousar() { posar({ ossos: {} }); },
+    /**
+     * Parado na pose de repouso, só o rosto vivo: as expressões e as piscadas mexem os vértices do rosto direto,
+     * sem vestir a pele nos ossos (barato, cabe em todo quadro). Só vale fora de uma animação.
+     */
+    rostoVivo(t: number, semente = 0) {
+      if (!rosto) return false;
+      const e = pesosRostoNoTempo(t, semente);
+      aplicarRosto(rosto, repousoCorpo, posCorpo.array as Float32Array, e);
+      posCorpo.needsUpdate = true;
+      if (sobrancelhas) { sobrancelhas.position.y = ySobrancelhas + rosto.sobrancelha * (.85 * e.sobe - .4 * e.franze); sobrancelhas.updateMatrixWorld(); }
+      return true;
+    },
     /** Só para testes: as transformações dos ossos numa pose. */
     globais,
   };

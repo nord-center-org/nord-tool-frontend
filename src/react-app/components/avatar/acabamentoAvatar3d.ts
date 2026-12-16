@@ -1,4 +1,5 @@
 import * as T from "three";
+import { ACABAMENTO_TECIDO } from "./superficieEstudio3d.ts";
 
 /**
  * Acabamento de estúdio do avatar: oclusão de ambiente assada nos vértices, materiais
@@ -173,8 +174,11 @@ export function refinarMateriaisAvatar(raiz:T.Object3D){
           specularIntensity:.55,specularColor:new T.Color("#fff4ee"),clearcoat:.07,clearcoatRoughness:.42,envMapIntensity:.55}));
       }
       if(/^Olho/.test(malha.name))return trocar(m,()=>paraFisico(s,{roughness:.32,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:1}));
-      if(malha.name==="calca"||malha.name==="camisa")
-        return trocar(m,()=>paraFisico(s,{sheen:.6,sheenRoughness:.78,sheenColor:new T.Color("#ffffff").multiplyScalar(.35),envMapIntensity:.45}));
+      if(malha.name==="calca"||malha.name==="camisa"){
+        // Cada tecido tem o seu brilho: cetim e nylon refletem, moletom e veludo ficam aveludados.
+        const a=ACABAMENTO_TECIDO[s.userData.tecido as string]??{sheen:.6,sheenRugosidade:.78};
+        return trocar(m,()=>paraFisico(s,{sheen:a.sheen,sheenRoughness:a.sheenRugosidade,sheenColor:s.color.clone().lerp(new T.Color("#ffffff"),.5).multiplyScalar(.4),envMapIntensity:.45}));
+      }
       if(malha.name==="sapato")return trocar(m,()=>paraFisico(s,{clearcoat:.25,clearcoatRoughness:.5,envMapIntensity:.7}));
       return m;
     });

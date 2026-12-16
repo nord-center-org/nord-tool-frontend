@@ -1,14 +1,14 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { FUNCOES } from "../../utils/avatar.ts";
-import { CORES_CALCA, PECAS_INTEIRAS, pecasAvatar, type AvatarConfigEstudio as AvatarConfig, type PecaBaixo, type PecaCima } from "../../utils/avatarEstudio.ts";
+import { CORES_CALCA, CORES_CALCADO, PECAS_INTEIRAS, pecasAvatar, type AvatarConfigEstudio as AvatarConfig, type PecaBaixo, type PecaCima } from "../../utils/avatarEstudio.ts";
 import { PALETA_ESTUDIO } from "../../utils/avatarEstudio.ts";
 import { esqueletoCorpoHumano, pesoBracoCorpoHumano } from "./corpoHumano.ts";
 import { subdividirTecido, type AtributoTecido } from "./subdivisaoTecido.ts";
 import { oclusaoCavidades } from "./oclusaoAvatar.ts";
 import { afastarDaPele, normaisCorpo, roupaSimulada, vestirRoupaSimulada } from "./roupasSimuladas.ts";
 import { POS_BASE_BLENDER } from "./dadosBaseAvatarBlender.ts";
-import { superficieEstudio } from "./superficieEstudio3d.ts";
+import { superficieEstudio, TECIDO_DA_PECA } from "./superficieEstudio3d.ts";
 
 type Calcado = NonNullable<AvatarConfig["calcado"]>;
 type Vinculo = {a:number;b:number;t:number;barra:boolean};
@@ -230,7 +230,7 @@ const corPadraoCalcado:Record<Calcado,string>={padrao:"#554439",botina:"#4b3d33"
 type Pintura = (cor:T.Color,x:number,y:number,z:number,barra:boolean)=>number; // devolve a força da estampa (0..1)
 
 /** Peça justa: a malha da pele recortada e afastada pela normal, depois alisada como tecido. */
-function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.Color,pintar:Pintura,estampa:string,extras?:{gola?:number;botoes?:"botoes"|"polo"|"ziper"}){
+function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.Color,pintar:Pintura,estampa:string,extras?:{gola?:number;botoes?:"botoes"|"polo"|"ziper";tecido?:string}){
   const g=corpo.geometry, p=g.getAttribute("position"), n=g.getAttribute("normal");
   const orig=(g.getAttribute("referenciaRoupa")?.array as Float32Array|undefined)??posOriginal();
   const idx=g.getIndex();
@@ -404,7 +404,7 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   resultado.userData.origem=origem;
   // Casca externa (sem as faces internas da barra e sem a gola), para ferramentas que moldam a peça.
   resultado.userData.casca={vertices:quantidade,indices:m.faces.length,braco:bracoPeca,fonte:fontePeca};resultado.computeVertexNormals();resultado.computeBoundingSphere();
-  const material=superficieEstudio(new T.MeshStandardMaterial({color:"#fff",vertexColors:true,roughness:nome==="sapato"?.64:.84,side:T.DoubleSide}),nome==="sapato"?"couro":"tecido",estampa);
+  const material=superficieEstudio(new T.MeshStandardMaterial({color:"#fff",vertexColors:true,roughness:nome==="sapato"?.64:.84,side:T.DoubleSide}),nome==="sapato"?"couro":"tecido",estampa,extras?.tecido);
   const mesh=new T.Mesh(resultado,material);mesh.name=nome;mesh.castShadow=true;mesh.receiveShadow=true;
   if(extras?.botoes)mesh.add(...fechamento(extras.botoes,todas,refs,normais,quantidade,base));
   return mesh;
@@ -518,7 +518,7 @@ function fechamento(tipo:"botoes"|"polo"|"ziper",coords:Float32Array,refs:Float3
  * Saias e a parte de baixo dos vestidos não acompanham as pernas: são um cone de tecido
  * medido no corpo (cintura e quadril) que cai livre até a barra, com pregas suaves.
  */
-function saiaSolta(corpo:T.Mesh,yBarraRef:number,yTopoRef:number,base:T.Color,estampa:string,pregas:number,folga=.012){
+function saiaSolta(corpo:T.Mesh,yBarraRef:number,yTopoRef:number,base:T.Color,estampa:string,pregas:number,folga=.012,tecido="tricoline"){
   const g=corpo.geometry, p=g.getAttribute("position");
   const orig=(g.getAttribute("referenciaRoupa")?.array as Float32Array|undefined)??posOriginal();
   if(p.count!==orig.length/3)return null;
@@ -602,7 +602,7 @@ function saiaSolta(corpo:T.Mesh,yBarraRef:number,yTopoRef:number,base:T.Color,es
     }
     geo.userData.pele={indices,pesos};
   }
-  const mesh=new T.Mesh(geo,superficieEstudio(new T.MeshStandardMaterial({color:"#fff",vertexColors:true,roughness:.82,side:T.DoubleSide}),"tecido",estampa));
+  const mesh=new T.Mesh(geo,superficieEstudio(new T.MeshStandardMaterial({color:"#fff",vertexColors:true,roughness:.82,side:T.DoubleSide}),"tecido",estampa,tecido));
   mesh.name="calca";mesh.castShadow=true;mesh.receiveShadow=true;
   return mesh;
 }
@@ -643,12 +643,14 @@ export function montarRoupasBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfi
   // Sem peça escolhida, os estilos antigos de obra continuam com colete; com peça escolhida, só o que a pessoa marcar.
   const roupaObra=c.colete===true||(!c.pecaCima&&(estilo==="obra"||(estilo==="funcao"&&!!c.funcao&&["engenheiro","pedreiro","armador"].includes(c.funcao))));
   const colete=new T.Color("#cf752d"), refletivo=new T.Color("#e2d8ae"), faixa=new T.Color("#e6ebee");
+  const tecido=(escolhido:string|undefined,peca:string)=>escolhido&&escolhido!=="padrao"?escolhido:TECIDO_DA_PECA[peca]??"malha";
+  const tecidoBaixo=tecido(c.tecidoBaixo,cima==="macacao"?"macacao":baixo??"calca");
   if(baixo){
     const cor=new T.Color(c.corCalca&&c.corCalca!=="padrao"?CORES_CALCA[c.corCalca]:cima==="macacao"?CORTES_CIMA.macacao.cor:CORES_BAIXO[baixo]);
     if(baixo==="saia"||baixo==="saiaLonga"){
       // A blusa fica por dentro da saia: o cós passa por fora do tecido de cima.
       const folga=cima?CORTES_CIMA[cima].volume+.016:.012;
-      const s=saiaSolta(corpo,baixo==="saia"?.52:.14,1.02,cor,"lisa",baixo==="saia"?9:13,folga);
+      const s=saiaSolta(corpo,baixo==="saia"?.52:.14,1.02,cor,c.estampaBaixo??"lisa",baixo==="saia"?9:13,folga,tecidoBaixo);
       if(s)raiz.add(s);
     }else{
       const k=CORTES_BAIXO[cima==="macacao"?"calca":baixo];
@@ -658,8 +660,8 @@ export function montarRoupasBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfi
           cor.multiplyScalar(barra?.8:.97+.035*Math.sin(y*83+ax*56));
           // Costura lateral e cós.
           if(baixo==="jeans"&&(Math.abs(ax-.135)<.004||y>1.02))cor.multiplyScalar(.82);
-          return 0;
-        },"lisa");
+          return barra||y>1.02?0:1;
+        },c.estampaBaixo??"lisa",{tecido:tecidoBaixo});
       if(malha)raiz.add(malha);
     }
   }
@@ -682,18 +684,18 @@ export function montarRoupasBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfi
         if(k.vista&&ax<.008&&z>.025&&(k.vista!=="polo"||y>1.33)){cor.multiplyScalar(.84);return 0;}
         if(estilo==="esportivo"&&!c.pecaCima&&Math.abs(y-1.294-ax*.11)<.012&&ax>.05){cor.lerp(faixa,.75);return 0;}
         return barra?0:1;
-      },c.estampa??"lisa",{gola:k.golaAlta,botoes:k.vista});
+      },c.estampa??"lisa",{gola:k.golaAlta,botoes:k.vista,tecido:tecido(c.tecidoCima,cima)});
     // A peça de cima cai por fora da calça: onde as duas se cruzam, o pano de cima passa por cima do cós.
     const calca=raiz.getObjectByName("calca") as T.Mesh|undefined;
     if(malha&&calca&&cima!=="macacao")sobreporCamada(calca,malha);
     if(malha)raiz.add(malha);
     if(cima==="vestido"||cima==="vestidoLongo"){
-      const s=saiaSolta(corpo,cima==="vestido"?.5:.12,1.02,cor,c.estampa??"lisa",cima==="vestido"?10:14);
+      const s=saiaSolta(corpo,cima==="vestido"?.5:.12,1.02,cor,c.estampa??"lisa",cima==="vestido"?10:14,.012,tecido(c.tecidoCima,cima));
       if(s)raiz.add(s);
     }
   }
   if(calcado){
-    const malha=camada(corpo,"sapato",{chave:"sapato:"+calcado,volume:.016,suavizar:3,regiao:regiaoSapato(calcado)},new T.Color(corPadraoCalcado[calcado]),
+    const malha=camada(corpo,"sapato",{chave:"sapato:"+calcado,volume:.016,suavizar:3,regiao:regiaoSapato(calcado)},new T.Color(c.corCalcado&&c.corCalcado!=="padrao"?CORES_CALCADO[c.corCalcado]:corPadraoCalcado[calcado]),
       (cor,_x,y)=>{
         const escuro=new T.Color(calcado==="tenis"||calcado==="casual"?"#a09e93":"#212227");
         if(y<.027)cor.lerp(escuro,.94);else if(y<.036)cor.lerp(escuro,.59);

@@ -1,5 +1,6 @@
 import * as T from "three";
-import { BATONS, CORES_CABELO, CORES_CAPACETE, FUNCOES } from "../../utils/avatar.ts";
+import { CORES_CAPACETE, FUNCOES } from "../../utils/avatar.ts";
+import { BATONS_ESTUDIO as BATONS, CORES_CABELO_ESTUDIO as CORES_CABELO } from "../../utils/avatarEstudio.ts";
 import { CORES_OLHOS, type AvatarConfigEstudio as AvatarConfig } from "../../utils/avatarEstudio.ts";
 import { cabeloRealista, geometriaFios, materialCabelo } from "./cabeloRealista3d.ts";
 import { criarComprimento, malhaMechas, type Mecha3d } from "./mechasEstudio3d.ts";

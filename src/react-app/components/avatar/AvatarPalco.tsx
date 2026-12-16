@@ -8,6 +8,8 @@ import { protegerRodaAvatar } from "./gestosPalcoAvatar";
 import { carregarCorpoHumano, corpoHumanoPronto, montarBaseAvatarBlender } from "./baseAvatarBlender";
 import { ligarAnimacaoAvatar, type AnimacaoAvatar } from "./animacaoAvatar";
 
+const ROSTO_PARADO={sorriso:0,abre:0,sobe:0,franze:0,piscar:0};
+
 export type VistaAvatar3D = "corpo"|"rosto"|"maos"|"calcados";
 const vistas:Record<VistaAvatar3D,{alvo:number,dist:number,elevar:number}>={
   corpo:{alvo:.87,dist:3.67,elevar:.34},
@@ -32,7 +34,7 @@ type Palco = {
   /** Movimento de repouso do modelo atual e a retomada do laço de quadros. */
   repouso?:ReturnType<typeof ligarRepousoAvatar>; retomar:()=>void; oclusao?:number;
   /** Esqueleto do modelo atual (ligado só quando uma animação toca), qual toca e desde quando. */
-  esqueleto?:ReturnType<typeof ligarAnimacaoAvatar>|null; animacao?:AnimacaoAvatar; inicioAnimacao:number; posado:boolean; bracosLevantados:boolean;
+  esqueleto?:ReturnType<typeof ligarAnimacaoAvatar>|null; animacao?:AnimacaoAvatar; inicioAnimacao:number; posado:boolean; bracosLevantados:boolean; rostoVivo?:boolean;
   iluminar:(estilo:LuzAvatar3D)=>void;
   atualizarCamera:()=>void; enquadrarCorpo:()=>boolean; enquadramentoLivre:boolean; vistaAtual:VistaAvatar3D;
 };
@@ -179,8 +181,13 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
       if(tocando){
         // O esqueleto só é ligado na primeira vez que a animação toca neste modelo.
         if(p.esqueleto===undefined)p.esqueleto=ligarAnimacaoAvatar(p.modelo!.raiz)??null;
-        if(p.esqueleto){p.esqueleto.atualizar(p.animacao!,(agora-p.inicioAnimacao)/1000);p.posado=true;gl.shadowMap.needsUpdate=true;}
+        if(p.esqueleto){p.esqueleto.atualizar(p.animacao!,(agora-p.inicioAnimacao)/1000,0,p.rostoVivo?undefined:ROSTO_PARADO);p.posado=true;gl.shadowMap.needsUpdate=true;}
       }else if(p.posado){p.esqueleto?.repousar();p.posado=false;gl.shadowMap.needsUpdate=true;}
+      else if(p.rostoVivo&&p.modelo&&!p.bracosLevantados){
+        // Parado, o rosto continua vivo: troca de expressão de tempos em tempos e pisca.
+        if(p.esqueleto===undefined)p.esqueleto=ligarAnimacaoAvatar(p.modelo.raiz)??null;
+        p.esqueleto?.rostoVivo(agora/1000);
+      }
       gl.render(cena,camera);
     };
     const retomar=()=>{if(!quadro&&visivel&&!document.hidden)quadro=requestAnimationFrame(animar);};
@@ -235,7 +242,7 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
       }
     });
     clearTimeout(p.oclusao);
-    p.repouso=undefined;p.esqueleto=undefined;p.posado=false;p.bracosLevantados=bracosLevantados;
+    p.repouso=undefined;p.esqueleto=undefined;p.posado=false;p.bracosLevantados=bracosLevantados;p.rostoVivo=config.aparencia.expressoesVivas!=="nao";
     if(!semAcabamento){
       const descartarMateriais=refinarMateriaisAvatar(m.raiz);
       const descartarBase=m.dispose;

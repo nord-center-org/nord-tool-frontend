@@ -5,7 +5,7 @@ import { detalhesBaseAvatarBlender, deformarExpressoesBaseBlender, encaixarCabel
 import { montarRoupasBaseAvatarBlender } from "./roupasBaseAvatarBlender.ts";
 import { oclusaoCavidades } from "./oclusaoAvatar.ts";
 import { tonsPeleAvatar } from "./peleAvatarRealista.ts";
-import { superficieEstudio } from "./superficieEstudio3d.ts";
+import { fixarTrama, superficieEstudio } from "./superficieEstudio3d.ts";
 import { gerarCorpoHumanoComEsqueleto, parametrosCorpo } from "./corpoHumano.ts";
 import { carregarCorpoHumano as carregarCorpo, corpoHumanoPronto as corpoPronto } from "./corpoHumano.ts";
 import { carregarRoupasSimuladas, roupasSimuladasProntas } from "./roupasSimuladas.ts";
@@ -120,6 +120,12 @@ export function montarBaseAvatarBlender(c:ConfigBaseAvatar=CONFIG_BASE_AVATAR,br
   if(detalhes.raiz.children.length){detalhes.raiz.userData.acompanhaCabeca=true;raiz.add(detalhes.raiz);}
   const cabelo=c.aparencia.capacete?null:encaixarCabeloAvatarBlender(corpo,c.cabelo,c.corCabelo,CORES_PELE_BASE[c.pele]);
   if(cabelo){cabelo.raiz.userData.acompanhaCabeca=true;raiz.add(cabelo.raiz);}
+  // Pele e roupas: trama e estampa presas à forma montada, para não escorregarem quando o corpo anima.
+  raiz.traverse(o=>{
+    const m=o as T.Mesh;if(!m.isMesh)return;
+    const lista=Array.isArray(m.material)?m.material:[m.material];
+    if(lista.every(x=>x.userData.estudio))fixarTrama(m.geometry,lista[0]);
+  });
   return {raiz,dispose:()=>{
     cabelo?.dispose();detalhes.dispose();camadas.dispose();g.dispose();pele.dispose();
   }};
