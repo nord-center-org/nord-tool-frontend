@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-16-controle-fvs-v2",
+    data: "2026-12-16",
+    titulo: "FVs: reprovadas, histórico e reinspeção",
+    texto: "A visão por ciclo agora mostra as FVs reprovadas em vermelho, cada FV guarda quem criou, colou o link e aprovou, e uma reprovada pode abrir reinspeção. Dá também para marcar várias de uma vez, ver há quantos dias cada uma está pendente e exportar para Excel.",
+    onde: { rotulo: "Organizacional → FVs", caminho: "/organizacional/fvs" },
+  },
+  {
     id: "2026-12-16-games-worms-3d",
     data: "2026-12-16",
     titulo: "Worms em 3D",
