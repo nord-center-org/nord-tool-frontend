@@ -231,6 +231,7 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     modos: [
       { valor: "ondas", rotulo: "Ondas (até a 10ª)", rotuloSolo: "Ondas (até a 5ª)", regraSolo: "sobreviva a 5 ondas de zumbis." },
       { valor: "resgate", rotulo: "Resgate", rotuloSolo: "Resgate", regraSolo: "leve os 3 sobreviventes ao centro da casa." },
+      { valor: "infinito", rotulo: "Infinito", rotuloSolo: "Infinito", regraSolo: "aguente o máximo de ondas, com um colosso a cada cinco." },
       { valor: "chefe", rotulo: "Chefão", rotuloSolo: "Chefão", regraSolo: "aguente 3 ondas e derrube o chefão." },
     ],
     cenarios: [{ valor: "bairro", rotulo: "Bairro à noite" }, { valor: "fazenda", rotulo: "Fazenda" }, { valor: "hospital", rotulo: "Hospital" }],

@@ -1,3 +1,4 @@
+import { criarArenaBigBoss, posBoss3D } from "./ArenaBigBoss";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
@@ -16,12 +17,18 @@ export const CHEFES: Record<TipoChefe, { nome: string; chao: [string, string]; c
 };
 const RAIO_CHEFE = 2.3;
 
-/** Motor do Big Boss (canvas 2D): arena vista de cima, o chefe, os avisos no chão, os pilares e os heróis. */
+/** Motor do Big Boss (3D com fallback Canvas): arena vista de cima, o chefe, os avisos no chão, os pilares e os heróis. */
 export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoChefao, chefe: TipoChefe, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Arena do Big Boss");
   canvas.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
-  caixa.appendChild(canvas);
+  const palco = document.createElement("div");
+  palco.className = "relative shrink-0 rounded-lg overflow-hidden bg-slate-950";
+  palco.style.cssText = "position:relative;overflow:hidden;background:#020617";
+  canvas.style.cssText = "position:relative;display:block";
+  caixa.appendChild(palco);
+  palco.appendChild(canvas);
+  const visual = criarArenaBigBoss(palco, canvas, CORES_JOGADORES);
   const ctx = canvas.getContext("2d")!;
   const avatares = vagas.map((v, i) => spriteDoAvatar(v.avatar, `chefao-${i}-${JSON.stringify(v.avatar)}`));
 
@@ -29,6 +36,7 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   let pendentes: unknown[] = [];
   let tempo = 0, tremor = 0, flash = 0;
   const anteriores: { x: number; y: number }[] = [];
+  const heroisInterpolados = vagas.map(() => ({ x: 0, y: 0 }));
   let chefeAnt = { x: LARGURA / 2, y: 6 };
   const faiscas: { x: number; y: number; vx: number; vy: number; t: number; cor: string }[] = [];
   const faisca = (x: number, y: number, cor: string, n: number, f: number) => {
@@ -139,7 +147,7 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   }
 
   return {
-    slot: criarSlotNativo("chefao", [modo, chefe], vagas, () => ({ estado, tempo, chefeAnt, tremor, flash }), novo => { estado = novo.estado; tempo = novo.tempo; chefeAnt = novo.chefeAnt; tremor = novo.tremor; flash = novo.flash; pendentes = []; }),
+    slot: criarSlotNativo("chefao", [modo, chefe], vagas, () => ({ estado, tempo, chefeAnt, tremor, flash }), novo => { estado = novo.estado; tempo = novo.tempo; chefeAnt = novo.chefeAnt; tremor = novo.tremor; flash = novo.flash; pendentes = []; novo.estado?.herois.forEach((h, i) => { anteriores[i] = { x: h.x, y: h.y }; }); }),
     iniciarRodada() {
       estado = novaPartidaChefao({ modo, chefe, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = []; faiscas.length = 0;
@@ -162,14 +170,24 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
       }
       ctx.setTransform(d, 0, 0, d, 0, 0);
-      ctx.fillStyle = "#020617"; ctx.fillRect(0, 0, w, h);
-      if (!e) return;
+      ctx.clearRect(0, 0, w, h);
+      if (!e) { visual?.esconder(); return; }
       const a = fase === "jogando" ? alfa : 1;
       const barraH = 26;
-      const u = Math.min(w / LARGURA, (h - barraH - 4) / ALTURA);
+      const u = Math.min(w / LARGURA, Math.max(1, h - barraH - 4) / ALTURA);
       const ox = (w - LARGURA * u) / 2, oy = barraH + 4 + (h - barraH - 4 - ALTURA * u) / 2;
       tremor = Math.max(0, tremor - dt * 1.5); flash = Math.max(0, flash - dt * 1.5);
       const t = CHEFES[e.chefe.tipo];
+      const chefeInterpolado = posBoss3D(e.chefe, chefeAnt, a);
+      e.herois.forEach((h, i) => { heroisInterpolados[i] = posBoss3D(h, anteriores[i], a); });
+      const sx = ox + Math.sin(tempo * 69) * tremor * 4;
+      const sy = oy + Math.cos(tempo * 83) * tremor * 4;
+      const em3d = visual?.desenhar({
+        estado: e, chefe: chefeInterpolado, herois: heroisInterpolados, anteriores, tempo,
+        vencendo: fase !== "jogando" && fase !== "contagem" ? vencedor : null,
+      }, LARGURA * u, ALTURA * u, d, sx, sy) ?? false;
+      canvas.dataset.visual = em3d ? "3d" : "2d";
+      if (!em3d) { ctx.fillStyle = "#020617"; ctx.fillRect(0, 0, w, h); }
       // Vida do chefe, com as marcas das fases.
       const c = e.chefe;
       ctx.fillStyle = "#1e293b"; ctx.fillRect(ox, 4, LARGURA * u, barraH - 8);
@@ -177,25 +195,28 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       ctx.fillRect(ox, 4, LARGURA * u * Math.max(0, c.vida / c.max), barraH - 8);
       ctx.fillStyle = "#020617"; ctx.fillRect(ox + LARGURA * u / 3, 4, 2, barraH - 8); ctx.fillRect(ox + LARGURA * u * 2 / 3, 4, 2, barraH - 8);
       ctx.fillStyle = "#fff"; ctx.font = `800 ${barraH * 0.5}px system-ui,sans-serif`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-      ctx.fillText(`${t.nome} · fase ${c.fase}${escudo(e) ? " · escudo" : ""}${modo === "rush" ? ` · chefe ${e.derrotados + 1}/3` : ""}`, ox + 8, 4 + (barraH - 8) / 2);
+      ctx.fillText(`${t.nome} · fase ${c.fase}${escudo(e) ? " · escudo" : ""}${modo === "rush" ? ` · chefe ${e.derrotados + 1}/3` : ""}`, ox + 8, 4 + (barraH - 8) / 2, Math.max(1, LARGURA * u - 16));
       ctx.save();
-      ctx.translate(ox + (Math.random() - 0.5) * tremor * 10, oy + (Math.random() - 0.5) * tremor * 10);
+      ctx.translate(sx, sy);
+      ctx.beginPath(); ctx.rect(0, 0, LARGURA * u, ALTURA * u); ctx.clip();
       // Chão em ladrilhos.
-      for (let y = 0; y < ALTURA; y++) for (let x = 0; x < LARGURA; x++) { ctx.fillStyle = t.chao[(x + y) % 2]; ctx.fillRect(x * u, y * u, u + 0.5, u + 0.5); }
+      if (!em3d) for (let y = 0; y < ALTURA; y++) for (let x = 0; x < LARGURA; x++) { ctx.fillStyle = t.chao[(x + y) % 2]; ctx.fillRect(x * u, y * u, u + 0.5, u + 0.5); }
       ctx.strokeStyle = "rgba(255,255,255,.15)"; ctx.lineWidth = 3; ctx.strokeRect(0, 0, LARGURA * u, ALTURA * u);
       for (const p of e.perigos) if (p.tipo !== "raio" || e.passo < p.dispara) perigo(p, e, u);
       // Pilares do escudo, com o feixe até o chefe.
-      const cx = chefeAnt.x + (c.x - chefeAnt.x) * a, cy = chefeAnt.y + (c.y - chefeAnt.y) * a;
+      const { x: cx, y: cy } = chefeInterpolado;
       for (const p of e.pilares) {
         if (p.vida <= 0) continue;
         ctx.strokeStyle = `rgba(167,139,250,${0.35 + Math.sin(tempo * 6) * 0.15})`; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(p.x * u, p.y * u); ctx.lineTo(cx * u, cy * u); ctx.stroke();
-        ctx.fillStyle = "#7c3aed";
-        ctx.beginPath(); ctx.moveTo(p.x * u, (p.y - 1.1) * u); ctx.lineTo((p.x + 0.6) * u, p.y * u); ctx.lineTo(p.x * u, (p.y + 0.7) * u); ctx.lineTo((p.x - 0.6) * u, p.y * u); ctx.fill();
+        if (!em3d) {
+          ctx.fillStyle = "#7c3aed";
+          ctx.beginPath(); ctx.moveTo(p.x * u, (p.y - 1.1) * u); ctx.lineTo((p.x + 0.6) * u, p.y * u); ctx.lineTo(p.x * u, (p.y + 0.7) * u); ctx.lineTo((p.x - 0.6) * u, p.y * u); ctx.fill();
+        }
         ctx.fillStyle = "#1e1b4b"; ctx.fillRect((p.x - 0.7) * u, (p.y + 0.9) * u, 1.4 * u, 0.18 * u);
         ctx.fillStyle = "#a78bfa"; ctx.fillRect((p.x - 0.7) * u, (p.y + 0.9) * u, 1.4 * u * p.vida / p.max, 0.18 * u);
       }
-      desenharChefe(e, cx, cy, u);
+      if (!em3d) desenharChefe(e, cx, cy, u);
       for (const p of e.perigos) if (p.tipo === "raio" && e.passo >= p.dispara) perigo(p, e, u);
       for (const l of e.lacaios) {
         ctx.fillStyle = "#b91c1c"; ctx.beginPath(); ctx.arc(l.x * u, l.y * u, 0.5 * u, 0, Math.PI * 2); ctx.fill();
@@ -208,18 +229,18 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       }
       // Heróis.
       e.herois.forEach((hr, i) => {
-        const an = anteriores[i] ?? hr;
-        const x = (an.x + (hr.x - an.x) * a) * u, y = (an.y + (hr.y - an.y) * a) * u;
+        const pos = heroisInterpolados[i];
+        const x = pos.x * u, y = pos.y * u;
         const lado = u * 1.5;
         ctx.globalAlpha = hr.caido ? 0.45 : e.passo < hr.invulneravelAte && Math.sin(tempo * 30) > 0 ? 0.5 : 1;
         ctx.strokeStyle = CORES_JOGADORES[i % 8]; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(x, y + lado * 0.45, lado * 0.42, lado * 0.16, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(x, y + lado * (em3d ? .1 : .45), lado * 0.42, lado * 0.16, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.imageSmoothingEnabled = false;
         const pulo = fase !== "jogando" && fase !== "contagem" && vencedor === i ? Math.abs(Math.sin(tempo * 7)) * u * 0.6 : 0;
-        if (hr.caido) { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 2); ctx.drawImage(avatares[i], -lado / 2, -lado / 2, lado, lado); ctx.restore(); }
-        else ctx.drawImage(avatares[i], x - lado / 2, y - lado / 2 - pulo, lado, lado);
+        if (!em3d && hr.caido) { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 2); ctx.drawImage(avatares[i], -lado / 2, -lado / 2, lado, lado); ctx.restore(); }
+        else if (!em3d) ctx.drawImage(avatares[i], x - lado / 2, y - lado / 2 - pulo, lado, lado);
         ctx.globalAlpha = 1;
-        if (!hr.caido) for (let k = 0; k < CORACOES; k++) { ctx.fillStyle = k < hr.coracoes ? "#ef4444" : "#334155"; ctx.fillRect(x - lado * 0.4 + k * lado * 0.21, y - lado * 0.72, lado * 0.16, lado * 0.14); }
+        if (!hr.caido) for (let k = 0; k < CORACOES; k++) { ctx.fillStyle = k < hr.coracoes ? "#ef4444" : "#334155"; ctx.fillRect(x - lado * 0.4 + k * lado * 0.21, y - lado * (em3d ? .91 : .72), lado * 0.16, lado * 0.14); }
         if (hr.caido && hr.levantar > 0) {
           ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 4;
           ctx.beginPath(); ctx.arc(x, y, lado * 0.6, -Math.PI / 2, -Math.PI / 2 + (hr.levantar / 120) * Math.PI * 2); ctx.stroke();
@@ -258,6 +279,6 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       e.eventos = eventos.map(x => desserializar(x)) as EventoChefao[];
       efeitosDoPasso(e);
     },
-    destruir() { canvas.remove(); },
+    destruir() { visual?.destruir(); palco.remove(); },
   };
 }
