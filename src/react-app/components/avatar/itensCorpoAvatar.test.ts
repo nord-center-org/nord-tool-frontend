@@ -17,7 +17,7 @@ const nomes = (raiz: T.Object3D) => { const n: string[] = []; raiz.traverse(o =>
 
 test("menu: categorias pedidas, com Tronco e Pernas no lugar de cima e baixo", () => {
   const rotulos = PARTES_EDITOR.map(p => p.rotulo);
-  for (const r of ["Sexo", "Corpo", "Tatuagens", "Cabelo", "Íntimas", "Tronco", "Pernas", "Sapatos", "Acessórios", "Objetos", "Animações"])
+  for (const r of ["Sexo", "Corpo", "Tatuagens", "Cabelo", "Barba", "Íntimas", "Tronco", "Pernas", "Sapatos", "Acessórios", "Objetos", "Animações"])
     assert.ok(rotulos.includes(r as never), r);
 });
 
@@ -61,4 +61,29 @@ test("objetos: ficam na mão esquerda e acompanham o braço na animação", () =
   a.atualizar("caminhada", .45);
   const depois = new T.Vector3().setFromMatrixPosition(o.matrixWorld);
   assert.ok(antes.distanceTo(depois) > .02, "o objeto balança com o braço ao andar");
+});
+
+test("cabelo comprido: desce pelas costas e fica por fora do corpo, também com os braços erguidos", async () => {
+  const { normaisCorpo } = await import("./roupasSimuladas.ts");
+  for (const erguer of [false, true]) {
+    const { raiz } = montarBaseAvatarBlender({ ...CONFIG_BASE_AVATAR, cabelo: "longo", medidas: { ...CONFIG_BASE_AVATAR.medidas, genero: 12 },
+      aparencia: { ...CONFIG_BASE_AVATAR.aparencia, tracos: "feminino", pecaCima: "camiseta" } } as typeof CONFIG_BASE_AVATAR, erguer);
+    raiz.updateMatrixWorld(true);
+    let corpo: T.Mesh | undefined, fios: T.Mesh | undefined;
+    raiz.traverse(o => { if (!(o instanceof T.Mesh)) return; if (/anatomia/i.test(o.name)) corpo = o; if (o.geometry.getAttribute("lado")) fios = o; });
+    assert.ok(corpo && fios);
+    const pc = corpo!.geometry.getAttribute("position").array as Float32Array, nor = normaisCorpo(pc, corpo!.geometry.getIndex()!.array);
+    const pf = fios!.geometry.getAttribute("position").array as Float32Array;
+    let ombro = -Infinity; for (let i = 1; i < pc.length; i += 3) if (Math.abs(pc[i - 1]) > .16 && pc[i - 1 + 2] < .05) ombro = Math.max(ombro, Math.min(pc[i], 1.5));
+    let minY = Infinity, abaixo = 0, dentro = 0;
+    for (let j = 0; j < pf.length; j += 3 * 7) {
+      const x = pf[j], y = pf[j + 1], z = pf[j + 2]; minY = Math.min(minY, y);
+      if (y > ombro) continue; abaixo++;
+      let melhor = Infinity, d = 0;
+      for (let i = 0; i < pc.length; i += 3) { const dx = x - pc[i], dy = y - pc[i + 1], dz = z - pc[i + 2], q = dx * dx + dy * dy + dz * dz; if (q < melhor) { melhor = q; d = dx * nor[i] + dy * nor[i + 1] + dz * nor[i + 2]; } }
+      if (d < -.004) dentro++;
+    }
+    assert.ok(minY < ombro - .12, `cabelo para no ombro (${minY.toFixed(3)} x ${ombro.toFixed(3)})`);
+    assert.ok(dentro / abaixo < .03, `fios dentro do corpo: ${dentro}/${abaixo} (erguer=${erguer})`);
+  }
 });

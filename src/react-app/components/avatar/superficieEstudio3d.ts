@@ -179,7 +179,7 @@ export const ACABAMENTO_TECIDO:Record<string,{rugosidade:number;sheen:number;she
   linho:{rugosidade:.9,sheen:.3,sheenRugosidade:.8,relevo:.2},tricoline:{rugosidade:.74,sheen:.45,sheenRugosidade:.6,relevo:.1},
   moletom:{rugosidade:.93,sheen:.75,sheenRugosidade:.9,relevo:.14},trico:{rugosidade:.95,sheen:.7,sheenRugosidade:.9,relevo:.45},
   nylon:{rugosidade:.42,sheen:.2,sheenRugosidade:.4,relevo:.3},couro:{rugosidade:.5,sheen:.15,sheenRugosidade:.5,relevo:.2},
-  verniz:{rugosidade:.3,sheen:.05,sheenRugosidade:.4,relevo:.03},camurca:{rugosidade:.95,sheen:.8,sheenRugosidade:.7,relevo:.12},
+  verniz:{rugosidade:.42,sheen:.05,sheenRugosidade:.4,relevo:.012},camurca:{rugosidade:.95,sheen:.8,sheenRugosidade:.7,relevo:.12},
   cetim:{rugosidade:.3,sheen:.9,sheenRugosidade:.25,relevo:.06},veludo:{rugosidade:.9,sheen:1,sheenRugosidade:.35,relevo:.12},
 };
 

@@ -5,6 +5,7 @@ import { CORES_OLHOS, type AvatarConfigEstudio as AvatarConfig } from "../../uti
 import { cabeloRealista, geometriaFios, materialCabelo } from "./cabeloRealista3d.ts";
 import { criarComprimento, malhaMechas, type Mecha3d } from "./mechasEstudio3d.ts";
 import { afastarDaPele, normaisCorpo } from "./roupasSimuladas.ts";
+import { pesoBracoCorpoHumano } from "./corpoHumano.ts";
 
 const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
 const gauss=(n:number,m:number,l:number)=>Math.exp(-(((n-m)/l)**2));
@@ -14,7 +15,7 @@ const expressao={normal:[1,0],feliz:[.74,.002],piscando:[1,0],sereno:[.86,-.001]
 
 // A malha real é indexada uma vez por construção. Os raios só testam triângulos
 // na região atingida, e não replicam o nó de cabeça no grafo do avatar.
-function criarProjecaoCabeca(g:T.BufferGeometry,minY:number){
+function criarProjecaoCabeca(g:T.BufferGeometry,minY:number,ignorar?:ArrayLike<number>|null){
   type Tri={a:T.Vector3;b:T.Vector3;c:T.Vector3;centro:T.Vector3};
   type No={caixa:T.Box3;ts:Tri[]|null;ramos:[No,No]|null};
   const p=g.getAttribute("position"),idx=g.getIndex(),tris:Tri[]=[];
@@ -22,6 +23,8 @@ function criarProjecaoCabeca(g:T.BufferGeometry,minY:number){
   if(idx)for(let i=0;i<idx.count;i+=3){
     const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2);
     if(Math.max(p.getY(a),p.getY(b),p.getY(c))<minY)continue;
+    // Braços erguidos passam acima dos ombros: só a cabeça e o pescoço servem de apoio para o couro do penteado.
+    if(ignorar&&Math.max(ignorar[a]??0,ignorar[b]??0,ignorar[c]??0)>.3)continue;
     const A=e(a),B=e(b),C=e(c);
     tris.push({a:A,b:B,c:C,centro:A.clone().add(B).add(C).multiplyScalar(1/3)});
   }
@@ -238,7 +241,7 @@ export function detalhesBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfig>){
     // Área da barba em medidas da cabeça de referência: dx para o lado, dy a partir da boca, dz para trás da boca.
     const area=(px:number,py:number,pz:number)=>{
       const dx=Math.abs(px)/sx,dy=(py-boca.y)/sy,dz=(pz-boca.z)/sx;
-      if(dz<-.078||dy<-.078||dy>.07)return 0;
+      if(dz<-.078||dy<-.078||dy>.07||dx>.075)return 0;
       if(dx<.027&&dy>-.011&&dy<.0072)return 0; // lábios
       let r=0;
       if(bigode&&tipo!=="costeleta")r=Math.max(r,(dy>.0072&&dy<.0195&&dx<.027-Math.max(0,dy-.016)*1.5?1:0),(dx>.022&&dx<.035&&dy>-.006&&dy<.016?1:0));
@@ -251,12 +254,14 @@ export function detalhesBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfig>){
     const comp=({cheia:.017,rala:.0045,cavanhaque:.012,bigode:.009,costeleta:.006} as Record<string,number>)[tipo]??.01;
     const densidade=({cheia:3.4e5,rala:1.6e5,cavanhaque:3e5,bigode:3e5,costeleta:2.4e5} as Record<string,number>)[tipo]??2e5;
     const base=corCabelo.clone().multiplyScalar(.72),fios:{pts:T.Vector3[];largura:number;cor:T.Color}[]=[];
-    const ymin=boca.y-.09*sy,ymax=boca.y+.075*sy,baixo=v(0,-1,0);
+    const ymin=boca.y-.09*sy,ymax=boca.y+.075*sy,baixo=v(0,-1,0),bracos=pesoBracoCorpoHumano();
     let sorteio=0;
     const rnd=()=>{const h=Math.sin(++sorteio*91.733+17.13)*43758.5453;return h-Math.floor(h);};
     for(let t=0;t<ix.count;t+=3){
       const i0=ix.getX(t),i1=ix.getX(t+1),i2=ix.getX(t+2);
       if(p.getY(i0)<ymin||p.getY(i0)>ymax)continue;
+      // Braço erguido ao lado do rosto não é rosto: nada de pelos nele.
+      if(bracos&&Math.max(bracos[i0],bracos[ix.getX(t+1)],bracos[ix.getX(t+2)])>.3)continue;
       a.fromBufferAttribute(p,i0);b.fromBufferAttribute(p,i1);cc.fromBufferAttribute(p,i2);
       const k=area((a.x+b.x+cc.x)/3,(a.y+b.y+cc.y)/3,(a.z+b.z+cc.z)/3);
       if(k<=0)continue;
@@ -386,10 +391,12 @@ export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof 
   const raiz=new T.Group(),g=corpo.geometry,pos=g.getAttribute("position"),med=marco(pos);
   const {topo,sx,sy,olho,nuca}=med;
   const centro=v(0,topo-.110*sy,-.035);
+  const bracos=pesoBracoCorpoHumano();
   for(let i=0,soma=0,n=0;i<pos.count;i++){
-    if(pos.getY(i)>topo-.075*sy){soma+=pos.getZ(i);n++;if(n)centro.z=soma/n;}
+    // As mãos erguidas acima da cabeça não contam: só o alto da cabeça.
+    if(pos.getY(i)>topo-.075*sy&&!(bracos&&bracos[i]>.3)){soma+=pos.getZ(i);n++;if(n)centro.z=soma/n;}
   }
-  const projecao=criarProjecaoCabeca(g,topo-.30*sy);
+  const projecao=criarProjecaoCabeca(g,topo-.30*sy,bracos);
   const direcao=new T.Vector3();
   const segmentos=40,aneis=16,pontos:T.Vector3[]=[],diferenca=.0002;
   const rasteiro=corte==="raspado"||corte==="degrade",curto=rasteiro||corte==="curto";
@@ -443,12 +450,58 @@ export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof 
   const guias=criarComprimento(corte,new T.Color(CORES_CABELO[cor]),false).map(guia=>({
     ...guia,pontos:guia.pontos.map(p=>v(p.x*sx,p.y*sy+raizY,p.z*sx+(nuca+.0904))),raio:guia.raio*sx,
   }));
-  const fios=cabeloRealista({ponto,corte,cor:CORES_CABELO[cor],grisalho:cor==="grisalho",guias,detalhe:false,curto:rasteiro,linhaNatural:curtoNatural,centro:centro.toArray()});
+  // Corpo para o cabelo comprido pousar: ombros, costas e peito (braços ficam de fora, para a pose de braços erguidos).
+  let colisao:((p:T.Vector3)=>T.Vector3|null)|undefined;
+  const ixCorpo=g.getIndex();
+  if(longo&&ixCorpo){
+    const pa=pos.array as Float32Array,nor=normaisCorpo(pa,ixCorpo.array as ArrayLike<number>),C=.05,grade=new Map<number,number[]>();
+    const limite=med.boca.y-.03*sy,folga=.017;
+    const chave=(x:number,y:number,z:number)=>((Math.floor(x/C)+512)*1024+(Math.floor(y/C)+512))*1024+(Math.floor(z/C)+512);
+    for(let i=0;i<pos.count;i++){
+      if(bracos&&bracos[i]>.3)continue;
+      if(pa[3*i+1]>limite+C)continue;
+      const k=chave(pa[3*i],pa[3*i+1],pa[3*i+2]);(grade.get(k)??grade.set(k,[]).get(k)!).push(i);
+    }
+    const n=new T.Vector3();
+    colisao=p=>{
+      if(p.y>limite)return null;
+      const cx=Math.floor(p.x/C),cy=Math.floor(p.y/C),cz=Math.floor(p.z/C);
+      let maior=0;
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++){
+        const lista=grade.get(((cx+a+512)*1024+(cy+b+512))*1024+(cz+c+512));if(!lista)continue;
+        for(const i of lista){
+          const dx=p.x-pa[3*i],dy=p.y-pa[3*i+1],dz=p.z-pa[3*i+2];
+          if(dx*dx+dy*dy+dz*dz>C*C)continue;
+          const d=dx*nor[3*i]+dy*nor[3*i+1]+dz*nor[3*i+2];
+          // Só pele logo atrás do fio (não a do outro lado do tronco).
+          if(d>=folga||d<-.035)continue;
+          const falta=folga-d;if(falta>maior){maior=falta;n.set(nor[3*i],nor[3*i+1],nor[3*i+2]);}
+        }
+      }
+      if(!maior)return null;
+      p.addScaledVector(n,maior);return n;
+    };
+  }
+  // Tranças, dreads e rabo também pousam no corpo: cada ponto da mecha segue o anterior e é empurrado para fora da pele.
+  if(colisao)for(const guia of guias){
+    // Passos curtos (a mecha não pode pular para dentro das costas entre um ponto e outro).
+    const curva=new T.CatmullRomCurve3(guia.pontos.map(p=>p.clone())),n=Math.max(guia.pontos.length,Math.ceil(curva.getLength()/.01));
+    const orig=curva.getSpacedPoints(n);guia.pontos.length=0;orig.forEach(p=>guia.pontos.push(p.clone()));
+    // Em cima do ombro a mecha não escorrega para o lado: desce pelas costas (ou pela frente, se nasceu na frente).
+    const lado=orig[0].z>centro.z?1:-1,passo=new T.Vector3();let ombro=false;
+    for(let j=1;j<guia.pontos.length;j++){
+      passo.subVectors(orig[j],orig[j-1]);
+      if(ombro){const l=passo.length();passo.z+=lado*l*.8;passo.y=-Math.abs(passo.y)-l*.3;passo.setLength(l);}
+      guia.pontos[j].copy(guia.pontos[j-1]).add(passo);
+      const nn=colisao(guia.pontos[j]);if(nn&&nn.y>.45)ombro=true;
+    }
+  }
+  const fios=cabeloRealista({ponto,corte,cor:CORES_CABELO[cor],grisalho:cor==="grisalho",guias,detalhe:false,curto:rasteiro,linhaNatural:curtoNatural,centro:centro.toArray(),colisao});
   // Cabelo comprido pousa nos ombros e nas costas: nenhum fio atravessa a pele.
   if(longo){
     const ix=g.getIndex();
     if(ix){const pa=g.getAttribute("position").array as Float32Array,fp=fios.geometria.getAttribute("position");
-      afastarDaPele(fp.array as Float32Array,fp.count,pa,normaisCorpo(pa,ix.array as ArrayLike<number>),.003,.04,med.boca.y-.03*sy);fp.needsUpdate=true;}
+      afastarDaPele(fp.array as Float32Array,fp.count,pa,normaisCorpo(pa,ix.array as ArrayLike<number>),.003,.04,med.boca.y-.03*sy,pesoBracoCorpoHumano()??undefined);fp.needsUpdate=true;}
   }
   raiz.add(new T.Mesh(fios.geometria,fios.material));
   return {raiz,dispose:()=>{casco.dispose();mat.dispose();fios.geometria.dispose();fios.material.dispose();}};

@@ -122,7 +122,7 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
       case "rosto:expressoes":ap.olhos=um(OLHOS);ap.boca=um(BOCAS);break;
       case "cabelo:corte":mudar({cabelo:um(CORTES_BASE.filter(k=>k!=="careca"))});return;
       case "cabelo:cor":mudar({corCabelo:um(Object.keys(CORES_CABELO) as ConfigBaseAvatar["corCabelo"][])});return;
-      case "cabelo:barba":ap.barba=um(BARBAS);break;
+      case "barba:tipo":ap.barba=um(BARBAS);break;
       case "tronco:looks":{const v=um(ROUPAS_ESTUDIO);const c=CONJUNTOS_ESTILO[v];Object.assign(ap,{estiloRoupa:v,pecaCima:c.cima,pecaBaixo:c.baixo});break;}
       case "tronco:pecas":case "tronco:acabamento":ap.pecaCima=um(GRUPOS_CIMA.flatMap(g=>g.itens));ap.estampa=Math.random()<.5?"lisa":um(ESTAMPAS);ap.tecidoCima="padrao";
         mudar({aparencia:ap,roupa:um(Object.keys(CORES_ROUPA_BASE) as ConfigBaseAvatar["roupa"][])});return;
@@ -196,7 +196,7 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
           {cabecalhos("Fantasia",amostras(CORES_CABELO,config.corCabelo,corCabelo=>mudar({corCabelo}),"Cabelo",todas.filter(k=>fantasia.has(k))))}
         </>;
       }
-      case "cabelo:barba":return escolhas(BARBAS.filter(k=>k!=="nenhuma"),config.aparencia.barba,v=>aparencia("barba",v),nomes,"Sem barba");
+      case "barba:tipo":return <>{cabecalhos("Barba",escolhas(BARBAS.filter(k=>k!=="nenhuma"),config.aparencia.barba==="nenhuma"?undefined:config.aparencia.barba,v=>aparencia("barba",v??"nenhuma"),nomes,"Sem barba"))}<p className="mt-2 text-xs text-slate-500">A cor acompanha a cor do cabelo.</p></>;
       case "tronco:looks":return <>
         <p className="text-xs text-slate-500">Um atalho que veste as duas partes de uma vez. Depois troque peça por peça.</p>
         {escolhas(ROUPAS_ESTUDIO,config.aparencia.estiloRoupa,v=>{
@@ -334,7 +334,7 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
       <div className="min-w-0 space-y-4">
         <nav className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Categorias do avatar">
           {PARTES_EDITOR.map(p=><button key={p.id} type="button" role="tab" aria-selected={aba===p.id} title={p.dica} onClick={()=>{setAba(p.id);
-            if(p.id==="rosto"||p.id==="cabelo")setVista("rosto");else if(p.id==="sapatos")setVista("calcados");else if(p.id==="objetos")setVista("maos");else if(p.id!=="cena")setVista("corpo");}}
+            if(p.id==="rosto"||p.id==="cabelo"||p.id==="barba")setVista("rosto");else if(p.id==="sapatos")setVista("calcados");else if(p.id==="objetos")setVista("maos");else if(p.id!=="cena")setVista("corpo");}}
             className={botao+" shrink-0 snap-start whitespace-nowrap aria-selected:border-teal-800 aria-selected:bg-teal-50 aria-selected:text-teal-900"}>{p.rotulo}</button>)}
         </nav>
         {(()=>{

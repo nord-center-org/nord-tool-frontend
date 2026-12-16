@@ -20,17 +20,19 @@ export interface OpcoesCabelo {
   linhaNatural?: boolean;
   /** Centro da cabeça (para pentear e fazer o cabelo solto cair por fora dela). */
   centro?: number[];
+  /** Empurra um ponto para fora do corpo (ombros, costas, peito e roupa); devolve a direção do empurrão, se houve. */
+  colisao?: (p: T.Vector3) => T.Vector3 | null;
 }
 
 const ruido = (i: number) => { const n = Math.sin(i * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
 const CACHEADOS = ["afro", "cacheado", "cachosLongos", "ondulado", "ondasLongas"];
 /** Cortes soltos: cada fio nasce no couro cabeludo, desce colado à cabeça e cai com a gravidade. */
 const SOLTOS: Record<string, { comp: number; franja: number; onda: number; cacho: number }> = {
-  longo: { comp: .27, franja: 0, onda: .003, cacho: 0 },
-  longoLiso: { comp: .27, franja: .022, onda: .002, cacho: 0 },
+  longo: { comp: .33, franja: 0, onda: .003, cacho: 0 },
+  longoLiso: { comp: .33, franja: .006, onda: .002, cacho: 0 },
   chanel: { comp: .085, franja: 0, onda: .002, cacho: 0 },
-  ondasLongas: { comp: .28, franja: 0, onda: .016, cacho: 0 },
-  cachosLongos: { comp: .21, franja: 0, onda: 0, cacho: .011 },
+  ondasLongas: { comp: .34, franja: 0, onda: .016, cacho: 0 },
+  cachosLongos: { comp: .26, franja: 0, onda: 0, cacho: .011 },
 };
 
 export function cabeloRealista(o: OpcoesCabelo) {
@@ -182,7 +184,7 @@ export function cabeloRealista(o: OpcoesCabelo) {
       // Na frente o couro do penteado desce até a testa; fio só nasce acima da linha do cabelo (rosto livre).
       if (!franja && raiz.z - centro.z > .015 && raiz.y < centro.y + .03 + .02 * Math.max(0, 1 - Math.abs(raiz.x - centro.x) / .05)) continue;
       const camada = .0006 + .0045 * ruido(s + 5.2) ** 1.6;
-      const comp = franja ? c.franja * (.9 + .2 * ruido(s + 3.1)) + (1 - u0) * .12 : c.comp * (.88 + .24 * ruido(s + 3.1)) + (1 - u0) * .17;
+      const comp = franja ? c.franja * (.9 + .2 * ruido(s + 3.1)) + (1 - u0) * .018 : c.comp * (.88 + .24 * ruido(s + 3.1)) + (1 - u0) * .17;
       const passo = comp / passos, pts = [raiz.clone()], p = raiz.clone();
       // Penteado: a partir da risca, para o lado e para trás; na frente nunca para o rosto (a não ser a franja).
       rel.subVectors(raiz, centro).setY(0).normalize();
@@ -190,6 +192,7 @@ export function cabeloRealista(o: OpcoesCabelo) {
       const dir = rel.clone().multiplyScalar(franja ? .3 : .7).addScaledVector(baixo, .5).normalize();
       if (franja) dir.add(new T.Vector3(0, 0, .6)).normalize();
       let encosta = true;
+      const lado = raiz.z - centro.z > .02 + .04 * ruido(s + 8.8) ? 1 : -1;
       for (let j = 1; j <= passos; j++) {
         // Encostado na cabeça o fio segue o penteado; solto no ar, a gravidade manda e ele para de abrir para os lados.
         if (!encosta) { dir.x *= .55; dir.z *= .55; }
@@ -214,6 +217,14 @@ export function cabeloRealista(o: OpcoesCabelo) {
           if (rr < pesc) { p.x = centro.x + rx / (rr || 1) * pesc; p.z = centro.z - .012 + rz / (rr || 1) * pesc; }
         }
         if (!franja && dy > -.01 && p.z - centro.z > .01 && Math.abs(p.x - centro.x) < larguraCabeca * .93 + camada) p.x = centro.x + Math.sign(p.x - centro.x || 1) * (larguraCabeca * .93 + camada);
+        // Ombros, costas e peito: o fio pousa e escorrega por cima (segue para baixo rente ao corpo, sem atravessar).
+        const empurrao = o.colisao?.(p);
+        if (empurrao) {
+          const d = dir.dot(empurrao); if (d < 0) dir.addScaledVector(empurrao, -d);
+          // Em cima do ombro o fio não escorrega para o lado: cai para as costas (ou para a frente, se nasceu na frente).
+          if (empurrao.y > .45) dir.z += lado * .5;
+          dir.normalize(); encosta = true;
+        }
         pts.push(p.clone());
       }
       const mecha = Math.floor((ang / (Math.PI * 2) + .5) * 44) + 44 * Math.floor(u0 * 2.99);
@@ -236,6 +247,8 @@ export function cabeloRealista(o: OpcoesCabelo) {
         q.addScaledVector(roda, c.onda * Math.sin(d * 42 + fase) * k + .0006 * Math.sin(j * 2.3 + f.s) * t);
         if (c.cacho) { const g = d / .035 * 6.28 + fase, kc = c.cacho * k; q.addScaledVector(rel, Math.cos(g) * kc).addScaledVector(roda, Math.sin(g) * kc); }
       });
+      // Juntar em mechas e ondular pode devolver um ponto para dentro do ombro: confere de novo, da raiz à ponta.
+      if (o.colisao) for (let j = 1; j < f.pts.length; j++) o.colisao(f.pts[j]);
       fio(f.pts, largura * .8, corDoFio(f.s), ruido(f.s + 4.4), j => ((j / passos) ** 1.4) * T.MathUtils.smoothstep(j / passos, .2, .5));
     }
   }

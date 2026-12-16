@@ -15,7 +15,8 @@ export const PARTES_EDITOR = [
     { id: "formato", rotulo: "Formato" }, { id: "olhos", rotulo: "Olhos" }, { id: "sobrancelhas", rotulo: "Sobrancelhas" },
     { id: "boca", rotulo: "Nariz e boca" }, { id: "expressoes", rotulo: "Expressões" }] },
   { id: "tatuagens", rotulo: "Tatuagens", dica: "Desenhos e cor da tinta", secoes: [{ id: "desenhos", rotulo: "Desenhos" }, { id: "tinta", rotulo: "Tinta" }] },
-  { id: "cabelo", rotulo: "Cabelo", dica: "Corte, cor e barba", secoes: [{ id: "corte", rotulo: "Corte" }, { id: "cor", rotulo: "Cor" }, { id: "barba", rotulo: "Barba" }] },
+  { id: "cabelo", rotulo: "Cabelo", dica: "Corte e cor", secoes: [{ id: "corte", rotulo: "Corte" }, { id: "cor", rotulo: "Cor" }] },
+  { id: "barba", rotulo: "Barba", dica: "Barba, bigode e cavanhaque", secoes: [{ id: "tipo", rotulo: "Tipo" }] },
   { id: "intimas", rotulo: "Íntimas", dica: "Roupa de baixo e sutiã", secoes: [{ id: "pecas", rotulo: "Peças" }, { id: "cor", rotulo: "Cor" }] },
   { id: "tronco", rotulo: "Tronco", dica: "Camisetas, camisas e vestidos", secoes: [
     { id: "pecas", rotulo: "Peças" }, { id: "looks", rotulo: "Looks prontos" }, { id: "acabamento", rotulo: "Cor e tecido" }] },

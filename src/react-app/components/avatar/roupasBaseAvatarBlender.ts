@@ -116,7 +116,7 @@ function regiaoSapato(calcado:Calcado){
   return (_x:number,y:number,z:number)=>{
     const frente=suave(z,-.017,.080);
     const topo=calcado==="botina"?.159:calcado==="tenis"?.107:calcado==="social"?.082:.092;
-    return T.MathUtils.lerp(topo,.048,frente)-y;
+    return T.MathUtils.lerp(topo,calcado==="social"||calcado==="casual"?.058:.048,frente)-y;
   };
 }
 
@@ -187,6 +187,64 @@ function suavizarTecido(coords:Float32Array,faces:number[],n:number,presos:Set<n
   }
 }
 
+/**
+ * Forma de calçado: o sapato não copia os dedos do pé. Da bola do pé para a frente, a casca vai para a superfície
+ * de uma superelipse ajustada ao pé (bico liso e cheio, sola reta), como a forma de um sapato de verdade.
+ * Do meio do pé para trás e na boca do sapato, nada muda.
+ */
+function formaDeCalcado(coords:Float32Array,faces:number[],n:number,presos:Set<number>,pele:ArrayLike<number>,ref:ArrayLike<number>,folga=.007){
+  const formas:((j:number)=>boolean)[]=[];
+  for(const lado of [1,-1]){
+    // Pele do pé deste lado (coordenadas posadas) e o eixo do pé no chão (calcanhar → dedos).
+    const ids:number[]=[];
+    for(let i=0;i<pele.length/3;i++)if(ref[3*i+1]<.07&&ref[3*i]*lado>.03)ids.push(i);
+    if(ids.length<30)continue;
+    let mx=0,mz=0;for(const i of ids){mx+=pele[3*i];mz+=pele[3*i+2];}mx/=ids.length;mz/=ids.length;
+    let sxx=0,sxz=0,szz=0;for(const i of ids){const dx=pele[3*i]-mx,dz=pele[3*i+2]-mz;sxx+=dx*dx;sxz+=dx*dz;szz+=dz*dz;}
+    const ang=.5*Math.atan2(2*sxz,sxx-szz);let ax=Math.cos(ang),az=Math.sin(ang);
+    if(az<0){ax=-ax;az=-az;}
+    const lx=az,lz=-ax; // lateral
+    const U=(i:number)=>(pele[3*i]-mx)*ax+(pele[3*i+2]-mz)*az, S=(i:number)=>(pele[3*i]-mx)*lx+(pele[3*i+2]-mz)*lz;
+    let umin=Infinity,umax=-Infinity;for(const i of ids){const u=U(i);umin=Math.min(umin,u);umax=Math.max(umax,u);}
+    const cu=umin+.68*(umax-umin);
+    let smin=Infinity,smax=-Infinity,ytop=-Infinity;
+    for(const i of ids){const u=U(i);if(u<cu-.012)continue;const sv=S(i);smin=Math.min(smin,sv);smax=Math.max(smax,sv);
+      if(Math.abs(u-cu)<.015)ytop=Math.max(ytop,pele[3*i+1]);}
+    if(!isFinite(ytop))continue;
+    const cs=(smin+smax)/2, cy=.45*ytop, B=(smax-smin)/2+folga, A=umax-cu+folga+.004, Hc=ytop-cy+folga+.006, Hb=cy+.009, P=2.8;
+    formas.push(j=>{
+      const x=coords[3*j],y=coords[3*j+1],z=coords[3*j+2];
+      if(x*lado<.02)return false;
+      const u=(x-mx)*ax+(z-mz)*az-cu, sv=(x-mx)*lx+(z-mz)*lz-cs, dy=y-cy;
+      const w=suave(u,-.03,.005); if(w<=0)return false;
+      // Ponto da superelipse na direção do vértice, vista do centro da bola do pé (só para a frente: u ≥ 0).
+      const uu=Math.max(u,0), qa=uu/A, qb=sv/B, qh=dy/(dy>0?Hc:Hb);
+      const F=Math.pow(Math.abs(qa),P)+Math.pow(Math.abs(qb),P)+Math.pow(Math.abs(qh),P);
+      if(F<1e-9)return true;
+      const k=Math.pow(F,-1/P);
+      const nu=uu*k+(u-uu), ns=sv*k, ny=dy*k;
+      const tx=mx+(nu+cu)*ax+(ns+cs)*lx, tz=mz+(nu+cu)*az+(ns+cs)*lz, ty=Math.max(-.009,cy+ny);
+      coords[3*j]+=(tx-x)*w;coords[3*j+1]+=(ty-y)*w;coords[3*j+2]+=(tz-z)*w;
+      return true;
+    });
+  }
+  // Projetar e relaxar algumas vezes: os vértices que vinham dos vãos entre os dedos se espalham pela forma,
+  // sem dobras nem pontos franzidos.
+  const viz:number[][]=Array.from({length:n},()=>[]);
+  for(let i=0;i<faces.length;i+=3)for(let k=0;k<3;k++){const a=faces[i+k],b=faces[i+(k+1)%3];viz[a].push(b);viz[b].push(a);}
+  const projetar=()=>{const na:number[]=[];for(let j=0;j<n;j++){if(presos.has(j))continue;for(const f of formas)if(f(j)){na.push(j);break;}}return na;};
+  const tmp=new Float32Array(n*3);
+  for(let volta=0;volta<6;volta++){
+    const na=projetar();
+    for(let passo=0;passo<3;passo++){
+      tmp.set(coords.subarray(0,n*3));
+      for(const i of na){const v=viz[i];if(!v.length)continue;let sx=0,sy=0,sz=0;for(const j of v){sx+=tmp[3*j];sy+=tmp[3*j+1];sz+=tmp[3*j+2];}
+        const m=1/v.length;coords[3*i]=.4*tmp[3*i]+.6*sx*m;coords[3*i+1]=.4*tmp[3*i+1]+.6*sy*m;coords[3*i+2]=.4*tmp[3*i+2]+.6*sz*m;}
+    }
+  }
+  projetar();
+  suavizarTecido(coords,faces,n,presos,2);
+}
 
 /**
  * Caimento do tecido. Uma roupa não entra nas reentrâncias do corpo:
@@ -363,6 +421,11 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   if(!sim){
     if(AJUSTES_ROUPA.caimento)drapear(coords,refs,quantidade,corte.tronco??0,corte.pernas??0);
     suavizarTecido(coords,m.faces,quantidade,presos,corte.suavizar);
+    if(nome==="sapato"){
+      formaDeCalcado(coords,m.faces,quantidade,presos,p.array,orig);
+      // Sola pela altura da forma pronta: a ponta dos dedos fica baixa no pé, mas é cabedal no sapato.
+      for(let j=0;j<quantidade;j++){const i=3*j;cor.copy(base);forca[j]=pintar(cor,refs[i],coords[i+1]+.009,refs[i+2],m.vinculos[j].barra);cores.set([cor.r,cor.g,cor.b],i);}
+    }
   }
   // Barras com espessura: a face interna continua a malha, nada de borda infinitamente fina.
   const extra:{j:number;dy:number;dn:number;escuro:number}[]=[];
