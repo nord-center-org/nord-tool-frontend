@@ -210,4 +210,5 @@ src/react-app/components/avatar/acabamentoAvatar3d.test.ts
 src/react-app/components/avatar/animacaoAvatar.test.ts
 src/react-app/components/avatar/baseAvatarBlender.test.ts
 src/react-app/components/avatar/opcoesEditorAvatar.test.ts
+src/react-app/components/avatar/itensCorpoAvatar.test.ts
 src/react-app/components/avatar/roupasBaseAvatarBlender.test.ts

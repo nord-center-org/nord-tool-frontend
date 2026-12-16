@@ -1,4 +1,6 @@
 import * as T from "three";
+import { glslTatuagens } from "./tatuagensAvatar3d.ts";
+import { CORES_TINTA, type CorTinta, type Tatuagem } from "../../utils/avatarEstudio.ts";
 
 /** Microgeometria em coordenadas locais: não desliza ao girar nem depende de texturas externas. */
 /**
@@ -59,6 +61,62 @@ const ESTAMPAS_GLSL:Record<string,string>={
   listraLarga:`float estampaF=fract(vEstudioLocal.y*9.0);
     float estampaS=smoothstep(.0,.02,estampaF)*(1.0-smoothstep(.48,.5,estampaF));
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(.95,.94,.9),.85),estampaS*vEstampa);`,
+  // Calçados: coordenadas do pé (|x| a partir do centro do pé, y do chão, z do calcanhar à ponta). Cadarço cruzado com
+  // ilhoses, costura da sola, biqueira, faixa lateral e aba do calcanhar, cada tipo com o seu desenho.
+  sapatoTenis:`SAPATO_BASE
+    vec3 estCadarco=vec3(.93,.92,.9);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.82,sLingua*vEstampa);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(.95,.95,.93),.75),step(sy,.045)*step(.145,sz)*vEstampa);
+    float sFaixa=step(.036,sy)*step(sy,.052)*step(-.07,sz)*step(sz,.12)*step(.03,abs(sx));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(.96,.95,.92),.7),sFaixa*vEstampa);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.55,step(sz,-.07)*step(.06,sy)*vEstampa);
+    float sFuro=1.0-smoothstep(.25,.4,length(fract(vec2(sx*900.0,sy*900.0+sz*900.0))-.5));
+    diffuseColor.rgb*=1.0-.12*sFuro*estDetailSapato*vEstampa;
+    SAPATO_CADARCO`,
+  sapatoBotina:`SAPATO_BASE
+    vec3 estCadarco=vec3(.42,.3,.18);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.78,sLingua*vEstampa);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.82,step(.135,sz)*step(sy,.07)*vEstampa);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.6,step(sz,-.06)*step(.13,sy)*vEstampa);
+    SAPATO_COSTURA
+    SAPATO_CADARCO`,
+  sapatoSocial:`SAPATO_BASE
+    vec3 estCadarco=diffuseColor.rgb*.45;
+    float sBiq=1.0-smoothstep(.0008,.0016,abs(sz-.125+sx*sx*14.0));
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.5,sBiq*step(.03,sy)*vEstampa);
+    float sFuros=step(.13,sz)*(1.0-smoothstep(.25,.33,length(fract(vec2(sx*260.0,(sz-.125+sx*sx*14.0)*260.0-.5))-.5)));
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.6,sFuros*step(abs(sz-.125+sx*sx*14.0),.006)*vEstampa);
+    SAPATO_COSTURA
+    SAPATO_CADARCO`,
+  sapatoCasual:`SAPATO_BASE
+    float sBorda=1.0-smoothstep(.0007,.0014,abs(sy-(mix(.092,.048,smoothstep(-.017,.08,sz))-.007)));
+    float sPonto=step(.5,fract((sz+abs(sx))*260.0));
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.45+.06,sBorda*sPonto*vEstampa);
+    float sMoc=1.0-smoothstep(.0008,.0016,abs(length(vec2(sx*1.25,sz-.105))-.034));
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.55,sMoc*step(.085,sz)*step(.03,sy)*vEstampa);
+    SAPATO_COSTURA`,
+};
+
+/** Trechos comuns dos calçados (expandidos dentro das estampas de sapato). */
+const SAPATO_TRECHOS:Record<string,string>={
+  SAPATO_BASE:`float sx=abs(vEstudioLocal.x)-.108, sy=vEstudioLocal.y, sz=vEstudioLocal.z;
+    float estDetailSapato=1.0-smoothstep(.35,1.2,max(length(dFdx(vEstudioLocal*900.0)),length(dFdy(vEstudioLocal*900.0))));
+    float sLingua=step(.0,sz)*step(sz,.11)*step(.035,sy)*(1.0-smoothstep(.022,.026,abs(sx)));`,
+  SAPATO_CADARCO:`float sZona=step(.012,sz)*step(sz,.105)*step(.04,sy)*(1.0-smoothstep(.016,.019,abs(sx)));
+    float sD1=abs(fract((sz+sx*.8)*72.0)-.5), sD2=abs(fract((sz-sx*.8)*72.0)-.5);
+    float sLaco=(1.0-smoothstep(.12,.2,min(sD1,sD2)))*sZona;
+    float sIlhos=step(.012,sz)*step(sz,.105)*step(.04,sy)*(1.0-smoothstep(.0022,.003,length(vec2(abs(sx)-.02,(fract(sz*72.0+.5)-.5)/72.0))));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.16,.17),sIlhos*vEstampa);
+    diffuseColor.rgb=mix(diffuseColor.rgb,estCadarco*(.85+.25*smoothstep(.0,.2,min(sD1,sD2))),sLaco*vEstampa);`,
+  SAPATO_COSTURA:`float sCost=(1.0-smoothstep(.0006,.0012,abs(sy-.036)))*step(.5,fract((sz+abs(sx))*300.0));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(.86,.8,.66),.7),sCost*vEstampa);`,
+};
+for(const k of Object.keys(ESTAMPAS_GLSL))if(k.startsWith("sapato"))
+  ESTAMPAS_GLSL[k]=ESTAMPAS_GLSL[k].replace(/SAPATO_[A-Z]+/g,t=>SAPATO_TRECHOS[t]??t);
+/** Desenho e material de cada calçado. */
+export const SAPATO_ESTUDIO:Record<string,{estampa:string;tecido:string}>={
+  tenis:{estampa:"sapatoTenis",tecido:"malha"},botina:{estampa:"sapatoBotina",tecido:"couro"},
+  social:{estampa:"sapatoSocial",tecido:"verniz"},casual:{estampa:"sapatoCasual",tecido:"camurca"},
 };
 
 /**
@@ -101,6 +159,10 @@ const TRAMAS_GLSL:Record<string,string>={
   couro:`float tPoro=estudioNoise(vEstudioLocal*1800.0), tVinco=estudioNoise(vEstudioLocal*vec3(60.0,220.0,60.0));
     estMicro=.6*tPoro+.4*smoothstep(.35,.65,tVinco);
     tCor=.92+.12*tVinco+(tPoro-.5)*.05;`,
+  verniz:`estMicro=.5+.08*estudioNoise(vEstudioLocal*900.0);
+    tCor=1.0;`,
+  camurca:`estMicro=estudioNoise(vEstudioLocal*3000.0)*.8+.2*estudioNoise(vEstudioLocal*500.0);
+    tCor=.9+.18*estudioNoise(vEstudioLocal*vec3(80.0,160.0,80.0));`,
   cetim:`estMicro=.5+.1*sin(tU*3200.0);
     tCor=1.0;`,
   veludo:`estMicro=estudioNoise(vEstudioLocal*2600.0);
@@ -117,27 +179,33 @@ export const ACABAMENTO_TECIDO:Record<string,{rugosidade:number;sheen:number;she
   linho:{rugosidade:.9,sheen:.3,sheenRugosidade:.8,relevo:.2},tricoline:{rugosidade:.74,sheen:.45,sheenRugosidade:.6,relevo:.1},
   moletom:{rugosidade:.93,sheen:.75,sheenRugosidade:.9,relevo:.14},trico:{rugosidade:.95,sheen:.7,sheenRugosidade:.9,relevo:.45},
   nylon:{rugosidade:.42,sheen:.2,sheenRugosidade:.4,relevo:.3},couro:{rugosidade:.5,sheen:.15,sheenRugosidade:.5,relevo:.2},
+  verniz:{rugosidade:.3,sheen:.05,sheenRugosidade:.4,relevo:.03},camurca:{rugosidade:.95,sheen:.8,sheenRugosidade:.7,relevo:.12},
   cetim:{rugosidade:.3,sheen:.9,sheenRugosidade:.25,relevo:.06},veludo:{rugosidade:.9,sheen:1,sheenRugosidade:.35,relevo:.12},
 };
 
-export function superficieEstudio(material:T.MeshStandardMaterial, tipo:"pele"|"tecido"|"couro"|"cabelo", estampa="lisa", tecido?:string) {
+export function superficieEstudio(material:T.MeshStandardMaterial, tipo:"pele"|"tecido"|"couro"|"cabelo", estampa="lisa", tecido?:string,
+  pele?:{tatuagens?:readonly Tatuagem[];tinta?:CorTinta}) {
+  const tat=glslTatuagens(tipo==="pele"?pele?.tatuagens??[]:[]);
+  const tinta=new T.Color(CORES_TINTA[pele?.tinta??"preta"]??CORES_TINTA.preta);
+  const colorida=pele?.tinta==="colorida";
   const desenho=ESTAMPAS_GLSL[estampa]??"";
-  const trama=tipo==="tecido"?TRAMAS_GLSL[tecido??"malha"]??TRAMAS_GLSL.malha:"";
-  const acabamento=tipo==="tecido"?ACABAMENTO_TECIDO[tecido??"malha"]:undefined;
+  const trama=tipo==="tecido"||(tipo==="couro"&&tecido)?TRAMAS_GLSL[tecido??"malha"]??TRAMAS_GLSL.malha:"";
+  const acabamento=tipo==="tecido"||(tipo==="couro"&&tecido)?ACABAMENTO_TECIDO[tecido??"malha"]:undefined;
   if(acabamento){material.roughness=acabamento.rugosidade;material.userData.tecido=tecido??"malha";}
   material.userData.estudio=true;
   const escala={pele:530,tecido:680,couro:365,cabelo:430}[tipo];
-  const intensidade=acabamento?.relevo??{pele:.10,tecido:.16,couro:.12,cabelo:.14}[tipo];
+  const intensidade=acabamento?.relevo??{pele:0,tecido:.16,couro:.12,cabelo:.14}[tipo];
   const variacao={pele:.044,tecido:.085,couro:.060,cabelo:.044}[tipo];
-  material.customProgramCacheKey=()=>`estudio-3d-superficie-v2-${tipo}-${desenho?estampa:"lisa"}-${tipo==="tecido"?tecido??"malha":""}`;
+  material.customProgramCacheKey=()=>`estudio-3d-superficie-v3-${tipo}-${desenho?estampa:"lisa"}-${trama?tecido??"malha":""}-${tat.funcoes?(pele?.tatuagens??[]).join("+")+":"+(colorida?"c":"u"):""}`;
   material.onBeforeCompile=(shader)=>{
     shader.vertexShader=shader.vertexShader
-      .replace("#include <common>",`#include <common>\nvarying vec3 vEstudioLocal;\n#ifdef REPOUSO_TRAMA\nattribute vec3 repousoTrama;\n#endif${desenho?"\nattribute float estampa;\nvarying float vEstampa;":""}`)
-      .replace("#include <begin_vertex>",`#include <begin_vertex>\n#ifdef REPOUSO_TRAMA\nvEstudioLocal = repousoTrama;\n#else\nvEstudioLocal = position;\n#endif${desenho?"\nvEstampa = estampa;":""}`);
+      .replace("#include <common>",`#include <common>\nvarying vec3 vEstudioLocal;\n#ifdef REPOUSO_TRAMA\nattribute vec3 repousoTrama;\n#endif${desenho?"\nattribute float estampa;\nvarying float vEstampa;":""}${tat.funcoes?"\nattribute vec3 referenciaRoupa;\nvarying vec3 vTatRef;":""}`)
+      .replace("#include <begin_vertex>",`#include <begin_vertex>\n#ifdef REPOUSO_TRAMA\nvEstudioLocal = repousoTrama;\n#else\nvEstudioLocal = position;\n#endif${desenho?"\nvEstampa = estampa;":""}${tat.funcoes?"\nvTatRef = referenciaRoupa;":""}`);
     shader.fragmentShader=shader.fragmentShader.replace("#include <common>",`
       #include <common>
       varying vec3 vEstudioLocal;
       ${desenho?"varying float vEstampa;":""}
+      ${tat.funcoes?"varying vec3 vTatRef;\n"+tat.funcoes:""}
       float estudioHash(vec3 p) {
         p = fract(p * vec3(.1031,.1099,.1379));
         p += dot(p,p.yzx+19.19);
@@ -165,19 +233,30 @@ export function superficieEstudio(material:T.MeshStandardMaterial, tipo:"pele"|"
         float estMottle=estudioNoise(estP*.11)-.5;
         diffuseColor.rgb *= 1.0 + ((estMicro-.5)*estDetail+estMottle*.62)*${variacao};
         ${tipo==="pele"?"diffuseColor.rgb *= vec3(1.0 + estMottle*.11,1.0 - estMottle*.025,1.0 - estMottle*.065);":""}
+        ${tat.funcoes?`tW=max(.00035,length(fwidth(vTatRef))*.7);
+        ${tat.chamada}
+        // A tinta fica sob a pele: escurece multiplicando, com leve variação para não parecer adesivo.
+        vec3 tCorTinta=${colorida?"mix(vec3(.62,.16,.2),vec3(.16,.42,.3),smoothstep(.35,.65,estudioNoise(vTatRef*90.0)))":`vec3(${tinta.r.toFixed(3)},${tinta.g.toFixed(3)},${tinta.b.toFixed(3)})`};
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*tCorTinta*1.6,tTinta*(.84+.08*estMottle));`:""}
       `)
       .replace("#include <roughnessmap_fragment>",`
         #include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + (estMicro-.5)*estDetail*.14 + estMottle*.10,.22,1.0);
       `)
-      .replace("#include <normal_fragment_maps>",`
+      .replace("#include <normal_fragment_maps>",intensidade<=0?"#include <normal_fragment_maps>":`
         #include <normal_fragment_maps>
+        // Derivadas reescaladas pelo tamanho do pixel: sem números minúsculos (que zeram em GPU de celular)
+        // e com inclinação limitada, a normal nunca vira para dentro e a frente do corpo não escurece.
         vec3 estDx=dFdx(vViewPosition), estDy=dFdy(vViewPosition);
-        float estSlope=max(length(estDx),length(estDy))*${intensidade};
+        float estPx=max(max(length(estDx),length(estDy)),1e-6);
+        estDx/=estPx;estDy/=estPx;
         vec3 estA=cross(estDy,normal), estB=cross(normal,estDx);
         float estDen=dot(estDx,estA);
-        vec3 estGrad=(dFdx(estMicro)*estA+dFdy(estMicro)*estB)*estSlope;
-        normal=normalize(normal*max(abs(estDen),1e-8) + sign(estDen)*estGrad*estDetail);
+        vec3 estGrad=(dFdx(estMicro)*estA+dFdy(estMicro)*estB)*${intensidade};
+        estGrad*=sign(estDen)/max(abs(estDen),.05);
+        float estTilt=length(estGrad);
+        if(estTilt>.3)estGrad*=.3/estTilt;
+        normal=normalize(normal+estGrad*estDetail);
       `);
   };
   return material;

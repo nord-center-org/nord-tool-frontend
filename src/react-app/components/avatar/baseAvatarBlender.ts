@@ -1,12 +1,14 @@
 import * as T from "three";
 import { IDX_BASE_BLENDER, INDICES_PELE_BASE_BLENDER, POS_BASE_BLENDER } from "./dadosBaseAvatarBlender.ts";
 import { CONFIG_BASE_AVATAR, CORES_PELE_BASE, type ConfigBaseAvatar } from "./configBaseAvatar.ts";
+import { listaTatuagens } from "../../utils/avatarEstudio.ts";
 import { detalhesBaseAvatarBlender, deformarExpressoesBaseBlender, encaixarCabeloAvatarBlender } from "./detalhesBaseAvatarBlender.ts";
 import { montarRoupasBaseAvatarBlender } from "./roupasBaseAvatarBlender.ts";
 import { oclusaoCavidades } from "./oclusaoAvatar.ts";
 import { tonsPeleAvatar } from "./peleAvatarRealista.ts";
 import { fixarTrama, superficieEstudio } from "./superficieEstudio3d.ts";
-import { gerarCorpoHumanoComEsqueleto, parametrosCorpo } from "./corpoHumano.ts";
+import { esqueletoCorpoHumano, gerarCorpoHumanoComEsqueleto, parametrosCorpo } from "./corpoHumano.ts";
+import { objetoNaMao } from "./objetosAvatar3d.ts";
 import { carregarCorpoHumano as carregarCorpo, corpoHumanoPronto as corpoPronto } from "./corpoHumano.ts";
 import { carregarRoupasSimuladas, roupasSimuladasProntas } from "./roupasSimuladas.ts";
 /** Corpo e roupas com caimento simulado chegam juntos, num pedaço separado do app. */
@@ -107,7 +109,7 @@ export function montarBaseAvatarBlender(c:ConfigBaseAvatar=CONFIG_BASE_AVATAR,br
   const g=geometriaBaseAvatarBlender(c.medidas,c.aparencia,bracosLevantados);
   const pele=superficieEstudio(new T.MeshStandardMaterial({
     color:CORES_PELE_BASE[c.pele],roughness:.64,vertexColors:true,envMapIntensity:.2,
-  }),"pele");
+  }),"pele","lisa",undefined,{tatuagens:listaTatuagens(c.aparencia.tatuagens),tinta:c.aparencia.corTinta});
   const materiais=[pele,pele];
   const corpo=new T.Mesh(g,materiais);
   corpo.name="NordTool | anatomia humana";
@@ -120,6 +122,8 @@ export function montarBaseAvatarBlender(c:ConfigBaseAvatar=CONFIG_BASE_AVATAR,br
   if(detalhes.raiz.children.length){detalhes.raiz.userData.acompanhaCabeca=true;raiz.add(detalhes.raiz);}
   const cabelo=c.aparencia.capacete?null:encaixarCabeloAvatarBlender(corpo,c.cabelo,c.corCabelo,CORES_PELE_BASE[c.pele]);
   if(cabelo){cabelo.raiz.userData.acompanhaCabeca=true;raiz.add(cabelo.raiz);}
+  const objeto=objetoNaMao(corpo,c.aparencia.objeto,esqueletoCorpoHumano()?.ossos);
+  if(objeto)raiz.add(objeto);
   // Pele e roupas: trama e estampa presas à forma montada, para não escorregarem quando o corpo anima.
   raiz.traverse(o=>{
     const m=o as T.Mesh;if(!m.isMesh)return;
@@ -128,5 +132,6 @@ export function montarBaseAvatarBlender(c:ConfigBaseAvatar=CONFIG_BASE_AVATAR,br
   });
   return {raiz,dispose:()=>{
     cabelo?.dispose();detalhes.dispose();camadas.dispose();g.dispose();pele.dispose();
+    objeto?.traverse(o=>{const m=o as T.Mesh;if(m.isMesh){m.geometry.dispose();(m.material as T.Material).dispose();}});
   }};
 }

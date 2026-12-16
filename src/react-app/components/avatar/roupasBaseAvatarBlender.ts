@@ -1,14 +1,14 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { FUNCOES } from "../../utils/avatar.ts";
-import { CORES_CALCA, CORES_CALCADO, PECAS_INTEIRAS, pecasAvatar, type AvatarConfigEstudio as AvatarConfig, type PecaBaixo, type PecaCima } from "../../utils/avatarEstudio.ts";
+import { CORES_CALCA, CORES_CALCADO, CORES_INTIMA, PECAS_INTEIRAS, pecasAvatar, type IntimaBaixo, type AvatarConfigEstudio as AvatarConfig, type PecaBaixo, type PecaCima } from "../../utils/avatarEstudio.ts";
 import { PALETA_ESTUDIO } from "../../utils/avatarEstudio.ts";
 import { esqueletoCorpoHumano, pesoBracoCorpoHumano } from "./corpoHumano.ts";
 import { subdividirTecido, type AtributoTecido } from "./subdivisaoTecido.ts";
 import { oclusaoCavidades } from "./oclusaoAvatar.ts";
 import { afastarDaPele, normaisCorpo, roupaSimulada, vestirRoupaSimulada } from "./roupasSimuladas.ts";
 import { POS_BASE_BLENDER } from "./dadosBaseAvatarBlender.ts";
-import { superficieEstudio, TECIDO_DA_PECA } from "./superficieEstudio3d.ts";
+import { SAPATO_ESTUDIO, superficieEstudio, TECIDO_DA_PECA } from "./superficieEstudio3d.ts";
 
 type Calcado = NonNullable<AvatarConfig["calcado"]>;
 type Vinculo = {a:number;b:number;t:number;barra:boolean};
@@ -85,6 +85,31 @@ function regiaoBaixo(barra:number,cintura=1.039){
     // A margem diagonal separa mãos e antebraços da cintura na malha original.
     const membro=T.MathUtils.lerp(.55,.208-ax-.72*Math.max(0,z-.085),suave(y,.685,.825));
     return Math.min(cintura-y,y-barra,membro,(.3-braco)*.2);
+  };
+}
+/** Roupa íntima de baixo: cós abaixo do umbigo e cava da perna subindo para o quadril (mais alta na calcinha). */
+function regiaoIntimaBaixo(tipo:IntimaBaixo){
+  if(tipo==="boxer")return regiaoBaixo(.66,.975);
+  if(tipo==="hotpants")return regiaoBaixo(.74,.955);
+  const cos=tipo==="calcinha"?.948:.962;
+  const [interna,externa]=tipo==="calcinha"?[.80,.885]:[.792,.9];
+  return (x:number,y:number,z:number,braco:number)=>{
+    const ax=Math.abs(x);
+    // a cava acompanha a perna: rente à virilha por dentro, alta no quadril por fora; atrás desce um pouco (cobre o glúteo)
+    const atras=1-suave(z,-.06,.0);
+    const cava=y-(T.MathUtils.lerp(interna,externa,suave(ax,.04,.15))-.03*atras*suave(ax,.02,.1));
+    const membro=T.MathUtils.lerp(.55,.208-ax-.72*Math.max(0,z-.085),suave(y,.685,.825));
+    return Math.min(cos-.006*(1-atras)-y,cava,membro,(.3-braco)*.2);
+  };
+}
+/** Sutiã: bojos até o alto do busto, faixa por baixo, alças sobre o ombro; o top é uma regata curta. */
+function regiaoSutia(){
+  return (x:number,y:number,z:number,braco:number)=>{
+    const ax=Math.abs(x), frente=suave(z,-.03,.05);
+    const topo=T.MathUtils.lerp(1.236,1.256+.075*suave(ax,.0,.075)-.045*suave(ax,.11,.16),frente);
+    const corpo=Math.min(y-1.192,topo-y);
+    const alca=Math.min(.010-Math.abs(ax-.088-.012*(1-frente)),1.5-y,y-1.2);
+    return Math.min(Math.max(corpo,alca),(.3-braco)*.2);
   };
 }
 function regiaoSapato(calcado:Calcado){
@@ -224,7 +249,7 @@ function drapear(coords:Float32Array,refs:Float32Array,n:number,tronco:number,pe
 
 /** Ferramentas de modelagem (Blender) desligam o caimento para partir da peça colada ao corpo. */
 /** caimento: drapeado das peças procedurais; alisar: passes que tiram do pano simulado os relevos miúdos da pele; definicao: subdivide o tecido simulado (malha mais lisa); afinar: quanto o pano simulado chega mais perto da pele. */
-export const AJUSTES_ROUPA={caimento:true,definicao:true,afinar:.0035,alisar:8,caimentoSimulado:.8};
+export const AJUSTES_ROUPA={caimento:true,definicao:true,afinar:.0025,encolher:.35,volume:.55,alisar:8,caimentoSimulado:.5};
 
 const corPadraoCalcado:Record<Calcado,string>={padrao:"#554439",botina:"#4b3d33",tenis:"#eee9da",social:"#261f21",casual:"#755741"};
 type Pintura = (cor:T.Color,x:number,y:number,z:number,barra:boolean)=>number; // devolve a força da estampa (0..1)
@@ -245,8 +270,8 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   const normal=new T.Vector3(), cor=new T.Color();
   const presos=new Set<number>();
   if(sim){
-    vestirRoupaSimulada(sim,p.array,n.array,idx.array,coords,normais,AJUSTES_ROUPA.afinar);
-    vestirRoupaSimulada(sim,orig,normaisCorpo(orig,idx.array),idx.array,refs,undefined,AJUSTES_ROUPA.afinar);
+    vestirRoupaSimulada(sim,p.array,n.array,idx.array,coords,normais,AJUSTES_ROUPA.afinar,AJUSTES_ROUPA.encolher);
+    vestirRoupaSimulada(sim,orig,normaisCorpo(orig,idx.array),idx.array,refs,undefined,AJUSTES_ROUPA.afinar,AJUSTES_ROUPA.encolher);
     for(let j=0;j<quantidade;j++){
       const i=j*3, barra=sim.borda[j]===1;
       if(barra)presos.add(j);
@@ -297,7 +322,7 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
   if(sim)suavizarTecido(coords,m.faces,quantidade,presos,AJUSTES_ROUPA.alisar);
   // Onde a pele passaria por fora do pano (axila, cava, quadril), ele é empurrado para fora, a 3 mm dela.
   // A mão e o braço só empurram as mangas: encostados na calça, não deformam o pano dela.
-  if(sim)afastarDaPele(coords,quantidade,p.array,n.array,.003,.025,Infinity,nome==="camisa"?undefined:pesoBracoCorpoHumano());
+  if(sim)afastarDaPele(coords,quantidade,p.array,n.array,.002,.025,Infinity,nome==="camisa"?undefined:pesoBracoCorpoHumano());
   let aoSim=sim?sim.ao.map(v=>.5+.5*v):undefined;
   // Mais definição: o pano simulado é subdividido (cada triângulo vira quatro), com as dobras mantidas e sem facetas.
   if(sim&&AJUSTES_ROUPA.definicao){
@@ -319,7 +344,7 @@ function camada(corpo:T.Mesh,nome:"camisa"|"calca"|"sapato",corte:Corte,base:T.C
     refs.set([x,y,z],i);
     normal.set(T.MathUtils.lerp(n.getX(a),n.getX(b),t),T.MathUtils.lerp(n.getY(a),n.getY(b),t),T.MathUtils.lerp(n.getZ(a),n.getZ(b),t)).normalize();
     normais.set([normal.x,normal.y,normal.z],i);
-    let volume=corte.volume+(barra?.002:0);
+    let volume=corte.volume*(nome==="sapato"?1:AJUSTES_ROUPA.volume)+(barra?.002:0);
     if(nome==="sapato")volume+=.012*suave(z,.035,.14);
     const rx=T.MathUtils.lerp(p.getX(a),p.getX(b),t), ry=T.MathUtils.lerp(p.getY(a),p.getY(b),t), rz=T.MathUtils.lerp(p.getZ(a),p.getZ(b),t);
     fontePeca.set([rx,ry,rz],i);
@@ -694,13 +719,39 @@ export function montarRoupasBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfi
       if(s)raiz.add(s);
     }
   }
+  // Roupa íntima só onde nada cobre aquela parte (sob saia e vestido ela aparece por baixo do pano solto).
+  const corIntima=new T.Color(CORES_INTIMA[c.corIntima??"branca"]);
+  const descoberto=!baixo||baixo==="saia"||baixo==="saiaLonga";
+  if(c.intimaBaixo&&descoberto){
+    const tipo=c.intimaBaixo, cos=tipo==="boxer"?.975:tipo==="hotpants"?.955:tipo==="calcinha"?.948:.962;
+    const malha=camada(corpo,"calca",{chave:"intima:"+tipo,volume:.0075,suavizar:3,regiao:regiaoIntimaBaixo(tipo)},corIntima,
+      (cor,_x,y,_z,barra)=>{
+        // Só escurece as bordas (cós e cava): a malha do corpo é larga demais para uma faixa de elástico reta.
+        if(barra)cor.multiplyScalar(y>cos-.03?.74:.85);
+        return 0;
+      },"lisa",{tecido:"malha"});
+    if(malha){malha.name="intimaBaixo";raiz.add(malha);}
+  }
+  if(c.intimaCima&&!cima){
+    const top=c.intimaCima==="top";
+    const malha=camada(corpo,"camisa",{chave:"intima:"+c.intimaCima,volume:top?.007:.0075,suavizar:3,
+      regiao:top?regiaoCima({...CORTES_CIMA.regata,barra:1.19,gola:"redonda"}):regiaoSutia()},corIntima,
+      (cor,x,_y,z,barra)=>{
+        const ax=Math.abs(x);
+        if(barra)cor.multiplyScalar(.82);                    // acabamento das bordas
+        else if(!top&&z>.02&&ax<.012)cor.multiplyScalar(.88); // centro entre os bojos
+        return 0;
+      },"lisa",{tecido:"malha"});
+    if(malha){malha.name="intimaCima";raiz.add(malha);}
+  }
   if(calcado){
     const malha=camada(corpo,"sapato",{chave:"sapato:"+calcado,volume:.016,suavizar:3,regiao:regiaoSapato(calcado)},new T.Color(c.corCalcado&&c.corCalcado!=="padrao"?CORES_CALCADO[c.corCalcado]:corPadraoCalcado[calcado]),
       (cor,_x,y)=>{
         const escuro=new T.Color(calcado==="tenis"||calcado==="casual"?"#a09e93":"#212227");
         if(y<.027)cor.lerp(escuro,.94);else if(y<.036)cor.lerp(escuro,.59);
-        return 0;
-      },"lisa");
+        // Sola lisa; o cabedal recebe cadarço, costura e recortes do tipo de calçado.
+        return y<.034?0:1;
+      },SAPATO_ESTUDIO[calcado]?.estampa??"lisa",{tecido:SAPATO_ESTUDIO[calcado]?.tecido});
     if(malha)raiz.add(malha);
   }
   if(c.acessorio==="radio")adicionarRadio(corpo,raiz,!!cima);

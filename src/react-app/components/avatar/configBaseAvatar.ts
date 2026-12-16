@@ -1,6 +1,7 @@
 import { ACESSORIOS, BARBAS, BOCAS, CABELOS, CORES_CAPACETE, DETALHES, ENFEITES, FORMATOS_OLHOS, FUNCOES, OLHOS, SOBRANCELHAS, TRACOS } from "../../utils/avatar.ts";
 import { BATONS_ESTUDIO as BATONS, CORES_CABELO_ESTUDIO as CORES_CABELO, CORES_CALCADO, FUNDOS_ESTUDIO as FUNDOS, PELES_ESTUDIO as PELES, TECIDOS } from "../../utils/avatarEstudio.ts";
 import { CALCADOS, CORES_CALCA, CORES_OLHOS, CORTES_ESTUDIO, ESTAMPAS, type AvatarConfigEstudio as AvatarConfig } from "../../utils/avatarEstudio.ts";
+import { CORES_INTIMA, CORES_TINTA, INTIMAS_BAIXO, INTIMAS_CIMA, OBJETOS, listaTatuagens } from "../../utils/avatarEstudio.ts";
 import { CAMPOS_CORPO, CAMPOS_ROSTO, PALETA_ESTUDIO, PECAS_BAIXO, PECAS_CIMA, ROUPAS_ESTUDIO, type CampoProporcao, type PecaBaixo, type PecaCima } from "../../utils/avatarEstudio.ts";
 
 export const CORES_PELE_BASE={original:"#ae8973",...PELES};
@@ -11,11 +12,12 @@ export { CORES_CABELO };
 const rosto={tracos:TRACOS,formatoOlhos:FORMATOS_OLHOS,olhos:OLHOS,corOlhos:Object.keys(CORES_OLHOS),sobrancelha:SOBRANCELHAS,
   boca:BOCAS,batom:Object.keys(BATONS),detalhe:DETALHES};
 const cabelo={barba:BARBAS,enfeite:ENFEITES};
-const roupa={estiloRoupa:ROUPAS_ESTUDIO,pecaCima:PECAS_CIMA,pecaBaixo:PECAS_BAIXO,corCalca:Object.keys(CORES_CALCA),estampa:ESTAMPAS,estampaBaixo:ESTAMPAS,calcado:CALCADOS,
+const roupa={estiloRoupa:ROUPAS_ESTUDIO,pecaCima:[...PECAS_CIMA,"nenhuma"],pecaBaixo:[...PECAS_BAIXO,"nenhuma"],
+  intimaCima:INTIMAS_CIMA,intimaBaixo:INTIMAS_BAIXO,corIntima:Object.keys(CORES_INTIMA),corTinta:Object.keys(CORES_TINTA),objeto:OBJETOS,corCalca:Object.keys(CORES_CALCA),estampa:ESTAMPAS,estampaBaixo:ESTAMPAS,calcado:CALCADOS,
   corCalcado:Object.keys(CORES_CALCADO),tecidoCima:TECIDOS,tecidoBaixo:TECIDOS,expressoesVivas:["nao"],
   funcao:Object.keys(FUNCOES),corCapacete:Object.keys(CORES_CAPACETE),acessorio:ACESSORIOS};
 const opcoes={...rosto,...cabelo,...roupa};
-type Aparencia=Pick<Partial<AvatarConfig>,keyof typeof opcoes|"capacete"|"colete">;
+type Aparencia=Pick<Partial<AvatarConfig>,keyof typeof opcoes|"capacete"|"colete"|"tatuagens">;
 export type ConfigBaseAvatar={
   medidas:Partial<Record<CampoProporcao,number>>;
   aparencia:Aparencia;
@@ -44,6 +46,8 @@ export function lerConfigBaseAvatar(json:string|null):ConfigBaseAvatar{
     }
     if(c.aparencia?.capacete===true)selecao.capacete=true;
     if(c.aparencia?.colete===true)selecao.colete=true;
+    const tatuagens=listaTatuagens(typeof c.aparencia?.tatuagens==="string"?c.aparencia.tatuagens:undefined);
+    if(tatuagens.length)selecao.tatuagens=tatuagens.join("+");
     return {medidas,aparencia:selecao,
       pele:pertence(CORES_PELE_BASE,c.pele)?c.pele:"original",
       roupa:pertence(CORES_ROUPA_BASE,c.roupa)?c.roupa:"original",

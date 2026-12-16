@@ -19,7 +19,7 @@ const vistas:Record<VistaAvatar3D,{alvo:number,dist:number,elevar:number}>={
 };
 export type LuzAvatar3D="neutra"|"janela"|"contraste";
 const luzes={
-  neutra:{principal:"#fff0df",apoio:"#e8efff",fundo:"#6c625b",key:2.34,amb:1.56,fill:.44,rim:1.37,x:-2.3},
+  neutra:{principal:"#fff0df",apoio:"#e8efff",fundo:"#6c625b",key:2.34,amb:1.56,fill:.5,rim:1.0,x:-2.3},
   janela:{principal:"#eaf2ff",apoio:"#fff0df",fundo:"#a18a77",key:2.48,amb:1.34,fill:.64,rim:.86,x:-3.8},
   contraste:{principal:"#fff0d5",apoio:"#c8ddff",fundo:"#4b454b",key:2.42,amb:.99,fill:.25,rim:1.79,x:2.6},
 };
@@ -66,8 +66,8 @@ export default function AvatarPalco({config,bracosLevantados=false,vista,angulo,
     gl.shadowMap.enabled=true;
     gl.shadowMap.type=T.PCFShadowMap;
     gl.shadowMap.autoUpdate=false;
-    gl.toneMapping=T.AgXToneMapping;
-    gl.toneMappingExposure=1.15;
+    gl.toneMapping=T.NeutralToneMapping;
+    gl.toneMappingExposure=1.4;
     gl.outputColorSpace=T.SRGBColorSpace;
     gl.debug.onShaderError=(_contexto,_programa,vertice,fragmento)=>{
       console.error("Avatar 3D: shader recusado, voltando ao acabamento simples.",_contexto.getShaderInfoLog(vertice),_contexto.getShaderInfoLog(fragmento));

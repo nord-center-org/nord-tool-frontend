@@ -17,10 +17,13 @@ import {BATONS_ESTUDIO,CAMPOS_CORPO,CONJUNTOS_ESTILO,CORES_CALCADO,PROPORCOES_ES
   ROTULOS_CALCADO,ROTULOS_CIMA,ROTULOS_ESTAMPA,ROTULOS_ROUPA,ROTULOS_TECIDO,TECIDOS,pecasAvatar,type CampoProporcao} from "@/react-app/utils/avatarEstudio";
 import { ACESSORIOS, BARBAS, BOCAS, CORES_CAPACETE, DETALHES, ENFEITES, FORMATOS_OLHOS, FUNCOES, OLHOS, SOBRANCELHAS, TRACOS } from "@/react-app/utils/avatar";
 import { CALCADOS, CORES_CALCA, CORES_OLHOS, ESTAMPAS } from "@/react-app/utils/avatarEstudio";
+import { CORES_INTIMA, CORES_TINTA, INTIMAS_BAIXO, INTIMAS_CIMA, LUGAR_TATUAGEM, OBJETOS, ROTULOS_INTIMA, ROTULOS_OBJETO, ROTULOS_TATUAGEM, TATUAGENS, listaTatuagens } from "@/react-app/utils/avatarEstudio";
 
 const travasRotulos={rosto:"Rosto",cabelo:"Cabelo",roupa:"Corpo e roupa"} as const;
 const nomes=new Proxy({} as Record<string,string>,{get:(_,k)=>typeof k==="string"?nomeOpcao(k):undefined});
 const ACESSORIOS_ROSTO=["oculos","oculosSol","oculosSeguranca","mascara","brinco","lapis","protetorAuricular"] as const;
+const ROTULOS_COR_INTIMA:Record<string,string>={branca:"Branca",preta:"Preta",nude:"Nude",cinza:"Cinza",marinho:"Azul-marinho",vinho:"Vinho",rosa:"Rosa",vermelha:"Vermelha",azul:"Azul",verde:"Verde"};
+const ROTULOS_TINTA:Record<string,string>={preta:"Preta",azulada:"Preta azulada",verde:"Verde escura",vermelha:"Vermelha",colorida:"Colorida"};
 const um=<K,>(lista:readonly K[])=>lista[Math.floor(Math.random()*lista.length)];
 type Angulo="frente"|"tres"|"perfil"|"costas";
 const botao="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 aria-pressed:border-teal-800 aria-pressed:bg-teal-50 aria-pressed:text-teal-900";
@@ -112,21 +115,31 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
       mudar({medidas});return;
     }
     switch(chave){
+      case "sexo:sexo":{const f=Math.random()<.5;mudar({medidas:{...config.medidas,genero:f?12:88},aparencia:{...ap,tracos:f?"feminino":"masculino"}});return;}
       case "corpo:prontos":mudar({medidas:{...config.medidas,...um(CORPOS_PRONTOS).medidas}});return;
-      case "rosto:pele":mudar({pele:um(Object.keys(CORES_PELE_BASE) as ConfigBaseAvatar["pele"][])});return;
+      case "corpo:pele":mudar({pele:um(Object.keys(CORES_PELE_BASE) as ConfigBaseAvatar["pele"][])});return;
       case "rosto:sobrancelhas":ap.sobrancelha=um(SOBRANCELHAS);break;
       case "rosto:expressoes":ap.olhos=um(OLHOS);ap.boca=um(BOCAS);break;
       case "cabelo:corte":mudar({cabelo:um(CORTES_BASE.filter(k=>k!=="careca"))});return;
       case "cabelo:cor":mudar({corCabelo:um(Object.keys(CORES_CABELO) as ConfigBaseAvatar["corCabelo"][])});return;
       case "cabelo:barba":ap.barba=um(BARBAS);break;
-      case "roupa:looks":{const v=um(ROUPAS_ESTUDIO);const c=CONJUNTOS_ESTILO[v];Object.assign(ap,{estiloRoupa:v,pecaCima:c.cima,pecaBaixo:c.baixo});break;}
-      case "roupa:cima":ap.pecaCima=um(GRUPOS_CIMA.flatMap(g=>g.itens));ap.estampa=Math.random()<.5?"lisa":um(ESTAMPAS);ap.tecidoCima="padrao";
+      case "tronco:looks":{const v=um(ROUPAS_ESTUDIO);const c=CONJUNTOS_ESTILO[v];Object.assign(ap,{estiloRoupa:v,pecaCima:c.cima,pecaBaixo:c.baixo});break;}
+      case "tronco:pecas":case "tronco:acabamento":ap.pecaCima=um(GRUPOS_CIMA.flatMap(g=>g.itens));ap.estampa=Math.random()<.5?"lisa":um(ESTAMPAS);ap.tecidoCima="padrao";
         mudar({aparencia:ap,roupa:um(Object.keys(CORES_ROUPA_BASE) as ConfigBaseAvatar["roupa"][])});return;
-      case "roupa:baixo":ap.pecaBaixo=um(GRUPOS_BAIXO.flatMap(g=>g.itens));ap.corCalca=um(Object.keys(CORES_CALCA) as (keyof typeof CORES_CALCA)[]);break;
-      case "roupa:calcados":ap.calcado=um(CALCADOS.filter(k=>k!=="padrao"));ap.corCalcado=um(Object.keys(CORES_CALCADO) as (keyof typeof CORES_CALCADO)[]);break;
+      case "pernas:pecas":case "pernas:acabamento":ap.pecaBaixo=um(GRUPOS_BAIXO.flatMap(g=>g.itens));ap.corCalca=um(Object.keys(CORES_CALCA) as (keyof typeof CORES_CALCA)[]);break;
+      case "sapatos:modelo":case "sapatos:cor":ap.calcado=um(CALCADOS.filter(k=>k!=="padrao"));ap.corCalcado=um(Object.keys(CORES_CALCADO) as (keyof typeof CORES_CALCADO)[]);break;
       case "acessorios:rosto":ap.acessorio=Math.random()<.3?undefined:um(ACESSORIOS_ROSTO);break;
       case "acessorios:enfeites":ap.enfeite=um(ENFEITES);break;
       case "acessorios:obra":ap.funcao=um(Object.keys(FUNCOES) as (keyof typeof FUNCOES)[]);break;
+      case "intimas:pecas":case "intimas:cor":{const f=(config.medidas.genero??50)<50;
+        ap.intimaBaixo=f?um(["calcinha","hotpants"] as const):um(["cueca","boxer"] as const);ap.intimaCima=f?um(INTIMAS_CIMA):undefined;
+        ap.corIntima=um(Object.keys(CORES_INTIMA) as (keyof typeof CORES_INTIMA)[]);break;}
+      case "tatuagens:desenhos":ap.tatuagens=TATUAGENS.filter(()=>Math.random()<.3).join("+")||um(TATUAGENS);break;
+      case "tatuagens:tinta":ap.corTinta=um(Object.keys(CORES_TINTA) as (keyof typeof CORES_TINTA)[]);break;
+      case "objetos:mao":ap.objeto=Math.random()<.2?undefined:um(OBJETOS);break;
+      case "animacoes:animacao":setAnimacao(um(ANIMACOES_AVATAR).chave);setBracosLevantados(false);return;
+      case "animacoes:pose":setBracosLevantados(Math.random()<.5);setAnimacao(undefined);return;
+      case "cena:luz":setLuz(um(["neutra","janela","contraste"] as const));return;
       case "cena:fundo":mudar({fundo:um(Object.keys(FUNDOS_BASE) as ConfigBaseAvatar["fundo"][])});return;
       default:{const formatos=chave==="rosto:olhos";if(formatos){ap.formatoOlhos=um(FORMATOS_OLHOS);ap.corOlhos=um(Object.keys(CORES_OLHOS) as (keyof typeof CORES_OLHOS)[]);}}
     }
@@ -139,12 +152,18 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
         <p className="text-xs text-slate-500">Um ponto de partida. Depois ajuste cada medida em Forma e Físico.</p>
         <div className="flex flex-wrap gap-2">{CORPOS_PRONTOS.map(c=><button key={c.chave} type="button" className={botao} onClick={()=>mudar({medidas:{...config.medidas,...c.medidas}})}>{c.rotulo}</button>)}</div>
       </>;
+      case "sexo:sexo":return <>
+        <p className="text-xs text-slate-500">Escolha a base do corpo. O controle abaixo mistura as duas formas para um meio-termo.</p>
+        {escolhas(["feminino","masculino"] as const,(config.medidas.genero??50)<=30?"feminino":(config.medidas.genero??50)>=70?"masculino":undefined,
+          v=>mudar({medidas:{...config.medidas,genero:v==="feminino"?12:v==="masculino"?88:50},aparencia:{...config.aparencia,tracos:v}}),{feminino:"Feminino",masculino:"Masculino"},"Misto")}
+        {sliders(sl)}
+      </>;
       case "corpo:forma":case "corpo:fisico":return sliders(sl);
       case "rosto:formato":return <>
         {cabecalhos("Traços",escolhas(TRACOS,config.aparencia.tracos,v=>aparencia("tracos",v),nomes,"Da base"))}
         {sliders(sl)}
       </>;
-      case "rosto:pele":return <>
+      case "corpo:pele":return <>
         {cabecalhos("Tom de pele",amostras(CORES_PELE_BASE,config.pele,pele=>mudar({pele}),"Pele"))}
         {cabecalhos("Detalhes da pele",escolhas(DETALHES.filter(k=>k!=="nenhum"),config.aparencia.detalhe,v=>aparencia("detalhe",v),nomes,"Sem detalhes"))}
       </>;
@@ -178,33 +197,72 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
         </>;
       }
       case "cabelo:barba":return escolhas(BARBAS.filter(k=>k!=="nenhuma"),config.aparencia.barba,v=>aparencia("barba",v),nomes,"Sem barba");
-      case "roupa:looks":return <>
+      case "tronco:looks":return <>
         <p className="text-xs text-slate-500">Um atalho que veste as duas partes de uma vez. Depois troque peça por peça.</p>
         {escolhas(ROUPAS_ESTUDIO,config.aparencia.estiloRoupa,v=>{
           const conjunto=v?CONJUNTOS_ESTILO[v]:undefined;
           mudar({aparencia:{...config.aparencia,estiloRoupa:v,pecaCima:conjunto?.cima,pecaBaixo:conjunto?.baixo,colete:v==="obra"?true:undefined}});
         },ROTULOS_ROUPA,"Sem roupa")}
       </>;
-      case "roupa:cima":return <>
+      case "tronco:pecas":return <>
+        {escolhas(["nenhuma"] as const,config.aparencia.pecaCima==="nenhuma"?"nenhuma":undefined,()=>mudar({aparencia:{...config.aparencia,pecaCima:"nenhuma"}}),{nenhuma:"Sem peça"})}
         {grupos(GRUPOS_CIMA,GRUPOS_CIMA.flatMap(g=>g.itens),vestido.cima,v=>mudar({aparencia:{...config.aparencia,pecaCima:v,estiloRoupa:config.aparencia.estiloRoupa??(v?"casual":undefined)}}),ROTULOS_CIMA)}
-        {vestido.cima&&<>
-          {cabecalhos("Cor",amostras(CORES_ROUPA_BASE,config.roupa,roupa=>mudar({roupa}),"Parte de cima"))}
-          {cabecalhos("Tecido",escolhas(TECIDOS,config.aparencia.tecidoCima??"padrao",v=>aparencia("tecidoCima",v==="padrao"?undefined:v),ROTULOS_TECIDO))}
-          {cabecalhos("Estampa",escolhas(ESTAMPAS,config.aparencia.estampa??"lisa",v=>aparencia("estampa",v),ROTULOS_ESTAMPA))}
-        </>}
       </>;
-      case "roupa:baixo":return !vestido.cima||vestido.inteira?<p className="text-sm text-slate-500">{vestido.inteira?"Vestidos e macacão já cobrem a parte de baixo.":"Escolha antes uma parte de cima ou um look pronto."}</p>:<>
+      case "tronco:acabamento":return !vestido.cima?<p className="text-sm text-slate-500">Escolha uma peça em Peças para mudar cor, tecido e estampa.</p>:<>
+        {cabecalhos("Cor",amostras(CORES_ROUPA_BASE,config.roupa,roupa=>mudar({roupa}),"Tronco"))}
+        {cabecalhos("Tecido",escolhas(TECIDOS,config.aparencia.tecidoCima??"padrao",v=>aparencia("tecidoCima",v==="padrao"?undefined:v),ROTULOS_TECIDO))}
+        {cabecalhos("Estampa",escolhas(ESTAMPAS,config.aparencia.estampa??"lisa",v=>aparencia("estampa",v),ROTULOS_ESTAMPA))}
+      </>;
+      case "pernas:pecas":return vestido.inteira?<p className="text-sm text-slate-500">Vestidos e macacão já cobrem as pernas. Troque a peça em Tronco para escolher aqui.</p>:<>
+        {escolhas(["nenhuma"] as const,config.aparencia.pecaBaixo==="nenhuma"?"nenhuma":undefined,()=>aparencia("pecaBaixo","nenhuma"),{nenhuma:"Sem peça"})}
         {grupos(GRUPOS_BAIXO,GRUPOS_BAIXO.flatMap(g=>g.itens),vestido.baixo,v=>aparencia("pecaBaixo",v),ROTULOS_BAIXO)}
+      </>;
+      case "pernas:acabamento":return !vestido.baixo?<p className="text-sm text-slate-500">Escolha uma peça em Peças para mudar cor, tecido e estampa.</p>:<>
         {cabecalhos("Cor",<>{escolhas(["padrao"] as const,config.aparencia.corCalca??"padrao",v=>aparencia("corCalca",v),ROTULOS_CALCA)}
-          <div className="mt-2">{amostras(CORES_CALCA,config.aparencia.corCalca,v=>aparencia("corCalca",v),"Parte de baixo",undefined,ROTULOS_CALCA)}</div></>)}
+          <div className="mt-2">{amostras(CORES_CALCA,config.aparencia.corCalca,v=>aparencia("corCalca",v),"Pernas",undefined,ROTULOS_CALCA)}</div></>)}
         {cabecalhos("Tecido",escolhas(TECIDOS,config.aparencia.tecidoBaixo??"padrao",v=>aparencia("tecidoBaixo",v==="padrao"?undefined:v),ROTULOS_TECIDO))}
         {cabecalhos("Estampa",escolhas(ESTAMPAS,config.aparencia.estampaBaixo??"lisa",v=>aparencia("estampaBaixo",v==="lisa"?undefined:v),ROTULOS_ESTAMPA))}
       </>;
-      case "roupa:calcados":return <>
-        {escolhas(CALCADOS,config.aparencia.calcado,v=>aparencia("calcado",v),ROTULOS_CALCADO,"Descalço")}
-        {config.aparencia.calcado&&cabecalhos("Cor do calçado",<>{escolhas(["padrao"] as const,config.aparencia.corCalcado??"padrao",v=>aparencia("corCalcado",v),nomes)}
-          <div className="mt-2">{amostras(CORES_CALCADO,config.aparencia.corCalcado,v=>aparencia("corCalcado",v),"Calçado")}</div></>)}
+      case "sapatos:modelo":return escolhas(CALCADOS,config.aparencia.calcado,v=>aparencia("calcado",v),ROTULOS_CALCADO,"Descalço");
+      case "sapatos:cor":return !config.aparencia.calcado?<p className="text-sm text-slate-500">Escolha um modelo para mudar a cor.</p>:<>
+        {escolhas(["padrao"] as const,config.aparencia.corCalcado??"padrao",v=>aparencia("corCalcado",v),nomes)}
+        {amostras(CORES_CALCADO,config.aparencia.corCalcado,v=>aparencia("corCalcado",v),"Sapato")}
       </>;
+      case "intimas:pecas":return <>
+        <p className="text-xs text-slate-500">Aparecem quando o tronco ou as pernas ficam sem peça, ou por baixo de uma saia.</p>
+        {cabecalhos("Parte de baixo",escolhas(INTIMAS_BAIXO,config.aparencia.intimaBaixo,v=>aparencia("intimaBaixo",v),ROTULOS_INTIMA,"Nenhuma"))}
+        {cabecalhos("Parte de cima",escolhas(INTIMAS_CIMA,config.aparencia.intimaCima,v=>aparencia("intimaCima",v),ROTULOS_INTIMA,"Nenhuma"))}
+      </>;
+      case "intimas:cor":return amostras(CORES_INTIMA,config.aparencia.corIntima,v=>aparencia("corIntima",v),"Roupa íntima",undefined,ROTULOS_COR_INTIMA);
+      case "tatuagens:desenhos":{
+        const atuais=listaTatuagens(config.aparencia.tatuagens);
+        return <>
+          <p className="text-xs text-slate-500">Escolha quantas quiser. A tinta segue o corpo em qualquer forma e movimento.</p>
+          <div className="grid gap-2 sm:grid-cols-2">{TATUAGENS.map(k=><label key={k} className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700">
+            <input type="checkbox" className="accent-teal-700" checked={atuais.includes(k)}
+              onChange={e=>aparencia("tatuagens",(e.target.checked?[...atuais,k]:atuais.filter(x=>x!==k)).join("+")||undefined)}/>
+            <span>{ROTULOS_TATUAGEM[k]}<span className="block text-[11px] font-normal text-slate-500">{LUGAR_TATUAGEM[k]}</span></span>
+          </label>)}</div>
+          {atuais.length>0&&<button type="button" className={botao} onClick={()=>aparencia("tatuagens",undefined)}>Tirar todas</button>}
+        </>;
+      }
+      case "tatuagens:tinta":return amostras(CORES_TINTA,config.aparencia.corTinta??"preta",v=>aparencia("corTinta",v),"Tinta",undefined,ROTULOS_TINTA);
+      case "objetos:mao":return <>
+        <p className="text-xs text-slate-500">Vai na mão esquerda e acompanha as animações. A direita fica livre para acenar.</p>
+        {escolhas(OBJETOS,config.aparencia.objeto,v=>aparencia("objeto",v),ROTULOS_OBJETO,"Mãos livres")}
+      </>;
+      case "animacoes:animacao":return <>
+        <p className="text-xs text-slate-500">Toque de novo na animação para parar.</p>
+        <div className="flex flex-wrap gap-2">{ANIMACOES_AVATAR.map(x=><button key={x.chave} type="button" className={botao} aria-pressed={animacao===x.chave}
+          onClick={()=>{const nova=animacao===x.chave?undefined:x.chave;setAnimacao(nova);if(nova){setBracosLevantados(false);setVista("corpo");}}}>{x.rotulo}</button>)}</div>
+      </>;
+      case "animacoes:pose":return <div className="flex flex-wrap gap-2">
+        {([{v:false,t:"Braços abaixados"},{v:true,t:"Braços levantados"}] as const).map(x=><button key={x.t} type="button"
+          className={botao} aria-pressed={!animacao&&bracosLevantados===x.v} onClick={()=>{setBracosLevantados(x.v);setAnimacao(undefined);setVista("corpo");setReenquadrar(v=>v+1);}}>{x.t}</button>)}
+      </div>;
+      case "cena:luz":return <div className="flex flex-wrap gap-2">
+        {([{v:"neutra",t:"Neutra"},{v:"janela",t:"Janela"},{v:"contraste",t:"Contraste"}] as const).map(x=><button key={x.v} type="button" onClick={()=>setLuz(x.v)} aria-pressed={luz===x.v} className={botao}>{x.t}</button>)}
+      </div>;
       case "acessorios:rosto":return escolhas(ACESSORIOS_ROSTO.filter(k=>(ACESSORIOS as readonly string[]).includes(k)),config.aparencia.acessorio as (typeof ACESSORIOS_ROSTO)[number]|undefined,v=>{
         aparencia("acessorio",v);if(v)setVista("rosto");
       },nomes,"Sem acessórios");
@@ -248,21 +306,7 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
             {([{v:"corpo",t:"Corpo inteiro"},{v:"rosto",t:"Aproximar rosto"},{v:"maos",t:"Mãos e tecido"},{v:"calcados",t:"Pés"}] as const).map(x=><button key={x.v} type="button" onClick={()=>setVista(x.v)} aria-pressed={vista===x.v} className={botao}>{x.t}</button>)}
             {([{v:"frente",t:"Frente"},{v:"tres",t:"3/4"},{v:"perfil",t:"Perfil"},{v:"costas",t:"Costas"}] as const).map(x=><button key={x.v} type="button" onClick={()=>setAngulo(x.v)} aria-pressed={angulo===x.v} className={botao}>{x.t}</button>)}
           </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Posição dos braços">
-            <span className="text-xs text-slate-500">Pose</span>
-            {([{v:true,t:"Braços levantados"},{v:false,t:"Braços abaixados"}] as const).map(x=><button key={x.t} type="button"
-              className={botao} aria-pressed={bracosLevantados===x.v} onClick={()=>{setBracosLevantados(x.v);if(x.v)setAnimacao(undefined);setVista("corpo");setReenquadrar(v=>v+1);}}>{x.t}</button>)}
-          </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Animação de exemplo">
-            <span className="text-xs text-slate-500">Animação</span>
-            {ANIMACOES_AVATAR.map(x=><button key={x.chave} type="button" className={botao} aria-pressed={animacao===x.chave}
-              onClick={()=>{const nova=animacao===x.chave?undefined:x.chave;setAnimacao(nova);if(nova){setBracosLevantados(false);setVista("corpo");}}}>{x.rotulo}</button>)}
-          </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Iluminação da prévia">
-            <span className="text-xs text-slate-500">Luz</span>
-            {([{v:"neutra",t:"Neutra"},{v:"janela",t:"Janela"},{v:"contraste",t:"Contraste"}] as const).map(x=><button key={x.v} type="button" onClick={()=>setLuz(x.v)} aria-pressed={luz===x.v} className={botao}>{x.t}</button>)}
-            <button type="button" onClick={()=>setReenquadrar(v=>v+1)} className={botao}>Reenquadrar</button>
-          </div>
+          <div className="flex justify-end"><button type="button" onClick={()=>setReenquadrar(v=>v+1)} className={botao}>Reenquadrar</button></div>
           <p className="text-xs text-slate-500">Arraste para mover. Use o botão direito para girar, e a roda ou a pinça para aproximar.</p>
           <div className="flex gap-2">
             <button type="button" disabled={Object.values(travas).every(Boolean)} onClick={()=>mudar(gerarBaseAvatar(config,travas))}
@@ -288,15 +332,16 @@ function Estudio({conta,nome}:{conta:number;nome:string}){
         </div>
       </section>
       <div className="min-w-0 space-y-4">
-        <nav className="grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label="Partes do avatar">
-          {PARTES_EDITOR.map(p=><button key={p.id} type="button" aria-pressed={aba===p.id} onClick={()=>{setAba(p.id);if(p.id!=="cena")setVista(p.id==="corpo"||p.id==="roupa"?"corpo":"rosto");}}
-            className={botao+" min-h-16 p-2 text-left"}>{p.rotulo}<span className="mt-1 block text-[11px] font-normal">{p.dica}</span></button>)}
+        <nav className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Categorias do avatar">
+          {PARTES_EDITOR.map(p=><button key={p.id} type="button" role="tab" aria-selected={aba===p.id} title={p.dica} onClick={()=>{setAba(p.id);
+            if(p.id==="rosto"||p.id==="cabelo")setVista("rosto");else if(p.id==="sapatos")setVista("calcados");else if(p.id==="objetos")setVista("maos");else if(p.id!=="cena")setVista("corpo");}}
+            className={botao+" shrink-0 snap-start whitespace-nowrap aria-selected:border-teal-800 aria-selected:bg-teal-50 aria-selected:text-teal-900"}>{p.rotulo}</button>)}
         </nav>
         {(()=>{
           const parte=PARTES_EDITOR.find(p=>p.id===aba)!;
           const secao=secoes[aba]??parte.secoes[0].id;
           const chave=aba+":"+secao;
-          return <section aria-label={parte.rotulo} className="rounded-3xl border border-slate-200 bg-white shadow-sm">
+          return <section aria-label={parte.rotulo+": "+parte.dica} className="rounded-3xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3" role="tablist" aria-label={"Seções de "+parte.rotulo}>
               {parte.secoes.map(x=><button key={x.id} type="button" role="tab" aria-selected={secao===x.id} onClick={()=>setSecoes({...secoes,[aba]:x.id})}
                 className="min-h-9 rounded-full px-3 text-xs font-bold text-slate-600 hover:bg-slate-100 aria-selected:bg-teal-700 aria-selected:text-white">{x.rotulo}</button>)}

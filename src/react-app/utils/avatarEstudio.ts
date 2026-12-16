@@ -31,6 +31,33 @@ export type CorCalcado=keyof typeof CORES_CALCADO;
 export type CorCalca=keyof typeof CORES_CALCA;
 export const CALCADOS=["padrao","botina","tenis","casual","social"] as const;
 export type Calcado=(typeof CALCADOS)[number];
+
+/** Roupas íntimas: aparecem quando não há peça por cima naquela parte do corpo. */
+export const INTIMAS_BAIXO=["cueca","boxer","calcinha","hotpants"] as const;
+export type IntimaBaixo=(typeof INTIMAS_BAIXO)[number];
+export const INTIMAS_CIMA=["sutia","top"] as const;
+export type IntimaCima=(typeof INTIMAS_CIMA)[number];
+export const ROTULOS_INTIMA:Record<IntimaBaixo|IntimaCima,string>={cueca:"Cueca slip",boxer:"Cueca boxer",calcinha:"Calcinha",hotpants:"Calcinha caleçon",sutia:"Sutiã",top:"Top"};
+export const CORES_INTIMA={branca:"#efece6",preta:"#1f1f24",nude:"#c9a48b",cinza:"#8e9298",marinho:"#26324f",vinho:"#7a2f42",rosa:"#e3a1b6",vermelha:"#a8282f",azul:"#5076b2",verde:"#4b7753"} as const;
+export type CorIntima=keyof typeof CORES_INTIMA;
+/** Tatuagens: desenhadas na pele e presas ao corpo (acompanham a animação). Pode haver várias ao mesmo tempo. */
+export const TATUAGENS=["bracadeira","mangaFloral","rosaPeito","mandalaCostas","andorinhas","pulso","tornozelo","nuca","costela"] as const;
+export type Tatuagem=(typeof TATUAGENS)[number];
+export const ROTULOS_TATUAGEM:Record<Tatuagem,string>={bracadeira:"Bracelete tribal",mangaFloral:"Antebraço floral",rosaPeito:"Rosa no peito",
+  mandalaCostas:"Mandala nas costas",andorinhas:"Andorinhas na clavícula",pulso:"Coração no pulso",tornozelo:"Tornozeleira",nuca:"Símbolo na nuca",costela:"Frase na costela"};
+export const LUGAR_TATUAGEM:Record<Tatuagem,string>={bracadeira:"Braço esquerdo",mangaFloral:"Antebraço direito",rosaPeito:"Peito",mandalaCostas:"Costas",
+  andorinhas:"Clavículas",pulso:"Pulso esquerdo",tornozelo:"Tornozelo direito",nuca:"Nuca",costela:"Lateral do tronco"};
+export const CORES_TINTA={preta:"#1b1d24",azulada:"#22304a",verde:"#1f4a3a",vermelha:"#7a1f24",colorida:"#7a3f8f"} as const;
+export type CorTinta=keyof typeof CORES_TINTA;
+/** Lê a lista de tatuagens guardada como "a+b+c", sem repetir e sem nomes desconhecidos. */
+export function listaTatuagens(v:string|undefined):Tatuagem[]{
+  if(!v)return [];
+  return [...new Set(v.split("+"))].filter((k):k is Tatuagem=>(TATUAGENS as readonly string[]).includes(k));
+}
+/** Objetos na mão esquerda (a direita fica livre para acenar). */
+export const OBJETOS=["celular","prancheta","caneca","trena","garrafa","livro","capaceteMao"] as const;
+export type Objeto=(typeof OBJETOS)[number];
+export const ROTULOS_OBJETO:Record<Objeto,string>={celular:"Celular",prancheta:"Prancheta",caneca:"Caneca de café",trena:"Trena",garrafa:"Garrafa de água",livro:"Livro",capaceteMao:"Capacete na mão"};
 export const ROUPAS_ESTUDIO = ["funcao","casual","social","esportivo","obra"] as const;
 export const CORES_ESTUDIO = ["funcao","petroleo","azul","verde","terracota","areia","violeta","vinho","grafite",
   "preto","branco","offWhite","cinzaMescla","marinho","azulCeu","turquesa","verdeOliva","verdeMenta","mostarda","amarelo","laranja","vermelho","rosa","rosaClaro","lilas","caramelo","marrom","bege"] as const;
@@ -73,8 +100,15 @@ export const CONJUNTOS_ESTILO:Record<(typeof ROUPAS_ESTUDIO)[number],{cima:PecaC
 };
 export type AvatarConfigEstudio=Omit<AvatarConfig,"corOlhos"|"batom">&{
   batom?:keyof typeof BATONS_ESTUDIO;
-  pecaCima?:PecaCima;
-  pecaBaixo?:PecaBaixo;
+  /** "nenhuma" tira a peça mesmo quando um look pronto traria uma. */
+  pecaCima?:PecaCima|"nenhuma";
+  pecaBaixo?:PecaBaixo|"nenhuma";
+  intimaCima?:IntimaCima;
+  intimaBaixo?:IntimaBaixo;
+  corIntima?:CorIntima;
+  tatuagens?:string;
+  corTinta?:CorTinta;
+  objeto?:Objeto;
   colete?:boolean;
   corOlhos:keyof typeof CORES_OLHOS;
   estiloRoupa?:(typeof ROUPAS_ESTUDIO)[number];
@@ -92,8 +126,8 @@ export type AvatarConfigEstudio=Omit<AvatarConfig,"corOlhos"|"batom">&{
 /** Peças vestidas: as escolhas de peça mandam; sem elas, o estilo pronto antigo vira um conjunto. */
 export function pecasAvatar(c:Pick<AvatarConfigEstudio,"estiloRoupa"|"pecaCima"|"pecaBaixo">){
   const conjunto=c.estiloRoupa?CONJUNTOS_ESTILO[c.estiloRoupa]:undefined;
-  const cima=c.pecaCima??conjunto?.cima;
+  const cima=c.pecaCima==="nenhuma"?undefined:c.pecaCima??conjunto?.cima;
   const inteira=!!cima&&PECAS_INTEIRAS.includes(cima);
-  const baixo:PecaBaixo|undefined=inteira?undefined:c.pecaBaixo??conjunto?.baixo??(cima?"calca":undefined);
+  const baixo:PecaBaixo|undefined=inteira||c.pecaBaixo==="nenhuma"?undefined:c.pecaBaixo??conjunto?.baixo??(cima?"calca":undefined);
   return {cima,baixo,inteira};
 }

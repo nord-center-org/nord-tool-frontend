@@ -8,21 +8,30 @@ import type { CampoProporcao, PecaBaixo, PecaCima } from "../../utils/avatarEstu
 import { ROTULOS_CORTE } from "../../utils/avatarEstudio.ts";
 
 export const PARTES_EDITOR = [
-  { id: "corpo", rotulo: "Corpo", dica: "Altura, peso e forma", secoes: [{ id: "prontos", rotulo: "Corpos prontos" }, { id: "forma", rotulo: "Forma" }, { id: "fisico", rotulo: "Físico" }] },
-  { id: "rosto", rotulo: "Rosto", dica: "Formato, olhos, boca e pele", secoes: [
-    { id: "formato", rotulo: "Formato" }, { id: "pele", rotulo: "Pele" }, { id: "olhos", rotulo: "Olhos" }, { id: "sobrancelhas", rotulo: "Sobrancelhas" },
+  { id: "sexo", rotulo: "Sexo", dica: "Feminino, masculino ou misto", secoes: [{ id: "sexo", rotulo: "Sexo" }] },
+  { id: "corpo", rotulo: "Corpo", dica: "Forma, físico e pele", secoes: [
+    { id: "prontos", rotulo: "Corpos prontos" }, { id: "forma", rotulo: "Forma" }, { id: "fisico", rotulo: "Físico" }, { id: "pele", rotulo: "Pele" }] },
+  { id: "rosto", rotulo: "Rosto", dica: "Formato, olhos e boca", secoes: [
+    { id: "formato", rotulo: "Formato" }, { id: "olhos", rotulo: "Olhos" }, { id: "sobrancelhas", rotulo: "Sobrancelhas" },
     { id: "boca", rotulo: "Nariz e boca" }, { id: "expressoes", rotulo: "Expressões" }] },
+  { id: "tatuagens", rotulo: "Tatuagens", dica: "Desenhos e cor da tinta", secoes: [{ id: "desenhos", rotulo: "Desenhos" }, { id: "tinta", rotulo: "Tinta" }] },
   { id: "cabelo", rotulo: "Cabelo", dica: "Corte, cor e barba", secoes: [{ id: "corte", rotulo: "Corte" }, { id: "cor", rotulo: "Cor" }, { id: "barba", rotulo: "Barba" }] },
-  { id: "roupa", rotulo: "Roupa", dica: "Peças, tecidos e cores", secoes: [
-    { id: "looks", rotulo: "Looks prontos" }, { id: "cima", rotulo: "Parte de cima" }, { id: "baixo", rotulo: "Parte de baixo" }, { id: "calcados", rotulo: "Calçados" }] },
+  { id: "intimas", rotulo: "Íntimas", dica: "Roupa de baixo e sutiã", secoes: [{ id: "pecas", rotulo: "Peças" }, { id: "cor", rotulo: "Cor" }] },
+  { id: "tronco", rotulo: "Tronco", dica: "Camisetas, camisas e vestidos", secoes: [
+    { id: "pecas", rotulo: "Peças" }, { id: "looks", rotulo: "Looks prontos" }, { id: "acabamento", rotulo: "Cor e tecido" }] },
+  { id: "pernas", rotulo: "Pernas", dica: "Calças, shorts e saias", secoes: [{ id: "pecas", rotulo: "Peças" }, { id: "acabamento", rotulo: "Cor e tecido" }] },
+  { id: "sapatos", rotulo: "Sapatos", dica: "Modelo e cor", secoes: [{ id: "modelo", rotulo: "Modelo" }, { id: "cor", rotulo: "Cor" }] },
   { id: "acessorios", rotulo: "Acessórios", dica: "Óculos, enfeites e obra", secoes: [{ id: "rosto", rotulo: "No rosto" }, { id: "enfeites", rotulo: "Enfeites" }, { id: "obra", rotulo: "Obra e função" }] },
-  { id: "cena", rotulo: "Cenário", dica: "Fundo da prévia", secoes: [{ id: "fundo", rotulo: "Fundo" }] },
+  { id: "objetos", rotulo: "Objetos", dica: "O que levar na mão", secoes: [{ id: "mao", rotulo: "Na mão" }] },
+  { id: "animacoes", rotulo: "Animações", dica: "Andar, acenar e poses", secoes: [{ id: "animacao", rotulo: "Animação" }, { id: "pose", rotulo: "Pose parada" }] },
+  { id: "cena", rotulo: "Cenário", dica: "Fundo e luz", secoes: [{ id: "fundo", rotulo: "Fundo" }, { id: "luz", rotulo: "Luz" }] },
 ] as const;
 export type ParteEditor = (typeof PARTES_EDITOR)[number]["id"];
 
 /** Sliders de cada seção. */
 export const SLIDERS_SECAO: Record<string, readonly CampoProporcao[]> = {
-  "corpo:forma": ["genero", "alturaCorpo", "peso"],
+  "sexo:sexo": ["genero"],
+  "corpo:forma": ["alturaCorpo", "peso"],
   "corpo:fisico": ["musculatura", "proporcoes", "busto"],
   "rosto:formato": ["larguraRosto", "alturaRosto", "mandibula", "queixo", "macas", "orelhas"],
   "rosto:olhos": ["tamanhoOlho", "distanciaOlhos"],

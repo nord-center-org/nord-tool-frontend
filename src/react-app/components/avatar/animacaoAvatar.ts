@@ -40,6 +40,15 @@ function chaves(u: number, quadros: [number, Record<string, V3>, number?][]): Po
   return { ossos, altura: misturar(ha, hb, t) };
 }
 
+/** Ajustes do aceno (frações do giro do braço e quanto a clavícula sobe). */
+export const AJUSTE_ACENO = { ombro: .58, clavicula: -.04 };
+/** Divide um giro (ângulos z·y·x) em dois giros no mesmo eixo: a fração k e o restante. */
+function repartir([x, y, z]: V3, k: number): [V3, V3] {
+  const q = new T.Quaternion().setFromEuler(new T.Euler(x, y, z, "ZYX")), id = new T.Quaternion();
+  const parte = (f: number): V3 => { const e = new T.Euler().setFromQuaternion(id.clone().slerp(q, f), "ZYX"); return [e.x, e.y, e.z]; };
+  return [parte(k), parte(1 - k)];
+}
+
 /** Pose de cada animação no tempo t (segundos desde que ela começou). */
 export function poseAnimacaoAvatar(tipo: AnimacaoAvatar, t: number): PoseAvatar {
   if (tipo === "caminhada") {
@@ -97,13 +106,17 @@ export function poseAnimacaoAvatar(tipo: AnimacaoAvatar, t: number): PoseAvatar 
   }
   if (tipo === "aceno") {
     const subir = suave(0, .55, t), aceno = Math.sin(Math.max(0, t - .45) * 7.2) * suave(.45, .8, t);
+    // O giro do braço é repartido entre o deltoide (shoulder01) e o úmero: girando só o úmero, a pele do ombro
+    // ficava para trás e rasgava na axila e no alto do ombro.
+    const [ombro, umero] = repartir([-.15 * subir, -1.45 * subir, -1.55 * subir], AJUSTE_ACENO.ombro);
     return {
       ossos: {
         spine04: [0, 0, -.025 * subir], spine01: [0, -.05 * subir, .02 * subir],
         head: [-.03 * subir, -.06 * subir, -.05 * subir + .015 * aceno],
-        "clavicle.R": [0, 0, .12 * subir],
+        "clavicle.R": [0, 0, AJUSTE_ACENO.clavicula * subir],
         // braço direito aberto pouco acima do ombro, girado para o antebraço subir e balançar de lado
-        "upperarm01.R": [-.15 * subir, -1.45 * subir, -1.55 * subir],
+        "shoulder01.R": ombro,
+        "upperarm01.R": umero,
         "lowerarm01.R": [-(1.45 + .32 * aceno) * subir, 0, 0],
         "wrist.R": [0, 0, .1 * aceno * subir],
         "upperleg01.L": [-.04 * subir, 0, .02 * subir], "lowerleg01.L": [.1 * subir, 0, 0],
@@ -190,10 +203,14 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
   const rosto = camposRosto(repousoCorpo), repousoComRosto = repousoCorpo.slice();
   const sobrancelhas = raiz.getObjectByName("Sobrancelhas | fios"), ySobrancelhas = sobrancelhas?.position.y ?? 0;
   const pecas: Peca[] = [{ atributo: posCorpo, geometria: corpo.geometry, repouso: repousoComRosto, pele: esq, ...normais(corpo.geometry) }];
-  const rigidas: { obj: T.Object3D; base: T.Matrix4; pele?: Pele; centro?: V3 }[] = [];
+  const rigidas: { obj: T.Object3D; base: T.Matrix4; pele?: Pele; centro?: V3; osso?: number }[] = [];
   const ligar = (o: T.Object3D) => {
     if (o === corpo) return;
     if (o.userData.acompanhaCabeca) { rigidas.push({ obj: o, base: o.matrix.clone() }); return; }
+    // Objeto na mão: vai inteiro com o osso indicado (a pele mais próxima do centro poderia ser a da coxa).
+    if (typeof o.userData.osso === "string" && ossos.indexOf(o.userData.osso) >= 0) {
+      rigidas.push({ obj: o, base: o.matrix.clone(), osso: ossos.indexOf(o.userData.osso) }); return;
+    }
     const m = o as T.Mesh;
     if (m.isMesh) {
       const a = m.geometry.getAttribute("position") as T.BufferAttribute;
@@ -250,6 +267,7 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
     }
     const mCabeca = matriz(g[cabeca]), saida = new Float32Array(3);
     for (const r of rigidas) {
+      if (r.osso !== undefined) { r.obj.matrix.multiplyMatrices(matriz(g[r.osso]), r.base); continue; }
       if (!r.pele) { r.obj.matrix.multiplyMatrices(mCabeca, r.base); continue; }
       posarComOssos(r.centro!, saida, duplos, r.pele);
       // translação da pele sob o centro, com a rotação do osso principal dela
