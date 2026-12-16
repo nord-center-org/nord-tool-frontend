@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-16-sac-conversa",
+    data: "2026-12-16",
+    titulo: "SAC com conversa no chamado",
+    texto: "Agora dá para conversar no chamado, dizer \"Não resolveu\" até 7 dias depois e escolher se é erro, melhoria ou dúvida. Quem administra recebe aviso de chamado novo, vê quem espera há mais tempo e busca na lista.",
+    onde: { rotulo: "Visão Geral > SAC", caminho: "/sac" },
+  },
+  {
     id: "2026-12-16-games-worms-3d",
     data: "2026-12-16",
     titulo: "Worms em 3D",

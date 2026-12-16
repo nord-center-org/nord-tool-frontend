@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Camera, CheckCircle2, Download, ImagePlus, LifeBuoy, Loader2, Pencil, Send, Trash2, X } from "lucide-react";
+import { Camera, CheckCircle2, Download, History, ImagePlus, LifeBuoy, Loader2, MessageSquare, Pencil, RotateCcw, Search, Send, Trash2, X } from "lucide-react";
 
 import EditorFoto from "@/react-app/components/relatorio/EditorFoto";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
+import Segmentado from "@/react-app/components/ui/Segmentado";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { useCapturaLugia } from "@/react-app/hooks/useCapturaLugia";
 import { useNovidadesSac } from "@/react-app/hooks/useNovidadesSac";
 import { sacService, type Chamado } from "@/react-app/services/SacService";
 import {
-  MAX_DESCRICAO, MAX_PRINTS, MAX_TITULO, STATUS_CHAMADO, classeStatus, nomePdfChamados, separarConcluidos,
-  pendentes, problemaDoRascunho, rotuloStatus, type StatusChamado,
+  FILTRO_VAZIO, MAX_DESCRICAO, MAX_PRINTS, MAX_TITULO, PRAZO_REABRIR_DIAS, STATUS_CHAMADO, TIPOS_CHAMADO, antesDeConcluidos, classeStatus,
+  classeTipo, concluido, diasEsperando, filtrarChamados, hojeLocal, juntarChamados, nomePdfChamados, pendentes, pessoasDosChamados,
+  podeExcluir, podeReabrir, problemaDaResposta, problemaDoRascunho, rotuloEspera, rotuloStatus, rotuloTipo, separarConcluidos,
+  temMaisConcluidos, type FiltroChamados, type StatusChamado, type TipoChamado,
 } from "@/react-app/utils/sac";
 import { podeAcessar } from "@/react-app/utils/sessao";
 
@@ -54,22 +57,130 @@ function ImagemChamado({ id, onAbrir }: { id: number; onAbrir: (id: number) => v
   );
 }
 
-function CartaoChamado({ c, admin, onAtualizar, onExcluir, onAbrirImagem, selecionado, onSelecionar, novo, destaque }: {
-  c: Chamado; admin: boolean; onAtualizar: (c: Chamado) => void; onExcluir: (c: Chamado) => void; onAbrirImagem: (id: number) => void;
-  selecionado: boolean; onSelecionar: (sim: boolean) => void; novo: boolean; destaque: boolean;
+const horaMensagem = (iso: string | null) => (iso ? dataHora(iso) : "");
+
+/** v6: a conversa do chamado; as mensagens de quem abriu à esquerda e as dos administradores à direita. */
+function Conversa({ c }: { c: Chamado }) {
+  const mensagens = c.mensagens ?? [];
+  if (!mensagens.length) return null;
+  return (
+    <ol className="mt-3 space-y-2" aria-label={`Conversa do chamado #${c.id}`}>
+      {mensagens.map((m, i) => {
+        const dono = m.idUsuario === c.idUsuario;
+        return (
+          <li key={m.id ?? `antiga-${i}`} className={`flex ${dono ? "justify-start" : "justify-end"}`}>
+            <div className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${dono ? "bg-slate-100 text-slate-800" : "bg-blue-50 text-blue-900"}`}>
+              <p className={`text-xs font-bold ${dono ? "text-slate-600" : "text-blue-700"}`}>
+                {m.nmUsuario ?? "Alguém"}{m.dhEnvio ? <span className="font-normal"> · {horaMensagem(m.dhEnvio)}</span> : null}
+              </p>
+              <p className="whitespace-pre-wrap">{m.txMensagem}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** v6: confirmação de exclusão dentro do app, com o número e o título no botão. Esc ou o fundo cancelam. */
+function ConfirmarExclusao({ c, excluindo, onCancelar, onConfirmar }: {
+  c: Chamado; excluindo: boolean; onCancelar: () => void; onConfirmar: () => void;
+}) {
+  const cancelar = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    cancelar.current?.focus();
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") onCancelar(); };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [onCancelar]);
+  const titulo = c.nmTitulo.length > 40 ? `${c.nmTitulo.slice(0, 39)}…` : c.nmTitulo;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={onCancelar}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="sac-excluir-titulo" aria-describedby="sac-excluir-texto"
+        className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <h2 id="sac-excluir-titulo" className="text-base font-bold text-slate-900">Excluir o chamado #{c.id}?</h2>
+        <p id="sac-excluir-texto" className="mt-1 text-sm text-slate-600">
+          O chamado e os prints são apagados de vez. Use para spam ou chamado duplicado; para dizer não, prefira Recusar com o motivo.
+        </p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <button ref={cancelar} type="button" onClick={onCancelar} className="rounded-xl px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button type="button" onClick={onConfirmar} disabled={excluindo}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-50">
+            {excluindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Excluir #{c.id} “{titulo}”
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** v6: busca e filtros de pessoa, status e tipo nas abas Todos os chamados e Concluídos. */
+function FiltrosChamados({ filtro, onFiltro, pessoas, status, total, visiveis }: {
+  filtro: FiltroChamados; onFiltro: (f: FiltroChamados) => void; pessoas: { id: number; nome: string }[] | null;
+  status: StatusChamado[]; total: number; visiveis: number;
+}) {
+  const ativo = filtro.busca.trim() !== "" || filtro.idUsuario !== null || filtro.status !== "" || filtro.tipo !== "";
+  const campo = "rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm";
+  return (
+    <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm" role="search" aria-label="Buscar chamados">
+      <label className="flex min-w-[12rem] flex-1 flex-col text-xs font-bold text-slate-600">Buscar
+        <span className="relative mt-1">
+          <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input type="search" value={filtro.busca} onChange={e => onFiltro({ ...filtro, busca: e.target.value })}
+            placeholder="Título, descrição ou número" className={`${campo} w-full pl-8 font-normal`} />
+        </span>
+      </label>
+      {pessoas && (
+        <label className="flex flex-col text-xs font-bold text-slate-600">Pessoa
+          <select value={filtro.idUsuario ?? ""} onChange={e => onFiltro({ ...filtro, idUsuario: e.target.value ? Number(e.target.value) : null })} className={`${campo} mt-1 font-normal`}>
+            <option value="">Todas</option>
+            {pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="flex flex-col text-xs font-bold text-slate-600">Status
+        <select value={filtro.status} onChange={e => onFiltro({ ...filtro, status: e.target.value })} className={`${campo} mt-1 font-normal`}>
+          <option value="">Todos</option>
+          {status.map(s => <option key={s} value={s}>{rotuloStatus(s)}</option>)}
+        </select>
+      </label>
+      <label className="flex flex-col text-xs font-bold text-slate-600">Tipo
+        <select value={filtro.tipo} onChange={e => onFiltro({ ...filtro, tipo: e.target.value })} className={`${campo} mt-1 font-normal`}>
+          <option value="">Todos</option>
+          {TIPOS_CHAMADO.map(t => <option key={t.tipo} value={t.tipo}>{t.rotulo}</option>)}
+        </select>
+      </label>
+      {ativo && (
+        <button type="button" onClick={() => onFiltro(FILTRO_VAZIO)} className="rounded-lg px-2.5 py-1.5 text-xs font-bold text-blue-600 hover:bg-blue-50">Limpar</button>
+      )}
+      <p className="w-full text-xs text-slate-500" aria-live="polite">{ativo ? `${visiveis} de ${total} chamado(s)` : `${total} chamado(s)`}</p>
+    </div>
+  );
+}
+
+function CartaoChamado({ c, admin, esperaAdmin, hoje, onAtualizar, onExcluir, onAbrirImagem, selecionado, onSelecionar, novo, destaque }: {
+  c: Chamado; admin: boolean; esperaAdmin: boolean; hoje: string; onAtualizar: (c: Chamado, aviso?: string) => void; onExcluir: (c: Chamado) => void;
+  onAbrirImagem: (id: number) => void; selecionado: boolean; onSelecionar: (sim: boolean) => void; novo: boolean; destaque: boolean;
 }) {
   const [status, setStatus] = useState<StatusChamado>(c.cdStatus);
-  const [resposta, setResposta] = useState(c.txResposta ?? "");
+  const [texto, setTexto] = useState("");
+  const [reabrindo, setReabrindo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const mudou = status !== c.cdStatus || resposta.trim() !== (c.txResposta ?? "");
-  const salvar = async () => {
+  const problema = admin ? problemaDaResposta(c.cdStatus, status, texto) : null;
+  const mudou = status !== c.cdStatus || texto.trim() !== "";
+  const naEsteira = !concluido(c);
+  const agir = async (acao: () => Promise<Chamado>, aviso?: string) => {
     setSalvando(true);
     setErro(null);
-    try { onAtualizar(await sacService.responder(c.id, status, resposta.trim() || null)); }
+    try { onAtualizar(await acao(), aviso); }
     catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível salvar."); }
     finally { setSalvando(false); }
   };
+  const salvarResposta = () => agir(() => sacService.responder(c.id, status, texto.trim() || null));
+  const enviarMensagem = () => agir(() => sacService.enviarMensagem(c.id, texto.trim()));
+  const reabrir = () => agir(() => sacService.reabrir(c.id, texto.trim()), `Chamado #${c.id} reaberto: ele voltou para a esteira dos administradores.`);
+  const idTexto = `sac-texto-${c.id}`, idProblema = `sac-problema-${c.id}`;
   return (
     <article id={`chamado-${c.id}`} className={`rounded-2xl border bg-white p-4 shadow-sm ${destaque ? "border-blue-400 ring-2 ring-blue-200" : selecionado ? "border-blue-300" : "border-slate-200"}`}>
       <header className="flex flex-wrap items-start gap-2">
@@ -78,22 +189,20 @@ function CartaoChamado({ c, admin, onAtualizar, onExcluir, onAbrirImagem, seleci
         <div className="min-w-0 flex-1">
           <h3 className="font-bold text-slate-900">{c.nmTitulo}</h3>
           <p className="text-xs text-slate-500">
-            #{c.id} · {dataHora(c.dhCriacao)}{admin ? ` · ${c.nmUsuario}` : ""}{c.txTela ? ` · tela ${c.txTela}` : ""}
+            #{c.id}
+            {esperaAdmin ? <span className="font-bold text-amber-700"> · {rotuloEspera(diasEsperando(c, hoje))}{diasEsperando(c, hoje) > 0 ? " esperando" : ""}</span> : null}
+            {" · "}{dataHora(c.dhCriacao)}{admin ? ` · ${c.nmUsuario}` : ""}{c.txTela ? ` · tela ${c.txTela}` : ""}
           </p>
         </div>
         {novo && <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-black text-white">Novidade</span>}
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${classeTipo(c.cdTipo)}`}>{rotuloTipo(c.cdTipo)}</span>
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${classeStatus(c.cdStatus)}`}>{rotuloStatus(c.cdStatus)}</span>
       </header>
       <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{c.txDescricao}</p>
       {c.imagens.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">{c.imagens.map(id => <ImagemChamado key={id} id={id} onAbrir={onAbrirImagem} />)}</div>
       )}
-      {!admin && c.txResposta && (
-        <div className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">
-          <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Resposta{c.nmUsuarioResposta ? ` de ${c.nmUsuarioResposta}` : ""}</p>
-          <p className="whitespace-pre-wrap">{c.txResposta}</p>
-        </div>
-      )}
+      <Conversa c={c} />
       {admin && (
         <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -104,25 +213,69 @@ function CartaoChamado({ c, admin, onAtualizar, onExcluir, onAbrirImagem, seleci
             </select>
             {c.nmUsuarioResposta && <span className="text-xs text-slate-500">última resposta: {c.nmUsuarioResposta}</span>}
           </div>
-          <label className="block text-xs font-bold text-slate-600" htmlFor={`rp-${c.id}`}>Resposta para quem abriu</label>
-          <textarea id={`rp-${c.id}`} value={resposta} maxLength={MAX_DESCRICAO} rows={2} onChange={e => setResposta(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Ex.: feito na versão de hoje" />
+          <label className="block text-xs font-bold text-slate-600" htmlFor={idTexto}>
+            {status === "RECUSADO" && status !== c.cdStatus ? "Motivo da recusa (obrigatório)" : "Mensagem para quem abriu"}
+          </label>
+          <textarea id={idTexto} value={texto} maxLength={MAX_DESCRICAO} rows={2} onChange={e => setTexto(e.target.value)}
+            aria-invalid={problema ? true : undefined} aria-describedby={problema ? idProblema : undefined}
+            className={`w-full rounded-lg border bg-white px-3 py-2 text-sm ${problema ? "border-red-400 ring-1 ring-red-200" : "border-slate-300"}`}
+            placeholder={status === "RECUSADO" ? "Ex.: já existe em Filtros, no alto da tela" : "Ex.: feito na versão de hoje, pode testar?"} />
+          {problema && <p id={idProblema} className="text-xs font-semibold text-red-600">{problema}</p>}
           {erro && <p role="alert" className="text-xs font-semibold text-red-600">{erro}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => onExcluir(c)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50">Excluir</button>
-            <button type="button" onClick={salvar} disabled={!mudou || salvando}
+            {podeExcluir(c, true) && (
+              <button type="button" onClick={() => onExcluir(c)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50">Excluir</button>
+            )}
+            <button type="button" onClick={salvarResposta} disabled={!mudou || salvando || !!problema}
               className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50">
-              {salvando && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Salvar resposta
+              {salvando && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Salvar
             </button>
           </div>
         </div>
       )}
-      {!admin && c.cdStatus === "ABERTO" && (
-        <div className="mt-3 flex justify-end">
-          <button type="button" onClick={() => onExcluir(c)} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-500 hover:bg-red-50 hover:text-red-600">
-            <Trash2 className="h-3.5 w-3.5" /> Excluir
-          </button>
+      {!admin && naEsteira && (
+        <div className="mt-3 space-y-2">
+          <label className="sr-only" htmlFor={idTexto}>Responder no chamado #{c.id}</label>
+          <textarea id={idTexto} value={texto} maxLength={MAX_DESCRICAO} rows={2} onChange={e => setTexto(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="Escreva para os administradores (ex.: ainda acontece no celular)" />
+          {erro && <p role="alert" className="text-xs font-semibold text-red-600">{erro}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            {podeExcluir(c, false) && (
+              <button type="button" onClick={() => onExcluir(c)} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-500 hover:bg-red-50 hover:text-red-600">
+                <Trash2 className="h-3.5 w-3.5" /> Excluir
+              </button>
+            )}
+            <button type="button" onClick={enviarMensagem} disabled={!texto.trim() || salvando}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50">
+              {salvando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageSquare className="h-3.5 w-3.5" />} Responder
+            </button>
+          </div>
         </div>
+      )}
+      {!admin && podeReabrir(c, hoje) && (
+        reabrindo ? (
+          <div className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <label className="block text-xs font-bold text-amber-800" htmlFor={idTexto}>O que não resolveu? (obrigatório)</label>
+            <textarea id={idTexto} value={texto} maxLength={MAX_DESCRICAO} rows={2} onChange={e => setTexto(e.target.value)} autoFocus
+              className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm" placeholder="Ex.: o filtro ainda some quando troco de semana" />
+            {erro && <p role="alert" className="text-xs font-semibold text-red-600">{erro}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => { setReabrindo(false); setTexto(""); setErro(null); }} className="rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-white">Cancelar</button>
+              <button type="button" onClick={reabrir} disabled={!texto.trim() || salvando}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50">
+                {salvando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />} Reabrir chamado
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+            <span className="text-xs text-slate-500">Não ficou certo? Dá para reabrir até {PRAZO_REABRIR_DIAS} dias depois de resolvido.</span>
+            <button type="button" onClick={() => setReabrindo(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-50">
+              <RotateCcw className="h-3.5 w-3.5" /> Não resolveu
+            </button>
+          </div>
+        )
       )}
     </article>
   );
@@ -148,6 +301,7 @@ export default function Sac() {
   const [novosVistos, setNovosVistos] = useState<Set<number>>(new Set());
   const [titulo, setTitulo] = useState(rascunho.titulo);
   const [descricao, setDescricao] = useState(rascunho.descricao);
+  const [tipo, setTipo] = useState<TipoChamado>(rascunho.tipo);
   const [prints, setPrints] = useState<PrintLocal[]>(rascunho.prints);
   const [editando, setEditando] = useState<PrintLocal | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -156,9 +310,15 @@ export default function Sac() {
   const [meus, setMeus] = useState<Chamado[] | null>(null);
   const [todos, setTodos] = useState<Chamado[] | null>(null);
   const [ampliada, setAmpliada] = useState<number | null>(null);
+  /** v6: há concluídos mais antigos para carregar (os da pessoa e, para o ADMIN, os de todos). */
+  const [maisConcluidos, setMaisConcluidos] = useState({ meus: false, todos: false });
+  const [carregandoAnteriores, setCarregandoAnteriores] = useState(false);
+  const [filtro, setFiltro] = useState<FiltroChamados>(FILTRO_VAZIO);
+  const [excluindo, setExcluindo] = useState<{ c: Chamado; enviando: boolean } | null>(null);
+  const hoje = hojeLocal();
   const arquivo = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { rascunho.titulo = titulo; rascunho.descricao = descricao; rascunho.prints = prints; }, [titulo, descricao, prints]);
+  useEffect(() => { rascunho.titulo = titulo; rascunho.descricao = descricao; rascunho.prints = prints; rascunho.tipo = tipo; }, [titulo, descricao, prints, tipo]);
 
   // Prints tirados em outras telas voltam para cá.
   useEffect(() => {
@@ -177,8 +337,14 @@ export default function Sac() {
 
   const carregar = useCallback(async () => {
     try {
-      setMeus(await sacService.listar(false));
-      if (admin) setTodos(await sacService.listar(true));
+      const meusLidos = await sacService.listar(false);
+      setMeus(meusLidos);
+      const todosLidos = admin ? await sacService.listar(true) : null;
+      if (todosLidos) setTodos(todosLidos);
+      setMaisConcluidos({
+        meus: temMaisConcluidos(meusLidos.filter(concluido).length),
+        todos: !!todosLidos && temMaisConcluidos(todosLidos.filter(concluido).length),
+      });
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível carregar os chamados.");
     }
@@ -205,10 +371,11 @@ export default function Sac() {
         const blob = await caber(p.blob);
         return { blob, nome: `print-${i + 1}.${blob.type === "image/png" ? "png" : "jpg"}` };
       }));
-      const novo = await sacService.abrir({ nmTitulo: titulo.trim(), txDescricao: descricao.trim(), txTela: prints.find(p => p.tela)?.tela ?? null }, imagens);
+      const novo = await sacService.abrir({ nmTitulo: titulo.trim(), txDescricao: descricao.trim(), txTela: prints.find(p => p.tela)?.tela ?? null, cdTipo: tipo }, imagens);
       prints.forEach(p => URL.revokeObjectURL(p.url));
       setTitulo("");
       setDescricao("");
+      setTipo("MELHORIA");
       setPrints([]);
       setMeus(l => [novo, ...(l ?? [])]);
       if (admin) setTodos(l => [novo, ...(l ?? [])]);
@@ -221,18 +388,47 @@ export default function Sac() {
     }
   };
 
-  const atualizar = (c: Chamado) => {
+  const atualizar = (c: Chamado, mensagem?: string) => {
     setTodos(l => l?.map(x => (x.id === c.id ? c : x)) ?? null);
     setMeus(l => l?.map(x => (x.id === c.id ? c : x)) ?? null);
+    if (mensagem) setAviso(mensagem);
   };
-  const excluir = async (c: Chamado) => {
-    if (!window.confirm(`Excluir o chamado #${c.id} (“${c.nmTitulo}”)?`)) return;
+  // v6: a confirmação é uma janela do app, com o número e o título no botão
+  const pedirExclusao = (c: Chamado) => setExcluindo({ c, enviando: false });
+  const cancelarExclusao = useCallback(() => setExcluindo(atual => (atual?.enviando ? atual : null)), []);
+  const excluir = async () => {
+    if (!excluindo) return;
+    const { c } = excluindo;
+    setExcluindo({ c, enviando: true });
     try {
       await sacService.excluir(c.id);
       setTodos(l => l?.filter(x => x.id !== c.id) ?? null);
       setMeus(l => l?.filter(x => x.id !== c.id) ?? null);
+      setAviso(`Chamado #${c.id} excluído.`);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível excluir.");
+    } finally {
+      setExcluindo(null);
+    }
+  };
+
+  // v6: concluídos mais antigos que os 300 da primeira página
+  const carregarAnteriores = async () => {
+    const todosOsDeTodos = admin;
+    const base = todosOsDeTodos ? todos : meus;
+    const antesDe = base ? antesDeConcluidos(base) : null;
+    if (antesDe === null) return;
+    setCarregandoAnteriores(true);
+    setErro(null);
+    try {
+      const pagina = await sacService.concluidos(todosOsDeTodos, antesDe);
+      if (todosOsDeTodos) setTodos(l => juntarChamados(l ?? [], pagina));
+      else setMeus(l => juntarChamados(l ?? [], pagina));
+      setMaisConcluidos(m => ({ ...m, [todosOsDeTodos ? "todos" : "meus"]: temMaisConcluidos(pagina.length) }));
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível carregar os chamados anteriores.");
+    } finally {
+      setCarregandoAnteriores(false);
     }
   };
 
@@ -253,23 +449,27 @@ export default function Sac() {
     void marcarVistos(ids);
   }, [aba, meus, marcarVistos]);
 
-  // v5: o aviso de um chamado já concluído (resolvido ou recusado) abre "Concluídos", onde ele está
+  // v5: o aviso de um chamado já concluído (resolvido ou recusado) abre "Concluídos", onde ele está.
+  // v6: o aviso de chamado novo, reaberto ou de mensagem, para quem administra, abre "Todos os chamados".
   const avisoTratado = useRef(false);
   useEffect(() => {
-    if (!doAviso || !meus || avisoTratado.current) return;
+    if (!doAviso || !meus || (admin && !todos) || avisoTratado.current) return;
     avisoTratado.current = true;
-    const c = meus.find(x => x.id === doAviso);
-    if (c && (c.cdStatus === "RESOLVIDO" || c.cdStatus === "RECUSADO")) setAba("concluidos");
-  }, [doAviso, meus]);
+    const meu = meus.find(x => x.id === doAviso);
+    const c = meu ?? todos?.find(x => x.id === doAviso);
+    if (!c) return;
+    if (concluido(c)) setAba("concluidos");
+    else if (!meu) setAba("todos");
+  }, [doAviso, meus, todos, admin]);
 
   // Veio pelo aviso: rola até o chamado.
   useEffect(() => {
-    if (!doAviso || (aba !== "meus" && aba !== "concluidos") || !meus) return;
+    if (!doAviso || aba === "novo" || !meus) return;
     const t = window.setTimeout(() => document.getElementById(`chamado-${doAviso}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 200);
     return () => window.clearTimeout(t);
   }, [doAviso, aba, meus]);
 
-  useEffect(() => { setSelecionados(new Set()); }, [aba]);
+  useEffect(() => { setSelecionados(new Set()); setFiltro(FILTRO_VAZIO); }, [aba]);
 
   const exportar = async () => {
     const escolhidos = lista.filter(c => selecionados.has(c.id));
@@ -287,10 +487,17 @@ export default function Sac() {
   };
 
   // v5: resolvidos e recusados saem da esteira e ficam em "Concluídos" (os de todos, para quem administra)
+  // v6: a esteira de quem administra vem com erro primeiro e quem espera há mais tempo no topo
   const meusSeparados = useMemo(() => separarConcluidos(meus ?? []), [meus]);
-  const todosSeparados = useMemo(() => separarConcluidos(todos ?? []), [todos]);
+  const todosSeparados = useMemo(() => separarConcluidos(todos ?? [], "admin"), [todos]);
   const listaConcluidos = admin ? todosSeparados.concluidos : meusSeparados.concluidos;
-  const lista = aba === "todos" ? todosSeparados.esteira : aba === "concluidos" ? listaConcluidos : meusSeparados.esteira;
+  const listaDaAba = aba === "todos" ? todosSeparados.esteira : aba === "concluidos" ? listaConcluidos : meusSeparados.esteira;
+  // v6: busca e filtros nas abas Todos os chamados e Concluídos (na lista já carregada)
+  const comFiltros = aba === "todos" || aba === "concluidos";
+  const lista = useMemo(() => (comFiltros ? filtrarChamados(listaDaAba, filtro) : listaDaAba), [comFiltros, listaDaAba, filtro]);
+  const pessoas = useMemo(() => (comFiltros && admin ? pessoasDosChamados(listaDaAba) : null), [comFiltros, admin, listaDaAba]);
+  const statusDoFiltro: StatusChamado[] = aba === "concluidos" ? ["RESOLVIDO", "RECUSADO"] : ["ABERTO", "EM_ANDAMENTO"];
+  const temAnteriores = aba === "concluidos" && (admin ? maisConcluidos.todos : maisConcluidos.meus);
   const carregada = aba === "todos" || (aba === "concluidos" && admin) ? todos : meus;
   const aba_ = (id: typeof aba, rotulo: string, n?: number) => (
     <button type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)}
@@ -324,6 +531,12 @@ export default function Sac() {
 
       {aba === "novo" ? (
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Novo chamado">
+          <div>
+            <p className="text-sm font-bold text-slate-700">É um</p>
+            <Segmentado className="mt-1" rotulo="Tipo do chamado" valor={tipo} onChange={setTipo}
+              opcoes={TIPOS_CHAMADO.map(t => ({ valor: t.tipo, rotulo: t.rotulo }))} />
+            <p className="mt-1 text-xs text-slate-500">Erro: algo não funciona. Melhoria: uma ideia ou mudança. Dúvida: como usar alguma coisa.</p>
+          </div>
           <div>
             <label htmlFor="sac-titulo" className="text-sm font-bold text-slate-700">O que você precisa?</label>
             <input id="sac-titulo" value={titulo} maxLength={MAX_TITULO} onChange={e => setTitulo(e.target.value)}
@@ -380,11 +593,15 @@ export default function Sac() {
         </section>
       ) : (
         <section className="space-y-3" aria-label={aba === "todos" ? "Todos os chamados" : aba === "concluidos" ? "Chamados concluídos" : "Meus chamados"}>
+          {carregada !== null && comFiltros && listaDaAba.length > 0 && (
+            <FiltrosChamados filtro={filtro} onFiltro={setFiltro} pessoas={pessoas} status={statusDoFiltro} total={listaDaAba.length} visiveis={lista.length} />
+          )}
           {carregada === null ? (
             <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</p>
           ) : lista.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-              {aba === "todos" ? "Nenhum chamado na esteira." : aba === "concluidos" ? "Nenhum chamado concluído ainda." : meus?.length ? "Nenhum chamado seu na esteira: os resolvidos e recusados estão em Concluídos." : "Você ainda não abriu nenhum chamado."}
+              {listaDaAba.length > 0 ? "Nenhum chamado com essa busca e esses filtros." : aba === "todos" ? "Nenhum chamado na esteira." : aba === "concluidos" ? "Nenhum chamado concluído ainda." : meus?.length ? "Nenhum chamado seu na esteira: os resolvidos e recusados estão em Concluídos." : "Você ainda não abriu nenhum chamado."}
+              {listaDaAba.length > 0 && <button type="button" onClick={() => setFiltro(FILTRO_VAZIO)} className="ml-1 font-bold text-blue-600 hover:underline">Limpar a busca</button>}
               {aba === "meus" && <button type="button" onClick={() => setAba("novo")} className="ml-1 font-bold text-blue-600 hover:underline">Abrir um chamado</button>}
             </div>
           ) : (
@@ -402,15 +619,27 @@ export default function Sac() {
                 </button>
               </div>
               {lista.map(c => (
-                <CartaoChamado key={`${c.id}-${c.dhAtualizacao}`} c={c} admin={aba === "todos" || (aba === "concluidos" && admin)} onAtualizar={atualizar} onExcluir={excluir} onAbrirImagem={setAmpliada}
-                  selecionado={selecionados.has(c.id)} novo={aba !== "todos" && novosVistos.has(c.id)} destaque={aba !== "todos" && c.id === doAviso}
+                <CartaoChamado key={`${c.id}-${c.dhAtualizacao}-${c.cdStatus}-${c.mensagens?.length ?? 0}`} c={c} admin={aba === "todos" || (aba === "concluidos" && admin)}
+                  esperaAdmin={aba === "todos"} hoje={hoje} onAtualizar={atualizar} onExcluir={pedirExclusao} onAbrirImagem={setAmpliada}
+                  selecionado={selecionados.has(c.id)} novo={aba !== "todos" && novosVistos.has(c.id)} destaque={c.id === doAviso}
                   onSelecionar={sim => setSelecionados(atual => { const n = new Set(atual); if (sim) n.add(c.id); else n.delete(c.id); return n; })} />
               ))}
             </>
           )}
+          {carregada !== null && temAnteriores && (
+            <div className="flex justify-center">
+              <button type="button" onClick={carregarAnteriores} disabled={carregandoAnteriores}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50">
+                {carregandoAnteriores ? <Loader2 className="h-4 w-4 animate-spin" /> : <History className="h-4 w-4" />} Carregar concluídos anteriores
+              </button>
+            </div>
+          )}
         </section>
       )}
 
+      {excluindo && (
+        <ConfirmarExclusao c={excluindo.c} excluindo={excluindo.enviando} onCancelar={cancelarExclusao} onConfirmar={excluir} />
+      )}
       {editando && (
         <EditorFoto key={editando.chave} titulo="Marque o print" editavel carregar={() => Promise.resolve(editando.blob)}
           onSalvar={async blob => {

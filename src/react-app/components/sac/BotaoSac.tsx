@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router";
 import { Camera, CheckCircle2, Crop, LifeBuoy, Loader2, Send, X } from "lucide-react";
 
 import Avatar from "@/react-app/components/avatar/Avatar";
+import Segmentado from "@/react-app/components/ui/Segmentado";
 import { rascunhoSac, type PrintLocal } from "@/react-app/components/sac/rascunhoSac";
 import { base64ParaBlob, caber } from "@/react-app/components/sac/imagensSac";
 import { useAuth } from "@/react-app/hooks/useAuth";
@@ -12,7 +13,10 @@ import { useNovidadesSac } from "@/react-app/hooks/useNovidadesSac";
 import { avatarService, type AvatarUsuario } from "@/react-app/services/AvatarService";
 import { sacService } from "@/react-app/services/SacService";
 import { lerAvatar } from "@/react-app/utils/avatar";
-import { MAX_DESCRICAO, MAX_PRINTS, MAX_TITULO, posicaoBotaoSac, primeiroNome, problemaDoRascunho, saudacaoSac } from "@/react-app/utils/sac";
+import {
+  MAX_DESCRICAO, MAX_PRINTS, MAX_TITULO, TIPOS_CHAMADO, TIPO_PADRAO, posicaoBotaoSac, primeiroNome, problemaDoRascunho, saudacaoSac,
+  type TipoChamado,
+} from "@/react-app/utils/sac";
 
 /**
  * SAC v3: um botão pequeno no canto de todas as telas. Ao tocar, abre uma janelinha com o avatar de quem cuida do
@@ -29,6 +33,7 @@ export default function BotaoSac() {
   const [voz, setVoz] = useState<AvatarUsuario | null>(null);
   const [titulo, setTitulo] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [tipo, setTipo] = useState<TipoChamado>(TIPO_PADRAO);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aberta, setAberta] = useState<number | null>(null);
@@ -86,9 +91,9 @@ export default function BotaoSac() {
         const blob = await caber(p.blob);
         return { blob, nome: `print-${i + 1}.${blob.type === "image/png" ? "png" : "jpg"}` };
       }));
-      const novo = await sacService.abrir({ nmTitulo: titulo.trim(), txDescricao: descricao.trim(), txTela: prints.find(p => p.tela)?.tela ?? location.pathname }, imagens);
+      const novo = await sacService.abrir({ nmTitulo: titulo.trim(), txDescricao: descricao.trim(), txTela: prints.find(p => p.tela)?.tela ?? location.pathname, cdTipo: tipo }, imagens);
       setAberta(novo?.id ?? 0);
-      setTitulo(""); setDescricao("");
+      setTitulo(""); setDescricao(""); setTipo(TIPO_PADRAO);
       prints.forEach(p => URL.revokeObjectURL(p.url));
       setPrints([]);
     } catch (e) {
@@ -104,6 +109,7 @@ export default function BotaoSac() {
     if (location.pathname.startsWith("/lugia")) {
       rascunhoSac.titulo = titulo;
       rascunhoSac.descricao = descricao;
+      rascunhoSac.tipo = tipo;
       setAberto(false);
       captura.iniciar(modo, "/sac");
       return;
@@ -143,6 +149,11 @@ export default function BotaoSac() {
             </div>
           ) : (
             <form className="space-y-2 p-4" onSubmit={e => { e.preventDefault(); void enviar(); }}>
+              <div>
+                <p className="mb-1 text-xs font-bold text-slate-600">É um</p>
+                <Segmentado rotulo="Tipo do chamado" valor={tipo} onChange={setTipo}
+                  opcoes={TIPOS_CHAMADO.map(t => ({ valor: t.tipo, rotulo: t.rotulo }))} />
+              </div>
               <label className="block text-xs font-bold text-slate-600">Título
                 <input value={titulo} onChange={e => setTitulo(e.target.value)} maxLength={MAX_TITULO} autoFocus placeholder="Ex.: Botão de salvar não responde"
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 outline-none focus:border-blue-500" />
