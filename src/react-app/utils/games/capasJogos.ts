@@ -23,6 +23,7 @@ export const CAPAS_JOGOS: Readonly<Partial<Record<string, string>>> = {
   fps: "/games-player/capas/fps.jpg",
   parkour: "/games-player/capas/parkour.jpg",
   cartas: "/games-player/capas/cartas.jpg",
+  limiar: "/games-player/capas/limiar.jpg",
   torres: "/games-player/capas/torres.jpg",
   truco: "/games-player/capas/truco.jpg",
   defesa: "/games-player/capas/defesa.jpg",

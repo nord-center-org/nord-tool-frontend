@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-16-games-limiar-recomp",
+    data: "2026-12-16",
+    titulo: "Arqueiros: o primeiro Recomp",
+    texto: "Monte sua combinação de habilidades em três biomas, no solo ou em salas de até oito participantes.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-16-games-worms-3d",
     data: "2026-12-16",
     titulo: "Worms em 3D",

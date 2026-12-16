@@ -49,6 +49,7 @@ import type { ModoHorda } from "@/react-app/utils/games/horda";
 import type { ModoMasmorra } from "@/react-app/utils/games/masmorra";
 import type { Arena as ArenaCoroa, ModoCoroa } from "@/react-app/utils/games/coroa";
 import type { ModoEspacial, Setor } from "@/react-app/utils/games/espacial";
+import type { BiomaLimiar, ModoLimiar } from "@/react-app/utils/games/limiar";
 import type { ModoTorres, Paisagem } from "@/react-app/utils/games/torres";
 import type { ModoDefesa } from "@/react-app/utils/games/defesa";
 import type { ModoPescaria } from "@/react-app/utils/games/pescaria";
@@ -96,6 +97,7 @@ const ArenaReliquia = lazy(() => import("@/react-app/components/games/jogos/reli
 const TycoonBoard = lazy(() => import("@/react-app/components/games/jogos/tycoon/TycoonBoard"));
 const RunGun = lazy(() => import("@/react-app/components/games/jogos/runGun/RunGun"));
 const ArenaFighter = lazy(() => import("@/react-app/components/games/jogos/fighter/ArenaFighter"));
+const LimiarDosArcos = lazy(() => import("@/react-app/components/games/jogos/limiar/LimiarDosArcos"));
 const TorresColapso = lazy(() => import("@/react-app/components/games/jogos/torres/TorresColapso"));
 const DefesaBase = lazy(() => import("@/react-app/components/games/jogos/defesa/DefesaBase"));
 const PescariaSubmarino = lazy(() => import("@/react-app/components/games/jogos/pescaria/PescariaSubmarino"));
@@ -718,6 +720,10 @@ export default function GamesPage() {
       ) : partida.jogo === "defesa" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
           <DefesaBase key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoDefesa} mapa={partida.cenario as MapaDefesa} {...comuns} />
+        </Suspense>
+      ) : partida.jogo === "limiar" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Abrindo o Limiar.</div>}>
+          <LimiarDosArcos key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoLimiar} bioma={partida.cenario as BiomaLimiar} {...comuns} />
         </Suspense>
       ) : partida.jogo === "torres" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>

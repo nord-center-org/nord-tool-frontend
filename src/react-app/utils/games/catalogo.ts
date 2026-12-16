@@ -24,6 +24,7 @@ export interface Jogo {
   /** Cores da capa (gerada por código) e o desenho de fundo. */
   cores: [string, string, string];
   motivo: Motivo;
+  recomp?: boolean;
 }
 
 export type Motivo = "grade" | "cartas" | "mira" | "estrada" | "pista" | "panela" | "hexagono" | "tanque" | "zumbi" | "masmorra" | "mar"
@@ -36,6 +37,14 @@ const OCULTOS_NA_VITRINE = new Set(["duelo", "reliquia"]);
 const naVitrine = (jogo: Jogo) => !OCULTOS_NA_VITRINE.has(jogo.id);
 
 export const JOGOS: Jogo[] = [
+  {
+    id: "limiar", nome: "Arqueiros", resumo: "RECOMP de fantasia: mova-se, pare para conjurar e monte a sua combinação de habilidades.",
+    categoria: "Aventura", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 10, disponivel: true,
+    modos: ["Expedição", "Surto", "Selo", "Arena"],
+    regras: ["Pare de andar para disparar. Explore três biomas, fortaleça sua build a cada oferta e enfrente guardiões.", "A Fonte, o Vigia, a Roda e o Guia do Ônus oferecem decisões diferentes a cada partida.", "No cooperativo, segure B perto de um aliado caído para levantá-lo."],
+    controles: ["WASD/setas/analógico/toque: mover", "A/Z: confirmar carta", "B/X: alternar carta, esquivar em movimento ou levantar aliado", "Esc: pausa"],
+    cores: ["#152b31", "#87dea9", "#ffd68a"], motivo: "estrelas", recomp: true,
+  },
   {
     id: "bombas", nome: NOME_BOMBAS, resumo: "Arena em grade: exploda caixas, pegue power-ups e seja o último de pé.",
     categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 1, disponivel: true,
