@@ -94,3 +94,36 @@ test("1945: espelho de oito vagas é compacto e rejeita pacotes inválidos", () 
   assert.deepEqual(quadroRun(aplicarQuadroRun(e,quadro)!),quadro);
   assert.equal(aplicarQuadroRun(e,{...quadro,b:[...quadro.b,[1,2,3,4,0]]}),null);
 });
+
+test("1945: cada nave tem tiros e especiais próprios",()=>{
+  const raia=criarEstadoRun({jogadores:1,modo:"copa",fase:"costa",seed:9,nave:"raia"});
+  const vespa=criarEstadoRun({jogadores:1,modo:"copa",fase:"costa",seed:9,nave:"vespa"});
+  const tiro={...neutro,x:1,tiro:true};
+  const r=passoRun(raia,[tiro]), v=passoRun(vespa,[tiro]);
+  assert.equal(r.balas.length,3); assert.equal(v.balas.length,1);
+  assert.ok(v.jogadores[0].x>r.jogadores[0].x);
+  assert.ok(v.jogadores[0].recarga<r.jogadores[0].recarga);
+  assert.equal(passoRun(raia,[{...neutro,pulso:true}]).balas.length,7);
+  vespa.jogadores[0].hp=41;
+  const escudo=passoRun(vespa,[{...neutro,pulso:true}]).jogadores[0];
+  assert.equal(escudo.hp,71); assert.equal(escudo.protecao,210);
+  assert.equal(aplicarQuadroRun(criar(),quadroRun(v))?.jogadores[0].nave,"vespa");
+});
+
+test("1945: combo recompensa sequência, expira e a ameaça sobe pelos pontos",()=>{
+  const e=criar(), p=e.jogadores[0];
+  p.pontos=790; p.combo=3; p.comboAte=50; p.pulsos=1;
+  e.inimigos=[{id:42,x:p.x,centro:p.x,y:p.y-.05,hp:10,maxHp:10,tipo:"asa",recarga:50,idade:0}];
+  const n=passoRun(e,[{...neutro,tiro:true}]);
+  assert.equal(n.jogadores[0].pontos,860);
+  assert.equal(n.jogadores[0].pulsos,2);
+  assert.equal(n.jogadores[0].combo,4);
+  p.comboAte=0;
+  assert.equal(passoRun(e,[{...neutro,tiro:true}]).jogadores[0].pontos,825);
+  const a=criar(), b=criar(); b.jogadores[0].pontos=4000;
+  a.inimigos=[{id:52,x:.5,centro:.5,y:.3,hp:20,maxHp:20,tipo:"asa",recarga:0,idade:0}];
+  b.inimigos=a.inimigos;
+  const fraco=passoRun(a,[]),forte=passoRun(b,[]);
+  assert.ok(forte.balas[0].vy>fraco.balas[0].vy);
+  assert.ok(forte.inimigos[0].recarga<fraco.inimigos[0].recarga);
+});

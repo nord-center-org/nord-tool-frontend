@@ -17,7 +17,7 @@ export const CAPAS_JOGOS: Readonly<Partial<Record<string, string>>> = {
   futebol: "/games-player/capas/futebol.jpg",
   coroa: "/games-player/capas/coroa.jpg",
   caos: "/games-player/capas/caos.jpg",
-  run: "/games-player/capas/1945-esquadrao.svg",
+  run: "/games-player/capas/run.jpg",
   ritmo: "/games-player/capas/ritmo.jpg",
   batata: "/games-player/capas/batata.jpg",
   fps: "/games-player/capas/fps.jpg",

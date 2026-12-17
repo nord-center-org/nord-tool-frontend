@@ -1,5 +1,5 @@
 import type { Entrada } from "@/react-app/utils/games/bombas";
-import { criarEstadoRun, entradaRun, passoRun, ROTULOS_RUN, RUN_VERSAO, type EstadoRun, type FaseRun, type ModoRun } from "@/react-app/utils/games/runGun";
+import { criarEstadoRun, entradaRun, passoRun, ROTULOS_RUN, RUN_VERSAO, NAVES_RUN, pressaoRun, multiplicadorRun, estrelasRun, type NaveTipoRun, type EstadoRun, type FaseRun, type ModoRun } from "@/react-app/utils/games/runGun";
 import { aplicarQuadroRun, quadroRun } from "@/react-app/utils/games/espelhoRun";
 import { CORES_JOGADORES } from "../../central/sprites";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
@@ -15,7 +15,7 @@ const lerp = (a:number,b:number,t:number) => a+(b-a)*t;
 const PONTOS = Array.from({length:82},(_,i)=>({x:((i*1217+73)%997)/997,y:((i*347+19)%991)/991,t:1+(i%4),a:.11+i%7*.048}));
 const nuvens = Array.from({length:26},(_,i)=>({x:((i*313+67)%887)/887,y:((i*151+53)%779)/779,s:.024+i%6*.017}));
 
-export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoRun, faseRun: FaseRun, _g: GanchosMotor): MotorJogo {
+export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoRun, faseRun: FaseRun, _g: GanchosMotor,nave?: NaveTipoRun): MotorJogo {
 
   const fundo = document.createElement("canvas"), tela = document.createElement("canvas");
   const bg = fundo.getContext("2d")!, ctx = tela.getContext("2d")!;
@@ -31,9 +31,9 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
     return [id,sprite];
   }));
   const estilo = "position:absolute;inset:0;margin:auto;pointer-events:none;";
-  fundo.style.cssText = estilo + "border-radius:10px;";
+  fundo.style.cssText = estilo;
   fundo.setAttribute("aria-hidden","true");
-  tela.style.cssText = estilo + "z-index:2;border-radius:10px;";
+  tela.style.cssText = estilo + "z-index:2;";
   tela.setAttribute("aria-label","1945 · Câmera de voo");
   caixa.append(fundo,tela);
   const visual = criarVisualRun3d(caixa,vagas.length);
@@ -41,8 +41,10 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
   let tinta:CanvasGradient | null = null, ultimaFase:FaseRun|null = null;
   const ro = new ResizeObserver(redimensionar); ro.observe(caixa);
   function redimensionar() {
-    const maxH=Math.max(1,caixa.clientHeight-6), maxW=Math.max(1,caixa.clientWidth-6);
-    w=Math.min(maxW,maxH*.75); h=w*4/3;
+    const maxH=Math.max(1,caixa.clientHeight), maxW=Math.max(1,caixa.clientWidth);
+    // No celular a câmera usa toda a altura em retrato. Em paisagem, o corredor
+    // continua vertical (sem esticar os modelos); o cenário se estende nas laterais.
+    w=Math.min(maxW,maxH*.85); h=maxH;
     const dpr=Math.min(2,window.devicePixelRatio||1);
     for (const [c,k] of [[fundo,bg],[tela,ctx]] as const) {
       c.width=Math.round(w*dpr); c.height=Math.round(h*dpr);
@@ -55,6 +57,7 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
     const tema=TEMAS[e.fase];
     if (!tinta || ultimaFase !== e.fase) {
       tinta=bg.createLinearGradient(w*.2,0,w*.85,h);
+      caixa.style.background = `radial-gradient(ellipse at center, ${tema.alto}, ${tema.baixo} 75%)`;
       tinta.addColorStop(0,tema.alto); tinta.addColorStop(1,tema.baixo); ultimaFase=e.fase;
     }
     bg.fillStyle=tinta; bg.fillRect(0,0,w,h);
@@ -106,14 +109,14 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
     }
     for(const p of e.jogadores) if(p.vivo){
       const v=anterior?.jogadores[p.id]; const ant=v?.vivo?v:p;
-      silhueta(lerp(ant.x,p.x,a)*w,lerp(ant.y,p.y,a)*h,w*.043,false,false,CORES_JOGADORES[p.id%CORES_JOGADORES.length],e.passo,p.inclinacao);
+      silhueta(lerp(ant.x,p.x,a)*w,lerp(ant.y,p.y,a)*h,w*(p.nave==="raia"?.051:p.nave==="vespa"?.035:.043),false,false,CORES_JOGADORES[p.id%CORES_JOGADORES.length],e.passo,p.inclinacao);
     }
   }
   function hud(e:EstadoRun,a:number) {
     const segundos=Math.ceil(Math.max(0,e.restante)/60);
     const tempo=Math.floor(segundos/60)+":"+String(segundos%60).padStart(2,"0");
     for(const b of e.balas){
-      ctx.fillStyle=b.hostil?"#ff9a88":"#b9faff";
+      ctx.fillStyle=b.hostil?"#ff9a88":NAVES_RUN[e.jogadores[b.dono]?.nave ?? "falcao"].cor;
       const x=(b.x-b.vx*(1-a))*w,y=(b.y-b.vy*(1-a))*h;
       ctx.fillRect(x-1.5,y-5,3,b.hostil?7:15);ctx.fillStyle=b.hostil?"#fff0bf":"#fff";ctx.fillRect(x-1,y,2,4);
     }
@@ -135,18 +138,24 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
       ctx.strokeText("P"+(i+1),x,ly);ctx.fillText("P"+(i+1),x,ly);
       ctx.fillStyle="#061220";ctx.fillRect(x-11,ly+3,22,3); ctx.fillStyle=cor;ctx.fillRect(x-11,ly+3,22*p.hp/100,3);
     }
-    ctx.fillStyle="#081322e8";ctx.fillRect(0,0,w,34);
-    ctx.textAlign="left";ctx.font="700 "+(w<290?9:11)+"px system-ui";ctx.fillStyle="#d2edee";ctx.fillText(ROTULOS_RUN[e.fase].toUpperCase(),10,21);
-    ctx.textAlign="right";ctx.font="800 14px monospace";ctx.fillStyle="#ffe6a6";ctx.fillText(tempo,w-10,22);
+    ctx.fillStyle="#081322e8";ctx.fillRect(0,0,w,57);
+    ctx.textAlign="left";ctx.font="700 "+(w<290?9:11)+"px system-ui";ctx.fillStyle="#d2edee";ctx.fillText(ROTULOS_RUN[e.fase].toUpperCase(),10,21,Math.max(45,w-112));
+    ctx.textAlign="right";ctx.font="800 14px monospace";ctx.fillStyle="#ffe6a6";ctx.fillText(tempo,w-62,22);
+    const lider=e.jogadores.reduce((l,p)=>p.pontos>l.pontos?p:l);
+    const combo=e.passo<(lider.comboAte??0)?multiplicadorRun(lider.combo??0):1;
+    ctx.textAlign="left";ctx.fillStyle="#f8f9fa";ctx.font="800 15px monospace";
+    ctx.fillText(lider.pontos.toLocaleString("pt-BR")+" PTS"+(combo>1?"  ×"+combo:""),10,44,Math.max(55,w-112));
+    ctx.textAlign="right";ctx.fillStyle="#ffc778";ctx.font="800 11px system-ui";
+    ctx.fillText("AMEAÇA "+(1+Math.floor(pressaoRun(e.jogadores))),w-58,43);
     const chefe=e.inimigos.find(n=>n.tipo==="nau" && n.y>.026);
-    if(chefe){ctx.fillStyle="#20182e";ctx.fillRect(w*.18,37,w*.64,5);ctx.fillStyle="#f9a36f";ctx.fillRect(w*.18,37,w*.64*chefe.hp/chefe.maxHp,5);}
+    if(chefe){ctx.fillStyle="#20182e";ctx.fillRect(w*.18,59,w*.64,5);ctx.fillStyle="#f9a36f";ctx.fillRect(w*.18,59,w*.64*chefe.hp/chefe.maxHp,5);}
   }
 
   redimensionar();
   return {
     slot:criarSlotNativo("run",[RUN_VERSAO,modo,faseRun],vagas,()=>({estado}),novo=>{estado=novo.estado;anterior=estado;}),
     iniciarRodada(){
-      estado=criarEstadoRun({jogadores:vagas.length,modo,fase:faseRun,seed:Date.now(),bots:vagas.map(v=>v.bot)});anterior=estado;
+      estado=criarEstadoRun({jogadores:vagas.length,modo,fase:faseRun,seed:Date.now(),bots:vagas.map(v=>v.bot),nave});anterior=estado;
     },
     passo(entradas:Entrada[]){
       if(!estado)return null;
@@ -176,7 +185,13 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
         ctx.fillStyle="rgba(3,9,18,.78)";ctx.fillRect(0,0,w,h);
         ctx.fillStyle="#ffe5a7";ctx.textAlign="center";ctx.font="800 "+Math.min(24,Math.floor(w/15))+"px system-ui";
         ctx.fillText("FIM DA MISSÃO",w/2,h*.46);
-        if(vencedor!==null){ctx.fillStyle="#fff";ctx.font="700 13px system-ui";ctx.fillText("Destaque: "+(vagas[vencedor]?.nome??"P"+(vencedor+1)),w/2,h*.51,w-22);}
+        if(vencedor!==null){
+          const pontos=estado.jogadores[vencedor].pontos, estrelas=estrelasRun(pontos);
+          ctx.fillStyle="#fff";ctx.font="700 13px system-ui";
+          ctx.fillText("Destaque: "+(vagas[vencedor]?.nome??"P"+(vencedor+1)),w/2,h*.51,w-22);
+          ctx.fillStyle="#ffe5a7";ctx.font="800 20px system-ui";
+          ctx.fillText("★".repeat(estrelas)+"☆".repeat(3-estrelas)+"  "+pontos.toLocaleString("pt-BR"),w/2,h*.56,w-22);
+        }
       }
     },
     destruir(){ro.disconnect();visual?.destruir();fundo.remove();tela.remove();},

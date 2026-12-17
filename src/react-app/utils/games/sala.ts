@@ -25,7 +25,8 @@ export function urlDoSocket(apiBase: string, origemDaPagina: string, bilhete: st
 export const linkDoControle = (origem: string, codigo: string) => `${origem}/gestao/games/controle?sala=${codigo}`;
 
 /** Entrada que o celular manda (só quando muda). */
-export interface EntradaControle { x: Direcao | null; a: boolean; b: boolean; p: boolean; eixoX?: number; eixoY?: number }
+export type ComandoDomino = { peca: string; ponta: "esquerda" | "direita" } | "comprar" | "passar";
+export interface EntradaControle { domino?: ComandoDomino; x: Direcao | null; a: boolean; b: boolean; p: boolean; eixoX?: number; eixoY?: number }
 export const CONTROLE_SOLTO: EntradaControle = { x: null, a: false, b: false, p: false };
 
 export const mesmaEntrada = (u: EntradaControle, v: EntradaControle) => u.x === v.x && u.a === v.a && u.b === v.b && u.p === v.p && u.eixoX === v.eixoX && u.eixoY === v.eixoY;
@@ -33,7 +34,12 @@ export const mesmaEntrada = (u: EntradaControle, v: EntradaControle) => u.x === 
 /** Lê com cuidado o que veio da rede (pode vir qualquer coisa). */
 export function lerEntrada(d: unknown): EntradaControle {
   const o = (d && typeof d === "object" ? d : {}) as Record<string, unknown>;
+  const dDomino = o.domino as Partial<{ peca: string; ponta: string }> | "comprar" | "passar" | null | undefined;
+  const domino: ComandoDomino | undefined = dDomino === "comprar" || dDomino === "passar" ? dDomino :
+    dDomino && typeof dDomino.peca === "string" && /^[0-6]-[0-6]$/.test(dDomino.peca) && (dDomino.ponta === "esquerda" || dDomino.ponta === "direita")
+      ? { peca: dDomino.peca, ponta: dDomino.ponta } : undefined;
   return {
+    ...(domino ? { domino } : {}),
     x: DIRECOES.includes(o.x as Direcao) ? (o.x as Direcao) : null,
     a: o.a === true, b: o.b === true, p: o.p === true,
     ...(typeof o.eixoX === "number" && Number.isFinite(o.eixoX) && typeof o.eixoY === "number" && Number.isFinite(o.eixoY) ? { eixoX: Math.max(-1, Math.min(1, o.eixoX)), eixoY: Math.max(-1, Math.min(1, o.eixoY)) } : {}),
@@ -45,6 +51,7 @@ export function lerEntrada(d: unknown): EntradaControle {
  * uma vez no passo seguinte (o "trinco"), do mesmo jeito do teclado e do controle na tela.
  */
 export class EntradasRemotas {
+  private comandosDomino = new Map<number, ComandoDomino>();
   private atual = new Map<number, EntradaControle>();
   private apertados = new Map<number, Set<"a" | "b" | "p">>();
   /** Direção tocada desde a última leitura: um toque rápido na seta do celular também conta. */
@@ -59,6 +66,7 @@ export class EntradasRemotas {
     if (nova.x && nova.x !== antes.x) this.direcaoTocada.set(vaga, nova.x);
     if (nova.x && nova.eixoX !== undefined && nova.eixoY !== undefined) this.vetorTocado.set(vaga, { eixoX: nova.eixoX, eixoY: nova.eixoY });
     this.apertados.set(vaga, trinco);
+    if (nova.domino) { this.comandosDomino.set(vaga, nova.domino); return; }
     this.atual.set(vaga, nova);
   }
 
@@ -67,7 +75,9 @@ export class EntradasRemotas {
     const e = this.atual.get(vaga) ?? CONTROLE_SOLTO;
     const t = this.apertados.get(vaga);
     const vetor = e.x && e.eixoX !== undefined ? { eixoX: e.eixoX, eixoY: e.eixoY } : this.vetorTocado.get(vaga);
-    const lida = { ...vetor, x: e.x ?? this.direcaoTocada.get(vaga) ?? null, a: e.a || !!t?.has("a"), b: e.b || !!t?.has("b"), p: e.p || !!t?.has("p") };
+    const domino = this.comandosDomino.get(vaga);
+    this.comandosDomino.delete(vaga);
+    const lida = { ...vetor, ...(domino ? { domino } : {}), x: e.x ?? this.direcaoTocada.get(vaga) ?? null, a: e.a || !!t?.has("a"), b: e.b || !!t?.has("b"), p: e.p || !!t?.has("p") };
     t?.clear();
     this.direcaoTocada.delete(vaga);
     this.vetorTocado.delete(vaga);
@@ -76,6 +86,7 @@ export class EntradasRemotas {
 
   /** Quem caiu solta tudo (não fica andando sozinho). */
   soltar(vaga: number) {
+    this.comandosDomino.delete(vaga);
     this.atual.delete(vaga);
     this.apertados.delete(vaga);
     this.direcaoTocada.delete(vaga);

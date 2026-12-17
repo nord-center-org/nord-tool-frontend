@@ -150,11 +150,11 @@ export function passoCoroa(e: EstadoCoroa, entradas: Entrada[]) {
   for (const j of e.jogadores) {
     if (j.fora) continue;
     j.investida = Math.max(0, j.investida - 1);
-    let dir: -1 | 0 | 1 = 0, a = false, b = false, descer = false;
+    let dir = 0, a = false, b = false, descer = false;
     if (j.bot) ({ dir, a, b, descer } = decidirBot(e, j));
     else {
       const ent = entradas[j.id] ?? { direcao: null, a: false, b: false };
-      dir = ent.direcao === "esquerda" ? -1 : ent.direcao === "direita" ? 1 : 0;
+      dir = ent.eixoX ?? (ent.direcao === "esquerda" ? -1 : ent.direcao === "direita" ? 1 : 0);
       a = ent.a; b = ent.b; descer = ent.direcao === "baixo";
       if (ent.direcao === "cima") a = true;
     }
@@ -163,7 +163,7 @@ export function passoCoroa(e: EstadoCoroa, entradas: Entrada[]) {
     const atordoado = e.passo < j.atordoadoAte;
     const vmax = VMAX * (e.dono === j.id && e.modo === "coroa" ? 0.88 : 1);
     if (!atordoado) {
-      if (dir) j.olhar = dir;
+      if (dir) j.olhar = dir < 0 ? -1 : 1;
       if (e.passo < j.investidaAte) j.vx = j.olhar * 0.3;
       else j.vx += (dir * vmax - j.vx) * (j.noChao ? 0.25 : 0.12);
       if (aBorda && (j.noChao || j.pulosAr > 0)) {
