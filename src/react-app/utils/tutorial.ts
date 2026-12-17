@@ -797,23 +797,28 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       cabecalho("Controle de Chaves", "Controle de quem retirou cada chave e ferramenta da obra."),
       {
-        titulo: "Dashboard e histórico",
-        texto: "No Dashboard você vê o que está em campo agora. No Histórico, todas as retiradas, com busca, status e páginas.",
+        titulo: "Painel e histórico",
+        texto: "No Painel você vê o que está em campo agora; ele se atualiza sozinho a cada minuto. No Histórico, todas as retiradas, com busca, período, status, páginas e exportação para Excel ou PDF.",
         alvo: { css: "button", texto: "Histórico", pai: 1 },
       },
       {
+        titulo: "Receber por código",
+        texto: "Digite o código do comprovante (ou só o número) e confirme a devolução. Se o aparelho tiver câmera, Ler QR lê a etiqueta da chave.",
+        alvo: { css: "label", texto: "Receber por código", pai: 1 },
+      },
+      {
         titulo: "Os números",
-        texto: "Quantas chaves estão em campo, no quadro e já entregues.",
-        alvo: { css: "p", texto: "Chaves em Campo", pai: 2 },
+        texto: "Quantas chaves estão em campo, no quadro, já entregues e atrasadas. Toque num número para ver a lista.",
+        alvo: { css: "span", texto: "Em campo", pai: 2 },
       },
       {
         titulo: "Nova retirada",
-        texto: "Registre quem está levando chave ou ferramenta: a pessoa, a empresa e o que foi retirado.",
+        texto: "Escolha a chave ou ferramenta (uma ou várias), quem está levando, até quando devolve e o motivo. Quem libera é você. No fim sai um comprovante para copiar ou mandar no WhatsApp.",
         alvo: { css: "button", texto: "Nova Retirada" },
       },
       {
         titulo: "Retiradas em aberto",
-        texto: "O que ainda não voltou, separado em chaves e ferramentas. Quando devolverem, clique em receber.",
+        texto: "O que ainda não voltou, separado em chaves e ferramentas, com há quanto tempo está em campo. Marque várias para receber de uma vez, ou clique no nome para ver a linha do tempo da chave.",
         alvo: { css: "h3", texto: "Retiradas em aberto", pai: 2 },
       },
       ajudaNoCanto("Controle de chaves"),
@@ -1144,7 +1149,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       },
       {
         titulo: "Controle de chaves",
-        texto: "A obra usada no Dashboard e no Histórico do Controle de chaves.",
+        texto: "A obra usada no Painel e no Histórico do Controle de chaves. Administradores do módulo também escolhem aqui quais cargos podem liberar chaves.",
         alvo: { css: '[aria-labelledby="config-controle-chaves"]' },
       },
       {

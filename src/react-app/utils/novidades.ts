@@ -17,6 +17,34 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-16-controle-chaves-v3",
+    data: "2026-12-16",
+    titulo: "Controle de Chaves mais completo",
+    texto: "Receba digitando o código, veja há quanto tempo cada chave está fora, retire várias de uma vez e exporte o histórico. Chaves atrasadas avisam quem liberou.",
+    onde: { rotulo: "Controle de Chaves", caminho: "/organizacional/controle-chaves" },
+  },
+  {
+    id: "2026-12-16-diario-obra-historico",
+    data: "2026-12-16",
+    titulo: "Diário de obras mais seguro",
+    texto: "Reabrir um dia pede o motivo e guarda o PDF anterior no histórico, apagar foto pede confirmação e dá para mudar a ordem das fotos e buscar no resumo e nas legendas.",
+    onde: { rotulo: "Organizacional → Diário de obras", caminho: "/organizacional/diario-obras" },
+  },
+  {
+    id: "2026-12-16-sac-conversa",
+    data: "2026-12-16",
+    titulo: "SAC com conversa no chamado",
+    texto: "Agora dá para conversar no chamado, dizer \"Não resolveu\" até 7 dias depois e escolher se é erro, melhoria ou dúvida. Quem administra recebe aviso de chamado novo, vê quem espera há mais tempo e busca na lista.",
+    onde: { rotulo: "Visão Geral > SAC", caminho: "/sac" },
+  },
+  {
+    id: "2026-12-16-controle-fvs-v2",
+    data: "2026-12-16",
+    titulo: "FVs: reprovadas, histórico e reinspeção",
+    texto: "A visão por ciclo agora mostra as FVs reprovadas em vermelho, cada FV guarda quem criou, colou o link e aprovou, e uma reprovada pode abrir reinspeção. Dá também para marcar várias de uma vez, ver há quantos dias cada uma está pendente e exportar para Excel.",
+    onde: { rotulo: "Organizacional → FVs", caminho: "/organizacional/fvs" },
+  },
+  {
     id: "2026-12-16-games-limiar-recomp",
     data: "2026-12-16",
     titulo: "Arqueiros: o primeiro Recomp",

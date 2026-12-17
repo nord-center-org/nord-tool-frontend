@@ -20,3 +20,14 @@ test('não usa o nome de outro tipo quando o item está ausente', () => {
     { rotulo: 'Ferramenta', nome: '' });
   assert.deepEqual(itemDaRetirada(null), { rotulo: 'Item', nome: '' });
 });
+
+test('status com os mesmos nomes em português em todo o módulo', async () => {
+  const { rotuloStatusRetirada, classeStatusRetirada } = await import('./itemControleChaves.ts');
+  assert.equal(rotuloStatusRetirada('ABERTO'), 'Em campo');
+  assert.equal(rotuloStatusRetirada('recebido'), 'Devolvida');
+  assert.equal(rotuloStatusRetirada('CANCELADO'), 'Cancelada');
+  assert.equal(rotuloStatusRetirada('OUTRO'), 'OUTRO');
+  assert.equal(rotuloStatusRetirada(null), '—');
+  assert.match(classeStatusRetirada('CANCELADO'), /slate/);
+  assert.match(classeStatusRetirada('x'), /slate-100/);
+});

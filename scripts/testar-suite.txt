@@ -214,3 +214,5 @@ src/react-app/components/avatar/itensCorpoAvatar.test.ts
 src/react-app/components/avatar/roupasBaseAvatarBlender.test.ts
 src/react-app/utils/games/temasEntrada.test.ts
 src/react-app/utils/games/limiar.test.ts
+src/react-app/utils/itemControleChaves.test.ts
+src/react-app/utils/controleChaves.test.ts
