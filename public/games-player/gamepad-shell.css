@@ -192,3 +192,12 @@
 @media (pointer:coarse){
   .jogando.mostrar-controle.gamepad-conectado .palco > #toque.ng-ps2-shell:not([hidden]){display:none}
 }
+
+/* The floating base can follow a captured finger outside the movement area. */
+.ng-touch-shell .ng-stick-base{position:absolute;left:50%;top:50%;width:100%;height:100%;transform:translate(-50%,-50%);pointer-events:none}
+.ng-touch-shell .ng-touch-dpad[data-dinamico]{overflow:visible;align-self:stretch;z-index:2}
+.ng-touch-shell [data-dinamico][data-arrastando] > [data-direcao]{opacity:.25}
+.ng-touch-shell [data-dinamico][data-arrastando] .ng-stick-base{
+  border:1px solid #aab8d0aa;border-radius:50%;
+  background:radial-gradient(circle,#324963bd,#12203dbc);box-sizing:border-box
+}

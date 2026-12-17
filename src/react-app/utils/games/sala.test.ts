@@ -111,3 +111,22 @@ test("mão privada do Dominó valida peças duplo-seis", () => {
 });
 
 test("carteira privada do Tycoon só aceita linhas de texto limitadas",()=>{const a=lerAviso({k:"mao",tipo:"tycoon",c:["Rua Central · aluguel 10","<script>"],sel:0,vez:true,topo:"Saldo: 1500",info:"Patrimônio: 1700"});assert.ok(a&&a.k==="mao");if(a?.k!=="mao")return;assert.equal(a.tipo,"tycoon");assert.deepEqual(a.c,["Rua Central · aluguel 10","<script>"]);assert.equal(a.topo,"Saldo: 1500")});
+
+test("comando do domino e consumido uma vez apenas e isolado pela vaga", () => {
+  const r = new EntradasRemotas();
+  r.receber(2, { domino: { peca: "1-2", ponta: "direita" } });
+  r.receber(2, CONTROLE_SOLTO);
+  assert.equal(r.ler(1).domino, undefined);
+  assert.deepEqual(r.ler(2).domino, { peca: "1-2", ponta: "direita" });
+  assert.equal(r.ler(2).domino, undefined);
+  r.receber(2, { domino: "passar" });
+  r.soltar(2);
+  assert.equal(r.ler(2).domino, undefined);
+});
+
+test("somente acoes e identificadores validos sao aceitos no domino", () => {
+  assert.equal(lerEntrada({ domino: "comprar" }).domino, "comprar");
+  assert.equal(lerEntrada({ domino: "jogar" }).domino, undefined);
+  assert.equal(lerEntrada({ domino: { peca: "7-1", ponta: "esquerda" } }).domino, undefined);
+  assert.equal(lerEntrada({ domino: { peca: "0-1", ponta: "meio" } }).domino, undefined);
+});

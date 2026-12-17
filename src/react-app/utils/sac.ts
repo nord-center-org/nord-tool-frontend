@@ -30,21 +30,151 @@ export function problemaDoRascunho(r: RascunhoChamado, prints: number): string |
   return null;
 }
 
-export interface ChamadoResumo { cdStatus: string; dhCriacao: string }
+export interface ChamadoResumo { cdStatus: string; dhCriacao: string; cdTipo?: string | null }
 
-/** Chamados em aberto primeiro (aberto, em andamento), depois os fechados; dentro de cada grupo, os mais novos. */
-export function ordenarChamados<T extends ChamadoResumo>(lista: T[]): T[] {
+// ---------------------------------------------------------------- v6: tipo do chamado
+
+export type TipoChamado = "ERRO" | "MELHORIA" | "DUVIDA";
+
+/** Erro (algo não funciona), melhoria (uma ideia) ou dúvida; erro vai primeiro na esteira de quem administra. */
+export const TIPOS_CHAMADO: { tipo: TipoChamado; rotulo: string; classe: string }[] = [
+  { tipo: "ERRO", rotulo: "Erro", classe: "bg-red-100 text-red-700" },
+  { tipo: "MELHORIA", rotulo: "Melhoria", classe: "bg-violet-100 text-violet-700" },
+  { tipo: "DUVIDA", rotulo: "Dúvida", classe: "bg-sky-100 text-sky-700" },
+];
+export const TIPO_PADRAO: TipoChamado = "MELHORIA";
+export const rotuloTipo = (t: string | null | undefined) => TIPOS_CHAMADO.find(x => x.tipo === (t ?? TIPO_PADRAO))?.rotulo ?? (t ?? "");
+export const classeTipo = (t: string | null | undefined) => TIPOS_CHAMADO.find(x => x.tipo === (t ?? TIPO_PADRAO))?.classe ?? "bg-slate-100 text-slate-600";
+
+/**
+ * Ordem dos chamados. Para a pessoa ("pessoa"): em aberto primeiro (aberto, em andamento), depois os fechados; dentro
+ * de cada grupo, os mais novos. v6, para quem administra ("admin"): erro primeiro e, depois, quem espera há mais tempo
+ * (o mais antigo no topo), seja aberto ou em andamento; os fechados continuam no fim.
+ */
+export function ordenarChamados<T extends ChamadoResumo>(lista: T[], modo: "pessoa" | "admin" = "pessoa"): T[] {
   const peso = (s: string) => (s === "ABERTO" ? 0 : s === "EM_ANDAMENTO" ? 1 : 2);
+  if (modo === "admin") {
+    const fechado = (c: ChamadoResumo) => (concluido(c) ? 1 : 0);
+    const erro = (c: ChamadoResumo) => (c.cdTipo === "ERRO" ? 0 : 1);
+    return [...lista].sort((a, b) => fechado(a) - fechado(b) || erro(a) - erro(b) || a.dhCriacao.localeCompare(b.dhCriacao));
+  }
   return [...lista].sort((a, b) => peso(a.cdStatus) - peso(b.cdStatus) || b.dhCriacao.localeCompare(a.dhCriacao));
 }
 
 /** v5: resolvido ou recusado sai da esteira e vai para "Concluídos". */
 export const concluido = (c: ChamadoResumo) => c.cdStatus === "RESOLVIDO" || c.cdStatus === "RECUSADO";
 
-/** v5: os da esteira (aberto e em andamento, os mais novos primeiro) e os concluídos (os mais novos primeiro). */
-export function separarConcluidos<T extends ChamadoResumo>(lista: T[]): { esteira: T[]; concluidos: T[] } {
-  const ordem = ordenarChamados(lista);
-  return { esteira: ordem.filter(c => !concluido(c)), concluidos: ordem.filter(concluido) };
+/**
+ * v5: os da esteira (aberto e em andamento) e os concluídos (os mais novos primeiro). v6: a esteira de quem
+ * administra ("admin") vem com erro primeiro e quem espera há mais tempo no topo; a da pessoa, os mais novos primeiro.
+ */
+export function separarConcluidos<T extends ChamadoResumo>(lista: T[], modo: "pessoa" | "admin" = "pessoa"): { esteira: T[]; concluidos: T[] } {
+  return {
+    esteira: ordenarChamados(lista.filter(c => !concluido(c)), modo),
+    concluidos: ordenarChamados(lista.filter(concluido)),
+  };
+}
+
+/** Dias corridos entre duas datas "AAAA-MM-DD" (ou ISO com hora; só a data conta). */
+const diasEntre = (de: string, ate: string) => {
+  const utc = (iso: string) => { const [a, m, d] = iso.slice(0, 10).split("-").map(Number); return Date.UTC(a, m - 1, d); };
+  return Math.round((utc(ate) - utc(de)) / 86_400_000);
+};
+
+/** v6: há quantos dias o chamado espera (desde que foi aberto até `hoje`, "AAAA-MM-DD"); nunca negativo. */
+export const diasEsperando = (c: ChamadoResumo, hoje: string) => Math.max(0, diasEntre(c.dhCriacao, hoje));
+
+/** "hoje", "1 dia", "9 dias". */
+export const rotuloEspera = (dias: number) => (dias <= 0 ? "hoje" : dias === 1 ? "1 dia" : `${dias} dias`);
+
+/** Data de hoje no aparelho, "AAAA-MM-DD" (sem passar pelo UTC). */
+export function hojeLocal(agora = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${agora.getFullYear()}-${p(agora.getMonth() + 1)}-${p(agora.getDate())}`;
+}
+
+// ---------------------------------------------------------------- v6: busca e filtros
+
+export interface FiltroChamados { busca: string; idUsuario: number | null; status: string; tipo: string }
+export const FILTRO_VAZIO: FiltroChamados = { busca: "", idUsuario: null, status: "", tipo: "" };
+
+/** Minúsculas e sem acento, para a busca achar "duvida" em "Dúvida". */
+const normalizar = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * v6: filtra a lista já carregada. A busca procura no título, na descrição e no número ("#97" ou "97"); pessoa,
+ * status e tipo vazios não filtram.
+ */
+export function filtrarChamados<T extends ChamadoResumo & { id: number; nmTitulo: string; txDescricao: string; idUsuario: number }>(
+  lista: T[], filtro: FiltroChamados,
+): T[] {
+  const termo = normalizar(filtro.busca.trim());
+  const numero = /^#?\d+$/.test(termo) ? Number(termo.replace("#", "")) : null;
+  return lista.filter(c => {
+    if (filtro.idUsuario !== null && c.idUsuario !== filtro.idUsuario) return false;
+    if (filtro.status && c.cdStatus !== filtro.status) return false;
+    if (filtro.tipo && (c.cdTipo ?? TIPO_PADRAO) !== filtro.tipo) return false;
+    if (!termo) return true;
+    if (numero !== null && c.id === numero) return true;
+    return normalizar(c.nmTitulo).includes(termo) || normalizar(c.txDescricao).includes(termo);
+  });
+}
+
+/** v6: quem abriu os chamados da lista, para o filtro de pessoa (sem repetir, em ordem alfabética). */
+export function pessoasDosChamados(lista: { idUsuario: number; nmUsuario: string }[]): { id: number; nome: string }[] {
+  const mapa = new Map<number, string>();
+  lista.forEach(c => { if (!mapa.has(c.idUsuario)) mapa.set(c.idUsuario, c.nmUsuario); });
+  return [...mapa].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+// ---------------------------------------------------------------- v6: concluídos por página, recusa, reabrir, excluir
+
+/** O servidor manda os concluídos de 300 em 300 (a esteira vem sempre inteira). */
+export const PAGINA_CONCLUIDOS = 300;
+/** Uma página cheia indica que pode haver concluídos mais antigos. */
+export const temMaisConcluidos = (naPagina: number) => naPagina >= PAGINA_CONCLUIDOS;
+
+/** Id do concluído mais antigo da lista (para pedir os anteriores a ele), ou null se não há concluídos. */
+export function antesDeConcluidos(lista: ({ id: number } & ChamadoResumo)[]): number | null {
+  const ids = lista.filter(concluido).map(c => c.id);
+  return ids.length ? Math.min(...ids) : null;
+}
+
+/** Junta a página nova à lista sem repetir chamado (o que já estava fica como está). */
+export function juntarChamados<T extends { id: number }>(lista: T[], novos: T[]): T[] {
+  const ids = new Set(lista.map(c => c.id));
+  return [...lista, ...novos.filter(c => !ids.has(c.id))];
+}
+
+export const MSG_RECUSA_SEM_MOTIVO = "Diga por que o chamado foi recusado";
+
+/** v6: o que impede salvar a resposta do administrador (null = pode salvar). Recusar exige o motivo. */
+export function problemaDaResposta(statusAntes: string, status: string, texto: string): string | null {
+  if (status === "RECUSADO" && status !== statusAntes && !texto.trim()) return MSG_RECUSA_SEM_MOTIVO;
+  return null;
+}
+
+/** v6: dias depois de resolvido em que quem abriu ainda pode dizer "não resolveu". */
+export const PRAZO_REABRIR_DIAS = 7;
+
+/** v6: quem abriu pode reabrir o chamado resolvido há até 7 dias (`hoje` = "AAAA-MM-DD"). */
+export function podeReabrir(c: ChamadoResumo & { dhAtualizacao?: string | null }, hoje: string): boolean {
+  if (c.cdStatus !== "RESOLVIDO") return false;
+  if (!c.dhAtualizacao) return true;
+  return diasEntre(c.dhAtualizacao, hoje) <= PRAZO_REABRIR_DIAS;
+}
+
+/** v6: algum administrador já respondeu ou mudou o status. */
+export const respondido = (c: { txResposta?: string | null; idUsuarioResposta?: number | null }) =>
+  c.idUsuarioResposta != null || !!c.txResposta;
+
+/**
+ * v6: quem pode excluir. O administrador, só chamado sem resposta (spam ou duplicado: o resto se recusa com o motivo);
+ * quem abriu, só o próprio, aberto e sem resposta.
+ */
+export function podeExcluir(c: ChamadoResumo & { txResposta?: string | null; idUsuarioResposta?: number | null }, admin: boolean): boolean {
+  if (respondido(c)) return false;
+  return admin || c.cdStatus === "ABERTO";
 }
 
 /** Quantos chamados ainda esperam os administradores (aberto ou em andamento). */

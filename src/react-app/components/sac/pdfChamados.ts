@@ -6,7 +6,7 @@
 import type { PDFFont, PDFImage, PDFPage } from "pdf-lib";
 
 import { sacService, type Chamado } from "@/react-app/services/SacService";
-import { dataChamado, encaixar, paraFontePdf, quebrarTexto, rotuloStatus } from "@/react-app/utils/sac";
+import { dataChamado, encaixar, paraFontePdf, quebrarTexto, rotuloStatus, rotuloTipo } from "@/react-app/utils/sac";
 
 const LARG = 842, ALT = 595, MARGEM = 36;
 const COL_TEXTO = 360, VAO = 24;
@@ -54,7 +54,15 @@ export async function gerarPdfChamados(lista: Chamado[], geradoEm: string): Prom
     };
     adicionar("O que precisa mudar", 9, negrito, cinza);
     adicionar(c.txDescricao.trim(), 11, normal, escuro, 2);
-    if (c.txResposta?.trim()) {
+    // v6: a conversa inteira (quem escreveu e quando); sem ela, a resposta única de antes
+    const conversa = (c.mensagens ?? []).filter(m => m.txMensagem?.trim());
+    if (conversa.length) {
+      adicionar("Conversa", 9, negrito, cinza, 14);
+      conversa.forEach((m, i) => {
+        adicionar(`${m.nmUsuario ?? "Alguém"}${m.dhEnvio ? ` · ${dataChamado(m.dhEnvio)}` : ""}`, 9, negrito, cinza, i === 0 ? 4 : 10);
+        adicionar(m.txMensagem.trim(), 11, normal, escuro, 2);
+      });
+    } else if (c.txResposta?.trim()) {
       adicionar(`Resposta${c.nmUsuarioResposta ? ` (${c.nmUsuarioResposta})` : ""}`, 9, negrito, cinza, 14);
       adicionar(c.txResposta.trim(), 11, normal, escuro, 2);
     }
@@ -71,7 +79,7 @@ export async function gerarPdfChamados(lista: Chamado[], geradoEm: string): Prom
       p.drawRectangle({ x: LARG - MARGEM - lSt, y: y - 4, width: lSt, height: 18, color: rgb(cor[0], cor[1], cor[2]), borderWidth: 0 });
       escrever(p, st, LARG - MARGEM - lSt + 8, y + 1, 9, negrito, rgb(1, 1, 1));
       y -= 16;
-      escrever(p, `Aberto por ${c.nmUsuario} em ${dataChamado(c.dhCriacao)}${c.txTela ? ` · tela ${c.txTela}` : ""}`, MARGEM, y, 9, normal, cinza);
+      escrever(p, `${rotuloTipo(c.cdTipo)} · aberto por ${c.nmUsuario} em ${dataChamado(c.dhCriacao)}${c.txTela ? ` · tela ${c.txTela}` : ""}`, MARGEM, y, 9, normal, cinza);
       y -= 10;
       p.drawLine({ start: { x: MARGEM, y }, end: { x: LARG - MARGEM, y }, thickness: 1, color: linha });
       const topo = y - 18, base = MARGEM;

@@ -49,6 +49,7 @@ import type { ModoHorda } from "@/react-app/utils/games/horda";
 import type { ModoMasmorra } from "@/react-app/utils/games/masmorra";
 import type { Arena as ArenaCoroa, ModoCoroa } from "@/react-app/utils/games/coroa";
 import type { ModoEspacial, Setor } from "@/react-app/utils/games/espacial";
+import type { BiomaLimiar, ModoLimiar } from "@/react-app/utils/games/limiar";
 import type { ModoTorres, Paisagem } from "@/react-app/utils/games/torres";
 import type { ModoDefesa } from "@/react-app/utils/games/defesa";
 import type { ModoPescaria } from "@/react-app/utils/games/pescaria";
@@ -96,6 +97,7 @@ const ArenaReliquia = lazy(() => import("@/react-app/components/games/jogos/reli
 const TycoonBoard = lazy(() => import("@/react-app/components/games/jogos/tycoon/TycoonBoard"));
 const RunGun = lazy(() => import("@/react-app/components/games/jogos/runGun/RunGun"));
 const ArenaFighter = lazy(() => import("@/react-app/components/games/jogos/fighter/ArenaFighter"));
+const LimiarDosArcos = lazy(() => import("@/react-app/components/games/jogos/limiar/LimiarDosArcos"));
 const TorresColapso = lazy(() => import("@/react-app/components/games/jogos/torres/TorresColapso"));
 const DefesaBase = lazy(() => import("@/react-app/components/games/jogos/defesa/DefesaBase"));
 const PescariaSubmarino = lazy(() => import("@/react-app/components/games/jogos/pescaria/PescariaSubmarino"));
@@ -151,6 +153,8 @@ function lerFavoritos(): Set<string> {
 function guardarFavoritos(f: Set<string>) {
   try { localStorage.setItem(CHAVE_FAVORITOS, JSON.stringify([...f])); } catch { /* sem armazenamento */ }
 }
+
+type PedidoOnline = { jogo: string; tipo: "normal" | "rapido" | "campanha"; fase?: number };
 
 interface Partida { jogo: string; vagas: VagaBombas[]; modo: string; cenario: string; vitorias: number; dificuldade: Dificuldade; inicio: number; numero: number; etapaCampanha?: number }
 
@@ -237,9 +241,10 @@ export default function GamesPage() {
   // Multiplayer: sala aberta nesta tela e os celulares como controle.
   const [ondeJogar, setOndeJogar] = useState<"tela" | "celulares">("tela");
   const [modoTela, setModoTela] = useState(false);
-  const [sala, setSala] = useState<{ codigo: string; jogo: string; estado: EstadoConexao; jogadores: JogadorSala[] } | null>(null);
+  const [sala, setSala] = useState<{ codigo: string; jogo: string; estado: EstadoConexao; aceita: boolean; jogadores: JogadorSala[] } | null>(null);
   const [erroSala, setErroSala] = useState<string | null>(null);
-  const abrindoSala = useRef(false);
+  const abrindoSala = useRef<AbortController | null>(null);
+  const [pedidoOnline, setPedidoOnline] = useState<PedidoOnline | null>(null);
   const [euJogo, setEuJogo] = useState(true);
   const [painelControles, setPainelControles] = useState(false);
   // Controles de videogame conectados nesta tela e quais entram como jogadores próprios (o 1º livre joga com você).
@@ -318,16 +323,18 @@ export default function GamesPage() {
 
   const abrirSala = async (jogo = jogoAtual) => {
     if (abrindoSala.current) return;
-    abrindoSala.current = true;
+    const tentativa = new AbortController();
+    abrindoSala.current = tentativa;
     setErroSala(null);
     try {
-      const ingresso = await salasService.criar(jogo);
+      const ingresso = await salasService.criar(jogo, tentativa.signal);
+      if (tentativa.signal.aborted) return;
       if (!ingresso) throw new Error("Não deu para abrir a sala");
       clienteSala.current?.fechar();
       transmissor.current?.fechar();
       conectadosEspelho.current.clear();
       transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg));
-      setSala({ codigo: ingresso.codigo, jogo, estado: "conectando", jogadores: [] });
+      setSala({ codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
       clienteSala.current = new ClienteSala(ingresso, m => {
         if (m.t === "entrada") remotas.receber(Number(m.vaga), m.d);
         else if (m.t === "sinal") void transmissor.current?.receberSinal(Number(m.vaga), m.d);
@@ -339,29 +346,35 @@ export default function GamesPage() {
           agora.forEach(v => { if (!conectadosEspelho.current.has(v)) void transmissor.current?.conectar(v); });
           conectadosEspelho.current.forEach(v => { if (!agora.has(v)) transmissor.current?.desconectar(v); });
           conectadosEspelho.current = agora;
-          setSala(atual => atual && { ...atual, jogadores: lista });
+          setSala(atual => atual && { ...atual, aceita: atual.aceita || (m.t === "sala" && m.anfitriao === true), jogadores: lista });
         }
       }, (estado, motivo) => {
         setSala(atual => atual && { ...atual, estado });
         if (estado === "fechada") setErroSala(motivo ?? "A sala foi fechada");
       });
     } catch (e) {
-      setErroSala((e as Error).message || "Não deu para abrir a sala");
+      if (!tentativa.signal.aborted) setErroSala((e as Error).message || "Não deu para abrir a sala");
     } finally {
-      abrindoSala.current = false;
+      if (abrindoSala.current === tentativa) abrindoSala.current = null;
     }
   };
 
-  const fecharSala = () => {
+  const fecharSala = useCallback(() => {
+    abrindoSala.current?.abort();
+    abrindoSala.current = null;
     transmissor.current?.fechar();
     transmissor.current = null;
     conectadosEspelho.current.clear();
     clienteSala.current?.fechar({ t: "fechar" });
     clienteSala.current = null;
     setSala(null);
-  };
+  }, []);
 
-  useEffect(() => () => clienteSala.current?.fechar({ t: "fechar" }), []);
+  useEffect(() => () => {
+    abrindoSala.current?.abort();
+    transmissor.current?.fechar();
+    clienteSala.current?.fechar({ t: "fechar" });
+  }, []);
 
   // Modo Tela: esta tela vira o servidor; por padrão ninguém joga nela (todos pelos celulares).
   const entrarModoTela = (jogo = jogoAtual) => {
@@ -502,6 +515,40 @@ export default function GamesPage() {
     comecar(1, serie, elenco);
   };
 
+  const salaPronta = sala?.jogo === pedidoOnline?.jogo && sala?.estado === "conectado" && sala.aceita;
+
+  // Liga a partida ao clique original depois que o backend confirma a vaga de anfitrião.
+  // Este efeito lê a configuração e o elenco do render mais recente, sem guardar callbacks antigos.
+  useEffect(() => {
+    if (!pedidoOnline) return;
+    if (menuId !== pedidoOnline.jogo) {
+      setPedidoOnline(null);
+      fecharSala();
+      return;
+    }
+    if (!salaPronta || !humanos || erroSala) return;
+    setPedidoOnline(null);
+    if (pedidoOnline.tipo === "rapido") iniciarSerieFormula();
+    else if (pedidoOnline.tipo === "campanha") jogarModo("campanha", pedidoOnline.fase ?? 0);
+    else jogar();
+  });
+
+  useEffect(() => {
+    if (!pedidoOnline || salaPronta || erroSala) return;
+    const timer = window.setTimeout(() => {
+      fecharSala();
+      setErroSala("A sala não respondeu a tempo. Tente jogar online novamente.");
+    }, 12_000);
+    return () => window.clearTimeout(timer);
+  }, [pedidoOnline, salaPronta, erroSala, fecharSala]);
+
+  const cancelarOnline = () => {
+    if (!pedidoOnline) return;
+    setPedidoOnline(null);
+    setErroSala(null);
+    fecharSala();
+  };
+
   const sair = () => {
     setSerieFormula(null);
     setCopaMista(null);
@@ -604,6 +651,8 @@ export default function GamesPage() {
     // O que todo jogo recebe: fim, celulares, Copa e o aviso de recorde/conquistas.
     const comuns = {
       vitoriasParaVencer: partida.vitorias,
+      telaLimpa: true,
+      placarSobreposto: !["bombas", "cartas", "domino", "micro", "run"].includes(partida.jogo),
       umaRodada: !!copaMista || !!serieFormula,
       onSair: sair,
       onCoopLocal: !sala && !copaMista ? () => entrarModoTela(partida.jogo) : undefined,
@@ -654,7 +703,7 @@ export default function GamesPage() {
       ) : partida.jogo === "tycoon" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}><TycoonBoard key={partida.numero} vagas={partida.vagas} modo={partida.modo as "tabuleiro"|"speed"|"alianca"} {...comuns}/></Suspense>
       ) : partida.jogo === "run" ? (
-        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}><RunGun key={partida.numero} vagas={partida.vagas} modo={partida.modo as "copa"|"campanha"} faseRun={partida.cenario as "costa"|"ferrovia"|"fortaleza"} {...comuns}/></Suspense>
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}><RunGun key={partida.numero} vagas={partida.vagas} modo={partida.modo as "copa"|"campanha"} faseRun={partida.cenario as "costa"|"ferrovia"|"fortaleza"} nave={cfg.naveRun} {...comuns}/></Suspense>
       ) : partida.jogo === "fighter" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
           <ArenaFighter key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoFight} arena={partida.cenario as ArenaFight} {...comuns} />
@@ -719,6 +768,10 @@ export default function GamesPage() {
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
           <DefesaBase key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoDefesa} mapa={partida.cenario as MapaDefesa} {...comuns} />
         </Suspense>
+      ) : partida.jogo === "limiar" ? (
+        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Abrindo Arqueiros…</div>}>
+          <LimiarDosArcos key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoLimiar} bioma={partida.cenario as BiomaLimiar} {...comuns} />
+        </Suspense>
       ) : partida.jogo === "torres" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
           <TorresColapso key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoTorres} paisagem={partida.cenario as Paisagem} {...comuns} />
@@ -781,30 +834,39 @@ export default function GamesPage() {
 
   if (menuDoJogo) {
     const salaDoJogo = sala?.jogo === menuDoJogo.id ? sala : null;
-    const conectada = salaDoJogo?.estado === "conectado";
-    const abrirOnline = () => {
+    const pedido = pedidoOnline?.jogo === menuDoJogo.id ? pedidoOnline : null;
+    const conectando = !!pedido && !erroSala;
+    const abrirOnline = (tipo: PedidoOnline["tipo"] = "normal", fase?: number) => {
+      if (conectando) return;
+      som.destravar();
       setEuJogo(true);
       setOndeJogar("celulares");
-      if (!conectada && salaDoJogo?.estado !== "conectando") void abrirSala(menuDoJogo.id);
+      setErroSala(null);
+      setPedidoOnline({ jogo: menuDoJogo.id, tipo, fase });
+      if (salaDoJogo?.estado !== "conectado") void abrirSala(menuDoJogo.id);
     };
+    const estadoOnline = pedido && <div className="flex flex-wrap justify-between gap-2 rounded-lg border border-white/20 bg-slate-950/90 px-3 py-2 text-sm text-white">
+      {erroSala ? <p role="alert" className="text-amber-200">{erroSala}</p> : <p role="status">Conectando à partida…</p>}
+      <div className="flex gap-3">
+        {erroSala && <button type="button" onClick={() => abrirOnline(pedido.tipo, pedido.fase)} className="min-h-11 font-bold underline">Tentar novamente</button>}
+        <button type="button" onClick={cancelarOnline} className="min-h-11 font-bold underline">Cancelar</button>
+      </div>
+    </div>;
     let faseSalvaBombas = 0;
     if (menuDoJogo.id === "bombas") {
       try { faseSalvaBombas = Math.min(8, Math.max(0, Number.parseInt(localStorage.getItem("nord-bombas-checkpoint-v1") ?? "", 10) || 0)); } catch { /* sem armazenamento */ }
     }
     return <><div className="fixed right-3 top-3 z-[90]"><BotaoConfigGames onClick={() => setPainelControles(true)} /></div><MenuArcade key={menuDoJogo.id} jogoId={menuDoJogo.id} nome={menuDoJogo.nome} tema={menuDoJogo.id === "micro" ? "formula" : menuDoJogo.id === "cartas" ? "uno" : menuDoJogo.id === "bombas" ? "bombas" : menuDoJogo.id === "run" ? "aviacao" : undefined} arte={<CapaJogo jogo={menuDoJogo} />}
-      voltar={() => navegar(abaUrl("biblioteca"), { replace: true })} abrirOnline={abrirOnline}
+      voltar={() => { cancelarOnline(); navegar(abaUrl("biblioteca"), { replace: true }); }} abrirOnline={() => abrirOnline()} cancelarOnline={cancelarOnline}
       fundoJogo={menuDoJogo.id === "bombas" ? <Suspense fallback={<p className="p-4 text-sm text-slate-300" role="status">Carregando arena...</p>}><ArenaBombasAoVivo bioma={cfg.cenario === "gelo" || cfg.cenario === "vulcao" ? cfg.cenario : "fabrica"} /></Suspense> : menuDoJogo.id === "micro" ? <Suspense fallback={<div className="h-full w-full bg-slate-900" />}><MicroAbertura3d pista={cfg.cenario as PistaMicro} /></Suspense> : menuDoJogo.id === "cartas" ? <Suspense fallback={null}><AberturaUno mesa={cfg.cenario as MesaCartas} /></Suspense> : undefined}
       opcoes={<ConfigPartida jogo={menuDoJogo.id} cfg={cfg} mudar={setCfg} humanos={humanos} />}
       salas={<SalasNativas catalogo={JOGOS_DA_VITRINE} jogo={menuDoJogo.id} mostrarVazio />}
       historia={menuDoJogo.id === "bombas" ? <div className="space-y-3 text-sm">
         <p className="text-amber-100 font-bold">A Última Centelha</p>
         <p>9 fases, 3 chefes e 3 vidas extras compartilhadas. Você pode começar a campanha e outros jogadores entram depois.</p>
-        {conectada ? <>
-          {faseSalvaBombas > 0 && <button type="button" disabled={humanos === 0} onClick={() => jogarModo("campanha", faseSalvaBombas)} className="w-full rounded-lg bg-emerald-700 px-4 py-3 font-bold disabled:opacity-50">Continuar da fase {faseSalvaBombas + 1}</button>}
-          <button type="button" disabled={humanos === 0} onClick={() => jogarModo("campanha")} className="w-full rounded-lg bg-amber-300 px-4 py-3 font-black text-slate-950 disabled:opacity-50">Iniciar nova campanha</button>
-        </> : <button type="button" disabled={abrindoSala.current || salaDoJogo?.estado === "conectando"} onClick={abrirOnline}
-          className="w-full rounded-lg bg-amber-300 px-4 py-3 font-black text-slate-950 disabled:opacity-50">{salaDoJogo?.estado === "conectando" ? "Conectando à sala…" : erroSala ? "Tentar abrir a sala novamente" : "Abrir campanha online"}</button>}
-        {erroSala && <p role="alert" className="text-amber-200">{erroSala}</p>}
+        {faseSalvaBombas > 0 && <button type="button" disabled={conectando} onClick={() => abrirOnline("campanha", faseSalvaBombas)} className="w-full rounded-lg bg-emerald-700 px-4 py-3 font-bold disabled:opacity-50">Continuar da fase {faseSalvaBombas + 1}</button>}
+        <button type="button" disabled={conectando} onClick={() => abrirOnline("campanha")} className="w-full rounded-lg bg-amber-300 px-4 py-3 font-black text-slate-950 disabled:opacity-50">Iniciar nova campanha</button>
+        {pedido?.tipo === "campanha" && estadoOnline}
       </div> : menuDoJogo.id === "micro" ? <Suspense fallback={<p role="status">Carregando carreira.</p>}><CarreiraMicro /></Suspense> : undefined}
       rapido={menuDoJogo.id === "micro" ? <div className="space-y-4">
         <p className="text-sm text-slate-200">Três circuitos em ordem sorteada, sem repetir. São três voltas por corrida, com 5 segundos até a próxima largada.</p>
@@ -817,20 +879,10 @@ export default function GamesPage() {
               </label>)}
           </div>
         </fieldset>
-        {conectada ? <BotaoPaddock disabled={humanos === 0} onClick={iniciarSerieFormula}>Iniciar modo rápido</BotaoPaddock> :
-          erroSala ? <BotaoPaddock onClick={abrirOnline}>Tentar novamente</BotaoPaddock> :
-            <p role="status" className="text-sm text-slate-200">Abrindo sala.</p>}
-        {erroSala && <p role="alert" className="text-sm text-red-200">{erroSala}</p>}
+        <BotaoPaddock disabled={conectando} onClick={() => abrirOnline("rapido")}>Iniciar modo rápido</BotaoPaddock>
+        {pedido?.tipo === "rapido" && estadoOnline}
       </div> : undefined}
-      online={<div className="space-y-3">
-        {conectada ? <>
-          <p role="status" className="text-sm text-slate-200">Sala aberta · {salaDoJogo.jogadores.filter(j => j.conectado).length} online. Você pode iniciar e receber jogadores depois.</p>
-          {menuDoJogo.id === "micro" ? <BotaoPaddock disabled={humanos === 0} onClick={jogar}>Largar</BotaoPaddock> : <button type="button" disabled={humanos === 0} onClick={jogar} className="w-full bg-amber-300 p-3 font-black text-slate-950 disabled:opacity-50">{menuDoJogo.id === "run" ? "Decolar" : "Iniciar partida"}</button>}
-          <button type="button" onClick={fecharSala} className="text-sm font-semibold text-rose-200 hover:underline">Encerrar sala</button>
-        </> : erroSala ? <button type="button" onClick={abrirOnline} className="bg-amber-300 px-4 py-2 font-bold text-black">Tentar novamente</button> :
-          <p role="status" className="text-sm">Abrindo sala…</p>}
-        {erroSala && <p role="alert" className="text-sm text-amber-200">{erroSala}</p>}
-      </div>} />{configuracoesGames}</>;
+      online={pedido?.tipo === "normal" && estadoOnline} />{configuracoesGames}</>;
   }
 
   if (modoTela) {

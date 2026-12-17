@@ -29,6 +29,7 @@ export const DIRECOES: Record<Direcao, [number, number]> = { cima: [0, -1], baix
 const LISTA_DIRECOES = Object.keys(DIRECOES) as Direcao[];
 
 export interface Entrada {
+  domino?: import("./sala").ComandoDomino;
   direcao: Direcao | null;
   /** Dois eixos opcionais: preservam diagonais sem quebrar os jogos de quatro direções. */
   eixoX?: number;

@@ -17,6 +17,7 @@ export interface ConfigControles {
   naTela: "auto" | "sempre" | "nunca";
   /** Analógico (arrasta o polegar, o pino segue o dedo) ou setas fixas (toca em cada seta). */
   estilo: "analogico" | "setas";
+  baseAnalogico: "fixa" | "dinamica";
   /** Canhoto: direcional à direita e botões à esquerda. */
   canhoto: boolean;
   tamanho: "p" | "m" | "g";
@@ -38,7 +39,7 @@ export const TECLAS_PADRAO: Record<AcaoControle, string[]> = {
 };
 
 export const CONFIG_PADRAO: ConfigControles = {
-  teclas: TECLAS_PADRAO, naTela: "auto", estilo: "analogico", canhoto: false, tamanho: "m", vibrar: true, gamepadTrocarAB: false, zonaMorta: 0.25,
+  teclas: TECLAS_PADRAO, naTela: "auto", estilo: "analogico", baseAnalogico: "fixa", canhoto: false, tamanho: "m", vibrar: true, gamepadTrocarAB: false, zonaMorta: 0.25,
 };
 
 const CHAVE = "nord-games-controles";
@@ -63,6 +64,7 @@ export function validarConfig(bruto: unknown): ConfigControles {
     teclas,
     naTela: um(o.naTela, ["auto", "sempre", "nunca"] as const, CONFIG_PADRAO.naTela),
     estilo: um(o.estilo, ["analogico", "setas"] as const, CONFIG_PADRAO.estilo),
+    baseAnalogico: um(o.baseAnalogico, ["fixa", "dinamica"] as const, CONFIG_PADRAO.baseAnalogico),
     canhoto: o.canhoto === true,
     tamanho: um(o.tamanho, ["p", "m", "g"] as const, CONFIG_PADRAO.tamanho),
     vibrar: o.vibrar !== false,
@@ -136,6 +138,15 @@ export function lerAnalogico(x: number, y: number, zonaMorta = 0.18): { eixoX: n
   if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) < zonaMorta) return { eixoX: 0, eixoY: 0 };
   const angulo = Math.round(Math.atan2(y, x) / (Math.PI / 4)) * Math.PI / 4;
   return { eixoX: Math.round(Math.cos(angulo)) || 0, eixoY: Math.round(Math.sin(angulo)) || 0 };
+}
+
+/** Analógico de toque: conserva ângulo e intensidade, com zona morta radial. */
+export function eixoAnalogicoToque(x: number, y: number, zonaMorta = 0.12) {
+  const dist = Math.hypot(x, y);
+  if (!Number.isFinite(dist) || dist <= zonaMorta) return { eixoX: 0, eixoY: 0 };
+  const fator = Math.min(1, (dist - zonaMorta) / (1 - zonaMorta)) / dist;
+  const quantizar = (v: number) => Math.round(v * 100) / 100 || 0;
+  return { eixoX: quantizar(x * fator), eixoY: quantizar(y * fator) };
 }
 
 export function lerPad(p: { buttons: readonly { pressed: boolean }[]; axes: readonly number[] }, c: Pick<ConfigControles, "gamepadTrocarAB" | "zonaMorta">): LeituraGamepad {

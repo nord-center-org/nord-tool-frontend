@@ -29,6 +29,18 @@ export interface DefJogo {
 }
 
 export const JOGAVEIS: Record<string, DefJogo> = {
+  limiar: {
+    id: "limiar",
+    modos: [
+      { valor: "expedicao", rotulo: "Expedição", rotuloSolo: "Expedição", regraSolo: "atravesse 12 fases e supere os guardiões." },
+      { valor: "surto", rotulo: "Surto", rotuloSolo: "Surto", regraSolo: "sobreviva às ondas no tempo marcado." },
+      { valor: "selo", rotulo: "Selo", rotuloSolo: "Selo", regraSolo: "preencha os selos com ecos das criaturas." },
+      { valor: "arena", rotulo: "Arena", regraSolo: "modo competitivo em três rodadas, com trio de cartas automáticas." },
+    ],
+    cenarios: [{ valor: "jardim", rotulo: "Jardim das Ruínas" }, { valor: "geada", rotulo: "Estufas de Geada" }, { valor: "eclipse", rotulo: "Ruínas do Eclipse" }],
+    rotuloCenario: "Bioma",
+    botoes: { a: "Escolher", b: "Ação" },
+  },
   bombas: {
     id: "bombas",
     modos: [
@@ -340,7 +352,7 @@ export const ehJogavel = (id: string) => id in JOGAVEIS;
 export type Formato = "unica" | RodadasCopa;
 
 /** Preparação de uma partida; {@code bots} de 0 a 7 (sozinho, sem bots, também vale). */
-export interface ConfigJogo { modo: string; cenario: string; bots: number; dificuldade: Dificuldade; vitorias: number; formato: Formato }
+export interface ConfigJogo { naveRun?: import("./runGun.ts").NaveTipoRun; modo: string; cenario: string; bots: number; dificuldade: Dificuldade; vitorias: number; formato: Formato }
 
 export function configPadrao(id: string): ConfigJogo {
   const d = JOGAVEIS[id] ?? JOGAVEIS.bombas;
