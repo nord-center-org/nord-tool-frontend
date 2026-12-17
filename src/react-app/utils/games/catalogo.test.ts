@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 import { CAPAS_JOGOS } from "./capasJogos.ts";
 import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, nomeJogo } from "./catalogo.ts";
 
-test("32 jogos, ids únicos, 1 a 8 jogadores", () => {
-  assert.equal(JOGOS.length, 32);
-  assert.equal(new Set(JOGOS.map(j => j.id)).size, 32);
+test("33 jogos, ids únicos, 1 a 8 jogadores", () => {
+  assert.equal(JOGOS.length, 33);
+  assert.equal(new Set(JOGOS.map(j => j.id)).size, 33);
   for (const j of JOGOS) {
     // Pedido do Nick: todos os jogos, sem exceção, de 1 (sozinho, com bots) a 8 jogadores.
     assert.equal(j.minJogadores, 1, j.id);
@@ -17,7 +17,7 @@ test("32 jogos, ids únicos, 1 a 8 jogadores", () => {
   }
 });
 
-test("os 30 jogos públicos usam exclusivamente os nomes escolhidos, sem sufixo Nord-Edition", () => {
+test("os 31 jogos públicos usam exclusivamente os nomes escolhidos, sem sufixo Nord-Edition", () => {
   const aprovados = {
     fighter: "Metal Slug", fps: "Krunker", ritmo: "Guitar hero", batata: "Hot Potato",
     bombas: "Bomberman", caos: "Fast and Furious", cartas: "UNO", chefao: "Big Boss",
@@ -25,7 +25,7 @@ test("os 30 jogos públicos usam exclusivamente os nomes escolhidos, sem sufixo 
     defesa: "Tower Defense", encaixe: "Tetris", masmorra: "Dungeon Knight", futebol: "Fifa Street",
     naval: "Naval war", horda: "Call of zombie", tycoon: "Banco imobiliário", kart: "Nord Kart Deluxe",
     domino: "Dominó", micro: "Fórmula 1", run: "1945", parkour: "Parkour", pescaria: "Deep fishing",
-    arkanoid: "Arkanoid", hexagonos: "Splef", tanques: "Tank war", torres: "Worms", truco: "Truco",
+    arkanoid: "Arkanoid", hexagonos: "Splef", tanques: "Tank war", torres: "Worms", limiar: "Arqueiros", truco: "Truco",
   };
   assert.deepEqual(Object.fromEntries(JOGOS_DA_VITRINE.map(j => [j.id, j.nome])), aprovados);
   const proibidos = /krunker|gta|overcooked|uno\b|bomberman|mario|tetris|fall guys|battleship/i;

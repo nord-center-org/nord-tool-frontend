@@ -65,6 +65,10 @@ export async function fabricaDoMotor(jogo: string): Promise<FabricaMotor | null>
       const m = await import("./defesa/motorDefesa");
       return (c, v, modo, cen, g) => m.criarMotorDefesa(c, v, modo as Parameters<typeof m.criarMotorDefesa>[2], cen as Parameters<typeof m.criarMotorDefesa>[3], g);
     }
+    case "limiar": {
+      const m = await import("./limiar/motorLimiar");
+      return (c,v,modo,bioma,g) => m.criarMotorLimiar(c,v,modo as Parameters<typeof m.criarMotorLimiar>[2],bioma as Parameters<typeof m.criarMotorLimiar>[3],g);
+    }
     case "torres": {
       const m = await import("./torres/motorTorres");
       return (c, v, modo, cen, g) => m.criarMotorTorres(c, v, modo as Parameters<typeof m.criarMotorTorres>[2], cen as Parameters<typeof m.criarMotorTorres>[3], g);
