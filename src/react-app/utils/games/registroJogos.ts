@@ -87,9 +87,9 @@ export const JOGAVEIS: Record<string, DefJogo> = {
   cartas: {
     id: "cartas",
     modos: [
-      { valor: "classico", rotulo: "Clássico", rotuloSolo: "Clássico contra 3 bots", regraSolo: "zere a mão antes dos 3 bots da mesa." },
-      { valor: "caotico", rotulo: "Empilhamento Caótico", rotuloSolo: "Caótico contra 3 bots", regraSolo: "+2/+4 acumulam, 7 troca e 0 gira as mãos; zere antes dos bots." },
-      { valor: "rapido", rotulo: "Rápido (5 cartas, 8 s)", rotuloSolo: "Rápido contra 3 bots", regraSolo: "5 cartas e 8 s por vez; zere antes dos bots." },
+      { valor: "classico", rotulo: "Clássico", rotuloSolo: "Clássico contra 1 bot", regraSolo: "zere a mão antes do bot da mesa." },
+      { valor: "caotico", rotulo: "Empilhamento Caótico", rotuloSolo: "Caótico contra 1 bot", regraSolo: "+2/+4 acumulam, 7 troca e 0 gira as mãos; zere antes dos bots." },
+      { valor: "rapido", rotulo: "Rápido (5 cartas, 8 s)", rotuloSolo: "Rápido contra 1 bot", regraSolo: "5 cartas e 8 s por vez; zere antes dos bots." },
     ],
     cenarios: [{ valor: "feltro", rotulo: "Feltro verde" }, { valor: "neon", rotulo: "Neon" }, { valor: "madeira", rotulo: "Madeira" }],
     rotuloCenario: "Mesa",
@@ -340,7 +340,7 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     cenarios: [{ valor: "vulcao", rotulo: "Caldeira Vulcânica" }, { valor: "glaciar", rotulo: "Glaciar Suspenso" }, { valor: "industria", rotulo: "Forja Industrial" }],
     rotuloCenario: "Arena", botoes: { a: "Ataque", b: "Especial / Forma" },
   },
-  run:{id:"run",modos:[{valor:"copa",rotulo:"Copa (120 s)",rotuloSolo:"Copa contra bots",regraSolo:"some eliminações e resgates antes do tempo."},{valor:"campanha",rotulo:"Campanha cooperativa (240 s)",rotuloSolo:"Campanha",regraSolo:"avance por três zonas, resgate aliados e derrote as máquinas."}],cenarios:[{valor:"costa",rotulo:"Costa Industrial"},{valor:"ferrovia",rotulo:"Ferrovia Abandonada"},{valor:"fortaleza",rotulo:"Fortaleza Mecânica"}],rotuloCenario:"Zona",botoes:{a:"Disparar",b:"Granada / veículo"}},
+  run:{id:"run",modos:[{valor:"copa",rotulo:"Copa aérea (120 s)",rotuloSolo:"Copa solo",regraSolo:"some pontos e mantenha sua nave no ar."},{valor:"campanha",rotulo:"Campanha aérea (240 s)",rotuloSolo:"Campanha",regraSolo:"atravesse três setores e enfrente as naves-chefe."}],cenarios:[{valor:"costa",rotulo:"Mar de Nuvens"},{valor:"ferrovia",rotulo:"Cânion de Cobre"},{valor:"fortaleza",rotulo:"Fortaleza Celeste"}],rotuloCenario:"Setor de decolagem",botoes:{a:"Disparar",b:"Pulso"}},
   reliquia:{id:"reliquia",modos:[{valor:"versus",rotulo:"Versus",rotuloSolo:"Duelo contra bots",regraSolo:"dispute os artefatos com rivais controlados pelo jogo."},{valor:"copa",rotulo:"Copa (120 s)",rotuloSolo:"Copa contra bots",regraSolo:"alcance três relíquias ou termine à frente no tempo."},{valor:"coop",rotulo:"Campanha Coop"}],cenarios:[{valor:"templo",rotulo:"Templos Suspensos"},{valor:"canyon",rotulo:"Cânion de Ventos"},{valor:"ponte",rotulo:"Pontes Móveis"}],rotuloCenario:"Arena",botoes:{a:"Ataque combo",b:"Esquiva / Artefato"}},
   tycoon:{id:"tycoon",modos:[{valor:"tabuleiro",rotulo:"Tabuleiro",rotuloSolo:"Tabuleiro contra bots",regraSolo:"construa patrimônio antes que os rivais dominem o mapa."},{valor:"speed",rotulo:"Speed Tycoon (180 s)",rotuloSolo:"Speed Tycoon contra bots",regraSolo:"some o maior patrimônio líquido em três minutos."},{valor:"alianca",rotulo:"Aliança Coop",par:true}],cenarios:[{valor:"cidade",rotulo:"Centro da Cidade"}],rotuloCenario:"Tabuleiro",botoes:{a:"Rolar / encerrar",b:"Comprar / construir"}},
 
@@ -352,11 +352,11 @@ export const ehJogavel = (id: string) => id in JOGAVEIS;
 export type Formato = "unica" | RodadasCopa;
 
 /** Preparação de uma partida; {@code bots} de 0 a 7 (sozinho, sem bots, também vale). */
-export interface ConfigJogo { modo: string; cenario: string; bots: number; dificuldade: Dificuldade; vitorias: number; formato: Formato }
+export interface ConfigJogo { naveRun?: import("./runGun.ts").NaveTipoRun; modo: string; cenario: string; bots: number; dificuldade: Dificuldade; vitorias: number; formato: Formato }
 
 export function configPadrao(id: string): ConfigJogo {
   const d = JOGAVEIS[id] ?? JOGAVEIS.bombas;
-  return { modo: d.modos[0].valor, cenario: d.cenarios[0].valor, bots: 3, dificuldade: "medio", vitorias: 2, formato: "unica" };
+  return { modo: d.modos[0].valor, cenario: d.cenarios[0].valor, bots: 0, dificuldade: "medio", vitorias: 2, formato: "unica" };
 }
 
 /** O modo que vale de verdade para a quantidade de jogadores (sozinho e times ímpar caem no primeiro modo). */

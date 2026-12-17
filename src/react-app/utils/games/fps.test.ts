@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALTURA_NIVEL, ARMAS, GRADE, TAMANHO, VIDA, altura, chaoEm, enxerga, novaPartidaFps, passoFps, pontosFps, type EstadoFps } from "./fps.ts";
+import { ALTURA_NIVEL, ARMAS, GRADE, TAMANHO, VIDA, altura, chaoEm, decisaoDoBot, enxerga, novaPartidaFps, passoFps, pontosFps, type EstadoFps } from "./fps.ts";
 
 const P = { direcao: null, a: false, b: false } as const;
 const parado = (e: EstadoFps) => e.soldados.map(() => P);
@@ -133,4 +133,22 @@ test("bots nos quatro modos, de 1 a 8: a partida acaba e há abates", () => {
     assert.ok(abates > 0, `${modo} ${n}: houve abates`);
     assert.equal(pontosFps(e).length, n);
   }
+});
+
+test("CPU do FPS alterna rajadas com pausas e a leitura nao consome o sorteio da partida", () => {
+  const e = novaPartidaFps({ modo: "matamata", mapa: "templo", semente: 23, jogadores: [{ bot: "dificil" }, { bot: null }] });
+  aplainar(e);
+  const [a,b]=e.soldados;
+  Object.assign(a,{x:10,z:20,y:0,ang:0}); Object.assign(b,{x:18,z:20,y:0});
+  e.sorteio=()=>{ throw new Error("CPU consultou o sorteio compartilhado"); };
+  const rajadas=Array.from({length:156},(_,passo)=> {
+    e.passo=passo;
+    const entrada=decisaoDoBot(e,a);
+    assert.deepEqual(decisaoDoBot(e,a),entrada);
+    return entrada.a;
+  });
+  assert.ok(rajadas.some(Boolean));
+  assert.ok(rajadas.filter(Boolean).length<78);
+  assert.ok(rajadas.some((q,i)=>q&&rajadas[i+1]));
+  assert.ok(rajadas.some((q,i)=>i<rajadas.length-10&&!q&&rajadas.slice(i,i+10).every(a=>!a)));
 });

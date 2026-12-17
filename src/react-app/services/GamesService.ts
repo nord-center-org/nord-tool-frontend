@@ -37,8 +37,8 @@ export interface SalaSnesPublica { codigo: string; jogo: string; jogadores: numb
 
 /** Salas do multiplayer (celular como controle). */
 export const salasService = {
-  criar: (jogo: string) => apiFetch<GameSala>("/games/salas", {
-    method: "POST", body: JSON.stringify({ jogo }),
+  criar: (jogo: string, signal?: AbortSignal) => apiFetch<GameSala>("/games/salas", {
+    signal, method: "POST", body: JSON.stringify({ jogo }),
     headers: jogo.startsWith("sn-") ? cabecalhoDispositivoSnes() : undefined,
   }),
   restaurarSnes: (jogo: string, save: SaveSnes, signal?: AbortSignal) => {

@@ -13,7 +13,7 @@
  *   cartas e o 0 passa todas as mãos no sentido do jogo.
  * - Rápido: 5 cartas e 8 s por vez.
  * - Quem zera a mão assume sua colocação. A rodada segue até classificar todos; o primeiro leva os pontos do UNO.
- * - Sozinho: você contra 3 bots.
+ * - Sozinho: você contra 1 bot.
  */
 import { rng, type Dificuldade, type Direcao, type Entrada } from "./bombas.ts";
 
@@ -137,7 +137,7 @@ export function novaPartidaCartas(o: { modo: ModoCartas; semente: number; jogado
   const sorteio = rng(o.semente);
   const lista = o.jogadores.map((j, i) => ({ bot: j.bot, interno: false, nome: j.nome ?? `P${i + 1}` }));
   // Sozinho: 3 bots completam a mesa.
-  if (lista.length === 1) for (let k = 1; k <= 3; k++) lista.push({ bot: o.botsSozinho ?? "medio", interno: true, nome: `Rival ${k}` });
+  if (lista.length === 1) lista.push({ bot: o.botsSozinho ?? "medio", interno: true, nome: "Rival" });
   const monte = embaralhar(baralhoCompleto(), sorteio);
   const n = o.modo === "rapido" ? 5 : 7;
   const jogadores: JogadorCartas[] = lista.map((j, i) => ({

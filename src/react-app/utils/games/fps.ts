@@ -13,6 +13,7 @@
  *   contra 3 + n bots. Sozinho, qualquer modo vira contra bots: 10 abates em 3 min.
  */
 import { rng, type Dificuldade, type Entrada } from "./bombas.ts";
+import { leituraBot, sorteBot } from "./perfisBot.ts";
 
 export type ModoFps = "matamata" | "bandeira" | "colina" | "bots";
 export type MapaFps = "templo" | "fabrica" | "gelo";
@@ -248,10 +249,11 @@ function ferir(e: EstadoFps, alvo: Soldado, por: Soldado, dano: number) {
 
 // ---------------------------------------------------------------- bots
 
-const ERRO_BOT: Record<Dificuldade, number> = { facil: 0.25, medio: 0.1, dificil: 0.03 };
+const ERRO_BOT: Record<Dificuldade, number> = { facil: .30, medio: .18, dificil: .095 };
 
 export function decisaoDoBot(e: EstadoFps, s: Soldado): Entrada {
   const nivel = s.bot ?? "medio";
+  const { janela, perfil } = leituraBot(e.passo, s.id, nivel);
   const o = olhos(s);
   const visiveis = e.soldados.filter(t => inimigo(e, s, t) && dist2(s, t) < 35 && enxerga(e, o, peito(t)));
   const alvoVisto = visiveis.sort((a, b) => dist2(a, s) - dist2(b, s))[0];
@@ -263,11 +265,16 @@ export function decisaoDoBot(e: EstadoFps, s: Soldado): Entrada {
   if (!destino && s.arma === "pistola" && !alvoVisto) destino = e.pedestais.filter(p => e.passo >= p.voltaEm).sort((a, b) => dist2(a, s) - dist2(b, s))[0] ?? null;
   if (!destino) destino = alvoVisto ?? e.soldados.filter(t => inimigo(e, s, t)).sort((a, b) => dist2(a, s) - dist2(b, s))[0] ?? { x: TAMANHO / 2, z: TAMANHO / 2 };
   const foco = alvoVisto ?? destino;
-  const quer = Math.atan2(foco.z - s.z, foco.x - s.x) + (e.sorteio() - 0.5) * ERRO_BOT[nivel];
+  const quer = Math.atan2(foco.z - s.z, foco.x - s.x) + (Math.sin(e.passo / 24 + s.id * 1.73) * .4 + (sorteBot(s.id, janela, 1) - .5) * .45) * ERRO_BOT[nivel];
   const dif = angulo(quer - s.ang);
   const longe = dist2(s, destino) > (alvoVisto ? ARMAS[s.arma].alcance * 0.5 : 1);
   const direcao = Math.abs(dif) > 0.12 ? (dif > 0 ? "direita" : "esquerda") : longe ? "cima" : alvoVisto && dist2(s, alvoVisto) < 4 ? "baixo" : null;
-  const a = !!alvoVisto && Math.abs(dif) < ARMAS[s.arma].cone && e.sorteio() < (nivel === "facil" ? 0.3 : 0.8);
+  // Fire in short, staggered bursts and leave breathing room after each burst.
+  const ciclo = perfil.reacao * 3 + s.id % 4;
+  const instante = e.passo + s.id * 19;
+  const rajada = instante % ciclo < (nivel === "facil" ? 4 : nivel === "medio" ? 7 : 10);
+  const a = !!alvoVisto && rajada && Math.abs(dif) < ARMAS[s.arma].cone &&
+    sorteBot(s.id, Math.floor(instante / ciclo), 2) < perfil.iniciativa;
   // Pula obstáculo baixo à frente.
   const frente = chaoEm(e, s.x + Math.cos(s.ang) * 1.2, s.z + Math.sin(s.ang) * 1.2);
   const b = frente > s.y + 0.6 && frente <= s.y + ALTURA_NIVEL * 1.1 && s.noChao;

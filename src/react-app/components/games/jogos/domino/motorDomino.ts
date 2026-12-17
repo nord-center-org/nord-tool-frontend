@@ -1,3 +1,4 @@
+import "./dominoToque.css";
 import { criarCenaDomino } from "./CenaDomino";
 import { arranjarDomino, cadeiaDomino, desenharPontosDomino, type PecaVisual, type Retangulo } from "./TabuleiroDomino";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
@@ -74,7 +75,17 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     } else if (estado.monte.length) estado = aplicarAcaoDomino(estado, { tipo: "comprar", jogador: i });
     else estado = aplicarAcaoDomino(estado, { tipo: "passar", jogador: i });
   }
+  function aplicarComando(i: number, acao: NonNullable<Entrada["domino"]>) {
+    if (estado.proximo !== i || estado.rodadaFechada) return;
+    if (typeof acao === "string") {
+      estado = aplicarAcaoDomino(estado, { tipo: acao, jogador: i });
+    } else {
+      const indice = estado.maos[i].findIndex(p => p.id === acao.peca);
+      if (indice >= 0) estado = aplicarAcaoDomino(estado, { tipo: "jogar", jogador: i, indice, ponta: acao.ponta });
+    }
+  }
   function humano(i: number, e: Entrada) {
+    if (e.domino) { aplicarComando(i, e.domino); return; }
     const ant = entradasAnt[i], dir = e.direcao;
     if (dir && dir !== ant.direcao) {
       if (dir === "esquerda" && estado.maos[i].length) selecionadas[i] = (selecionadas[i] + estado.maos[i].length - 1) % estado.maos[i].length;
@@ -140,14 +151,77 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     ctx.fillStyle=cor;ctx.beginPath();ctx.roundRect(r.x,r.y,r.w,r.h,Math.min(r.h*.32,12));ctx.fill();
     if(borda){ctx.strokeStyle=borda;ctx.lineWidth=1;ctx.stroke();}
   }
-  function hit(p:Retangulo,x:number,y:number){return x>=p.x&&y>=p.y&&x<=p.x+p.w&&y<=p.y+p.h;}
-  function apontar(ev:PointerEvent){
-    if(vagaVisivel<0||estado.proximo!==vagaVisivel||estado.rodadaFechada||contagemRemota)return;
-    const r=canvas.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
-    const alvo=maoTela.findIndex(p=>hit(p,x,y));
-    if(alvo>=0){selecionadas[vagaVisivel]=alvo;return;}
-    const ponta=pontasTela.find(p=>hit(p.alvo,x,y));
-    if(ponta)lados[vagaVisivel]=ponta.ponta;
+  const toque = window.matchMedia("(any-pointer: coarse)");
+  const comandos = document.createElement("section");
+  comandos.className = "domino-toque";
+  comandos.setAttribute("aria-label", "Controles de Dominó");
+  caixa.appendChild(comandos);
+  let assinatura = "";
+  function desenharComandos(mao: EstadoDomino["maos"][number], sel: number) {
+    const ativo = vagaVisivel >= 0 && (toque.matches || !!ganchos.jogarDomino) && (!contagemRemota || !!ganchos.jogarDomino);
+    comandos.hidden = !ativo;
+    if (!ativo) return;
+    const vez = estado.proximo === vagaVisivel && !estado.rodadaFechada && ganchos.entradaAtiva?.() !== false;
+    const pontas = estado.pontas;
+    const tem = temJogadaDomino(mao, pontas);
+    const chave = JSON.stringify([mao.map(p => p.id), sel, vez, pontas, monteRemoto ?? estado.monte.length]);
+    if (assinatura === chave) return;
+    assinatura = chave;
+    const maoEl = document.createElement("div");
+    maoEl.className = "domino-toque__mao";
+    const acoes = document.createElement("div");
+    acoes.className = "domino-toque__acoes";
+    const peca = mao[sel];
+    const botao = (pai: HTMLElement, texto: string, nome: string, habilitado: boolean, aoTocar: () => void) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = texto; b.setAttribute("aria-label", nome); b.disabled = !habilitado;
+      b.onclick = () => {
+        if (estado.proximo !== vagaVisivel || estado.rodadaFechada || ganchos.entradaAtiva?.() === false) return;
+        aoTocar();
+      };
+      pai.appendChild(b);
+      return b;
+    };
+    mao.forEach((p, i) => {
+      const b = botao(maoEl, `${p.a} | ${p.b}`, `Peça ${p.a} e ${p.b}`, vez, () => { selecionadas[vagaVisivel] = i; });
+      b.setAttribute("aria-pressed", String(i === sel));
+    });
+    function jogar(ponta: PontaDomino) {
+      if (estado.maos[vagaVisivel]?.[sel]?.id !== peca?.id) return;
+      if (!peca) return;
+      const comando = { peca: peca.id, ponta };
+      if (ganchos.jogarDomino) ganchos.jogarDomino(comando); else aplicarComando(vagaVisivel, comando);
+    }
+    if (pontas) {
+      for (const [i, ponta] of (["esquerda", "direita"] as const).entries()) {
+        const valor = pontas[i];
+        botao(acoes, `${i === 0 ? "Esquerda" : "Direita"} · ${valor}`, `Jogar na ponta ${ponta} (${valor})`, vez && !!peca && (peca.a === valor || peca.b === valor), () => jogar(ponta));
+      }
+    } else botao(acoes, "Jogar peça", "Jogar peça inicial", vez && !!peca, () => jogar("esquerda"));
+    if (!tem) {
+      const compra = (monteRemoto ?? estado.monte.length) > 0;
+      botao(acoes, compra ? "Comprar" : "Passar", compra ? "Comprar do monte" : "Passar a vez", vez, () => {
+        const comando = compra ? "comprar" : "passar";
+        if (ganchos.jogarDomino) ganchos.jogarDomino(comando); else aplicarComando(vagaVisivel, comando);
+      });
+    }
+    if (!vez) {
+      const aviso = document.createElement("span");
+      aviso.textContent = "Aguarde sua vez";
+      acoes.replaceChildren(aviso);
+    }
+    const anterior = comandos.querySelector(".domino-toque__mao")?.scrollLeft ?? 0;
+    comandos.replaceChildren(maoEl, acoes);
+    maoEl.scrollLeft = anterior;
+  }
+  function apontar(ev: PointerEvent) {
+    if (comandos.hidden === false || vagaVisivel < 0 || estado.proximo !== vagaVisivel || estado.rodadaFechada || contagemRemota || ganchos.entradaAtiva?.() === false) return;
+    const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    const hit = (p: Retangulo) => x >= p.x && y >= p.y && x <= p.x + p.w && y <= p.y + p.h;
+    const alvo = maoTela.findIndex(hit);
+    if (alvo >= 0) { selecionadas[vagaVisivel] = alvo; return; }
+    const ponta = pontasTela.find(p => hit(p.alvo));
+    if (ponta) lados[vagaVisivel] = ponta.ponta;
   }
   function desenhar(_alfa:number,dt:number){
     anim+=Math.min(.05,Math.max(0,dt));
@@ -158,7 +232,8 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     const badgeCols=Math.min(estado.jogadores,compacto?4:8),badgeRows=Math.ceil(estado.jogadores/badgeCols);
     const badgeY=topoBarra+alturaBarra+(baixo?5:12), badgeH=badgeRows*linhaBase+(baixo?5:12), badge=painelW/badgeCols;
     const mao=estado.maos[vagaVisivel]??[],sel=Math.min(selecionadas[vagaVisivel]??0,Math.max(0,mao.length-1));
-    const base=baixo?Math.max(48,Math.min(h*.25,82)):Math.max(84,Math.min(h*.27,142));
+    desenharComandos(mao, sel);
+    const base=!comandos.hidden?108:baixo?Math.max(48,Math.min(h*.25,82)):Math.max(84,Math.min(h*.27,142));
     const mesaFim=h-base-(baixo?22:32),mesaInicio=badgeY+badgeH+(baixo?12:22);
     const centro={x:x0+13,y:mesaInicio,w:Math.max(1,painelW-26),h:Math.max(1,mesaFim-mesaInicio)};
     const cadeia=cadeiaDomino(estado.jogadas,estado.mesa), pecas=arranjarDomino(cadeia,centro,98,true);
@@ -170,7 +245,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     for(const p of pecas)if(p.id===ultimoId&&idade<.30){
       const z=1-idade/.30;p.y-=z*z*Math.min(5,p.h*.18);p.salto=6*z*z;
     }
-    maoTela=arranjarDomino(mao,{x:x0+8,y:h-base+(baixo?6:9),w:Math.max(1,painelW-16),h:Math.max(1,base-(baixo?23:34))},86,false);
+    maoTela=arranjarDomino(comandos.hidden ? mao : [],{x:x0+8,y:h-base+(baixo?6:9),w:Math.max(1,painelW-16),h:Math.max(1,base-(baixo?23:34))},86,false);
     maoTela.forEach((p,i)=>{p.sel=i===sel;if(p.sel){p.y-=3+Math.sin(anim*5)*.65;p.salto=2.2;}});
     pontasTela=[];
     if(estado.pontas&&pecas.length){
@@ -240,6 +315,6 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       if (!e || !Array.isArray(e.maos) || !Array.isArray(e.placar)) return;
       estado = e; contagemRemota=e.contagem; monteRemoto=e.contagemMonte; eventos = ev.map(x => desserializar(x));
     },
-    destruir() { ro.disconnect();canvas.removeEventListener("pointerup",apontar);cena?.destruir();canvas.remove(); },
+    destruir() { ro.disconnect();canvas.removeEventListener("pointerup",apontar);cena?.destruir();comandos.remove();canvas.remove(); },
   };
 }

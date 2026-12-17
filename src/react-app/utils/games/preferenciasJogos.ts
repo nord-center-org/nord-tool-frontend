@@ -2,6 +2,8 @@ import { RODADAS_COPA, type RodadasCopa } from "./copa.ts";
 import type { Dificuldade } from "./bombas.ts";
 import { configPadrao, JOGAVEIS, type ConfigJogo } from "./registroJogos.ts";
 
+import { ehNaveRun } from "./runGun.ts";
+
 interface PreferenciasJogos {
   partidas: Record<string, ConfigJogo>;
   dificuldadeFormula: Dificuldade;
@@ -21,6 +23,7 @@ export function lerPreferenciasJogos(storage: Pick<Storage,"getItem"> | undefine
       if (!c || typeof c !== "object") continue;
       const padrao = configPadrao(jogo);
       preferencias.partidas[jogo] = {
+        ...(jogo === "run" && ehNaveRun(c.naveRun) ? { naveRun:c.naveRun } : {}),
         modo: def.modos.some(m => m.valor === c.modo) ? c.modo : padrao.modo,
         cenario: def.cenarios.some(m => m.valor === c.cenario) ? c.cenario : padrao.cenario,
         bots: Number.isInteger(c.bots) && c.bots >= 0 && c.bots <= 7 ? c.bots : padrao.bots,

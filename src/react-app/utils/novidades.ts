@@ -24,6 +24,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
+    id: "2026-12-16-games-entrada-direta",
+    data: "2026-12-16",
+    titulo: "Nord Games: jogo direto, sem lobby",
+    texto: "Jogue em tela cheia, escolha analógico fixo ou flutuante e experimente as novas naves do 1945. Dominó agora aceita toque nas peças e o UNO volta à mesa clássica com Espelhinho.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-16-games-worms-3d",
     data: "2026-12-16",
     titulo: "Worms em 3D",

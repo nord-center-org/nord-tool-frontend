@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { montarBaseAvatarBlender } from "./baseAvatarBlender.ts";
+import { carregarCorpoHumano, montarBaseAvatarBlender } from "./baseAvatarBlender.ts";
 import { CONFIG_BASE_AVATAR, gerarBaseAvatar, gerarOpcoesAvatar, lerConfigBaseAvatar, sementeAvatar } from "./configBaseAvatar.ts";
 import { aplicarOclusaoAvatar, posicaoRepouso, refinarMateriaisAvatar } from "./acabamentoAvatar3d.ts";
 
+await carregarCorpoHumano();
 const livre={rosto:false,cabelo:false,roupa:false};
 const pele=(raiz:T.Object3D)=>raiz.getObjectByName("NordTool | anatomia humana") as T.Mesh;
 
@@ -59,7 +60,7 @@ test("as opções geradas se repetem com a mesma semente e só usam valores vál
     assert.equal(lido.cabelo,c.cabelo);assert.equal(lido.pele,c.pele);assert.equal(lido.roupa,c.roupa);
     for(const v of Object.values(c.medidas))assert.ok(v!>=6&&v!<=94);
     assert.ok(c.aparencia.estiloRoupa,"o personagem gerado sempre sai vestido");
-    if(c.aparencia.tracos==="masculino"){assert.ok(c.medidas.peito!<40);assert.equal(c.aparencia.batom,"nenhum");}
+    if(c.aparencia.tracos==="masculino"){assert.ok(c.medidas.genero!>60);assert.equal(c.aparencia.batom,"nenhum");}
     else assert.equal(c.aparencia.barba,"nenhuma");
     if(c.aparencia.estiloRoupa==="social")assert.equal(c.aparencia.calcado,"social");
   }

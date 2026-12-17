@@ -12,7 +12,7 @@ export default function MesaDomino({ vagas, modo, ...resto }: PropsComuns & { va
     (caixa, ganchos) => criarMotorDomino(caixa, vagas, modo, ganchos), [vagas, modo]);
   const nomeModo = modo === "duplas" ? "Duplas" : modo === "rapido" ? "Corrida até 50" : "Individual";
   return (
-    <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={0}
+    <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={0} controlesNaMesa
       titulo={nomeJogo("domino")} modoRotulo={nomeModo}
       detalhe="Duplo-seis · vence quem fechar a mão ou tiver menos pontos quando a mesa trancar"
       botoes={{ a: "Encaixar", b: "Comprar / passar" }}

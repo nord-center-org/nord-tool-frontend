@@ -54,6 +54,7 @@ export interface MotorJogo {
 export interface GanchosMotor {
   /** Avisa quem caiu (vibra o celular dessa vaga). */
   morte(indice: number): void;
+  jogarDomino?(acao: import("@/react-app/utils/games/sala").ComandoDomino): void;
   entradaAtiva?(): boolean;
   /** Vibração curta para quem está na tela (ex.: pegou item). */
   vibrarLocal(indice: number, padrao: number | number[]): void;
@@ -102,6 +103,7 @@ interface Props {
   cooperativoContinuo?: boolean;
   umaRodada?: boolean;
   telaLimpa?: boolean;
+  placarSobreposto?: boolean;
   contagemNoMotor?: boolean;
   controlesNaMesa?: boolean;
 }
@@ -111,7 +113,7 @@ interface Props {
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, criarMotor, onSair, onFim, avisoFim, acaoFim,
   subtitulo, remotas, slotsBloqueados, slotsMotivo, onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
-  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, contagemNoMotor = false, controlesNaMesa = false,
+  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, contagemNoMotor = false, controlesNaMesa = false,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorJogo | null>(null);
@@ -417,6 +419,12 @@ export default function MolduraPartida({
         className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-950/55 text-white hover:bg-slate-900 focus-visible:ring-2 focus-visible:ring-rose-300">
         <Settings className="h-5 w-5" aria-hidden />
       </button>}
+      {telaLimpa && placarSobreposto && <div className="pointer-events-none absolute left-2 right-16 top-[max(.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-1 text-xs">
+        <span className="rounded-md bg-slate-950/80 px-2 py-1 font-mono font-bold tabular-nums" aria-label="Tempo restante">{tempo}</span>
+        {placar?.jogadores.map((j, i) => j?.texto && <span key={i} className="rounded-md bg-slate-950/80 px-2 py-1 font-semibold" style={{ borderBottom: "2px solid " + CORES_JOGADORES[i] }}>
+          P{i + 1}: {j.texto}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}
+        </span>)}
+      </div>}
       <div className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${telaLimpa ? "" : "px-2"}`}>
         <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: `${tamanho}%`, height: `${tamanho}%` }} />
         {fase === "contagem" && !contagemNoMotor && (
@@ -429,7 +437,7 @@ export default function MolduraPartida({
             <p className="text-3xl font-black">Pausado</p>
             <button type="button" onClick={alternarPausa} className="rounded-xl bg-white px-5 py-2 font-black text-slate-900">Continuar</button>
             {onCoopLocal && <button type="button" onClick={onCoopLocal} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-2 font-bold text-slate-950"><Smartphone className="h-4 w-4" />Coop local · celulares como joystick</button>}
-            <button type="button" onClick={onSair} className="rounded-xl bg-white/15 px-5 py-2 font-bold">Sair para a Central</button>
+            {!telaLimpa && <button type="button" onClick={onSair} className="rounded-xl bg-white/15 px-5 py-2 font-bold">Sair para a Central</button>}
           </div>
         )}
         {(fase === "fimRodada" || fase === "fimPartida") && (

@@ -4,6 +4,8 @@ import { JOGAVEIS, type ConfigJogo, type Formato } from "@/react-app/utils/games
 import type { Dificuldade } from "@/react-app/utils/games/bombas";
 
 
+import { NAVES_RUN, ID_NAVES_RUN } from "@/react-app/utils/games/runGun";
+
 const DIFICULDADES: { valor: Dificuldade; rotulo: string }[] = [
   { valor: "facil", rotulo: "Fácil" }, { valor: "medio", rotulo: "Médio" }, { valor: "dificil", rotulo: "Difícil" },
 ];
@@ -64,6 +66,12 @@ export default function ConfigPartida({ jogo, cfg, mudar, humanos }: { jogo: str
         </label>
       </div>
 
+      {jogo === "run" && <fieldset className="space-y-2">
+        <legend className={rotuloCampo}>Nave de decolagem</legend>
+        <Pilulas rotulo="Nave de decolagem" valor={cfg.naveRun ?? "falcao"} aoMudar={v => set("naveRun", v)}
+          opcoes={ID_NAVES_RUN.map(valor => ({ valor, rotulo: NAVES_RUN[valor].nome }))} />
+        <p className="text-sm text-slate-200">{NAVES_RUN[cfg.naveRun ?? "falcao"].tiro} · Especial: {NAVES_RUN[cfg.naveRun ?? "falcao"].especial}</p>
+      </fieldset>}
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <p className={rotuloCampo}>Bots</p>

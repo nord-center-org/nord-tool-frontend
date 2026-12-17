@@ -1,0 +1,13 @@
+.domino-toque {
+  position: absolute; z-index: 2; inset: auto 8px max(4px, env(safe-area-inset-bottom));
+  padding: 4px; border-radius: 12px; background: #0b2829; color: #f5e7ba;
+  font: bold 13px system-ui; text-align: center;
+}
+.domino-toque__mao, .domino-toque__acoes { display: flex; gap: 5px; align-items: center; min-height: 44px; }
+.domino-toque__mao { overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; }
+.domino-toque__acoes { flex-wrap: wrap; justify-content: center; }
+.domino-toque button { flex: none; min-inline-size: 44px; min-block-size: 44px; padding-inline: 8px; border: 1px solid #94bead; border-radius: 8px; background: #eadebf; color: #132c2c; }
+.domino-toque__mao button { font-size: 15px; }
+.domino-toque button[aria-pressed="true"] { background: #80e0c8; outline: 2px solid #142e29; outline-offset: -4px; }
+.domino-toque button:disabled { opacity: .55; }
+.domino-toque button:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }

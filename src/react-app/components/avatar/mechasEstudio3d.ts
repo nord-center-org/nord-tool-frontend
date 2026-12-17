@@ -86,7 +86,7 @@ export function criarComprimento(corte:string, base:T.Color, detalhe:boolean) {
     }else {
       for(let j=0;j<=10;j++){
         const u=j/10;
-        const comp=chanel?.147+.047*Math.abs(dx):tranca?.227+.071*rand:dread?.177+.082*rand:.251+.072*rand;
+        const comp=chanel?.147+.047*Math.abs(dx):tranca?.36+.07*rand:dread?.30+.08*rand:.251+.072*rand;
         const estilo=ondulado?.017*Math.sin(10*u+i*.5)*u:cacho?.014*Math.sin(19*u+i*.83):dread?.008*ondas(u*9):tranca?.010*ondas(u*7):.007*ondas(7*u);
         const abertura=.071+.021*Math.sin(u*Math.PI*.76)+rand2*.018;
         const x=dx*abertura+estilo*u;
