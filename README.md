@@ -33,11 +33,16 @@ Todas as chamadas à API passam por `src/react-app/services/apiClient.ts` (`apiF
 de correlação, o mesmo do log do backend.
 
 ### Pipeline e deploy no Railway
-O `.github/workflows/pipeline.yml` faz uma checagem leve nos PRs para `develop` (Lint, Build & Testes e Secret Scanning), que
-precisa passar antes do merge. A cada merge em `develop` (ou manualmente) roda o pipeline completo: as mesmas etapas, Análise de
-Vulnerabilidades (`npm audit`, só alerta) e Container Image (build do `dockerfile` + Trivy, só alerta). O Resumo de Alertas junta
-tudo e o job CD publica no Railway (`railway up`) só se as etapas bloqueantes passarem. O build no Railway continua usando as
-variáveis do serviço (`VITE_API_BASE_URL` etc.).
+O `.github/workflows/pipeline.yml` roda o gate completo nos PRs para `develop`, sem deploy; nos PRs de parte para uma branch mãe,
+só a checagem leve (Lint, Build & Testes e Secret Scanning). A cada merge em `develop` (ou manualmente) roda o pipeline completo:
+as mesmas etapas, Análise de Vulnerabilidades (`npm audit`, só alerta) e Container Image (build do `dockerfile`, teste de fumaça
+`scripts/fumaca-imagem.sh` e Trivy, só alerta). O Resumo de Alertas junta tudo e o job CD publica no Railway (`railway up`) só se
+as etapas bloqueantes passarem.
+
+O Railway monta o site pelo **Railpack**, servido pelo **Caddy** com o `Caddyfile` deste repositório; o `dockerfile` (nginx sem
+root, porta em `PORT`, 8080 por padrão) é a imagem do CI e da futura saída do Railway. Mudança de cabeçalho ou rota vale para os
+dois arquivos (`Caddyfile` e `nginx.conf`). A versão do Node vem de `.node-version` no Railpack, no CI e no `dockerfile`. O build
+no Railway usa as variáveis do serviço (`VITE_API_BASE_URL` etc.).
 
 No environment `develop` do GitHub (Settings → Environments, só a branch `develop` liberada): secret `RAILWAY_TOKEN` (Project Token
 do ambiente `develop` no Railway) e variável `RAILWAY_SERVICE` = `nord_tool_frontend`. No serviço do Railway, o auto-deploy pelo

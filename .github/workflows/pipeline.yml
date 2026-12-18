@@ -43,7 +43,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version-file: .node-version
           cache: npm
 
       - name: Instalar dependências
@@ -94,7 +94,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version-file: .node-version
 
       # Só alerta: dependências de produção com vulnerabilidade alta ou crítica.
       - name: npm audit
@@ -115,6 +115,11 @@ jobs:
 
       - name: Build da imagem
         run: docker build --build-arg VITE_API_BASE_URL=https://api.exemplo.invalid/api/v1/nord-tool -t nord-tool-frontend:ci .
+
+      # Fumaça (SPEC-03 E06): a imagem sobe sem root, na porta de PORT, e entrega a raiz, uma rota aberta
+      # direto pelo endereço (fallback do SPA), um asset do build e um arquivo de /games-player/.
+      - name: Teste de fumaça da imagem
+        run: bash scripts/fumaca-imagem.sh nord-tool-frontend:ci
 
       # Só alerta; mostra vulnerabilidades altas e críticas da imagem.
       - name: Trivy (imagem)

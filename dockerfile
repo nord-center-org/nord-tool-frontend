@@ -1,14 +1,17 @@
+# Imagem do frontend: build em Node 24 e nginx sem root (SPEC-03 E06).
+# O site publicado no Railway sai pelo Railpack com o Caddyfile; esta imagem é a do CI (Trivy e teste de
+# fumaça) e a da futura saída do Railway. O Node vem de .node-version nos dois casos.
+
 # =========================
-# 1️⃣ Stage de build dk
+# 1️⃣ Stage de build
 # =========================
-FROM node:20-alpine AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 
 WORKDIR /app
 
-# Copia package.json
-COPY package*.json ./
-
-RUN npm install
+# Só o lockfile decide as versões; npm ci falha se package.json e lockfile divergirem.
+COPY package.json package-lock.json ./
+RUN npm ci
 
 # Copia do projeto
 COPY . .
@@ -28,17 +31,13 @@ RUN npm run build
 # =========================
 # 2️⃣ Stage de produção
 # =========================
-FROM nginx:alpine
-
-# Remove config padrão
-RUN rm -rf /usr/share/nginx/html/*
+FROM nginxinc/nginx-unprivileged:alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
 
 # Copia build gerado pelo Vite
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Copia config custom
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
+# O entrypoint da imagem troca ${PORT} no template e grava /etc/nginx/conf.d/default.conf ao subir.
+# Sem PORT (fora do Railway), ouve na 8080, porta padrão da imagem sem root.
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+ENV PORT=8080
+EXPOSE 8080
