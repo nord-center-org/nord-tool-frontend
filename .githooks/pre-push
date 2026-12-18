@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SPEC-01 E04: hook de push que falha fechado. Modelo em nord-center-infra-agent/templates/githooks/;
+# cada repositório tem cópia idêntica em .githooks/, ativada por scripts/instalar-hooks.sh.
+# Para cada branch enviada: recusa develop, master e main, roda o limite de linhas da E03
+# contra a base (a mãe, para uma parte <mãe>-NNN; senão develop) e o Gitleaks nos commits novos.
+set -euo pipefail
+
+bloquear() { echo "pre-push bloqueado: $*" >&2; exit 1; }
+trap 'bloquear "erro inesperado (linha $LINENO). Corrija e envie de novo; não use --no-verify."' ERR
+
+TEMPO=${HOOK_TEMPO_LIMITE:-120}
+TIMEOUT=$(command -v timeout || command -v gtimeout || true)
+[ -n "$TIMEOUT" ] || bloquear "comando timeout ausente (macOS: brew install coreutils)."
+command -v gitleaks >/dev/null || bloquear "Gitleaks não instalado. Instale (https://github.com/gitleaks/gitleaks#installing) e confira com: gitleaks version"
+remoto=${1:-origin}
+
+while read -r _ref_local sha_local ref_remota sha_remoto; do
+  [ -n "${ref_remota:-}" ] || continue
+  [[ $sha_local =~ ^0+$ ]] && continue  # exclusão de branch: a proteção do GitHub decide
+  branch=${ref_remota#refs/heads/}
+  case $branch in
+    develop|master|main) bloquear "push direto em $branch não é permitido. Envie uma branch de trabalho e abra PR para develop." ;;
+  esac
+  [[ $ref_remota == refs/heads/* ]] || continue
+
+  base="$remoto/develop"
+  if [[ $branch =~ ^(.+)-[0-9]{3}$ ]] && git rev-parse --verify --quiet "$remoto/${BASH_REMATCH[1]}^{commit}" >/dev/null; then
+    base="$remoto/${BASH_REMATCH[1]}"
+  fi
+  git rev-parse --verify --quiet "$base^{commit}" >/dev/null || bloquear "base $base não encontrada. Rode: git fetch $remoto"
+
+  if [ -f scripts/limite-linhas.sh ]; then
+    bash scripts/limite-linhas.sh "$base" "$sha_local" || bloquear "limite de linhas (E03) contra $base. Divida em partes <mãe>-NNN ou, se a mudança foi gerada por ferramenta, rode com MECANICO=true COMANDO='<comando>' e use o rótulo mecanico no PR."
+  elif [ ! -f config/programacao-incremental.json ]; then
+    bloquear "scripts/limite-linhas.sh não existe neste repositório. Atualize a branch com develop."
+  fi
+
+  if [[ $sha_remoto =~ ^0+$ ]]; then intervalo="$base..$sha_local"; else intervalo="$sha_remoto..$sha_local"; fi
+  codigo=0
+  "$TIMEOUT" "$TEMPO" gitleaks git --redact --no-banner --exit-code 1 --log-opts="$intervalo" . || codigo=$?
+  case $codigo in
+    0) ;;
+    1) bloquear "o Gitleaks achou um possível segredo nos commits de $branch. Tire o segredo do histórico da branch antes de enviar." ;;
+    124) bloquear "o Gitleaks passou de ${TEMPO}s (ajuste HOOK_TEMPO_LIMITE se a máquina for lenta)." ;;
+    *) bloquear "o Gitleaks falhou (código $codigo). Use a versão 8.19 ou mais nova: gitleaks version" ;;
+  esac
+done

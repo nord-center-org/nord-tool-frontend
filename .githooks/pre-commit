@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# SPEC-01 E04: hook de commit que falha fechado. Modelo em nord-center-infra-agent/templates/githooks/;
+# cada repositório tem cópia idêntica em .githooks/, ativada por scripts/instalar-hooks.sh.
+# Roda o Gitleaks no que está staged e o ESLint nos arquivos JS/TS staged (onde houver ESLint).
+# Ferramenta ausente, erro ou tempo esgotado bloqueiam o commit. O CI repete tudo.
+set -euo pipefail
+
+bloquear() { echo "pre-commit bloqueado: $*" >&2; exit 1; }
+trap 'bloquear "erro inesperado (linha $LINENO). Corrija e commite de novo; não use --no-verify."' ERR
+
+TEMPO=${HOOK_TEMPO_LIMITE:-120}
+TIMEOUT=$(command -v timeout || command -v gtimeout || true)
+[ -n "$TIMEOUT" ] || bloquear "comando timeout ausente (macOS: brew install coreutils)."
+command -v gitleaks >/dev/null || bloquear "Gitleaks não instalado. Instale (https://github.com/gitleaks/gitleaks#installing) e confira com: gitleaks version"
+
+codigo=0
+"$TIMEOUT" "$TEMPO" gitleaks git --pre-commit --staged --redact --no-banner --exit-code 1 . || codigo=$?
+case $codigo in
+  0) ;;
+  1) bloquear "o Gitleaks achou um possível segredo nos arquivos staged. Tire o segredo do arquivo e use variável de ambiente." ;;
+  124) bloquear "o Gitleaks passou de ${TEMPO}s (ajuste HOOK_TEMPO_LIMITE se a máquina for lenta)." ;;
+  *) bloquear "o Gitleaks falhou (código $codigo). Use a versão 8.19 ou mais nova: gitleaks version" ;;
+esac
+
+if [ -f package.json ] && grep -q '"eslint"' package.json; then
+  arquivos=()  # sem mapfile: o bash 3.2 do macOS não tem
+  while IFS= read -r -d '' f; do arquivos+=("$f"); done < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.js' '*.jsx' '*.ts' '*.tsx' '*.mjs' '*.cjs')
+  if [ ${#arquivos[@]} -gt 0 ]; then
+    [ -x node_modules/.bin/eslint ] || bloquear "ESLint não instalado neste clone. Rode: npm ci"
+    codigo=0
+    "$TIMEOUT" "$TEMPO" node_modules/.bin/eslint --max-warnings=0 --no-warn-ignored -- "${arquivos[@]}" || codigo=$?
+    case $codigo in
+      0) ;;
+      124) bloquear "o ESLint passou de ${TEMPO}s." ;;
+      *) bloquear "o ESLint achou problemas nos arquivos staged (código $codigo). Corrija e rode git add de novo." ;;
+    esac
+  fi
+fi
