@@ -102,7 +102,7 @@ export default function TermoReprovaTab({ apartamento, ativa, onDirtyChange, onT
       .finally(() => { if (ativo) setCarregandoTermo(false); });
     return () => {
       ativo = false;
-      void lido?.documento.destroy();
+      void lido?.documento.loadingTask.destroy();
     };
   }, [selecionadoId, recarga]);
 
@@ -146,7 +146,7 @@ export default function TermoReprovaTab({ apartamento, ativa, onDirtyChange, onT
   const contarPaginas = async (arquivo: File | Blob): Promise<number> => {
     const lido = await lerPdf(arquivo);
     const total = lido.nrPaginas;
-    await lido.documento.destroy();
+    await lido.documento.loadingTask.destroy();
     return total;
   };
 

@@ -2,7 +2,7 @@
  * PDF no bloco de notas: importar (cada página do PDF vira uma página do caderno com a imagem dela de fundo, para
  * anotar por cima) e exportar (cada página desenhada vira uma página do PDF, no tamanho dela).
  */
-import workerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 
 import { desenharItem, desenharPagina } from "@/react-app/components/bloco/desenho";
 import { paginasDoDocumento } from "@/react-app/components/bloco/documento";
@@ -31,10 +31,10 @@ const jpeg = (canvas: HTMLCanvasElement, qualidade: number) =>
 export async function importarPdf(idCaderno: number, arquivo: File, posicao: number | undefined,
   progresso: (feitas: number, total: number) => void): Promise<PaginaBloco[]> {
   if (arquivo.size > 60 * 1024 * 1024) throw new Error("O PDF deve ter no máximo 60 MB.");
-  const pdfjs = await import("pdfjs-dist");
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
-  const doc = await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise
+  const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise
     .catch(() => { throw new Error("Não foi possível abrir o PDF (está protegido ou corrompido?)."); });
   // O original fica guardado (até 15 MB): a página é desenhada dele, nítida em qualquer zoom.
   let idPdf: number | null = null;
@@ -68,7 +68,7 @@ export async function importarPdf(idCaderno: number, arquivo: File, posicao: num
     }
     return criadas;
   } finally {
-    void doc.destroy();
+    void doc.loadingTask.destroy();
   }
 }
 

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileText, ImageIcon, Loader2, Palette, Pencil, Search, Trash2, Upload, X } from "lucide-react";
-import workerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 import { casamentoService, type CasamentoArte } from "@/react-app/services/CasamentoService";
 import { CATEGORIAS_ARTE, filtrarArtes, nomeDaCategoria, problemaDaArte, tituloDoArquivo } from "@/react-app/utils/casamentoArtes";
 import ModalBase from "./ModalBase";
@@ -24,9 +24,9 @@ function arquivoDa(a: CasamentoArte): Promise<Blob> {
 
 /** Primeira página do PDF como imagem pequena (para o card). */
 async function miniaturaDoPdf(blob: Blob): Promise<string> {
-  const pdfjs = await import("pdfjs-dist");
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
   try {
     const pg = await doc.getPage(1);
     const base = pg.getViewport({ scale: 1 });
@@ -39,7 +39,7 @@ async function miniaturaDoPdf(blob: Blob): Promise<string> {
     await pg.render({ canvasContext: ctx, canvas: c, viewport }).promise;
     return c.toDataURL("image/jpeg", 0.82);
   } finally {
-    void doc.destroy();
+    void doc.loadingTask.destroy();
   }
 }
 
