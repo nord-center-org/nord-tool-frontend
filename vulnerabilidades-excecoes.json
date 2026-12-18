@@ -1,0 +1,4 @@
+{
+  "_leia": "Exceções do npm audit (SPEC-03 E10). Só quando a correção não pode entrar agora; cada item tem id (GHSA ou CVE do aviso), motivo (por que não dá para corrigir agora e o que reduz o risco) e validade (AAAA-MM-DD, no máximo 30 dias a partir de hoje, renovável uma vez com nova justificativa). O CI (node scripts/vulnerabilidades.mjs excecoes) reprova o resto. Exemplo: { \"id\": \"GHSA-xxxx-xxxx-xxxx\", \"motivo\": \"...\", \"validade\": \"AAAA-MM-DD\" }",
+  "excecoes": []
+}

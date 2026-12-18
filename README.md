@@ -35,9 +35,13 @@ de correlação, o mesmo do log do backend.
 ### Pipeline e deploy no Railway
 O `.github/workflows/pipeline.yml` roda o gate completo nos PRs para `develop`, sem deploy; nos PRs de parte para uma branch mãe,
 só a checagem leve (Lint, Build & Testes e Secret Scanning). A cada merge em `develop` (ou manualmente) roda o pipeline completo:
-as mesmas etapas, Análise de Vulnerabilidades (`npm audit`, só alerta) e Container Image (build do `dockerfile`, teste de fumaça
-`scripts/fumaca-imagem.sh` e Trivy, só alerta). O Resumo de Alertas junta tudo e o job CD publica no Railway (`railway up`) só se
-as etapas bloqueantes passarem.
+as mesmas etapas, Análise de Vulnerabilidades e Container Image (build do `dockerfile`, teste de fumaça `scripts/fumaca-imagem.sh`
+e Trivy). O Resumo de Alertas junta tudo e o job CD publica no Railway (`railway up`) só se todas as etapas passarem.
+
+Vulnerabilidades bloqueiam (SPEC-03 E10): `npm audit --omit=dev` com aviso high ou critical e Trivy com falha alta ou crítica com
+correção reprovam o PR para `develop`. Quando a correção não pode entrar agora, a exceção vai em `vulnerabilidades-excecoes.json`
+(npm audit) ou `.trivyignore` (Trivy), com o GHSA ou CVE, a justificativa e a validade de no máximo 30 dias, renovável uma vez;
+`node scripts/vulnerabilidades.mjs excecoes` (também no `scripts/verificar.sh`) reprova exceção vencida, sem motivo ou longa demais.
 
 O Railway monta o site pelo **Railpack**, servido pelo **Caddy** com o `Caddyfile` deste repositório; o `dockerfile` (nginx sem
 root, porta em `PORT`, 8080 por padrão) é a imagem do CI e da futura saída do Railway. Mudança de cabeçalho ou rota vale para os

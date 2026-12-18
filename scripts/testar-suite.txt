@@ -218,3 +218,4 @@ src/react-app/utils/itemControleChaves.test.ts
 src/react-app/utils/controleChaves.test.ts
 src/react-app/hooks/useExibicaoAvatar.test.ts
 src/react-app/utils/xlsxCompatibilidade.test.ts
+tests/vulnerabilidades.test.mjs

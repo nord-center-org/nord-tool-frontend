@@ -5,7 +5,7 @@ name: Pipeline
 #   Secret Scanning ──────┤                    ├─► Resumo de Alertas ─► CD (Railway)
 #   Vulnerabilidades ─────┴────────────────────┘
 # PR de parte para a branch mãe (SPEC-01 E03): gate leve (Lint, Build & Testes e Secret Scanning).
-# PR para develop: gate completo, também com vulnerabilidades e imagem, sem deploy.
+# PR para develop: gate completo, também com vulnerabilidades e imagem (bloqueantes desde a SPEC-03 E10), sem deploy.
 # O limite de 500 linhas roda em todo PR no workflow Limite de linhas.
 on:
   pull_request:
@@ -85,8 +85,6 @@ jobs:
     name: Análise de Vulnerabilidades
     if: github.event_name != 'pull_request' || github.base_ref == 'develop'
     runs-on: ubuntu-latest
-    outputs:
-      resultado: ${{ steps.audit.outcome }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,11 +94,16 @@ jobs:
         with:
           node-version-file: .node-version
 
-      # Só alerta: dependências de produção com vulnerabilidade alta ou crítica.
+      # SPEC-03 E10 (P3): exceção só com GHSA/CVE, justificativa e validade de até 30 dias.
+      - name: Exceções de vulnerabilidade
+        run: node scripts/vulnerabilidades.mjs excecoes
+
+      # Bloqueia: dependência de produção com aviso high ou critical sem exceção válida em
+      # vulnerabilidades-excecoes.json. O npm audit sai com erro quando acha qualquer aviso; quem decide é o script.
       - name: npm audit
-        id: audit
-        continue-on-error: true
-        run: npm audit --omit=dev --audit-level=high
+        run: |
+          npm audit --omit=dev --json > audit.json || true
+          node scripts/vulnerabilidades.mjs audit audit.json
 
   imagem:
     name: Container Image
@@ -121,15 +124,15 @@ jobs:
       - name: Teste de fumaça da imagem
         run: bash scripts/fumaca-imagem.sh nord-tool-frontend:ci
 
-      # Só alerta; mostra vulnerabilidades altas e críticas da imagem.
+      # Bloqueia: vulnerabilidade alta ou crítica com correção na imagem, fora das exceções do .trivyignore.
       - name: Trivy (imagem)
         id: trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        continue-on-error: true
         with:
           image-ref: nord-tool-frontend:ci
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          trivyignores: .trivyignore
           exit-code: '1'
           format: table
 
@@ -139,33 +142,35 @@ jobs:
     needs: [build, segredos, vulnerabilidades, imagem]
     runs-on: ubuntu-latest
     steps:
-      # Falha se uma etapa bloqueante falhou; vulnerabilidades (npm audit/Trivy) só aparecem como alerta.
+      # Falha se uma etapa bloqueante falhou; desde a SPEC-03 E10, npm audit e Trivy também bloqueiam.
       - name: Resumo
         env:
           BUILD: ${{ needs.build.result }}
           SEGREDOS: ${{ needs.segredos.result }}
           IMAGEM: ${{ needs.imagem.result }}
-          AUDIT: ${{ needs.vulnerabilidades.outputs.resultado }}
+          VULNS: ${{ needs.vulnerabilidades.result }}
           TRIVY: ${{ needs.imagem.outputs.resultado }}
           EVENTO: ${{ github.event_name }}
         run: |
           icone() { case "$1" in success) echo "✅";; failure) echo "❌";; *) echo "⚪ $1";; esac; }
-          alerta() { case "$1" in success) echo "✅ nenhuma";; failure) echo "⚠️ encontradas (ver log)";; *) echo "⚪ não rodou";; esac; }
           {
             echo "## Resumo do pipeline"
             echo "| Etapa | Resultado | Bloqueia deploy |"
             echo "|---|---|---|"
             echo "| Lint, Build & Testes | $(icone "$BUILD") | sim |"
             echo "| Secret Scanning (Gitleaks) | $(icone "$SEGREDOS") | sim |"
-            echo "| Container Image | $(icone "$IMAGEM") | sim |"
-            echo "| Vulnerabilidades de dependências (npm audit) | $(alerta "$AUDIT") | não |"
-            echo "| Vulnerabilidades da imagem (Trivy) | $(alerta "$TRIVY") | não |"
+            echo "| Vulnerabilidades de dependências (npm audit e exceções) | $(icone "$VULNS") | sim |"
+            echo "| Container Image (fumaça e Trivy) | $(icone "$IMAGEM") | sim |"
+            echo "| Vulnerabilidades da imagem (Trivy) | $(icone "$TRIVY") | sim |"
           } >> "$GITHUB_STEP_SUMMARY"
-          [ "$AUDIT" = "failure" ] && echo "::warning::npm audit encontrou vulnerabilidades nas dependências de produção."
-          [ "$TRIVY" = "failure" ] && echo "::warning::Trivy encontrou vulnerabilidades altas/críticas na imagem."
-          # No PR de parte para a mãe a imagem não roda (skipped) e não conta como falha.
-          [ "$EVENTO" = "pull_request" ] && [ "$IMAGEM" = "skipped" ] && IMAGEM=success
-          for r in "$BUILD" "$SEGREDOS" "$IMAGEM"; do
+          [ "$VULNS" = "failure" ] && echo "::error::npm audit achou vulnerabilidade high/critical sem exceção válida, ou uma exceção está inválida."
+          [ "$TRIVY" = "failure" ] && echo "::error::Trivy achou vulnerabilidade alta/crítica com correção na imagem."
+          # No PR de parte para a mãe a imagem e as vulnerabilidades não rodam (skipped) e não contam como falha.
+          if [ "$EVENTO" = "pull_request" ]; then
+            [ "$IMAGEM" = "skipped" ] && IMAGEM=success
+            [ "$VULNS" = "skipped" ] && VULNS=success
+          fi
+          for r in "$BUILD" "$SEGREDOS" "$VULNS" "$IMAGEM"; do
             if [ "$r" != "success" ]; then echo "::error::Etapa bloqueante falhou; merge/deploy bloqueado."; exit 1; fi
           done
 
