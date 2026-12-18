@@ -33,6 +33,13 @@ RUN npm run build
 # =========================
 FROM nginxinc/nginx-unprivileged:alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
 
+# A tag alpine da imagem base sai com atraso em relação às correções do Alpine, e o Trivy bloqueia
+# (SPEC-03 E10): o apk upgrade aplica as correções publicadas desde a base. Depois volta ao usuário
+# sem root da imagem (101, nginx).
+USER root
+RUN apk upgrade --no-cache
+USER 101
+
 # Copia build gerado pelo Vite
 COPY --from=builder /app/dist /usr/share/nginx/html
 
