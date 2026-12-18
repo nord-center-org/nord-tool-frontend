@@ -1,0 +1,6 @@
+# Exceções do Trivy na imagem (SPEC-03 E10). Só quando a correção não pode entrar agora; cada uma com
+# a justificativa no comentário da linha de cima e a validade em exp:, no máximo 30 dias a partir de hoje
+# (renovável uma vez, com nova justificativa). O CI (node scripts/vulnerabilidades.mjs excecoes) reprova o resto.
+#
+# # Por que não dá para corrigir agora e o que reduz o risco.
+# CVE-AAAA-NNNNN exp:AAAA-MM-DD
