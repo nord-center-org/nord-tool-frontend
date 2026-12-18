@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import * as XLSX from "xlsx";
+import { matrizDaPrimeiraAba } from "@/react-app/utils/lerPlanilhaImportacao";
 import {
   AlertTriangle, Check, ClipboardCheck, Copy, FileSpreadsheet, GraduationCap, Loader2, Pencil, Plus, Search, Trash2, Upload, UserX, X,
 } from "lucide-react";
@@ -33,12 +33,9 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : "Não deu cer
 
 /** Lê a primeira aba de um Excel ou CSV como matriz de células. */
 async function lerArquivo(arquivo: File): Promise<Tabela> {
-  const livro = XLSX.read(await arquivo.arrayBuffer(), { type: "array", cellDates: true });
-  const aba = livro.Sheets[livro.SheetNames[0]];
-  if (!aba) return { cabecalho: [], linhas: [], linhaCabecalho: 1 };
   // Linhas em branco entram (e o backend as ignora) para a numeração dos avisos bater com o Excel.
-  const inicio = aba["!ref"] ? XLSX.utils.decode_range(aba["!ref"]).s.r + 1 : 1;
-  return lerTabela(XLSX.utils.sheet_to_json<unknown[]>(aba, { header: 1, defval: "", raw: true, blankrows: true }), inicio);
+  const { matriz, inicio } = matrizDaPrimeiraAba(await arquivo.arrayBuffer());
+  return lerTabela(matriz, inicio);
 }
 
 function Painel({ titulo, children, acoes }: { titulo: string; children: ReactNode; acoes?: ReactNode }) {
