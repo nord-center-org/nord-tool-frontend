@@ -87,7 +87,7 @@ export function instalarTelemetria(dsn: string | undefined, release: string) {
       dsn,
       defaultIntegrations: false,
       integrations: [],
-      sendDefaultPii: false,
+      dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
       sendClientReports: false,
       beforeSend: evento => limparEvento(evento, release),
       transportOptions: { fetchOptions: { credentials: "omit", referrerPolicy: "no-referrer" } },
