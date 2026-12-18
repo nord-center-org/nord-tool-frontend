@@ -6,7 +6,7 @@ import { CENARIOS_HEX, criarMotorHexagonos, type CenarioHex } from "./motorHexag
 
 type Comum = Omit<ComponentProps<typeof MolduraPartida>, "titulo" | "modoRotulo" | "detalhe" | "botoes" | "ajudaTeclado" | "criarMotor" | "vagas" | "textosSolo" | "bpm">;
 
-/** Splef (3D): Queda (pisos que caem, 3 camadas) ou Sumô (empurre todos para fora). */
+/** Splef Paf (3D): Queda (pisos que caem, 3 camadas) ou Sumô (empurre todos para fora). */
 export default function SumoHexagonos({ vagas, modo, cenario, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoHex; cenario: CenarioHex }) {
   const solo = vagas.length === 1;
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(

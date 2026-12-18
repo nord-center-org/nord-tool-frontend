@@ -15,7 +15,7 @@ import { BIOMAS, NOME_ITEM, desenharBlocos, desenharBomba, desenharChama, desenh
 import { criarCenaBombas3d } from "./cenaBombas3d";
 
 /**
- * Motor das Bomberman (canvas 2D): arena em grade com bombas, chamas, itens, moedas e os corpos animados.
+ * Motor do Bombardeio (canvas 2D): arena em grade com bombas, chamas, itens, moedas e os corpos animados.
  * Também desenha no celular, a partir dos quadros da tela (espelho).
  */
 export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoBombas, bioma: Bioma, ganchos: GanchosMotor, etapaInicial = 0, demonstracao = false): MotorJogo {

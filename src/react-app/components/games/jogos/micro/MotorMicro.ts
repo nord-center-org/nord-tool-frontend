@@ -15,7 +15,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoMicro, pista: PistaMicro, ganchos: GanchosMotor, mostrarHud = true, melhorias?: MelhoriasMicro, aoResultado?: (ordem: number[]) => void): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.className = "relative rounded-xl";
-  canvas.setAttribute("aria-label", "Pista de Fórmula 1");
+  canvas.setAttribute("aria-label", "Pista de Nord Grand Prix");
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   const fundo = document.createElement("canvas"), terreno = fundo.getContext("2d")!;

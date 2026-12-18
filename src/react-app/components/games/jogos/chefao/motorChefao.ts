@@ -17,10 +17,10 @@ export const CHEFES: Record<TipoChefe, { nome: string; chao: [string, string]; c
 };
 const RAIO_CHEFE = 2.3;
 
-/** Motor do Big Boss (3D com fallback Canvas): arena vista de cima, o chefe, os avisos no chão, os pilares e os heróis. */
+/** Motor do Great Colossus (3D com fallback Canvas): arena vista de cima, o chefe, os avisos no chão, os pilares e os heróis. */
 export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoChefao, chefe: TipoChefe, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Arena do Big Boss");
+  canvas.setAttribute("aria-label", "Arena do Great Colossus");
   canvas.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   const palco = document.createElement("div");
   palco.className = "relative shrink-0 rounded-lg overflow-hidden bg-slate-950";

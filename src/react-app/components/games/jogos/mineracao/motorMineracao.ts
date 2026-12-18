@@ -19,10 +19,10 @@ export type MinaMineracao = keyof typeof MINAS;
 
 const COR_MINERIO: Partial<Record<Bloco, string>> = { 5: "#e2e8f0", 6: "#facc15", 7: "#67e8f9" };
 
-/** Dynamike Rush: caverna lateral 3D, HUD e fallback em Canvas. */
+/** Dinamite Rush: caverna lateral 3D, HUD e fallback em Canvas. */
 export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoMineracao, mina: MinaMineracao, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mina da Dynamike Rush");
+  canvas.setAttribute("aria-label", "Mina da Dinamite Rush");
   canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

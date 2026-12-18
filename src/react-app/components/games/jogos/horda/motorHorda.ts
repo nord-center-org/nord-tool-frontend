@@ -25,17 +25,17 @@ const NOME_BANCADA = { arma: "Módulo", vida: "Vida", dano: "Dano" } as const;
 interface Particula { x: number; y: number; vx: number; vy: number; t: number; vida: number; cor: string; r: number }
 
 /**
- * Motor da Call of zombie (canvas 2D, visão de cima): a casa com portas de tábuas e bancadas, zumbis, tiros, sangue e a
+ * Motor da Last Horde (canvas 2D, visão de cima): a casa com portas de tábuas e bancadas, zumbis, tiros, sangue e a
  * escuridão da noite cortada pelas lanternas de cada jogador.
  */
 export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoHorda, cenario: CenarioHorda, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mapa da Call of zombie");
+  canvas.setAttribute("aria-label", "Mapa da Last Horde");
   canvas.className = "rounded-lg";
   const palco = document.createElement("div");
   palco.style.cssText = "position:relative;display:grid;place-items:center;overflow:hidden;background:#0b1521;touch-action:none";
   palco.tabIndex = 0;
-  palco.setAttribute("aria-label", "Arena Call of zombie. M alterna o mapa tático.");
+  palco.setAttribute("aria-label", "Arena Last Horde. M alterna o mapa tático.");
   const hud = document.createElement("canvas");
   hud.setAttribute("aria-hidden", "true");
   hud.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";

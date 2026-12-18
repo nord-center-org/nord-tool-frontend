@@ -6,7 +6,7 @@ import { PISTAS_KART, criarMotorKart } from "./motorKart";
 
 type Comum = Omit<ComponentProps<typeof MolduraPartida>, "titulo" | "modoRotulo" | "detalhe" | "botoes" | "ajudaTeclado" | "criarMotor" | "vagas" | "textosSolo" | "bpm">;
 
-/** Nord Kart Deluxe (3D): Grande Prêmio com drift e itens, ou arena de balões, de 1 a 8. */
+/** Nord Kart (3D): Grande Prêmio com drift e itens, ou arena de balões, de 1 a 8. */
 export default function KartTurbo({ vagas, modo, pista, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoKart; pista: PistaKart }) {
   const solo = vagas.length === 1;
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(
