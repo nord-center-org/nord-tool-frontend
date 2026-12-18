@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-18-games-nomes-proprios",
+    data: "2026-12-18",
+    titulo: "Nord Games com nomes próprios",
+    texto: "Vários jogos ganharam nomes próprios, como Four Colors, Chaotic Kitchen, Fire Pick, Pixel Shot, Last Horde e Bombardeio. Seus recordes, recentes e salas continuam os mesmos; procure pelo nome novo na Biblioteca.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-16-controle-chaves-v3",
     data: "2026-12-16",
     titulo: "Controle de Chaves mais completo",
@@ -55,7 +62,7 @@ export const NOVIDADES: Novidade[] = [
     id: "2026-12-16-games-entrada-direta",
     data: "2026-12-16",
     titulo: "Nord Games: jogo direto, sem lobby",
-    texto: "Jogue em tela cheia, escolha analógico fixo ou flutuante e experimente as novas naves do 1945. Dominó agora aceita toque nas peças e o UNO volta à mesa clássica com Espelhinho.",
+    texto: "Jogue em tela cheia, escolha analógico fixo ou flutuante e experimente as novas naves do 1945. Dominó agora aceita toque nas peças e o Four Colors volta à mesa clássica com Espelhinho.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
@@ -68,21 +75,21 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-12-16-games-call-of-zombie-fps",
     data: "2026-12-16",
-    titulo: "Call of zombie em primeira pessoa",
+    titulo: "Last Horde em primeira pessoa",
     texto: "Passe por três arenas 3D, enfrente ondas com sua equipe, busque suprimentos e alterne para o mapa tático quando quiser.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
     id: "2026-12-15-games-big-boss-3d",
     data: "2026-12-15",
-    titulo: "Big Boss em 3D",
+    titulo: "Great Colossus em 3D",
     texto: "Três arenas com chefes esculpidos, heróis articulados e avisos de ataque que continuam alinhados ao chão.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
     id: "2026-12-15-games-dynamike-rush-3d",
     data: "2026-12-15",
-    titulo: "Dynamike Rush em 3D",
+    titulo: "Dinamite Rush em 3D",
     texto: "Cavernas em relevo, minérios facetados, mineiros articulados e carrinhos de entrega redesenhados.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
@@ -103,21 +110,21 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-12-15-games-guitar-hero-3d",
     data: "2026-12-15",
-    titulo: "Guitar hero em 3D",
+    titulo: "Fire Pick em 3D",
     texto: "Palco com luzes, notas em relevo e até oito pistas em uma grade que se ajusta à tela.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
     id: "2026-12-15-games-banco-imobiliario-3d",
     data: "2026-12-15",
-    titulo: "Banco imobiliário em 3D",
+    titulo: "New Business em 3D",
     texto: "As 40 casas agora ocupam espaços próprios no tabuleiro. Peões, dados e construções mostram o que acontece a cada turno.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
     id: "2026-12-15-games-uno-3d",
     data: "2026-12-15",
-    titulo: "UNO em 3D",
+    titulo: "Four Colors em 3D",
     texto: "A mesa, as cartas e as animações de distribuição e descarte ganharam um visual novo.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
@@ -131,7 +138,7 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-12-15-games-fifa-street-3d",
     data: "2026-12-15",
-    titulo: "Fifa Street em 3D",
+    titulo: "Street Soccer em 3D",
     texto: "Entre em quadras remodeladas, com atletas animados, bola em destaque e placar de partida.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
@@ -188,7 +195,7 @@ export const NOVIDADES: Novidade[] = [
     id: "2026-12-15-nord-games-3d-colecao",
     data: "2026-12-15",
     titulo: "Quatro jogos repaginados em 3D",
-    texto: "Metal Slug, 1945, Hot Potato e Parkour ganharam cenários em 3D e personagens articulados. Biblioteca, busca e partidas usam os mesmos nomes.",
+    texto: "Stray Bullet, 1945, Hot Potato e Parkour ganharam cenários em 3D e personagens articulados. Biblioteca, busca e partidas usam os mesmos nomes.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
@@ -590,8 +597,8 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-11-25-bombas-taticas-acabamento",
     data: "2026-11-25",
-    titulo: "Bomberman: campanha, revanche e coop local",
-    texto: "Bomberman ganhou menu próprio, campanha A Última Centelha com 9 fases e 3 chefes, entrada com Start e revanche nas bordas. O joystick aceita diagonais, e quem entra durante a fase pode continuar a partida.",
+    titulo: "Bombardeio: campanha, revanche e coop local",
+    texto: "Bombardeio ganhou menu próprio, campanha A Última Centelha com 9 fases e 3 chefes, entrada com Start e revanche nas bordas. O joystick aceita diagonais, e quem entra durante a fase pode continuar a partida.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
   {
@@ -659,28 +666,28 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-11-23-games-v26",
     data: "2026-11-23",
-    titulo: "Games: Big Boss",
+    titulo: "Games: Great Colossus",
     texto: "Um chefe gigante em três fases: quebre os pilares para derrubar o escudo, fuja das áreas avisadas no chão (martelo, raio, onda com brecha e investida), esquive com B e levante os amigos caídos. Cooperativo, Competitivo ou Boss Rush com três chefes, de 1 a 8.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
   {
     id: "2026-11-23-games-v25",
     data: "2026-11-23",
-    titulo: "Games: Guitar hero",
+    titulo: "Games: Fire Pick",
     texto: "Jogo de ritmo com música gerada na hora: aperte a seta da trilha quando a nota chegar na linha, segure as notas longas, faça combo e ligue o Show para pontos em dobro. No Duelo, mande neblina, notas aceleradas ou trilhas espelhadas para o líder; na Banda, o público é de todos. De 1 a 8, em três andamentos.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
   {
     id: "2026-11-23-games-v24",
     data: "2026-11-23",
-    titulo: "Games: Overcooked",
+    titulo: "Games: Chaotic Kitchen",
     texto: "Pedidos chegando sem parar: corte na tábua, frite a carne, cozinhe a sopa, monte o prato e entregue antes do tempo. Panela esquecida queima e pega fogo (o extintor está na ilha), e o prato volta sujo para lavar. Cooperativo com estrelas ou Duelo de Cozinhas, de 1 a 8.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
   {
     id: "2026-11-23-games-v23",
     data: "2026-11-23",
-    titulo: "Games: Krunker em primeira pessoa",
+    titulo: "Games: Pixel Shot em primeira pessoa",
     texto: "Tiro em primeira pessoa numa arena de blocos: pistola, rifle, escopeta e sniper nos pedestais, pulo encadeado que acelera e deslize. Mata-Mata, Captura de Bandeira, Rei da Colina e Contra Bots, de 1 a 8; cada celular vê pelos próprios olhos.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
@@ -701,14 +708,14 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-11-23-games-v20",
     data: "2026-11-23",
-    titulo: "Games: Nord Kart Deluxe em 3D",
+    titulo: "Games: Nord Kart em 3D",
     texto: "Pistas 3D com drift que carrega o turbo (azul, laranja e roxo), caixas de item com míssil, escudo, óleo e turbo, 3 voltas de Grande Prêmio ou a Arena de Balões. De 1 a 8; no celular, a câmera segue o seu kart.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
   {
     id: "2026-11-22-games-v19",
     data: "2026-11-22",
-    titulo: "Games: Dynamike Rush",
+    titulo: "Games: Dinamite Rush",
     texto: "Cave com a picareta, abra caminho com dinamite, cuidado com o cascalho que desaba e leve prata, ouro e diamante até o carrinho — quanto mais carga, mais devagar. Na Sobrevivência, a lava sobe do fundo. De 1 a 8.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
@@ -757,7 +764,7 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-11-22-games-v12",
     data: "2026-11-22",
-    titulo: "Games: Call of zombie, sobrevivência em equipe",
+    titulo: "Games: Last Horde, sobrevivência em equipe",
     texto: "De 1 a 8 jogadores defendendo a casa à noite, só com a luz das lanternas: conserte as barricadas, compre armas nas bancadas e levante os amigos caídos. Modos Ondas, Resgate e Chefão, com bots que ajudam de verdade.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
@@ -778,7 +785,7 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-11-22-games-v9",
     data: "2026-11-22",
-    titulo: "Games: UNO, com a mão no seu celular",
+    titulo: "Games: Four Colors, com a mão no seu celular",
     texto: "O jogo de descarte por cor ou número de 2 a 8 na mesa: Pular, Inverter, +2, Coringa e +4, e não esqueça de avisar VIRADA! na última carta. Modos Clássico, Empilhamento Caótico (acumula +2/+4, o 7 troca e o 0 gira as mãos) e Rápido. Jogando pelo celular, a sua mão aparece só no seu aparelho.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
@@ -806,7 +813,7 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-11-21-games-v5",
     data: "2026-11-21",
-    titulo: "Games: chegou o primeiro jogo 3D, o Splef",
+    titulo: "Games: chegou o primeiro jogo 3D, o Splef Paf",
     texto: "Pisos hexagonais que brilham, racham e caem em três camadas (Queda) ou uma arena que desmorona pela borda enquanto todos se empurram com o dash (Sumô). De 1 a 8 jogadores, com bots, Copa, Modo Tela e celular como controle (Dash e Pular). Sozinho, o desafio é sobreviver 60 segundos.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
@@ -814,7 +821,7 @@ export const NOVIDADES: Novidade[] = [
     id: "2026-11-21-games-v4",
     data: "2026-11-21",
     titulo: "Games de cara nova: Modo Tela, avatares de corpo inteiro e jogo sozinho",
-    texto: "A Central ganhou visual gamer. O Modo Tela transforma o tablet ou o computador no servidor: QR Code grande e cada um entra pelo celular. Os avatares agora aparecem de corpo inteiro, andando, caindo e comemorando. E todos os jogos vão de 1 a 8: no Bomberman dá para jogar sozinho, no Desafio ou na meta de moedas.",
+    texto: "A Central ganhou visual gamer. O Modo Tela transforma o tablet ou o computador no servidor: QR Code grande e cada um entra pelo celular. Os avatares agora aparecem de corpo inteiro, andando, caindo e comemorando. E todos os jogos vão de 1 a 8: no Bombardeio dá para jogar sozinho, no Desafio ou na meta de moedas.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
   {
@@ -828,7 +835,7 @@ export const NOVIDADES: Novidade[] = [
     id: "2026-11-21-games-fase-3",
     data: "2026-11-21",
     titulo: "Games: jogue com a turma usando o celular como controle",
-    texto: "Abra uma sala no Bomberman, mostre o QR Code na tela grande e cada pessoa entra pelo celular, que vira o controle (direcional, bomba e ação). Até 8 jogadores, bots completam as vagas, quem cai volta para a mesma vaga, e cada um ganha a partida na própria conta.",
+    texto: "Abra uma sala no Bombardeio, mostre o QR Code na tela grande e cada pessoa entra pelo celular, que vira o controle (direcional, bomba e ação). Até 8 jogadores, bots completam as vagas, quem cai volta para a mesma vaga, e cada um ganha a partida na própria conta.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
   {
@@ -842,7 +849,7 @@ export const NOVIDADES: Novidade[] = [
     id: "2026-11-21-games-fase-1",
     data: "2026-11-21",
     titulo: "Games: a Central de jogos chegou",
-    texto: "Nova aba Games em Individual: a Central com os 21 jogos que estão chegando e o primeiro já jogável, o Bomberman, contra bots (fácil, médio e difícil), em 3 biomas e 3 modos, até 8 jogadores. Tudo desenhado e tocado por código.",
+    texto: "Nova aba Games em Individual: a Central com os 21 jogos que estão chegando e o primeiro já jogável, o Bombardeio, contra bots (fácil, médio e difícil), em 3 biomas e 3 modos, até 8 jogadores. Tudo desenhado e tocado por código.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
   {

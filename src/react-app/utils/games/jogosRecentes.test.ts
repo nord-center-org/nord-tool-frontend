@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LIMITE_JOGOS_RECENTES, lerJogosRecentes, registrarJogoRecente, type JogoRecente } from "./jogosRecentes.ts";
+import { LIMITE_JOGOS_RECENTES, comNomesAtuais, lerJogosRecentes, registrarJogoRecente, type JogoRecente } from "./jogosRecentes.ts";
 
 function fixture() {
   const dados = new Map<string, string>();
@@ -38,4 +38,18 @@ test("conteúdo inválido e armazenamento bloqueado não quebram o launcher", ()
   s.setItem(chave, "{");
   assert.deepEqual(lerJogosRecentes(s, "1"), []);
   assert.deepEqual(lerJogosRecentes(undefined, "1"), []);
+});
+
+test("recente nativo antigo mostra o nome atual pelo ID, sem mudar a chave guardada; importado fica como está", () => {
+  const s = fixture();
+  registrarJogoRecente(s, "123", privado);
+  registrarJogoRecente(s, "123", { chave: "nativo-cartas", tipo: "nord", nome: "Nome antigo" });
+  registrarJogoRecente(s, "123", { chave: "nativo-sumiu", tipo: "nord", nome: "Jogo fora do catálogo" });
+  const atuais = comNomesAtuais(lerJogosRecentes(s, "123"), id => ({ cartas: "Four Colors" } as Record<string, string>)[id]);
+  assert.deepEqual(atuais.map(j => [j.chave, j.nome]), [
+    ["nativo-sumiu", "Jogo fora do catálogo"],
+    ["nativo-cartas", "Four Colors"],
+    [privado.chave, "Disco privado"],
+  ]);
+  assert.match(s.dados.get("nord-games-recentes-v1:123") ?? "", /Nome antigo/);
 });

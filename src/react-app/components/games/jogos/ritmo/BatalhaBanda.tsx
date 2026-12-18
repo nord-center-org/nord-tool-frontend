@@ -6,7 +6,7 @@ import { ANDAMENTOS, criarMotorRitmo } from "./motorRitmo";
 
 type Comum = Omit<ComponentProps<typeof MolduraPartida>, "titulo" | "modoRotulo" | "detalhe" | "botoes" | "ajudaTeclado" | "criarMotor" | "vagas" | "textosSolo" | "bpm">;
 
-/** Guitar hero (3D): notas caindo em 4 trilhas, combo, Show e duelo com obstáculos, de 1 a 8. */
+/** Fire Pick (3D): notas caindo em 4 trilhas, combo, Show e duelo com obstáculos, de 1 a 8. */
 export default function BatalhaBanda({ vagas, modo, andamento, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoRitmo; andamento: Andamento }) {
   const solo = vagas.length === 1;
   const efetivo: ModoRitmo = solo ? "solo" : modo === "solo" ? "duelo" : modo;

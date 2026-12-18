@@ -6,7 +6,7 @@ import { MINAS, criarMotorMineracao, type MinaMineracao } from "./motorMineracao
 
 type Comum = Omit<ComponentProps<typeof MolduraPartida>, "titulo" | "modoRotulo" | "detalhe" | "botoes" | "ajudaTeclado" | "criarMotor" | "vagas" | "textosSolo" | "bpm">;
 
-/** Dynamike Rush: mineração vista de lado, com picareta, dinamite, carga e carrinho, de 1 a 8. */
+/** Dinamite Rush: mineração vista de lado, com picareta, dinamite, carga e carrinho, de 1 a 8. */
 export default function CorridaOuro({ vagas, modo, mina, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoMineracao; mina: MinaMineracao }) {
   const solo = vagas.length === 1;
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(
