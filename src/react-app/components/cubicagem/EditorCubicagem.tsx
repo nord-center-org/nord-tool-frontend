@@ -221,7 +221,7 @@ export default function EditorCubicagem({ id, onVoltar }: { id: number; onVoltar
     setAvisoMedida(null);
     try {
       const p = await abrirProjeto(f, (n, total) => setAbrindo(`Lendo o texto: página ${n} de ${total}…`));
-      projeto?.doc.destroy().catch(() => undefined);
+      projeto?.doc.loadingTask.destroy().catch(() => undefined);
       setProjeto(p); setPagina(1); setZoom(1); setFator(null); setAchados(null); setDestaque(null);
       if (!p.linhas.length) setAvisoMedida("Esse PDF não tem texto (o desenho virou só linhas): a busca pelo código não acha nada, mas dá para medir no desenho.");
     } catch (e) {

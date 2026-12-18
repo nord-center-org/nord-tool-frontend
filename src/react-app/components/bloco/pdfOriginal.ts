@@ -4,7 +4,7 @@
  * isso continua nítida no zoom, como nos leitores de PDF.
  */
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import workerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 
 import { blocoNotasService as servico } from "@/react-app/services/BlocoNotasService";
 
@@ -24,9 +24,9 @@ export function documentoPdf(idPdf: number): Promise<PDFDocumentProxy | null> {
     documentos.set(idPdf, (async () => {
       const bytes = await bytesDoPdf(idPdf);
       if (!bytes) return null;
-      const pdfjs = await import("pdfjs-dist");
+      const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
       pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-      return pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise.catch(() => null);
+      return pdfjs.getDocument({ data: bytes.slice() }).promise.catch(() => null);
     })());
   }
   return documentos.get(idPdf)!;

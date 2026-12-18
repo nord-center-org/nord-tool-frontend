@@ -2,7 +2,7 @@
  * Ferramentas do conversor que precisam do navegador (canvas, pdf.js): PDF → imagens, comprimir, Word/Excel → PDF,
  * converter imagem. Nada é enviado ao servidor.
  */
-import workerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 
 import { paginasDoDocumento, sanitizarHtml } from "@/react-app/components/bloco/documento";
 import { planilhaParaHtml } from "@/react-app/utils/blocoNotas";
@@ -11,9 +11,9 @@ import type { ImagemParaPdf } from "@/react-app/utils/conversor";
 export type Progresso = (feitas: number, total: number) => void;
 
 async function abrirPdfJs(bytes: Uint8Array) {
-  const pdfjs = await import("pdfjs-dist");
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  return pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise
+  return pdfjs.getDocument({ data: bytes.slice() }).promise
     .catch(() => { throw new Error("Não deu para abrir o PDF (pode estar com senha ou corrompido)."); });
 }
 
@@ -48,7 +48,7 @@ export async function miniaturas(bytes: Uint8Array, largura = 160, progresso?: P
     urls.push(URL.createObjectURL(await paraBlob(await desenharPagina(doc, n, dpi), "image/jpeg", 0.7)));
     progresso?.(n, doc.numPages);
   }
-  await doc.destroy();
+  await doc.loadingTask.destroy();
   return urls;
 }
 
@@ -61,7 +61,7 @@ export async function pdfParaImagens(bytes: Uint8Array, formato: "jpg" | "png", 
     saida.push({ nome: `pagina-${String(n).padStart(3, "0")}.${formato}`, blob: await paraBlob(c, formato === "png" ? "image/png" : "image/jpeg", 0.9) });
     progresso?.(i + 1, paginas.length);
   }
-  await doc.destroy();
+  await doc.loadingTask.destroy();
   return saida;
 }
 
@@ -89,7 +89,7 @@ export async function comprimirPdf(bytes: Uint8Array, nivel: NivelCompressao, pr
     saida.addPage([tamanho.width, tamanho.height]).drawImage(img, { x: 0, y: 0, width: tamanho.width, height: tamanho.height });
     progresso?.(n, doc.numPages);
   }
-  await doc.destroy();
+  await doc.loadingTask.destroy();
   return saida.save();
 }
 

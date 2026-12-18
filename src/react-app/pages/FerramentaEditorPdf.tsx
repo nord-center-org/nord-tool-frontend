@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { ArrowDown, ArrowUp, Download, FilePenLine, FileUp, RotateCw, Trash2 } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import type { PDFDocument } from "pdf-lib";
-import workerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import { baixarArquivo, nomeDeArquivo } from "@/react-app/utils/baixarArquivo";
 import { anguloPdf, girarPaginaComAssinaturas, layoutAssinatura, exportarPdfEditado, lerPdfEditor, LIMITE_ASSINATURA, LIMITE_PDF, moverPaginaPdf } from "@/react-app/utils/editorPdf";
@@ -28,9 +28,9 @@ type SelecaoPdf = { id: string; tipo: "texto" | "imagem" | "assinatura" };
 const semAlvos = { textos: [], imagens: [] };
 const semAlteracoes: Alteracoes[number] = { textos: {}, imagens: {} };
 async function abrirPrevia(bytes: Uint8Array<ArrayBuffer>) {
-  const pdfjs = await import("pdfjs-dist");
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  const tarefa = pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false, enableXfa: false });
+  const tarefa = pdfjs.getDocument({ data: bytes.slice(), enableXfa: false });
   return tarefa.promise.catch(async causa => { await tarefa.destroy().catch(() => {}); throw causa; });
 }
 
@@ -241,7 +241,7 @@ function EditorPdf({ conta }: { conta: number }) {
   const imagemInput = useRef<HTMLInputElement>(null);
   const montado = useRef(false);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
-  useEffect(() => () => { if (fonte) void fonte.visual.destroy().catch(() => {}); }, [fonte]);
+  useEffect(() => () => { if (fonte) void fonte.visual.loadingTask.destroy().catch(() => {}); }, [fonte]);
 
   const banco = useMemo(() => conta > 0 ? rascunhosPdfLocais(conta) : null, [conta]);
   const [rascunhos, setRascunhos] = useState<ResumoRascunhoPdf[]>([]);
@@ -315,7 +315,7 @@ function EditorPdf({ conta }: { conta: number }) {
         try { revisao = await banco.guardar(item, estado, { original: arquivo }); guardado = true; }
         catch { /* O arquivo aberto continua editável, mesmo sem espaço para o rascunho. */ }
       }
-      if (!montado.current) { void visual.destroy().catch(() => {}); return; }
+      if (!montado.current) { void visual.loadingTask.destroy().catch(() => {}); return; }
       ++versaoSalva.current;
       if (guardado) filas.current.set(rascunhoId, { revisao, fila: Promise.resolve() });
       ultimoEstado.current = { id: rascunhoId, paginas: estado.paginas, alteracoes: estado.alteracoes };
@@ -412,7 +412,7 @@ function EditorPdf({ conta }: { conta: number }) {
     setOcupado(true); setErro("");
     try {
       const { editado, visual } = await reconstruirPdf(fonte.origem, fonte.bytes, proximas);
-      if (!montado.current) { void visual.destroy().catch(() => {}); return; }
+      if (!montado.current) { void visual.loadingTask.destroy().catch(() => {}); return; }
       setAlteracoes(proximas);
       setFonte({ ...fonte, editado, visual });
     } catch (e) {

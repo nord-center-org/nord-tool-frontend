@@ -3,7 +3,7 @@
  * (para achar as peças) com a escala impressa na folha.
  */
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import workerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 
 import {
   GradePontos, IDENTIDADE, acharEscala, montarLinhas, multiplicar, verticesDoCaminho, type LinhaPdf, type Matriz, type TrechoPdf,
@@ -25,9 +25,9 @@ export async function abrirProjeto(arquivo: File, progresso?: (pagina: number, t
   if (arquivo.size > MAX_PDF_PROJETO) throw new Error("O PDF passa de 80 MB.");
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
   if (String.fromCharCode(...bytes.slice(0, 4)) !== "%PDF") throw new Error("Esse arquivo não é um PDF.");
-  const pdfjs = await import("pdfjs-dist");
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  const doc = await pdfjs.getDocument({ data: bytes, isEvalSupported: false }).promise
+  const doc = await pdfjs.getDocument({ data: bytes }).promise
     .catch(() => { throw new Error("Não deu para abrir o PDF (pode estar com senha ou corrompido)."); });
   const linhas: LinhaPdf[] = [];
   const escalas: (number | null)[] = [];
@@ -63,7 +63,7 @@ export function gradeDaPagina(doc: PDFDocumentProxy, n: number): Promise<GradePo
   const pronta = porPagina.get(n);
   if (pronta) return pronta;
   const nova = (async () => {
-    const { OPS } = await import("pdfjs-dist");
+    const { OPS } = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const pagina = await doc.getPage(n);
     const lista = await pagina.getOperatorList();
     const grade = new GradePontos(20);
