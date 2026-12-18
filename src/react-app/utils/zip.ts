@@ -34,7 +34,7 @@ function dataHoraDos(data: Date): { hora: number; dia: number } {
 }
 
 /** Monta um arquivo .zip com os nomes em UTF-8. Lança erro acima dos limites do ZIP clássico (4 GB / 65 535 arquivos). */
-export function criarZip(entradas: EntradaZip[], data: Date = new Date()): Uint8Array {
+export function criarZip(entradas: EntradaZip[], data: Date = new Date()): Uint8Array<ArrayBuffer> {
   if (entradas.length > LIMITE_ENTRADAS) throw new Error("Arquivos demais para um único ZIP.");
   const codificador = new TextEncoder();
   const { hora, dia } = dataHoraDos(data);
@@ -100,7 +100,7 @@ export function criarZip(entradas: EntradaZip[], data: Date = new Date()): Uint8
  * Lê um ZIP (como o pacote baixado do Construcode): arquivos "store" e "deflate" pelo diretório central, sem
  * dependências (deflate pelo DecompressionStream do navegador/node). Pastas e arquivos de sistema ficam de fora.
  */
-export async function lerZip(bytes: Uint8Array, filtro: (nome: string) => boolean = () => true): Promise<EntradaZip[]> {
+export async function lerZip(bytes: Uint8Array<ArrayBuffer>, filtro: (nome: string) => boolean = () => true): Promise<EntradaZip[]> {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let fim = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 0xffff); i--) {
