@@ -28,14 +28,24 @@ if [[ $c =~ git[[:space:]]([^;&|]*[[:space:]])?commit[[:space:]]([^;&|]*[[:space
   bloquear "git commit -n pula os hooks. Corrija o problema que o hook apontou."
 fi
 
-if [[ $c =~ git[[:space:]]([^;&|]*[[:space:]])?push([[:space:]][^;&|]*)? ]]; then
-  push=${BASH_REMATCH[0]}
+# Cada comando da linha (separado por ; & | ou quebra de linha) é conferido; todos os pushes contam.
+while IFS= read -r seg; do
+  seg=" $seg "
+  [[ $seg =~ [[:space:]]git[[:space:]](.*[[:space:]])?push([[:space:]].*)?$ ]] || continue
+  push=" ${BASH_REMATCH[2]:-} "
   [[ $push =~ [[:space:]](--force|--force-with-lease|--force-if-includes|-f|-[a-zA-Z]*f[a-zA-Z]*)([[:space:]=]|$) ]] && bloquear "push forçado não é permitido."
   [[ $push =~ [[:space:]]\+[^[:space:]] ]] && bloquear "refspec com + força o push; não é permitido."
   [[ $push =~ ([[:space:]:/]|refs/heads/)(develop|master|main)([[:space:]]|$) ]] && bloquear "push direto em develop, master ou main. Envie a branch de trabalho e abra PR."
-  atual=$(git branch --show-current 2>/dev/null || true)
+  # A branch atual é a do repositório que o comando escolhe (git -C <pasta>), não a da pasta do agente.
+  pasta=.
+  if [[ $seg =~ [[:space:]]git[[:space:]](.*[[:space:]])?-C[[:space:]]+([^[:space:]]+) ]]; then
+    pasta=${BASH_REMATCH[2]}
+    pasta=${pasta//\"/}
+    pasta=${pasta//\'/}
+  fi
+  atual=$(git -C "$pasta" branch --show-current 2>/dev/null || true)
   case $atual in
-    develop|master|main) bloquear "você está em $atual; crie uma branch de trabalho antes de enviar." ;;
+    develop|master|main) bloquear "o repositório do push está em $atual; crie uma branch de trabalho antes de enviar." ;;
   esac
-fi
+done < <(printf '%s\n' "$comando" | tr ';&|' '\n\n\n')
 exit 0
