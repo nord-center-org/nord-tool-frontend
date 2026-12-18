@@ -15,7 +15,7 @@
     "framer-motion": "^12.43.0",
     "html-to-image": "^1.11.13",
     "jszip": "3.10.2",
-    "lucide-react": "^0.510.0",
+    "lucide-react": "^1.94.0",
     "mammoth": "^1.13.1",
     "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "pdf-lib": "1.17.1",
