@@ -1,5 +1,5 @@
 {
-  "name": "mocha-app",
+  "name": "nord-tool-frontend",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,13 +8,11 @@
     "@fortune-sheet/core": "1.0.4",
     "@fortune-sheet/formula-parser": "0.2.13",
     "@fortune-sheet/react": "1.0.4",
-    "@hono/zod-validator": "^0.5.0",
     "@huggingface/transformers": "4.3.2",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.42.0",
-    "hono": "4.7.7",
     "html-to-image": "^1.11.13",
     "jszip": "3.10.2",
     "lucide-react": "^0.510.0",
@@ -31,8 +29,6 @@
   },
   "devDependencies": {
     "@eslint/js": "9.25.1",
-    "@getmocha/users-service": "^0.0.4",
-    "@getmocha/vite-plugins": "^3.0.17",
     "@types/node": "22.14.1",
     "@types/react": "19.0.10",
     "@types/react-dom": "19.0.4",
@@ -52,8 +48,6 @@
   "scripts": {
     "prebuild": "node scripts/corrigir-fortune-sheet.mjs",
     "build": "tsc -b && vite build",
-    "cf-typegen": "wrangler types",
-    "check": "tsc && vite build && wrangler deploy --dry-run",
     "predev": "node scripts/corrigir-fortune-sheet.mjs",
     "dev": "vite",
     "lint": "eslint .",

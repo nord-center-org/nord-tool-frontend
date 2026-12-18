@@ -12,7 +12,7 @@ function cspDoBuild(origens: string): Plugin {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     // Marketing: fotos das contas e miniaturas dos posts vêm das CDNs do YouTube, do Instagram e do TikTok.
-    "img-src 'self' data: blob: https://static.getmocha.com https://i.ytimg.com https://*.ytimg.com https://yt3.ggpht.com "
+    "img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com https://yt3.ggpht.com "
       + "https://yt3.googleusercontent.com https://*.cdninstagram.com https://*.fbcdn.net https://*.tiktokcdn.com "
       + "https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com",
     "font-src 'self' data:",
