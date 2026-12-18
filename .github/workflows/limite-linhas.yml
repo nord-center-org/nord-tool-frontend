@@ -1,0 +1,41 @@
+name: Limite de linhas
+
+# SPEC-01 E03: cada PR (parte para a branch mãe, ou mãe para develop) muda até 500 linhas contadas.
+# Lockfiles, arquivos gerados, testes, cargas SQL e Markdown não contam (scripts/limite-linhas.sh).
+# Mudança feita por ferramenta: rótulo `mecanico` e a linha `Comando: <comando>` na descrição do PR.
+# Roda também quando a descrição ou os rótulos mudam, para o rótulo valer sem push novo.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+    branches-ignore:
+      - master
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: limite-linhas-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  limite:
+    name: Limite de linhas
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Contar linhas
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          MECANICO: ${{ contains(github.event.pull_request.labels.*.name, 'mecanico') }}
+          DESCRICAO: ${{ github.event.pull_request.body }}
+        run: |
+          COMANDO=$(printf '%s\n' "$DESCRICAO" | tr -d '\r' | sed -n 's/^[[:space:]]*Comando:[[:space:]]*//p' | awk 'NR == 1')
+          export COMANDO
+          bash scripts/limite-linhas.sh "$BASE" "$HEAD" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
