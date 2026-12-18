@@ -50,7 +50,7 @@ function hslParaRgb(h: number, s: number, l: number): [number, number, number] {
 }
 
 /** Desfoque de caixa (horizontal e vertical), rápido mesmo em fotos grandes. */
-function desfocar(src: Pixels, raio: number): Uint8ClampedArray {
+function desfocar(src: Pixels, raio: number): Uint8ClampedArray<ArrayBuffer> {
   const { width: w, height: h } = src;
   const r = Math.max(1, Math.round(raio));
   const tmp = new Float32Array(src.data.length);
@@ -81,7 +81,7 @@ function desfocar(src: Pixels, raio: number): Uint8ClampedArray {
 }
 
 /** Aplica o ajuste e devolve os pixels novos (o original não muda). */
-export function aplicarAjuste(src: Pixels, tipo: TipoAjuste, valor: number): Uint8ClampedArray {
+export function aplicarAjuste(src: Pixels, tipo: TipoAjuste, valor: number): Uint8ClampedArray<ArrayBuffer> {
   if (tipo === "desfoque") return valor <= 0 ? new Uint8ClampedArray(src.data) : desfocar(src, valor);
   if (tipo === "nitidez") {
     const borrado = desfocar(src, 1);

@@ -53,7 +53,7 @@ export function lerPreferencias(bruto: unknown): PreferenciasNotificacao {
 }
 
 /** Chave pública VAPID (base64url) → bytes para o pushManager.subscribe. */
-export function chaveParaBytes(base64url: string): Uint8Array {
+export function chaveParaBytes(base64url: string): Uint8Array<ArrayBuffer> {
   const b64 = (base64url + "=".repeat((4 - (base64url.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
   const bruto = atob(b64);
   const saida = new Uint8Array(bruto.length);

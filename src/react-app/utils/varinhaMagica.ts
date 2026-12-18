@@ -166,7 +166,7 @@ export function restaurarFora(depois: Pixels, antes: Pixels, m: Mascara) {
  * Desenho da seleção para mostrar na tela, em RGBA do tamanho da imagem: um véu azul claro por dentro e a borda
  * tracejada em preto e branco.
  */
-export function desenhoDaSelecao(m: Mascara, w: number, h: number): Uint8ClampedArray {
+export function desenhoDaSelecao(m: Mascara, w: number, h: number): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(w * h * 4);
   const dentro = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x] >= 128;
   for (let y = 0; y < h; y++) {
