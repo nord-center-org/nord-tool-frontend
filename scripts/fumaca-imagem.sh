@@ -25,7 +25,10 @@ confere() { # confere <descrição> <condição já avaliada: 0|1>
 }
 
 # docker top lê os processos pelo host (a imagem só tem o ps do BusyBox); nenhum nginx pode ser root.
-usuarios="$(docker top "$nome" -eo user,comm | awk 'NR > 1 && $2 == "nginx" { print $1 }' | sort -u | tr '\n' ' ')"
+# A coluna pid é obrigatória: é por ela que o docker top separa os processos do container.
+processos="$(docker top "$nome" -eo pid,user,comm 2>&1)"
+usuarios="$(awk 'NR > 1 && $3 == "nginx" { print $2 }' <<<"$processos" | sort -u | tr '\n' ' ')"
+[ -n "$usuarios" ] || echo "$processos"
 [ -n "$usuarios" ] && ! grep -qw root <<<"$usuarios"; confere "nginx sem root (usuários: ${usuarios:-nenhum})" $?
 
 raiz="$(curl -fsS "$base/")"
