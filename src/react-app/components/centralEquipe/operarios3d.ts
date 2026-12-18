@@ -1,5 +1,10 @@
+import { lerExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
+import { montarAvatarPlano } from "../avatar/avatarPlanoMaquete";
 import * as T from "three";
 import { ACESSO, ALTO, avancarCanteiro, criarCanteiro, type Funcao, type NomeAcao } from "@/react-app/utils/centralEquipe/iaOperarios";
+import { avatarPadrao } from "@/react-app/utils/avatar";
+import { converterAvatarEmBase } from "../avatar/apresentarAvatar3d";
+import { vestirAvatarNaMaquete } from "./avatarNordToolEscritorio";
 import { criarOperario3d, type Estilo, type Trabalho } from "./personagemEscritorio3d";
 
 /**
@@ -111,8 +116,16 @@ export function montarOperarios(cena: T.Object3D) {
   const elevador = cabine(cena);
   const parede = paredeEmObra(cena);
   canteiro.assentados = 40; // o serviço já vinha andando
+  const em2d=lerExibicaoAvatar()==="2d";
+  let vivo=true;
+  const avatares:Awaited<ReturnType<typeof vestirAvatarNaMaquete>>[]=[];
+  const corCapacete = {pedreiro:"amarelo",servente:"branco",armador:"azul",carpinteiro:"verde",encarregado:"vermelho"} as const;
   const bonecos = canteiro.operarios.map((op, i) => {
     const pessoa = criarOperario3d(cena, APARENCIA[i % APARENCIA.length], CAPACETE[op.funcao]);
+    const preset={...avatarPadrao(i+11,op.funcao),capacete:true,corCapacete:corCapacete[op.funcao],estiloRoupa:"obra",calcado:"botina",tracos:"masculino"} as const;
+    const plano=em2d?montarAvatarPlano(pessoa.grupo,preset):undefined;
+    if(plano)pessoa.grupo.traverse(o=>{if(o instanceof T.Mesh)o.visible=false;});
+    if(!plano)void vestirAvatarNaMaquete(pessoa,converterAvatarEmBase(preset),()=>!vivo).then(a=>{if(a){if(vivo)avatares[i]=a;else a.dispose();}}).catch(e=>{if(import.meta.env.DEV)console.warn("Avatar do operário indisponível",e);});
     // Cargas no colo/ombro: bloco, feixe de barras (no ombro, comprido) e chapa de forma.
     const bloco = new T.Mesh(new T.BoxGeometry(.39, .19, .14), new T.MeshStandardMaterial({ color: 0xc9c6c2, roughness: .9 }));
     bloco.position.set(0, .2, .26);
@@ -128,7 +141,7 @@ export function montarOperarios(cena: T.Object3D) {
     const b = balao(); b.position.y = 2.15; pessoa.grupo.add(b);
     const kit = ferramentas();
     for (const f of Object.values(kit)) pessoa.tronco.add(f);
-    return { pessoa, carga: { bloco, aco, chapa }, balao: b, icone: "", kit };
+    return { pessoa, plano, carga: { bloco, aco, chapa }, balao: b, icone: "", kit };
   });
   let relogio = 0;
   const posicionar = (dtMs: number) => {
@@ -137,12 +150,15 @@ export function montarOperarios(cena: T.Object3D) {
       const { pessoa, carga, balao: bal } = bonecos[i];
       const conversa = op.fase === "fazendo" && op.acao === "conversar";
       const trabalho = op.fase === "fazendo" && !op.carga ? GESTO[op.acao] : undefined;
-      pessoa.atualizar({
+      const pose = {
         ponto: { x: 0, y: 0 }, mundo: { x: op.x, z: op.z }, verso: false, espelhar: false, quadro: 0,
         momento: op.andando ? "andando" : conversa ? "falando" : "olhando",
         fase: op.passos / PASSADA, passada: 1, direcao: op.rumo, trabalho,
-      }, relogio, dtMs, i + 6, new T.Vector3(op.x + Math.sin(op.rumo) * 5, 1.6, op.z + Math.cos(op.rumo) * 5));
+      } as const;
+      pessoa.atualizar(pose, relogio, dtMs, i + 6, new T.Vector3(op.x + Math.sin(op.rumo) * 5, 1.6, op.z + Math.cos(op.rumo) * 5));
       pessoa.grupo.position.y = CHAO + op.y;
+      bonecos[i].plano?.atualizar(relogio/1000,op.andando);
+      avatares[i]?.anima(pose,relogio,i,!!trabalho||!!op.carga);
       const { kit } = bonecos[i], maoDireita = pessoa.juntas.bracos.find(b => b.lado === 1)?.mao;
       for (const [nome, f] of Object.entries(kit)) {
         f.visible = nome === trabalho;
@@ -163,6 +179,7 @@ export function montarOperarios(cena: T.Object3D) {
   posicionar(0);
   return {
     canteiro,
+    dispose(){vivo=false;avatares.forEach(a=>a?.dispose());bonecos.forEach(b=>b.plano?.dispose());},
     atualizar(dtMs: number) {
       if (dtMs <= 0) return;
       relogio += dtMs;

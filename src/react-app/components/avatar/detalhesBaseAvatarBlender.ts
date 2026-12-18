@@ -90,7 +90,7 @@ export function deformarExpressoesBaseBlender(pos:Float32Array,c:Partial<AvatarC
   }
 }
 
-export function detalhesBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfig>){
+export function detalhesBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfig>, cenaLeve=false){
   const raiz=new T.Group(), geos=new Set<T.BufferGeometry>(), mats=new Set<T.Material>();
   raiz.name="Detalhes do mesmo avatar Blender";
   const dispose=()=>{geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());};
@@ -111,6 +111,23 @@ export function detalhesBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfig>){
   geos.add(esfera);
   const linha=(m:T.Material,pts:T.Vector3[],r:number)=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),Math.max(7,pts.length*2),r,7,false),m);
 
+  function capacete(){
+    const cargo=c.funcao??"engenheiro";
+    const cor=CORES_CAPACETE[c.corCapacete??"funcao"]||FUNCOES[cargo].capacete;
+    const casco=material(cor,{roughness:.36});
+    const y=topo-.086*sy, z=(nuca+.092)*.47;
+    const o=mesh(new T.SphereGeometry(1,cenaLeve?18:48,cenaLeve?9:26,0,Math.PI*2,0,Math.PI*.535),casco,0,y,z);
+    o.scale.set(.104*sx,.105*sy,.115*sx);
+    const aba=mesh(new T.CylinderGeometry(1,1,.007*sy,cenaLeve?18:48),casco,0,y-.003*sy,z+.011*sx);
+    aba.scale.set(.113*sx,1,.129*sx);
+    const reforco=ovoid(casco,0,y+.094*sy,z,.014*sx,.016*sy,.075*sx);reforco.name="Nervura do capacete";
+  }
+  if(cenaLeve){
+    if(c.capacete)capacete();
+    const escuro=material("#4c382d");
+    for(const o of olho)ovoid(escuro,o.x,o.y,o.z+.003*sx,.006*sx,.003*sy,.003*sx);
+    return {raiz,dispose};
+  }
   const projecao=criarProjecaoCabeca(corpo.geometry,boca.y-.083*sy);
   const frente=v(0,0,-1);
   const projetar=(x:number,y:number,delta=.0007,fallback=.088)=>{
@@ -309,17 +326,7 @@ export function detalhesBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfig>){
     }
   }
 
-  if(c.capacete){
-    const cargo=c.funcao??"engenheiro";
-    const cor=CORES_CAPACETE[c.corCapacete??"funcao"]||FUNCOES[cargo].capacete;
-    const casco=material(cor,{roughness:.36});
-    const y=topo-.086*sy, z=(nuca+.092)*.47;
-    const o=mesh(new T.SphereGeometry(1,48,26,0,Math.PI*2,0,Math.PI*.535),casco,0,y,z);
-    o.scale.set(.104*sx,.105*sy,.115*sx);
-    const aba=mesh(new T.CylinderGeometry(1,1,.007*sy,48),casco,0,y-.003*sy,z+.011*sx);
-    aba.scale.set(.113*sx,1,.129*sx);
-    const reforco=ovoid(casco,0,y+.094*sy,z,.014*sx,.016*sy,.075*sx);reforco.name="Nervura do capacete";
-  }
+  if(c.capacete)capacete();
   if(c.acessorio==="oculos"||c.acessorio==="oculosSol"||c.acessorio==="oculosSeguranca"){
     const seguranca=c.acessorio==="oculosSeguranca",sol=c.acessorio==="oculosSol";
     const arma=material(seguranca?"#31434b":"#1c2026",{metalness:.2,roughness:.46});
@@ -386,7 +393,7 @@ export function detalhesBaseAvatarBlender(corpo:T.Mesh,c:Partial<AvatarConfig>){
 
 
 /** Fios e penteados acompanham o escalpo do Blender; as guias não substituem a cabeça. */
-export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof typeof CORES_CABELO,pele?:T.ColorRepresentation){
+export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof typeof CORES_CABELO,pele?:T.ColorRepresentation, cenaLeve=false){
   if(corte==="careca")return null;
   const raiz=new T.Group(),g=corpo.geometry,pos=g.getAttribute("position"),med=marco(pos);
   const {topo,sx,sy,olho,nuca}=med;
@@ -398,7 +405,7 @@ export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof 
   }
   const projecao=criarProjecaoCabeca(g,topo-.30*sy,bracos);
   const direcao=new T.Vector3();
-  const segmentos=40,aneis=16,pontos:T.Vector3[]=[],diferenca=.0002;
+  const segmentos=cenaLeve?24:40,aneis=cenaLeve?10:16,pontos:T.Vector3[]=[],diferenca=.0002;
   const rasteiro=corte==="raspado"||corte==="degrade",curto=rasteiro||corte==="curto";
   const curtoNatural=corte==="curto";
   const albedo:number[]=[], raizCor=new T.Color(CORES_CABELO[cor]), mistura=new T.Color();
@@ -439,6 +446,7 @@ export function encaixarCabeloAvatarBlender(corpo:T.Mesh,corte:string,cor:keyof 
   }
   if(curtoNatural)casco.setAttribute("color",new T.Float32BufferAttribute(albedo,3));
   casco.setIndex(indices);casco.computeVertexNormals();raiz.add(new T.Mesh(casco,mat));
+  if(cenaLeve)return {raiz,dispose:()=>{casco.dispose();mat.dispose();}};
   const ponto=(u:number,ang:number,extra=0)=>{
     const y=T.MathUtils.clamp(u,0,1)*aneis,x=((ang/(Math.PI*2)%1+1)%1)*segmentos;
     const i=Math.min(aneis-1,Math.floor(y)),j=Math.floor(x),v=y-i,t=x-j,k=i*(segmentos+1)+j,l=k+segmentos+1;

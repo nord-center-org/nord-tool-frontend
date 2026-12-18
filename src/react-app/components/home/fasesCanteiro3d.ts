@@ -4,7 +4,7 @@ import * as T from "three";
 type Fase = "fundacao" | "acabamento";
 type Variante = 0 | 1 | 2;
 
-export function montarFaseCanteiro3d(root: T.Group, fase: Fase, variante: Variante, noite: boolean) {
+export function montarFaseCanteiro3d(root: T.Group, fase: Fase, variante: Variante, noite: boolean, comAtores = true) {
   const obra = new T.Group();
   root.add(obra);
   const cubo = new T.BoxGeometry(1, 1, 1);
@@ -47,9 +47,10 @@ export function montarFaseCanteiro3d(root: T.Group, fase: Fase, variante: Varian
   function eixo(pai: T.Group, cor: string, x: number, y: number, z: number, r: number, h: number) {
     return peca(pai, cilindro, cor, x, y, z, r, h, r);
   }
-  const atores = montarAtoresCanteiro();
+  const atores = comAtores ? montarAtoresCanteiro() : null;
   function trabalhador(pai: T.Group, x: number, y: number, z: number, seed: number) {
     const pessoa = grupo(pai, x, y, z);
+    if (!atores) return pessoa;
     const animar = atores.criarPessoa(pessoa, seed % 2 ? "pintor" : "engenheiro", seed, 0);
     animacoes.push(t => animar(t + seed * .15, false, seed % 2 ? "apontar" : "planta", null, 0));
     return pessoa;
@@ -240,7 +241,7 @@ export function montarFaseCanteiro3d(root: T.Group, fase: Fase, variante: Varian
       for (const animar of animacoes) animar(reduzir ? 0 : t);
     },
     dispose() {
-      atores.dispose();
+      atores?.dispose();
       obra.removeFromParent();
       obra.traverse(o => { if (o instanceof T.InstancedMesh) o.dispose(); });
       for (const geo of geos) geo.dispose();

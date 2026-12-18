@@ -10,9 +10,9 @@
   40%, 60% { transform: translateX(7px); }
 }
 
-.nt-letra { display: inline-block; animation: nt-letra 620ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+.nt-letra { display: inline-block; animation: nt-letra 620ms cubic-bezier(0.3, 1.6, 0.5, 1) var(--nt-chegada-atraso, 0ms) backwards; }
 @keyframes nt-letra { from { transform: translateY(-18px) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
-.nt-logo:hover .nt-letra { animation: nt-onda 600ms ease-in-out; }
+.nt-logo:hover .nt-letra { animation: nt-onda 600ms ease-in-out var(--nt-chegada-atraso, 0ms); }
 @keyframes nt-onda { 0%, 100% { transform: none; } 40% { transform: translateY(-5px); } }
 
 .nt-mascote { animation: nt-espia 900ms cubic-bezier(0.2, 0.9, 0.3, 1.2) 500ms backwards; }
@@ -26,3 +26,146 @@
 }
 .nt-nega { animation: nt-nega 500ms ease-in-out; }
 @keyframes nt-nega { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+
+/* Saída contínua: o mesmo h1 sobe do cartão; o canteiro segue visível atrás. */
+.nt-publica-sem-avatar .nt-logo { display: inline-block; }
+.nt-publica-em-transicao .nt-publica-layout { pointer-events: none; }
+.nt-publica-em-transicao :is(.nt-cartao, .nt-publica-form) { animation: none; }
+.nt-publica-em-transicao .nt-publica-card {
+  transition: background-color .58s ease, box-shadow .58s ease, border-color .58s ease;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.nt-publica-em-transicao :is(.nt-publica-call, .nt-publica-controles, .nt-publica-subtitulo) {
+  animation: nt-login-recolher .48s cubic-bezier(.36,.02,.48,.98) both;
+}
+.nt-publica-em-transicao .nt-obra-stage { animation: nt-login-canteiro 2.78s ease both; }
+.nt-publica-em-transicao .nt-logo {
+  position: relative;
+  z-index: 2;
+  transform-origin: center;
+  white-space: nowrap;
+}
+.nt-publica-em-transicao .nt-letra {
+  position: relative;
+  animation: nt-login-encaixe .54s cubic-bezier(.22,.65,.28,1) var(--nt-montagem-atraso) both;
+  background-image: none;
+  --nt-metal-inicio: #1e293b;
+  --nt-metal-final: #eaf2fc;
+  color: var(--nt-metal-final);
+}
+.nt-publica-em-transicao .nt-letra:nth-child(n+5) {
+  --nt-metal-inicio: #3156dc;
+  --nt-metal-final: #67bcff;
+}
+.nt-publica-em-transicao .nt-letra::after {
+  content: attr(data-letra);
+  position: absolute; inset: 0;
+  color: transparent;
+  -webkit-text-stroke: .65px #78ccff;
+  animation: nt-login-traco .68s ease var(--nt-montagem-atraso) both;
+  pointer-events: none;
+}
+/* A expansão final faz o próprio logotipo cruzar o limite do visor. */
+@keyframes nt-login-encaixe {
+  0% { transform: none; color: var(--nt-metal-inicio); }
+  36% { transform: translateY(-.15em) rotate(-2deg); }
+  76% { transform: translateY(.035em); }
+  100% { transform: none; color: var(--nt-metal-final); }
+}
+@keyframes nt-login-traco {
+  0%, 100% { opacity: 0; }
+  36% { opacity: .9; }
+}
+@keyframes nt-login-recolher {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(.5rem); }
+}
+@keyframes nt-login-canteiro {
+  0%, 16% { filter: brightness(1); }
+  100% { filter: brightness(.48) saturate(.82); }
+}
+
+.nt-montagem-login { position: fixed; inset: 0; z-index: 11; width: 100%; height: 100%; pointer-events: none; }
+
+.nt-publica-em-transicao .nt-logo-solto { opacity: 0; }
+
+
+/* Canteiro e acesso compartilham o mesmo plano nas telas verticais. */
+/* Projeção sobre a área livre do piso, também quando o login está em tela cheia. */
+.nt-login-recorte-piso {
+  --nt-limite-sem-cena: 100%;
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  clip-path: polygon(0 var(--nt-via-esq, var(--nt-limite-sem-cena)), 100% var(--nt-via-dir, var(--nt-limite-sem-cena)), 100% 100%, 0 100%);
+}
+.nt-login-perspectiva {
+  --nt-piso-inicio: 69%;
+  position: absolute; pointer-events: none;
+  inset: var(--nt-piso-inicio) 0 0;
+  width: 100%; height: calc(100% - var(--nt-piso-inicio));
+  stroke: #91c5ed38; stroke-width: 1;
+  mask-image: linear-gradient(transparent 0%, #000 38%, #000 81%, #0008 100%);
+}
+.nt-login-perspectiva path { vector-effect: non-scaling-stroke; }
+.nt-login-perspectiva-acento { stroke: #8bd6fb59; }
+.nt-login-pulsos path {
+  stroke: #9fe5ff; stroke-width: 1.35; stroke-linecap: round;
+  stroke-dasharray: 11 105;
+  animation: nt-login-fluxo 7.2s linear infinite;
+}
+.nt-login-pulsos path:nth-child(2) { animation-delay: -3.1s; }
+.nt-login-pulsos path:nth-child(3) { animation-delay: -5.4s; }
+.nt-login-pulsos path:nth-child(4) { animation-delay: -1.5s; animation-duration: 11s; }
+@keyframes nt-login-fluxo {
+  0% { stroke-dashoffset: 14; opacity: 0; }
+  14% { opacity: .62; }
+  69% { opacity: .5; }
+  87%, 100% { stroke-dashoffset: -105; opacity: 0; }
+}
+.nt-publica-em-transicao .nt-login-perspectiva { animation: nt-login-recolher .58s ease both; }
+@media (orientation: portrait) {
+  .nt-publica-hero.nt-publica-sem-avatar {
+    --nt-login-cena: clamp(19rem, 64svh, 52rem);
+    --nt-login-recuo: clamp(12.6rem, 42svh, 35rem);
+    background: radial-gradient(ellipse at 50% 58%, #203c56 0%, #12273c 55%, #0b1929 100%);
+  }
+  .nt-publica-sem-avatar .nt-obra-stage { height: var(--nt-login-cena); }
+  .nt-publica-sem-avatar .nt-obra-luz {
+    background: linear-gradient(180deg,#0a192fa8 0%,#0a192f21 24%,transparent 49%,#11253b53 67%,#142a40 100%);
+  }
+  .nt-publica-sem-avatar .nt-obra-stage {
+    mask-image: linear-gradient(#000 0% 63%, transparent 100%);
+  }
+  .nt-login-recorte-piso { --nt-limite-sem-cena: calc(var(--nt-login-cena) + 8px); }
+  .nt-login-perspectiva { --nt-piso-inicio: calc(var(--nt-login-recuo) - 1rem); }
+  .nt-publica-sem-avatar .nt-publica-layout { grid-template-rows: auto 1fr; }
+  .nt-publica-sem-avatar .nt-publica-call {
+    height: var(--nt-login-recuo);
+    padding: max(clamp(1.45rem, 4.3svh, 3.9rem), env(safe-area-inset-top)) clamp(.25rem, 5vw, 5.2rem) 0;
+  }
+  .nt-publica-sem-avatar .nt-publica-call-title { font-size: clamp(1.88rem, 5vw, 3.7rem); max-width: 16ch; }
+  .nt-publica-sem-avatar .nt-publica-form {
+    align-self: start;
+    width: min(100%, 29rem);
+    padding-bottom: clamp(.6rem, 2svh, 2rem);
+  }
+  .nt-publica-sem-avatar:not(.nt-publica-em-transicao) .nt-publica-card {
+    border-color: #f1f6ff;
+    box-shadow: 0 24px 65px #060f22a6, 0 0 0 7px #9fd2f315;
+  }
+  .nt-publica-sem-avatar .nt-publica-card { padding: clamp(1.15rem, 3.6vw, 1.85rem); }
+  .nt-publica-sem-avatar .nt-publica-card-head h1 { font-size: clamp(1.75rem, 3.3vw, 2rem); }
+}
+@media (orientation: portrait) and (max-width: 560px) {
+  .nt-publica-sem-avatar .nt-obra-canvas {
+    width: max(100%, 33rem); max-width: none; left: 50%; right: auto; translate: -50% 0;
+  }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .nt-publica-hero.nt-publica-sem-avatar {
+    --nt-login-cena: clamp(15.5rem, 58svh, 23.5rem);
+    --nt-login-recuo: clamp(10rem, 34svh, 14.7rem);
+  }
+  .nt-publica-sem-avatar .nt-publica-call { padding-top: max(1rem, env(safe-area-inset-top)); }
+}

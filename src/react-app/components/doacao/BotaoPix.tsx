@@ -33,6 +33,12 @@ export default function BotaoPix({ oculto = false }: { oculto?: boolean }) {
   }, [pix]);
 
   useEffect(() => {
+    if (!aviso || aberto) return;
+    const t = window.setTimeout(() => setAviso(false), 6000);
+    return () => window.clearTimeout(t);
+  }, [aviso, aberto]);
+
+  useEffect(() => {
     if (!aberto) return;
     const fora = (e: PointerEvent) => { if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false); };
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") setAberto(false); };

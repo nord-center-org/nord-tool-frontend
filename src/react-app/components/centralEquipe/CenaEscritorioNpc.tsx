@@ -1,3 +1,6 @@
+import { useExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
+import { montarAvatarPlano } from "../avatar/avatarPlanoMaquete";
+import { visualAvatarCentral } from "./visualAvatarCentral";
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -9,6 +12,7 @@ import type { IntegranteCentral } from "@/react-app/services/CentralEquipeServic
 import { liberarModelo3d, montarEscritorio3d } from "./escritorioModelo3d";
 import { criarPersonagem3d } from "./personagemEscritorio3d";
 import { MODELOS_GLB, vestirModeloGlb } from "./personagemGlb3d";
+import { vestirAvatarNordTool } from "./avatarNordToolEscritorio";
 import { aplicarDesenho, criarContorno } from "./estiloDesenho";
 import "./cenaEscritorioNpc.css";
 
@@ -42,6 +46,7 @@ export default function CenaEscritorioNpc({ equipe, animar, onCracha, movimento 
   movimento?: { ligado: boolean; alternar: () => void };
 }) {
   const ids = equipe.map(i=>i.slug).filter(slugNpc).join(",");
+  const exibicao=useExibicaoAvatar();
   const raiz=useRef<HTMLDivElement>(null);
   const alvo=useRef<HTMLCanvasElement>(null);
   const acoes=useRef<CameraAcoes>(null);
@@ -54,6 +59,7 @@ export default function CenaEscritorioNpc({ equipe, animar, onCracha, movimento 
   useEffect(()=>{
     if(!alvo.current || !raiz.current) return;
     const canvas=alvo.current, box=raiz.current;
+    delete canvas.dataset.avataresNordtool;
     let vivo=true;
     let renderer: T.WebGLRenderer;
     try {
@@ -62,7 +68,7 @@ export default function CenaEscritorioNpc({ equipe, animar, onCracha, movimento 
       queueMicrotask(()=>{ if(vivo) setFalhou(true); });
       return ()=>{ vivo=false; };
     }
-    renderer.setPixelRatio(Math.min(1.75,window.devicePixelRatio||1));
+    renderer.setPixelRatio(Math.min(1.3,window.devicePixelRatio||1));
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=T.PCFSoftShadowMap;
     renderer.toneMapping=T.ACESFilmicToneMapping;
@@ -82,16 +88,34 @@ export default function CenaEscritorioNpc({ equipe, animar, onCracha, movimento 
     for(const ator of atores) aplicarDesenho(ator.grupo,{ contorno:false, suave:true });
     aplicarDesenho(cena);
     const contorno=criarContorno(renderer);
-    // Modelos esculpidos (gerados das ilustrações da Lista) substituem o boneco quando o arquivo carrega.
-    const sincronias:((()=>void)|undefined)[]=[];
+    // A maquete usa a mesma base oficial do Estúdio. Os bonecos só voltam se o carregamento falhar.
+    const sincronias:(((pose:PoseNpc|undefined,t:number,i:number)=>void)|undefined)[]=[];
+    const descartes:(()=>void)[]=[];
+    const descartesAvatar:boolean[]=[];
     atores.forEach((ator,i)=>{
       const slug=nomes[i];
-      if(!MODELOS_GLB.has(slug)) return;
-      // O boneco antigo não pisca na tela enquanto o modelo carrega: o ator só aparece já com o modelo novo
-      // (ou com o boneco, se o arquivo falhar).
+      if(exibicao==="2d"){
+        ator.grupo.traverse(o=>{if(o instanceof T.Mesh)o.visible=false;});
+        const plano=montarAvatarPlano(ator.grupo,visualAvatarCentral(slug).avatar);
+        sincronias[i]=(pose,t)=>plano.atualizar(t/1000,pose?.momento==="andando");
+        descartes.push(plano.dispose);descartesAvatar[i]=true;
+        return;
+      }
       ator.grupo.visible=false;
-      const mostrar=()=>{ ator.grupo.visible=true; redesenhar=true; };
-      vestirModeloGlb(ator,slug,()=>!vivo).then(f=>{ if(f && vivo) sincronias[i]=f; mostrar(); }).catch(mostrar);
+      const mostrar=()=>{ if(vivo){ator.grupo.visible=true;redesenhar=true;} };
+      void vestirAvatarNordTool(ator,slug,()=>!vivo).then(f=>{
+        if(!f||!vivo)return;
+        sincronias[i]=f.anima;
+        descartesAvatar[i]=true;
+        descartes.push(f.dispose);
+        canvas.dataset.avataresNordtool=String(descartes.length);
+        mostrar();
+      }).catch(erro=>{
+        if(import.meta.env.DEV)console.warn("Avatar do Estúdio indisponível no escritório",slug,erro);
+        if(!vivo)return;
+        if(!MODELOS_GLB.has(slug)){mostrar();return;}
+        void vestirModeloGlb(ator,slug,()=>!vivo).then(f=>{ if(f&&vivo)sincronias[i]=f;mostrar(); }).catch(mostrar);
+      });
     });
     const iso=new T.OrthographicCamera(-9,9,6,-6,-500,700);
     const perspectiva=new T.PerspectiveCamera(fov,1,.07,700);
@@ -219,8 +243,8 @@ export default function CenaEscritorioNpc({ equipe, animar, onCracha, movimento 
       }
       for(let i=0;i<atores.length;i++) {
         const slug=nomes[i], a=atores[i], pose=poses.get(slug);
-        a.atualizar(pose,palco.relogio,animando.current?dt:0,i,camera.position);
-        sincronias[i]?.();
+        a.atualizar(pose,palco.relogio,animando.current?dt:0,i,camera.position,!!descartesAvatar[i]);
+        sincronias[i]?.(pose,palco.relogio,i);
         const alvoDom=controles.current.get(slug);
         if(!alvoDom) continue;
         // Projeção no quadro acompanha órbita/zoom/perspectiva, sem colar o alvo ao JPEG.
@@ -257,15 +281,16 @@ export default function CenaEscritorioNpc({ equipe, animar, onCracha, movimento 
       orbita.dispose();
       canvas.removeEventListener("webglcontextlost",contextoPerdido);
       canvas.removeEventListener("webglcontextrestored",contextoRestaurado);
+      descartes.forEach(liberar=>liberar());
       liberarModelo3d(cena);
       ambiente.dispose();
       renderer.dispose();
       acoes.current=null;
     };
-  },[ids]);
+  },[ids,exibicao]);
 
   return <div className="ce-modelo" ref={raiz} data-webgl={falhou ? "indisponivel" : "disponivel"}>
-    <canvas ref={alvo} className="ce-modelo-canvas" aria-label="Maquete 3D do escritório da equipe" />
+    <canvas ref={alvo} data-avatares-modo={exibicao} className="ce-modelo-canvas" aria-label="Maquete 3D do escritório da equipe" />
     {falhou ? <p className="ce-modelo-mensagem" role="status">A visualização 3D não está disponível neste navegador. A aba Lista continua funcionando.</p>
       : <>
         <div className="ce-modelo-controles" role="group" aria-label="Câmera do escritório">

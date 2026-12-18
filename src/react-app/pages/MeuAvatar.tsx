@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, Loader2, RotateCcw, Shuffle, Smile } from "lucide-react";
 
-import Avatar from "@/react-app/components/avatar/Avatar";
+import { AvatarClassico as Avatar } from "@/react-app/components/avatar/Avatar";
 import CabecalhoPagina from "@/react-app/components/ui/CabecalhoPagina";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { definirMeuAvatar, useMeuAvatar } from "@/react-app/hooks/useMeuAvatar";
