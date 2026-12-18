@@ -1,4 +1,6 @@
 import { API_BASE } from "../config/api";
+import { MENSAGEM_FALHA_SERVIDOR, normalizarCorrelacao } from "./correlacaoErro";
+import { registrarFalhaApi } from "./telemetriaErros";
 import { lerSessao } from "../utils/sessao";
 
 interface ApiEnvelope {
@@ -15,11 +17,13 @@ export class ApiError extends Error {
   status: number;
   cdErro?: string;
 
-  constructor(mensagem: string, status: number, cdErro?: string) {
-    super(mensagem);
+  constructor(mensagem: string, status: number, cdErro?: string, correlacao?: string) {
+    const id = status >= 500 ? normalizarCorrelacao(correlacao) : undefined;
+    super(status >= 500 ? (id ? MENSAGEM_FALHA_SERVIDOR + " Código: " + id : MENSAGEM_FALHA_SERVIDOR) : mensagem);
     this.name = "ApiError";
     this.status = status;
     this.cdErro = cdErro;
+    registrarFalhaApi(this, status, id);
   }
 }
 
@@ -81,9 +85,13 @@ function montarHeaders(init?: RequestInit, json = false): Headers {
 }
 
 async function lerErro(response: Response): Promise<ApiError> {
+  if (response.status >= 500) {
+    const correlacao = normalizarCorrelacao(response.headers.get("X-Request-Id"));
+    const resumo: ApiEnvelope | undefined = correlacao ? undefined : await response.json().catch(() => undefined);
+    return new ApiError("", response.status, undefined, correlacao ?? normalizarCorrelacao(resumo?.idCorrelacao));
+  }
   let mensagem = `Erro HTTP ${response.status}${response.statusText ? `: ${response.statusText}` : ""}`;
   let cdErro: string | undefined;
-  let correlacao: string | undefined = response.headers.get("X-Request-Id") ?? undefined;
   const texto = await response.text().catch(() => "");
   if (texto.trim()) {
     try {
@@ -92,13 +100,10 @@ async function lerErro(response: Response): Promise<ApiError> {
       if (typeof detalhe === "string" && detalhe) mensagem = detalhe;
       else if (typeof json.body === "string" && json.body) mensagem = json.body;
       cdErro = json.cdErro;
-      correlacao = json.idCorrelacao ?? correlacao;
     } catch {
       mensagem = texto;
     }
   }
-  // Em falha interna, o código liga a mensagem que a pessoa vê ao registro no log do servidor.
-  if (response.status >= 500 && correlacao) mensagem = `${mensagem} (código ${correlacao.slice(0, 8)})`;
   return new ApiError(mensagem, response.status, cdErro);
 }
 

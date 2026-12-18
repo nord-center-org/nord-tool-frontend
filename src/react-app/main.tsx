@@ -6,6 +6,13 @@ import "@/react-app/estudio.css";
 import App from "@/react-app/App.tsx";
 import { prepararSessaoDoApp } from "@/react-app/services/sessaoApp";
 
+import { instalarTelemetria } from "@/react-app/services/telemetriaErros";
+
+const versaoBuild = import.meta.env.VITE_BUILD_REVISION?.trim()
+  || import.meta.env.VITE_BUILD_DEPLOYMENT_ID?.replace(/-/g, "")
+  || "";
+instalarTelemetria(import.meta.env.VITE_ERROS_DSN, versaoBuild);
+
 // No app Android, se o celular fechou o app, a sessão volta pelo aparelho antes da primeira tela (sem passar pelo login).
 void prepararSessaoDoApp().finally(() => {
   createRoot(document.getElementById("root")!).render(
