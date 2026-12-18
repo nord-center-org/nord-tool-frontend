@@ -12,6 +12,8 @@ npm run lint
 npm test         # testes das funções puras (node --test)
 ```
 
+Antes do push, rode `scripts/verificar.sh` (ou `scripts/verificar.sh origin/<branch-mãe>` numa parte): ele roda localmente os mesmos gates bloqueantes do CI (`npm ci`, lint, build, testes, Gitleaks e limite de linhas) e lista os que falharam.
+
 ### Configuração da API
 
 A URL base da API vem de `VITE_API_BASE_URL`, **obrigatória no build** (`vite.config.ts` falha sem ela, para um build de produção nunca
