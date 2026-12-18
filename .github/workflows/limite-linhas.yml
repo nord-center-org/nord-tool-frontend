@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: limite-linhas-${{ github.event.pull_request.number }}
@@ -35,7 +36,13 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           MECANICO: ${{ contains(github.event.pull_request.labels.*.name, 'mecanico') }}
           DESCRICAO: ${{ github.event.pull_request.body }}
+          MAE: ${{ github.event.pull_request.head.ref }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          COMANDO=$(printf '%s\n' "$DESCRICAO" | tr -d '\r' | sed -n 's/^[[:space:]]*Comando:[[:space:]]*//p' | awk 'NR == 1')
-          export COMANDO
+          COMANDO=$(printf '%s\n' "$DESCRICAO" | tr -d '\r' | sed -n 's/^[[:space:]]*Comando:[[:space:]]*//p' | awk 'NF && !achou { print; achou = 1 }')
+          # PR da branch mãe: as partes <mãe>-NNN já mescladas nela passaram pelo limite e não contam de novo.
+          COMMITS_PARTES=$(gh api --paginate "repos/$REPO/pulls?state=closed&base=$MAE&per_page=100" \
+            --jq ".[] | select(.merged_at != null and (.head.ref | test(\"^\" + env.MAE + \"-[0-9]{3}$\"))) | .merge_commit_sha")
+          export COMANDO COMMITS_PARTES
           bash scripts/limite-linhas.sh "$BASE" "$HEAD" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

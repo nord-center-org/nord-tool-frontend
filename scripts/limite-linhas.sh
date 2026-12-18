@@ -10,6 +10,9 @@
 #   LIMITE_LINHAS  limite (padrão 500).
 #   MECANICO=true  PR feito por ferramenta (rótulo `mecanico`); passa acima do limite só com COMANDO preenchido.
 #   COMANDO        o comando que gerou a mudança (linha `Comando:` da descrição do PR).
+#   COMMITS_PARTES SHAs (separados por espaço ou linha) dos squashes das partes <mãe>-NNN já mescladas na mãe.
+#                  No PR da mãe, esses commits já passaram pelo limite e não contam de novo; contam só os
+#                  commits feitos direto na mãe (merges de develop ficam fora).
 # Saída: 0 dentro do limite (ou mecânico com comando); 1 acima do limite; 2 erro (falha fechada).
 set -euo pipefail
 
@@ -53,7 +56,21 @@ nao_conta() {
 
 saida=$(mktemp)
 trap 'rm -f "$saida"' EXIT
-git -c core.quotepath=off diff --numstat -z -M "$base...$head" >"$saida" || erro "git diff $base...$head falhou"
+partes=${COMMITS_PARTES:-}
+if [ -n "${partes//[[:space:]]/}" ]; then
+  # PR da mãe: soma só os commits que não vieram de uma parte já conferida.
+  diretos=()
+  commits=$(git rev-list --no-merges "$base..$head") || erro "git rev-list $base..$head falhou"
+  for c in $commits; do
+    case " $(echo $partes) " in *" $c "*) ;; *) diretos+=("$c") ;; esac
+  done
+  echo "Branch mãe: $(($(echo "$commits" | grep -c .) - ${#diretos[@]})) commit(s) de partes já conferidas; ${#diretos[@]} feito(s) direto na mãe."
+  for c in "${diretos[@]}"; do
+    git -c core.quotepath=off show --format= --numstat -z -M "$c" >>"$saida" || erro "git show $c falhou"
+  done
+else
+  git -c core.quotepath=off diff --numstat -z -M "$base...$head" >"$saida" || erro "git diff $base...$head falhou"
+fi
 
 total=0
 fora=0
