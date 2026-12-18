@@ -26,6 +26,7 @@ import AlterarSenhaPage from "@/react-app/pages/AlterarSenha";
 import AlterarEmailPage from "@/react-app/pages/AlterarEmail";
 import MeusDadosPage from "@/react-app/pages/MeusDados";
 import MeuAvatarPage from "@/react-app/pages/MeuAvatar";
+import { useExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
 import RotaProtegida from "@/react-app/components/RotaProtegida";
 import VoltarSobreposicao from "@/react-app/components/VoltarSobreposicao";
 import AuthProvider from "@/react-app/components/AuthProvider";
@@ -34,6 +35,11 @@ import TemaProvider from "@/react-app/components/tema/TemaProvider";
 
 /** Escadinha 3D carrega three.js: fica num pedaço separado, baixado só quando a tela abre. */
 const MeuAvatarEstudio = lazy(() => import("@/react-app/pages/MeuAvatarEstudio"));
+
+function EditorAvatarPadrao() {
+  const modo = useExibicaoAvatar();
+  return <Navigate to={modo === "2d" ? "/conta/avatar/classico" : "/conta/avatar/estudio-3d"} replace />;
+}
 const Escadinha = lazy(() => import("@/react-app/pages/Escadinha"));
 const CentralEquipe = lazy(() => import("@/react-app/pages/CentralEquipe"));
 const Sac = lazy(() => import("@/react-app/pages/Sac"));
@@ -120,7 +126,7 @@ export default function App() {
             <Route path="conta/senha" element={<AlterarSenhaPage />} />
             <Route path="conta/email" element={<AlterarEmailPage />} />
             <Route path="conta/dados" element={<MeusDadosPage />} />
-            <Route path="conta/avatar" element={<Suspense fallback={<CarregandoTela />}><MeuAvatarEstudio /></Suspense>} />
+            <Route path="conta/avatar" element={<EditorAvatarPadrao />} />
             <Route path="conta/avatar/estudio-3d" element={<Suspense fallback={<CarregandoTela />}><MeuAvatarEstudio /></Suspense>} />
             <Route path="conta/avatar/classico" element={<MeuAvatarPage />} />
             <Route path="lugia" element={<LugiaPage />} />

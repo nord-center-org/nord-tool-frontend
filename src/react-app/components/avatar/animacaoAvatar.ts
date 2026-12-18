@@ -182,7 +182,7 @@ export function transferirPesos(pontos: ArrayLike<number>, pele: ArrayLike<numbe
  * Liga as animações ao avatar montado por montarBaseAvatarBlender. Devolve `atualizar(tipo, t)`, que posa
  * o avatar no tempo t, e `repousar()`, que volta tudo à pose de repouso.
  */
-export function ligarAnimacaoAvatar(raiz: T.Object3D) {
+export function ligarAnimacaoAvatar(raiz: T.Object3D, acelerado = false) {
   const corpo = raiz.children[0] as T.Mesh, juntas = corpo?.geometry.userData.esqueleto as Float32Array | undefined;
   const esq = esqueletoCorpoHumano();
   if (!juntas || !esq) return undefined;
@@ -193,16 +193,16 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
   const cabeca = ossos.indexOf("head");
   const posCorpo = corpo.geometry.getAttribute("position") as T.BufferAttribute;
   const repousoCorpo = (posCorpo.array as Float32Array).slice();
-  type Peca = { atributo: T.BufferAttribute; geometria: T.BufferGeometry; repouso: Float32Array; pele: Pele; normais?: T.BufferAttribute; normaisRepouso?: Float32Array };
+  type Peca = { mesh: T.Mesh; atributo: T.BufferAttribute; geometria: T.BufferGeometry; repouso: Float32Array; pele: Pele; normais?: T.BufferAttribute; normaisRepouso?: Float32Array };
   // As normais de repouso giram com a pele: recalcular a malha toda a cada quadro custava quase metade do tempo.
   const normais = (g: T.BufferGeometry) => {
     const n = g.getAttribute("normal") as T.BufferAttribute | undefined;
     return n && n.count === g.getAttribute("position").count && n.itemSize === 3 ? { normais: n, normaisRepouso: (n.array as Float32Array).slice() } : {};
   };
   // Rosto: as expressões mexem numa cópia da pose de repouso, antes de vestir a pele nos ossos.
-  const rosto = camposRosto(repousoCorpo), repousoComRosto = repousoCorpo.slice();
+  const rosto = acelerado ? undefined : camposRosto(repousoCorpo), repousoComRosto = acelerado ? repousoCorpo : repousoCorpo.slice();
   const sobrancelhas = raiz.getObjectByName("Sobrancelhas | fios"), ySobrancelhas = sobrancelhas?.position.y ?? 0;
-  const pecas: Peca[] = [{ atributo: posCorpo, geometria: corpo.geometry, repouso: repousoComRosto, pele: esq, ...normais(corpo.geometry) }];
+  const pecas: Peca[] = [{ mesh: corpo, atributo: posCorpo, geometria: corpo.geometry, repouso: repousoComRosto, pele: esq, ...normais(corpo.geometry) }];
   const rigidas: { obj: T.Object3D; base: T.Matrix4; pele?: Pele; centro?: V3; osso?: number }[] = [];
   const ligar = (o: T.Object3D) => {
     if (o === corpo) return;
@@ -224,7 +224,7 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
         const repouso = (a.array as Float32Array).slice();
         // Roupa que já traz os ossos da pele a que está presa usa esses; o resto herda da pele mais próxima.
         const propria = m.geometry.userData.pele as Pele | undefined;
-        pecas.push({ atributo: a, geometria: m.geometry, repouso, pele: propria && propria.pesos.length === a.count * 4 ? propria : transferirPesos(repouso, repousoCorpo, esq), ...normais(m.geometry) });
+        pecas.push({ mesh: m, atributo: a, geometria: m.geometry, repouso, pele: propria && propria.pesos.length === a.count * 4 ? propria : transferirPesos(repouso, repousoCorpo, esq), ...normais(m.geometry) });
       }
     }
     for (const f of o.children) ligar(f);
@@ -232,6 +232,25 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
   raiz.updateMatrixWorld(true);
   for (const f of raiz.children) ligar(f);
   for (const r of rigidas) r.obj.matrixAutoUpdate = false;
+  const bones = acelerado ? ossos.map(() => new T.Bone()) : [];
+  // Na maquete as matrizes do rig movem corpo e roupa diretamente na GPU.
+  // O editor continua com a deformação por quatérnios duplos e expressões no CPU.
+  const skeleton = acelerado ? new T.Skeleton(bones, bones.map(() => new T.Matrix4())) : undefined;
+  if (skeleton) for (const p of pecas) {
+    const original = p.mesh;
+    const skin = new T.SkinnedMesh(p.geometria, original.material);
+    const pai = original.parent!;
+    skin.name = original.name;
+    skin.matrix.copy(original.matrix);
+    skin.matrix.decompose(skin.position, skin.quaternion, skin.scale);
+    skin.bindMode = T.DetachedBindMode;
+    skin.bind(skeleton, new T.Matrix4());
+    skin.geometry.setAttribute("skinIndex", new T.Uint8BufferAttribute(p.pele.indices, 4));
+    skin.geometry.setAttribute("skinWeight", new T.Float32BufferAttribute(p.pele.pesos, 4));
+    pai.add(skin);
+    original.removeFromParent();
+    for(const filho of original.children.slice())skin.add(filho);
+  }
   raiz.traverse(o => { o.frustumCulled = false; });
 
   const identidade: Transformacao = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
@@ -260,7 +279,8 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
       if (sobrancelhas) sobrancelhas.position.y = ySobrancelhas + rosto.sobrancelha * (.85 * e.sobe - .4 * e.franze);
     }
     const g = globais(pose), duplos = g.map(quaternioDuplo);
-    for (const p of pecas) {
+    if (skeleton) g.forEach((tr,i) => bones[i].matrixWorld.copy(matriz(tr)));
+    else for (const p of pecas) {
       posarComOssos(p.repouso, p.atributo.array as Float32Array, duplos, p.pele, p.normaisRepouso, p.normais?.array as Float32Array | undefined);
       p.atributo.needsUpdate = true;
       if (p.normais) p.normais.needsUpdate = true; else p.geometria.computeVertexNormals();
@@ -283,6 +303,7 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
     atualizar(tipo: AnimacaoAvatar, t: number, semente = 0, rosto?: PesosRosto) {
       posar(poseAnimacaoAvatar(tipo, t), rosto ?? pesosRostoNoTempo(t, semente, tipo === "aceno" ? "alegre" : undefined));
     },
+    aplicarPose(pose:PoseAvatar) { posar(pose); },
     repousar() { posar({ ossos: {} }); },
     /**
      * Parado na pose de repouso, só o rosto vivo: as expressões e as piscadas mexem os vértices do rosto direto,
@@ -296,6 +317,7 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D) {
       if (sobrancelhas) { sobrancelhas.position.y = ySobrancelhas + rosto.sobrancelha * (.85 * e.sobe - .4 * e.franze); sobrancelhas.updateMatrixWorld(); }
       return true;
     },
+    dispose() { skeleton?.dispose(); },
     /** Só para testes: as transformações dos ossos numa pose. */
     globais,
   };

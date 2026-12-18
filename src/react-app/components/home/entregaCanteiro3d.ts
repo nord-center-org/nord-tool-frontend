@@ -5,7 +5,7 @@ type Variante = 0 | 1 | 2;
 type Pose = (t: number) => void;
 type Caixa = [number, number, number, number, number, number, string];
 
-export function montarEntregaCanteiro3d(root: T.Group, variante: Variante, noite: boolean) {
+export function montarEntregaCanteiro3d(root: T.Group, variante: Variante, noite: boolean, comAtores = true) {
   const cena = new T.Group();
   cena.name = ["Entrega das chaves", "Residencial com visitantes", "Mudança para o residencial"][variante];
   root.add(cena);
@@ -127,20 +127,20 @@ export function montarEntregaCanteiro3d(root: T.Group, variante: Variante, noite
     for (const dx of [-.51, .51]) bloco(x + dx, .23, 2.92, .09, .27, .42, esquadria);
   }
 
-  const atores = montarAtoresCanteiro();
+  const atores = comAtores ? montarAtoresCanteiro() : null;
   function pessoa(id: number, altura = 1) {
     const corpo = new T.Group(), frente = new T.Group();
     frente.rotation.y = -Math.PI / 2;
     corpo.add(frente);
     cena.add(corpo);
-    const animar = atores.criarPessoa(frente, "engenheiro", id, 0, true, altura);
+    const animar = atores?.criarPessoa(frente, "engenheiro", id, 0, true, altura);
     return {
       corpo,
       andar(t: number, fase: number, ritmo = 1, carregar = false) {
-        animar(t + fase * .15, true, carregar ? "carregar" : null, null, ritmo * 1.55);
+        animar?.(t + fase * .15, true, carregar ? "carregar" : null, null, ritmo * 1.55);
       },
       conversar(t: number, fase: number, acao = "acenar") {
-        animar(t + fase * .18, false, acao, null, 0);
+        animar?.(t + fase * .18, false, acao, null, 0);
       },
     };
   }
@@ -150,6 +150,7 @@ export function montarEntregaCanteiro3d(root: T.Group, variante: Variante, noite
     p1.corpo.position.set(-.95, .1, 1.95); p2.corpo.position.set(.42, .1, 1.95);
     p1.corpo.rotation.y = 1.45; p2.corpo.rotation.y = -1.48;
     const chave = new T.Group();
+    chave.visible = comAtores;
     cena.add(chave);
     malha(chave, caixaGeo, "#ffd280", 0, 0, 0, .19, .032, .036);
     malha(chave, esfera, "#eab861", -.1, 0, 0, .058);
@@ -228,7 +229,7 @@ export function montarEntregaCanteiro3d(root: T.Group, variante: Variante, noite
   }
   atualizar(0, false);
   return { atualizar, dispose() {
-    atores.dispose();
+    atores?.dispose();
     cena.removeFromParent();
     lotes.forEach(m => m.dispose());
     [caixaGeo, esfera].forEach(g => g.dispose());

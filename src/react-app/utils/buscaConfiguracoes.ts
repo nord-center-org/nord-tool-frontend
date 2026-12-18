@@ -30,7 +30,7 @@ export const OPCOES_CONFIG: OpcaoConfig[] = [
   { id: "filtros", titulo: "Pré-carregamento de filtros", categoria: "obra", palavras: "filtros agenda entregas banco de dados condominio horario padrao" },
   { id: "horarios", titulo: "Grade de horários", categoria: "obra", palavras: "horarios agenda grade entregas" },
   { id: "unidades", titulo: "Mapeamento de unidades", categoria: "obra", palavras: "apartamentos unidades mapeamento lista" },
-  { id: "aparencia", titulo: "Aparência", categoria: "aparencia", palavras: "tema escuro claro cores fonte modo noturno" },
+  { id: "aparencia", titulo: "Aparência", categoria: "aparencia", palavras: "tema escuro claro cores fonte modo noturno avatar avatares 2d 3d visualização" },
   { id: "canteiro", titulo: "Animações do canteiro", categoria: "canteiro", palavras: "cenas galeria prévia vídeo fases construção obras fundação estrutura acabamento entrega manhã tarde noite passagens datas evento natal páscoa tela cheia" },
   { id: "notificacoes", titulo: "Notificações", categoria: "notificacoes", palavras: "avisos alertas push som celular" },
   { id: "pix", titulo: "Pix de contribuição", categoria: "integracoes", palavras: "pix doacao doar contribuir contribuicao qr code chave banco pagamento", soAdmin: true },

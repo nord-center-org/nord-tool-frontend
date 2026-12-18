@@ -10,6 +10,7 @@ interface CenaObraProps {
   tema: DataComemorativa | null;
   /** Sem céu próprio: quem usa pinta o céu na tela inteira com <CeuAberto> (tela de login). */
   semCeu?: boolean;
+  semAtores?: boolean;
 }
 
 /** Gerador pseudoaleatório fixo: a cena é sempre igual (sem "pular" a cada render). */
@@ -21,7 +22,7 @@ function sorteador(semente: number) {
 const atraso = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
 
 /** Cena da obra em pixel art (SVG 400×150, x de -40 a 360): céu do horário, cidade, prédio subindo, guindaste, chão e máquinas passando. */
-export default function CenaObra({ periodo, tema, semCeu = false }: CenaObraProps) {
+export default function CenaObra({ periodo, tema, semCeu = false, semAtores = false }: CenaObraProps) {
   const id = useId().replace(/:/g, "");
   const noite = periodo === "noite";
   return (
@@ -57,7 +58,7 @@ export default function CenaObra({ periodo, tema, semCeu = false }: CenaObraProp
       {tema === "pascoa" && <Ovos />}
       {tema === "natal" && <Arvore x={284} />}
       {tema === "carnaval" && <Confete />}
-      <DesfileObra clip={`tambor-${id}`} />
+      {!semAtores && <DesfileObra clip={`tambor-${id}`} />}
     </svg>
   );
 }
