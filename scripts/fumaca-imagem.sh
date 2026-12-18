@@ -7,14 +7,14 @@
 #   - um asset do build (/assets/*.js) responde 200 com cache longo;
 #   - um arquivo de /games-player/ responde 200.
 # Uso: scripts/fumaca-imagem.sh <imagem>   Saída: 0 passa; 1 falha; 2 uso errado.
-set -euo pipefail
+set -uo pipefail
 
 imagem="${1:-}"
 [ -n "$imagem" ] || { echo "uso: $0 <imagem>" >&2; exit 2; }
 porta=9123
 nome="fumaca-frontend-$$"
 
-docker run -d --rm --name "$nome" -e PORT="$porta" -p "127.0.0.1:$porta:$porta" "$imagem" >/dev/null
+docker run -d --rm --name "$nome" -e PORT="$porta" -p "127.0.0.1:$porta:$porta" "$imagem" >/dev/null || { echo "fumaça: a imagem não subiu." >&2; exit 1; }
 trap 'docker logs "$nome" 2>&1 | tail -20 || true; docker rm -f "$nome" >/dev/null 2>&1 || true' EXIT
 base="http://127.0.0.1:$porta"
 for _ in $(seq 1 30); do curl -fsS -o /dev/null "$base/" 2>/dev/null && break; sleep 1; done
@@ -24,8 +24,9 @@ confere() { # confere <descrição> <condição já avaliada: 0|1>
   if [ "$2" = 0 ]; then echo "ok    $1"; else echo "FALHA $1"; falhas=$((falhas + 1)); fi
 }
 
-usuario="$(docker exec "$nome" sh -c 'ps -o user= -p 1' | tr -d ' ')"
-[ "$usuario" != "root" ] && [ -n "$usuario" ]; confere "nginx sem root (usuário: ${usuario:-?})" $?
+# docker top lê os processos pelo host (a imagem só tem o ps do BusyBox); nenhum nginx pode ser root.
+usuarios="$(docker top "$nome" -eo user,comm | awk 'NR > 1 && $2 == "nginx" { print $1 }' | sort -u | tr '\n' ' ')"
+[ -n "$usuarios" ] && ! grep -qw root <<<"$usuarios"; confere "nginx sem root (usuários: ${usuarios:-nenhum})" $?
 
 raiz="$(curl -fsS "$base/")"
 grep -q '<div id="root">' <<<"$raiz"; confere "raiz entrega o index.html" $?
