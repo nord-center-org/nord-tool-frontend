@@ -1,0 +1,23 @@
+# Atualizações semanais em PRs para develop (SPEC-03 E06). Majors de React, Vite, ESLint e Tailwind
+# seguem o plano da SPEC-03 E09, um PR por família; o Dependabot só os anuncia.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    target-branch: develop
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: "/"
+    target-branch: develop
+    schedule:
+      interval: weekly
+    ignore:
+      # Node fica na linha LTS do .node-version; a troca de major é decisão de plataforma.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: develop
+    schedule:
+      interval: weekly
