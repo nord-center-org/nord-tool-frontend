@@ -62,7 +62,7 @@ export async function analisarProjeto(arquivo: File, paginaEscolhida?: number): 
     const deteccao = detectarContorno(lum, canvas.width, canvas.height);
     const celulas = deteccao ? detectarCelulas(lum, canvas.width, canvas.height, deteccao.contorno) : [];
     const conteudo = await pagina.getTextContent();
-    const pdfjs = await import("pdfjs-dist");
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const textosPagina = conteudo.items.flatMap(item => {
       if (!("str" in item) || !item.str.trim()) return [];
       const m = pdfjs.Util.transform(viewport.transform, item.transform);
@@ -89,6 +89,6 @@ export async function analisarProjeto(arquivo: File, paginaEscolhida?: number): 
       textos: textosPagina,
     };
   } finally {
-    await documento.destroy();
+    await documento.loadingTask.destroy();
   }
 }

@@ -30,7 +30,7 @@ function elemento(b: Uint8Array, inicio: number) {
   return { id: id.valor, dados, fim: dados + tam.valor, aberto: tam.desconhecido, larguraId: id.n };
 }
 
-function tamanho(n: number): Uint8Array {
+function tamanho(n: number): Uint8Array<ArrayBuffer> {
   if (n < 127) return Uint8Array.of(0x80 | n);
   if (n < 16383) return Uint8Array.of(0x40 | (n >>> 8), n & 255);
   return Uint8Array.of(0x20 | (n >>> 16), (n >>> 8) & 255, n & 255);

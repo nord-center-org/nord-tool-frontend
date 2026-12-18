@@ -40,7 +40,7 @@ export function subdividirTecido(pos: Float32Array, faces: ArrayLike<number>, at
     novo[3 * e.indice + 1] = .5 * (pos[a + 1] + pos[b + 1]) + flecha * my;
     novo[3 * e.indice + 2] = .5 * (pos[a + 2] + pos[b + 2]) + flecha * mz;
   }
-  const saida: Record<string, Float32Array> = {};
+  const saida: Record<string, Float32Array<ArrayBuffer>> = {};
   for (const [nome, { dados, itens }] of Object.entries(atributos)) {
     const d = new Float32Array(total * itens);
     d.set(dados.subarray(0, n * itens));

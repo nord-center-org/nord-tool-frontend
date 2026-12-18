@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import workerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 import { Download, Loader2, Minus, Plus, X } from "lucide-react";
 
 interface PreviaPdfProps {
@@ -75,16 +75,16 @@ export default function PreviaPdf({ bytes, titulo, onBaixar, onFechar }: PreviaP
     let doc: PDFDocumentProxy | null = null;
     (async () => {
       try {
-        const pdfjs = await import("pdfjs-dist");
+        const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
         // slice(): o pdf.js transfere o buffer para o worker; os bytes ficam para o "Baixar".
-        doc = await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
-        if (vivo) setDocumento(doc); else void doc.destroy();
+        doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+        if (vivo) setDocumento(doc); else void doc.loadingTask.destroy();
       } catch {
         if (vivo) setErro("Não foi possível mostrar a prévia. Baixe o PDF para ver.");
       }
     })();
-    return () => { vivo = false; void doc?.destroy(); };
+    return () => { vivo = false; void doc?.loadingTask.destroy(); };
   }, [bytes]);
 
   useEffect(() => {

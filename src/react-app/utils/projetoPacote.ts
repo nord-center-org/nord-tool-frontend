@@ -58,7 +58,7 @@ export async function lerPacote(arquivos: File[], aoProgredir: (feitos: number, 
   const pranchas: PranchaLida[] = vigentes.filter(c => !precisaDesenho(c.nome)).map(c => ({
     carimbo: lerCarimbo(c.nome, []), escala: null, niveis: [], paredes: [], quantitativo: [], totalBlocos: 0, contorno: null, junta: null,
   }));
-  const pdfjs = desenhar.length ? await import("pdfjs-dist") : null;
+  const pdfjs = desenhar.length ? await import("pdfjs-dist/legacy/build/pdf.mjs") : null;
   for (let i = 0; i < desenhar.length; i++) {
     const { nome, obter } = desenhar[i];
     aoProgredir(i, desenhar.length, nome);
@@ -73,7 +73,7 @@ export async function lerPacote(arquivos: File[], aoProgredir: (feitos: number, 
           pagina.cleanup();
         }
       } finally {
-        await documento.destroy();
+        await documento.loadingTask.destroy();
       }
     } catch (e) {
       falhas.push({ arquivo: nome, motivo: e instanceof Error ? e.message : "PDF ilegível" });
