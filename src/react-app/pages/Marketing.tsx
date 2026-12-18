@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import {
-  AlertTriangle, BarChart3, CheckCircle2, ExternalLink, Eye, Heart, Instagram, Link2, Loader2, LogOut, Megaphone, MessageCircle,
-  Music2, RefreshCw, Send, Sparkles, Upload, Users, Youtube, type LucideIcon,
+  AlertTriangle, BarChart3, Camera, CheckCircle2, ExternalLink, Eye, Heart, Link2, Loader2, LogOut, Megaphone, MessageCircle,
+  Music2, RefreshCw, Send, Sparkles, SquarePlay, Upload, Users, type LucideIcon,
 } from "lucide-react";
 import {
   marketingService, type CodigoRede, type PainelMarketing, type PublicacaoMarketing, type RedeMarketing,
@@ -15,7 +15,8 @@ import FilaRenderPromocional from "@/react-app/components/marketing/FilaRenderPr
 
 const ABAS = ["painel", "gerar", "publicar", "contas"] as const;
 type Aba = (typeof ABAS)[number];
-const ICONE: Record<CodigoRede, LucideIcon> = { YOUTUBE: Youtube, INSTAGRAM: Instagram, TIKTOK: Music2 };
+// O lucide 1.x não tem ícones de marcas: cada rede usa um ícone genérico do que ela publica.
+const ICONE: Record<CodigoRede, LucideIcon> = { YOUTUBE: SquarePlay, INSTAGRAM: Camera, TIKTOK: Music2 };
 
 function msgErro(e: unknown): string {
   return e instanceof Error ? e.message : "Algo deu errado. Tente de novo.";
