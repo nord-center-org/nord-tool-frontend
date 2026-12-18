@@ -40,7 +40,7 @@ export function useLogoDeEntrada(
         catch { finalizar(); return; }
         if (!desenhar) { finalizar(); return; }
         const inicio = performance.now();
-        function frame(agora: number) {
+        const frame = (agora: number) => {
           if (terminou) return;
           const tempo = agora - inicio;
           if (!soltou && tempo >= TEMPO_SOLTURA) {
@@ -50,7 +50,7 @@ export function useLogoDeEntrada(
           desenhar?.(tempo);
           if (tempo < TEMPO_MONTAGEM) quadro = requestAnimationFrame(frame);
           else finalizar();
-        }
+        };
         quadro = requestAnimationFrame(frame);
       });
     });
