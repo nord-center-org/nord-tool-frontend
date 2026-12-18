@@ -4,6 +4,9 @@ export default {
     "./index.html",
     "./src/react-app/**/*.{js,ts,jsx,tsx}",
   ],
+  // A regex /[-:T]/ do ComprovantesModal vira a classe inválida "-: T"; o minificador
+  // de CSS do Vite 8 (lightningcss) recusa a regra, então ela não é gerada.
+  blocklist: ["[-:T]"],
   theme: {
     extend: {
       // Padrão visual NordTool (ver docs/PADRAO_VISUAL.md).
