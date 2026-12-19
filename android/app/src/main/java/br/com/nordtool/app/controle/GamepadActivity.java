@@ -23,7 +23,8 @@ import java.util.List;
 
 /**
  * Nord Games → "Controle Bluetooth do PC": o celular vira um gamepad Bluetooth do computador (Android 9+).
- * Esta tela segura a conexão enquanto está aberta; fechar desconecta o controle.
+ * Esta tela segura a conexão enquanto está aberta; fechar desconecta o controle. "Editar" muda o lugar, o tamanho,
+ * a cor e a transparência dos botões.
  */
 public class GamepadActivity extends Activity implements ControleBluetooth.Ouvinte {
 
@@ -33,25 +34,39 @@ public class GamepadActivity extends Activity implements ControleBluetooth.Ouvin
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Gamepad gamepad = new Gamepad();
     private ControleBluetooth bluetooth;
-    private TextView status;
+    private TextView status, dica;
+    private PainelGamepad painel;
+    private LinearLayout barra, barraEdicao;
 
     @Override
     protected void onCreate(Bundle salvo) {
         super.onCreate(salvo);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         FrameLayout raiz = new FrameLayout(this);
-        raiz.addView(new PainelGamepad(this, gamepad, () -> { if (bluetooth != null) bluetooth.enviar(gamepad.relatorio()); }));
-        LinearLayout barra = new LinearLayout(this);
-        barra.setGravity(Gravity.CENTER_VERTICAL);
+        painel = new PainelGamepad(this, gamepad, () -> { if (bluetooth != null) bluetooth.enviar(gamepad.relatorio()); });
+        painel.aoEscolher(this::atualizarDica);
+        raiz.addView(painel);
         status = new TextView(this);
-        status.setTextColor(Color.WHITE);
-        status.setPadding(24, 0, 16, 0);
-        barra.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        barra = barra(status);
         barra.addView(botao("Parear", v -> ficarVisivel()));
         barra.addView(botao("Conectar", v -> escolherPc()));
+        barra.addView(botao("Editar", v -> editar(true)));
         barra.addView(botao("Ajuda", v -> ajuda()));
         barra.addView(botao("Sair", v -> finish()));
-        raiz.addView(barra, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        dica = new TextView(this);
+        barraEdicao = barra(dica);
+        barraEdicao.setBackgroundColor(Color.argb(230, 15, 23, 42));
+        barraEdicao.addView(botao("Menor", v -> painel.redimensionar(0.87f)));
+        barraEdicao.addView(botao("Maior", v -> painel.redimensionar(1.15f)));
+        barraEdicao.addView(botao("Cor", v -> escolherCor()));
+        barraEdicao.addView(botao("Transparência", v -> dica.setText("Transparência: " + painel.trocarOpacidade() + "% visível.")));
+        barraEdicao.addView(botao("Padrão", v -> painel.restaurar()));
+        barraEdicao.addView(botao("Cancelar", v -> { painel.carregar(); editar(false); }));
+        barraEdicao.addView(botao("Salvar", v -> { painel.salvar(); editar(false); }));
+        barraEdicao.setVisibility(View.GONE);
+        FrameLayout.LayoutParams topo = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        raiz.addView(barra, topo);
+        raiz.addView(barraEdicao, new FrameLayout.LayoutParams(topo));
         setContentView(raiz);
         esconderBarras(raiz);
 
@@ -64,12 +79,52 @@ public class GamepadActivity extends Activity implements ControleBluetooth.Ouvin
         else ligar();
     }
 
+    private LinearLayout barra(TextView texto) {
+        LinearLayout l = new LinearLayout(this);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        texto.setTextColor(Color.WHITE);
+        texto.setPadding(24, 0, 16, 0);
+        l.addView(texto, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        return l;
+    }
+
     private Button botao(String texto, View.OnClickListener acao) {
         Button b = new Button(this);
         b.setText(texto);
         b.setAllCaps(false);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
         b.setOnClickListener(acao);
         return b;
+    }
+
+    /** No modo de edição os toques não vão para o PC. */
+    private void editar(boolean sim) {
+        painel.editar(sim);
+        barra.setVisibility(sim ? View.GONE : View.VISIBLE);
+        barraEdicao.setVisibility(sim ? View.VISIBLE : View.GONE);
+    }
+
+    private void atualizarDica() {
+        String nome = painel.escolhida();
+        dica.setText(nome == null ? "Toque num botão para escolher. Sem escolha, Menor, Maior e Cor valem para todos."
+                : nome + ": arraste para mover, pince ou use Menor e Maior.");
+    }
+
+    private void escolherCor() {
+        String nome = painel.escolhida();
+        new AlertDialog.Builder(this).setTitle(nome == null ? "Cor de todos os botões" : "Cor de " + nome)
+                .setItems(PainelGamepad.NOMES_CORES, (d, i) -> painel.pintar(PainelGamepad.CORES[i])).show();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (painel != null && painel.editando()) {
+            painel.carregar();
+            editar(false);
+        } else {
+            super.onBackPressed();
+        }
     }
 
     private void esconderBarras(View v) {
@@ -148,7 +203,11 @@ public class GamepadActivity extends Activity implements ControleBluetooth.Ouvin
                 .setMessage("1. Deixe esta tela aberta e toque em Parear.\n"
                         + "2. No PC: Configurações > Bluetooth > Adicionar dispositivo > Bluetooth, e escolha este celular.\n"
                         + "3. Se o celular já estava pareado com o PC antes, remova-o no PC e pareie de novo com esta tela aberta.\n"
-                        + "4. Na Steam: Configurações > Controle, o controle aparece como gamepad genérico. Defina o layout uma vez.\n"
+                        + "4. Na Steam (uma vez só): Configurações > Controle > ative \"Suporte a configuração de controle genérico\". "
+                        + "Escolha o controle > Definir layout, e aperte cada botão e mova cada analógico quando a Steam pedir "
+                        + "(o analógico direito é a câmera). A Steam não reconhece sozinha porque o Android não deixa o celular "
+                        + "se apresentar como um controle de marca.\n"
+                        + "5. Em Editar, mude o lugar, o tamanho, a cor e a transparência dos botões e toque em Salvar.\n"
                         + "Da próxima vez, é só abrir esta tela: ela volta para o último PC sozinha (ou toque em Conectar).")
                 .setPositiveButton("Entendi", null).show();
     }

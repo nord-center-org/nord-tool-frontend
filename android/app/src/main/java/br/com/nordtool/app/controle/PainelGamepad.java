@@ -2,6 +2,7 @@ package br.com.nordtool.app.controle;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -14,6 +15,8 @@ import android.view.View;
 /**
  * Layout de gamepad na tela deitada: analógicos, direcional, A B X Y, LB/RB, gatilhos LT/RT, Select, Start, guia,
  * L3 e R3. Vários dedos ao mesmo tempo: um analógico fica com o dedo que começou nele; os botões seguem os dedos.
+ * No modo de edição nada vai para o PC: arrastar muda o lugar, pinçar muda o tamanho; a pessoa também troca a cor
+ * e a transparência. O layout fica salvo no celular.
  */
 public final class PainelGamepad extends View {
 
@@ -23,11 +26,20 @@ public final class PainelGamepad extends View {
 
     private static final int ANALOGICO = 100, CIMA = 101, BAIXO = 102, ESQUERDA = 103, DIREITA = 104, LT = 105, RT = 106;
 
+    /** Cores que a pessoa escolhe; 0 = a cor padrão do controle. */
+    static final int[] CORES = {0, Color.rgb(8, 145, 178), Color.rgb(124, 58, 237), Color.rgb(22, 163, 74),
+            Color.rgb(220, 38, 38), Color.rgb(234, 88, 12), Color.rgb(219, 39, 119), Color.rgb(234, 179, 8), Color.rgb(226, 232, 240)};
+    static final String[] NOMES_CORES = {"Padrão", "Azul", "Roxo", "Verde", "Vermelho", "Laranja", "Rosa", "Amarelo", "Branco"};
+    private static final int COR_PADRAO = Color.rgb(30, 41, 59);
+    private static final float MENOR = 0.07f, MAIOR = 0.7f;
+
     /** x, y: centro em fração da largura e da altura; l, a: tamanho em fração da altura. */
     private static final class Peca {
         final int codigo, lado;
         final String rotulo;
-        final float x, y, l, a;
+        final float x0, y0, l0, a0;
+        float x, y, l, a;
+        int cor;
         final boolean redondo;
         final RectF area = new RectF();
         boolean ativa;
@@ -37,11 +49,28 @@ public final class PainelGamepad extends View {
             this.codigo = codigo;
             this.lado = lado;
             this.rotulo = rotulo;
-            this.x = x;
-            this.y = y;
-            this.l = l;
-            this.a = a;
+            x0 = x;
+            y0 = y;
+            l0 = l;
+            a0 = a;
             this.redondo = redondo;
+            padrao();
+        }
+
+        void padrao() {
+            x = x0;
+            y = y0;
+            l = l0;
+            a = a0;
+            cor = 0;
+        }
+
+        String chave() {
+            return "p" + codigo + "_" + lado;
+        }
+
+        String nome() {
+            return codigo == ANALOGICO ? (lado == 0 ? "Analógico esquerdo" : "Analógico direito") : rotulo;
         }
     }
 
@@ -63,36 +92,150 @@ public final class PainelGamepad extends View {
     /** Dedo (id do ponteiro) → índice do analógico que ele segura. */
     private final SparseIntArray presos = new SparseIntArray();
     private final Paint fundo = new Paint(Paint.ANTI_ALIAS_FLAG), ativo = new Paint(Paint.ANTI_ALIAS_FLAG),
-            borda = new Paint(Paint.ANTI_ALIAS_FLAG), texto = new Paint(Paint.ANTI_ALIAS_FLAG);
+            borda = new Paint(Paint.ANTI_ALIAS_FLAG), texto = new Paint(Paint.ANTI_ALIAS_FLAG), marca = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final SharedPreferences salvo;
+    private Runnable aoEscolher;
+    private boolean editando, pincando;
+    private int escolhida = -1, opacidade;
+    private float pegaX, pegaY, distancia, tamL, tamA;
 
     public PainelGamepad(Context contexto, Gamepad gamepad, Mudou mudou) {
         super(contexto);
         this.gamepad = gamepad;
         this.mudou = mudou;
+        salvo = contexto.getSharedPreferences("controle_layout", Context.MODE_PRIVATE);
         setBackgroundColor(Color.rgb(15, 23, 42));
-        fundo.setColor(Color.rgb(30, 41, 59));
         ativo.setColor(Color.rgb(34, 211, 238));
-        borda.setColor(Color.rgb(71, 85, 105));
         borda.setStyle(Paint.Style.STROKE);
         borda.setStrokeWidth(3);
-        texto.setColor(Color.WHITE);
+        marca.set(borda);
+        marca.setColor(Color.rgb(250, 204, 21));
+        marca.setStrokeWidth(6);
         texto.setTextAlign(Paint.Align.CENTER);
         texto.setFakeBoldText(true);
+        carregar();
+    }
+
+    /** Chamado quando a pessoa escolhe (ou deixa de escolher) um botão no modo de edição. */
+    void aoEscolher(Runnable acao) {
+        aoEscolher = acao;
+    }
+
+    /** Liga ou desliga a edição; ao ligar, solta tudo no PC para nada ficar apertado. */
+    void editar(boolean sim) {
+        editando = sim;
+        escolhida = -1;
+        presos.clear();
+        for (Peca p : pecas) {
+            p.ativa = false;
+            p.dx = p.dy = 0;
+        }
+        aplicar(new boolean[pecas.length]);
+        if (aoEscolher != null) aoEscolher.run();
+    }
+
+    boolean editando() {
+        return editando;
+    }
+
+    /** Nome do botão escolhido, ou null. */
+    String escolhida() {
+        return escolhida >= 0 ? pecas[escolhida].nome() : null;
+    }
+
+    void salvar() {
+        SharedPreferences.Editor e = salvo.edit().clear().putInt("opacidade", opacidade);
+        for (Peca p : pecas) e.putString(p.chave(), p.x + "," + p.y + "," + p.l + "," + p.a + "," + p.cor);
+        e.apply();
+    }
+
+    /** Volta ao que está salvo (desfaz a edição em andamento). */
+    void carregar() {
+        opacidade = Math.max(64, Math.min(255, salvo.getInt("opacidade", 255)));
+        for (Peca p : pecas) {
+            p.padrao();
+            String[] v = salvo.getString(p.chave(), "").split(",");
+            if (v.length != 5) continue;
+            try {
+                p.x = limitar(Float.parseFloat(v[0]), 0, 1);
+                p.y = limitar(Float.parseFloat(v[1]), 0, 1);
+                p.l = limitar(Float.parseFloat(v[2]), MENOR, MAIOR);
+                p.a = limitar(Float.parseFloat(v[3]), MENOR, MAIOR);
+                p.cor = Integer.parseInt(v[4]);
+            } catch (NumberFormatException erro) {
+                p.padrao();
+            }
+        }
+        medir();
+    }
+
+    /** Layout original (só fica salvo ao tocar em Salvar). */
+    void restaurar() {
+        for (Peca p : pecas) p.padrao();
+        opacidade = 255;
+        medir();
+    }
+
+    /** Muda o tamanho do botão escolhido; sem escolha, de todos. */
+    void redimensionar(float fator) {
+        for (Peca p : alvos()) {
+            p.l = limitar(p.l * fator, MENOR, MAIOR);
+            p.a = limitar(p.a * fator, MENOR, MAIOR);
+        }
+        medir();
+    }
+
+    /** Pinta o botão escolhido; sem escolha, todos. */
+    void pintar(int cor) {
+        for (Peca p : alvos()) p.cor = cor;
+        invalidate();
+    }
+
+    /** 100% → 75% → 50% → 100%; devolve o valor novo em %. */
+    int trocarOpacidade() {
+        opacidade = opacidade > 200 ? 191 : opacidade > 150 ? 128 : 255;
+        invalidate();
+        return Math.round(opacidade * 100f / 255);
+    }
+
+    private Peca[] alvos() {
+        return escolhida >= 0 ? new Peca[]{pecas[escolhida]} : pecas;
+    }
+
+    private static float limitar(float v, float min, float max) {
+        return Float.isNaN(v) ? min : Math.max(min, Math.min(max, v));
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int antigoW, int antigoH) {
+        medir();
+        texto.setTextSize(h * 0.045f);
+    }
+
+    private void medir() {
+        int w = getWidth(), h = getHeight();
         for (Peca p : pecas) {
             float cx = p.x * w, cy = p.y * h, mw = p.l * h / 2, mh = p.a * h / 2;
             p.area.set(cx - mw, cy - mh, cx + mw, cy + mh);
         }
-        texto.setTextSize(h * 0.045f);
+        invalidate();
     }
 
     @Override
     protected void onDraw(Canvas tela) {
-        for (Peca p : pecas) {
+        for (int k = 0; k < pecas.length; k++) {
+            Peca p = pecas[k];
             float r = Math.min(p.area.width(), p.area.height()) / 2;
+            int base = p.cor != 0 ? p.cor : COR_PADRAO;
+            fundo.setColor(base);
+            borda.setColor(Color.rgb(71, 85, 105));
+            boolean claro = Color.red(base) * 0.299 + Color.green(base) * 0.587 + Color.blue(base) * 0.114 > 160;
+            texto.setColor(claro && !p.ativa ? Color.rgb(15, 23, 42) : Color.WHITE);
+            for (Paint t : new Paint[]{fundo, borda, texto, ativo}) t.setAlpha(opacidade);
+            if (k == escolhida) {
+                if (p.redondo) tela.drawCircle(p.area.centerX(), p.area.centerY(), r + 8, marca);
+                else tela.drawRoundRect(p.area.left - 8, p.area.top - 8, p.area.right + 8, p.area.bottom + 8, r, r, marca);
+            }
             if (p.codigo == ANALOGICO) {
                 tela.drawCircle(p.area.centerX(), p.area.centerY(), r, fundo);
                 tela.drawCircle(p.area.centerX(), p.area.centerY(), r, borda);
@@ -114,6 +257,10 @@ public final class PainelGamepad extends View {
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (editando) {
+            editarToque(e);
+            return true;
+        }
         int acao = e.getActionMasked();
         int solto = acao == MotionEvent.ACTION_UP || acao == MotionEvent.ACTION_POINTER_UP ? e.getPointerId(e.getActionIndex()) : -1;
         if (acao == MotionEvent.ACTION_CANCEL) presos.clear();
@@ -148,6 +295,51 @@ public final class PainelGamepad extends View {
         }
         aplicar(antes);
         return true;
+    }
+
+    /** Um dedo arrasta o botão escolhido; dois dedos pinçam para mudar o tamanho. */
+    private void editarToque(MotionEvent e) {
+        float x = e.getX(), y = e.getY();
+        Peca p = escolhida >= 0 ? pecas[escolhida] : null;
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                pincando = false;
+                escolhida = -1;
+                for (int k = pecas.length - 1; k >= 0 && escolhida < 0; k--) if (pecas[k].area.contains(x, y)) escolhida = k;
+                if (escolhida >= 0) {
+                    pegaX = x - pecas[escolhida].area.centerX();
+                    pegaY = y - pecas[escolhida].area.centerY();
+                }
+                if (aoEscolher != null) aoEscolher.run();
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (p != null && e.getPointerCount() == 2) {
+                    pincando = true;
+                    distancia = distancia(e);
+                    tamL = p.l;
+                    tamA = p.a;
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (p == null) break;
+                if (pincando && e.getPointerCount() >= 2 && distancia > 0) {
+                    float f = distancia(e) / distancia;
+                    p.l = limitar(tamL * f, MENOR, MAIOR);
+                    p.a = limitar(tamA * f, MENOR, MAIOR);
+                } else if (!pincando && getWidth() > 0 && getHeight() > 0) {
+                    p.x = limitar((x - pegaX) / getWidth(), 0, 1);
+                    p.y = limitar((y - pegaY) / getHeight(), 0, 1);
+                }
+                medir();
+                break;
+            default:
+                break;
+        }
+        invalidate();
+    }
+
+    private static float distancia(MotionEvent e) {
+        return (float) Math.hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1));
     }
 
     private int analogicoEm(float x, float y) {
