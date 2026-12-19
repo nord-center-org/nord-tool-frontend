@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-18-direitos-do-titular",
+    data: "2026-12-18",
+    titulo: "Seus dados em Meus dados",
+    texto: "Baixe uma cópia dos seus dados ou consulte, solicite e cancele a exclusão do seu perfil pessoal.",
+    onde: { rotulo: "Meus dados", caminho: "/conta/dados" },
+  },
+  {
     id: "2026-12-16-controle-chaves-v3",
     data: "2026-12-16",
     titulo: "Controle de Chaves mais completo",

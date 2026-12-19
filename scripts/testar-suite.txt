@@ -220,3 +220,4 @@ src/react-app/hooks/useExibicaoAvatar.test.ts
 src/react-app/utils/xlsxCompatibilidade.test.ts
 tests/vulnerabilidades.test.mjs
 src/react-app/services/telemetriaErros.test.ts
+src/react-app/utils/direitosTitular.test.ts
