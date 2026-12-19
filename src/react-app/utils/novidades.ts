@@ -24,6 +24,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Nord Games", caminho: "/gestao/games" },
   },
   {
+    id: "2026-12-19-app-android-reinstalar",
+    data: "2026-12-19",
+    titulo: "App Android: instale de novo uma vez",
+    texto: "A versão 16.0 do app não atualiza por cima das anteriores. Quem usa o app vê um aviso no topo: baixe o app novo, desinstale o antigo e instale o novo. Seus dados continuam na conta.",
+    onde: { rotulo: "Configurações", caminho: "/configuracoes" },
+  },
+  {
     id: "2026-12-19-games-acesso-emulacao",
     data: "2026-12-19",
     titulo: "Acesso separado à emulação",
