@@ -36,7 +36,7 @@ export default function Layout() {
   const [toqueNoLogo] = useState(() => criarContadorToques(5, 3000));
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { usuario } = useAuth();
-  const { obra, carregando, falhaAoCarregar } = useObra();
+  const { obras, idObra, obra, carregando, falhaAoCarregar } = useObra();
 
   const gruposVisiveis = gruposPermitidos(GRUPOS_NAVEGACAO, path => podeAbrirRota(usuario?.permissoes, path));
   // Busca do menu: digitar parte do nome mostra só as telas que batem, com os grupos abertos.
