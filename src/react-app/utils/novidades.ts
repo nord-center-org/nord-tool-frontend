@@ -24,6 +24,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
+    id: "2026-12-19-menu-situacao-das-obras",
+    data: "2026-12-19",
+    titulo: "Sua obra no menu lateral",
+    texto: "Se a lista de obras não carregar, tente novamente pelo menu. Se não houver obra vinculada, abra a Ajuda pelo mesmo lugar.",
+    onde: { rotulo: "Início", caminho: "/" },
+  },
+  {
     id: "2026-12-18-direitos-do-titular",
     data: "2026-12-18",
     titulo: "Seus dados em Meus dados",
