@@ -9,6 +9,7 @@ import BotaoTema from "@/react-app/components/tema/BotaoTema";
 import { ExigeModuloDaRota } from "@/react-app/components/RotaProtegida";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { useObra } from "@/react-app/hooks/useObra";
+import SeletorObra from "@/react-app/components/SeletorObra";
 import { podeAbrirRota } from "@/react-app/utils/sessao";
 import NovidadesSacProvider from "@/react-app/components/sac/NovidadesSacProvider";
 import SeloSac from "@/react-app/components/sac/SeloSac";
@@ -35,7 +36,7 @@ export default function Layout() {
   const [toqueNoLogo] = useState(() => criarContadorToques(5, 3000));
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { usuario } = useAuth();
-  const { obras, idObra, obra, trocarObra } = useObra();
+  const { obras, idObra, obra, carregando, falhaAoCarregar } = useObra();
 
   const gruposVisiveis = gruposPermitidos(GRUPOS_NAVEGACAO, path => podeAbrirRota(usuario?.permissoes, path));
   // Busca do menu: digitar parte do nome mostra só as telas que batem, com os grupos abertos.
@@ -237,17 +238,10 @@ export default function Layout() {
                 </NavLink>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-slate-800">{usuario.nome}</p>
-                  {obras.length > 1 ? (
-                    <select aria-label="Obra" value={idObra ?? ""} onChange={e => trocarObra(Number(e.target.value))}
-                      className="mt-0.5 w-full max-w-[12rem] truncate rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-600">
-                      {obras.map(o => <option key={o.id} value={o.id}>{o.nmObra}</option>)}
-                    </select>
-                  ) : (
-                    <p className="truncate text-xs font-semibold text-blue-600">{obra?.nmObra ?? "Sem obra definida"}</p>
-                  )}
+                  <SeletorObra fecharMenu={fecharMenu} />
                 </div>
               </div>
-              {obra && obra.fases.length > 0 && (
+              {!carregando && !falhaAoCarregar && obra && obra.fases.length > 0 && (
                 <p className="mt-2 truncate text-[11px] text-slate-400" title={obra.fases.map(f => f.nmFase).join(", ")}>
                   Fases: {obra.fases.map(f => f.cdFase ?? f.nmFase).join(" · ")}
                 </p>
