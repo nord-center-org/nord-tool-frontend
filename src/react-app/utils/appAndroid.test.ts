@@ -119,3 +119,16 @@ test("o guia do iPhone some depois de instalado", () => {
   assert.equal(mostrarGuiaIphone(iphone, 5, true), false);
   assert.equal(mostrarGuiaIphone("Mozilla/5.0 (Linux; Android 14) Chrome/130", 5, false), false);
 });
+
+test("pede para reinstalar só o app anterior à chave nova, e só quando a versão publicada já é da chave nova", async () => {
+  const { precisaReinstalar, PRIMEIRA_VERSAO_CHAVE_NOVA } = await import("./appAndroid.ts");
+  const app = (versao: number | null) => ({ versao, nomeVersao: null, verificar: null, instalar: null });
+  assert.equal(PRIMEIRA_VERSAO_CHAVE_NOVA, 16);
+  assert.equal(precisaReinstalar(app(15), 16), true);
+  assert.equal(precisaReinstalar(app(null), 16), true, "app antigo que não sabe dizer a versão");
+  assert.equal(precisaReinstalar(app(16), 16), false);
+  assert.equal(precisaReinstalar(app(17), 17), false);
+  assert.equal(precisaReinstalar(app(15), 15), false, "antes de publicar o 16.0 não há o que reinstalar");
+  assert.equal(precisaReinstalar(app(15), null), false, "sem saber a versão publicada, não avisa");
+  assert.equal(precisaReinstalar(null, 16), false, "fora do app");
+});
