@@ -11,6 +11,8 @@ import type { JogoRecente } from "@/react-app/utils/games/jogosRecentes";
 import type { SessaoSnes } from "../rede/useSessaoSnes";
 import type { FiltrosCentral, Jogo } from "@/react-app/utils/games/catalogo";
 
+import EmulacaoNaoLiberada from "./EmulacaoNaoLiberada";
+
 function MarcaImportado({ compartilhado = false }: { compartilhado?: boolean }) {
   return <span title={compartilhado ? "Jogo importado, compartilhado" : "Jogo importado, neste aparelho"} className="inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-950/80 p-1.5 text-cyan-200"><FileUp size={16} aria-hidden /><span className="sr-only">Jogo importado</span></span>;
 }
@@ -45,7 +47,7 @@ function CapaDoCatalogo({ id, revisao }: { id: string; revisao: number }) {
   return arquivo ? <ImagemDaCapa arquivo={arquivo} /> : <ArteConsole tipo="snes" />;
 }
 
-export default function BibliotecaImportada({ dono, podePublicar, filtros, filtrosVisuais, jogosNativos, abrirNativo, buscar, renderNativo, limpar, sessaoSnes, fichaInicial, onFecharFicha, onJogarImportado }: { fichaInicial?: string | null; onFecharFicha?: () => void; onJogarImportado?: (jogo: JogoRecente) => void; sessaoSnes: SessaoSnes; dono: string; podePublicar: boolean; filtros: FiltrosCentral; filtrosVisuais: ReactNode; jogosNativos: Jogo[]; abrirNativo: (id: string) => void; buscar: (texto: string) => void; renderNativo: (jogo: Jogo) => ReactNode; limpar: () => void }) {
+export default function BibliotecaImportada({ dono, podeEmular, podePublicar, filtros, filtrosVisuais, jogosNativos, abrirNativo, buscar, renderNativo, limpar, sessaoSnes, fichaInicial, onFecharFicha, onJogarImportado }: { fichaInicial?: string | null; onFecharFicha?: () => void; onJogarImportado?: (jogo: JogoRecente) => void; sessaoSnes: SessaoSnes; dono: string; podeEmular: boolean; podePublicar: boolean; filtros: FiltrosCentral; filtrosVisuais: ReactNode; jogosNativos: Jogo[]; abrirNativo: (id: string) => void; buscar: (texto: string) => void; renderNativo: (jogo: Jogo) => ReactNode; limpar: () => void }) {
   const [jogos, setJogos] = useState<JogoLocal[]>([]);
   const [sincronizados, setSincronizados] = useState<JogoConta[]>([]);
   const [isos, setIsos] = useState<IsoCatalogo[] | null>(null);
@@ -82,16 +84,17 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
   const editandoCapa = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!podeEmular || !dono) return;
     let ativo = true;
     void bibliotecaLocal().then(s => s.listar(dono)).then(
       itens => { if (ativo) { setJogos(itens); setLocaisCarregados(true); } },
       () => { if (ativo) setErro("O armazenamento da biblioteca não está disponível neste navegador."); },
     );
     return () => { ativo = false; };
-  }, [dono]);
+  }, [dono, podeEmular]);
 
   useEffect(() => {
-    if (!dono) return;
+    if (!podeEmular || !dono) return;
     let ativo = true;
     const ct = new AbortController();
     void catalogoIso.listar(ct.signal).then(itens => {
@@ -101,7 +104,7 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
       if (ativo) { setSincronizados(itens ?? []); setStatusConta("pronta"); }
     }).catch(() => { if (ativo) setStatusConta("indisponivel"); });
     return () => { ativo = false; ct.abort(); };
-  }, [dono]);
+  }, [dono, podeEmular]);
 
   async function operacaoConta(rotulo: string, f: () => Promise<void>) {
     if (ocupado.current) return;
@@ -309,15 +312,16 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 id="games-biblioteca" className="text-xl font-black text-white">Biblioteca de jogos</h2>
         <p className="text-sm text-white/65" aria-live="polite">{quantidade} {quantidade === 1 ? "jogo" : "jogos"}</p></div>
-      {podePublicar ? <details ref={menuImportar} className="relative z-20">
+      {podeEmular && (podePublicar ? <details ref={menuImportar} className="relative z-20">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 font-black text-slate-950 [&::-webkit-details-marker]:hidden"><Upload size={18} aria-hidden /> Importar jogo</summary>
         <div className="absolute right-0 top-full mt-2 grid min-w-56 gap-1 rounded-xl border border-white/20 bg-slate-950 p-2 text-sm text-white shadow-xl">
           <button type="button" disabled={!!operacao || progresso !== null || (statusConta !== "pronta" && !isos)} onClick={() => selecionarArquivo(arquivoPublicoInput.current)} className="flex items-center gap-2 rounded-lg p-2 text-left hover:bg-white/15 disabled:opacity-40"><CloudUpload size={16} aria-hidden /> Publicar para todos</button>
           <button type="button" disabled={!!operacao || progresso !== null} onClick={() => selecionarArquivo(input.current)} className="rounded-lg p-2 text-left hover:bg-white/15 disabled:opacity-40">Importar só neste aparelho</button>
         </div>
-      </details> : <button type="button" disabled={!dono || !!operacao || progresso !== null} onClick={() => selecionarArquivo(input.current)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 font-black text-slate-950 disabled:opacity-50"><Upload size={18} aria-hidden /> Importar jogo</button>}
+      </details> : <button type="button" disabled={!dono || !!operacao || progresso !== null} onClick={() => selecionarArquivo(input.current)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 font-black text-slate-950 disabled:opacity-50"><Upload size={18} aria-hidden /> Importar jogo</button>)}
     </div>
-    {podePublicar && <>
+    {!podeEmular && <EmulacaoNaoLiberada />}
+    {podeEmular && podePublicar && <>
         <input ref={arquivoPublicoInput} type="file" hidden aria-label="Cartucho para o catálogo" accept={isos ? ".sfc,.smc,.iso" : ".sfc,.smc"} onChange={e => { setPendente(e.target.files?.[0] ?? null); setDireitos(false); e.target.value = ""; }} />
         <input ref={capaCatalogoInput} type="file" hidden aria-label="Imagem da capa do catálogo" accept="image/png,image/jpeg,image/webp" onChange={e => { const imagem = e.target.files?.[0], id = jogoParaCapa.current; e.target.value = ""; jogoParaCapa.current = null; if (imagem && id) capaDoCatalogo(id, imagem); }} />
         {isoSomenteLocal && pendente ? <div className="space-y-2 rounded-lg bg-white/10 p-3 text-sm text-white">
@@ -336,6 +340,7 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
           <div className="flex gap-3"><button type="button" disabled={!direitos || !!operacao} onClick={publicar} className="rounded-md bg-indigo-300 px-3 py-2 font-bold text-slate-950 disabled:opacity-40">Confirmar publicação</button><button type="button" disabled={!!operacao} onClick={() => { setPendente(null); setDireitos(false); }}>Cancelar</button></div>
         </div>}
     </>}
+    {podeEmular && <>
       <input ref={input} type="file" hidden aria-label="Arquivo de jogo" accept=".sfc,.smc,.iso"
         onChange={e => { const arquivo = e.target.files?.[0]; e.target.value = ""; if (arquivo) void importar(arquivo); }} />
     <input ref={isoInput} type="file" hidden aria-label="Nova ISO de PlayStation 2" accept=".iso,application/x-iso9660-image"
@@ -352,6 +357,7 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
     }}>Descartar envio incompleto</button>}
     {isoIndisponivel && !isoSomenteLocal && <p role="status" className="text-xs text-white/65">O catálogo compartilhado de PS2 está indisponível. Você ainda pode importar e jogar neste aparelho.</p>}
     {statusConta === "indisponivel" && <p role="status" className="text-xs text-white/65">Jogos compartilhados indisponíveis agora. As cópias neste aparelho não foram alteradas.</p>}
+    </>}
     <div className="grid gap-4 lg:grid-cols-[minmax(10rem,16rem)_minmax(0,1fr)]">
       <aside aria-label="Lista da biblioteca" className="sticky top-3 z-20 min-w-0 self-start rounded-2xl bg-slate-950/95 p-2.5 ring-1 ring-white/10 lg:top-4">
         <div className="flex items-center gap-2">
@@ -416,7 +422,7 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
               const valor = e.currentTarget.value;
               if (valor === "" || valor === "nativo" || valor === "catalogo" || valor === "local") setOrigem(valor);
             }} className="min-h-10 min-w-0 rounded-lg border border-white/15 bg-slate-900 px-2 text-sm text-white">
-              <option value="">Todas</option><option value="nativo">Nord Games</option><option value="catalogo">Compartilhados</option><option value="local">Neste aparelho</option>
+              <option value="">Todas</option><option value="nativo">Nord Games</option>{podeEmular && <><option value="catalogo">Compartilhados</option><option value="local">Neste aparelho</option></>}
             </select>
           </label>
         </div>
@@ -429,12 +435,12 @@ export default function BibliotecaImportada({ dono, podePublicar, filtros, filtr
           className="min-h-10 rounded-lg bg-cyan-300 px-3 text-sm font-black text-slate-950">Ver {quantidade} {quantidade === 1 ? "jogo" : "jogos"}</button>
       </div>
     </dialog>
-    {ficha && !jogoDaFicha && (ficha.startsWith("local-") ? locaisCarregados : statusConta !== "carregando" && (isos !== null || isoIndisponivel)) &&
+    {podeEmular && ficha && !jogoDaFicha && (ficha.startsWith("local-") ? locaisCarregados : statusConta !== "carregando" && (isos !== null || isoIndisponivel)) &&
       <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-cyan-100">
         Este jogo não está disponível na sua biblioteca.
         <button type="button" className="underline" onClick={() => { setFicha(null); onFecharFicha?.(); }}>Fechar aviso</button>
       </div>}
-    {jogoDaFicha && <FichaJogo key={ficha} nome={fichaLocal?.titulo ?? tituloDe(jogoDaFicha.nome)}
+    {podeEmular && jogoDaFicha && <FichaJogo key={ficha} nome={fichaLocal?.titulo ?? tituloDe(jogoDaFicha.nome)}
       subtitulo={jogoDaFicha.tipo === "snes" ? "Super Nintendo" : "PlayStation 2"}
       descricao={fichaNuvem ? "Jogo importado do catálogo compartilhado." : "Jogo importado e disponível neste aparelho."}
       capa={fichaNuvem?.tipo === "snes" ? <CapaDoCatalogo id={fichaNuvem.id} revisao={fichaNuvem.revisaoCapa} /> : fichaLocal?.capa ? <ImagemDaCapa arquivo={fichaLocal.capa} /> : <ArteConsole tipo={jogoDaFicha.tipo} />}

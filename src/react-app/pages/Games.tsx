@@ -7,6 +7,7 @@ import BotaoConfigGames from "@/react-app/components/games/entrada/BotaoConfigGa
 import PainelControles from "@/react-app/components/games/entrada/PainelControles";
 import { gamepadsConectados } from "@/react-app/components/games/entrada/entrada";
 import LauncherGames from "@/react-app/components/games/central/LauncherGames";
+import EmulacaoNaoLiberada from "@/react-app/components/games/central/EmulacaoNaoLiberada";
 import BibliotecaImportada from "@/react-app/components/games/central/BibliotecaImportada";
 import CapaJogo from "@/react-app/components/games/central/CapaJogo";
 import { CORES_JOGADORES, avatarDaVaga } from "@/react-app/components/games/central/sprites";
@@ -181,6 +182,7 @@ function AvisoRegistro({ registro }: { registro: Registro | null }) {
 /** Individual → Games: a Central de Jogos (estilo launcher de console) e as partidas. */
 export default function GamesPage() {
   const { usuario } = useAuth();
+  const podeEmular = podeAcessar(usuario?.permissoes, "GAMES_EMULACAO");
   const [buscaUrl] = useSearchParams();
   const navegar = useNavigate();
   const parametroAba = buscaUrl.get("aba");
@@ -197,7 +199,7 @@ export default function GamesPage() {
   const registrarSnes = useCallback((jogo: { id: string; nome: string }) => {
     registrarRecente({ chave: "catalogo-" + jogo.id, tipo: "snes", nome: jogo.nome.replace(/\.(sfc|smc)$/i, "") });
   }, [registrarRecente]);
-  const sessaoSnes = useSessaoSnes(dono, registrarSnes);
+  const sessaoSnes = useSessaoSnes(podeEmular ? dono : "", registrarSnes);
   const abaUrl = (qual: "inicio" | "biblioteca" | "salas") => {
     const params = new URLSearchParams(buscaUrl);
     params.delete("jogo");
@@ -205,7 +207,9 @@ export default function GamesPage() {
     const busca = params.toString();
     return `/gestao/games${busca ? `?${busca}` : ""}`;
   };
-  const [filtros, setFiltros] = useState<FiltrosCentral>(FILTROS_CENTRAL);
+  const [filtrosSalvos, setFiltros] = useState<FiltrosCentral>(FILTROS_CENTRAL);
+  const filtros = useMemo<FiltrosCentral>(() => !podeEmular && (filtrosSalvos.plataforma === "ps2" || filtrosSalvos.plataforma === "snes")
+    ? { ...filtrosSalvos, plataforma: "" } : filtrosSalvos, [filtrosSalvos, podeEmular]);
   const [favoritos, setFavoritos] = useState<Set<string>>(lerFavoritos);
   const [aberto, setAberto] = useState<Jogo | null>(null);
   const [meuAvatar, setMeuAvatar] = useState<{ dsConfig: string | null; idUsuario: number } | null>(null);
@@ -474,6 +478,7 @@ export default function GamesPage() {
       if (jogo) abrirFicha(jogo);
       return;
     }
+    if (!podeEmular) return;
     setFiltros(FILTROS_CENTRAL);
     setFichaImportada({ dono, chave: recente.chave });
     navegar(abaUrl("biblioteca"));
@@ -926,11 +931,11 @@ export default function GamesPage() {
           })}
         </nav>
 
-        {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} /><SalasDisponiveisSnes sessao={sessaoSnes} /></div> : aba === "inicio" ? (
-          <LauncherGames dono={dono} recentes={recentes} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
+        {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
+          <LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
         ) : (
           <section aria-labelledby="games-biblioteca" className="space-y-4">
-            <BibliotecaImportada sessaoSnes={sessaoSnes} key={usuario?.id ?? 0} dono={dono} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}
+            <BibliotecaImportada sessaoSnes={sessaoSnes} key={dono + ":" + podeEmular} dono={dono} podeEmular={podeEmular} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}
               onFecharFicha={() => setFichaImportada(null)} onJogarImportado={registrarRecente} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")}
               filtros={filtros} jogosNativos={lista} abrirNativo={id => { const jogo = lista.find(j => j.id === id); if (jogo) abrirFicha(jogo); }} buscar={busca => setFiltros(atuais => ({ ...atuais, busca }))} limpar={() => setFiltros(FILTROS_CENTRAL)} filtrosVisuais={
                 <section data-tutorial="games-filtros" aria-label="Opções de filtro" className="space-y-3 border-t border-white/10 pt-3">
@@ -940,7 +945,7 @@ export default function GamesPage() {
                         const plataforma = e.currentTarget.value;
                         if (plataforma === "" || plataforma === "nord" || plataforma === "snes" || plataforma === "ps2") setFiltros(f => ({ ...f, plataforma, ...(plataforma === "snes" || plataforma === "ps2" ? { categoria: "", dimensao: "", jogadores: null, soFavoritos: false } : {}) }));
                       }}>
-                        <option value="">Todas</option><option value="nord">Nord Games</option><option value="snes">Super Nintendo</option><option value="ps2">PlayStation 2</option>
+                        <option value="">Todas</option><option value="nord">Nord Games</option>{podeEmular && <><option value="snes">Super Nintendo</option><option value="ps2">PlayStation 2</option></>}
                       </select>
                     </label>
                     <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-300">Categoria
@@ -1000,7 +1005,7 @@ export default function GamesPage() {
         aoJogar={ehJogavel(aberto.id) ? () => abrirMenuDoJogo(aberto) : undefined}>
         {!ehJogavel(aberto.id) && <p className="text-sm text-slate-400">Ainda não disponível.</p>}
       </FichaJogo>}
-      <PlayerSnesNaSala sessao={sessaoSnes} />
+      {podeEmular && <PlayerSnesNaSala sessao={sessaoSnes} />}
       {configuracoesGames}
     </div>
   );
