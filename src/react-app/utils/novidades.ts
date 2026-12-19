@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-19-controle-bluetooth-pc",
+    data: "2026-12-19",
+    titulo: "Celular como controle do PC",
+    texto: "No app Android, o celular vira um controle Bluetooth do computador e funciona na Steam como um gamepad comum. Abra pelas configurações do Nord Games.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-19-app-android-reinstalar",
     data: "2026-12-19",
     titulo: "App Android: instale de novo uma vez",

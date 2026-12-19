@@ -64,6 +64,7 @@ src/react-app/utils/games/chefao.test.ts
 src/react-app/utils/loteCeramica.test.ts
 src/react-app/utils/appAndroid.test.ts
 src/react-app/utils/appAndroidVersao.test.ts
+src/react-app/utils/controleBluetooth.test.ts
 src/react-app/utils/editorImagem.test.ts
 src/react-app/utils/varinhaMagica.test.ts
 src/react-app/utils/musica/teoria.test.ts

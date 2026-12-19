@@ -10,7 +10,8 @@
 #   LIMITE_LINHAS  limite (padrão 500).
 #   MECANICO=true  PR feito por ferramenta (rótulo `mecanico`); passa acima do limite só com COMANDO preenchido.
 #   COMANDO        o comando que gerou a mudança (linha `Comando:` da descrição do PR).
-#   COMMITS_PARTES SHAs (separados por espaço ou linha) dos squashes das partes <mãe>-NNN já mescladas na mãe.
+#   COMMITS_PARTES SHAs (separados por espaço ou linha) dos squashes das partes <mãe>-NNN já mescladas na mãe
+#                  (ou dos merge commits, quando a parte entrou por merge: valem os commits que ela trouxe).
 #                  No PR da mãe, esses commits já passaram pelo limite e não contam de novo; contam só os
 #                  commits feitos direto na mãe (merges de develop ficam fora).
 # Saída: 0 dentro do limite (ou mecânico com comando); 1 acima do limite; 2 erro (falha fechada).
@@ -58,6 +59,13 @@ saida=$(mktemp)
 trap 'rm -f "$saida"' EXIT
 partes=${COMMITS_PARTES:-}
 if [ -n "${partes//[[:space:]]/}" ]; then
+  # Parte mesclada por merge commit em vez de squash: os commits que ela trouxe (do 1º ao 2º pai) já passaram pelo
+  # limite no PR da parte, como o squash passaria.
+  for p in $partes; do
+    if git rev-parse --verify --quiet "$p^2" >/dev/null; then
+      partes+=" $(git rev-list --no-merges "$p^1..$p^2" | tr '\n' ' ')"
+    fi
+  done
   # PR da mãe: soma só os commits que não vieram de uma parte já conferida.
   diretos=()
   commits=$(git rev-list --no-merges "$base..$head") || erro "git rev-list $base..$head falhou"

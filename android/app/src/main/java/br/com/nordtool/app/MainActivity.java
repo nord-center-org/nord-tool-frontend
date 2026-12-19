@@ -699,6 +699,13 @@ public class MainActivity extends Activity {
             tela().runOnUiThread(() -> tela().startActivity(new Intent(tela(), br.com.nordtool.app.drumcam.ControleActivity.class)));
         }
 
+        /** App 16.0, Nord Games: abre o controle Bluetooth (o celular vira gamepad do computador). */
+        @JavascriptInterface
+        public void abrirControleBluetooth() {
+            if (!tela().noNordTool()) return;
+            tela().runOnUiThread(() -> tela().startActivity(new Intent(tela(), br.com.nordtool.app.controle.GamepadActivity.class)));
+        }
+
         /** App 11.0: a câmera ao vivo roda num serviço, fora desta tela (o NordTool fica livre e fechar o app não para). */
         @JavascriptInterface
         public boolean cameraEmSegundoPlano() {
