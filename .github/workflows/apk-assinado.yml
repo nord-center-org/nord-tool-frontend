@@ -1,0 +1,102 @@
+name: APK assinado
+
+# Gera o APK do app Android assinado com a chave do NordTool (segredos do repositório) e o publica em
+# public/app/nordtool.apk na própria branch. Ninguém precisa ter a chave na máquina.
+# Uso: Actions → "APK assinado" → Run workflow → escolher a branch do PR que mudou o app (com o versionCode novo
+# em android/app/build.gradle e em public/app/versao.json). Regras em policies/app-android.md (infra).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: apk-assinado-${{ github.ref }}
+
+jobs:
+  apk:
+    name: Gerar e assinar o APK
+    if: github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/master' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Certificado da chave do app desde o 16.0 (público; a chave e a senha ficam só nos segredos).
+      CERTIFICADO_SHA256: 1b3d7826c310b99ca99d125eb2b7feaea80c51ee88a1e3d3df8915c6ddb6a86d
+      APK: android/app/build/outputs/apk/release/app-release.apk
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Já publicado?
+        id: atual
+        run: |
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          esperado=$(node -p "require('./public/app/versao.json').versionCode")
+          codigo=$("$bt/aapt2" dump badging public/app/nordtool.apk 2>/dev/null | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          if [ "$codigo" = "$esperado" ] && "$bt/apksigner" verify --print-certs public/app/nordtool.apk | grep -qi "SHA-256 digest: $CERTIFICADO_SHA256"; then
+            echo "O APK $esperado assinado com a chave do NordTool já está em public/app/."
+            echo "pronto=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Java
+        if: steps.atual.outputs.pronto != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Chave de assinatura
+        if: steps.atual.outputs.pronto != 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NORDTOOL_KEYSTORE_BASE64 }}
+          SENHA: ${{ secrets.NORDTOOL_KEYSTORE_SENHA }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$SENHA" ]; then
+            echo "::error::Faltam os segredos NORDTOOL_KEYSTORE_BASE64 e NORDTOOL_KEYSTORE_SENHA (policies/app-android.md)."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/nordtool.jks"
+
+      - name: Gerar o APK
+        if: steps.atual.outputs.pronto != 'true'
+        working-directory: android
+        env:
+          NORDTOOL_KEYSTORE: ${{ runner.temp }}/nordtool.jks
+          NORDTOOL_KEYSTORE_SENHA: ${{ secrets.NORDTOOL_KEYSTORE_SENHA }}
+          NORDTOOL_KEY_ALIAS: nordtool
+          NORDTOOL_KEY_SENHA: ${{ secrets.NORDTOOL_KEYSTORE_SENHA }}
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          ./gradlew --no-daemon -q assembleRelease
+          rm -f "$NORDTOOL_KEYSTORE"
+
+      - name: Conferir assinatura e versão
+        if: steps.atual.outputs.pronto != 'true'
+        run: |
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          if ! "$bt/apksigner" verify --print-certs "$APK" | grep -qi "SHA-256 digest: $CERTIFICADO_SHA256"; then
+            echo "::error::O APK não foi assinado com a chave do NordTool (certificado $CERTIFICADO_SHA256)."
+            exit 1
+          fi
+          codigo=$("$bt/aapt2" dump badging "$APK" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          esperado=$(node -p "require('./public/app/versao.json').versionCode")
+          if [ "$codigo" != "$esperado" ]; then
+            echo "::error::O APK gerado é a versão $codigo e o public/app/versao.json anuncia $esperado."
+            exit 1
+          fi
+          cp "$APK" public/app/nordtool.apk
+
+      - name: Publicar na branch
+        if: steps.atual.outputs.pronto != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          nome=$(node -p "require('./public/app/versao.json').versionName")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/app/nordtool.apk
+          git commit -m "chore(app-android): APK $nome assinado pelo CI"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+          # Push feito com o token do Actions não dispara o pull_request: roda a Pipeline no commit novo.
+          gh workflow run pipeline.yml --ref "$GITHUB_REF_NAME"
