@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-19-games-acesso-emulacao",
+    data: "2026-12-19",
+    titulo: "Acesso separado à emulação",
+    texto: "A biblioteca e as salas avisam quando a emulação não está liberada para sua conta. Os jogos do Nord continuam disponíveis.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-18-direitos-do-titular",
     data: "2026-12-18",
     titulo: "Seus dados em Meus dados",
