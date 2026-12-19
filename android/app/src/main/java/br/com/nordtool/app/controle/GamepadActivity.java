@@ -203,7 +203,10 @@ public class GamepadActivity extends Activity implements ControleBluetooth.Ouvin
                 .setMessage("1. Deixe esta tela aberta e toque em Parear.\n"
                         + "2. No PC: Configurações > Bluetooth > Adicionar dispositivo > Bluetooth, e escolha este celular.\n"
                         + "3. Se o celular já estava pareado com o PC antes, remova-o no PC e pareie de novo com esta tela aberta.\n"
-                        + "4. Na Steam: Configurações > Controle, o controle aparece como gamepad genérico. Defina o layout uma vez.\n"
+                        + "4. Na Steam (uma vez só): Configurações > Controle > ative \"Suporte a configuração de controle genérico\". "
+                        + "Escolha o controle > Definir layout, e aperte cada botão e mova cada analógico quando a Steam pedir "
+                        + "(o analógico direito é a câmera). A Steam não reconhece sozinha porque o Android não deixa o celular "
+                        + "se apresentar como um controle de marca.\n"
                         + "5. Em Editar, mude o lugar, o tamanho, a cor e a transparência dos botões e toque em Salvar.\n"
                         + "Da próxima vez, é só abrir esta tela: ela volta para o último PC sozinha (ou toque em Conectar).")
                 .setPositiveButton("Entendi", null).show();
