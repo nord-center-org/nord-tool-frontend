@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-19-controle-bluetooth-personalizar",
+    data: "2026-12-19",
+    titulo: "Monte o seu controle",
+    texto: "No controle Bluetooth do app Android, toque em Editar para mudar o lugar, o tamanho, a cor e a transparência dos botões. O layout fica salvo no celular.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-19-controle-bluetooth-pc",
     data: "2026-12-19",
     titulo: "Celular como controle do PC",
