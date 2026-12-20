@@ -362,8 +362,8 @@ public final class PainelGamepad extends View {
                 case BAIXO: baixo |= p.ativa; break;
                 case ESQUERDA: esquerda |= p.ativa; break;
                 case DIREITA: direita |= p.ativa; break;
-                case LT: gamepad.gatilho(Gamepad.EIXO_LT, p.ativa); break;
-                case RT: gamepad.gatilho(Gamepad.EIXO_RT, p.ativa); break;
+                case LT: if (p.ativa) gamepad.botao(Gamepad.LT, true); break;
+                case RT: if (p.ativa) gamepad.botao(Gamepad.RT, true); break;
                 default: if (p.ativa) gamepad.botao(p.codigo, true);
             }
         }

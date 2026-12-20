@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-20-controle-bluetooth-gatilhos",
+    data: "2026-12-20",
+    titulo: "LT e RT no controle Bluetooth",
+    texto: "Os gatilhos LT e RT do controle do app Android agora aparecem na Steam. Atualize o app e, na Steam, defina o layout do controle de novo para incluí-los.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-19-controle-bluetooth-personalizar",
     data: "2026-12-19",
     titulo: "Monte o seu controle",
