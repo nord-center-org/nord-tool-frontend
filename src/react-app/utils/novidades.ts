@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-20-controle-bluetooth-nome",
+    data: "2026-12-20",
+    titulo: "O controle com o seu nome",
+    texto: "No PC, o controle Bluetooth do app Android aparece com o seu nome, como \"Nicolas Gustavo Gamepad\". Para ver o nome novo, remova o celular no Bluetooth do PC e pareie de novo. O app agora tem versão 0.0.0.0.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-20-controle-bluetooth-gatilhos",
     data: "2026-12-20",
     titulo: "LT e RT no controle Bluetooth",

@@ -28,6 +28,8 @@ import java.util.List;
  */
 public class GamepadActivity extends Activity implements ControleBluetooth.Ouvinte {
 
+    /** Nome com que o PC vê o controle; sem ele, "Controle NordTool". */
+    public static final String EXTRA_NOME = "nome";
     private static final int PEDIDO_PERMISSAO = 1, PEDIDO_LIGAR = 2, PEDIDO_VISIVEL = 3;
     private static final String[] PERMISSOES = {"android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_ADVERTISE"};
 
@@ -74,7 +76,7 @@ public class GamepadActivity extends Activity implements ControleBluetooth.Ouvin
             estado("O controle Bluetooth precisa do Android 9 ou mais novo.", false);
             return;
         }
-        bluetooth = new ControleBluetooth(this, this);
+        bluetooth = new ControleBluetooth(this, this, getIntent().getStringExtra(EXTRA_NOME));
         if (faltaPermissao()) requestPermissions(PERMISSOES, PEDIDO_PERMISSAO);
         else ligar();
     }

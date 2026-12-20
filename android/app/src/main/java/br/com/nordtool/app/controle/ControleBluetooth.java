@@ -28,6 +28,7 @@ final class ControleBluetooth {
 
     private final Context contexto;
     private final Ouvinte ouvinte;
+    private final String nome;
     private final SharedPreferences preferencias;
     private BluetoothAdapter adaptador;
     private BluetoothHidDevice hid;
@@ -35,10 +36,18 @@ final class ControleBluetooth {
     private boolean registrado;
     private byte[] ultimo;
 
-    ControleBluetooth(Context contexto, Ouvinte ouvinte) {
+    ControleBluetooth(Context contexto, Ouvinte ouvinte, String nome) {
         this.contexto = contexto;
         this.ouvinte = ouvinte;
+        this.nome = nomeValido(nome);
         preferencias = contexto.getSharedPreferences("controle_bluetooth", Context.MODE_PRIVATE);
+    }
+
+    /** Sem caracteres de controle nem espaços repetidos, até 50 caracteres; vazio vira "Controle NordTool". */
+    static String nomeValido(String nome) {
+        String n = nome == null ? "" : nome.replaceAll("\\p{Cntrl}", " ").replaceAll("\\s+", " ").trim();
+        if (n.length() > 50) n = n.substring(0, 50).trim();
+        return n.isEmpty() ? "Controle NordTool" : n;
     }
 
     BluetoothAdapter adaptador() {
@@ -97,7 +106,7 @@ final class ControleBluetooth {
         @Override
         public void onServiceConnected(int perfil, BluetoothProfile proxy) {
             hid = (BluetoothHidDevice) proxy;
-            BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings("Controle NordTool",
+            BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(nome,
                     "Gamepad do NordTool", "NordTool", BluetoothHidDevice.SUBCLASS2_GAMEPAD, Gamepad.DESCRITOR);
             if (!hid.registerApp(sdp, null, null, contexto.getMainExecutor(), retorno)) {
                 ouvinte.estado("Este celular não deixou o NordTool virar controle Bluetooth.", false);
