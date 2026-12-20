@@ -8,8 +8,11 @@ package br.com.nordtool.app.controle;
 final class Gamepad {
 
     static final int ID = 1;
-    static final int A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, SELECT = 6, START = 7, L3 = 8, R3 = 9, GUIA = 10;
-    /** Eixos: analógico esquerdo (X, Y), direito (Rx, Ry) e gatilhos (Z = LT, Rz = RT). */
+    static final int A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, SELECT = 6, START = 7, L3 = 8, R3 = 9, GUIA = 10, LT = 11, RT = 12;
+    /**
+     * Eixos: analógico esquerdo (X, Y) e direito (Rx, Ry). Z e Rz ficam em 0: os gatilhos da tela são digitais e vão
+     * como os botões 12 (LT) e 13 (RT), porque a Steam não mapeia no "Definir layout" um eixo que só vai de 0 ao máximo.
+     */
     static final int EIXO_X = 0, EIXO_Y = 1, EIXO_RX = 2, EIXO_RY = 3, EIXO_LT = 4, EIXO_RT = 5;
     /** Direcional solto (fora de 0 a 7: o HID lê como "sem direção"). */
     static final int SEM_DIRECAO = 8;
@@ -50,10 +53,6 @@ final class Gamepad {
     synchronized void analogico(int lado, float x, float y) {
         eixos[lado * 2] = eixo(x);
         eixos[lado * 2 + 1] = eixo(y);
-    }
-
-    synchronized void gatilho(int eixo, boolean apertado) {
-        eixos[eixo] = apertado ? 255 : 0;
     }
 
     synchronized byte[] relatorio() {
