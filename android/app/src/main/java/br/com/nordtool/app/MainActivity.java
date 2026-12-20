@@ -706,6 +706,14 @@ public class MainActivity extends Activity {
             tela().runOnUiThread(() -> tela().startActivity(new Intent(tela(), br.com.nordtool.app.controle.GamepadActivity.class)));
         }
 
+        /** App 0.0.0.0 (versionCode 19): o mesmo, e o PC vê o controle com este nome ("Nome da pessoa Gamepad"). */
+        @JavascriptInterface
+        public void abrirControleBluetoothComNome(String nome) {
+            if (!tela().noNordTool()) return;
+            tela().runOnUiThread(() -> tela().startActivity(new Intent(tela(), br.com.nordtool.app.controle.GamepadActivity.class)
+                    .putExtra(br.com.nordtool.app.controle.GamepadActivity.EXTRA_NOME, nome)));
+        }
+
         /** App 11.0: a câmera ao vivo roda num serviço, fora desta tela (o NordTool fica livre e fechar o app não para). */
         @JavascriptInterface
         public boolean cameraEmSegundoPlano() {

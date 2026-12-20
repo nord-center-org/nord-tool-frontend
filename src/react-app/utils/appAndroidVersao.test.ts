@@ -70,6 +70,8 @@ test("versao.json acompanha a versão do app no build.gradle", () => {
   assert.ok(codigo > 0, "versionCode no build.gradle");
   assert.equal(versao.versionCode, codigo, "aumente o versionCode de public/app/versao.json junto com o do app");
   assert.equal(versao.versionName, nome);
+  // Desde o versionCode 19 o nome segue 0.0.0.0 e sobe um a cada PR que publica um APK novo.
+  assert.match(versao.versionName, /^\d+\.\d+\.\d+\.\d+$/, "versionName no formato 0.0.0.0");
 });
 
 test("o APK está publicado ao lado do versao.json", () => {

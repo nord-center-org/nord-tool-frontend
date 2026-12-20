@@ -835,7 +835,7 @@ export default function GamesPage() {
         className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-bold hover:bg-white/20">
         <Smartphone className="h-5 w-5" aria-hidden="true" /> Controle do celular
       </Link>
-      {situacaoControleBluetooth() === "app" && <button type="button" onClick={() => { setPainelControles(false); abrirControleBluetooth(); }}
+      {situacaoControleBluetooth() === "app" && <button type="button" onClick={() => { setPainelControles(false); abrirControleBluetooth(usuario?.nome); }}
         className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-bold hover:bg-white/20">
         <Gamepad2 className="h-5 w-5" aria-hidden="true" /> Controle Bluetooth do PC
       </button>}
