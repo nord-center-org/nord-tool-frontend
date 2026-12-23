@@ -78,6 +78,13 @@
             </intent-filter>
         </receiver>
 
+        <!-- App 0.0.0.1: onde a câmera salva a foto pedida por um campo de foto da página (relatório fotográfico e outros). -->
+        <provider
+            android:name=".ProvedorFotos"
+            android:authorities="${applicationId}.fotos"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <!-- App 16.0: Nord Games → controle Bluetooth do PC, deitado e em tela cheia. -->
         <activity
             android:name=".controle.GamepadActivity"

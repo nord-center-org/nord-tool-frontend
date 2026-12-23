@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -56,6 +57,9 @@ public class MainActivity extends Activity {
     /** App 11.0: permissões da câmera em segundo plano, antes de ligar o serviço. */
     private static final int PEDIDO_CAMERA_SERVICO = 4;
     private static final int PEDIDO_DOWNLOAD_GALERIA = 5;
+    /** App 0.0.0.1: campo de foto da página com {@code capture} (ex.: "Tirar foto" do relatório fotográfico) abre a câmera. */
+    private static final int PEDIDO_FOTO_CAMERA = 6;
+    private static final int PEDIDO_PERMISSAO_FOTO = 7;
     private static final String WRITE_DOWNLOAD_GALERIA = android.Manifest.permission.WRITE_EXTERNAL_STORAGE;
     /** Manipulado somente na thread da interface. */
     private boolean pedindoPermissaoDownloadGaleria;
@@ -102,6 +106,10 @@ public class MainActivity extends Activity {
     /** A tela aberta agora: a ponte da página guardada fala sempre com ela (a tela de quando a página abriu pode ter fechado). */
     private static volatile MainActivity atual;
     private ValueCallback<Uri[]> retornoArquivo;
+    /** Onde a câmera está salvando a foto pedida pela página. */
+    private Uri fotoDaCamera;
+    /** Escolha de arquivo (galeria) usada se a câmera não abrir ou a permissão for negada. */
+    private Intent escolhaPendente;
     private String hostDoApp;
     /** Página aberta no momento: a ponte da sessão só responde com o NordTool aberto (nunca outro site). */
     private volatile String hostAtual;
@@ -325,6 +333,17 @@ public class MainActivity extends Activity {
         if (pedido == PEDIDO_ARQUIVO && retornoArquivo != null) {
             retornoArquivo.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultado, dados));
             retornoArquivo = null;
+            return;
+        }
+        if (pedido == PEDIDO_FOTO_CAMERA) {
+            Uri foto = fotoDaCamera;
+            fotoDaCamera = null;
+            if (retornoArquivo != null) {
+                // A câmera devolve OK sem dados quando salva no EXTRA_OUTPUT; confere se a foto foi mesmo gravada.
+                boolean tirou = resultado == RESULT_OK && foto != null && ProvedorFotos.tamanho(this, foto) > 0;
+                retornoArquivo.onReceiveValue(tirou ? new Uri[]{foto} : null);
+                retornoArquivo = null;
+            }
             return;
         }
         super.onActivityResult(pedido, resultado, dados);
@@ -832,6 +851,18 @@ public class MainActivity extends Activity {
             pedindoPermissaoDownloadGaleria = false;
             return;
         }
+        if (pedido == PEDIDO_PERMISSAO_FOTO) {
+            Intent alternativa = escolhaPendente;
+            escolhaPendente = null;
+            if (retornoArquivo == null || alternativa == null) return;
+            if (permitido(android.Manifest.permission.CAMERA)) {
+                abrirCameraDeFoto(alternativa);
+            } else {
+                avisar("Sem acesso à câmera. Escolha a foto ou permita a câmera nas configurações do app.");
+                escolherArquivoDepois(alternativa);
+            }
+            return;
+        }
         if (pedido == PEDIDO_CAMERA_SERVICO) {
             aguardandoPermissaoDeCamera = false;
             seguirParaSobreposicao();
@@ -841,6 +872,53 @@ public class MainActivity extends Activity {
         PermissionRequest p = pedidoDaPagina;
         pedidoDaPagina = null;
         liberarParaPagina(p);
+    }
+
+    /** O campo aceita foto? (image/*, image/jpeg, .jpg… ou sem accept). */
+    private static boolean aceitaFoto(String[] tipos) {
+        if (tipos == null) return true;
+        boolean algum = false;
+        for (String t : tipos) {
+            if (t == null) continue;
+            for (String parte : t.split(",")) {
+                String tipo = parte.trim().toLowerCase(java.util.Locale.ROOT);
+                if (tipo.isEmpty()) continue;
+                algum = true;
+                if (tipo.startsWith("image/") || tipo.equals(".jpg") || tipo.equals(".jpeg") || tipo.equals(".png")) return true;
+            }
+        }
+        return !algum;
+    }
+
+    /**
+     * Abre o app da câmera para a foto do campo da página, salvando no {@link ProvedorFotos}. Se não houver câmera,
+     * cai na escolha de arquivo de sempre (galeria).
+     */
+    private void abrirCameraDeFoto(Intent alternativa) {
+        try {
+            Uri destino = ProvedorFotos.novaFoto(this);
+            Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            camera.putExtra(MediaStore.EXTRA_OUTPUT, destino);
+            camera.setClipData(ClipData.newRawUri("foto", destino));
+            camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            fotoDaCamera = destino;
+            startActivityForResult(camera, PEDIDO_FOTO_CAMERA);
+        } catch (ActivityNotFoundException | IOException | SecurityException erro) {
+            fotoDaCamera = null;
+            avisar("Não deu para abrir a câmera. Escolha a foto no celular.");
+            escolherArquivoDepois(alternativa);
+        }
+    }
+
+    /** Escolha de arquivo fora do onShowFileChooser: sem app para escolher, devolve nada à página. */
+    private void escolherArquivoDepois(Intent escolha) {
+        try {
+            startActivityForResult(Intent.createChooser(escolha, "Escolher arquivo"), PEDIDO_ARQUIVO);
+        } catch (ActivityNotFoundException erro) {
+            if (retornoArquivo != null) retornoArquivo.onReceiveValue(null);
+            retornoArquivo = null;
+            avisar("Nenhum app para escolher arquivos.");
+        }
     }
 
     private boolean permitido(String permissao) {
@@ -893,6 +971,17 @@ public class MainActivity extends Activity {
                 Intent escolha = parametros.createIntent();
                 if (parametros.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
                     escolha.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                }
+                // Campo com capture (ex.: "Tirar foto"): abre a câmera direto, como no navegador do celular.
+                // Sem isto o WebView só monta a escolha de arquivos, e o Android novo mostra só a galeria.
+                if (parametros.isCaptureEnabled() && aceitaFoto(parametros.getAcceptTypes())) {
+                    if (permitido(android.Manifest.permission.CAMERA)) {
+                        abrirCameraDeFoto(escolha);
+                    } else {
+                        escolhaPendente = escolha;
+                        requestPermissions(new String[]{android.Manifest.permission.CAMERA}, PEDIDO_PERMISSAO_FOTO);
+                    }
+                    return true;
                 }
                 startActivityForResult(Intent.createChooser(escolha, "Escolher arquivo"), PEDIDO_ARQUIVO);
                 return true;

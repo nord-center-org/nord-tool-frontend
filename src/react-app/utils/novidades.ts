@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-21-app-android-camera-foto",
+    data: "2026-12-21",
+    titulo: "Câmera de volta nas fotos do app",
+    texto: "No app Android, o botão de tirar foto do relatório fotográfico (e dos outros campos de foto) abre a câmera de novo, em vez da galeria. Atualize o app para a versão 0.0.0.1.",
+    onde: { rotulo: "Relatório fotográfico", caminho: "/mapeamentos/relatorio-fotografico" },
+  },
+  {
     id: "2026-12-20-controle-bluetooth-nome",
     data: "2026-12-20",
     titulo: "O controle com o seu nome",
