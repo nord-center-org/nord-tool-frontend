@@ -61,6 +61,17 @@ if [ $codigo -eq 3 ]; then
 fi
 [ $codigo -eq 0 ] || exit 2
 
+# Etapa de spec (feature-spec-NN-eMM-…): a documentação fica em specs/SPEC-NN-*/ ou em qualquer features/<slug>/.
+if [[ $branch =~ ^(feature|fix)-spec-([0-9]{2})- ]]; then
+  spec=${BASH_REMATCH[2]}
+  if printf '%s\n' "$lista" | grep -Eq "^specs/SPEC-$spec-[^/]+/|^features/[^/]+/"; then
+    echo "Documentação da etapa da SPEC-$spec na branch $branch da infra."
+    exit 0
+  fi
+  echo "Documentação da feature: a branch $branch da infra não altera specs/SPEC-$spec-…/ nem features/. Registre a etapa na ficha da spec (policies/specs.md) ou a feature em features/<slug>/ e rode este job de novo."
+  exit 1
+fi
+
 corresponde() {
   local pasta=$1
   if [ "$tipo" = feature ]; then
