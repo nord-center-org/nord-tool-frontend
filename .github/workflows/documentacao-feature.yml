@@ -8,8 +8,10 @@ on:
     branches:
       - develop
 
+# pull-requests: read lista os arquivos do PR (para o aviso de endpoint sem collection) também em repositório privado.
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: documentacao-feature-${{ github.event.pull_request.number }}
