@@ -1,9 +1,46 @@
-## Nord Tool (frontend)
+# nord-tool-frontend
 
-React 19 · Vite · Tailwind · TypeScript. Módulos: Apartamentos (termos de reprova, fotos, PDF lado a lado), Controle de chaves,
-Cronograma semanal, Casamento, Caixinha e Financeiro (Gestão Individual: dashboard do mês, extrato e investimentos).
+As telas do NordTool, no navegador e no app Android. Conversa só com a API do [nord-tool-backend](https://github.com/nord-center-org/nord-tool-backend); as regras dos agentes, as specs e a documentação de cada funcionalidade ficam no [nord-center-infra-agent](https://github.com/nord-center-org/nord-center-infra-agent).
 
-### Rodando
+## O que é
+
+Uma aplicação React de página única (SPA) com login, menu por permissão e uma tela por módulo. Entre os módulos estão Apartamentos (termos de reprova, fotos, PDF lado a lado), Controle de chaves, Cronograma semanal, Casamento, Caixinha e Financeiro (Gestão Individual: dashboard do mês, extrato e investimentos); a lista completa está no [catálogo de features](https://github.com/nord-center-org/nord-center-infra-agent/blob/develop/features/README.md).
+
+O desenho dos repositórios, serviços e integrações está no [mapa do sistema](https://github.com/nord-center-org/nord-center-infra-agent/blob/develop/docs/mapa-do-sistema.md).
+
+## Stack
+
+React 19 · Vite · Tailwind · TypeScript. Servido pelo Caddy no Railway; a imagem do CI usa nginx sem root (veja "Pipeline e deploy no Railway").
+
+## Arquitetura
+
+Código em `src/react-app/`:
+
+| Pasta | Papel |
+|---|---|
+| `pages/` | uma tela por rota (`App.tsx` liga as rotas) |
+| `components/` | componentes reutilizáveis e as partes de cada tela, em subpastas por módulo |
+| `services/` | chamadas à API, todas por `services/apiClient.ts` |
+| `utils/` | regras puras, cada uma com o seu `*.test.ts` |
+| `hooks/` | hooks compartilhados (sincronização, filtros, sessão) |
+| `workers/` | Web Workers para processamento pesado fora da tela |
+| `config/` | endereço da API (`api.ts`) |
+
+`src/shared/types.ts` tem os tipos compartilhados, e a pasta `android/`, na raiz, tem o projeto do app Android. O backend decide as permissões (403); o menu só esconde o que não se pode usar.
+
+## Padrões
+
+- Regras permanentes: [steering do frontend](https://github.com/nord-center-org/nord-center-infra-agent/blob/develop/steering/nord-tool-frontend/), com um arquivo por tipo de arquivo em [`padroes/`](https://github.com/nord-center-org/nord-center-infra-agent/blob/develop/steering/nord-tool-frontend/padroes/README.md) e a [política de testes](https://github.com/nord-center-org/nord-center-infra-agent/blob/develop/steering/nord-tool-frontend/testing.md).
+- Toda entrega visível acrescenta uma entrada no topo de `src/react-app/utils/novidades.ts`: o mascote Lugia Nexus anuncia na tela inicial o que mudou e onde ver (regra em `nord-center-infra-agent/policies/novidades.md`).
+- Serviços em `src/react-app/services`, regras puras em `src/react-app/utils` (cada uma com `*.test.ts`, listado no script `test` do `package.json`).
+- Tabelas usam o filtro padrão `ColumnFilter` + `useFiltrosColuna`.
+- Financeiro: `pages/Financeiro.tsx` (abas Dashboard, Extrato e Investimentos em `components/financeiro/`); regras puras em `utils/financeiro*.ts` e `utils/investimentos.ts`. Gráfico da fatura é SVG próprio (sem biblioteca). Atalhos: `N` novo lançamento (Extrato), `←`/`→`/`T` meses (Dashboard). Exige o módulo `FINANCEIRO` no perfil (403 mostra aviso).
+- Casamento e Caixinha usam atualização otimista com rollback (`useSincronizacao` / `executarOtimista`).
+- Arquivos protegidos (PDF/imagem) são baixados com token e abertos via `abrirArquivoAutenticado` ou `ImagemAutenticada`.
+- Branch, PR e documentação da feature seguem [`policies/features.md`](https://github.com/nord-center-org/nord-center-infra-agent/blob/develop/policies/features.md) na infra. Um PR passa de 500 linhas só dividido em partes.
+
+## Como rodar e testar localmente
+
 ```
 npm install
 npm run dev      # servidor de desenvolvimento
@@ -13,6 +50,14 @@ npm test         # testes das funções puras (node --test)
 ```
 
 Antes do push, rode `scripts/verificar.sh` (ou `scripts/verificar.sh origin/<branch-mãe>` numa parte): ele roda localmente os mesmos gates bloqueantes do CI (`npm ci`, lint, build, testes, Gitleaks e limite de linhas) e lista os que falharam.
+
+A configuração da API para rodar local está em "Configuração da API", abaixo.
+
+## Funcionalidades
+
+Cada funcionalidade tem a sua pasta em [`features/`](https://github.com/nord-center-org/nord-center-infra-agent/blob/develop/features/README.md) na infra, com a ficha, as regras, o contexto deste repositório e as versões.
+
+## Referência
 
 ### Configuração da API
 
@@ -61,14 +106,6 @@ quem não é membro do projeto.
   o backend (403).
 - `/conta/senha` troca a senha (10 caracteres a 72 bytes); o backend encerra as outras sessões e devolve um token novo.
 - O build injeta uma Content-Security-Policy (só scripts próprios; `connect-src` com a origem da API).
-
-### Convenções
-- Toda entrega visível acrescenta uma entrada no topo de `src/react-app/utils/novidades.ts`: o mascote Lugia Nexus anuncia na tela inicial o que mudou e onde ver (regra em `nord-center-infra-agent/policies/novidades.md`).
-- Serviços em `src/react-app/services`, regras puras em `src/react-app/utils` (cada uma com `*.test.ts`, listado no script `test` do `package.json`).
-- Tabelas usam o filtro padrão `ColumnFilter` + `useFiltrosColuna`.
-- Financeiro: `pages/Financeiro.tsx` (abas Dashboard, Extrato e Investimentos em `components/financeiro/`); regras puras em `utils/financeiro*.ts` e `utils/investimentos.ts`. Gráfico da fatura é SVG próprio (sem biblioteca). Atalhos: `N` novo lançamento (Extrato), `←`/`→`/`T` meses (Dashboard). Exige o módulo `FINANCEIRO` no perfil (403 mostra aviso).
-- Casamento e Caixinha usam atualização otimista com rollback (`useSincronizacao` / `executarOtimista`).
-- Arquivos protegidos (PDF/imagem) são baixados com token e abertos via `abrirArquivoAutenticado` ou `ImagemAutenticada`.
 
 ### Documentos
 - `docs/QA_E_VIRADA.md`: roteiro de QA, inventário do que ainda vive só no Lugia e plano de virada.
