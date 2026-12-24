@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ROTULO_PROVEDOR, agruparModelos, rotuloProvedor, criarLeitorSse, modeloInicial, recursosJanelaLateral, rotuloModelo, textoDaMensagem, urlLugia, validarArquivo, type ModeloIa } from "./lugia.ts";
+import { ROTULO_PROVEDOR, agruparModelos, conversaSensivel, modelosDaConversa, rotuloProvedor, criarLeitorSse, modeloInicial, recursosJanelaLateral, rotuloModelo, textoDaMensagem, urlLugia, validarArquivo, type ModeloIa } from "./lugia.ts";
 
 test("urlLugia: base relativa usa a origem; absoluta fica como está", () => {
   assert.equal(urlLugia("/api/v1/lugia", "/chat", "http://localhost:5173"), "http://localhost:5173/api/v1/lugia/chat");
@@ -78,4 +78,27 @@ test("rotuloProvedor: fixo pelo id, provedor da configuração pelo nome do serv
 test("agruparModelos põe o provedor da configuração no grupo dele", () => {
   const grupos = agruparModelos([...modelos, { provedor: "exemplo", id: "modelo-a", nome: "Exemplo IA · modelo-a", nomeProvedor: "Exemplo IA" }]);
   assert.deepEqual(grupos.map(g => g.provedor), ["claude", "gemini", "exemplo"]);
+});
+
+test("conversaSensivel: anexo agora ou antes, cadernos ou marcada pelo servidor", () => {
+  const texto = { papel: "usuario" as const, partes: [{ tipo: "texto" as const, texto: "Oi" }] };
+  const anexo = { papel: "usuario" as const, partes: [{ tipo: "imagem" as const, nome: "print.png" }] };
+  assert.equal(conversaSensivel({ mensagens: [texto], anexosNaTela: 0 }), false);
+  assert.equal(conversaSensivel({ mensagens: [texto], anexosNaTela: 1 }), true);
+  assert.equal(conversaSensivel({ mensagens: [anexo, texto], anexosNaTela: 0 }), true);
+  assert.equal(conversaSensivel({ mensagens: [], anexosNaTela: 0, cadernos: true }), true);
+  assert.equal(conversaSensivel({ marcada: true, mensagens: [], anexosNaTela: 0 }), true);
+  assert.equal(conversaSensivel({ mensagens: [{ papel: "assistente", partes: [{ tipo: "pdf", nome: "x.pdf" }] }], anexosNaTela: 0 }), false);
+});
+
+test("modelosDaConversa esconde quem não recebe dado pessoal só na conversa sensível", () => {
+  const lista: ModeloIa[] = [
+    { provedor: "claude", id: "claude-opus-5-5", nome: "Claude · claude-opus-5-5", dadosPessoais: true },
+    { provedor: "openrouter", id: "openrouter/free", nome: "OpenRouter · openrouter/free", dadosPessoais: false },
+    { provedor: "gemini", id: "gemini-flash-latest", nome: "Gemini · gemini-flash-latest" },
+  ];
+  assert.deepEqual(modelosDaConversa(lista, false), { visiveis: lista, escondidos: 0 });
+  const sensivel = modelosDaConversa(lista, true);
+  assert.deepEqual(sensivel.visiveis.map(m => m.id), ["claude-opus-5-5", "gemini-flash-latest"]);
+  assert.equal(sensivel.escondidos, 1);
 });
