@@ -47,7 +47,7 @@ arquivos_infra() {
   numero=$(gh api "repos/$infra/pulls?state=closed&base=develop&head=${infra%%/*}:$branch&per_page=20" \
     --jq '[.[] | select(.merged_at != null)][0].number // empty') || erro "não consegui listar os PRs da infra."
   [ -n "$numero" ] || return 3
-  gh api "repos/$infra/pulls/$numero/files?per_page=100" --jq '.[].filename' || erro "não consegui ler os arquivos do PR $numero da infra."
+  gh api --paginate "repos/$infra/pulls/$numero/files?per_page=100" --jq '.[].filename' || erro "não consegui ler os arquivos do PR $numero da infra."
 }
 
 set +e
