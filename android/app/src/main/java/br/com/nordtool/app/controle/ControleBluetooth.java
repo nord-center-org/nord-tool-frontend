@@ -5,11 +5,16 @@ import android.annotation.TargetApi;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHidDevice;
+import android.bluetooth.BluetoothHidDeviceAppQosSettings;
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Process;
+import android.os.SystemClock;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,12 +36,27 @@ final class ControleBluetooth {
     private final String nome;
     private final SharedPreferences preferencias;
     private BluetoothAdapter adaptador;
-    private BluetoothHidDevice hid;
-    private BluetoothDevice host;
+    private volatile BluetoothHidDevice hid;
+    private volatile BluetoothDevice host;
     private boolean registrado;
-    private byte[] ultimo;
+    private volatile byte[] ultimo;
+
+    /**
+     * v4: o envio sai da linha da tela e junta os toques. Antes, cada movimento do analógico (até 240 por segundo
+     * em alguns celulares) virava um relatório, e a fila do Bluetooth crescia mais rápido do que o PC lia: o atraso
+     * aumentava enquanto se jogava. Agora vai no máximo um relatório a cada {@link #INTERVALO_MS}, sempre o mais novo.
+     */
+    static final long INTERVALO_MS = 8;
+    private final HandlerThread linhaEnvio = new HandlerThread("nordtool-controle", Process.THREAD_PRIORITY_URGENT_DISPLAY);
+    private final Handler envio;
+    private final Object trava = new Object();
+    private byte[] pendente;
+    private boolean agendado;
+    private long ultimoEnvio;
 
     ControleBluetooth(Context contexto, Ouvinte ouvinte, String nome) {
+        linhaEnvio.start();
+        envio = new Handler(linhaEnvio.getLooper());
         this.contexto = contexto;
         this.ouvinte = ouvinte;
         this.nome = nomeValido(nome);
@@ -85,13 +105,39 @@ final class ControleBluetooth {
         if (!hid.connect(aparelho)) ouvinte.estado("Não deu para conectar a " + nome(aparelho) + ". Confira se o Bluetooth do PC está ligado.", false);
     }
 
-    /** Manda o estado do controle quando ele muda. */
+    /** Guarda o estado novo do controle; a linha de envio manda o mais recente, no ritmo de {@link #INTERVALO_MS}. */
     void enviar(byte[] relatorio) {
-        if (hid == null || host == null || java.util.Arrays.equals(relatorio, ultimo)) return;
-        if (hid.sendReport(host, Gamepad.ID, relatorio)) ultimo = relatorio;
+        long espera;
+        synchronized (trava) {
+            pendente = relatorio;
+            if (agendado) return;
+            agendado = true;
+            espera = Math.max(0, ultimoEnvio + INTERVALO_MS - SystemClock.uptimeMillis());
+        }
+        envio.postDelayed(this::despachar, espera);
+    }
+
+    private void despachar() {
+        byte[] r;
+        synchronized (trava) {
+            r = pendente;
+            pendente = null;
+            agendado = false;
+        }
+        BluetoothHidDevice h = hid;
+        BluetoothDevice d = host;
+        if (r == null || h == null || d == null || java.util.Arrays.equals(r, ultimo)) return;
+        if (h.sendReport(d, Gamepad.ID, r)) {
+            ultimo = r;
+            synchronized (trava) {
+                ultimoEnvio = SystemClock.uptimeMillis();
+            }
+        }
     }
 
     void encerrar() {
+        envio.removeCallbacksAndMessages(null);
+        linhaEnvio.quitSafely();
         BluetoothHidDevice h = hid;
         hid = null;
         if (h == null) return;
@@ -108,7 +154,12 @@ final class ControleBluetooth {
             hid = (BluetoothHidDevice) proxy;
             BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(nome,
                     "Gamepad do NordTool", "NordTool", BluetoothHidDevice.SUBCLASS2_GAMEPAD, Gamepad.DESCRITOR);
-            if (!hid.registerApp(sdp, null, null, contexto.getMainExecutor(), retorno)) {
+            // v4: pede ao PC um canal de baixa latência (11,25 ms, o intervalo usual de controles Bluetooth). Se o
+            // celular recusar o pedido, registra sem ele, como na v1.
+            BluetoothHidDeviceAppQosSettings qos = new BluetoothHidDeviceAppQosSettings(
+                    BluetoothHidDeviceAppQosSettings.SERVICE_BEST_EFFORT, 800, 9, 0, 11250, BluetoothHidDeviceAppQosSettings.MAX);
+            if (!hid.registerApp(sdp, null, qos, contexto.getMainExecutor(), retorno)
+                    && !hid.registerApp(sdp, null, null, contexto.getMainExecutor(), retorno)) {
                 ouvinte.estado("Este celular não deixou o NordTool virar controle Bluetooth.", false);
             }
         }

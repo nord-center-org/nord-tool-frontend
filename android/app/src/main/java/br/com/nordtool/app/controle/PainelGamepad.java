@@ -265,6 +265,8 @@ public final class PainelGamepad extends View {
         int solto = acao == MotionEvent.ACTION_UP || acao == MotionEvent.ACTION_POINTER_UP ? e.getPointerId(e.getActionIndex()) : -1;
         if (acao == MotionEvent.ACTION_CANCEL) presos.clear();
         if (solto >= 0) presos.delete(solto);
+        // v4: entrega cada toque na hora, sem esperar o próximo quadro da tela (até 16 ms a menos por movimento).
+        if (acao == MotionEvent.ACTION_DOWN) requestUnbufferedDispatch(e);
         if (acao == MotionEvent.ACTION_DOWN || acao == MotionEvent.ACTION_POINTER_DOWN) {
             int i = e.getActionIndex();
             int analogico = analogicoEm(e.getX(i), e.getY(i));
