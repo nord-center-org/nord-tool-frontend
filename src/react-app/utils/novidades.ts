@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-24-app-android-versao-prs",
+    data: "2026-12-24",
+    titulo: "App na versão 1.1.0.0",
+    texto: "O número da versão do app Android agora mostra quantos PRs já entraram no NordTool: 1.1.0.0 são 1.100. Atualize o app para ver a versão nova.",
+    onde: { rotulo: "Configurações", caminho: "/configuracoes" },
+  },
+  {
     id: "2026-12-24-lugia-dados-pessoais",
     data: "2026-12-24",
     titulo: "Lugia cuida das conversas com anexo",
