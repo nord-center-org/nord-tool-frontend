@@ -15,6 +15,8 @@ export interface ModeloIa {
   nome: string;
   /** Nome do provedor, vindo do servidor; usado quando o id não é um dos fixos. */
   nomeProvedor?: string;
+  /** SPEC-10 E03: falso quando o modelo não recebe dado pessoal (ausente conta como recebe). */
+  dadosPessoais?: boolean;
 }
 
 export type ParteTela =
@@ -129,6 +131,22 @@ export function validarArquivo(arquivo: { name: string; type: string; size: numb
 /** Texto da mensagem (partes de texto juntas), para exibir e copiar. */
 export function textoDaMensagem(m: MensagemTela): string {
   return m.partes.filter((p): p is { tipo: "texto"; texto: string } => p.tipo === "texto").map(p => p.texto).join("\n");
+}
+
+/**
+ * SPEC-10 E03: a conversa tem ou já teve dado sensível (anexo agora ou antes, chat dos cadernos, ou marcada pelo
+ * servidor). Fica assim até o fim; o servidor aplica a mesma regra.
+ */
+export function conversaSensivel(info: { marcada?: boolean | null; mensagens: MensagemTela[]; anexosNaTela: number; cadernos?: boolean }): boolean {
+  if (info.marcada || info.cadernos || info.anexosNaTela > 0) return true;
+  return info.mensagens.some(m => m.papel === "usuario" && m.partes.some(p => p.tipo !== "texto"));
+}
+
+/** Modelos que aparecem no seletor: numa conversa sensível, sai quem não recebe dado pessoal. */
+export function modelosDaConversa(modelos: ModeloIa[], sensivel: boolean): { visiveis: ModeloIa[]; escondidos: number } {
+  if (!sensivel) return { visiveis: modelos, escondidos: 0 };
+  const visiveis = modelos.filter(m => m.dadosPessoais !== false);
+  return { visiveis, escondidos: modelos.length - visiveis.length };
 }
 
 /** Agrupa os modelos por provedor, na ordem em que chegaram. */

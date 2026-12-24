@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-24-lugia-dados-pessoais",
+    data: "2026-12-24",
+    titulo: "Lugia cuida das conversas com anexo",
+    texto: "Numa conversa com anexo, e no chat dos cadernos, a Lugia só oferece os modelos que podem receber dados pessoais. Os outros saem da lista, e voltam numa conversa nova sem anexo.",
+    onde: { rotulo: "Lugia (IA) → seletor de modelo", caminho: "/lugia" },
+  },
+  {
     id: "2026-12-21-app-android-camera-foto",
     data: "2026-12-21",
     titulo: "Câmera de volta nas fotos do app",

@@ -4,7 +4,7 @@ import { Bot, Check, FileText, Image as ImageIcon, Loader2, MessageSquarePlus, P
 import { lerArquivoBase64, lugiaService, type AnexoEnvio } from "@/react-app/services/LugiaService";
 import { descreverAcao, idDesconhecido, separarAcoes, type AcaoCaderno, type ItemConhecido } from "@/react-app/utils/chatCadernos";
 import {
-  agruparModelos, lerModeloPreferido, MAX_ANEXOS, modeloInicial, rotuloModelo, rotuloProvedor, salvarModeloPreferido, textoDaMensagem, validarArquivo,
+  agruparModelos, lerModeloPreferido, MAX_ANEXOS, modeloInicial, rotuloModelo, rotuloProvedor, modelosDaConversa, salvarModeloPreferido, textoDaMensagem, validarArquivo,
   type MensagemTela, type ModeloIa,
 } from "@/react-app/utils/lugia";
 
@@ -59,7 +59,12 @@ export default function ChatCadernos({ visivel, onFechar, itens, aberto, onExecu
   useEffect(() => {
     if (!visivel || modelos !== null) return;
     lugiaService.modelos()
-      .then(m => { setModelos(m.modelos); setModelo(modeloInicial(m.modelos, lerModeloPreferido(armazenamento()))); })
+      // SPEC-10 E03: o chat dos cadernos leva as notas da pessoa, então só entram modelos que recebem dado pessoal.
+      .then(m => {
+        const visiveis = modelosDaConversa(m.modelos, true).visiveis;
+        setModelos(visiveis);
+        setModelo(modeloInicial(visiveis, lerModeloPreferido(armazenamento())));
+      })
       .catch(e => { setModelos([]); setErro(mensagemDe(e, "Não foi possível conectar à Lugia.")); });
   }, [visivel, modelos]);
   useEffect(() => () => cancelar.current?.abort(), []);
