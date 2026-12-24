@@ -4,7 +4,7 @@ import { Bot, Check, FileText, Image as ImageIcon, Loader2, MessageSquarePlus, P
 import { lerArquivoBase64, lugiaService, type AnexoEnvio } from "@/react-app/services/LugiaService";
 import { descreverAcao, idDesconhecido, separarAcoes, type AcaoCaderno, type ItemConhecido } from "@/react-app/utils/chatCadernos";
 import {
-  agruparModelos, lerModeloPreferido, MAX_ANEXOS, modeloInicial, rotuloModelo, ROTULO_PROVEDOR, salvarModeloPreferido, textoDaMensagem, validarArquivo,
+  agruparModelos, lerModeloPreferido, MAX_ANEXOS, modeloInicial, rotuloModelo, rotuloProvedor, salvarModeloPreferido, textoDaMensagem, validarArquivo,
   type MensagemTela, type ModeloIa,
 } from "@/react-app/utils/lugia";
 
@@ -205,7 +205,7 @@ export default function ChatCadernos({ visivel, onFechar, itens, aberto, onExecu
           return (
             <div key={i} className={`flex ${doUsuario ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[90%] rounded-2xl px-3 py-2 text-sm ${doUsuario ? "bg-blue-600 text-white" : "border border-slate-200 bg-slate-50 text-slate-800"}`}>
-                {!doUsuario && m.provedor && <p className="mb-0.5 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{ROTULO_PROVEDOR[m.provedor]}</p>}
+                {!doUsuario && m.provedor && <p className="mb-0.5 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{rotuloProvedor(m.provedor, modelos)}</p>}
                 {m.partes.filter(p => p.tipo !== "texto").map((p, j) => (
                   <p key={j} className={`mb-1 flex items-center gap-1.5 text-xs ${doUsuario ? "text-blue-100" : "text-slate-500"}`}>
                     {p.tipo === "pdf" ? <FileText className="h-3.5 w-3.5" /> : <ImageIcon className="h-3.5 w-3.5" />}{"nome" in p && p.nome ? p.nome : "Anexo"}
@@ -279,7 +279,7 @@ export default function ChatCadernos({ visivel, onFechar, itens, aberto, onExecu
             className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs text-slate-700">
             {modelos === null && <option value="">Carregando…</option>}
             {grupos.map(g => (
-              <optgroup key={g.provedor} label={ROTULO_PROVEDOR[g.provedor]}>
+              <optgroup key={g.provedor} label={rotuloProvedor(g.provedor, modelos)}>
                 {g.modelos.map(m => <option key={m.id} value={m.id}>{rotuloModelo(m)}</option>)}
               </optgroup>
             ))}

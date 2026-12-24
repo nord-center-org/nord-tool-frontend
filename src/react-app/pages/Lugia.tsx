@@ -9,7 +9,7 @@ import { useAuth } from "@/react-app/hooks/useAuth";
 import { useCapturaLugia } from "@/react-app/hooks/useCapturaLugia";
 import { lerArquivoBase64, lugiaDisponivel, lugiaService as servico, type AnexoEnvio, type ConversaResumo } from "@/react-app/services/LugiaService";
 import {
-  agruparModelos, lerModeloPreferido, MAX_ANEXOS, modeloInicial, recursosJanelaLateral, rotuloModelo, SITES_IA, ROTULO_PROVEDOR, salvarModeloPreferido, textoDaMensagem, validarArquivo,
+  agruparModelos, lerModeloPreferido, MAX_ANEXOS, modeloInicial, recursosJanelaLateral, rotuloModelo, SITES_IA, rotuloProvedor, salvarModeloPreferido, textoDaMensagem, validarArquivo,
   type MensagemTela, type ModeloIa,
 } from "@/react-app/utils/lugia";
 import {
@@ -567,7 +567,7 @@ export default function LugiaPage() {
               </div>
             )}
             {mensagens.map((m, i) => (
-              <Balao key={i} mensagem={m} minha={ehMinha(m, eu)} autor={m.papel === "pessoa" ? autorDoBalao(m, assistentes) : undefined}
+              <Balao key={i} mensagem={m} modelos={modelos} minha={ehMinha(m, eu)} autor={m.papel === "pessoa" ? autorDoBalao(m, assistentes) : undefined}
                 cor={m.assistente ? assistentePorCodigo(assistentes, m.assistente)?.cor ?? undefined : undefined} digitando={enviando && i === mensagens.length - 1 && m.papel === "assistente"}
                 leitura={i === ultimaMinha && m.criadaEm ? statusLeitura(m.criadaEm, conversaAtual?.lidaPeloOutroEm) : undefined} />
             ))}
@@ -656,7 +656,7 @@ export default function LugiaPage() {
                 {modelos === null && <option value="">Carregando modelos…</option>}
                 {modelos?.length === 0 && <option value="">Nenhum modelo de IA</option>}
                 {grupos.map(g => (
-                  <optgroup key={g.provedor} label={ROTULO_PROVEDOR[g.provedor]}>
+                  <optgroup key={g.provedor} label={rotuloProvedor(g.provedor, modelos)}>
                     {g.modelos.map(m => <option key={m.id} value={m.id}>{rotuloModelo(m)}</option>)}
                   </optgroup>
                 ))}
@@ -709,8 +709,10 @@ export default function LugiaPage() {
   );
 }
 
-function Balao({ mensagem: m, minha, digitando, leitura, autor, cor }: {
+function Balao({ mensagem: m, minha, digitando, leitura, autor, cor, modelos }: {
   mensagem: MensagemTela; minha: boolean; digitando: boolean; leitura?: "enviada" | "lida"; autor?: string; cor?: string;
+  /** Para o rótulo de um provedor ligado só por configuração (SPEC-10 E02). */
+  modelos: ModeloIa[] | null;
 }) {
   const [copiado, setCopiado] = useState(false);
   const texto = textoDaMensagem(m);
@@ -734,7 +736,7 @@ function Balao({ mensagem: m, minha, digitando, leitura, autor, cor }: {
           </p>
         )}
         {!doUsuario && m.provedor && (
-          <p className="mb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{ROTULO_PROVEDOR[m.provedor]}</p>
+          <p className="mb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{rotuloProvedor(m.provedor, modelos)}</p>
         )}
         {m.partes.filter(p => p.tipo !== "texto").map((p, i) => (
           <p key={i} className={`mb-1 flex items-center gap-1.5 text-xs ${doUsuario ? "text-blue-100" : "text-slate-500"}`}>

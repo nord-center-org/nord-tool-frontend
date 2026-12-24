@@ -4,12 +4,17 @@
  * "agente" é o agente Claude que executa pedidos no NordTool (modo Executar). "automatico" é a opção que troca
  * sozinha entre as IAs gratuitas; a resposta fica com o provedor que realmente respondeu.
  */
-export type ProvedorIa = "claude" | "openai" | "gemini" | "groq" | "openrouter" | "mistral" | "nvidia" | "ollama" | "automatico" | "agente";
+export type ProvedorFixo = "claude" | "openai" | "gemini" | "groq" | "openrouter" | "mistral" | "nvidia" | "ollama" | "automatico" | "agente";
+
+/** Um provedor fixo ou um id que o servidor ligou só por configuração (SPEC-10 E02, LUGIA_PROVEDORES_COMPATIVEIS). */
+export type ProvedorIa = ProvedorFixo | (string & {});
 
 export interface ModeloIa {
   provedor: ProvedorIa;
   id: string;
   nome: string;
+  /** Nome do provedor, vindo do servidor; usado quando o id não é um dos fixos. */
+  nomeProvedor?: string;
 }
 
 export type ParteTela =
@@ -43,10 +48,20 @@ export interface EventoSse {
   dados: string;
 }
 
-export const ROTULO_PROVEDOR: Record<ProvedorIa, string> = {
+export const ROTULO_PROVEDOR: Record<ProvedorFixo, string> = {
   claude: "Claude", openai: "ChatGPT", gemini: "Gemini", groq: "Groq (gratuito)", openrouter: "OpenRouter (gratuito)",
   mistral: "Mistral (gratuito)", nvidia: "NVIDIA (gratuito)", ollama: "Secretária local (sua máquina)", automatico: "Automático (gratuito)", agente: "Agente Claude",
 };
+
+/**
+ * Rótulo do provedor no seletor e nas mensagens: o fixo, se houver; senão o nome que o servidor mandou em
+ * /lugia/modelos; senão o próprio id (um provedor que saiu da configuração depois da conversa).
+ */
+export function rotuloProvedor(provedor: ProvedorIa, modelos: ModeloIa[] | null | undefined): string {
+  if (Object.prototype.hasOwnProperty.call(ROTULO_PROVEDOR, provedor)) return ROTULO_PROVEDOR[provedor as ProvedorFixo];
+  const nome = modelos?.find(m => m.provedor === provedor && m.nomeProvedor)?.nomeProvedor?.trim();
+  return nome || provedor;
+}
 
 /** Texto da opção no seletor: o id do modelo, ou uma explicação para o Automático. */
 export function rotuloModelo(m: ModeloIa): string {

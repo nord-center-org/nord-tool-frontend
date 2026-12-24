@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ROTULO_PROVEDOR, agruparModelos, criarLeitorSse, modeloInicial, recursosJanelaLateral, rotuloModelo, textoDaMensagem, urlLugia, validarArquivo, type ModeloIa } from "./lugia.ts";
+import { ROTULO_PROVEDOR, agruparModelos, rotuloProvedor, criarLeitorSse, modeloInicial, recursosJanelaLateral, rotuloModelo, textoDaMensagem, urlLugia, validarArquivo, type ModeloIa } from "./lugia.ts";
 
 test("urlLugia: base relativa usa a origem; absoluta fica como está", () => {
   assert.equal(urlLugia("/api/v1/lugia", "/chat", "http://localhost:5173"), "http://localhost:5173/api/v1/lugia/chat");
@@ -64,4 +64,18 @@ test("rotuloModelo: Automático explica a troca; os demais mostram o id", () => 
 
 test("secretária local tem rótulo no seletor", () => {
   assert.equal(ROTULO_PROVEDOR.ollama, "Secretária local (sua máquina)");
+});
+
+test("rotuloProvedor: fixo pelo id, provedor da configuração pelo nome do servidor, desconhecido pelo id", () => {
+  const comLista: ModeloIa[] = [...modelos, { provedor: "exemplo", id: "modelo-a", nome: "Exemplo IA · modelo-a", nomeProvedor: "Exemplo IA" }];
+  assert.equal(rotuloProvedor("groq", comLista), "Groq (gratuito)");
+  assert.equal(rotuloProvedor("exemplo", comLista), "Exemplo IA");
+  assert.equal(rotuloProvedor("saiu-da-lista", comLista), "saiu-da-lista");
+  assert.equal(rotuloProvedor("exemplo", null), "exemplo");
+  assert.equal(rotuloProvedor("constructor", comLista), "constructor", "não lê propriedades herdadas do objeto");
+});
+
+test("agruparModelos põe o provedor da configuração no grupo dele", () => {
+  const grupos = agruparModelos([...modelos, { provedor: "exemplo", id: "modelo-a", nome: "Exemplo IA · modelo-a", nomeProvedor: "Exemplo IA" }]);
+  assert.deepEqual(grupos.map(g => g.provedor), ["claude", "gemini", "exemplo"]);
 });
