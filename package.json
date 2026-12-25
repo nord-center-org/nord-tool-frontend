@@ -14,7 +14,7 @@
     "@sentry/browser": "11.28.0",
     "date-fns": "^4.4.0",
     "framer-motion": "^15.0.3",
-    "html-to-image": "^1.11.13",
+    "html-to-image": "^2.2.4",
     "jszip": "3.10.2",
     "lucide-react": "^1.94.0",
     "mammoth": "^1.13.1",
