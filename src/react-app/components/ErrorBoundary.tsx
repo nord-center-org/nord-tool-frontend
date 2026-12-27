@@ -1,4 +1,6 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, type ReactNode } from "react";
+
+import { correlacaoDaFalha, reportarErro } from "../services/telemetriaErros";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -18,8 +20,8 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
     return { erro };
   }
 
-  componentDidCatch(erro: Error, info: ErrorInfo) {
-    console.error("Erro ao renderizar a página:", erro, info.componentStack);
+  componentDidCatch(erro: Error) {
+    reportarErro(erro, "renderizacao");
   }
 
   componentDidUpdate(anterior: ErrorBoundaryProps) {
@@ -28,10 +30,12 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
   render() {
     if (!this.state.erro) return this.props.children;
+    const codigo = correlacaoDaFalha(this.state.erro);
     return (
       <div role="alert" className="mx-auto mt-16 max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center shadow-sm">
         <h2 className="text-lg font-bold text-slate-800">Algo deu errado nesta tela</h2>
-        <p className="mt-1 text-sm text-slate-500">{this.state.erro.message || "Erro inesperado."}</p>
+        <p className="mt-1 text-sm text-slate-500">Tente novamente ou recarregue a página.</p>
+        {codigo && <p className="mt-2 break-all text-sm text-slate-600">Código: {codigo}</p>}
         <div className="mt-4 flex justify-center gap-2">
           <button type="button" onClick={() => this.setState({ erro: null })} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700">Tentar novamente</button>
           <button type="button" onClick={() => window.location.reload()} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Recarregar a página</button>

@@ -9,7 +9,7 @@ import { useAuth } from "@/react-app/hooks/useAuth";
 import { useCapturaLugia } from "@/react-app/hooks/useCapturaLugia";
 import { lerArquivoBase64, lugiaDisponivel, lugiaService as servico, type AnexoEnvio, type ConversaResumo } from "@/react-app/services/LugiaService";
 import {
-  agruparModelos, lerModeloPreferido, MAX_ANEXOS, modeloInicial, recursosJanelaLateral, rotuloModelo, SITES_IA, ROTULO_PROVEDOR, salvarModeloPreferido, textoDaMensagem, validarArquivo,
+  agruparModelos, lerModeloPreferido, MAX_ANEXOS, modeloInicial, recursosJanelaLateral, rotuloModelo, SITES_IA, rotuloProvedor, conversaSensivel, modelosDaConversa, salvarModeloPreferido, textoDaMensagem, validarArquivo,
   type MensagemTela, type ModeloIa,
 } from "@/react-app/utils/lugia";
 import {
@@ -122,8 +122,16 @@ export default function LugiaPage() {
     fim.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [mensagens]);
 
-  const grupos = useMemo(() => agruparModelos(modelos ?? []), [modelos]);
   const conversaAtual = useMemo(() => conversas.find(c => c.id === idConversa) ?? null, [conversas, idConversa]);
+  // SPEC-10 E03: numa conversa com anexo (agora ou antes), quem não recebe dado pessoal sai do seletor.
+  const sensivel = conversaSensivel({ marcada: conversaAtual?.dadoSensivel, mensagens, anexosNaTela: anexos.length });
+  const { visiveis: modelosVisiveis, escondidos } = useMemo(() => modelosDaConversa(modelos ?? [], sensivel), [modelos, sensivel]);
+  const grupos = useMemo(() => agruparModelos(modelosVisiveis), [modelosVisiveis]);
+  useEffect(() => {
+    if (modelo && modelo !== OPCAO_PESSOA && modelos?.some(m => m.id === modelo) && !modelosVisiveis.some(m => m.id === modelo)) {
+      setModelo(modelosVisiveis[0]?.id ?? null);
+    }
+  }, [modelo, modelos, modelosVisiveis]);
   const opcoesFalar = useMemo(() => opcoesAssistente(assistentes), [assistentes]);
   const assistenteNovo = idConversa == null && ehAssistenteHumano(assistente) ? assistentePorCodigo(assistentes, assistente) ?? null : null;
   // Conversa aberta com pessoa, ou conversa nova com o Rodolfo (v6) ou com "Conversar com uma pessoa" escolhido.
@@ -567,7 +575,7 @@ export default function LugiaPage() {
               </div>
             )}
             {mensagens.map((m, i) => (
-              <Balao key={i} mensagem={m} minha={ehMinha(m, eu)} autor={m.papel === "pessoa" ? autorDoBalao(m, assistentes) : undefined}
+              <Balao key={i} mensagem={m} modelos={modelos} minha={ehMinha(m, eu)} autor={m.papel === "pessoa" ? autorDoBalao(m, assistentes) : undefined}
                 cor={m.assistente ? assistentePorCodigo(assistentes, m.assistente)?.cor ?? undefined : undefined} digitando={enviando && i === mensagens.length - 1 && m.papel === "assistente"}
                 leitura={i === ultimaMinha && m.criadaEm ? statusLeitura(m.criadaEm, conversaAtual?.lidaPeloOutroEm) : undefined} />
             ))}
@@ -656,7 +664,7 @@ export default function LugiaPage() {
                 {modelos === null && <option value="">Carregando modelos…</option>}
                 {modelos?.length === 0 && <option value="">Nenhum modelo de IA</option>}
                 {grupos.map(g => (
-                  <optgroup key={g.provedor} label={ROTULO_PROVEDOR[g.provedor]}>
+                  <optgroup key={g.provedor} label={rotuloProvedor(g.provedor, modelos)}>
                     {g.modelos.map(m => <option key={m.id} value={m.id}>{rotuloModelo(m)}</option>)}
                   </optgroup>
                 ))}
@@ -667,6 +675,12 @@ export default function LugiaPage() {
                   </optgroup>
                 )}
               </select>}
+              {escondidos > 0 && !executando && !comPessoa && (
+                <p className="w-full text-xs text-slate-500">
+                  {escondidos === 1 ? "1 modelo fica" : `${escondidos} modelos ficam`} de fora porque esta conversa tem anexo, e esses modelos não recebem dados pessoais.{" "}
+                  {idConversa != null && <button type="button" onClick={novaConversa} disabled={enviando} className="font-semibold text-blue-600 hover:underline disabled:opacity-50">Abrir uma conversa nova</button>}
+                </p>
+              )}
               {comPessoa && idConversa == null && !assistenteNovo && (
                 <select value={idPessoa ?? ""} onChange={e => setIdPessoa(Number(e.target.value) || null)} disabled={!pessoas?.length || enviando} aria-label="Pessoa"
                   className="min-w-0 max-w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 sm:flex-none">
@@ -709,8 +723,10 @@ export default function LugiaPage() {
   );
 }
 
-function Balao({ mensagem: m, minha, digitando, leitura, autor, cor }: {
+function Balao({ mensagem: m, minha, digitando, leitura, autor, cor, modelos }: {
   mensagem: MensagemTela; minha: boolean; digitando: boolean; leitura?: "enviada" | "lida"; autor?: string; cor?: string;
+  /** Para o rótulo de um provedor ligado só por configuração (SPEC-10 E02). */
+  modelos: ModeloIa[] | null;
 }) {
   const [copiado, setCopiado] = useState(false);
   const texto = textoDaMensagem(m);
@@ -734,7 +750,7 @@ function Balao({ mensagem: m, minha, digitando, leitura, autor, cor }: {
           </p>
         )}
         {!doUsuario && m.provedor && (
-          <p className="mb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{ROTULO_PROVEDOR[m.provedor]}</p>
+          <p className="mb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{rotuloProvedor(m.provedor, modelos)}</p>
         )}
         {m.partes.filter(p => p.tipo !== "texto").map((p, i) => (
           <p key={i} className={`mb-1 flex items-center gap-1.5 text-xs ${doUsuario ? "text-blue-100" : "text-slate-500"}`}>

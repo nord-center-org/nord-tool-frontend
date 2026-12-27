@@ -1,0 +1,39 @@
+name: Documentação da feature
+
+# SPEC-24 E05: PR feature-/fix- para develop só passa com a documentação da feature na infra, na branch de mesmo
+# nome (features/<slug>/). chore-, ci-, test-, refactor- e docs- ficam fora. Depois de abrir ou atualizar a branch
+# na infra, rode este job de novo (Re-run) ou faça um push no PR.
+on:
+  pull_request:
+    branches:
+      - develop
+
+# pull-requests: read lista os arquivos do PR (para o aviso de endpoint sem collection) também em repositório privado.
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: documentacao-feature-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  documentacao:
+    name: Documentação da feature
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Conferir a documentação na infra
+        shell: bash
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          NUMERO: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ARQUIVOS_PR="$RUNNER_TEMP/arquivos-pr.txt"
+          gh api --paginate "repos/$REPO/pulls/$NUMERO/files?per_page=100" --jq '.[].filename' > "$ARQUIVOS_PR"
+          export ARQUIVOS_PR
+          bash scripts/documentacao-feature.sh "$BRANCH" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

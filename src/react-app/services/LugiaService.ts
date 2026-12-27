@@ -8,6 +8,8 @@ export interface ConversaResumo extends ConversaComPessoa {
   id: number;
   titulo: string;
   atualizadaEm: string;
+  /** SPEC-10 E03: já teve dado sensível (anexo ou cadernos). */
+  dadoSensivel?: boolean | null;
 }
 
 export interface AnexoEnvio {

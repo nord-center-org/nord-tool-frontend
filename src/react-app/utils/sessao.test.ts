@@ -109,3 +109,13 @@ test("telas que antes abriam para todos agora dependem do acesso", () => {
   // seguem abertas a todos: início, SAC, configurações e a conta
   for (const rota of ["/", "/sac", "/configuracoes", "/conta/dados"]) assert.equal(podeAbrirRota(sem, rota), true, rota);
 });
+
+test('emulação exige subacesso efetivo sem alterar o acesso aos jogos nativos', () => {
+  const jogos = { cdModulo: 'GAMES', cdAcao: 'LEITURA' };
+  const emulacao = { cdModulo: 'GAMES_EMULACAO', cdAcao: 'LEITURA' };
+  assert.equal(podeAcessar([jogos, emulacao], 'GAMES_EMULACAO'), true);
+  assert.equal(podeAcessar([jogos], 'GAMES_EMULACAO'), false);
+  assert.equal(podeAcessar([jogos, { ...emulacao, cdAcao: 'NENHUM' }], 'GAMES_EMULACAO'), false);
+  assert.equal(podeAcessar([emulacao], 'GAMES_EMULACAO'), false);
+  assert.equal(podeAbrirRota([jogos], '/gestao/games'), true);
+});

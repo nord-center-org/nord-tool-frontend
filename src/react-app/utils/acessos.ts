@@ -35,6 +35,7 @@ export const MODULOS: Record<string, { nome: string; telas: string }> = {
   ACADEMICO: { nome: "Acadêmico", telas: "Cursos, matérias com cadernos do Bloco de notas e provas/entregas no cronograma (Ver: consultar; Editar: cadastrar)" },
   MARKETING: { nome: "Marketing", telas: "Contas do YouTube, Instagram e TikTok: publicar vídeos e ver as views (Ver: painel; Editar: conectar e publicar)" },
   GAMES: { nome: "Games", telas: "Central de jogos: partidas contra bots, no celular e com a turma (até 8)" },
+  GAMES_EMULACAO: { nome: "Emulação", telas: "Jogos importados, catálogo compartilhado e salas de Super Nintendo" },
   REPERTORIO: { nome: "Estúdio", telas: "Músicas, cifras, criar e gravar (Ver: tocar; Editar: criar, mudar e compartilhar)" },
   TREINAMENTOS: { nome: "Treinamentos", telas: "Checklist de treinamentos (TRC) da obra (Ver: checklist e prévia; Editar: modelos e importação)" },
   PROJETOS: { nome: "Controle de projetos", telas: "Folhas de projeto liberadas para a equipe do TRC e reentregas (Ver: histórico e dashboard; Editar: registrar entregas)" },
@@ -72,6 +73,7 @@ export function nivelMarcado(m: string, atual: string | undefined, n: Nivel): bo
  * e nunca valem se o módulo não chega no nível mínimo.
  */
 export const SUBACESSOS: Record<string, { pai: string; minimo: Nivel }> = {
+  GAMES_EMULACAO: { pai: "GAMES", minimo: "LEITURA" },
   CRONOGRAMA_EXCLUIR: { pai: "CRONOGRAMA", minimo: "ESCRITA" },
   CRONOGRAMA_COMPARTILHAR: { pai: "CRONOGRAMA", minimo: "ESCRITA" },
   CRONOGRAMA_ROTINA: { pai: "CRONOGRAMA", minimo: "ESCRITA" },

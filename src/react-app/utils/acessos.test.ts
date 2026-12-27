@@ -98,3 +98,8 @@ test("toda tela do menu que abre para alguém tem um acesso com nome na tela de 
     assert.ok(a.MODULOS[m]?.nome, m);
   }
 });
+
+test("Emulação aparece como subacesso e não é contada como módulo independente", () => {
+  assert.equal(nomeModulo("GAMES_EMULACAO"), "Emulação");
+  assert.equal(qtModulosLiberados({ GAMES: "LEITURA", GAMES_EMULACAO: "LEITURA" }), 1);
+});

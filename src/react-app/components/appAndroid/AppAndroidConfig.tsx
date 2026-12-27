@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Download, PackageCheck, RefreshCw, Smartphone } from "lucide-react";
-import { ENDERECO_APK, infoDoApp, situacaoDoApp } from "@/react-app/utils/appAndroid";
+import { ENDERECO_APK, infoDoApp, precisaReinstalar, situacaoDoApp } from "@/react-app/utils/appAndroid";
 
 /** Configurações → App Android: a versão instalada e os botões "Verificar atualizações" e "Instalar a última versão" (só aparecem dentro do app). */
 export default function AppAndroidConfig() {
@@ -20,6 +20,8 @@ export default function AppAndroidConfig() {
 
   if (!info) return null;
   const situacao = situacaoDoApp(info.versao, publicada?.codigo ?? null);
+  // App anterior à chave nova: o Android recusa a atualização por cima, só reinstalando (aviso no topo do app).
+  const reinstalar = precisaReinstalar(info, publicada?.codigo ?? null);
 
   const verificar = () => {
     if (info.verificar) {
@@ -54,7 +56,7 @@ export default function AppAndroidConfig() {
             {publicada ? ` · mais nova: ${publicada.nome}` : ""}
           </p>
           <p className={`mt-0.5 text-xs font-bold ${situacao === "atualizado" ? "text-emerald-700" : situacao === "desconhecido" ? "text-slate-500" : "text-amber-700"}`} aria-live="polite">
-            {situacao === "atualizado" ? "Você está na versão mais nova." : situacao === "desatualizado" ? "Tem atualização disponível." : situacao === "antigo" ? "Este app é de uma versão antiga: atualize para receber tudo." : ""}
+            {reinstalar ? "Desinstale este app e instale o novo (uma única vez): a atualização não passa por cima dele." : situacao === "atualizado" ? "Você está na versão mais nova." : situacao === "desatualizado" ? "Tem atualização disponível." : situacao === "antigo" ? "Este app é de uma versão antiga: atualize para receber tudo." : ""}
           </p>
           {aviso && <p className="mt-1 text-xs text-slate-600" role="status">{aviso}</p>}
         </div>

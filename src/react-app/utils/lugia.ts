@@ -4,12 +4,19 @@
  * "agente" é o agente Claude que executa pedidos no NordTool (modo Executar). "automatico" é a opção que troca
  * sozinha entre as IAs gratuitas; a resposta fica com o provedor que realmente respondeu.
  */
-export type ProvedorIa = "claude" | "openai" | "gemini" | "groq" | "openrouter" | "mistral" | "nvidia" | "ollama" | "automatico" | "agente";
+export type ProvedorFixo = "claude" | "openai" | "gemini" | "groq" | "openrouter" | "mistral" | "nvidia" | "ollama" | "automatico" | "agente";
+
+/** Um provedor fixo ou um id que o servidor ligou só por configuração (SPEC-10 E02, LUGIA_PROVEDORES_COMPATIVEIS). */
+export type ProvedorIa = ProvedorFixo | (string & {});
 
 export interface ModeloIa {
   provedor: ProvedorIa;
   id: string;
   nome: string;
+  /** Nome do provedor, vindo do servidor; usado quando o id não é um dos fixos. */
+  nomeProvedor?: string;
+  /** SPEC-10 E03: falso quando o modelo não recebe dado pessoal (ausente conta como recebe). */
+  dadosPessoais?: boolean;
 }
 
 export type ParteTela =
@@ -43,10 +50,20 @@ export interface EventoSse {
   dados: string;
 }
 
-export const ROTULO_PROVEDOR: Record<ProvedorIa, string> = {
+export const ROTULO_PROVEDOR: Record<ProvedorFixo, string> = {
   claude: "Claude", openai: "ChatGPT", gemini: "Gemini", groq: "Groq (gratuito)", openrouter: "OpenRouter (gratuito)",
   mistral: "Mistral (gratuito)", nvidia: "NVIDIA (gratuito)", ollama: "Secretária local (sua máquina)", automatico: "Automático (gratuito)", agente: "Agente Claude",
 };
+
+/**
+ * Rótulo do provedor no seletor e nas mensagens: o fixo, se houver; senão o nome que o servidor mandou em
+ * /lugia/modelos; senão o próprio id (um provedor que saiu da configuração depois da conversa).
+ */
+export function rotuloProvedor(provedor: ProvedorIa, modelos: ModeloIa[] | null | undefined): string {
+  if (Object.prototype.hasOwnProperty.call(ROTULO_PROVEDOR, provedor)) return ROTULO_PROVEDOR[provedor as ProvedorFixo];
+  const nome = modelos?.find(m => m.provedor === provedor && m.nomeProvedor)?.nomeProvedor?.trim();
+  return nome || provedor;
+}
 
 /** Texto da opção no seletor: o id do modelo, ou uma explicação para o Automático. */
 export function rotuloModelo(m: ModeloIa): string {
@@ -114,6 +131,22 @@ export function validarArquivo(arquivo: { name: string; type: string; size: numb
 /** Texto da mensagem (partes de texto juntas), para exibir e copiar. */
 export function textoDaMensagem(m: MensagemTela): string {
   return m.partes.filter((p): p is { tipo: "texto"; texto: string } => p.tipo === "texto").map(p => p.texto).join("\n");
+}
+
+/**
+ * SPEC-10 E03: a conversa tem ou já teve dado sensível (anexo agora ou antes, chat dos cadernos, ou marcada pelo
+ * servidor). Fica assim até o fim; o servidor aplica a mesma regra.
+ */
+export function conversaSensivel(info: { marcada?: boolean | null; mensagens: MensagemTela[]; anexosNaTela: number; cadernos?: boolean }): boolean {
+  if (info.marcada || info.cadernos || info.anexosNaTela > 0) return true;
+  return info.mensagens.some(m => m.papel === "usuario" && m.partes.some(p => p.tipo !== "texto"));
+}
+
+/** Modelos que aparecem no seletor: numa conversa sensível, sai quem não recebe dado pessoal. */
+export function modelosDaConversa(modelos: ModeloIa[], sensivel: boolean): { visiveis: ModeloIa[]; escondidos: number } {
+  if (!sensivel) return { visiveis: modelos, escondidos: 0 };
+  const visiveis = modelos.filter(m => m.dadosPessoais !== false);
+  return { visiveis, escondidos: modelos.length - visiveis.length };
 }
 
 /** Agrupa os modelos por provedor, na ordem em que chegaram. */

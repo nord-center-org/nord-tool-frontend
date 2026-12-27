@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Check, KeyRound, Loader2, Mail, UserRound } from "lucide-react";
 
+import DireitosTitular from "@/react-app/components/conta/DireitosTitular";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { authService } from "@/react-app/services/AuthService";
 import { meusDadosService, type MeusDados } from "@/react-app/services/MeusDadosService";
@@ -101,6 +102,7 @@ export default function MeusDadosPage() {
           </div>
         )}
       </form>
+      {dados && <DireitosTitular nome={dados.nmNome} />}
     </div>
   );
 }

@@ -58,7 +58,16 @@ export default defineConfig(({ command, mode }) => {
   const lugiaBase = env.VITE_LUGIA_BASE_URL ?? '';
   let origemApi = '';
   let origemLugia = '';
+  let origemErros = '';
   if (command === 'build') {
+    const dsn = env.VITE_ERROS_DSN?.trim();
+    if (dsn) {
+      const alvo = URL.parse(dsn);
+      if (!alvo || alvo.protocol !== 'https:' || alvo.port || alvo.password || !/^[a-f0-9]{32}$/i.test(alvo.username)
+          || !/^o\d+\.ingest(?:\.us|\.de|\.eu)?\.sentry\.io$/.test(alvo.hostname) || !/^\/\d+$/.test(alvo.pathname)
+          || alvo.search || alvo.hash) throw new Error('VITE_ERROS_DSN inválido para ingestão HTTPS do Sentry.');
+      origemErros = alvo.origin;
+    }
     if (!apiBase) {
       throw new Error('Defina VITE_API_BASE_URL (ex.: https://<backend>/api/v1/nord-tool) para gerar o build.');
     }
@@ -69,7 +78,7 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     // Games (multiplayer): o WebSocket das salas fica na mesma origem da API, em ws(s)://. Com API relativa, 'self' cobre.
-    plugins: [react(), isolamentoPs2(), cspDoBuild([origemApi, origemApi.replace(/^http/, 'ws'), origemLugia].filter(Boolean).join(' '))],
+    plugins: [react(), isolamentoPs2(), cspDoBuild([origemApi, origemApi.replace(/^http/, 'ws'), origemLugia, origemErros].filter(Boolean).join(' '))],
     build: {
       rollupOptions: {
         input: {

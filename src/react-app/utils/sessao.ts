@@ -39,6 +39,7 @@ export type Modulo =
   | "TELAS_EM_CONSTRUCAO"
   | "SESSAO_CONTINUA"
   | "GAMES"
+  | "GAMES_EMULACAO"
   | "MARKETING"
   | "CADASTROS"
   | "ADMINISTRACAO";
@@ -80,6 +81,10 @@ function nivel(acao: string | undefined): number {
 export function podeAcessar(permissoes: Permissao[] | undefined, modulo: Modulo, acao: Acao = "LEITURA"): boolean {
   const lista = permissoes ?? [];
   const linha = lista.find(p => p.cdModulo === modulo);
+  // Emulação só segue a permissão efetiva; a ausência também pode representar bloqueio explícito.
+  if (modulo === "GAMES_EMULACAO") {
+    return nivel(lista.find(p => p.cdModulo === "GAMES")?.cdAcao) >= NIVEL.LEITURA && nivel(linha?.cdAcao) >= NIVEL[acao];
+  }
   // Token de antes dos subacessos (nenhum subacesso do módulo na lista): herda o módulo pai.
   const pai = PAI_DO_SUBACESSO[modulo];
   if (!linha && pai && !lista.some(p => PAI_DO_SUBACESSO[p.cdModulo as Modulo] === pai)) {

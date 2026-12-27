@@ -29,6 +29,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     return sessaoValida(salva, Date.now()) ? salva : null;
   });
   const sessaoAtual = useRef(sessao);
+  const revalidacao = useRef<{ sessao: Sessao; consulta: Promise<void> } | null>(null);
   const [sessaoEncerrada, setSessaoEncerrada] = useState(false);
   const ultimaAtividade = useRef(Date.now());
 
@@ -71,6 +72,19 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     if (sessaoAtual.current !== atual) throw new Error("A sessão mudou. Tente de novo.");
     aplicar(nova);
     if (valor && !nova.semInatividade) throw new Error("O servidor não liberou esta opção.");
+  }, [aplicar]);
+
+  const revalidarPermissoes = useCallback(async () => {
+    const atual = sessaoAtual.current;
+    if (!atual) throw new Error("A sessão terminou.");
+    if (revalidacao.current?.sessao === atual) return revalidacao.current.consulta;
+    const consulta = authService.refresh(atual.semInatividade === true).then(nova => {
+      if (sessaoAtual.current === atual) aplicar(nova);
+    }).finally(() => {
+      if (revalidacao.current?.consulta === consulta) revalidacao.current = null;
+    });
+    revalidacao.current = { sessao: atual, consulta };
+    return consulta;
   }, [aplicar]);
 
   /** No app: tenta seguir pelo aparelho; sem ele, encerra como no navegador. */
@@ -135,10 +149,11 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     definirSenha,
     sair,
     atualizarSessao: aplicar,
+    revalidarPermissoes,
     semInatividade: sessao?.semInatividade === true,
     definirSemInatividade,
     pode: (modulo, acao = "LEITURA") => podeAcessar(sessao?.usuario.permissoes, modulo, acao),
-  }), [sessao, sessaoEncerrada, entrar, definirSenha, sair, aplicar, definirSemInatividade]);
+  }), [sessao, sessaoEncerrada, entrar, definirSenha, sair, aplicar, definirSemInatividade, revalidarPermissoes]);
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
 }

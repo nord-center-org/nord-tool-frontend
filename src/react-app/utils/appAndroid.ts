@@ -103,6 +103,18 @@ export function infoDoApp(agente: string | undefined, janela: unknown = typeof w
   };
 }
 
+/**
+ * Primeira versão assinada com a chave nova (19/12/2026). A chave das versões 1 a 15 se perdeu, e o Android só
+ * instala uma atualização por cima se a chave for a mesma: quem tem um app anterior desinstala e instala de novo, uma vez.
+ */
+export const PRIMEIRA_VERSAO_CHAVE_NOVA = 16;
+
+/** O app instalado é de antes da chave nova (ou antigo demais para dizer a versão) e a versão publicada já é da chave nova. */
+export function precisaReinstalar(info: InfoDoApp | null, publicada: number | null): boolean {
+  if (!info || publicada === null || publicada < PRIMEIRA_VERSAO_CHAVE_NOVA) return false;
+  return info.versao === null || info.versao < PRIMEIRA_VERSAO_CHAVE_NOVA;
+}
+
 /** Situação comparando o instalado com o publicado em /app/versao.json. */
 export function situacaoDoApp(instalada: number | null, publicada: number | null): "atualizado" | "desatualizado" | "antigo" | "desconhecido" {
   if (instalada === null) return "antigo";
