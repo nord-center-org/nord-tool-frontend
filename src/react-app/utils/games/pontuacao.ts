@@ -4,7 +4,7 @@ import type { Dificuldade } from "./bombas.ts";
 export const PESO_DIFICULDADE: Record<Dificuldade, number> = { facil: 1, medio: 2, dificil: 3 };
 
 /**
- * Pontos de uma partida de Bomberman para o recorde da pessoa: 100 por rodada vencida, 300 por vencer a
+ * Pontos de uma partida de Bombardeio para o recorde da pessoa: 100 por rodada vencida, 300 por vencer a
  * partida, 25 por adversário, tudo multiplicado pelo peso da dificuldade dos bots (sem bots, peso 2).
  */
 export function pontosBombas(p: { vitoriasRodada: number; venceu: boolean; jogadores: number; dificuldade: Dificuldade | null }): number {

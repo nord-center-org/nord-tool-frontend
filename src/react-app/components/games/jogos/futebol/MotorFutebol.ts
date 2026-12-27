@@ -6,7 +6,7 @@ import { CAMPOS_FUT, criarCenaFutebol, posFut, TIMES_FUT } from "./CenaFutebol";
 
 export function criarMotorFutebol(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoFut,campo:CampoFut,g:GanchosMotor):MotorJogo{
   const canvas=document.createElement("canvas");
-  canvas.setAttribute("aria-label","Campo de Fifa Street");
+  canvas.setAttribute("aria-label","Campo de Street Soccer");
   canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx=canvas.getContext("2d")!;

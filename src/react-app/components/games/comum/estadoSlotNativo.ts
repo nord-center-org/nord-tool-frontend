@@ -12,7 +12,7 @@ const MAX_NOS = 30_000;
 const BLOQUEADAS = new Set(["constructor", "prototype", "__proto__"]);
 function invalido(): never { throw new Error("Estado do jogo inválido ou indisponível."); }
 
-// Grafo em vez de JSON.stringify diretamente: no UNO, por exemplo, a carta
+// Grafo em vez de JSON.stringify diretamente: no Four Colors, por exemplo, a carta
 // comprada precisa continuar sendo o mesmo objeto que a carta na mão.
 export function codificarEstadoNativo(valor: unknown): string {
   const vistos = new Map<object, number>();

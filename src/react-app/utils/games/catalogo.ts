@@ -60,11 +60,11 @@ export const JOGOS: Jogo[] = [
     cores: ["#7c2d12", "#f97316", "#fde047"], motivo: "grade",
   },
   {
-    id: "cartas", nome: "UNO", resumo: "Descarte por cor ou número, acumule castigos e avise a última carta.",
+    id: "cartas", nome: "Four Colors", resumo: "Descarte por cor ou número, acumule castigos e avise a última carta.",
     categoria: "Cartas", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 5, disponivel: true,
     modos: ["Clássico", "Empilhamento Caótico", "Modo Rápido"],
-    regras: ["Descarte uma carta da mesma cor, número ou símbolo; Coringa troca a cor e o +4 só vale sem carta da cor da mesa.", "Sem jogada, compre uma: se servir, pode jogá-la na hora.", "Pular, Inverter e +2/+4 (o próximo compra e perde a vez).", "Ficou com 1 carta? Grite UNO! (↑) a tempo ou compre 2.", "Caótico: +2/+4 acumulam, 7 troca a mão com quem tem menos e 0 gira as mãos. Rápido: 5 cartas e 8 s.", "No celular, a sua mão aparece só para você; sozinho, contra 1 bot."],
-    controles: ["←/→: escolher carta (ou cor)", "Espaço/Z: jogar", "X: comprar ou passar", "↑: gritar UNO!"], cores: ["#1e1b4b", "#e11d48", "#facc15"], motivo: "cartas",
+    regras: ["Descarte uma carta da mesma cor, número ou símbolo; Coringa troca a cor e o +4 só vale sem carta da cor da mesa.", "Sem jogada, compre uma: se servir, pode jogá-la na hora.", "Pular, Inverter e +2/+4 (o próximo compra e perde a vez).", "Ficou com 1 carta? Avise ÚLTIMA! (↑) a tempo ou compre 2.", "Caótico: +2/+4 acumulam, 7 troca a mão com quem tem menos e 0 gira as mãos. Rápido: 5 cartas e 8 s.", "No celular, a sua mão aparece só para você; sozinho, contra 1 bot."],
+    controles: ["←/→: escolher carta (ou cor)", "Espaço/Z: jogar", "X: comprar ou passar", "↑: avisar a última carta"], cores: ["#1e1b4b", "#e11d48", "#facc15"], motivo: "cartas",
   },
   {
     id: "duelo", nome: "Duelo ao Meio-Dia", resumo: "Reflexo puro: finta, cobertura e o tiro no tempo exato.",
@@ -85,7 +85,7 @@ export const JOGOS: Jogo[] = [
     controles: ["Setas: mirar (na borda, passa para a próxima frota)", "Espaço/Z: atirar", "X: trocar arma (Especiais) ou frota"], cores: ["#0c4a6e", "#0ea5e9", "#e0f2fe"], motivo: "mar",
   },
   {
-    id: "horda", nome: "Call of zombie", resumo: "FPS cooperativo de horda: três cenários 3D, barricadas, ondas, resgate e chefão.",
+    id: "horda", nome: "Last Horde", resumo: "FPS cooperativo de horda: três cenários 3D, barricadas, ondas, resgate e chefão.",
     categoria: "Cooperativo", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 6, disponivel: true, modos: ["Ondas", "Resgate", "Chefe", "Infinito"],
     regras: ["Todos juntos contra ondas de zumbis cada vez maiores; a casa tem 4 portas com barricadas.", "Zumbis quebram as tábuas; segure B na porta para repor (cada tábua dá dinheiro).", "Abates dão dinheiro: compre arma, vida e dano nas bancadas da casa.", "Caiu? Um aliado segura B perto por 2 s para levantar; sem ajuda em 30 s, volta na próxima onda.", "Ondas: até a 10ª (sozinho, 5ª). Resgate: leve 3 sobreviventes ao centro. Chefão: 3 ondas e o gigante."],
     controles: ["WASD / setas: andar e mirar", "Espaço/Z: atirar (com mira assistida)", "X segurado: consertar, levantar aliado, comprar"], cores: ["#052e16", "#16a34a", "#d9f99d"], motivo: "zumbi",
@@ -127,13 +127,13 @@ export const JOGOS: Jogo[] = [
     cores: ["#083344", "#14b8a6", "#ccfbf1"], motivo: "bolhas",
   },
   {
-    id: "mineracao", nome: "Dynamike Rush", resumo: "Cave, use dinamite, cuide da carga e entregue no carrinho.",
+    id: "mineracao", nome: "Dinamite Rush", resumo: "Cave, use dinamite, cuide da carga e entregue no carrinho.",
     categoria: "Estratégia", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true, modos: ["Corrida", "Sobrevivência"],
     regras: ["Picareta e dinamite.", "Carga pesada deixa lento.", "Desmoronamentos."], controles: CONTROLES_PADRAO,
     cores: ["#292524", "#eab308", "#fef08a"], motivo: "picareta",
   },
   {
-    id: "kart", nome: "Nord Kart Deluxe", resumo: "Pistas 3D com drift em faíscas, itens e arena de balões.",
+    id: "kart", nome: "Nord Kart", resumo: "Pistas 3D com drift em faíscas, itens e arena de balões.",
     categoria: "Corrida", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 8, disponivel: true, modos: ["Grande Prêmio", "Arena de Balões"],
     regras: ["Drift carrega turbo em níveis.", "Itens: míssil, escudo, óleo, turbo.", "Balões: perde quem estourar todos."],
     controles: CONTROLES_PADRAO, cores: ["#1e3a8a", "#ef4444", "#fbbf24"], motivo: "pista",
@@ -152,32 +152,32 @@ export const JOGOS: Jogo[] = [
     cores: ["#18181b", "#f43f5e", "#22d3ee"], motivo: "estrada",
   },
   {
-    id: "hexagonos", nome: "Splef", resumo: "Pisos que racham e caem: empurre os rivais com o dash.",
+    id: "hexagonos", nome: "Splef Paf", resumo: "Pisos que racham e caem: empurre os rivais com o dash.",
     categoria: "Arena", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 4, disponivel: true, modos: ["Queda", "Sumô"],
     regras: ["O piso pisado brilha, racha e cai.", "Três camadas: quem cai vai para a de baixo; caiu da última, está fora.", "Dash empurra (com recarga) e o pulo atravessa buracos.", "Sumô: a borda desmorona com o tempo; empurre os rivais para fora.", "Último em pé vence; sozinho, sobreviva 60 s."], controles: ["Setas/WASD: andar", "Espaço/Z: dash", "X/Shift: pular", "Esc/P: pausa"],
     cores: ["#312e81", "#a855f7", "#f9a8d4"], motivo: "hexagono",
   },
   {
-    id: "fps", nome: "Krunker", resumo: "Tiro em primeira pessoa rápido: slide, bunny hop e quatro armas.",
+    id: "fps", nome: "Pixel Shot", resumo: "Tiro em primeira pessoa rápido: slide, bunny hop e quatro armas.",
     categoria: "Ação", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 9, disponivel: true,
     modos: ["Mata-Mata", "Captura de Bandeira", "Rei da Colina", "Contra Bots"],
     regras: ["Rifle, escopeta, sniper e pistola.", "Slide e bunny hop.", "Recuo e recarga."], controles: ["↑/↓: andar · ←/→: girar a visão", "Espaço/Z: atirar (mira assistida)", "X/Shift: pular; segure ao cair para deslizar", "Esc/P: pausa"],
     cores: ["#0f172a", "#38bdf8", "#f472b6"], motivo: "mira",
   },
   {
-    id: "cozinha", nome: "Overcooked", resumo: "Corte, cozinhe, lave pratos e entregue no tempo, sem incêndio.",
+    id: "cozinha", nome: "Chaotic Kitchen", resumo: "Corte, cozinhe, lave pratos e entregue no tempo, sem incêndio.",
     categoria: "Cooperativo", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 9, disponivel: true, modos: ["Cooperativo", "Duelo de Cozinhas", "Desafio Solo"],
     regras: ["Pedidos com tempo e combo.", "Fogão sem atenção pega fogo.", "Pratos voltam sujos para lavar."], controles: ["Setas/WASD: andar", "Espaço/Z: pegar, soltar e juntar", "X/Shift: usar (cortar, lavar, apagar)", "Esc/P: pausa"],
     cores: ["#450a0a", "#f97316", "#fef3c7"], motivo: "panela",
   },
   {
-    id: "ritmo", nome: "Guitar hero", resumo: "Notas no tempo, combos e duelo que manda obstáculos.",
+    id: "ritmo", nome: "Fire Pick", resumo: "Notas no tempo, combos e duelo que manda obstáculos.",
     categoria: "Ritmo", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 9, disponivel: true, modos: ["Solo", "Duelo", "Banda"],
     regras: ["Acerte as notas no tempo.", "Combos multiplicam.", "BPM ajustável.", "Duelo envia obstáculos."], controles: ["←/↓/↑/→: as 4 trilhas", "X/Shift: Show (pontos em dobro)", "Espaço/Z: obstáculo no Duelo", "Esc/P: pausa"],
     cores: ["#3b0764", "#ec4899", "#22d3ee"], motivo: "notas",
   },
   {
-    id: "chefao", nome: "Big Boss", resumo: "Chefe gigante em várias fases, de 1 a 8 jogadores.",
+    id: "chefao", nome: "Great Colossus", resumo: "Chefe gigante em várias fases, de 1 a 8 jogadores.",
     categoria: "Cooperativo", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 9, disponivel: true, modos: ["Cooperativo", "Competitivo", "Boss Rush"],
     regras: ["Ataques telegrafados.", "Escudos quebráveis.", "Fases com padrões novos."], controles: ["Setas/WASD: andar", "Espaço/Z: atirar (mira sozinha)", "X/Shift: esquiva invulnerável", "Esc/P: pausa"],
     cores: ["#450a0a", "#dc2626", "#fca5a5"], motivo: "chefao",
@@ -215,7 +215,7 @@ export const JOGOS: Jogo[] = [
     cores: ["#082f49", "#22d3ee", "#facc15"], motivo: "blocos",
   },
   {
-    id: "micro", nome: "Fórmula 1", resumo: "Corrida top-down em circuitos de brinquedo: faça curvas, use turbo e complete três voltas.",
+    id: "micro", nome: "Nord Grand Prix", resumo: "Corrida top-down em circuitos de brinquedo: faça curvas, use turbo e complete três voltas.",
     categoria: "Corrida", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
     modos: ["Corrida de 3 voltas", "Copa (90 s)"],
     regras: ["Todos correm na mesma pista com câmera compartilhada.", "Acelere, freie, faça curvas e gaste turbo; a recarga acontece enquanto dirige.", "Passe pelos quatro checkpoints em sequência para completar cada volta.", "A Copa dura 90 segundos; a classificação usa voltas, checkpoints e pontos de condução."],
@@ -231,7 +231,7 @@ export const JOGOS: Jogo[] = [
     cores: ["#312e81", "#a78bfa", "#38bdf8"], motivo: "masmorra",
   },
   {
-    id: "futebol", nome: "Fifa Street", resumo: "Partida arcade em campo reduzido: passe, chute carregado, carrinho e gol de ouro.",
+    id: "futebol", nome: "Street Soccer", resumo: "Partida arcade em campo reduzido: passe, chute carregado, carrinho e gol de ouro.",
     categoria: "Ação", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
     modos: ["Partida", "Copa (120 s)", "Time Coop"],
     regras: ["Times alternados disputam uma partida rápida em campo compartilhado.", "Aproxime-se da bola para dominar; segure o chute para carregar força e solte para disparar ou passar.", "Carrinhos têm recarga e podem desarmar o adversário.", "Goleiros controlados por IA protegem a linha; as tabelas do society devolvem a bola.", "A Copa dura 120 segundos; empate ativa o gol de ouro."],
@@ -239,7 +239,7 @@ export const JOGOS: Jogo[] = [
     cores: ["#14532d", "#22c55e", "#38bdf8"], motivo: "pista",
   },
   {
-    id: "fighter", nome: "Metal Slug", resumo: "Lutadores 2.5D duelam com combos, ring-outs, projéteis e formas supremas.",
+    id: "fighter", nome: "Stray Bullet", resumo: "Lutadores 2.5D duelam com combos, ring-outs, projéteis e formas supremas.",
     categoria: "Arena", dimensao: "2D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
     modos: ["Versus", "Copa (99 s)"],
     regras: ["Cada lutador começa com três vidas e 100 pontos de resistência.", "Ataques aumentam o dano e o empurrão; quem sai dos limites perde uma vida e reaparece.", "Combos carregam energia; orbes coletáveis dão energia adicional.", "Com a barra completa, o especial ativa a Forma Suprema, com invulnerabilidade breve e ataques mais fortes.", "Fogo, Natureza e Água formam um triângulo de vantagem elemental; a Copa dura 99 segundos."],
@@ -249,7 +249,7 @@ export const JOGOS: Jogo[] = [
   { id:"run",nome:"1945",resumo:"Pilote uma nave em um arcade de rolagem vertical: atravesse as nuvens, rompa formações inimigas e enfrente naves-chefe.",categoria:"Ação",dimensao:"3D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Copa aérea (120 s)","Campanha aérea (240 s)"],regras:["Pilote pelo campo vertical, desvie dos disparos e preserve suas três vidas.","Pegue melhorias de disparo e use o pulso para abrir espaço.","A campanha atravessa os três setores; a Copa é uma missão rápida em um setor."],controles:["Setas/WASD: pilotar","Espaço/Z: disparar","X: pulso"],cores:["#0e7490","#f97316","#facc15"],motivo:"chefao"},
 
   {id:"reliquia",nome:"Relíquias do Vórtice",resumo:"Arena 2.5D: dispute relíquias, use habilidades e vença duelos-relâmpago.",categoria:"Arena",dimensao:"2D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Versus","Copa (120 s)","Campanha Coop"],regras:["Colete relíquias que surgem pela arena; ataques e esquivas definem os confrontos.","O encontro simultâneo ativa um duelo místico de 20 s valendo artefatos em disputa.","Na Copa vence quem juntar três artefatos ou liderar ao fim de 120 s; campanha cooperativa enfrenta rivais em sequência."],controles:["←/→: mover","Espaço/Z: combo","X/Shift: esquiva e habilidade"],cores:["#312e81","#a78bfa","#fef08a"],motivo:"estrelas"},
-  {id:"tycoon",nome:"Banco imobiliário",resumo:"Compre terrenos, cobre aluguel e construa empreendimentos em um tabuleiro de 40 casas.",categoria:"Estratégia",dimensao:"3D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Tabuleiro","Speed Tycoon (180 s)","Aliança Coop"],regras:["Compre terrenos livres, pague aluguel, construa casas e some o valor das propriedades ao saldo.","A Copa Speed começa com propriedades e saldo reduzido; vence o maior patrimônio ao fim de 180 s.","No modo Aliança, jogadores compartilham o objetivo econômico contra outra equipe."],controles:["Espaço/Z: rolar dados e encerrar turno","X/Shift: comprar terreno ou construir"],cores:["#14532d","#facc15","#38bdf8"],motivo:"coroa"},
+  {id:"tycoon",nome:"New Business",resumo:"Compre terrenos, cobre aluguel e construa empreendimentos em um tabuleiro de 40 casas.",categoria:"Estratégia",dimensao:"3D",minJogadores:1,maxJogadores:8,fase:7,disponivel:true,modos:["Tabuleiro","Speed Tycoon (180 s)","Aliança Coop"],regras:["Compre terrenos livres, pague aluguel, construa casas e some o valor das propriedades ao saldo.","A Copa Speed começa com propriedades e saldo reduzido; vence o maior patrimônio ao fim de 180 s.","No modo Aliança, jogadores compartilham o objetivo econômico contra outra equipe."],controles:["Espaço/Z: rolar dados e encerrar turno","X/Shift: comprar terreno ou construir"],cores:["#14532d","#facc15","#38bdf8"],motivo:"coroa"},
 ];
 
 export function nomeJogo(id: string): string {

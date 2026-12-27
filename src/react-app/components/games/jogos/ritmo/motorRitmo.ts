@@ -19,10 +19,10 @@ const ESCALA = [0, 3, 5, 7, 10, 12, 15, 17];
 const PROGRESSAO = [0, 5, 3, 7];
 const RAIZ = 110;
 
-/** Guitar hero (3D com HUD e fallback 2D): uma pista de 4 trilhas por pessoa, a música tocada no compasso das notas. */
+/** Fire Pick (3D com HUD e fallback 2D): uma pista de 4 trilhas por pessoa, a música tocada no compasso das notas. */
 export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoRitmo, andamento: Andamento, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Palco da Guitar hero");
+  canvas.setAttribute("aria-label", "Palco da Fire Pick");
   canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
