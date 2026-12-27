@@ -28,15 +28,23 @@ test("oito vagas com ofertas próprias e escolha individual antes de iniciar",()
   assert.ok(e.monstros.length>8);
 });
 
-test("anda sem disparar, para e conjura; esquiva consome recarga",()=>{
+test("anda e dispara no alvo mais próximo; esquiva consome cargas e recarrega",()=>{
   const e=preparar();abrir(e);const j=e.jogadores[0];
   e.monstros[0].x=j.x;e.monstros[0].y=j.y-3;
   const y=j.y;
-  for(let i=0;i<10;i++)passoLimiar(e,[{...V,eixoX:0,eixoY:1,direcao:"baixo"}]);
-  assert.ok(j.y>y+.7);assert.equal(j.sinal,0);
-  passoLimiar(e,[V]);assert.ok(j.sinal>0);assert.ok(e.pulsos.some(p=>!p.inimigo));
+  const mover={...V,eixoX:0,eixoY:1,direcao:"baixo"} as const;
+  passoLimiar(e,[mover]);assert.ok(e.eventos.some(ev=>ev.tipo==="pulso"&&ev.dono===0));
+  for(let i=0;i<9;i++)passoLimiar(e,[mover]);
+  assert.ok(j.y>y+.7);assert.ok(j.sinal>0);assert.ok((j.miraY??0)<0);
   const anterior=j.y;passoLimiar(e,[{...V,eixoY:1,direcao:"baixo",b:true}]);
-  assert.ok(j.y>anterior+.13);assert.ok(j.dashCd>e.passo);
+  assert.ok(j.y>anterior+.13);assert.ok(j.dashCd>e.passo);assert.equal(j.cargasEsquiva,1);
+  passoLimiar(e,[V]);
+  for(let i=0;i<8;i++)passoLimiar(e,[V]);
+  passoLimiar(e,[{...V,eixoY:-1,b:true}]);
+  assert.equal(j.cargasEsquiva,0);
+  const quando=j.dashCd;
+  e.passo=quando-1;passoLimiar(e,[V]);
+  assert.equal(j.cargasEsquiva,1);
 });
 
 test("categorias de dano se multiplicam e cadência avança em degraus",()=>{
@@ -71,7 +79,7 @@ test("levantamento cooperativo e restauração mantém RNG e decisões",()=>{
   const j=e.jogadores[0], k=e.jogadores[1];
   j.hp=0;j.quedouEm=e.passo;k.x=j.x;k.y=j.y;
   e.monstros.splice(1);e.monstros[0].x=2;e.monstros[0].y=2;e.monstros[0].vida=5000;
-  for(let i=0;i<114;i++)passoLimiar(e,[V,{...V,b:true}]);
+  for(let i=0;i<114;i++)passoLimiar(e,[V,V]);
   assert.ok(j.hp>0);
   const salvo=codificarEstadoNativo(e), outro=decodificarEstadoNativo(salvo) as typeof e;
   for(let i=0;i<90;i++){passoLimiar(e,[V,V]);passoLimiar(outro,[V,V]);}
@@ -94,4 +102,28 @@ test("esconde as ofertas das outras vagas e envelope de oito cabe no WebSocket",
   const s=expandirQuadroLimiar(q);
   assert.ok(s);assert.deepEqual(Object.keys(s.ofertas),["7"]);assert.equal(s.pulsos.length,315);
   assert.ok(Buffer.byteLength(JSON.stringify({n:890,s:q,ev:e.eventos,m:{fase:"jogando",contagem:0,pausado:false,rodada:3,vitorias:[0,0,0,0,0,0,0,0]}}))<14000);
+});
+
+test("campanha continua além do limite anterior e tem chefes a cada cinco capítulos",()=>{
+  const e=preparar();
+  assert.equal(e.limite,0);
+  for(let capítulo=1;capítulo<=16;capítulo++){
+    abrir(e);
+    assert.equal(e.andar,capítulo);
+    assert.equal(e.monstros.some(m=>m.tipo==="colosso"),capítulo%5===0);
+    e.monstros=[];passoLimiar(e,[V]);
+    assert.equal(e.fase,"ofertas");
+  }
+});
+test("Arena é PvE por pontuação e projéteis de aliados não causam dano",()=>{
+  const e=preparar("arena",2);
+  e.fimEm=1;passoLimiar(e,[V,V]);assert.ok(e.monstros.length);
+  const [a,b]=e.jogadores;
+  b.x=a.x;b.y=a.y;b.invulnerável=0;e.pulsos=[{
+    id:414,x:b.x,y:b.y,sx:b.x,sy:b.y,vx:0,vy:0,dono:a.id,dano:99,t:2,inimigo:false,
+    fura:0,paredes:0,saltos:0,dividir:false,quer:false,acertou:[],elementos:[],r:.5,
+  }];
+  passoLimiar(e,[V,V]);assert.equal(b.hp,b.teto);
+  a.pontos=15;b.pontos=37;e.andar=e.limite;e.relógio=1;
+  passoLimiar(e,[V,V]);assert.equal(e.resultado,b.id);
 });

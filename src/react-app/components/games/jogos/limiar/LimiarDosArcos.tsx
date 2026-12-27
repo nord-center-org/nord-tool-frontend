@@ -9,6 +9,6 @@ const MODOS:Record<ModoLimiar,string>={expedicao:"Expedição",surto:"Surto",sel
 export default function LimiarDosArcos({modo,bioma,vagas,...resto}:Props){
   const m=useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>((c,g)=>criarMotorLimiar(c,vagas,modo,bioma,g),[vagas,modo,bioma]);
   return <MolduraPartida {...resto} vagas={vagas} criarMotor={m} titulo={nomeJogo("limiar")} modoRotulo={MODOS[modo]} detalhe={PALETA_LIMIAR[bioma].nome+" · RECOMP"}
-    botoes={{a:"Escolher",b:"Alternar / Esquivar"}} ajudaTeclado="WASD, setas, analógico ou toque para andar. Pare para disparar. A/Z confirma a carta; B/X alterna, esquiva ou levanta aliados. Esc abre a pausa."
+    botoes={{a:"Escolher",b:"Alternar / Esquivar"}} ajudaTeclado="WASD, setas, analógico ou toque para andar. Ataque automático. Z ou Espaço confirma a carta; X alterna ou esquiva. Fique perto de um aliado caído para levantá-lo. Esc abre a pausa."
     textosSolo={{venceu:"Você atravessou o Limiar!",perdeu:"O jardim ficou em silêncio."}} bpm={110} umaRodada cooperativoContinuo={modo!=="arena"} />;
 }

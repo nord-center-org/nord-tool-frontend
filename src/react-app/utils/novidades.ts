@@ -73,6 +73,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Configurações", caminho: "/configuracoes" },
   },
   {
+    id: "2026-12-19-arqueiros-rodada1",
+    data: "2026-12-19",
+    titulo: "Arqueiros: combate em movimento",
+    texto: "Ataque sem parar de correr, use duas cargas de esquiva e conheça o Jardim em uma nova perspectiva. A Arena é PvE por pontos, e a campanha segue por capítulos sem fim fixo.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-19-games-acesso-emulacao",
     data: "2026-12-19",
     titulo: "Acesso separado à emulação",

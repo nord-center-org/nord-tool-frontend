@@ -14,7 +14,7 @@ export type JogadorLimiar = Ponto & {
   infusões:Elemento[]; aumentos:Elemento[]; familiares:("eco"|Tom)[]; órbitas:Tom[]; elixires:Elemento[];
   nível:number; xp:number; pontos:number; abates:number; aAntes:boolean; bAntes:boolean; índice:number; fila:number;
   ritmo:number; passoParado:number; estáAndando:boolean; cdPulso:number; invulnerável:number; escudo:number; revives:number;
-  quedouEm:number; resgate:number; bônusAbate:number; bônusAté:number; golpeAté:number; frenesi:number; sinal:number; dashAte:number; dashX:number; dashY:number; dashCd:number;
+  quedouEm:number; resgate:number; bônusAbate:number; bônusAté:number; golpeAté:number; frenesi:number; sinal:number; dashAte:number; dashX:number; dashY:number; dashCd:number; cargasEsquiva?:number; miraX?:number; miraY?:number;
 };
 type Pulso = Ponto & { id:number; sx:number; sy:number; vx:number; vy:number; dono:number; dano:number; t:number; inimigo:boolean; fura:number; paredes:number; saltos:number; dividir:boolean; quer:boolean; acertou:number[]; elementos:Elemento[]; r:number };
 export type Oferta = { id:number; fonte:FonteLimiar; cartas:string[] };
@@ -34,13 +34,13 @@ export const COR_FONTE_LIMIAR=fonteCor;
 export const TÍTULO_FONTE:Record<FonteLimiar,string>={abertura:"Talismã de partida","nível":"Novo nível",roleta:"Roda dos Ecos",vigia:"Vigia do Véu","ônus":"Guia do Ônus",orvalho:"Fonte do Orvalho",arena:"Sorteio da Arena"};
 
 function jogador(i:number, bot:Dificuldade|null):JogadorLimiar {
-  return {id:i,bot,x:14+Math.cos(i*Math.PI/4)*2.3,y:12+Math.sin(i*Math.PI/4)*1.6,hp:100,teto:100,cartas:[],a:{},infusões:[],aumentos:[],familiares:[],órbitas:[],elixires:[],
+  return {id:i,bot,x:14+Math.cos(i*Math.PI/4)*2.3,y:12+Math.sin(i*Math.PI/4)*1.6,hp:100,teto:100,cargasEsquiva:2,cartas:[],a:{},infusões:[],aumentos:[],familiares:[],órbitas:[],elixires:[],
     nível:1,xp:0,pontos:0,abates:0,aAntes:false,bAntes:false,índice:0,fila:0,ritmo:0,passoParado:0,estáAndando:false,cdPulso:0,invulnerável:0,escudo:0,revives:0,quedouEm:0,resgate:0,
     bônusAbate:0,bônusAté:0,golpeAté:0,frenesi:0,sinal:0,dashAte:0,dashX:0,dashY:0,dashCd:0};
 }
 export function criarLimiar(op:{modo:ModoLimiar;bioma:BiomaLimiar;semente:number;bots:(Dificuldade|null)[]}):EstadoLimiar {
   const n=clamp(op.bots.length,1,8), modo=op.modo==="arena"&&n===1?"expedicao":op.modo;
-  const e:EstadoLimiar={passo:0,fase:"preparo",modo,bioma:op.bioma,andar:0,limite:modo==="expedicao"?12:modo==="selo"?10:modo==="surto"?8:3,fimEm:0,relógio:0,chefes:0,
+  const e:EstadoLimiar={passo:0,fase:"preparo",modo,bioma:op.bioma,andar:0,limite:modo==="expedicao"?0:modo==="selo"?10:modo==="surto"?8:3,fimEm:0,relógio:0,chefes:0,
     jogadores:Array.from({length:n},(_,i)=>jogador(i,op.bots[i]??null)),monstros:[],pulsos:[],itens:[],barreiras:[],ofertas:{},eventos:[],
     stageTimer:0,timeLimit:0,sequência:0,rng:rng(op.semente),resultado:null,vitória:false,favor:0,golpesNoAndar:0};
   iniciarAndar(e);
@@ -126,13 +126,17 @@ function iniciarAndar(e:EstadoLimiar){
     j.resgate=0;j.quedouEm=0;j.passoParado=0;j.fila=0;j.estáAndando=false;
     if(seráChefe(e)&&soma(j,"curaChefe"))curar(e,j,j.teto);
   }
+  if(e.modo==="expedicao"&&e.limite===0&&e.andar>1) {
+    // Varia as duas metades da arena sem bloquear as posições iniciais.
+    e.barreiras=e.barreiras.map(b=>({...b,x:b.x+(e.rng()-.5)*3,y:clamp(b.y+(e.rng()-.5)*1.4,4,11)}));
+  }
   if(e.bioma==="geada") e.barreiras.push({x:14,y:5.5,r:1,tipo:"lago"});
   if(e.bioma==="eclipse") e.barreiras.push({x:5.4,y:7.2,r:1,tipo:"pedra"},{x:22.6,y:7.2,r:1,tipo:"pedra"});
   if(e.modo==="arena"){prepararOfertas(e,"arena",55);return;}
   const f:FonteLimiar=e.andar===1?"abertura":terminouGuardião&&(limpo||e.jogadores.some(j=>soma(j,"chamaGuia")))?"ônus":e.andar%4===1?"vigia":e.andar%4===0?"orvalho":"roleta";
   prepararOfertas(e,f, e.andar===1?690:470);
 }
-const seráChefe=(e:EstadoLimiar)=>e.andar===e.limite||e.andar%4===0;
+const seráChefe=(e:EstadoLimiar)=>e.modo==="expedicao"?e.andar%5===0:e.andar===e.limite;
 const raioM=(m:MonstroLimiar)=>m.tipo==="colosso"?.83:m.tipo==="vigia"?.48:.31;
 function nascer(e:EstadoLimiar,tipo:MonstroLimiar["tipo"]){
   if(e.monstros.length>=38)return;
@@ -143,9 +147,8 @@ function nascer(e:EstadoLimiar,tipo:MonstroLimiar["tipo"]){
 }
 function entrar(e:EstadoLimiar){
   e.fase="batalha";e.stageTimer=0;
-  if(e.modo==="arena")return;
   if(seráChefe(e))nascer(e,"colosso");
-  const n=Math.min(23,2+e.jogadores.length+e.andar);
+  const n=Math.min(28,2+e.jogadores.length*2+e.andar);
   for(let i=0;i<n;i++)nascer(e,i%5===0?"vigia":i%3===0?"vesper":"muda");
   for(const j of e.jogadores)if(soma(j,"lâminaInicial"))campo(e,j,2.25,.73,[]);
 }
@@ -157,7 +160,6 @@ function mover(e:EstadoLimiar,p:Ponto,dx:number,dy:number,r=.31){
 }
 function campo(e:EstadoLimiar,j:JogadorLimiar,r:number,f:number,el:Elemento[],p:Ponto=j){
   for(const m of e.monstros)if(m.vida>0&&perto(m,p)<=r) atingir(e,j,m,potênciaLimiar(j,e.passo,false)*f,el,false);
-  if(e.modo==="arena")for(const o of e.jogadores)if(o.id!==j.id&&viva(o)&&perto(o,p)<r)ferir(e,o,f*11,j);
   e.eventos.push({tipo:"impacto",x:p.x,y:p.y,el:el[0],r});
 }
 function ferir(e:EstadoLimiar,j:JogadorLimiar,valor:number,dono?:JogadorLimiar){
@@ -172,6 +174,7 @@ function ferir(e:EstadoLimiar,j:JogadorLimiar,valor:number,dono?:JogadorLimiar){
 function atingir(e:EstadoLimiar,j:JogadorLimiar,m:MonstroLimiar,quantia:number,els:Elemento[],crit:boolean){
   if(m.vida<=0)return;
   const n=quantia*(m.marca>e.passo?1.23:1)*(crit?1.65:1);m.vida-=n;
+  if(e.eventos.length<18)nota(e,m,String(Math.max(1,Math.round(n))),j.id);
   for(const el of els){
     const forte=j.aumentos.includes(el);
     if(el==="gelo"&&e.passo-m.últimoFrio>=150){m.últimoFrio=e.passo;m.frio=e.passo+(m.tipo==="colosso"?25:forte?108:64);m.vida-=n*(forte?.31:.14);}
@@ -219,6 +222,7 @@ function ataque(e:EstadoLimiar,j:JogadorLimiar,alvo:Ponto){
   if(soma(j,"costas"))opções.push(Math.PI);
   if(soma(j,"rajada"))opções.push(.078,-.078);
   const ângulo=Math.atan2(dy,dx);
+  j.miraX=Math.cos(ângulo);j.miraY=Math.sin(ângulo);
   const base=potênciaLimiar(j,e.passo,true,"tipo" in alvo&&alvo.tipo==="colosso"?"colosso":"comum",d);
   const carregou=soma(j,"carregar")||soma(j,"feixe")||soma(j,"anel");
   if(soma(j,"anel"))campo(e,j,2.7+soma(j,"feixe")*.36,.42,j.infusões);
@@ -227,7 +231,7 @@ function ataque(e:EstadoLimiar,j:JogadorLimiar,alvo:Ponto){
   });
   if(soma(j,"meteoroAcerto")>e.rng())campo(e,j,soma(j,"meteoroDuplo")?2.2:1.72,.69,[ELEMENTOS[e.rng()*4|0]],alvo);
   if(soma(j,"lâminaAcerto")>e.rng())campo(e,j,1.85,.42,soma(j,"lâminaElemento")?j.infusões:[],alvo);
-  j.cdPulso=e.passo+cadênciaLimiar(j,e.passo)+(carregou?9:0);j.sinal=e.passo;
+  j.cdPulso=e.passo+cadênciaLimiar(j,e.passo)+(carregou?9:0)+(j.estáAndando&&!soma(j,"autônomo")?6:0);j.sinal=e.passo;
   e.eventos.push({tipo:"pulso",x:j.x,y:j.y,dono:j.id});
 }
 function simularPulsos(e:EstadoLimiar){
@@ -244,9 +248,9 @@ function simularPulsos(e:EstadoLimiar){
       else {b.t=0;continue;}
     }
     if(b.paredes<50&&e.barreiras.some(o=>o.tipo==="pedra"&&perto(o,b)<o.r-.08)){b.t=0;continue;}
-    if(b.inimigo||e.modo==="arena"){
-      const h=e.jogadores.find(o=>viva(o)&&(b.inimigo||o.id!==b.dono)&&perto(o,b)<b.r+.28);
-      if(h){ferir(e,h,b.dano,b.inimigo?undefined:e.jogadores[b.dono]);b.t=0;}
+    if(b.inimigo){
+      const h=e.jogadores.find(o=>viva(o)&&perto(o,b)<b.r+.28);
+      if(h){ferir(e,h,b.dano);b.t=0;}
     }
     if(b.inimigo)continue;
     const m=e.monstros.find(x=>x.vida>0&&!b.acertou.includes(x.id)&&perto(x,b)<raioM(x)+b.r);
@@ -301,13 +305,14 @@ export function passoLimiar(e:EstadoLimiar,entradas:Entrada[]){
   if(e.relógio>0)e.relógio--;
   for(const j of e.jogadores){
     if(!viva(j)){
-      if(e.modo!=="arena"&&e.jogadores.some(k=>viva(k)&&perto(k,j)<1.26&&entradas[k.id]?.b)){
+      if(e.modo!=="arena"&&e.jogadores.some(k=>viva(k)&&perto(k,j)<1.16)){
         j.resgate++;if(j.resgate>=110){j.hp=Math.round(j.teto*.36);j.invulnerável=e.passo+135;nota(e,j,"De pé!",j.id);}
       }else j.resgate=Math.max(0,j.resgate-2);
       continue;
     }
     const t=entradas[j.id],a=!!t?.a,b=!!t?.b;
-    const próximo=e.modo==="arena"?e.jogadores.filter(x=>x.id!==j.id&&viva(x)).sort((x,y)=>perto(x,j)-perto(y,j))[0]:e.monstros.filter(m=>m.vida>0).sort((x,y)=>perto(x,j)-perto(y,j))[0];
+    const próximo=e.monstros.reduce<MonstroLimiar|undefined>((melhor,m)=>
+      m.vida>0&&(!melhor||perto(j,m)<perto(j,melhor))?m:melhor,undefined);
     if(e.ofertas[j.id]){
       const o=e.ofertas[j.id];
       if(b&&!j.bAntes)j.índice=(j.índice+1)%3;
@@ -315,11 +320,22 @@ export function passoLimiar(e:EstadoLimiar,entradas:Entrada[]){
     }
     const d=t?.direcao?DIRECOES[t.direcao]:[0,0];
     let dx=clamp(t?.eixoX??d[0],-1,1),dy=clamp(t?.eixoY??d[1],-1,1);
-    if(j.bot&&próximo){ const dist=perto(j,próximo),f=dist<2.6?-1:dist>7?.7:0;dx=f*(próximo.x-j.x)/Math.max(.01,dist);dy=f*(próximo.y-j.y)/Math.max(.01,dist);}
+    if(j.bot&&próximo){
+      const dist=perto(j,próximo);
+      const aliado=e.modo==="arena"?undefined:e.jogadores.find(o=>!viva(o)&&perto(j,o)<4.5);
+      const alvo=aliado??próximo,d0=Math.max(.01,perto(j,alvo));
+      const avança=aliado?(d0>1?.82:0):dist<2.65?-.87:dist>5.6?.78:0;
+      const desvio=aliado?0:Math.sin((e.passo+j.id*31)/25)*.43;
+      dx=(alvo.x-j.x)*avança/d0-(alvo.y-j.y)*desvio/d0;
+      dy=(alvo.y-j.y)*avança/d0+(alvo.x-j.x)*desvio/d0;
+    }
     const den=Math.max(1,Math.hypot(dx,dy));dx/=den;dy/=den;
     j.estáAndando=Math.abs(dx)+Math.abs(dy)>.11;
-    if(b&&!j.bAntes&&!e.ofertas[j.id]&&j.estáAndando&&e.passo>=j.dashCd&&!e.jogadores.some(o=>!viva(o)&&perto(o,j)<1.26)){
-      j.dashAte=e.passo+8;j.dashCd=e.passo+100;j.dashX=dx;j.dashY=dy;j.invulnerável=Math.max(j.invulnerável,e.passo+11);
+    j.cargasEsquiva??=2;
+    if(j.cargasEsquiva<2&&e.passo>=j.dashCd){j.cargasEsquiva++;j.dashCd=e.passo+150;}
+    if(b&&!j.bAntes&&!e.ofertas[j.id]&&j.estáAndando&&j.cargasEsquiva>0&&e.passo>=j.dashAte){
+      if(j.cargasEsquiva===2)j.dashCd=e.passo+150;
+      j.cargasEsquiva--;j.dashAte=e.passo+8;j.dashX=dx;j.dashY=dy;j.invulnerável=Math.max(j.invulnerável,e.passo+11);
     }
     if(j.dashAte>e.passo){dx=j.dashX*2.6;dy=j.dashY*2.6;j.estáAndando=true;}
     const lento=e.barreiras.some(o=>o.tipo==="lago"&&perto(o,j)<o.r)&&soma(j,"passo")<.2?.61:1;
@@ -327,7 +343,7 @@ export function passoLimiar(e:EstadoLimiar,entradas:Entrada[]){
     mover(e,j,dx*v,dy*v,clamp(.29+soma(j,"gigante")*.04-soma(j,"pequeno")*.11,.19,.46));
     j.passoParado=j.estáAndando?0:Math.min(400,j.passoParado+1);
     j.aAntes=a;j.bAntes=b;
-    if(próximo&&e.passo>=j.cdPulso&&(!j.estáAndando||soma(j,"autônomo")))ataque(e,j,próximo);
+    if(próximo&&e.passo>=j.cdPulso)ataque(e,j,próximo);
     if(j.estáAndando&&soma(j,"trilha")&&(e.passo+j.id*3)%19===0)campo(e,j,.95,.22,["brasa"]);
     if(soma(j,"vento")&&(e.passo+j.id*9)%142===0)campo(e,j,2.5,.56,[]);
     if(soma(j,"meteoro")&&próximo&&(e.passo+j.id*17)%171===0)campo(e,j,soma(j,"meteoroChoque")?2.72:1.8,1.78,[ELEMENTOS[e.rng()*4|0]],próximo);
@@ -377,10 +393,9 @@ export function passoLimiar(e:EstadoLimiar,entradas:Entrada[]){
   e.monstros=e.monstros.filter(x=>x.vida>0);
   e.itens=e.itens.filter(item=>{if(item.até<=e.passo)return false;const j=e.jogadores.find(p=>viva(p)&&perto(item,p)<.67);if(!j)return true;consome(e,j,item.tipo);return false;});
   if(e.modo==="arena"){
-    const vivos=e.jogadores.filter(viva);
-    if(vivos.length<=1||e.relógio<=0){
-      const melhor=(vivos.length?vivos:e.jogadores).reduce((a,b)=>b.hp>a.hp?b:a);melhor.pontos+=220;
-      if(e.andar>=e.limite){terminar(e,true);return;}iniciarAndar(e);
+    if(!e.jogadores.some(viva)||e.relógio<=0||!e.monstros.length) {
+      if(e.andar>=e.limite||!e.jogadores.some(viva)){terminar(e,true);return;}
+      iniciarAndar(e);
     }
     return;
   }
@@ -388,7 +403,7 @@ export function passoLimiar(e:EstadoLimiar,entradas:Entrada[]){
   if((e.modo==="surto"||e.modo==="selo")&&e.relógio>0&&e.stageTimer%130===0&&e.monstros.length<20)nascer(e,e.andar%3===0?"vigia":"vesper");
   const fim=e.modo==="surto"?e.relógio<=0&&(!seráChefe(e)||!e.monstros.some(m=>m.tipo==="colosso")):
     e.modo==="selo"?e.favor>=2+e.jogadores.length*2&&(!seráChefe(e)||!e.monstros.some(m=>m.tipo==="colosso")):!e.monstros.length;
-  if(fim||e.modo==="selo"&&!e.monstros.length&&e.relógio<=0){if(e.andar>=e.limite)terminar(e,true);else iniciarAndar(e);}
+  if(fim||e.modo==="selo"&&!e.monstros.length&&e.relógio<=0){if(e.limite>0&&e.andar>=e.limite)terminar(e,true);else iniciarAndar(e);}
 }
 function terminar(e:EstadoLimiar,v:boolean){
   e.fase="fim";e.vitória=v;
@@ -399,7 +414,7 @@ function terminar(e:EstadoLimiar,v:boolean){
 export function quadroLimiar(e:EstadoLimiar,para:number){
   return serializar({
     ...e,rng:undefined,
-    jogadores:e.jogadores.map(j=>({id:j.id,x:j.x,y:j.y,hp:j.hp,teto:j.teto,nível:j.nível,xp:j.xp,pontos:j.pontos,abates:j.abates,escudo:j.escudo,estáAndando:j.estáAndando,órbitas:j.órbitas,cartas:j.id===para?j.cartas:[],índice:j.id===para?j.índice:0,resgate:j.resgate,quedouEm:j.quedouEm})),
+    jogadores:e.jogadores.map(j=>({id:j.id,x:j.x,y:j.y,hp:j.hp,teto:j.teto,nível:j.nível,xp:j.xp,pontos:j.pontos,abates:j.abates,escudo:j.escudo,estáAndando:j.estáAndando,sinal:j.sinal,miraX:j.miraX,miraY:j.miraY,dashAte:j.dashAte,cargasEsquiva:j.cargasEsquiva,órbitas:j.órbitas,cartas:j.id===para?j.cartas:[],índice:j.id===para?j.índice:0,resgate:j.resgate,quedouEm:j.quedouEm})),
     monstros:e.monstros.map(m=>({id:m.id,tipo:m.tipo,x:m.x,y:m.y,vida:m.vida,max:m.max,frio:m.frio})),
     ofertas:e.ofertas[para]?{[para]:e.ofertas[para]}:{},
     pulsos:undefined,

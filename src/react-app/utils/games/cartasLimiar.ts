@@ -24,7 +24,7 @@ export const CARTAS_LIMIAR: readonly CartaLimiar[] = [
  a("trama","Trama das Luas","Órbitas deixam um rastro de energia entre si.",3,{teia:1,lua:1}),
  a("bigorna","Bigorna Leve","Aumente sensivelmente a potência.",2,{força:.23}),
  a("titã","Fôlego de Pedra","Potência e vida crescem; deslocamento e esquiva caem.",2,{força:.21,vida:.24,passo:-.12,gigante:1}),
- a("vinculo","Vínculo Solto","A relíquia ataca mesmo em movimento, mas perde potência.",2,{autônomo:1,força:-.22,cadência:-.14}),
+ a("vinculo","Vínculo Solto","Elimina a penalidade de cadência em movimento, mas reduz a potência.",2,{autônomo:1,força:-.22,cadência:-.14}),
  a("janela","Janela Aberta","Ganhe cadência e velocidade.",2,{cadência:.23,passo:.22}),
  a("olho","Semente Bússola","Seus pulsos seguem o alvo; cada um perde um pouco de impacto.",2,{guiada:1,arma:-.11}),
  a("leque","Leque Quebrado","Acrescente disparos nos dois lados.",2,{diagonal:1}),

@@ -38,11 +38,11 @@ const naVitrine = (jogo: Jogo) => !OCULTOS_NA_VITRINE.has(jogo.id);
 
 export const JOGOS: Jogo[] = [
   {
-    id: "limiar", nome: "Arqueiros", resumo: "RECOMP de fantasia: mova-se, pare para conjurar e monte a sua combinação de habilidades.",
+    id: "limiar", nome: "Arqueiros", resumo: "RECOMP de fantasia: sobreviva atirando em movimento e combine habilidades a cada avanço.",
     categoria: "Aventura", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 10, disponivel: true,
     modos: ["Expedição", "Surto", "Selo", "Arena"],
-    regras: ["Pare de andar para disparar. Explore três biomas, fortaleça sua build a cada oferta e enfrente guardiões.", "A Fonte, o Vigia, a Roda e o Guia do Ônus oferecem decisões diferentes a cada partida.", "No cooperativo, segure B perto de um aliado caído para levantá-lo."],
-    controles: ["WASD/setas/analógico/toque: mover", "A/Z: confirmar carta", "B/X: alternar carta, esquivar em movimento ou levantar aliado", "Esc: pausa"],
+    regras: ["Dispare automaticamente enquanto se move. Reforce suas habilidades, avance sem limite fixo na campanha e encare um guardião a cada cinco capítulos.", "A Fonte, o Vigia, a Roda e o Guia do Ônus oferecem decisões diferentes a cada partida.", "Mantenha-se perto de um aliado caído para levantá-lo. Na Arena PvE, vence quem somar mais pontos."],
+    controles: ["WASD/setas/analógico/toque: mover", "Z/Espaço (A no controle): confirmar carta", "X (B no controle): alternar carta ou esquivar, até 2 cargas", "Esc: pausa"],
     cores: ["#152b31", "#87dea9", "#ffd68a"], motivo: "estrelas", recomp: true,
   },
   {

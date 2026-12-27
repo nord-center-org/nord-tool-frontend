@@ -53,7 +53,7 @@ export const TEMAS_ENTRADA: Readonly<Record<string, TemaEntrada>> = {
   run: tema("Hangar das nuvens","Pilote em formação e atravesse a linha das naves inimigas.","cabine","0c1625","233745","ffe6ad","aee9df","Decolar","Ajustar","Rádio","Saída"),
   reliquia: tema("Observatório do vórtice","Siga as rotas da arena e leve a relíquia de volta.","visor","1a1b35","333255","d5c8ff","ade9f8","Abrir portal","Relíquias","Expedições","Fechar portal"),
   tycoon: tema("Conselho de investidores","Negocie ruas, escolha onde construir e deixe caixa para os imprevistos.","mesa","172c30","284647","a7eccf","ffe3a0","Abrir mercado","Propriedades","Tabuleiros","Fechar sessão"),
-  limiar: tema("Santuário das flechas","Pare para conjurar e escolha uma habilidade para o próximo combate.","poster","10251f","244439","c1f0c7","f6d4a3","Atravessar","Preparar arco","Grupos","Voltar ao santuário"),
+  limiar: tema("Santuário das flechas","Continue em movimento, dispare automaticamente e escolha uma habilidade para o próximo combate.","poster","10251f","244439","c1f0c7","f6d4a3","Atravessar","Preparar arco","Grupos","Voltar ao santuário"),
 };
 
 export function temaDaEntrada(id: string): TemaEntrada | undefined {
