@@ -132,7 +132,15 @@ final class ControleBluetooth {
             synchronized (trava) {
                 ultimoEnvio = SystemClock.uptimeMillis();
             }
+            return;
         }
+        // Envio recusado (fila cheia ou link ocupado): tenta de novo, senão um botão solto podia ficar preso no PC.
+        synchronized (trava) {
+            if (pendente == null) pendente = r;
+            if (agendado) return;
+            agendado = true;
+        }
+        envio.postDelayed(this::despachar, INTERVALO_MS);
     }
 
     void encerrar() {

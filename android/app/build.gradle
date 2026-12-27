@@ -18,7 +18,7 @@ android {
         minSdk 24
         targetSdk 35
         versionCode 22
-        versionName "1.1.0.2"
+        versionName "1.1.1.4"
         // Endereço que o app abre (o NordTool publicado).
         buildConfigField "String", "ENDERECO", "\"${project.findProperty("enderecoNordTool") ?: "https://nordtoolfrontend-develop.up.railway.app"}\""
     }

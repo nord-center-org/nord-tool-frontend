@@ -20,7 +20,7 @@ export const NOVIDADES: Novidade[] = [
     id: "2026-12-24-controle-bluetooth-atraso",
     data: "2026-12-24",
     titulo: "Controle Bluetooth com menos atraso",
-    texto: "O celular manda os comandos para o PC mais rápido e sem acumular atraso durante o jogo. Atualize o app para a versão 1.1.0.2.",
+    texto: "O celular manda os comandos para o PC mais rápido e sem acumular atraso durante o jogo. Atualize o app para a versão 1.1.1.4.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games" },
   },
   {
