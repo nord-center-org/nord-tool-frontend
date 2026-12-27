@@ -8,7 +8,7 @@ type Comum = Omit<ComponentProps<typeof MolduraPartida>, "titulo" | "modoRotulo"
 
 const ROTULOS: Record<ModoHorda, string> = { ondas: "Ondas", resgate: "Resgate", chefe: "Chefão", infinito: "Infinito" };
 
-/** Call of zombie: sobrevivência cooperativa de 1 a 8, com primeira pessoa 3D e mapa tático. */
+/** Last Horde: sobrevivência cooperativa de 1 a 8, com primeira pessoa 3D e mapa tático. */
 export default function HordaZumbi({ vagas, modo, cenario, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoHorda; cenario: CenarioHorda }) {
   const solo = vagas.length === 1;
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(

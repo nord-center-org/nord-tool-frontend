@@ -1,5 +1,5 @@
 /**
- * Krunker: regras puras do tiro em primeira pessoa (60 passos por segundo), de 1 a 8 jogadores, numa arena de
+ * Pixel Shot: regras puras do tiro em primeira pessoa (60 passos por segundo), de 1 a 8 jogadores, numa arena de
  * blocos com alturas (o motor desenha em 3D).
  *
  * - ↑/↓ anda para frente e para trás, ←/→ gira. A atira (mira assistida, inclusive na altura); a recarga é sozinha

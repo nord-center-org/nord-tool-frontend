@@ -48,7 +48,7 @@ export default function ConfigPartida({ jogo, cfg, mudar, humanos }: { jogo: str
       <div className="grid gap-3 sm:grid-cols-2">
                 {jogo === "cartas" ? (
           <fieldset className="space-y-1 sm:col-span-2">
-            <legend className={rotuloCampo}>Modo de UNO</legend>
+            <legend className={rotuloCampo}>Modo de Four Colors</legend>
             <div className="uno-modos">
               {modos.map(m => <button type="button" key={m.valor} aria-pressed={cfg.modo === m.valor}
                 onClick={() => set("modo", m.valor)}>{m.rotulo}</button>)}

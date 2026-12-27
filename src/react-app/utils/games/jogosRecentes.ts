@@ -52,3 +52,15 @@ export function registrarJogoRecente(armazenamento: Armazenamento | undefined, d
   try { armazenamento?.setItem(chave, JSON.stringify(atualizados)); } catch { /* armazenamento indisponível */ }
   return atualizados;
 }
+
+/**
+ * SPEC-37: o nome guardado num recente nativo pode ser um nome antigo do catálogo. Na hora de mostrar, vale o nome
+ * atual do jogo, achado pelo ID da chave (`nativo-<id>`); a chave guardada não muda. Importados mantêm o próprio nome.
+ */
+export function comNomesAtuais(jogos: JogoRecente[], nomeAtual: (id: string) => string | undefined): JogoRecente[] {
+  return jogos.map(jogo => {
+    if (jogo.tipo !== "nord") return jogo;
+    const nome = nomeAtual(jogo.chave.slice("nativo-".length));
+    return nome && nome !== jogo.nome ? { ...jogo, nome } : jogo;
+  });
+}

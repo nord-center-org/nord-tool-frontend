@@ -1,5 +1,5 @@
 /**
- * Splef: regras puras (sem desenho), 60 passos por segundo, com as mesmas regras do gênero de "pisos
+ * Splef Paf: regras puras (sem desenho), 60 passos por segundo, com as mesmas regras do gênero de "pisos
  * que caem" e do sumô de arena.
  *
  * - Queda: três camadas de hexágonos empilhadas. O piso pisado brilha, racha e cai pouco depois; quem cai passa para a

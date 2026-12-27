@@ -8,7 +8,7 @@ type Comum = Omit<ComponentProps<typeof MolduraPartida>, "titulo" | "modoRotulo"
 
 const ROTULOS: Record<ModoFps, string> = { matamata: "Mata-Mata", bandeira: "Captura de Bandeira", colina: "Rei da Colina", bots: "Contra Bots" };
 
-/** Krunker (3D): tiro em primeira pessoa com pulo encadeado, deslize e quatro armas, de 1 a 8. */
+/** Pixel Shot (3D): tiro em primeira pessoa com pulo encadeado, deslize e quatro armas, de 1 a 8. */
 export default function ArenaVoxel({ vagas, modo, mapa, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoFps; mapa: MapaFps }) {
   const solo = vagas.length === 1;
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(

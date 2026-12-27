@@ -74,7 +74,7 @@ test("coringa pede a cor; comprar pode jogar a comprada", () => {
   assert.equal(jogar(e, 0, "r9"), true);
 });
 
-test("UNO!: avisar a tempo evita a compra; esquecer compra 2", () => {
+test("ÚLTIMA!: avisar a tempo evita a compra; esquecer compra 2", () => {
   const e = novaPartidaCartas({ modo: "classico", semente: 5, jogadores: [{ bot: null }, { bot: null }] });
   mesa(e, "r5", [["r1", "g1"], ["y1", "y2", "y3"]]);
   jogar(e, 0, "r1");
@@ -256,7 +256,7 @@ test("comando direto joga o índice tocado, mas não repete toque antigo no turn
   assert.deepEqual(e.jogadores[0].mao, ["r2", "b7"]);
 });
 
-test("o toque controla compra, cor do coringa e aviso UNO sem teclado", () => {
+test("o toque controla compra, cor do coringa e aviso de última carta sem teclado", () => {
   const e = novaPartidaCartas({ modo: "classico", semente: 5, jogadores: [{ bot: null }, { bot: null }] });
   mesa(e, "r2", [["wC", "b7"], ["y1", "y2"]]);
   passoCartas(e, [P, P], { tipo: "uno", jogador: 0 });
@@ -399,7 +399,7 @@ test("desmarcar a única âncora válida invalida as outras cores", () => {
   assert.deepEqual(e.descarte, ["g5"]);
 });
 
-test("CPU pode juntar os números sem perder o aviso de UNO", () => {
+test("CPU pode juntar os números sem perder o aviso de última carta", () => {
   const e = novaPartidaCartas({ modo: "classico", semente: 19, jogadores: [{ bot: "medio" }, { bot: null }] });
   mesa(e, "r5", [["r3", "g3", "b1"], ["y2", "y4"]]);
   e.pensamentoBot = { inicio: 0, fim: 1, etapa: "vez" };
