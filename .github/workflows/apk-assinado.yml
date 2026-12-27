@@ -41,7 +41,7 @@ jobs:
 
       - name: Setup Java
         if: steps.atual.outputs.pronto != 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
