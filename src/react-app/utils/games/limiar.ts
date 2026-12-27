@@ -136,7 +136,7 @@ function iniciarAndar(e:EstadoLimiar){
   const f:FonteLimiar=e.andar===1?"abertura":terminouGuardião&&(limpo||e.jogadores.some(j=>soma(j,"chamaGuia")))?"ônus":e.andar%4===1?"vigia":e.andar%4===0?"orvalho":"roleta";
   prepararOfertas(e,f, e.andar===1?690:470);
 }
-const seráChefe=(e:EstadoLimiar)=>e.modo==="expedicao"?e.andar%5===0:e.andar===e.limite;
+const seráChefe=(e:EstadoLimiar)=>e.modo==="expedicao"?e.andar%5===0:e.andar===e.limite||(e.modo!=="arena"&&e.andar%4===0);
 const raioM=(m:MonstroLimiar)=>m.tipo==="colosso"?.83:m.tipo==="vigia"?.48:.31;
 function nascer(e:EstadoLimiar,tipo:MonstroLimiar["tipo"]){
   if(e.monstros.length>=38)return;

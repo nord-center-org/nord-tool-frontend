@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-27-arqueiros-rodada1",
+    data: "2026-12-27",
+    titulo: "Arqueiros: combate em movimento",
+    texto: "Ataque sem parar de correr, use duas cargas de esquiva e conheça o Jardim em uma nova perspectiva. A Arena é PvE por pontos, e a campanha segue por capítulos sem fim fixo.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-24-app-android-versao-prs",
     data: "2026-12-24",
     titulo: "App na versão 1.1.0.0",
@@ -71,13 +78,6 @@ export const NOVIDADES: Novidade[] = [
     titulo: "App Android: instale de novo uma vez",
     texto: "A versão 16.0 do app não atualiza por cima das anteriores. Quem usa o app vê um aviso no topo: baixe o app novo, desinstale o antigo e instale o novo. Seus dados continuam na conta.",
     onde: { rotulo: "Configurações", caminho: "/configuracoes" },
-  },
-  {
-    id: "2026-12-19-arqueiros-rodada1",
-    data: "2026-12-19",
-    titulo: "Arqueiros: combate em movimento",
-    texto: "Ataque sem parar de correr, use duas cargas de esquiva e conheça o Jardim em uma nova perspectiva. A Arena é PvE por pontos, e a campanha segue por capítulos sem fim fixo.",
-    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
     id: "2026-12-19-games-acesso-emulacao",

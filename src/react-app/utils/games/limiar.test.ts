@@ -127,3 +127,33 @@ test("Arena é PvE por pontuação e projéteis de aliados não causam dano",()=
   a.pontos=15;b.pontos=37;e.andar=e.limite;e.relógio=1;
   passoLimiar(e,[V,V]);assert.equal(e.resultado,b.id);
 });
+
+for(const modo of ["surto","selo"] as const){
+  test(`${modo}: guardiões no 4º, 8º e último andar impedem avanço e preservam o Guia do Ônus`,()=>{
+    const e=preparar(modo);
+    for(let andar=1;andar<=e.limite;andar++){
+      abrir(e);
+      assert.equal(e.andar,andar);
+      assert.equal(e.fase,"batalha");
+      const chefe=andar%4===0||andar===e.limite;
+      const guardiões=e.monstros.filter(m=>m.tipo==="colosso");
+      assert.equal(guardiões.length,chefe?1:0);
+      e.relógio=1;
+      e.favor=2+e.jogadores.length*2;
+      if(chefe){
+        e.monstros=guardiões;
+        passoLimiar(e,[V]);
+        assert.equal(e.andar,andar,"guardião vivo bloqueia o avanço");
+        assert.equal(e.fase,"batalha");
+      }
+      e.monstros=[];e.golpesNoAndar=0;
+      passoLimiar(e,[V]);
+      if(andar===e.limite){assert.equal(e.fase,"fim");assert.ok(e.vitória);}
+      else{
+        assert.equal(e.andar,andar+1);
+        assert.equal(e.fase,"ofertas");
+        if(chefe)assert.equal(e.ofertas[0].fonte,"ônus");
+      }
+    }
+  });
+}
