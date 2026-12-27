@@ -1,0 +1,3 @@
+# Arquivos extras do checkout local
+
+Captura textual separada de 10 arquivos fora do filtro inicial (serviço Wilddraw, tipagem, configuração Vite, licença de fonte e arquivos Android/abertura). Preservação somente; não copiar diretamente para Develop. Nenhum APK assinado foi produzido. `desktop.ini` não é código; 49 arquivos de mídia e o arquivo de cabeça de avatar sinalizado pelo filtro permanecem na origem, com caminhos no manifesto do bundle. A presença de um padrão de credencial não confirma segredo real; verificar antes de transferir.

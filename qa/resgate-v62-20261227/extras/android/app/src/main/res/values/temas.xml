@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#2563eb</item>
+        <item name="android:colorPrimaryDark">#1e40af</item>
+        <item name="android:colorAccent">#2563eb</item>
+        <!-- Mesma cor do fundo da abertura (TelaPublica): o app não pisca branco antes da montagem. -->
+        <item name="android:windowBackground">#12273c</item>
+        <item name="android:statusBarColor">#1e40af</item>
+    </style>
+</resources>
