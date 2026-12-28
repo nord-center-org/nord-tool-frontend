@@ -384,6 +384,20 @@ export interface FinanceiroRecorrencia {
   nrVersao: number;
 }
 
+/** Entrada ou saída que se repete todo mês e ainda não é recorrência (SPEC-39 E07). */
+export interface FinanceiroRecorrenteSugerido {
+  dsPadrao: string;
+  dsExemplo: string;
+  cdTipo: TipoFluxo;
+  idCategoria: number;
+  nmCategoria: string;
+  idPessoa: number;
+  vlSugerido: number;
+  /** Dia do mês mais comum (até 28). */
+  nrDia: number;
+  qtMeses: number;
+}
+
 /** Um extrato anexado (SPEC-39): o que entrou, o que já existia e o que ficou para classificar. */
 export interface FinanceiroImportacao {
   idImportacao: number;

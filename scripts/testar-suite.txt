@@ -120,6 +120,7 @@ src/react-app/utils/zip.test.ts
 src/react-app/utils/termosConcluidos.test.ts
 src/react-app/utils/financeiro.test.ts
 src/react-app/utils/financeiroConta.test.ts
+src/react-app/utils/financeiroRecorrentes.test.ts
 src/react-app/utils/financeiroImportacao.test.ts
 src/react-app/utils/investimentos.test.ts
 src/react-app/utils/sessao.test.ts

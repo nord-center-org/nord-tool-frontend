@@ -11,6 +11,7 @@ import type {
   FinanceiroPessoa,
   FinanceiroProjecaoMes,
   FinanceiroRecorrencia,
+  FinanceiroRecorrenteSugerido,
   FinanceiroResumo,
   FinanceiroSugestaoCategoria,
   RegraData,
@@ -181,6 +182,9 @@ export const financeiroService = {
     apiFetch<FinanceiroRecorrencia>(`${BASE}/recorrencias`, { method: "POST", body: json(form) }),
   atualizarRecorrencia: (id: number, form: RecorrenciaForm) =>
     apiFetch<FinanceiroRecorrencia>(`${BASE}/recorrencias/${id}`, { method: "PUT", body: json(form) }),
+  /** SPEC-39 E07: o que se repete todo mês nos lançamentos e ainda não é recorrência. */
+  recorrentesSugeridos: async (idPessoa?: number): Promise<FinanceiroRecorrenteSugerido[]> =>
+    (await apiFetch<FinanceiroRecorrenteSugerido[]>(`${BASE}/recorrencias/sugeridas${idPessoa ? `?idPessoa=${idPessoa}` : ""}`)) ?? [],
   gerarRecorrencias: (competencia: string) =>
     apiFetch<{ competencia: string; criados: number }>(`${BASE}/recorrencias/gerar/${competencia}`, { method: "POST" }),
 
