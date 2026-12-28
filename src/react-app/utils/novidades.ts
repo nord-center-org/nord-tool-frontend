@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-28-marketing-estudio-ia",
+    data: "2026-12-28",
+    titulo: "Estúdio IA no Marketing",
+    texto: "O Marketing ganhou um Estúdio IA para gerar imagens e vídeos curtos com modelos abertos, assim que o servidor de IA do NordTool for ligado. Cada modelo mostra se permite uso comercial.",
+    onde: { rotulo: "Gestão Individual → Marketing → Gerar peça", caminho: "/gestao/marketing?aba=gerar" },
+  },
+  {
     id: "2026-12-28-wilddraw-rodada1",
     data: "2026-12-28",
     titulo: "Wilddraw: combate em movimento",

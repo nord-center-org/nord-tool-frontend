@@ -180,6 +180,7 @@ src/react-app/utils/editorVideo.test.ts
 src/react-app/utils/musica/afinador.test.ts
 src/react-app/utils/musica/musicaDeFundo.test.ts
 src/react-app/utils/marketing.test.ts
+src/react-app/utils/marketingIa.test.ts
 src/react-app/utils/casamentoArtes.test.ts
 src/react-app/utils/pendenciasCanteiro.test.ts
 src/react-app/utils/pendenciasApartamento.test.ts

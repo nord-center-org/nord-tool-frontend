@@ -12,6 +12,7 @@ import { INFO_REDE, numeroCurto, partesDoVideo, problemaDoVideo, STATUS_PUBLICAC
 import GerarPromocao, { type RascunhoPromo } from "@/react-app/components/marketing/GerarPromocao";
 
 import FilaRenderPromocional from "@/react-app/components/marketing/FilaRenderPromocional";
+import EstudioIa from "@/react-app/components/marketing/EstudioIa";
 
 const ABAS = ["painel", "gerar", "publicar", "contas"] as const;
 type Aba = (typeof ABAS)[number];
@@ -88,6 +89,7 @@ export default function MarketingPage() {
         <>
           <GerarPromocao temTikTok={contas.some(c => c.cdRede === "TIKTOK")} usarVideo={r => { setRascunho(r); mudarAba("publicar"); }} />
           <FilaRenderPromocional temTikTok={contas.some(c => c.cdRede === "TIKTOK")} preparar={r => { setRascunho(r); mudarAba("publicar"); }} />
+          <EstudioIa preparar={r => { setRascunho(r); mudarAba("publicar"); }} />
         </>
       ) : redes === null && !erro ? (
         <p className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</p>
