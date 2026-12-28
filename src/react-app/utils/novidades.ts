@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-28-financeiro-prospeccao",
+    data: "2026-12-28",
+    titulo: "Onde rende mais para o seu perfil",
+    texto: "A nova aba Prospecção compara Tesouro Selic, IPCA+, Prefixado, CDB e LCI/LCA no prazo que você escolher, já sem imposto e custódia, e mostra só o que combina com o seu perfil. É só análise: o NordTool não aplica dinheiro.",
+    onde: { rotulo: "Pessoal → Gestão financeira → Prospecção", caminho: "/gestao/financeiro?aba=prospeccao" },
+  },
+  {
     id: "2026-12-28-financeiro-melhor-aporte",
     data: "2026-12-28",
     titulo: "Melhor aporte agora",

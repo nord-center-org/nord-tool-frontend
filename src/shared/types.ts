@@ -398,6 +398,37 @@ export interface FinanceiroRecorrenteSugerido {
   qtMeses: number;
 }
 
+/** Uma opção na prospecção de investimentos (SPEC-39 E11); renda variável vem sem valores. */
+export interface FinanceiroProspeccaoOpcao {
+  nmOpcao: string;
+  nmClasse: string;
+  dsTaxa: string | null;
+  pcBrutoAnual: number | null;
+  vlFinalBruto: number | null;
+  vlCustodia: number | null;
+  vlImposto: number | null;
+  vlFinalLiquido: number | null;
+  pcLiquidoAnual: number | null;
+  dsConta: string;
+  dsCuidado: string | null;
+}
+
+/** Prospecção pelo perfil (SPEC-39 E11): só análise, nada é aplicado. */
+export interface FinanceiroProspeccao {
+  vlInicial: number;
+  nrAnos: number;
+  cdPerfil: PerfilInvestidor | null;
+  pcSelic: number | null;
+  dtSelic: string | null;
+  pcCdi: number | null;
+  dtCdi: string | null;
+  pcIpca12m: number | null;
+  dtIpca: string | null;
+  qtForaDoPerfil: number;
+  opcoes: FinanceiroProspeccaoOpcao[];
+  dsAviso: string;
+}
+
 /** Nota de aporte de um ativo (SPEC-39 E12). */
 export interface FinanceiroAporteAtivo {
   cdTicker: string;
