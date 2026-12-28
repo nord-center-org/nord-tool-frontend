@@ -4,12 +4,14 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.app.Service;
+import android.app.job.JobInfo;
+import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
+import android.app.job.JobService;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ServiceInfo;
 import android.os.Build;
-import android.os.IBinder;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -17,116 +19,85 @@ import org.json.JSONObject;
 import java.io.IOException;
 
 /**
- * Mantém o NordTool ativo em segundo plano: a cada 30 segundos lê a caixa de notificações da pessoa (avisos do
- * cronograma, do SAC e, para administradores, as alterações feitas por qualquer pessoa, com o nome de quem fez) e
- * mostra cada aviso novo nas notificações do celular. Volta sozinho depois de reiniciar o celular.
+ * Confere em segundo plano, sem notificação fixa, a caixa de notificações da pessoa (avisos do cronograma, do SAC e,
+ * para administradores, as alterações feitas por qualquer pessoa, com o nome de quem fez) e mostra cada aviso novo
+ * nas notificações do celular. É uma tarefa agendada no Android (a cada 15 minutos, o mínimo que ele permite, só
+ * com internet) e continua agendada depois de reiniciar o celular. App v18: antes era um serviço em primeiro plano
+ * a cada 30 segundos, que obrigava o aviso fixo "NordTool ativo".
  */
-public class ServicoSegundoPlano extends Service {
+public class ServicoSegundoPlano extends JobService {
 
+    /** Canal do aviso fixo dos apps até a v17: apagado ao abrir o app, para sumir das configurações. */
     static final String CANAL_SERVICO = "segundo_plano";
     static final String CANAL_AVISOS = "avisos";
     static final String EXTRA_URL = "url";
-    private static final int ID_SERVICO = 1;
+    private static final int ID_TAREFA = 1;
     private static final int ID_DESCONECTADO = 2;
-    private static final long INTERVALO_MS = 30_000;
-    private static final long INTERVALO_MAXIMO_MS = 5 * 60_000;
+    private static final long INTERVALO_MS = 15 * 60_000L;
 
-    private volatile boolean rodando;
-    private Thread laco;
-    private String acesso;
+    /** Token de acesso guardado entre uma conferência e outra enquanto o processo do app vive. */
+    private static volatile String acesso;
     /** Quando o token de acesso vence (relógio do celular, em ms); o app pede outro um minuto antes. */
-    private long acessoAte;
+    private static volatile long acessoAte;
 
-    /** Liga o serviço (se houver aparelho registrado). */
+    private volatile Thread laco;
+
+    /** Agenda a conferência periódica (se houver aparelho registrado). Chamar de novo não muda o agendamento. */
     static void iniciar(Context contexto) {
         if (!new Armazenamento(contexto).temAparelho()) return;
-        Intent intencao = new Intent(contexto, ServicoSegundoPlano.class);
+        JobScheduler agenda = contexto.getSystemService(JobScheduler.class);
+        if (agenda == null) return;
+        if (agenda.getPendingJob(ID_TAREFA) != null) return;
+        JobInfo tarefa = new JobInfo.Builder(ID_TAREFA, new ComponentName(contexto, ServicoSegundoPlano.class))
+                .setPeriodic(INTERVALO_MS)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPersisted(true)
+                .build();
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) contexto.startForegroundService(intencao);
-            else contexto.startService(intencao);
+            agenda.schedule(tarefa);
         } catch (RuntimeException ignorado) {
-            // o Android pode recusar iniciar em segundo plano; o app tenta de novo ao abrir
+            // o Android pode recusar agendar; o app tenta de novo ao abrir
         }
     }
 
     static void parar(Context contexto) {
-        contexto.stopService(new Intent(contexto, ServicoSegundoPlano.class));
+        JobScheduler agenda = contexto.getSystemService(JobScheduler.class);
+        if (agenda != null) agenda.cancel(ID_TAREFA);
+        acesso = null;
     }
 
     static void criarCanais(Context contexto) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = contexto.getSystemService(NotificationManager.class);
-        NotificationChannel servico = new NotificationChannel(CANAL_SERVICO, "NordTool ativo", NotificationManager.IMPORTANCE_MIN);
-        servico.setDescription("Mantém o NordTool acompanhando os avisos em segundo plano.");
-        servico.setShowBadge(false);
-        nm.createNotificationChannel(servico);
+        nm.deleteNotificationChannel(CANAL_SERVICO);
         NotificationChannel avisos = new NotificationChannel(CANAL_AVISOS, "Avisos do NordTool", NotificationManager.IMPORTANCE_HIGH);
         avisos.setDescription("Demandas, SAC e alterações feitas no NordTool.");
         nm.createNotificationChannel(avisos);
     }
 
     @Override
-    public void onCreate() {
-        super.onCreate();
+    public boolean onStartJob(JobParameters parametros) {
         criarCanais(this);
-    }
-
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        Notification fixa = construtor(CANAL_SERVICO)
-                .setContentTitle("NordTool ativo")
-                .setContentText("Acompanhando os avisos em segundo plano")
-                .setContentIntent(abrir(this, null, 0))
-                .setOngoing(true)
-                .build();
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(ID_SERVICO, fixa, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
-            startForeground(ID_SERVICO, fixa);
-        }
-        if (!new Armazenamento(this).temAparelho()) {
-            stopSelf();
-            return START_NOT_STICKY;
-        }
-        if (laco == null || !laco.isAlive()) {
-            rodando = true;
-            laco = new Thread(this::rodar, "nordtool-avisos");
-            laco.start();
-        }
-        return START_STICKY;
-    }
-
-    @Override
-    public void onDestroy() {
-        rodando = false;
-        if (laco != null) laco.interrupt();
-        super.onDestroy();
-    }
-
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
-
-    private void rodar() {
-        long espera = INTERVALO_MS;
-        while (rodando) {
+        Thread t = new Thread(() -> {
             try {
                 verificar();
-                espera = INTERVALO_MS;
             } catch (Api.Desconectado e) {
                 desconectado();
-                return;
             } catch (IOException | RuntimeException e) {
-                // sem rede ou servidor fora: tenta de novo, cada vez um pouco mais espaçado
-                espera = Math.min(INTERVALO_MAXIMO_MS, espera * 2);
+                // sem rede ou servidor fora: confere de novo na próxima vez
             }
-            try {
-                Thread.sleep(espera);
-            } catch (InterruptedException e) {
-                return;
-            }
-        }
+            jobFinished(parametros, false);
+        }, "nordtool-avisos");
+        laco = t;
+        t.start();
+        return true;
+    }
+
+    @Override
+    public boolean onStopJob(JobParameters parametros) {
+        Thread t = laco;
+        if (t != null) t.interrupt();
+        return false;
     }
 
     private void verificar() throws IOException, Api.Desconectado {
@@ -134,8 +105,7 @@ public class ServicoSegundoPlano extends Service {
         String api = dados.api();
         String token = dados.token();
         if (api == null || token == null) {
-            rodando = false;
-            stopSelf();
+            parar(this);
             return;
         }
         if (acesso == null || System.currentTimeMillis() > acessoAte) renovarAcesso(api, token);
@@ -195,9 +165,7 @@ public class ServicoSegundoPlano extends Service {
                 .setContentIntent(abrir(this, null, ID_DESCONECTADO))
                 .setAutoCancel(true)
                 .build());
-        rodando = false;
-        stopForeground(true);
-        stopSelf();
+        parar(this);
     }
 
     private void notificar(int id, Notification n) {
