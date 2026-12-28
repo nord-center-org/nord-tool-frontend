@@ -88,12 +88,13 @@ export function criarMotorLimiar(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Modo
     }
     ctx.globalAlpha=1;
   }
+  function ponto(x:number,y:number,z:number){return visual&&cena?cena.ponto(x,y,z,w,h):{x:x*u,y:(y-z*.78)*u};}
   function hud(s:EstadoLimiar,j:JogadorLimiar){
     const compacto=w<520, marg=compacto?5:10, alt=compacto?27:36;
     ctx.fillStyle="#091522e8";ctx.fillRect(0,0,w,alt);
     const rot=s.modo==="arena"?"Arena":s.modo==="surto"?"Surto":s.modo==="selo"?"Selo":"Expedição";
     ctx.textBaseline="middle";ctx.textAlign="left";ctx.font=`900 ${compacto?10:13}px system-ui`;
-    ctx.fillStyle=tema.luz;ctx.fillText(rot+"  "+s.andar+"/"+s.limite,marg,alt/2,w*.33);
+    ctx.fillStyle=tema.luz;ctx.fillText(rot+"  "+s.andar+(s.limite?"/"+s.limite:""),marg,alt/2,w*.33);
     if(s.modo==="selo"||s.modo==="surto"||s.modo==="arena"){
       ctx.textAlign="center";ctx.fillStyle=tema.ouro;
       ctx.fillText(s.modo==="selo"?"Ecos "+s.favor+"/"+(2+s.jogadores.length*2):Math.ceil(s.relógio/60)+"s",w/2,alt/2,w*.25);
@@ -103,7 +104,7 @@ export function criarMotorLimiar(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Modo
       ctx.fillText(Math.max(0,Math.ceil((s.fimEm-s.passo)/60))+"s",w*.53,alt/2,w*.20);
     }
     const vida=Math.ceil(j.hp);
-    ctx.textAlign="right";ctx.fillStyle="#e9fbf6";ctx.fillText(`Nv.${j.nível} • ${vida}/${j.teto}`,w-marg,alt/2,w*.36);
+    ctx.textAlign="right";ctx.fillStyle="#e9fbf6";ctx.fillText(`Nv.${j.nível} • ${vida}/${j.teto} · Esquiva ${j.cargasEsquiva??2}/2`,w-marg,alt/2,w*.36);
     ctx.fillStyle=tema.luz;ctx.fillRect(w*.68,alt-4,w*.32*Math.min(1,j.xp/próximoNível(j)),3);
     const colosso=s.monstros.find(m=>m.tipo==="colosso");
     if(colosso) {
@@ -112,7 +113,7 @@ export function criarMotorLimiar(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Modo
       ctx.textAlign="center";ctx.font="800 8px system-ui";ctx.fillStyle="#fff2f5";ctx.fillText("GUARDIÃO DO LIMIAR",w/2,alt+7);
     }
     for(const a of s.jogadores){
-      const comp=.82*u,x=a.x*u,y=a.y*u-.66*u;
+      const comp=.82*u,{x,y}=ponto(a.x,a.y,.85);
       ctx.fillStyle="#121e29bb";ctx.fillRect(x-comp*.5,y,comp,3);
       ctx.fillStyle=a.hp>0?CORES_JOGADORES[a.id%8]:"#f5a3b2";
       ctx.fillRect(x-comp*.5,y,comp*(a.hp>0?Math.max(0,a.hp/a.teto):Math.min(1,a.resgate/110)),3);
@@ -120,8 +121,10 @@ export function criarMotorLimiar(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Modo
         ctx.font=`800 ${Math.max(8,u*.34)}px system-ui`;ctx.textAlign="center";ctx.fillStyle="#edfdf6";ctx.fillText(a.hp>0?"P"+(a.id+1):"+",x,y-6);
       }
     }
-    for(const m of s.monstros)if(m.tipo!=="colosso"&&m.vida<m.max){ctx.fillStyle="#231727aa";ctx.fillRect((m.x-.36)*u,(m.y-.61)*u,u*.72,2);ctx.fillStyle="#ed93a6";ctx.fillRect((m.x-.36)*u,(m.y-.61)*u,u*.72*Math.max(0,m.vida/m.max),2);}
-    for(const a of textos){ctx.font=`850 ${Math.max(9,u*.43)}px system-ui`;ctx.textAlign="center";ctx.fillStyle="#e0fce7";ctx.globalAlpha=Math.max(0,1-a.t/1.35);ctx.fillText(a.texto,a.x*u,(a.y-a.t*.79)*u,w*.85);}
+    for(const m of s.monstros)if(m.tipo!=="colosso"&&m.vida<m.max){
+      const {x,y}=ponto(m.x,m.y,.72);ctx.fillStyle="#231727aa";ctx.fillRect(x-.36*u,y,u*.72,2);ctx.fillStyle="#ed93a6";ctx.fillRect(x-.36*u,y,u*.72*Math.max(0,m.vida/m.max),2);
+    }
+    for(const a of textos){ctx.font=`850 ${Math.max(9,u*.43)}px system-ui`;ctx.textAlign="center";ctx.fillStyle="#e0fce7";ctx.globalAlpha=Math.max(0,1-a.t/1.35);const {x,y}=ponto(a.x,a.y,.75);ctx.strokeStyle="#15231a";ctx.lineWidth=3;ctx.strokeText(a.texto,x,y-a.t*u,w*.85);ctx.fillText(a.texto,x,y-a.t*u,w*.85);}
     ctx.globalAlpha=1;
   }
   return {
@@ -146,7 +149,7 @@ export function criarMotorLimiar(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Modo
       if(!visual)fallback(e);
       if(cv.dataset.visual!==(visual?"3d":"2d"))cv.dataset.visual=visual?"3d":"2d";
       const j=e.jogadores[próprio];if(j)hud(e,j);
-      const linha=PALETA_LIMIAR[bioma].nome+"  ·  "+e.andar+"/"+e.limite+(e.ofertas[próprio]?"  ·  ESCOLHA UMA CARTA":"  ·  PARE PARA CONJURAR");
+      const linha=PALETA_LIMIAR[bioma].nome+"  ·  "+e.andar+(e.limite?"/"+e.limite:"")+(e.ofertas[próprio]?"  ·  ESCOLHA UMA CARTA":"  ·  ATAQUE AUTOMÁTICO");
       if(dados.textContent!==linha)dados.textContent=linha;
       mostrarOferta(e);
     },
