@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-28-financeiro-extrato-contador",
+    data: "2026-12-28",
+    titulo: "O extrato agora confere como um contador",
+    texto: "Anexar extrato virou um botão no topo do Financeiro. Cada movimentação é conferida com o que você já lançou, inclusive à mão, e não se repete; transferência entre suas contas não conta como gasto; o que parecer repetido fica marcado para revisar; e as categorias que faltam são criadas sozinhas.",
+    onde: { rotulo: "Pessoal → Gestão financeira → botão Anexar extrato", caminho: "/gestao/financeiro?aba=anexar" },
+  },
+  {
     id: "2026-12-28-financeiro-prospeccao",
     data: "2026-12-28",
     titulo: "Onde rende mais para o seu perfil",
@@ -42,7 +49,7 @@ export const NOVIDADES: Novidade[] = [
     data: "2026-12-28",
     titulo: "Extrato em PDF também entra",
     texto: "O Anexar extrato agora lê o PDF que o banco gera, além de OFX, CSV e XLSX. Se o PDF for só imagem ou tiver senha, o NordTool avisa e pede o OFX.",
-    onde: { rotulo: "Pessoal → Gestão financeira → Anexar extrato", caminho: "/gestao/financeiro?aba=anexar" },
+    onde: { rotulo: "Pessoal → Gestão financeira → botão Anexar extrato", caminho: "/gestao/financeiro?aba=anexar" },
   },
   {
     id: "2026-12-28-financeiro-proximo-mes",
@@ -63,14 +70,14 @@ export const NOVIDADES: Novidade[] = [
     data: "2026-12-27",
     titulo: "Extrato já vem com categoria",
     texto: "Salário, aluguel, assinaturas e contas da casa entram direto na categoria certa. O que sobrar, você escolhe uma vez em \"Ensinar categorias\" e o NordTool lembra nas próximas importações.",
-    onde: { rotulo: "Pessoal → Gestão financeira → Anexar extrato", caminho: "/gestao/financeiro?aba=anexar" },
+    onde: { rotulo: "Pessoal → Gestão financeira → botão Anexar extrato", caminho: "/gestao/financeiro?aba=anexar" },
   },
   {
     id: "2026-12-27-financeiro-anexar-extrato",
     data: "2026-12-27",
     titulo: "Financeiro lê o extrato do banco",
     texto: "Anexe o extrato em OFX, CSV ou XLSX e cada movimentação vira um lançamento sozinha, sem repetir o que já estava. Se algo sair errado, desfaça a importação inteira.",
-    onde: { rotulo: "Pessoal → Gestão financeira → Anexar extrato", caminho: "/gestao/financeiro?aba=anexar" },
+    onde: { rotulo: "Pessoal → Gestão financeira → botão Anexar extrato", caminho: "/gestao/financeiro?aba=anexar" },
   },
   {
     id: "2026-12-24-app-android-versao-prs",

@@ -128,3 +128,15 @@ test('linhas da planilha trazem data ISO e valor com sinal', () => {
   assert.equal(linha['Situação'], 'Previsto');
   assert.equal(linha['Autor'], 'Nick');
 });
+
+test('transferência entre contas próprias fica fora dos totais (SPEC-39 E14)', () => {
+  const t = totaisFinanceiro([
+    item({ cdTipo: 'ENTRADA', vlLancamento: 1000, inRealizado: true }),
+    item({ vlLancamento: 400, inRealizado: true, inTransferencia: true }),
+    item({ cdTipo: 'ENTRADA', vlLancamento: 400, inRealizado: true, inTransferencia: true }),
+    item({ vlLancamento: 100, inRealizado: true }),
+  ]);
+  assert.equal(t.entradas, 1000);
+  assert.equal(t.saidas, 100);
+  assert.equal(t.saldo, 900);
+});

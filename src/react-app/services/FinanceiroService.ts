@@ -220,14 +220,21 @@ export const financeiroService = {
   // ---------- importação de extrato (SPEC-39) ----------
 
   /** Anexa o extrato (OFX, CSV, XLSX ou PDF): o servidor lança tudo e devolve o resumo. */
-  importarExtrato: (arquivo: File, idPessoa?: number) => {
+  importarExtrato: (arquivo: File, idPessoa?: number, conta?: string) => {
     const corpo = new FormData();
     corpo.append("arquivo", arquivo);
     if (idPessoa) corpo.append("idPessoa", String(idPessoa));
+    if (conta?.trim()) corpo.append("conta", conta.trim());
     return apiFetch<FinanceiroImportacao>(`${BASE}/importacoes`, { method: "POST", body: corpo });
   },
   importacoes: async (): Promise<FinanceiroImportacao[]> =>
     (await apiFetch<FinanceiroImportacao[]>(`${BASE}/importacoes`)) ?? [],
+  /** SPEC-39 E13: o lançamento marcado "Revisar" está certo. */
+  marcarRevisado: (idLancamento: number) =>
+    apiFetch<{ inRevisado: boolean }>(`${BASE}/importacoes/lancamentos/${idLancamento}/revisado`, { method: "POST" }),
+  /** SPEC-39 E14: os dois lados do par voltam a contar como entrada e saída. */
+  naoETransferencia: (idLancamento: number) =>
+    apiFetch<{ inTransferencia: boolean }>(`${BASE}/importacoes/lancamentos/${idLancamento}/nao-e-transferencia`, { method: "POST" }),
   desfazerImportacao: (id: number) =>
     apiFetch<FinanceiroImportacao>(`${BASE}/importacoes/${id}/desfazer`, { method: "POST" }),
   /** Grupos de importados em "A classificar", para ensinar a categoria. */
