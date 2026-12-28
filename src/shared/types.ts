@@ -398,6 +398,38 @@ export interface FinanceiroRecorrenteSugerido {
   qtMeses: number;
 }
 
+/** Nota de aporte de um ativo (SPEC-39 E12). */
+export interface FinanceiroAporteAtivo {
+  cdTicker: string;
+  nmAtivo: string;
+  vlCotacao: number;
+  /** dd/MM/yyyy HH:mm */
+  dhCotacao: string | null;
+  cotacaoAoVivo: boolean;
+  pcAtual: number;
+  pcAlvo: number;
+  vlMedia52: number | null;
+  /** Positivo = abaixo da média de 52 semanas. */
+  pcDesconto: number | null;
+  pcDividendYield: number;
+  nrNotaAlocacao: number;
+  nrNotaDesconto: number;
+  nrNotaDividendos: number;
+  nrNota: number;
+  dsPorque: string;
+}
+
+/** Indicador de aporte da carteira (SPEC-39 E12): só análise, nada é comprado ou vendido. */
+export interface FinanceiroAporte {
+  cdDestaque: string | null;
+  pesoAlocacao: number;
+  pesoDesconto: number;
+  pesoDividendos: number;
+  alvoPadrao: boolean;
+  ativos: FinanceiroAporteAtivo[];
+  dsAviso: string;
+}
+
 /** Uma pergunta do questionário de perfil de investidor (SPEC-39 E10). */
 export interface FinanceiroPerguntaPerfil {
   cdPergunta: string;
