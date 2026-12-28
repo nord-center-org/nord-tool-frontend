@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Loader2, Wallet } from "lucide-react";
+import { FileUp, Loader2, Wallet } from "lucide-react";
 
 import type { FinanceiroCategoria, FinanceiroPessoa } from "@/shared/types";
-import AnexarExtratoTab from "@/react-app/components/financeiro/AnexarExtratoTab";
+import AnexarExtratoModal from "@/react-app/components/financeiro/AnexarExtratoModal";
 import CadastrosFinanceiroModal from "@/react-app/components/financeiro/CadastrosFinanceiroModal";
 import DashboardTab from "@/react-app/components/financeiro/DashboardTab";
 import ExtratoTab from "@/react-app/components/financeiro/ExtratoTab";
@@ -14,11 +14,10 @@ import ResumoTab from "@/react-app/components/financeiro/ResumoTab";
 import { ApiError } from "@/react-app/services/apiClient";
 import { financeiroService } from "@/react-app/services/FinanceiroService";
 
-type Aba = "resumo" | "anexar" | "dashboard" | "extrato" | "investimentos" | "perfil" | "prospeccao";
+type Aba = "resumo" | "dashboard" | "extrato" | "investimentos" | "perfil" | "prospeccao";
 
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: "resumo", rotulo: "Resumo" },
-  { id: "anexar", rotulo: "Anexar extrato" },
   { id: "dashboard", rotulo: "Fechamento" },
   { id: "extrato", rotulo: "Extrato" },
   { id: "investimentos", rotulo: "Investimentos" },
@@ -51,6 +50,8 @@ export default function FinanceiroPage() {
   const [semPermissao, setSemPermissao] = useState(false);
   const [idPessoa, setIdPessoa] = useState(lerFiltroPessoa);
   const [cadastros, setCadastros] = useState(false);
+  // SPEC-39 E16: anexar é uma opção dentro do Financeiro; o endereço antigo ?aba=anexar abre a janela.
+  const [anexando, setAnexando] = useState(() => params.get("aba") === "anexar");
 
   const carregarCadastros = useCallback(async (silencioso = false) => {
     if (!silencioso) setCarregando(true);
@@ -91,6 +92,11 @@ export default function FinanceiroPage() {
               <p className="text-sm text-slate-400">Quanto sobra no mês, extrato e investimentos</p>
             </div>
           </div>
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <button type="button" onClick={() => setAnexando(true)}
+            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-blue-700">
+            <FileUp className="h-4 w-4" aria-hidden /> Anexar extrato
+          </button>
           <div role="tablist" aria-label="Seções do Financeiro" className="flex w-full gap-1 rounded-xl bg-slate-100 p-1 sm:inline-flex sm:w-auto">
             {ABAS.map(a => (
               <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => escolherAba(a.id)}
@@ -98,6 +104,7 @@ export default function FinanceiroPage() {
                 {a.rotulo}
               </button>
             ))}
+          </div>
           </div>
         </div>
       </header>
@@ -132,9 +139,6 @@ export default function FinanceiroPage() {
               <ResumoTab pessoas={pessoas} categorias={categorias} idPessoa={idPessoaEfetivo}
                 onGerenciarCadastros={() => setCadastros(true)} onVerExtrato={() => escolherAba("extrato")} />
             )}
-            {aba === "anexar" && (
-              <AnexarExtratoTab categorias={categorias} idPessoa={idPessoaEfetivo} onAlterado={() => void carregarCadastros(true)} onVerExtrato={() => escolherAba("extrato")} />
-            )}
             {aba === "extrato" && (
               <ExtratoTab pessoas={pessoas} categorias={categorias} idPessoa={idPessoaEfetivo} onGerenciarCadastros={() => setCadastros(true)} />
             )}
@@ -148,6 +152,12 @@ export default function FinanceiroPage() {
           </>
         )}
       </main>
+
+      {anexando && !carregando && !semPermissao && !erro && (
+        <AnexarExtratoModal categorias={categorias} idPessoa={idPessoaEfetivo} onAlterado={() => void carregarCadastros(true)}
+          onVerExtrato={() => { setAnexando(false); escolherAba("extrato"); }}
+          onFechar={() => { setAnexando(false); if (params.get("aba") === "anexar") escolherAba("resumo"); }} />
+      )}
 
       {cadastros && (
         <CadastrosFinanceiroModal pessoas={pessoas} categorias={categorias} onAlterado={() => void carregarCadastros(true)} onFechar={() => setCadastros(false)} />

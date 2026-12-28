@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extratoCobreOMes, fraseDaImportacao, podeDesfazer, problemaDoArquivo } from './financeiroImportacao.ts';
+import { achadosEmOrdem, contasUsadas, extratoCobreOMes, fraseDaImportacao, podeDesfazer, problemaDoArquivo } from './financeiroImportacao.ts';
 import type { FinanceiroImportacao } from '@/shared/types';
 
 const base: FinanceiroImportacao = {
@@ -20,7 +20,7 @@ test('aceita os formatos que o servidor lê e recusa o resto antes de enviar', (
 test('a frase diz o que entrou, o que já existia e o período', () => {
   assert.equal(fraseDaImportacao(base), '3 lançamentos novos (01/11/2026 a 30/11/2026).');
   assert.equal(fraseDaImportacao({ ...base, qtLancadas: 1, qtRepetidas: 2, qtMesFechado: 1, dtFim: '01/11/2026' }),
-    '1 lançamento novo, 2 já estavam no NordTool, 1 ficou de fora por ser de mês fechado (01/11/2026).');
+    '1 lançamento novo, 2 repetidos de outro extrato, 1 ficou de fora por ser de mês fechado (01/11/2026).');
 });
 
 test('desfazer só para importação concluída com lançamentos', () => {
@@ -36,4 +36,22 @@ test('o extrato cobre o mês quando chega perto do último dia', () => {
   assert.equal(extratoCobreOMes([{ ...base, dtFim: '27/11/2026' }], '2026-11'), true);
   assert.equal(extratoCobreOMes([{ ...base, cdSituacao: 'DESFEITA' }], '2026-11'), false);
   assert.equal(extratoCobreOMes([{ ...base, dtInicio: '15/02/2026', dtFim: '25/02/2026' }], '2026-02'), true);
+});
+
+test('a frase conta o que a conferência achou (SPEC-39 E13 a E15)', () => {
+  assert.equal(fraseDaImportacao({ ...base, qtLancadas: 4, qtJaLancadas: 2, qtTransferencias: 1, qtCategoriasNovas: 2, qtRevisar: 1 }),
+    '4 lançamentos novos, 2 já estavam lançados à mão, 1 transferência entre suas contas, 2 categorias novas, 1 para revisar (01/11/2026 a 30/11/2026).');
+});
+
+test('sugere as contas já usadas sem repetir', () => {
+  assert.deepEqual(contasUsadas([{ ...base, nmConta: 'Banco Beta' }, { ...base, nmConta: 'banco beta' }, { ...base, nmConta: 'Banco Alfa' }, base]),
+    ['Banco Alfa', 'Banco Beta']);
+});
+
+test('o que pede revisão vem primeiro', () => {
+  const a = (cdAchado: 'JA_LANCADA' | 'REVISAR' | 'TRANSFERENCIA' | 'TRANSFERENCIA_POSSIVEL' | 'CATEGORIA_NOVA') =>
+    ({ cdAchado, idLancamento: 1, dtLancamento: '01/11/2026', dsLancamento: 'X', vlLancamento: 1, cdTipo: 'SAIDA' as const, dsMotivo: '' });
+  assert.deepEqual(achadosEmOrdem([a('CATEGORIA_NOVA'), a('JA_LANCADA'), a('REVISAR'), a('TRANSFERENCIA'), a('TRANSFERENCIA_POSSIVEL')]).map(x => x.cdAchado),
+    ['REVISAR', 'TRANSFERENCIA_POSSIVEL', 'TRANSFERENCIA', 'JA_LANCADA', 'CATEGORIA_NOVA']);
+  assert.deepEqual(achadosEmOrdem(undefined), []);
 });

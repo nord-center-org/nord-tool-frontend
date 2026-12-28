@@ -292,6 +292,11 @@ export interface FinanceiroLancamento {
   nmUsuarioCriacao: string | null;
   /** Revisão para controle de concorrência. */
   nrVersao: number;
+  /** SPEC-39 E13 e E14: conta do extrato (nula nos manuais), marca de revisar e transferência entre contas próprias. */
+  nmConta?: string | null;
+  inRevisar?: boolean;
+  dsRevisar?: string | null;
+  inTransferencia?: boolean;
 }
 
 export interface FinanceiroResumo {
@@ -531,6 +536,28 @@ export interface FinanceiroImportacao {
   cdSituacao: 'CONCLUIDA' | 'DESFEITA';
   /** dd/MM/yyyy HH:mm */
   dhCriacao: string | null;
+  /** SPEC-39 E13 a E15: de que conta é o extrato e o que a conferência achou. */
+  nmConta?: string | null;
+  qtJaLancadas?: number;
+  qtTransferencias?: number;
+  qtRevisar?: number;
+  qtCategoriasNovas?: number;
+  /** Só na resposta da importação. */
+  achados?: FinanceiroAchado[];
+}
+
+/** Algo que a conferência do extrato achou (SPEC-39 E13 a E15). */
+export interface FinanceiroAchado {
+  cdAchado: 'JA_LANCADA' | 'REVISAR' | 'TRANSFERENCIA' | 'TRANSFERENCIA_POSSIVEL' | 'CATEGORIA_NOVA';
+  idLancamento: number | null;
+  /** dd/MM/yyyy */
+  dtLancamento: string | null;
+  dsLancamento: string | null;
+  vlLancamento: number;
+  cdTipo: TipoFluxo;
+  dsMotivo: string;
+  /** TRANSFERENCIA_POSSIVEL: o outro lado, para "É transferência". */
+  idLancamentoPar?: number | null;
 }
 
 /** Importados ainda em "A classificar" com a mesma descrição (SPEC-39 E05). */
