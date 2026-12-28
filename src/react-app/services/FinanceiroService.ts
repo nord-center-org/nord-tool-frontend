@@ -13,6 +13,8 @@ import type {
   FinanceiroRecorrencia,
   FinanceiroRecorrenteSugerido,
   FinanceiroAnalise,
+  FinanceiroPerfilInvestidor,
+  FinanceiroPerguntaPerfil,
   FinanceiroResumo,
   FinanceiroSugestaoCategoria,
   RegraData,
@@ -193,6 +195,11 @@ export const financeiroService = {
     const qs = q.toString();
     return apiFetch<FinanceiroAnalise>(`${BASE}/analise/${competencia}${qs ? `?${qs}` : ""}`);
   },
+  perfilInvestidor: () => apiFetch<FinanceiroPerfilInvestidor | null>(`${BASE}/perfil-investidor`),
+  questionarioPerfil: async (): Promise<FinanceiroPerguntaPerfil[]> =>
+    (await apiFetch<FinanceiroPerguntaPerfil[]>(`${BASE}/perfil-investidor/questionario`)) ?? [],
+  responderPerfil: (respostas: Record<string, string>) =>
+    apiFetch<FinanceiroPerfilInvestidor>(`${BASE}/perfil-investidor`, { method: "POST", body: json({ respostas }) }),
   gerarRecorrencias: (competencia: string) =>
     apiFetch<{ competencia: string; criados: number }>(`${BASE}/recorrencias/gerar/${competencia}`, { method: "POST" }),
 
