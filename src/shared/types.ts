@@ -398,6 +398,37 @@ export interface FinanceiroRecorrenteSugerido {
   qtMeses: number;
 }
 
+/** Uma categoria de saída na análise do passado (SPEC-39 E09). */
+export interface FinanceiroAnaliseCategoria {
+  idCategoria: number;
+  nmCategoria: string;
+  vlMedia3: number;
+  vlMedia6: number;
+  vlMediana6: number;
+  cdTendencia: 'SUBINDO' | 'ESTAVEL' | 'CAINDO';
+  /** yyyy-MM */
+  mesesForaDaCurva: string[];
+  /** Já fixo para o mês (recorrências de saída). */
+  vlProjetado: number;
+  vlSugerido: number;
+}
+
+/** Análise dos 6 meses antes da competência e gasto sugerido para ela (SPEC-39 E09). */
+export interface FinanceiroAnalise {
+  /** yyyy-MM */
+  competencia: string;
+  qtMesesAnalisados: number;
+  cdOrigemEntradas: 'RECORRENCIAS' | 'MEDIANA';
+  vlEntradas: number;
+  pcReserva: number;
+  vlReserva: number;
+  vlLimite: number;
+  vlSomaMedianas: number;
+  fatorAjuste: number;
+  vlSomaSugerido: number;
+  categorias: FinanceiroAnaliseCategoria[];
+}
+
 /** Um extrato anexado (SPEC-39): o que entrou, o que já existia e o que ficou para classificar. */
 export interface FinanceiroImportacao {
   idImportacao: number;

@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-28-financeiro-proximo-mes",
+    data: "2026-12-28",
+    titulo: "Quanto gastar no mês que vem",
+    texto: "O Resumo do Financeiro agora sugere quanto gastar em cada categoria no próximo mês, pelos seis meses anteriores, e mostra a conta: tendência, meses fora da curva e quanto fica guardado das entradas.",
+    onde: { rotulo: "Pessoal → Gestão financeira → Resumo", caminho: "/gestao/financeiro" },
+  },
+  {
     id: "2026-12-27-financeiro-recorrentes",
     data: "2026-12-27",
     titulo: "Financeiro acha o que se repete",
