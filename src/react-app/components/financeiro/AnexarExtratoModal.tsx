@@ -154,6 +154,17 @@ export default function AnexarExtratoModal({ categorias, idPessoa, onAlterado, o
                     className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50">
                     <Check className="h-3.5 w-3.5" aria-hidden /> Está certo
                   </button>
+                ) : a.cdAchado === "TRANSFERENCIA_POSSIVEL" && a.idLancamento && a.idLancamentoPar ? (
+                  <span className="flex flex-wrap gap-1">
+                    <button type="button" onClick={() => void resolver(a, () => financeiroService.eTransferencia(a.idLancamento as number, a.idLancamentoPar as number), "Transferência")}
+                      className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50">
+                      <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden /> É transferência
+                    </button>
+                    <button type="button" onClick={() => void resolver(a, () => financeiroService.marcarRevisado(a.idLancamento as number), "Mantido")}
+                      className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50">
+                      <Check className="h-3.5 w-3.5" aria-hidden /> Não é
+                    </button>
+                  </span>
                 ) : a.cdAchado === "TRANSFERENCIA" && a.idLancamento ? (
                   <button type="button" onClick={() => void resolver(a, () => financeiroService.naoETransferencia(a.idLancamento as number), "Voltou para \"A classificar\"")}
                     className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50">

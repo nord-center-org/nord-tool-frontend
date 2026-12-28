@@ -235,6 +235,9 @@ export const financeiroService = {
   /** SPEC-39 E14: os dois lados do par voltam a contar como entrada e saída. */
   naoETransferencia: (idLancamento: number) =>
     apiFetch<{ inTransferencia: boolean }>(`${BASE}/importacoes/lancamentos/${idLancamento}/nao-e-transferencia`, { method: "POST" }),
+  /** SPEC-39 E14: "É transferência": pareia a saída e a entrada no mesmo valor. */
+  eTransferencia: (idLancamento: number, idPar: number) =>
+    apiFetch<{ inTransferencia: boolean }>(`${BASE}/importacoes/lancamentos/${idLancamento}/transferencia/${idPar}`, { method: "POST" }),
   desfazerImportacao: (id: number) =>
     apiFetch<FinanceiroImportacao>(`${BASE}/importacoes/${id}/desfazer`, { method: "POST" }),
   /** Grupos de importados em "A classificar", para ensinar a categoria. */

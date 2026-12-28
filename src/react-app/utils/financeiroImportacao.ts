@@ -68,11 +68,12 @@ export const ROTULO_ACHADO: Record<FinanceiroAchado["cdAchado"], string> = {
   JA_LANCADA: "Já estava lançado",
   REVISAR: "Para revisar",
   TRANSFERENCIA: "Transferência entre contas",
+  TRANSFERENCIA_POSSIVEL: "Pode ser transferência",
   CATEGORIA_NOVA: "Categoria nova",
 };
 
 /** O que a pessoa precisa olhar primeiro: revisar, depois transferências, depois o resto. */
 export function achadosEmOrdem(achados: FinanceiroAchado[] | undefined): FinanceiroAchado[] {
-  const ordem: FinanceiroAchado["cdAchado"][] = ["REVISAR", "TRANSFERENCIA", "JA_LANCADA", "CATEGORIA_NOVA"];
+  const ordem: FinanceiroAchado["cdAchado"][] = ["REVISAR", "TRANSFERENCIA_POSSIVEL", "TRANSFERENCIA", "JA_LANCADA", "CATEGORIA_NOVA"];
   return [...(achados ?? [])].sort((a, b) => ordem.indexOf(a.cdAchado) - ordem.indexOf(b.cdAchado));
 }

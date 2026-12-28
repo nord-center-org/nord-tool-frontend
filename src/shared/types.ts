@@ -548,7 +548,7 @@ export interface FinanceiroImportacao {
 
 /** Algo que a conferência do extrato achou (SPEC-39 E13 a E15). */
 export interface FinanceiroAchado {
-  cdAchado: 'JA_LANCADA' | 'REVISAR' | 'TRANSFERENCIA' | 'CATEGORIA_NOVA';
+  cdAchado: 'JA_LANCADA' | 'REVISAR' | 'TRANSFERENCIA' | 'TRANSFERENCIA_POSSIVEL' | 'CATEGORIA_NOVA';
   idLancamento: number | null;
   /** dd/MM/yyyy */
   dtLancamento: string | null;
@@ -556,6 +556,8 @@ export interface FinanceiroAchado {
   vlLancamento: number;
   cdTipo: TipoFluxo;
   dsMotivo: string;
+  /** TRANSFERENCIA_POSSIVEL: o outro lado, para "É transferência". */
+  idLancamentoPar?: number | null;
 }
 
 /** Importados ainda em "A classificar" com a mesma descrição (SPEC-39 E05). */

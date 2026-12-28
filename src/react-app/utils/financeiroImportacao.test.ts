@@ -49,9 +49,9 @@ test('sugere as contas já usadas sem repetir', () => {
 });
 
 test('o que pede revisão vem primeiro', () => {
-  const a = (cdAchado: 'JA_LANCADA' | 'REVISAR' | 'TRANSFERENCIA' | 'CATEGORIA_NOVA') =>
+  const a = (cdAchado: 'JA_LANCADA' | 'REVISAR' | 'TRANSFERENCIA' | 'TRANSFERENCIA_POSSIVEL' | 'CATEGORIA_NOVA') =>
     ({ cdAchado, idLancamento: 1, dtLancamento: '01/11/2026', dsLancamento: 'X', vlLancamento: 1, cdTipo: 'SAIDA' as const, dsMotivo: '' });
-  assert.deepEqual(achadosEmOrdem([a('CATEGORIA_NOVA'), a('JA_LANCADA'), a('REVISAR'), a('TRANSFERENCIA')]).map(x => x.cdAchado),
-    ['REVISAR', 'TRANSFERENCIA', 'JA_LANCADA', 'CATEGORIA_NOVA']);
+  assert.deepEqual(achadosEmOrdem([a('CATEGORIA_NOVA'), a('JA_LANCADA'), a('REVISAR'), a('TRANSFERENCIA'), a('TRANSFERENCIA_POSSIVEL')]).map(x => x.cdAchado),
+    ['REVISAR', 'TRANSFERENCIA_POSSIVEL', 'TRANSFERENCIA', 'JA_LANCADA', 'CATEGORIA_NOVA']);
   assert.deepEqual(achadosEmOrdem(undefined), []);
 });
