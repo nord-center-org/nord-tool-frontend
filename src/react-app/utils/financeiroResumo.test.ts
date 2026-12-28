@@ -36,3 +36,11 @@ test("últimos lançamentos: mais recentes primeiro", () => {
   const a = l("SAIDA", "A", 1, true, "01/10/2026"), b = l("SAIDA", "B", 1, true, "15/10/2026"), c = l("SAIDA", "C", 1, true, "15/10/2026");
   assert.deepEqual(ultimos([a, b, c], 2).map(x => x.nmCategoria), ["C", "B"]);
 });
+
+test("transferência entre contas próprias não entra no que entrou nem no que saiu (SPEC-39 E14)", () => {
+  const r = resumirMes([l("ENTRADA", "Salário", 5000), { ...l("SAIDA", "Transferência entre contas", 500), inTransferencia: true },
+    { ...l("ENTRADA", "Transferência entre contas", 500), inTransferencia: true }, l("SAIDA", "Mercado", 300)]);
+  assert.equal(r.entrou, 5000);
+  assert.equal(r.saiu, 300);
+  assert.deepEqual(r.maioresGastos.map(g => g.categoria), ["Mercado"]);
+});

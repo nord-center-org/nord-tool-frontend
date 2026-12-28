@@ -37,6 +37,8 @@ export interface ItemFinanceiro {
   nrParcela?: number | null;
   qtParcela?: number | null;
   nmUsuarioCriacao?: string | null;
+  /** SPEC-39 E14: transferência entre contas próprias não é gasto nem receita. */
+  inTransferencia?: boolean;
 }
 
 export interface TotaisFinanceiro {
@@ -62,6 +64,7 @@ const centavos = (valor: number) => Math.round((valor || 0) * 100);
 export function totaisFinanceiro(itens: ItemFinanceiro[]): TotaisFinanceiro {
   let entradas = 0, saidas = 0, entradasRealizadas = 0, saidasRealizadas = 0, qtRealizados = 0;
   for (const item of itens) {
+    if (item.inTransferencia) continue;
     const c = centavos(item.vlLancamento);
     if (item.cdTipo === "ENTRADA") {
       entradas += c;

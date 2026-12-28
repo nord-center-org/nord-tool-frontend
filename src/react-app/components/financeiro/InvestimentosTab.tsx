@@ -3,6 +3,7 @@ import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronRight, Download, Load
 
 import type { FinanceiroAtivo, FinanceiroInvestimentos, FinanceiroPessoa } from "@/shared/types";
 import { AtivoModal, OperacaoModal, ProventoModal } from "@/react-app/components/financeiro/InvestimentoModais";
+import MelhorAporte from "@/react-app/components/financeiro/MelhorAporte";
 import { financeiroService, type OperacaoForm, type ProventoForm } from "@/react-app/services/FinanceiroService";
 import { formatarMoeda } from "@/react-app/utils/casamento";
 import { INTERVALO_COTACAO_MS, proximosProventos, sinalResultado, textoCotacao, textoPercentual } from "@/react-app/utils/investimentos";
@@ -118,7 +119,7 @@ export default function InvestimentosTab({ pessoas, idPessoa }: InvestimentosTab
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-xs text-slate-500" role="status">
           {atualizando && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Atualizando" />}
-          {dados && (dados.cotacaoAoVivo ? `Cotações ao vivo · conferido às ${hora}` : `Sem cotação ao vivo agora · conferido às ${hora}`)}
+          {dados && (dados.cotacaoAoVivo ? `Cotações ao vivo · conferido às ${hora} · até 30 min de atraso` : `Sem cotação ao vivo agora · conferido às ${hora}`)}
         </p>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => void carregar(true)} disabled={atualizando} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">
@@ -157,6 +158,8 @@ export default function InvestimentosTab({ pessoas, idPessoa }: InvestimentosTab
             <Resumo rotulo="A receber no mês" valor={formatarMoeda(dados.vlAReceberMes)} detalhe="Proventos com pagamento neste mês" />
             <Resumo rotulo="A receber (total)" valor={formatarMoeda(dados.vlAReceber)} detalhe={proximos[0] ? `Próximo: ${proximos[0].ativo.cdTicker} em ${proximos[0].provento.dtPagamento}` : "Nenhum provento a pagar"} />
           </div>
+
+          <MelhorAporte idPessoa={idPessoa} versao={atualizadoEm?.getTime() ?? 0} />
 
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
             <table className="w-full min-w-[56rem] text-sm">

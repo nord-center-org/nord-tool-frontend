@@ -3,6 +3,7 @@ import type {
   FinanceiroConfiguracao,
   FinanceiroAtivo,
   FinanceiroFechamento,
+  FinanceiroImportacao,
   FinanceiroLancamento,
   FinanceiroLeitura,
   FinanceiroInvestimentos,
@@ -10,7 +11,14 @@ import type {
   FinanceiroPessoa,
   FinanceiroProjecaoMes,
   FinanceiroRecorrencia,
+  FinanceiroRecorrenteSugerido,
+  FinanceiroAnalise,
+  FinanceiroAporte,
+  FinanceiroProspeccao,
+  FinanceiroPerfilInvestidor,
+  FinanceiroPerguntaPerfil,
   FinanceiroResumo,
+  FinanceiroSugestaoCategoria,
   RegraData,
   SituacaoFinanceiro,
   TipoFluxo,
@@ -179,8 +187,67 @@ export const financeiroService = {
     apiFetch<FinanceiroRecorrencia>(`${BASE}/recorrencias`, { method: "POST", body: json(form) }),
   atualizarRecorrencia: (id: number, form: RecorrenciaForm) =>
     apiFetch<FinanceiroRecorrencia>(`${BASE}/recorrencias/${id}`, { method: "PUT", body: json(form) }),
+  /** SPEC-39 E07: o que se repete todo mês nos lançamentos e ainda não é recorrência. */
+  recorrentesSugeridos: async (idPessoa?: number): Promise<FinanceiroRecorrenteSugerido[]> =>
+    (await apiFetch<FinanceiroRecorrenteSugerido[]>(`${BASE}/recorrencias/sugeridas${idPessoa ? `?idPessoa=${idPessoa}` : ""}`)) ?? [],
+  analise: (competencia: string, idPessoa?: number, pcReserva?: number) => {
+    const q = new URLSearchParams();
+    if (idPessoa) q.set("idPessoa", String(idPessoa));
+    if (pcReserva !== undefined) q.set("pcReserva", String(pcReserva));
+    const qs = q.toString();
+    return apiFetch<FinanceiroAnalise>(`${BASE}/analise/${competencia}${qs ? `?${qs}` : ""}`);
+  },
+  aporte: (idPessoa: number | undefined, alvos: string, pesos: string) => {
+    const q = new URLSearchParams();
+    if (idPessoa) q.set("idPessoa", String(idPessoa));
+    if (alvos) q.set("alvos", alvos);
+    if (pesos) q.set("pesos", pesos);
+    const qs = q.toString();
+    return apiFetch<FinanceiroAporte>(`${BASE}/investimentos/aporte${qs ? `?${qs}` : ""}`);
+  },
+  prospeccao: (valor: number, anos: number, pcCdb: number, pcLci: number) =>
+    apiFetch<FinanceiroProspeccao>(`${BASE}/prospeccao?${new URLSearchParams({
+      valor: String(valor), anos: String(anos), pcCdb: String(pcCdb), pcLci: String(pcLci),
+    }).toString()}`),
+  perfilInvestidor: () => apiFetch<FinanceiroPerfilInvestidor | null>(`${BASE}/perfil-investidor`),
+  questionarioPerfil: async (): Promise<FinanceiroPerguntaPerfil[]> =>
+    (await apiFetch<FinanceiroPerguntaPerfil[]>(`${BASE}/perfil-investidor/questionario`)) ?? [],
+  responderPerfil: (respostas: Record<string, string>) =>
+    apiFetch<FinanceiroPerfilInvestidor>(`${BASE}/perfil-investidor`, { method: "POST", body: json({ respostas }) }),
   gerarRecorrencias: (competencia: string) =>
     apiFetch<{ competencia: string; criados: number }>(`${BASE}/recorrencias/gerar/${competencia}`, { method: "POST" }),
+
+  // ---------- importação de extrato (SPEC-39) ----------
+
+  /** Anexa o extrato (OFX, CSV, XLSX ou PDF): o servidor lança tudo e devolve o resumo. */
+  importarExtrato: (arquivo: File, idPessoa?: number, conta?: string) => {
+    const corpo = new FormData();
+    corpo.append("arquivo", arquivo);
+    if (idPessoa) corpo.append("idPessoa", String(idPessoa));
+    if (conta?.trim()) corpo.append("conta", conta.trim());
+    return apiFetch<FinanceiroImportacao>(`${BASE}/importacoes`, { method: "POST", body: corpo });
+  },
+  importacoes: async (): Promise<FinanceiroImportacao[]> =>
+    (await apiFetch<FinanceiroImportacao[]>(`${BASE}/importacoes`)) ?? [],
+  /** SPEC-39 E13: o lançamento marcado "Revisar" está certo. */
+  marcarRevisado: (idLancamento: number) =>
+    apiFetch<{ inRevisado: boolean }>(`${BASE}/importacoes/lancamentos/${idLancamento}/revisado`, { method: "POST" }),
+  /** SPEC-39 E14: os dois lados do par voltam a contar como entrada e saída. */
+  naoETransferencia: (idLancamento: number) =>
+    apiFetch<{ inTransferencia: boolean }>(`${BASE}/importacoes/lancamentos/${idLancamento}/nao-e-transferencia`, { method: "POST" }),
+  /** SPEC-39 E14: "É transferência": pareia a saída e a entrada no mesmo valor. */
+  eTransferencia: (idLancamento: number, idPar: number) =>
+    apiFetch<{ inTransferencia: boolean }>(`${BASE}/importacoes/lancamentos/${idLancamento}/transferencia/${idPar}`, { method: "POST" }),
+  desfazerImportacao: (id: number) =>
+    apiFetch<FinanceiroImportacao>(`${BASE}/importacoes/${id}/desfazer`, { method: "POST" }),
+  /** Grupos de importados em "A classificar", para ensinar a categoria. */
+  sugestoesDeCategoria: async (): Promise<FinanceiroSugestaoCategoria[]> =>
+    (await apiFetch<FinanceiroSugestaoCategoria[]>(`${BASE}/importacoes/categorias`)) ?? [],
+  /** Grava a regra e move os importados com essa descrição; devolve quantos mudaram. */
+  ensinarCategoria: async (dsPadrao: string, cdTipo: TipoFluxo, idCategoria: number): Promise<number> =>
+    (await apiFetch<{ qtReclassificados: number }>(`${BASE}/importacoes/categorias`, {
+      method: "POST", body: json({ dsPadrao, cdTipo, idCategoria }),
+    }))?.qtReclassificados ?? 0,
 
   // ---------- investimentos ----------
 
