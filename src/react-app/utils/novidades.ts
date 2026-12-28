@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-27-wilddraw-rodada1",
+    data: "2026-12-27",
+    titulo: "Wilddraw: combate em movimento",
+    texto: "Ataque sem parar de correr, use duas cargas de esquiva e conheça o Jardim em uma nova perspectiva. A Arena é PvE por pontos, e a campanha segue por capítulos sem fim fixo.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-24-app-android-versao-prs",
     data: "2026-12-24",
     titulo: "App na versão 1.1.0.0",

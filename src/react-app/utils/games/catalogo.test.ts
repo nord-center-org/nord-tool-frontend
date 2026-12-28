@@ -25,7 +25,7 @@ test("os 31 jogos públicos usam exclusivamente os nomes escolhidos, sem sufixo 
     defesa: "Tower Defense", encaixe: "Tetris", masmorra: "Dungeon Knight", futebol: "Street Soccer",
     naval: "Naval war", horda: "Last Horde", tycoon: "New Business", kart: "Nord Kart",
     domino: "Dominó", micro: "Nord Grand Prix", run: "1945", parkour: "Parkour", pescaria: "Deep fishing",
-    arkanoid: "Arkanoid", hexagonos: "Splef Paf", tanques: "Tank war", torres: "Worms", limiar: "Arqueiros", truco: "Truco",
+    arkanoid: "Arkanoid", hexagonos: "Splef Paf", tanques: "Tank war", torres: "Worms", limiar: "Wilddraw", truco: "Truco",
   };
   assert.deepEqual(Object.fromEntries(JOGOS_DA_VITRINE.map(j => [j.id, j.nome])), aprovados);
   const proibidos = /krunker|gta|overcooked|uno\b|bomberman|mario|tetris|fall guys|battleship/i;
