@@ -384,7 +384,6 @@ export interface FinanceiroRecorrencia {
   nrVersao: number;
 }
 
-/** Valor parcial da fatura numa data (uma leitura por dia). */
 /** Um extrato anexado (SPEC-39): o que entrou, o que já existia e o que ficou para classificar. */
 export interface FinanceiroImportacao {
   idImportacao: number;
@@ -412,6 +411,7 @@ export interface FinanceiroSugestaoCategoria {
   dsExemplo: string;
 }
 
+/** Valor parcial da fatura numa data (uma leitura por dia). */
 export interface FinanceiroLeitura {
   /** dd/MM/yyyy */
   dtLeitura: string;
