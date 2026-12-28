@@ -12,6 +12,7 @@ import type {
   FinanceiroProjecaoMes,
   FinanceiroRecorrencia,
   FinanceiroResumo,
+  FinanceiroSugestaoCategoria,
   RegraData,
   SituacaoFinanceiro,
   TipoFluxo,
@@ -196,6 +197,14 @@ export const financeiroService = {
     (await apiFetch<FinanceiroImportacao[]>(`${BASE}/importacoes`)) ?? [],
   desfazerImportacao: (id: number) =>
     apiFetch<FinanceiroImportacao>(`${BASE}/importacoes/${id}/desfazer`, { method: "POST" }),
+  /** Grupos de importados em "A classificar", para ensinar a categoria. */
+  sugestoesDeCategoria: async (): Promise<FinanceiroSugestaoCategoria[]> =>
+    (await apiFetch<FinanceiroSugestaoCategoria[]>(`${BASE}/importacoes/categorias`)) ?? [],
+  /** Grava a regra e move os importados com essa descrição; devolve quantos mudaram. */
+  ensinarCategoria: async (dsPadrao: string, cdTipo: TipoFluxo, idCategoria: number): Promise<number> =>
+    (await apiFetch<{ qtReclassificados: number }>(`${BASE}/importacoes/categorias`, {
+      method: "POST", body: json({ dsPadrao, cdTipo, idCategoria }),
+    }))?.qtReclassificados ?? 0,
 
   // ---------- investimentos ----------
 
