@@ -31,3 +31,21 @@ export function fraseDaImportacao(i: FinanceiroImportacao): string {
 export function podeDesfazer(i: FinanceiroImportacao): boolean {
   return i.cdSituacao === "CONCLUIDA" && i.qtLancadas > 0;
 }
+
+/** dd/MM/yyyy → yyyy-MM-dd (vazio se não for data). */
+function iso(dataBr: string | null): string {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dataBr ?? "");
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+}
+
+/**
+ * SPEC-39 E08: um extrato já anexado chega até o fim do mês (yyyy-MM), com folga de 3 dias porque o último dia
+ * pode não ter movimentação. Então o mês pode ser conferido e fechado sem esperar o dia de conferência.
+ */
+export function extratoCobreOMes(importacoes: FinanceiroImportacao[], competencia: string): boolean {
+  const [ano, mes] = competencia.split("-").map(Number);
+  if (!ano || !mes) return false;
+  const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+  const limite = `${competencia}-${String(Math.max(1, ultimo - 3)).padStart(2, "0")}`;
+  return importacoes.some(i => i.cdSituacao === "CONCLUIDA" && i.qtLinhas > 0 && iso(i.dtFim) >= limite && iso(i.dtInicio) <= `${competencia}-31`);
+}
