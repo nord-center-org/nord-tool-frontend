@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, Settings } from "lucide-react";
 import * as XLSX from "xlsx";
 
-import type { FinanceiroCategoria, FinanceiroConfiguracao, FinanceiroPessoa, FinanceiroProjecaoMes } from "@/shared/types";
+import type { FinanceiroCategoria, FinanceiroConfiguracao, FinanceiroImportacao, FinanceiroPessoa, FinanceiroProjecaoMes } from "@/shared/types";
 import ConfiguracaoFinanceiroModal from "@/react-app/components/financeiro/ConfiguracaoFinanceiroModal";
 import FaturaCard from "@/react-app/components/financeiro/FaturaCard";
 import LancamentoFinanceiroModal from "@/react-app/components/financeiro/LancamentoFinanceiroModal";
@@ -12,6 +12,7 @@ import { financeiroService, type LancamentoFinanceiroForm } from "@/react-app/se
 import { hojeSaoPaulo } from "@/react-app/utils/caixinha";
 import { competenciaDaData, deslocarMes, rotuloMes } from "@/react-app/utils/financeiro";
 import { avisoConferencia, linhasFechamento, mesCentralPadrao, mesesDoPainel } from "@/react-app/utils/financeiroConta";
+import { extratoCobreOMes } from "@/react-app/utils/financeiroImportacao";
 
 interface DashboardTabProps {
   pessoas: FinanceiroPessoa[];
@@ -43,6 +44,7 @@ export default function DashboardTab({ pessoas, categorias, idPessoa, onGerencia
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [ajustes, setAjustes] = useState(false);
   const [novaFatura, setNovaFatura] = useState<number | null>(null);
+  const [importacoes, setImportacoes] = useState<FinanceiroImportacao[]>([]);
 
   const carregar = useCallback(async (silencioso = false) => {
     if (silencioso) setAtualizando(true); else setCarregando(true);
@@ -62,6 +64,13 @@ export default function DashboardTab({ pessoas, categorias, idPessoa, onGerencia
   }, [anterior, atual, idPessoa]);
 
   useEffect(() => { void carregar(); }, [carregar]);
+
+  // SPEC-39 E08: com o extrato do mês inteiro anexado, o aviso de fechar não espera o dia de conferência.
+  useEffect(() => {
+    let ativo = true;
+    financeiroService.importacoes().then(l => { if (ativo) setImportacoes(l); }).catch(() => { /* sem a lista, vale o aviso de sempre */ });
+    return () => { ativo = false; };
+  }, []);
 
   // Mês passado já fechado: o par passa a ser ele | mês corrente (em projeção). Só ajusta na abertura da tela.
   useEffect(() => {
@@ -126,7 +135,9 @@ export default function DashboardTab({ pessoas, categorias, idPessoa, onGerencia
     XLSX.writeFile(livro, `NordTool_Fechamento_${mes.competencia}.xlsx`);
   };
 
-  const lembrete = avisoConferencia(hoje, config?.nrDiaConferencia ?? 8, dir, atual, atual === mesPassado);
+  const lembrete = avisoConferencia(hoje, config?.nrDiaConferencia ?? 8, dir, atual, atual === mesPassado)
+    ?? (atual === mesPassado && dir && !dir.fechado && extratoCobreOMes(importacoes, atual)
+      ? `O extrato de ${rotuloMes(atual)} já está todo no NordTool: confira os valores e feche o mês.` : null);
   const projetadoFatura = dir ? dir.saidas.filter(l => l.cdProjecao === "RITMO_FATURA").reduce((s, l) => s + l.projetado, 0) : null;
 
   return (

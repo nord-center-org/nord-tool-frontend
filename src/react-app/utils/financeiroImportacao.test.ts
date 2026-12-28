@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fraseDaImportacao, podeDesfazer, problemaDoArquivo } from './financeiroImportacao.ts';
+import { extratoCobreOMes, fraseDaImportacao, podeDesfazer, problemaDoArquivo } from './financeiroImportacao.ts';
 import type { FinanceiroImportacao } from '@/shared/types';
 
 const base: FinanceiroImportacao = {
@@ -26,4 +26,13 @@ test('desfazer só para importação concluída com lançamentos', () => {
   assert.equal(podeDesfazer(base), true);
   assert.equal(podeDesfazer({ ...base, cdSituacao: 'DESFEITA' }), false);
   assert.equal(podeDesfazer({ ...base, qtLancadas: 0 }), false);
+});
+
+test('o extrato cobre o mês quando chega perto do último dia', () => {
+  assert.equal(extratoCobreOMes([base], '2026-11'), true);
+  assert.equal(extratoCobreOMes([{ ...base, dtFim: '20/11/2026' }], '2026-11'), false);
+  assert.equal(extratoCobreOMes([{ ...base, dtInicio: '01/12/2026', dtFim: '31/12/2026' }], '2026-11'), false);
+  assert.equal(extratoCobreOMes([{ ...base, dtFim: '27/11/2026' }], '2026-11'), true);
+  assert.equal(extratoCobreOMes([{ ...base, cdSituacao: 'DESFEITA' }], '2026-11'), false);
+  assert.equal(extratoCobreOMes([{ ...base, dtInicio: '15/02/2026', dtFim: '25/02/2026' }], '2026-02'), true);
 });
