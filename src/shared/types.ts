@@ -403,6 +403,15 @@ export interface FinanceiroImportacao {
   dhCriacao: string | null;
 }
 
+/** Importados ainda em "A classificar" com a mesma descrição (SPEC-39 E05). */
+export interface FinanceiroSugestaoCategoria {
+  dsPadrao: string;
+  cdTipo: TipoFluxo;
+  qtLancamentos: number;
+  vlTotal: number;
+  dsExemplo: string;
+}
+
 export interface FinanceiroLeitura {
   /** dd/MM/yyyy */
   dtLeitura: string;
