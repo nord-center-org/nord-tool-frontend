@@ -3,7 +3,7 @@ import { criarCidadeTycoon, type PeaoTy } from "./CidadeTycoon";
 import { animarTrajetoTy, BAIRROS_TY, centroTy, CORES_TY, plantaTy } from "./MapaTycoon";
 
 export function criarVisualTycoon(box:HTMLDivElement,canvas:HTMLCanvasElement){
-  canvas.setAttribute("aria-label","Tabuleiro de Banco imobiliário");
+  canvas.setAttribute("aria-label","Tabuleiro de New Business");
   canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:12px";
   box.appendChild(canvas);
   const ctx=canvas.getContext("2d")!;

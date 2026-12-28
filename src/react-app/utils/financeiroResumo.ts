@@ -8,6 +8,8 @@ export interface LancamentoResumo {
   inRealizado: boolean;
   dtLancamento: string;
   dsLancamento: string | null;
+  /** SPEC-39 E14: transferência entre contas próprias fica fora do que entrou e saiu. */
+  inTransferencia?: boolean;
 }
 
 export interface ResumoSimples {
@@ -28,6 +30,7 @@ export function resumirMes(lancamentos: LancamentoResumo[], topo = 5): ResumoSim
   let entrou = 0, saiu = 0, faltaPagar = 0, faltaReceber = 0;
   const porCategoria = new Map<string, number>();
   for (const l of lancamentos) {
+    if (l.inTransferencia) continue;
     if (l.cdTipo === "ENTRADA") {
       entrou += l.vlLancamento;
       if (!l.inRealizado) faltaReceber += l.vlLancamento;

@@ -230,8 +230,16 @@ export default function ExtratoTab({ pessoas, categorias, idPessoa, onGerenciarC
   );
 
   const selo = (l: FinanceiroLancamento) => (
-    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${l.cdTipo === "ENTRADA" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>
-      {ROTULO_TIPO[l.cdTipo]}
+    <span className="flex flex-wrap gap-1">
+      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${l.cdTipo === "ENTRADA" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>
+        {ROTULO_TIPO[l.cdTipo]}
+      </span>
+      {l.inTransferencia && (
+        <span title="Entre suas contas: não conta como gasto nem receita" className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-700">Transferência</span>
+      )}
+      {l.inRevisar && (
+        <span title={l.dsRevisar ?? "Parece com outro lançamento"} className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700">Revisar</span>
+      )}
     </span>
   );
 
@@ -390,7 +398,8 @@ export default function ExtratoTab({ pessoas, categorias, idPessoa, onGerenciarC
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-700">{descricaoExibida(l)}{rotuloParcela(l) && <span className="ml-2 text-xs font-bold text-slate-400">{rotuloParcela(l)}</span>}</p>
-                          <p className="text-xs text-slate-400">{l.dtLancamento} · {l.nmCategoria} · {l.nmPessoa}</p>
+                          <p className="text-xs text-slate-400">{l.dtLancamento} · {l.nmCategoria} · {l.nmPessoa}{l.nmConta ? ` · ${l.nmConta}` : ""}</p>
+                          {(l.inRevisar || l.inTransferencia) && <div className="mt-1">{selo(l)}</div>}
                         </div>
                         <p className={`shrink-0 font-black tabular-nums ${classeValor(l)}`}>{formatarMoeda(valorAssinado(l))}</p>
                       </div>

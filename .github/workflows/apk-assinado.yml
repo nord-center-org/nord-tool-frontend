@@ -21,8 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # Certificado da chave do app desde o 16.0 (público; a chave e a senha ficam só nos segredos).
-      CERTIFICADO_SHA256: 1b3d7826c310b99ca99d125eb2b7feaea80c51ee88a1e3d3df8915c6ddb6a86d
+      # Certificado da chave do app desde o 1.1.9.3 (público; a chave e a senha ficam só nos segredos).
+      # Rotação de 2026-12-28, decidida pelo Nick: a chave anterior (1b3d7826…a86d) não estava nos segredos, então quem
+      # tem o app antigo desinstala e instala de novo uma vez (policies/app-android.md, exceção de 2026-12-28).
+      CERTIFICADO_SHA256: 5832aa76eaf04ec0b893c2e92c3a1d25e3fcd7329ac67eca5ef3196294bc6c2b
       APK: android/app/build/outputs/apk/release/app-release.apk
     steps:
       - name: Checkout

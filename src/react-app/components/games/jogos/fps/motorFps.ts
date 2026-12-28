@@ -20,13 +20,13 @@ const COR_ARMA: Record<Arma, string> = { pistola: "#9ca3af", rifle: "#22c55e", e
 const LARGURA_FOLHA = 128;
 const ALTURA_FOLHA = 48 * 7;
 
-/** Motor da Krunker (three.js): primeira pessoa quando a tela é de uma pessoa só; senão, a arena vista do alto. */
+/** Motor da Pixel Shot (three.js): primeira pessoa quando a tela é de uma pessoa só; senão, a arena vista do alto. */
 export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoFps, mapa: MapaFps, ganchos: GanchosMotor): MotorJogo {
   const tema = MAPAS_FPS[mapa];
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Krunker");
+  renderer.domElement.setAttribute("aria-label", "Pixel Shot");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);
   const cena = new THREE.Scene();

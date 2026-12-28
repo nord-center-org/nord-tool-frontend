@@ -3,6 +3,8 @@ import { ArrowDownCircle, ArrowUpCircle, ChevronLeft, ChevronRight, Loader2, Min
 
 import type { FinanceiroCategoria, FinanceiroLancamento, FinanceiroPessoa, TipoFluxo } from "@/shared/types";
 import LancamentoFinanceiroModal from "@/react-app/components/financeiro/LancamentoFinanceiroModal";
+import ProximoMes from "@/react-app/components/financeiro/ProximoMes";
+import RecorrentesSugeridos from "@/react-app/components/financeiro/RecorrentesSugeridos";
 import { financeiroService, type LancamentoFinanceiroForm } from "@/react-app/services/FinanceiroService";
 import { hojeSaoPaulo } from "@/react-app/utils/caixinha";
 import { formatarMoeda } from "@/react-app/utils/casamento";
@@ -147,6 +149,8 @@ export default function ResumoTab({ pessoas, categorias, idPessoa, onGerenciarCa
               )}
             </section>
           </div>
+          <ProximoMes idPessoa={idPessoa} />
+          <RecorrentesSugeridos idPessoa={idPessoa} />
         </>
       )}
 

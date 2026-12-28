@@ -1,5 +1,5 @@
 /**
- * Call of zombie: regras puras da sobrevivência cooperativa vista de cima (60 passos por segundo), de 1 a 8 jogadores.
+ * Last Horde: regras puras da sobrevivência cooperativa vista de cima (60 passos por segundo), de 1 a 8 jogadores.
  *
  * - Todos juntos contra ondas de zumbis cada vez maiores. Uma casa no meio do mapa tem 4 portas com barricadas de
  *   tábuas: os zumbis quebram as tábuas para entrar, e quem segura B perto da porta repõe tábua por tábua (e ganha).

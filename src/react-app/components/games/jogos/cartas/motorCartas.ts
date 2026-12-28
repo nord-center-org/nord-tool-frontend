@@ -33,31 +33,39 @@ export function desenharCarta(ctx: CanvasRenderingContext2D, c: Carta | null, x:
   ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
   const m = w * 0.07;
   if (!c) {
-    // Verso: preto com a elipse vermelha e a marca UNO.
+    // Verso próprio: azul-noite com os quatro quadrantes de cor e a sigla 4C.
     ctx.fillStyle = "#18181b";
     ctx.beginPath(); ctx.roundRect(x + m, y + m, w - 2 * m, h - 2 * m, r * 0.7); ctx.fill();
-    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.5);
-    ctx.fillStyle = "#e11d48"; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.3, h * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.translate(x + w / 2, y + h / 2);
+    const raio = w * 0.3;
+    ["#e11d48", "#facc15", "#22c55e", "#2563eb"].forEach((corQuadrante, i) => {
+      ctx.fillStyle = corQuadrante; ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.arc(0, 0, raio, i * Math.PI / 2, (i + 1) * Math.PI / 2); ctx.closePath(); ctx.fill();
+    });
     ctx.restore();
-    ctx.fillStyle = "#facc15";
-    ctx.font = `italic 950 ${w * .31}px system-ui, sans-serif`;
+    ctx.fillStyle = "#fafafa";
+    ctx.font = `950 ${w * .26}px system-ui, sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("UNO", x + w / 2, y + h / 2);
+    ctx.lineWidth = w * .05; ctx.strokeStyle = "#18181b";
+    ctx.strokeText("4C", x + w / 2, y + h / 2);
+    ctx.fillText("4C", x + w / 2, y + h / 2);
     ctx.restore();
     return;
   }
   const cor = corDe(c), v = valorDe(c);
   ctx.fillStyle = COR_HEX[cor];
   ctx.beginPath(); ctx.roundRect(x + m, y + m, w - 2 * m, h - 2 * m, r * 0.7); ctx.fill();
-  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.5);
+  // Face própria do Four Colors (SPEC-37): círculo reto no centro, sem o oval inclinado do jogo de origem.
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2);
+  const raioFace = w * 0.33;
   if (cor === "w") {
-    // Elipse em quatro cores.
+    // Círculo em quatro cores.
     CORES.forEach((k, i) => {
       ctx.fillStyle = COR_HEX[k];
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.ellipse(0, 0, w * 0.3, h * 0.36, 0, (i * Math.PI) / 2, ((i + 1) * Math.PI) / 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, raioFace, (i * Math.PI) / 2, ((i + 1) * Math.PI) / 2); ctx.closePath(); ctx.fill();
     });
   } else {
-    ctx.fillStyle = "#fafafa"; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.3, h * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fafafa"; ctx.beginPath(); ctx.arc(0, 0, raioFace, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
   const texto = /^\d$/.test(v) ? v : ROTULO[v];
@@ -83,13 +91,13 @@ interface Voo {
 const temposCarta = { jogar: UNO_VOO_JOGADA, comprar: UNO_VOO_COMPRA };
 
 /**
- * Motor do UNO (canvas 2D): mesa em tela cheia com os jogadores em volta (corpo, nome e o leque de cartas
+ * Motor do Four Colors (canvas 2D): mesa em tela cheia com os jogadores em volta (corpo, nome e o leque de cartas
  * viradas), o monte e o descarte no centro com a cor da vez e o sentido girando. A mão de quem joga no teclado/tela
  * aparece embaixo; quem joga pelo celular vê a própria mão só no celular.
  */
 export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCartas, mesa: MesaCartas, ganchos: GanchosMotor, toqueDireto = false): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mesa de UNO");
+  canvas.setAttribute("aria-label", "Mesa de Four Colors");
   canvas.className = "block";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
@@ -166,7 +174,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   if (painelToque) {
     painelToque.className = "uno-toque";
     painelToque.setAttribute("role", "group");
-    painelToque.setAttribute("aria-label", "Comandos do UNO");
+    painelToque.setAttribute("aria-label", "Comandos do Four Colors");
     caixa.append(painelToque);
   }
   let alvosChave = "", acaoDireta: AcaoDiretaUno | undefined;
@@ -249,7 +257,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     if (ativa && j.mao.length > 0 && j.mao.length <= 2 && !j.avisou) {
       const { y0, mw } = mao(j.mao.length);
       alvos.push({ x: c.x - 34, y: Math.max(1, y0 - mw * .65 - 46), w: 68, h: 42,
-        nome: "Gritar UNO", texto: "UNO!", cor: "#d31f41", acao: { tipo: "uno", jogador: local } });
+        nome: "Avisar a última carta", texto: "ÚLTIMA!", cor: "#d31f41", acao: { tipo: "uno", jogador: local } });
     }
     const novaChave = JSON.stringify([w, h, alvos]);
     if (novaChave === alvosChave) return;
@@ -306,7 +314,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         : e.etapa === "cor" ? "Escolha a cor: ←/→ e Jogar"
         : e.etapa === "comprada" ? "Jogue a carta comprada ou Comprar para passar"
         : e.acumulado > 0 ? `+${e.acumulado} acumulado: jogue +2/+4 ou Comprar paga`
-        : "Sua vez! ←/→ escolhe, Jogar descarta, ↑ grita UNO!";
+        : "Sua vez! ←/→ escolhe, Jogar descarta, ↑ avisa a última carta";
       const d = { c: j.mao, sel: j.sel, vez: e.vez === j.id, topo: topo(e), cor: e.corAtual, info: j.selecaoLote?.length ? `${j.selecaoLote.length} marcadas · A joga · B cancela` : info, escolhendoCor: escolhendo, marcadas: j.selecaoLote };
       const chave = JSON.stringify(d);
       if (enviados.get(j.id) !== chave) { enviados.set(j.id, chave); ganchos.privado(j.id, d); }
@@ -334,7 +342,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         som.clique();
       } else if (ev.tipo === "pulou") { baloes.push({ quem: ev.jogador, texto: "Pulou!", cor: "#fbbf24", t: 0 }); som.alerta(); }
       else if (ev.tipo === "inverteu") som.arremesso();
-      else if (ev.tipo === "virada") { baloes.push({ quem: ev.jogador, texto: "UNO!", cor: "#facc15", t: 0 }); som.powerup(); }
+      else if (ev.tipo === "virada") { baloes.push({ quem: ev.jogador, texto: "ÚLTIMA!", cor: "#facc15", t: 0 }); som.powerup(); }
       else if (ev.tipo === "esqueceu") {
         baloes.push({ quem: ev.jogador, texto: "Esqueceu! +2", cor: "#f87171", t: 0 });
         som.maldicao();
@@ -435,7 +443,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       const descarte: PontoCarta = { x: c.x + cw * .6, y: c.y, w: cw, ang: .06 };
       pintarAlvos(e, fase, c, monte);
       const embaralhando = distribuindo && abertura < UNO_EMBARALHA;
-      const estadoMesa = embaralhando ? "Mesa de UNO: embaralhando" : distribuindo ? "Mesa de UNO: distribuindo as cartas" : "Mesa de UNO";
+      const estadoMesa = embaralhando ? "Mesa de Four Colors: embaralhando" : distribuindo ? "Mesa de Four Colors: distribuindo as cartas" : "Mesa de Four Colors";
       if (canvas.getAttribute("aria-label") !== estadoMesa) canvas.setAttribute("aria-label", estadoMesa);
       if (embaralhando) {
         const faseMao = abertura / UNO_EMBARALHA;
@@ -516,7 +524,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         if (j.mao.length === 1 && j.avisou) {
           ctx.fillStyle = "#facc15";
           ctx.font = `900 ${Math.max(10, lc * 0.3)}px system-ui, sans-serif`;
-          ctx.fillText("UNO!", p.x, p.y + lc * 1.55);
+          ctx.fillText("ÚLTIMA!", p.x, p.y + lc * 1.55);
         } else if (j.avisoAte !== null) {
           ctx.fillStyle = "#f87171";
           ctx.fillRect(p.x - lc, p.y + lc * 1.5, lc * 2 * ((j.avisoAte - e.passo) / AVISO_PASSOS), 4);
@@ -549,7 +557,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           const dica = e.etapa === "cor" ? "Escolha a cor: ←/→ e Espaço"
             : e.etapa === "comprada" ? "Espaço joga a carta comprada · X passa"
             : e.acumulado > 0 ? `+${e.acumulado}: jogue +2/+4 ou X para comprar tudo`
-            : "←/→ escolhe · Espaço joga · X compra · ↑ grita UNO!";
+            : "←/→ escolhe · Espaço joga · X compra · ↑ avisa a última carta";
           ctx.fillText(dica, w / 2, y0 - mw * 0.55);
         }
       }

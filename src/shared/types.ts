@@ -292,6 +292,11 @@ export interface FinanceiroLancamento {
   nmUsuarioCriacao: string | null;
   /** Revisão para controle de concorrência. */
   nrVersao: number;
+  /** SPEC-39 E13 e E14: conta do extrato (nula nos manuais), marca de revisar e transferência entre contas próprias. */
+  nmConta?: string | null;
+  inRevisar?: boolean;
+  dsRevisar?: string | null;
+  inTransferencia?: boolean;
 }
 
 export interface FinanceiroResumo {
@@ -382,6 +387,186 @@ export interface FinanceiroRecorrencia {
   dtFim: string | null;
   inAtivo: boolean;
   nrVersao: number;
+}
+
+/** Entrada ou saída que se repete todo mês e ainda não é recorrência (SPEC-39 E07). */
+export interface FinanceiroRecorrenteSugerido {
+  dsPadrao: string;
+  dsExemplo: string;
+  cdTipo: TipoFluxo;
+  idCategoria: number;
+  nmCategoria: string;
+  idPessoa: number;
+  vlSugerido: number;
+  /** Dia do mês mais comum (até 28). */
+  nrDia: number;
+  qtMeses: number;
+}
+
+/** Uma opção na prospecção de investimentos (SPEC-39 E11); renda variável vem sem valores. */
+export interface FinanceiroProspeccaoOpcao {
+  nmOpcao: string;
+  nmClasse: string;
+  dsTaxa: string | null;
+  pcBrutoAnual: number | null;
+  vlFinalBruto: number | null;
+  vlCustodia: number | null;
+  vlImposto: number | null;
+  vlFinalLiquido: number | null;
+  pcLiquidoAnual: number | null;
+  dsConta: string;
+  dsCuidado: string | null;
+}
+
+/** Prospecção pelo perfil (SPEC-39 E11): só análise, nada é aplicado. */
+export interface FinanceiroProspeccao {
+  vlInicial: number;
+  nrAnos: number;
+  cdPerfil: PerfilInvestidor | null;
+  pcSelic: number | null;
+  dtSelic: string | null;
+  pcCdi: number | null;
+  dtCdi: string | null;
+  pcIpca12m: number | null;
+  dtIpca: string | null;
+  qtForaDoPerfil: number;
+  opcoes: FinanceiroProspeccaoOpcao[];
+  dsAviso: string;
+}
+
+/** Nota de aporte de um ativo (SPEC-39 E12). */
+export interface FinanceiroAporteAtivo {
+  cdTicker: string;
+  nmAtivo: string;
+  vlCotacao: number;
+  /** dd/MM/yyyy HH:mm */
+  dhCotacao: string | null;
+  cotacaoAoVivo: boolean;
+  pcAtual: number;
+  pcAlvo: number;
+  vlMedia52: number | null;
+  /** Positivo = abaixo da média de 52 semanas. */
+  pcDesconto: number | null;
+  pcDividendYield: number;
+  nrNotaAlocacao: number;
+  nrNotaDesconto: number;
+  nrNotaDividendos: number;
+  nrNota: number;
+  dsPorque: string;
+}
+
+/** Indicador de aporte da carteira (SPEC-39 E12): só análise, nada é comprado ou vendido. */
+export interface FinanceiroAporte {
+  cdDestaque: string | null;
+  pesoAlocacao: number;
+  pesoDesconto: number;
+  pesoDividendos: number;
+  alvoPadrao: boolean;
+  ativos: FinanceiroAporteAtivo[];
+  dsAviso: string;
+}
+
+/** Uma pergunta do questionário de perfil de investidor (SPEC-39 E10). */
+export interface FinanceiroPerguntaPerfil {
+  cdPergunta: string;
+  dsPergunta: string;
+  opcoes: { cdOpcao: string; dsOpcao: string }[];
+}
+
+export type PerfilInvestidor = 'CONSERVADOR' | 'MODERADO' | 'ARROJADO';
+
+/** Perfil de investidor calculado no servidor, com o porquê e o aviso fixo (SPEC-39 E10). */
+export interface FinanceiroPerfilInvestidor {
+  cdPerfil: PerfilInvestidor;
+  nrPontos: number;
+  respostas: Record<string, string>;
+  cdLiquidez: 'DIARIA' | 'VENCIMENTO';
+  inDividendos: boolean;
+  /** dd/MM/yyyy HH:mm */
+  dhResposta: string | null;
+  dsExplicacao: string;
+  classes: string[];
+  dsAviso: string;
+}
+
+/** Uma categoria de saída na análise do passado (SPEC-39 E09). */
+export interface FinanceiroAnaliseCategoria {
+  idCategoria: number;
+  nmCategoria: string;
+  vlMedia3: number;
+  vlMedia6: number;
+  vlMediana6: number;
+  cdTendencia: 'SUBINDO' | 'ESTAVEL' | 'CAINDO';
+  /** yyyy-MM */
+  mesesForaDaCurva: string[];
+  /** Já fixo para o mês (recorrências de saída). */
+  vlProjetado: number;
+  vlSugerido: number;
+}
+
+/** Análise dos 6 meses antes da competência e gasto sugerido para ela (SPEC-39 E09). */
+export interface FinanceiroAnalise {
+  /** yyyy-MM */
+  competencia: string;
+  qtMesesAnalisados: number;
+  cdOrigemEntradas: 'RECORRENCIAS' | 'MEDIANA';
+  vlEntradas: number;
+  pcReserva: number;
+  vlReserva: number;
+  vlLimite: number;
+  vlSomaMedianas: number;
+  fatorAjuste: number;
+  vlSomaSugerido: number;
+  categorias: FinanceiroAnaliseCategoria[];
+}
+
+/** Um extrato anexado (SPEC-39): o que entrou, o que já existia e o que ficou para classificar. */
+export interface FinanceiroImportacao {
+  idImportacao: number;
+  cdFormato: string;
+  /** dd/MM/yyyy */
+  dtInicio: string | null;
+  /** dd/MM/yyyy */
+  dtFim: string | null;
+  qtLinhas: number;
+  qtLancadas: number;
+  qtRepetidas: number;
+  qtMesFechado: number;
+  qtAClassificar: number;
+  cdSituacao: 'CONCLUIDA' | 'DESFEITA';
+  /** dd/MM/yyyy HH:mm */
+  dhCriacao: string | null;
+  /** SPEC-39 E13 a E15: de que conta é o extrato e o que a conferência achou. */
+  nmConta?: string | null;
+  qtJaLancadas?: number;
+  qtTransferencias?: number;
+  qtRevisar?: number;
+  qtCategoriasNovas?: number;
+  /** Só na resposta da importação. */
+  achados?: FinanceiroAchado[];
+}
+
+/** Algo que a conferência do extrato achou (SPEC-39 E13 a E15). */
+export interface FinanceiroAchado {
+  cdAchado: 'JA_LANCADA' | 'REVISAR' | 'TRANSFERENCIA' | 'TRANSFERENCIA_POSSIVEL' | 'CATEGORIA_NOVA';
+  idLancamento: number | null;
+  /** dd/MM/yyyy */
+  dtLancamento: string | null;
+  dsLancamento: string | null;
+  vlLancamento: number;
+  cdTipo: TipoFluxo;
+  dsMotivo: string;
+  /** TRANSFERENCIA_POSSIVEL: o outro lado, para "É transferência". */
+  idLancamentoPar?: number | null;
+}
+
+/** Importados ainda em "A classificar" com a mesma descrição (SPEC-39 E05). */
+export interface FinanceiroSugestaoCategoria {
+  dsPadrao: string;
+  cdTipo: TipoFluxo;
+  qtLancamentos: number;
+  vlTotal: number;
+  dsExemplo: string;
 }
 
 /** Valor parcial da fatura numa data (uma leitura por dia). */

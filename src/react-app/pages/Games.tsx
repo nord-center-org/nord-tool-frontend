@@ -15,7 +15,7 @@ import FichaJogo from "@/react-app/components/games/central/FichaJogo";
 import { ConfigCopa, ProximaCopa, type OpcoesCopaMista } from "@/react-app/components/games/central/ConfigCopa";
 import { PodioCopa, TabelaCopa } from "@/react-app/components/games/central/CopaTelas";
 import { PlayerSnesNaSala, SalasDisponiveisSnes, SalasNativas } from "@/react-app/components/games/rede/SalaSnesOnline";
-import { lerJogosRecentes, registrarJogoRecente, type JogoRecente } from "@/react-app/utils/games/jogosRecentes";
+import { comNomesAtuais, lerJogosRecentes, registrarJogoRecente, type JogoRecente } from "@/react-app/utils/games/jogosRecentes";
 import { useSessaoSnes } from "@/react-app/components/games/rede/useSessaoSnes";
 import SalaPainel from "@/react-app/components/games/central/SalaPainel";
 import ModoTela from "@/react-app/components/games/central/ModoTela";
@@ -38,7 +38,7 @@ import { lerAvatar } from "@/react-app/utils/avatar";
 import { abrirControleBluetooth, situacaoControleBluetooth } from "@/react-app/utils/controleBluetooth";
 import { classificacao, colocacoes, novaCopa, registrarPartida, resumoDaCopa, sortearCopa, terminou, type Copa } from "@/react-app/utils/games/copa";
 import { pontosBombas } from "@/react-app/utils/games/pontuacao";
-import { CATEGORIAS, FILTROS_CENTRAL, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, type FiltrosCentral, type Jogo } from "@/react-app/utils/games/catalogo";
+import { CATEGORIAS, FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, type FiltrosCentral, type Jogo } from "@/react-app/utils/games/catalogo";
 import type { Bioma, Dificuldade } from "@/react-app/utils/games/bombas";
 import type { ModoHex } from "@/react-app/utils/games/hexagonos";
 import type { CenarioHex } from "@/react-app/components/games/jogos/hexagonos/motorHexagonos";
@@ -181,6 +181,8 @@ function AvisoRegistro({ registro }: { registro: Registro | null }) {
 }
 
 /** Individual → Games: a Central de Jogos (estilo launcher de console) e as partidas. */
+const nomeAtualDoJogo = (id: string) => JOGOS.find(jogo => jogo.id === id)?.nome;
+
 export default function GamesPage() {
   const { usuario } = useAuth();
   const podeEmular = podeAcessar(usuario?.permissoes, "GAMES_EMULACAO");
@@ -192,7 +194,7 @@ export default function GamesPage() {
   const aba = parametroAba === "salas" || parametroAba === "biblioteca" ? parametroAba : "inicio";
   const dono = usuario?.id ? String(usuario.id) : "";
   const [historico, setHistorico] = useState(() => ({ dono, jogos: lerJogosRecentes(armazenamentoJogos(), dono) }));
-  const recentes = historico.dono === dono ? historico.jogos : lerJogosRecentes(armazenamentoJogos(), dono);
+  const recentes = comNomesAtuais(historico.dono === dono ? historico.jogos : lerJogosRecentes(armazenamentoJogos(), dono), nomeAtualDoJogo);
   const [fichaImportada, setFichaImportada] = useState<{ dono: string; chave: string } | null>(null);
   const registrarRecente = useCallback((jogo: JogoRecente) => {
     if (dono) setHistorico({ dono, jogos: registrarJogoRecente(armazenamentoJogos(), dono, jogo) });
@@ -616,7 +618,7 @@ export default function GamesPage() {
       .catch(() => setPodio(p => p && { ...p, salvo: "erro" }));
   };
 
-  // Só Bomberman oferece entrada durante a campanha; as demais partidas mantêm vagas fixas.
+  // Só Bombardeio oferece entrada durante a campanha; as demais partidas mantêm vagas fixas.
   useEffect(() => {
     if (partida?.jogo !== "bombas") return;
     const candidatos: VagaBombas[] = (partida.modo === "campanha" ? sala?.jogadores ?? [] : []).filter(j => j.vaga > 0 && j.conectado).map(j => ({ nome: j.nome.split(" ")[0], bot: null, avatar: lerAvatar(j.avatar, j.idUsuario), controle: j.vaga }));
