@@ -397,6 +397,22 @@ export interface FinanceiroRecorrenteSugerido {
   /** Dia do mês mais comum (até 28). */
   nrDia: number;
   qtMeses: number;
+/** Um extrato anexado (SPEC-39): o que entrou, o que já existia e o que ficou para classificar. */
+export interface FinanceiroImportacao {
+  idImportacao: number;
+  cdFormato: string;
+  /** dd/MM/yyyy */
+  dtInicio: string | null;
+  /** dd/MM/yyyy */
+  dtFim: string | null;
+  qtLinhas: number;
+  qtLancadas: number;
+  qtRepetidas: number;
+  qtMesFechado: number;
+  qtAClassificar: number;
+  cdSituacao: 'CONCLUIDA' | 'DESFEITA';
+  /** dd/MM/yyyy HH:mm */
+  dhCriacao: string | null;
 }
 
 export interface FinanceiroLeitura {

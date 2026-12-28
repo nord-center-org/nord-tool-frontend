@@ -22,6 +22,11 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Financeiro acha o que se repete",
     texto: "No Resumo do Financeiro, o que entrou ou saiu igual nos últimos meses aparece separado em entradas e saídas. Um toque vira lançamento fixo e entra sozinho na projeção.",
     onde: { rotulo: "Pessoal → Gestão financeira → Resumo", caminho: "/gestao/financeiro" },
+    id: "2026-12-27-financeiro-anexar-extrato",
+    data: "2026-12-27",
+    titulo: "Financeiro lê o extrato do banco",
+    texto: "Anexe o extrato em OFX, CSV ou XLSX e cada movimentação vira um lançamento sozinha, sem repetir o que já estava. Se algo sair errado, desfaça a importação inteira.",
+    onde: { rotulo: "Pessoal → Gestão financeira → Anexar extrato", caminho: "/gestao/financeiro?aba=anexar" },
   },
   {
     id: "2026-12-24-app-android-versao-prs",

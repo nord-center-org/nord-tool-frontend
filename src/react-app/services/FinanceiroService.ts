@@ -3,6 +3,7 @@ import type {
   FinanceiroConfiguracao,
   FinanceiroAtivo,
   FinanceiroFechamento,
+  FinanceiroImportacao,
   FinanceiroLancamento,
   FinanceiroLeitura,
   FinanceiroInvestimentos,
@@ -185,6 +186,20 @@ export const financeiroService = {
     (await apiFetch<FinanceiroRecorrenteSugerido[]>(`${BASE}/recorrencias/sugeridas${idPessoa ? `?idPessoa=${idPessoa}` : ""}`)) ?? [],
   gerarRecorrencias: (competencia: string) =>
     apiFetch<{ competencia: string; criados: number }>(`${BASE}/recorrencias/gerar/${competencia}`, { method: "POST" }),
+
+  // ---------- importação de extrato (SPEC-39) ----------
+
+  /** Anexa o extrato (OFX, CSV ou XLSX): o servidor lança tudo e devolve o resumo. */
+  importarExtrato: (arquivo: File, idPessoa?: number) => {
+    const corpo = new FormData();
+    corpo.append("arquivo", arquivo);
+    if (idPessoa) corpo.append("idPessoa", String(idPessoa));
+    return apiFetch<FinanceiroImportacao>(`${BASE}/importacoes`, { method: "POST", body: corpo });
+  },
+  importacoes: async (): Promise<FinanceiroImportacao[]> =>
+    (await apiFetch<FinanceiroImportacao[]>(`${BASE}/importacoes`)) ?? [],
+  desfazerImportacao: (id: number) =>
+    apiFetch<FinanceiroImportacao>(`${BASE}/importacoes/${id}/desfazer`, { method: "POST" }),
 
   // ---------- investimentos ----------
 

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { Loader2, Wallet } from "lucide-react";
 
 import type { FinanceiroCategoria, FinanceiroPessoa } from "@/shared/types";
+import AnexarExtratoTab from "@/react-app/components/financeiro/AnexarExtratoTab";
 import CadastrosFinanceiroModal from "@/react-app/components/financeiro/CadastrosFinanceiroModal";
 import DashboardTab from "@/react-app/components/financeiro/DashboardTab";
 import ExtratoTab from "@/react-app/components/financeiro/ExtratoTab";
@@ -11,10 +12,11 @@ import ResumoTab from "@/react-app/components/financeiro/ResumoTab";
 import { ApiError } from "@/react-app/services/apiClient";
 import { financeiroService } from "@/react-app/services/FinanceiroService";
 
-type Aba = "resumo" | "dashboard" | "extrato" | "investimentos";
+type Aba = "resumo" | "anexar" | "dashboard" | "extrato" | "investimentos";
 
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: "resumo", rotulo: "Resumo" },
+  { id: "anexar", rotulo: "Anexar extrato" },
   { id: "dashboard", rotulo: "Fechamento" },
   { id: "extrato", rotulo: "Extrato" },
   { id: "investimentos", rotulo: "Investimentos" },
@@ -125,6 +127,9 @@ export default function FinanceiroPage() {
             {aba === "resumo" && (
               <ResumoTab pessoas={pessoas} categorias={categorias} idPessoa={idPessoaEfetivo}
                 onGerenciarCadastros={() => setCadastros(true)} onVerExtrato={() => escolherAba("extrato")} />
+            )}
+            {aba === "anexar" && (
+              <AnexarExtratoTab idPessoa={idPessoaEfetivo} onAlterado={() => void carregarCadastros(true)} onVerExtrato={() => escolherAba("extrato")} />
             )}
             {aba === "extrato" && (
               <ExtratoTab pessoas={pessoas} categorias={categorias} idPessoa={idPessoaEfetivo} onGerenciarCadastros={() => setCadastros(true)} />
