@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-28-kart-natal",
+    data: "2026-12-28",
+    titulo: "Nord Kart: corrida de Natal",
+    texto: "Escolha entre oito pistas e cinco karts, encare loopings e rampas, use novos itens e corra com seus amigos em tela dividida.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-28-wilddraw-rodada1",
     data: "2026-12-28",
     titulo: "Wilddraw: combate em movimento",
