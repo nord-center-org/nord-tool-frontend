@@ -5,7 +5,7 @@ const RESERVAS=["Aurélio","Mirela","Gael","Íris","Otávio","Luna","Dante","Vio
 type IdentidadeVaga={nome?:string|null;bot?:unknown;reserva?:boolean};
 export function nomeExibicaoJogo(nome:unknown,alternativa="Jogador"):string{
   if(typeof nome!=="string")return alternativa;
-  const n=nome.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g," ").trim().replace(/\s+/g," ");
+  const n=nome.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu," ").trim().replace(/\s+/g," ");
   // Nomes de login/e-mail não são identidade de exibição.
   if(!n||n.includes("@")||/^\d+$/.test(n)||/^P\d+$/i.test(n))return alternativa;
   return Array.from(n).slice(0,100).join("");
