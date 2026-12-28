@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-28-controle-bluetooth-atraso",
+    data: "2026-12-28",
+    titulo: "Controle Bluetooth com menos atraso",
+    texto: "O celular manda os comandos para o PC mais rápido e sem acumular atraso durante o jogo. Atualize o app para a versão 1.1.9.3.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games" },
+  },
+  {
     id: "2026-12-28-financeiro-extrato-contador",
     data: "2026-12-28",
     titulo: "O extrato agora confere como um contador",
