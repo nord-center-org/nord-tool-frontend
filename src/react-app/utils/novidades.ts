@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-28-financeiro-extrato-pdf",
+    data: "2026-12-28",
+    titulo: "Extrato em PDF também entra",
+    texto: "O Anexar extrato agora lê o PDF que o banco gera, além de OFX, CSV e XLSX. Se o PDF for só imagem ou tiver senha, o NordTool avisa e pede o OFX.",
+    onde: { rotulo: "Pessoal → Gestão financeira → Anexar extrato", caminho: "/gestao/financeiro?aba=anexar" },
+  },
+  {
     id: "2026-12-28-financeiro-proximo-mes",
     data: "2026-12-28",
     titulo: "Quanto gastar no mês que vem",
