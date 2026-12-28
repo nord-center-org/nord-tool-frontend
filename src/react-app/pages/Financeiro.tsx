@@ -129,7 +129,7 @@ export default function FinanceiroPage() {
                 onGerenciarCadastros={() => setCadastros(true)} onVerExtrato={() => escolherAba("extrato")} />
             )}
             {aba === "anexar" && (
-              <AnexarExtratoTab idPessoa={idPessoaEfetivo} onAlterado={() => void carregarCadastros(true)} onVerExtrato={() => escolherAba("extrato")} />
+              <AnexarExtratoTab categorias={categorias} idPessoa={idPessoaEfetivo} onAlterado={() => void carregarCadastros(true)} onVerExtrato={() => escolherAba("extrato")} />
             )}
             {aba === "extrato" && (
               <ExtratoTab pessoas={pessoas} categorias={categorias} idPessoa={idPessoaEfetivo} onGerenciarCadastros={() => setCadastros(true)} />

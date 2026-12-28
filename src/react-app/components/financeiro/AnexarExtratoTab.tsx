@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileUp, Loader2, RotateCcw, ShieldCheck } from "lucide-react";
 
-import type { FinanceiroImportacao } from "@/shared/types";
+import type { FinanceiroCategoria, FinanceiroImportacao } from "@/shared/types";
+import EnsinarCategorias from "@/react-app/components/financeiro/EnsinarCategorias";
 import { financeiroService } from "@/react-app/services/FinanceiroService";
 import { EXTENSOES_EXTRATO, fraseDaImportacao, podeDesfazer, problemaDoArquivo } from "@/react-app/utils/financeiroImportacao";
 
 interface Props {
+  categorias: FinanceiroCategoria[];
   /** Pessoa do filtro "De quem"; 0 = a primeira pessoa ativa. */
   idPessoa: number;
   /** Depois de importar ou desfazer: a página recarrega as categorias ("A classificar" pode ter nascido). */
@@ -16,7 +18,7 @@ interface Props {
 const mensagem = (e: unknown, padrao: string) => (e instanceof Error && e.message ? e.message : padrao);
 
 /** SPEC-39 E06: anexar o extrato basta. Os lançamentos entram sozinhos, e a importação pode ser desfeita. */
-export default function AnexarExtratoTab({ idPessoa, onAlterado, onVerExtrato }: Props) {
+export default function AnexarExtratoTab({ categorias, idPessoa, onAlterado, onVerExtrato }: Props) {
   const entrada = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
   const [arrastando, setArrastando] = useState(false);
@@ -24,6 +26,7 @@ export default function AnexarExtratoTab({ idPessoa, onAlterado, onVerExtrato }:
   const [resultado, setResultado] = useState<FinanceiroImportacao | null>(null);
   const [lista, setLista] = useState<FinanceiroImportacao[] | null>(null);
   const [desfazendo, setDesfazendo] = useState<number | null>(null);
+  const [versao, setVersao] = useState(0);
 
   const carregar = useCallback(async () => {
     try {
@@ -46,6 +49,7 @@ export default function AnexarExtratoTab({ idPessoa, onAlterado, onVerExtrato }:
     try {
       const r = await financeiroService.importarExtrato(arquivo, idPessoa || undefined);
       setResultado(r);
+      setVersao(v => v + 1);
       onAlterado();
       await carregar();
     } catch (e) {
@@ -99,7 +103,7 @@ export default function AnexarExtratoTab({ idPessoa, onAlterado, onVerExtrato }:
           <div role="status" className="mt-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
             <p className="font-bold">{fraseDaImportacao(resultado)}</p>
             {resultado.qtAClassificar > 0 && (
-              <p className="mt-1">Eles estão em "A classificar". Troque a categoria no Extrato quando quiser.</p>
+              <p className="mt-1">{resultado.qtAClassificar} ficaram em "A classificar": escolha a categoria em "Ensinar categorias", logo abaixo.</p>
             )}
             <button type="button" onClick={onVerExtrato} className="mt-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700">
               Ver no extrato
@@ -107,6 +111,8 @@ export default function AnexarExtratoTab({ idPessoa, onAlterado, onVerExtrato }:
           </div>
         )}
       </section>
+
+      <EnsinarCategorias categorias={categorias} versao={versao} onAlterado={onAlterado} />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h3 className="text-sm font-black uppercase tracking-wider text-slate-500">Importações</h3>

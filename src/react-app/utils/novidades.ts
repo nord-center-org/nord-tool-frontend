@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-27-financeiro-ensinar-categorias",
+    data: "2026-12-27",
+    titulo: "Extrato já vem com categoria",
+    texto: "Salário, aluguel, assinaturas e contas da casa entram direto na categoria certa. O que sobrar, você escolhe uma vez em \"Ensinar categorias\" e o NordTool lembra nas próximas importações.",
+    onde: { rotulo: "Pessoal → Gestão financeira → Anexar extrato", caminho: "/gestao/financeiro?aba=anexar" },
+  },
+  {
     id: "2026-12-27-financeiro-anexar-extrato",
     data: "2026-12-27",
     titulo: "Financeiro lê o extrato do banco",
