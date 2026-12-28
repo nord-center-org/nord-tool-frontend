@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-27-financeiro-anexar-extrato",
+    data: "2026-12-27",
+    titulo: "Financeiro lê o extrato do banco",
+    texto: "Anexe o extrato em OFX, CSV ou XLSX e cada movimentação vira um lançamento sozinha, sem repetir o que já estava. Se algo sair errado, desfaça a importação inteira.",
+    onde: { rotulo: "Pessoal → Gestão financeira → Anexar extrato", caminho: "/gestao/financeiro?aba=anexar" },
+  },
+  {
     id: "2026-12-24-app-android-versao-prs",
     data: "2026-12-24",
     titulo: "App na versão 1.1.0.0",

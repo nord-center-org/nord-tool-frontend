@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FileUp, Loader2, RotateCcw, ShieldCheck } from "lucide-react";
+
+import type { FinanceiroImportacao } from "@/shared/types";
+import { financeiroService } from "@/react-app/services/FinanceiroService";
+import { EXTENSOES_EXTRATO, fraseDaImportacao, podeDesfazer, problemaDoArquivo } from "@/react-app/utils/financeiroImportacao";
+
+interface Props {
+  /** Pessoa do filtro "De quem"; 0 = a primeira pessoa ativa. */
+  idPessoa: number;
+  /** Depois de importar ou desfazer: a página recarrega as categorias ("A classificar" pode ter nascido). */
+  onAlterado: () => void;
+  onVerExtrato: () => void;
+}
+
+const mensagem = (e: unknown, padrao: string) => (e instanceof Error && e.message ? e.message : padrao);
+
+/** SPEC-39 E06: anexar o extrato basta. Os lançamentos entram sozinhos, e a importação pode ser desfeita. */
+export default function AnexarExtratoTab({ idPessoa, onAlterado, onVerExtrato }: Props) {
+  const entrada = useRef<HTMLInputElement>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [arrastando, setArrastando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [resultado, setResultado] = useState<FinanceiroImportacao | null>(null);
+  const [lista, setLista] = useState<FinanceiroImportacao[] | null>(null);
+  const [desfazendo, setDesfazendo] = useState<number | null>(null);
+
+  const carregar = useCallback(async () => {
+    try {
+      setLista(await financeiroService.importacoes());
+    } catch (e) {
+      setErro(mensagem(e, "Não foi possível carregar as importações."));
+      setLista([]);
+    }
+  }, []);
+
+  useEffect(() => { void carregar(); }, [carregar]);
+
+  const enviar = async (arquivo: File | undefined) => {
+    if (!arquivo || enviando) return;
+    setErro(null);
+    setResultado(null);
+    const problema = problemaDoArquivo(arquivo.name, arquivo.size);
+    if (problema) { setErro(problema); return; }
+    setEnviando(true);
+    try {
+      const r = await financeiroService.importarExtrato(arquivo, idPessoa || undefined);
+      setResultado(r);
+      onAlterado();
+      await carregar();
+    } catch (e) {
+      setErro(mensagem(e, "Não foi possível importar o extrato."));
+    } finally {
+      setEnviando(false);
+      if (entrada.current) entrada.current.value = "";
+    }
+  };
+
+  const desfazer = async (i: FinanceiroImportacao) => {
+    if (!window.confirm(`Desfazer esta importação? ${i.qtLancadas} lançamento(s) dela saem do Financeiro.`)) return;
+    setDesfazendo(i.idImportacao);
+    setErro(null);
+    try {
+      await financeiroService.desfazerImportacao(i.idImportacao);
+      if (resultado?.idImportacao === i.idImportacao) setResultado(null);
+      onAlterado();
+      await carregar();
+    } catch (e) {
+      setErro(mensagem(e, "Não foi possível desfazer a importação."));
+    } finally {
+      setDesfazendo(null);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-black text-slate-800">Anexar extrato</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Baixe o extrato no app ou site do banco (OFX, CSV ou XLSX) e anexe aqui. Cada movimentação vira um lançamento
+          pago ou recebido; o que já estava no NordTool não se repete.
+        </p>
+        <label
+          onDragOver={e => { e.preventDefault(); setArrastando(true); }}
+          onDragLeave={() => setArrastando(false)}
+          onDrop={e => { e.preventDefault(); setArrastando(false); void enviar(e.dataTransfer.files?.[0]); }}
+          className={`mt-4 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-colors ${arrastando ? "border-blue-500 bg-blue-50" : "border-slate-300 hover:border-blue-400 hover:bg-slate-50"}`}>
+          {enviando ? <Loader2 className="h-8 w-8 animate-spin text-blue-500" aria-hidden /> : <FileUp className="h-8 w-8 text-blue-600" aria-hidden />}
+          <span className="text-sm font-bold text-slate-700">{enviando ? "Lendo o extrato…" : "Escolher o arquivo ou arrastar para cá"}</span>
+          <span className="text-xs text-slate-400">OFX, CSV ou XLSX, até 5 MB</span>
+          <input ref={entrada} type="file" className="sr-only" accept={EXTENSOES_EXTRATO.join(",")} disabled={enviando}
+            aria-label="Arquivo do extrato" onChange={e => void enviar(e.target.files?.[0])} />
+        </label>
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-400">
+          <ShieldCheck className="h-4 w-4" aria-hidden /> O arquivo é lido e descartado: o NordTool guarda só os lançamentos.
+        </p>
+        {erro && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{erro}</p>}
+        {resultado && (
+          <div role="status" className="mt-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <p className="font-bold">{fraseDaImportacao(resultado)}</p>
+            {resultado.qtAClassificar > 0 && (
+              <p className="mt-1">Eles estão em "A classificar". Troque a categoria no Extrato quando quiser.</p>
+            )}
+            <button type="button" onClick={onVerExtrato} className="mt-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700">
+              Ver no extrato
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 className="text-sm font-black uppercase tracking-wider text-slate-500">Importações</h3>
+        {lista === null ? (
+          <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-blue-500" aria-label="Carregando" /></div>
+        ) : lista.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-400">Nenhum extrato anexado ainda.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-slate-100">
+            {lista.map(i => (
+              <li key={i.idImportacao} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <div>
+                  <p className="text-sm font-bold text-slate-700">{i.cdFormato} · {i.dhCriacao ?? ""}</p>
+                  <p className="text-xs text-slate-500">{i.cdSituacao === "DESFEITA" ? "Desfeita" : fraseDaImportacao(i)}</p>
+                </div>
+                {podeDesfazer(i) && (
+                  <button type="button" onClick={() => void desfazer(i)} disabled={desfazendo !== null}
+                    className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">
+                    {desfazendo === i.idImportacao ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden />}
+                    Desfazer
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
