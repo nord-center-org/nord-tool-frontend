@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-27-financeiro-recorrentes",
+    data: "2026-12-27",
+    titulo: "Financeiro acha o que se repete",
+    texto: "No Resumo do Financeiro, o que entrou ou saiu igual nos últimos meses aparece separado em entradas e saídas. Um toque vira lançamento fixo e entra sozinho na projeção.",
+    onde: { rotulo: "Pessoal → Gestão financeira → Resumo", caminho: "/gestao/financeiro" },
+  },
+  {
     id: "2026-12-24-app-android-versao-prs",
     data: "2026-12-24",
     titulo: "App na versão 1.1.0.0",

@@ -385,6 +385,20 @@ export interface FinanceiroRecorrencia {
 }
 
 /** Valor parcial da fatura numa data (uma leitura por dia). */
+/** Entrada ou saída que se repete todo mês e ainda não é recorrência (SPEC-39 E07). */
+export interface FinanceiroRecorrenteSugerido {
+  dsPadrao: string;
+  dsExemplo: string;
+  cdTipo: TipoFluxo;
+  idCategoria: number;
+  nmCategoria: string;
+  idPessoa: number;
+  vlSugerido: number;
+  /** Dia do mês mais comum (até 28). */
+  nrDia: number;
+  qtMeses: number;
+}
+
 export interface FinanceiroLeitura {
   /** dd/MM/yyyy */
   dtLeitura: string;
