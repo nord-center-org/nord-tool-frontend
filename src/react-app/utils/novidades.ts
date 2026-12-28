@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-28-financeiro-perfil-investidor",
+    data: "2026-12-28",
+    titulo: "Seu perfil de investidor",
+    texto: "Na nova aba Preferências de investimento, dez perguntas rápidas mostram se o seu perfil é conservador, moderado ou arrojado, com o porquê e o que combina com você. É só análise: o NordTool não aplica dinheiro.",
+    onde: { rotulo: "Pessoal → Gestão financeira → Preferências de investimento", caminho: "/gestao/financeiro?aba=perfil" },
+  },
+  {
     id: "2026-12-28-financeiro-extrato-pdf",
     data: "2026-12-28",
     titulo: "Extrato em PDF também entra",

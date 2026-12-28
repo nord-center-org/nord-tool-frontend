@@ -398,6 +398,29 @@ export interface FinanceiroRecorrenteSugerido {
   qtMeses: number;
 }
 
+/** Uma pergunta do questionário de perfil de investidor (SPEC-39 E10). */
+export interface FinanceiroPerguntaPerfil {
+  cdPergunta: string;
+  dsPergunta: string;
+  opcoes: { cdOpcao: string; dsOpcao: string }[];
+}
+
+export type PerfilInvestidor = 'CONSERVADOR' | 'MODERADO' | 'ARROJADO';
+
+/** Perfil de investidor calculado no servidor, com o porquê e o aviso fixo (SPEC-39 E10). */
+export interface FinanceiroPerfilInvestidor {
+  cdPerfil: PerfilInvestidor;
+  nrPontos: number;
+  respostas: Record<string, string>;
+  cdLiquidez: 'DIARIA' | 'VENCIMENTO';
+  inDividendos: boolean;
+  /** dd/MM/yyyy HH:mm */
+  dhResposta: string | null;
+  dsExplicacao: string;
+  classes: string[];
+  dsAviso: string;
+}
+
 /** Uma categoria de saída na análise do passado (SPEC-39 E09). */
 export interface FinanceiroAnaliseCategoria {
   idCategoria: number;
