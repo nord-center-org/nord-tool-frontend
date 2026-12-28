@@ -14,6 +14,7 @@ import type {
   FinanceiroRecorrenteSugerido,
   FinanceiroAnalise,
   FinanceiroAporte,
+  FinanceiroProspeccao,
   FinanceiroPerfilInvestidor,
   FinanceiroPerguntaPerfil,
   FinanceiroResumo,
@@ -204,6 +205,10 @@ export const financeiroService = {
     const qs = q.toString();
     return apiFetch<FinanceiroAporte>(`${BASE}/investimentos/aporte${qs ? `?${qs}` : ""}`);
   },
+  prospeccao: (valor: number, anos: number, pcCdb: number, pcLci: number) =>
+    apiFetch<FinanceiroProspeccao>(`${BASE}/prospeccao?${new URLSearchParams({
+      valor: String(valor), anos: String(anos), pcCdb: String(pcCdb), pcLci: String(pcLci),
+    }).toString()}`),
   perfilInvestidor: () => apiFetch<FinanceiroPerfilInvestidor | null>(`${BASE}/perfil-investidor`),
   questionarioPerfil: async (): Promise<FinanceiroPerguntaPerfil[]> =>
     (await apiFetch<FinanceiroPerguntaPerfil[]>(`${BASE}/perfil-investidor/questionario`)) ?? [],

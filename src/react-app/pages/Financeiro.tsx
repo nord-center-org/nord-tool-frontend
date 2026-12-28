@@ -9,11 +9,12 @@ import DashboardTab from "@/react-app/components/financeiro/DashboardTab";
 import ExtratoTab from "@/react-app/components/financeiro/ExtratoTab";
 import InvestimentosTab from "@/react-app/components/financeiro/InvestimentosTab";
 import PerfilInvestidorTab from "@/react-app/components/financeiro/PerfilInvestidorTab";
+import ProspeccaoTab from "@/react-app/components/financeiro/ProspeccaoTab";
 import ResumoTab from "@/react-app/components/financeiro/ResumoTab";
 import { ApiError } from "@/react-app/services/apiClient";
 import { financeiroService } from "@/react-app/services/FinanceiroService";
 
-type Aba = "resumo" | "anexar" | "dashboard" | "extrato" | "investimentos" | "perfil";
+type Aba = "resumo" | "anexar" | "dashboard" | "extrato" | "investimentos" | "perfil" | "prospeccao";
 
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: "resumo", rotulo: "Resumo" },
@@ -22,6 +23,7 @@ const ABAS: { id: Aba; rotulo: string }[] = [
   { id: "extrato", rotulo: "Extrato" },
   { id: "investimentos", rotulo: "Investimentos" },
   { id: "perfil", rotulo: "Preferências de investimento" },
+  { id: "prospeccao", rotulo: "Prospecção" },
 ];
 
 const FILTRO_PESSOA = "@NordTool:financeiro_filtro_pessoa";
@@ -142,6 +144,7 @@ export default function FinanceiroPage() {
             )}
             {aba === "investimentos" && <InvestimentosTab pessoas={pessoas} idPessoa={idPessoaEfetivo} />}
             {aba === "perfil" && <PerfilInvestidorTab />}
+            {aba === "prospeccao" && <ProspeccaoTab onVerPerfil={() => escolherAba("perfil")} />}
           </>
         )}
       </main>
