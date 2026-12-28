@@ -1,121 +1,19 @@
-import {
-  AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
-  FileCheck, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
-  Film, Music, Network, NotebookPen, Package, PiggyBank, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wrench, type LucideIcon,
-} from "lucide-react";
+import { NICHOS, GRUPOS_TRANSVERSAIS, type GrupoCatalogo, type IdentidadeNicho } from "./nichos.ts";
+import type { CardDoGrupo } from "./nichos.ts";
+export type { ItemNavegacao, CardDoGrupo } from "./nichos.ts";
+export interface GrupoNavegacao extends GrupoCatalogo { nicho?: IdentidadeNicho }
 
-/** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
-/** `busca`: termos a mais para a busca do menu (como os nomes antigos dos grupos), sem aparecer na tela. */
-export interface ItemNavegacao { path: string; label: string; icon: LucideIcon; busca?: string }
-export interface GrupoNavegacao { title: string; items: ItemNavegacao[] }
-/** Visual do card do grupo no início. */
-export interface CardDoGrupo { icon: LucideIcon; cor: string }
-
-/**
- * Fonte única da navegação: o menu lateral e os cards do início leem daqui. Uma tela nova entra só nesta lista.
- */
+/** Menu e início derivam do mesmo catálogo. Nenhuma rota se repete. */
 export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
-  // Menu v2: primeiro o que qualquer pessoa usa (ferramentas e vida pessoal), depois a obra, por etapa do trabalho.
-  // Os grupos da obra só aparecem para quem tem acesso a alguma tela deles. `busca` guarda os nomes antigos dos grupos.
-  {
-    title: "Visão Geral",
-    items: [
-      { path: "/", label: "Início", icon: HomeIcon },
-      { path: "/lugia", label: "Lugia (IA)", icon: Sparkles },
-    ],
-  },
-  {
-    title: "Ferramentas",
-    items: [
-      { path: "/ferramentas/mapas-mentais", label: "Mapas mentais", icon: Network },
-      { path: "/ferramentas/editor-pdf", label: "Editor de PDF", icon: FileText },
-      { path: "/ferramentas/editor-imagem", label: "Editor de imagem", icon: ImagePlus },
-      { path: "/ferramentas/editor-video", label: "Editor de vídeo", icon: Film },
-      { path: "/ferramentas/editor-audio", label: "Editor de áudio", icon: AudioLines },
-      { path: "/ferramentas/design", label: "Design livre", icon: Shapes },
-    ],
-  },
-  {
-    title: "Pessoal",
-    items: [
-      { path: "/mapeamentos/bloco-notas", label: "Bloco de notas", icon: NotebookPen, busca: "mapeamentos cadernos" },
-      { path: "/gestao/caixinha", label: "Caixinha", icon: PiggyBank, busca: "gestão individual despesas" },
-      { path: "/gestao/financeiro", label: "Gestão financeira", icon: Wallet, busca: "gestão individual" },
-      { path: "/gestao/treinos", label: "Treinos", icon: Dumbbell, busca: "gestão individual academia" },
-      { path: "/gestao/academico", label: "Desenvolvimento acadêmico", icon: Book, busca: "gestão individual estudos" },
-      { path: "/gestao/casamento", label: "Casamento", icon: Heart, busca: "gestão individual" },
-      { path: "/gestao/games", label: "Games", icon: Gamepad2, busca: "gestão individual jogos" },
-    ],
-  },
-  {
-    title: "Estúdio e divulgação",
-    items: [
-      { path: "/gestao/repertorio", label: "Estúdio", icon: Music, busca: "gestão individual música repertório" },
-      { path: "/gestao/marketing", label: "Marketing", icon: Megaphone, busca: "gestão individual" },
-    ],
-  },
-  {
-    title: "Planejamento da obra",
-    items: [
-      { path: "/organizacional/cronograma", label: "Cronograma semanal", icon: CalendarDays, busca: "organizacional" },
-      { path: "/organizacional/escadinha", label: "Escadinha", icon: TrendingUp, busca: "organizacional" },
-      { path: "/organizacional/fluxograma", label: "Fluxo de atividades", icon: GitMerge, busca: "organizacional" },
-      { path: "/organizacional/projetos", label: "Controle de projetos", icon: Briefcase, busca: "organizacional" },
-      { path: "/organizacional/medicoes", label: "Medições", icon: Ruler, busca: "organizacional" },
-    ],
-  },
-  {
-    title: "Campo",
-    items: [
-      { path: "/organizacional/diario-obras", label: "Diário de obras", icon: BookOpen, busca: "organizacional" },
-      { path: "/mapeamentos/conferencias", label: "Contagens e quantitativos", icon: ClipboardCheck, busca: "mapeamentos" },
-      { path: "/mapeamentos/pendencias", label: "Mapeamento de pendências", icon: AlertTriangle, busca: "mapeamentos" },
-      { path: "/mapeamentos/relatorio-fotografico", label: "Relatório fotográfico", icon: Camera, busca: "mapeamentos" },
-      { path: "/mapeamentos/placas", label: "Placas", icon: Signpost, busca: "mapeamentos" },
-    ],
-  },
-  {
-    title: "Qualidade e materiais",
-    items: [
-      { path: "/organizacional/fvs", label: "Controle de FVs", icon: FileCheck, busca: "organizacional inspeção" },
-      { path: "/organizacional/rte", label: "RTE", icon: FileText, busca: "organizacional concreto" },
-      { path: "/mapeamentos/cubicagem", label: "Cubicagem", icon: Box, busca: "mapeamentos concreto" },
-      { path: "/mapeamentos/lote-ceramica", label: "Controle de Lote de Cerâmica", icon: Layers, busca: "mapeamentos" },
-    ],
-  },
-  {
-    title: "Entrega",
-    items: [
-      { path: "/entrega", label: "Agenda, apartamentos e dashboard", icon: BarChart3, busca: "vistoria unidades" },
-    ],
-  },
-  {
-    title: "Equipe",
-    items: [
-      { path: "/central-equipe", label: "Central da Equipe", icon: HardHat },
-      { path: "/organizacional/controle-chaves", label: "Controle de chaves", icon: Key, busca: "organizacional ferramentas empréstimos" },
-      { path: "/treinamentos", label: "Controle de treinamentos", icon: GraduationCap, busca: "organizacional segurança" },
-    ],
-  },
-  {
-    title: "Ajuda",
-    items: [
-      { path: "/sac", label: "SAC", icon: LifeBuoy, busca: "suporte chamado atendimento" },
-    ],
-  },
+  ...GRUPOS_TRANSVERSAIS.slice(0, 2),
+  ...NICHOS.flatMap(({ grupos, ...nicho }) => grupos.map(g => ({ ...g, nicho }))),
+  ...GRUPOS_TRANSVERSAIS.slice(2),
 ];
 
 /** Grupos que viram card no início (Visão Geral e Ajuda ficam só no menu). */
-export const CARDS_DO_INICIO: Record<string, CardDoGrupo> = {
-  "Ferramentas": { icon: Wrench, cor: "from-sky-500 to-indigo-500" },
-  "Pessoal": { icon: UserCircle, cor: "from-orange-500 to-red-500" },
-  "Estúdio e divulgação": { icon: Music, cor: "from-fuchsia-500 to-pink-500" },
-  "Planejamento da obra": { icon: CalendarDays, cor: "from-emerald-500 to-teal-500" },
-  "Campo": { icon: Map, cor: "from-indigo-500 to-purple-500" },
-  "Qualidade e materiais": { icon: FileCheck, cor: "from-cyan-600 to-blue-600" },
-  "Entrega": { icon: Package, cor: "from-blue-500 to-cyan-500" },
-  "Equipe": { icon: HardHat, cor: "from-amber-500 to-orange-600" },
-};
+export const CARDS_DO_INICIO: Record<string, CardDoGrupo> = Object.fromEntries(
+  GRUPOS_NAVEGACAO.flatMap(g => g.visual ? [[g.title, g.visual] as const] : []),
+);
 
 /** Só os grupos e telas que a pessoa pode abrir; grupo vazio some. */
 export function gruposPermitidos(grupos: GrupoNavegacao[], pode: (path: string) => boolean): GrupoNavegacao[] {
@@ -146,7 +44,7 @@ export function buscarNoMenu(grupos: GrupoNavegacao[], termo: string): GrupoNave
     .map(g => ({
       ...g,
       items: g.items.filter(i => {
-        const alvo = `${normalizarBusca(i.label)} ${normalizarBusca(g.title)} ${normalizarBusca(i.busca ?? "")}`;
+        const alvo = `${normalizarBusca(i.label)} ${normalizarBusca(g.title)} ${normalizarBusca(g.nicho?.nome ?? "")} ${normalizarBusca(g.busca ?? "")} ${normalizarBusca(i.busca ?? "")}`;
         return palavras.every(p => alvo.includes(p));
       }),
     }))
