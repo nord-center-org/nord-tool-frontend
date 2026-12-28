@@ -13,6 +13,7 @@ import type {
   FinanceiroRecorrencia,
   FinanceiroRecorrenteSugerido,
   FinanceiroAnalise,
+  FinanceiroAporte,
   FinanceiroPerfilInvestidor,
   FinanceiroPerguntaPerfil,
   FinanceiroResumo,
@@ -194,6 +195,14 @@ export const financeiroService = {
     if (pcReserva !== undefined) q.set("pcReserva", String(pcReserva));
     const qs = q.toString();
     return apiFetch<FinanceiroAnalise>(`${BASE}/analise/${competencia}${qs ? `?${qs}` : ""}`);
+  },
+  aporte: (idPessoa: number | undefined, alvos: string, pesos: string) => {
+    const q = new URLSearchParams();
+    if (idPessoa) q.set("idPessoa", String(idPessoa));
+    if (alvos) q.set("alvos", alvos);
+    if (pesos) q.set("pesos", pesos);
+    const qs = q.toString();
+    return apiFetch<FinanceiroAporte>(`${BASE}/investimentos/aporte${qs ? `?${qs}` : ""}`);
   },
   perfilInvestidor: () => apiFetch<FinanceiroPerfilInvestidor | null>(`${BASE}/perfil-investidor`),
   questionarioPerfil: async (): Promise<FinanceiroPerguntaPerfil[]> =>

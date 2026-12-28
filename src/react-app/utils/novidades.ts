@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-28-financeiro-melhor-aporte",
+    data: "2026-12-28",
+    titulo: "Melhor aporte agora",
+    texto: "A aba Investimentos destaca o ativo da sua carteira que mais vale aportar agora, com uma nota de 0 a 100 e o porquê: distância do seu alvo, desconto contra a média de 52 semanas e dividendos. A cotação gratuita tem até 30 minutos de atraso, e o NordTool não compra nem vende nada.",
+    onde: { rotulo: "Pessoal → Gestão financeira → Investimentos", caminho: "/gestao/financeiro?aba=investimentos" },
+  },
+  {
     id: "2026-12-28-financeiro-perfil-investidor",
     data: "2026-12-28",
     titulo: "Seu perfil de investidor",
