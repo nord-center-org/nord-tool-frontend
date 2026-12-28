@@ -198,7 +198,7 @@ export const financeiroService = {
 
   // ---------- importação de extrato (SPEC-39) ----------
 
-  /** Anexa o extrato (OFX, CSV ou XLSX): o servidor lança tudo e devolve o resumo. */
+  /** Anexa o extrato (OFX, CSV, XLSX ou PDF): o servidor lança tudo e devolve o resumo. */
   importarExtrato: (arquivo: File, idPessoa?: number) => {
     const corpo = new FormData();
     corpo.append("arquivo", arquivo);

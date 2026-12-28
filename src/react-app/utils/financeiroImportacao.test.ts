@@ -11,7 +11,8 @@ const base: FinanceiroImportacao = {
 test('aceita os formatos que o servidor lê e recusa o resto antes de enviar', () => {
   assert.equal(problemaDoArquivo('Extrato.OFX', 1000), null);
   assert.equal(problemaDoArquivo('extrato.xlsx', 1000), null);
-  assert.match(problemaDoArquivo('extrato.pdf', 1000) ?? '', /OFX, CSV ou XLSX/);
+  assert.equal(problemaDoArquivo('extrato.pdf', 1000), null);
+  assert.match(problemaDoArquivo('extrato.docx', 1000) ?? '', /OFX, CSV, XLSX ou PDF/);
   assert.match(problemaDoArquivo('extrato.csv', 6 * 1024 * 1024) ?? '', /5 MB/);
   assert.match(problemaDoArquivo('extrato.csv', 0) ?? '', /vazio/);
 });

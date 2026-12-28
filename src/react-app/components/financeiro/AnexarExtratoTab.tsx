@@ -81,7 +81,7 @@ export default function AnexarExtratoTab({ categorias, idPessoa, onAlterado, onV
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="text-lg font-black text-slate-800">Anexar extrato</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Baixe o extrato no app ou site do banco (OFX, CSV ou XLSX) e anexe aqui. Cada movimentação vira um lançamento
+          Baixe o extrato no app ou site do banco (OFX, CSV, XLSX ou PDF) e anexe aqui. Cada movimentação vira um lançamento
           pago ou recebido; o que já estava no NordTool não se repete.
         </p>
         <label
@@ -91,7 +91,7 @@ export default function AnexarExtratoTab({ categorias, idPessoa, onAlterado, onV
           className={`mt-4 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-colors ${arrastando ? "border-blue-500 bg-blue-50" : "border-slate-300 hover:border-blue-400 hover:bg-slate-50"}`}>
           {enviando ? <Loader2 className="h-8 w-8 animate-spin text-blue-500" aria-hidden /> : <FileUp className="h-8 w-8 text-blue-600" aria-hidden />}
           <span className="text-sm font-bold text-slate-700">{enviando ? "Lendo o extrato…" : "Escolher o arquivo ou arrastar para cá"}</span>
-          <span className="text-xs text-slate-400">OFX, CSV ou XLSX, até 5 MB</span>
+          <span className="text-xs text-slate-400">OFX, CSV, XLSX ou PDF, até 5 MB</span>
           <input ref={entrada} type="file" className="sr-only" accept={EXTENSOES_EXTRATO.join(",")} disabled={enviando}
             aria-label="Arquivo do extrato" onChange={e => void enviar(e.target.files?.[0])} />
         </label>

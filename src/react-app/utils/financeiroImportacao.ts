@@ -1,7 +1,7 @@
 import type { FinanceiroImportacao } from "@/shared/types";
 
 /** Extensões que o servidor sabe ler (SPEC-39 E03). */
-export const EXTENSOES_EXTRATO = [".ofx", ".csv", ".txt", ".xlsx", ".xls"];
+export const EXTENSOES_EXTRATO = [".ofx", ".csv", ".txt", ".xlsx", ".xls", ".pdf"];
 
 export const TAMANHO_MAXIMO_EXTRATO = 5 * 1024 * 1024;
 
@@ -9,7 +9,7 @@ export const TAMANHO_MAXIMO_EXTRATO = 5 * 1024 * 1024;
 export function problemaDoArquivo(nome: string, tamanho: number): string | null {
   const minusculo = nome.toLowerCase();
   if (!EXTENSOES_EXTRATO.some(e => minusculo.endsWith(e))) {
-    return "Use o extrato em OFX, CSV ou XLSX (no app ou site do banco, procure \"exportar extrato\").";
+    return "Use o extrato em OFX, CSV, XLSX ou PDF (no app ou site do banco, procure \"exportar extrato\").";
   }
   if (tamanho > TAMANHO_MAXIMO_EXTRATO) return "O extrato deve ter até 5 MB.";
   if (tamanho === 0) return "O arquivo está vazio.";
