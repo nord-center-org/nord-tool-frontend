@@ -7,6 +7,8 @@ import { ALTURA_LIMIAR as H,LARGURA_LIMIAR as W,criarLimiar,passoLimiar,aplicarC
 import { CORES_JOGADORES } from "../../central/sprites";
 import { som } from "../../audio/sintetizador";
 import { criarCenaLimiar,PALETA_LIMIAR } from "./CenaLimiar";
+import {pintarAvatarPintado2d} from "./avatarPintado2d";
+import {PELES} from "@/react-app/utils/avatar";
 
 function cartão(texto:string){
   const d=document.createElement("div");d.textContent=texto;return d;
@@ -25,7 +27,7 @@ export function criarMotorLimiar(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Modo
   faixaMobile.append(tag,nome,dados);
   palco.append(cv);caixa.append(fundo,faixaMobile,palco);
   const ctx=cv.getContext("2d")!;
-  const cena=criarCenaLimiar(palco,cv,bioma,CORES_JOGADORES),tema=PALETA_LIMIAR[bioma];
+  const cena=criarCenaLimiar(palco,cv,bioma,CORES_JOGADORES,vagas.map(v=>v.avatar)),tema=PALETA_LIMIAR[bioma];
   const dock=document.createElement("section");dock.setAttribute("aria-label","Escolha de evolução");
   dock.style.cssText="position:absolute;inset:auto 12px 8px;z-index:2;padding:8px 9px;border-radius:12px;background:#0b1929f3;border:1px solid #6c9faaa0;display:none;color:white;font:12px system-ui;box-shadow:0 8px 22px #0008";
   const barra=cartão("");barra.style.cssText="font-weight:850;color:#d4f7ee;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center";
@@ -80,7 +82,7 @@ export function criarMotorLimiar(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Modo
     for(let x=0;x<W;x++)for(let y=0;y<H;y++)ctx.strokeRect(x*u,y*u,u,u);
     for(const a of s.barreiras)disco(a.x,a.y,a.r,a.tipo==="lago"?tema.luz:tema.escuro);
     for(const m of s.monstros){disco(m.x,m.y,m.tipo==="colosso"?.81:m.tipo==="vigia"?.46:.31,m.tipo==="colosso"?"#e989a5":m.tipo==="vesper"?"#83dfd6":"#b5bc74");disco(m.x-.095,m.y-.09,.045,"#fff2c2");disco(m.x+.095,m.y-.09,.045,"#fff2c2");}
-    for(const j of s.jogadores)disco(j.x,j.y,j.hp>0?.33:.23,j.hp>0?CORES_JOGADORES[j.id%8]:"#6b7280");
+    for(const j of s.jogadores){const avatar=vagas[j.id]?.avatar,tiro=s.passo-(j.sinal??0);pintarAvatarPintado2d(ctx,j.x,j.y,u,j.miraX??1,{tempo:tempo+j.id*.11,andando:j.estáAndando&&j.hp>0,estalo:j.sinal&&tiro>=0&&tiro<12?1-tiro/12:0,esquivando:(j.dashAte??0)>s.passo,caido:j.hp<=0},avatar?PELES[avatar.pele]:undefined,CORES_JOGADORES[j.id%8]);}
     for(const b of s.pulsos)disco(b.x,b.y,b.r,b.inimigo?"#ff95ab":b.elementos[0]?COR_EL[b.elementos[0]]:"#fae4a5");
     for(const i of s.itens)disco(i.x,i.y,.14,i.tipo==="coração"?"#a1ffb4":"#daa1ff");
     for(const f of correções){

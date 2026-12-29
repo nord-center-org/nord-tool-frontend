@@ -1,6 +1,8 @@
 import * as T from "three";
 import { ALTURA_LIMIAR as H,LARGURA_LIMIAR as W,type EstadoLimiar,type BiomaLimiar } from "@/react-app/utils/games/limiar";
 import { COR_EL } from "@/react-app/utils/games/cartasLimiar";
+import type {AvatarConfig} from "@/react-app/utils/avatar";
+import {criarAvatarPintadoWilddraw} from "./avatarPintadoWilddraw";
 
 export const PALETA_LIMIAR = {
   jardim:{nome:"Jardim das Ruínas",preto:"#101f23",fundo:"#203d37",piso:"#62706a",escuro:"#2a3a3d",luz:"#89e5b3",ouro:"#ffd698"},
@@ -8,7 +10,7 @@ export const PALETA_LIMIAR = {
   eclipse:{nome:"Ruínas do Eclipse",preto:"#21182a",fundo:"#423445",piso:"#62566d",escuro:"#322842",luz:"#e0a3ed",ouro:"#ffb68e"},
 } as const;
 
-export function criarCenaLimiar(palco:HTMLElement,hud:HTMLCanvasElement,bioma:BiomaLimiar,cores:readonly string[]){
+export function criarCenaLimiar(palco:HTMLElement,hud:HTMLCanvasElement,bioma:BiomaLimiar,cores:readonly string[],avatares?:readonly AvatarConfig[]){
   let gl:T.WebGLRenderer;try{gl=new T.WebGLRenderer({antialias:true,powerPreference:"low-power"});}catch{return null;}
   const tela=gl.domElement;tela.setAttribute("aria-hidden","true");tela.style.cssText="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden";palco.insertBefore(tela,hud);
   const p=PALETA_LIMIAR[bioma],cena=new T.Scene(),cam=new T.OrthographicCamera(0,W,0,-H,.1,50);
@@ -123,18 +125,9 @@ export function criarCenaLimiar(palco:HTMLElement,hud:HTMLCanvasElement,bioma:Bi
   function esconder(){tela.style.visibility="hidden";}
   const perdeu=(e:Event)=>{e.preventDefault();perdido=true;esconder();};const voltou=()=>{perdido=false;};
   tela.addEventListener("webglcontextlost",perdeu);tela.addEventListener("webglcontextrestored",voltou);
-  const rosto=["#e1b89d","#9a674f","#deb28b","#875741"];
-  const braço=(x:number,y:number,z:number,tx:number,ty:number,tz:number,tom:string,largura=.095)=>{
-    const dx=tx-x,dy=ty-y,dz=tz-z;
-    const len=Math.hypot(dx,dy,dz);
-    if(len<.001)return;
-    d.position.set((x+tx)/2,-(y+ty)/2,(z+tz)/2);
-    d.quaternion.setFromUnitVectors(eixo,vet.set(dx/len,-dy/len,dz/len));
-    d.scale.set(largura,len*.65,largura);d.updateMatrix();
-    if(membros.count>=membros.instanceMatrix.count)return;
-    const i=membros.count++;membros.setMatrixAt(i,d.matrix);membros.setColorAt(i,cor.set(tom));
-  };
-  const eixo=new T.Vector3(0,1,0),vet=new T.Vector3();
+  const avataresPintados=new Map<number,ReturnType<typeof criarAvatarPintadoWilddraw>>();
+  const movimentoAvatar=new Map<number,{x:number;y:number;ang:number}>();
+  function modelo(id:number){let m=avataresPintados.get(id);if(!m){m=criarAvatarPintadoWilddraw(avatares?.[id],cores[id%8]);m.grupo.visible=false;cena.add(m.grupo);avataresPintados.set(id,m);}return m;}
   const eliminados=new Map<number,{x:number;y:number;cor:string;t:number}>();
   let presentes=new Map<number,{x:number;y:number;cor:string}>(),passoAnterior=-1,andarAnterior=-1;
   function corMonstro(tipo:string){return tipo==="colosso"?"#8d4569":tipo==="vigia"?"#6c6090":tipo==="vesper"?"#43a49f":"#7b984f";}
@@ -143,7 +136,7 @@ export function criarCenaLimiar(palco:HTMLElement,hud:HTMLCanvasElement,bioma:Bi
       if(perdido||morto||gl.getContext().isContextLost()||w<1||h<1){esconder();return false;}
       const q=Math.min(1.45,dpr,Math.sqrt(1_130_000/(w*h)));
       if(w0!==w||h0!==h||q0!==q){w0=w;h0=h;q0=q;enquadrar(w,h);gl.setPixelRatio(q);gl.setSize(w,h,false);}
-      if(passoAnterior>e.passo||andarAnterior!==e.andar){presentes.clear();eliminados.clear();}
+      if(passoAnterior>e.passo||andarAnterior!==e.andar){presentes.clear();eliminados.clear();movimentoAvatar.clear();}
       if(passoAnterior!==e.passo){
         const novos=new Map(e.monstros.map(m=>[m.id,{x:m.x,y:m.y,cor:corMonstro(m.tipo)}]));
         for(const [id,m] of presentes)if(!novos.has(id)&&eliminados.size<28)eliminados.set(id,{...m,t});
@@ -184,12 +177,18 @@ export function criarCenaLimiar(palco:HTMLElement,hud:HTMLCanvasElement,bioma:Bi
         inst(simbolos,m.x,m.y+.13*f,.09-.13*f,.69*(1-f*.35),.58,.46*(1-f),m.cor,f*1.18);
         inst(efeitos,m.x,m.y,-.20,.31+f*.46,.30+f*.33,.45,p.ouro);
       }
+      for(const m of avataresPintados.values())m.grupo.visible=false;
       for(const j of e.jogadores){
-        const c=cores[j.id%8]??"#9bdef0",x=j.x,y=j.y;
+        const x=j.x,y=j.y,m=modelo(j.id),anterior=movimentoAvatar.get(j.id);
+        const mx=j.miraX??1,my=j.miraY??0,tiro=e.passo-(j.sinal??0);
+        const mirando=tiro>=0&&tiro<30||e.monstros.some(m=>m.vida>0&&Math.hypot(m.x-x,m.y-y)<5);
+        let ang=anterior?.ang??Math.atan2(-my,mx);
+        if(mirando)ang=Math.atan2(-my,mx);else if(anterior&&Math.hypot(x-anterior.x,y-anterior.y)>.004)ang=Math.atan2(anterior.y-y,x-anterior.x);
+        movimentoAvatar.set(j.id,{x,y,ang});
+        m.grupo.position.set(x,-y,-.29);m.grupo.rotation.z=ang;m.grupo.visible=true;
+        m.posar({tempo:t+j.id*.11,andando:j.estáAndando&&j.hp>0,estalo:j.sinal&&tiro>=0&&tiro<12?1-tiro/12:0,esquivando:(j.dashAte??0)>e.passo,caido:j.hp<=0});
         inst(sombra,x,y,-.29,.41,.33,1);
         if(j.hp<=0){
-          inst(simbolos,x,y,-.16,.62,.25,.18,"#68737a",.62);
-          inst(membros,x+.27,y-.17,-.09,.16,.145,.12,rosto[j.id%4]);
           if(j.resgate>0){
             const k=Math.min(1,j.resgate/110),r=.38+Math.sin(t*6)*.06;
             inst(efeitos,x,y,-.03,r,r,.55,"#9af0bf");
@@ -201,37 +200,7 @@ export function criarCenaLimiar(palco:HTMLElement,hud:HTMLCanvasElement,bioma:Bi
           }
           continue;
         }
-        const f=j.estáAndando?Math.sin(t*19+j.id):0;
-        const z=j.estáAndando?Math.abs(f)*.065:Math.sin(t*4+j.id)*.027;
-        const tiro=e.passo-(j.sinal??0);
-        const estalo=j.sinal&&tiro>=0&&tiro<12?1-tiro/12:0;
-        const caindo=(j.dashAte??0)>e.passo;
-        const mx=j.miraX??1,my=j.miraY??0,nx=-my,ny=mx;
-        const frente=(d:number,l:number)=>({x:x+mx*d+nx*l,y:y+my*d+ny*l});
-        for(const lado of [-1,1]){
-          const quadril=frente(0,lado*.12),pé=frente(lado*f*.17,lado*.14);
-          braço(quadril.x,quadril.y,.23+z,pé.x,pé.y,-.23+Math.max(0,lado*f)*.10,"#26352e",.105);
-          inst(simbolos,pé.x,pé.y,-.23,.135,.205,.18,"#3d3429",Math.atan2(-my,mx)-Math.PI/2);
-        }
-        inst(membros,x,y,.35+z,.21,.22,.44,c);
-        inst(simbolos,x,y,.26+z,.28,.24,.21,"#4a362b");
-        const costas=frente(-.18,.13),aljava=frente(-.20,.24);
-        braço(costas.x,costas.y,.21+z,aljava.x,aljava.y,.81+z,"#5c4934",.078);
-        inst(membros,x,y,.79+z,.19,.19,.23,c);
-        const face=frente(.13,0);
-        inst(membros,face.x,face.y,.76+z,.132,.125,.145,rosto[j.id%4]);
-        const ombroA=frente(0,-.18),ombroB=frente(0,.18);
-        const maoA=frente(.45+estalo*.10,-.07),maoB=frente(.13-estalo*.15,.10);
-        braço(ombroA.x,ombroA.y,.52+z,maoA.x,maoA.y,.51+z,c);
-        braço(ombroB.x,ombroB.y,.52+z,maoB.x,maoB.y,.54+z,c);
-        inst(membros,maoA.x,maoA.y,.51+z,.077,.072,.073,rosto[j.id%4]);
-        inst(membros,maoB.x,maoB.y,.54+z,.071,.071,.071,rosto[j.id%4]);
-        const b1=frente(.31+estalo*.10,-.07);
-        braço(b1.x,b1.y,.82+z,maoA.x,maoA.y,.51+z,"#e1b574",.034);
-        braço(maoA.x,maoA.y,.51+z,b1.x,b1.y,.20+z,"#e1b574",.034);
-        braço(b1.x,b1.y,.82+z,maoB.x,maoB.y,.54+z,"#f8e8b8",.011);
-        braço(maoB.x,maoB.y,.54+z,b1.x,b1.y,.20+z,"#f8e8b8",.011);
-        if(caindo)inst(efeitos,x,y,-.19,.55,.49,.24,"#c8f5e2");
+        if((j.dashAte??0)>e.passo)inst(efeitos,x,y,-.19,.55,.49,.24,"#c8f5e2");
         if(j.escudo>0)inst(ameacas,x,y,-.11,.55,.55,.55,"#97eee2");
         (j.órbitas??[]).forEach((f,i)=>{
           const a=e.passo*.047+i*Math.PI*2/Math.max(1,j.órbitas.length);
@@ -250,6 +219,7 @@ export function criarCenaLimiar(palco:HTMLElement,hud:HTMLCanvasElement,bioma:Bi
         const r=Math.max(.14,k.r*Math.min(1.25,.42+k.t*3.4));
         inst(efeitos,k.x,k.y,.73,r,r,.6,k.c,t*.9);
       }
+      tela.dataset.avatarPintado=String([...avataresPintados.values()].filter(m=>m.grupo.visible).length);
       dinâmicos.forEach(sync);
       try{gl.render(cena,cam);tela.style.visibility="";return true;}catch{esconder();return false;}
     },
@@ -258,6 +228,6 @@ export function criarCenaLimiar(palco:HTMLElement,hud:HTMLCanvasElement,bioma:Bi
       return {x:(proj.x*.5+.5)*w,y:(.5-proj.y*.5)*h};
     },
     esconder,
-    destruir(){if(morto)return;morto=true;tela.removeEventListener("webglcontextlost",perdeu);tela.removeEventListener("webglcontextrestored",voltou);lotes.forEach(o=>o.dispose());geometrias.forEach(g=>g.dispose());materiais.forEach(m=>m.dispose());gl.dispose();gl.forceContextLoss();tela.remove();},
+    destruir(){if(morto)return;morto=true;tela.removeEventListener("webglcontextlost",perdeu);tela.removeEventListener("webglcontextrestored",voltou);for(const m of avataresPintados.values())m.destruir();avataresPintados.clear();lotes.forEach(o=>o.dispose());geometrias.forEach(g=>g.dispose());materiais.forEach(m=>m.dispose());gl.dispose();gl.forceContextLoss();tela.remove();},
   };
 }
