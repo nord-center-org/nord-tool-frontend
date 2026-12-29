@@ -1,0 +1,5 @@
+{
+  "referencia": "Orçamento pela meta da etapa 307: carga fria até 8 s e quente até 2 s num celular com 4G lento (1,6 Mbps, cerca de 200 KB/s). Sobra 1/4 do tempo para abrir e montar a cena, então fria até 1200 KB gzip e quente até 300 KB gzip.",
+  "padrao": { "friaKb": 1200, "quenteKb": 300 },
+  "jogos": {}
+}
