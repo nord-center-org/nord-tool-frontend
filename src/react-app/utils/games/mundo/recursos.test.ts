@@ -53,6 +53,7 @@ test("sair da cena libera tudo, inclusive o que chega depois", async () => {
   let solta!: (v: Falso) => void;
   const tardio = new Falso("y", 5);
   const p = g.pedir("y", { carregar: () => new Promise<Falso>(r => { solta = r; }), bytes: () => 5 * MB });
+  await Promise.resolve();
   g.encerrar();
   solta(tardio);
   assert.equal(await p, null);
@@ -69,4 +70,29 @@ test("baixar o nível corta os soltos até caber", async () => {
   g.mudarNivel(0);
   assert.ok(g.bytesEmUso <= ORCAMENTO_MB[0] * MB);
   assert.equal(Number(g.quantidade), 1);
+});
+
+test("fábrica que falha na hora ainda usa a reserva, e peso inválido libera o recurso", async () => {
+  const g = new GerenteRecursos(1);
+  const r = await g.pedir("tela", { carregar: () => { throw new Error("sem WebGL"); }, reserva: () => new Falso("tela-leve", 1), bytes: (x: Falso) => x.mb * MB });
+  assert.equal(r?.nome, "tela-leve");
+  const criado = new Falso("x", 1);
+  assert.equal(await g.pedir("x", { carregar: async () => criado, bytes: () => Number.NaN }), null);
+  assert.equal(criado.liberado, true);
+  assert.ok(g.falhas.includes("x"));
+});
+
+test("dois esperando a mesma carga e saída da cena: o recurso é liberado uma vez só", async () => {
+  const g = new GerenteRecursos(2);
+  let solta!: (v: Falso) => void;
+  let descartes = 0;
+  const tardio = new Falso("y", 5);
+  tardio.dispose = () => { descartes++; };
+  const pedido = { carregar: () => new Promise<Falso>(r => { solta = r; }), bytes: () => 5 * MB };
+  const a = g.pedir("y", pedido), b = g.pedir("y", pedido);
+  await Promise.resolve();
+  g.encerrar();
+  solta(tardio);
+  assert.deepEqual(await Promise.all([a, b]), [null, null]);
+  assert.equal(descartes, 1);
 });

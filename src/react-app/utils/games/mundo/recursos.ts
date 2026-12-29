@@ -27,7 +27,7 @@ interface Entrada { valor: Descartavel; bytes: number; uso: number; presos: numb
 
 export class GerenteRecursos {
   private itens = new Map<string, Entrada>();
-  private andamento = new Map<string, Promise<Descartavel>>();
+  private andamento = new Map<string, Promise<Entrada | null>>();
   private relogio = 0;
   private limite: number;
   private encerrado = false;
@@ -47,29 +47,53 @@ export class GerenteRecursos {
     if (this.encerrado) return null;
     const pronto = this.itens.get(chave);
     if (pronto) { pronto.uso = ++this.relogio; pronto.presos++; return pronto.valor as T; }
-    let carga = this.andamento.get(chave) as Promise<T> | undefined;
-    let reserva = false;
+    let carga = this.andamento.get(chave);
     if (!carga) {
-      carga = p.carregar().catch(async erro => {
-        if (!p.reserva) throw erro;
-        reserva = true;
-        return p.reserva();
-      });
+      carga = this.carregarUmaVez(chave, p);
       this.andamento.set(chave, carga);
     }
+    const entrada = await carga;
+    if (!entrada || this.encerrado || this.itens.get(chave) !== entrada) return null;
+    entrada.uso = ++this.relogio;
+    entrada.presos++;
+    return entrada.valor as T;
+  }
+
+  /**
+   * Uma carga por chave: a fábrica roda dentro da promessa (então um erro síncrono também cai na reserva), o peso
+   * é conferido, e o registro ou o descarte acontece uma vez só, não uma vez por quem está esperando.
+   */
+  private async carregarUmaVez<T extends Descartavel>(chave: string, p: Pedido<T>): Promise<Entrada | null> {
+    let reserva = false;
+    let valor: T | undefined;
     try {
-      const valor = await carga;
-      this.andamento.delete(chave);
-      if (this.encerrado) { valor.dispose(); return null; }
-      const ja = this.itens.get(chave);
-      if (ja) { ja.uso = ++this.relogio; ja.presos++; return ja.valor as T; }
-      this.itens.set(chave, { valor, bytes: Math.max(0, p.bytes(valor)), uso: ++this.relogio, presos: 1, reserva });
+      try {
+        valor = await Promise.resolve().then(() => p.carregar());
+      } catch (erro) {
+        if (!p.reserva) throw erro;
+        reserva = true;
+        const r = p.reserva;
+        valor = await Promise.resolve().then(() => r());
+      }
+      if (valor === undefined) throw new Error("sem recurso");
+      const pronto: T = valor;
+      if (this.encerrado) { pronto.dispose(); return null; }
+      const bytes = p.bytes(pronto);
+      if (!Number.isFinite(bytes) || bytes < 0) throw new Error("peso inválido");
+      const entrada: Entrada = { valor: pronto, bytes, uso: ++this.relogio, presos: 0, reserva };
+      this.itens.set(chave, entrada);
+      // Prende antes de ajustar o orçamento, para o recurso recém-chegado não sair na mesma hora.
+      entrada.presos++;
       this.caber();
-      return valor;
+      entrada.presos--;
+      return entrada;
     } catch {
-      this.andamento.delete(chave);
+      // Falhou depois de criar o recurso (peso inválido, por exemplo): libera para não vazar.
+      if (valor && !this.itens.has(chave)) valor.dispose();
       this.falhas.push(chave);
       return null;
+    } finally {
+      this.andamento.delete(chave);
     }
   }
 
