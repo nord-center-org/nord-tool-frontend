@@ -34,7 +34,23 @@ export function selecionarGamepad(pads, escolha) {
   return { pad: pads.find(pad => pad.mapping === "standard") ?? pads[0], alternativa: Boolean(escolha && pads.length) };
 }
 
-const padrao = Object.freeze({ lx: 0, ly: 1, rx: 2, ry: 3, inverterLy: false, inverterRy: false, zona: 0.25 });
+const padrao = Object.freeze({ lx: 0, ly: 1, rx: 2, ry: 3, l2: -1, r2: -1, inverterLy: false, inverterRy: false, zona: 0.25 });
+
+/**
+ * Etapa 303 do NordGames: controle Bluetooth fora do layout padrão costuma mandar LT/L2 e RT/R2 como eixo, que fica
+ * em -1 solto e vai a +1 apertado, sem botão. Na primeira leitura, os eixos além dos dois analógicos que estão em -1
+ * são esses gatilhos: com exatamente dois, o primeiro vira L2 e o segundo R2. No layout padrão nada muda.
+ */
+export function detectarGatilhos(pad, sticks = padrao) {
+  if (pad.mapping === "standard" || !pad.axes) return { l2: -1, r2: -1 };
+  const usados = new Set([sticks.lx, sticks.ly, sticks.rx, sticks.ry]);
+  const soltos = [];
+  for (let i = 0; i < Math.min(32, pad.axes.length); i++) {
+    if (!usados.has(i) && Number.isFinite(pad.axes[i]) && pad.axes[i] <= -0.9) soltos.push(i);
+  }
+  return soltos.length === 2 ? { l2: soltos[0], r2: soltos[1] } : { l2: -1, r2: -1 };
+}
+export const gatilhoApertado = (pad, eixo) => eixo >= 0 && Number.isFinite(pad.axes?.[eixo]) && (pad.axes[eixo] + 1) / 2 >= 0.55;
 const chaveCalibracao = "@NordGames:calibracao:";
 const perfis = new Map();
 globalThis.addEventListener?.("storage", ev => {
@@ -49,8 +65,10 @@ export function perfilGamepad(pad) {
   if (!perfis.has(pad.id)) {
     let cfg;
     try { cfg = JSON.parse(localStorage.getItem(chaveCalibracao + pad.id) ?? "null"); } catch {}
-    const eixo = k => Number.isInteger(cfg?.[k]) && cfg[k] >= -1 && cfg[k] < 32 ? cfg[k] : padrao[k];
-    perfis.set(pad.id, { lx: eixo("lx"), ly: eixo("ly"), rx: eixo("rx"), ry: eixo("ry"),
+    const eixo = (k, base = padrao) => Number.isInteger(cfg?.[k]) && cfg[k] >= -1 && cfg[k] < 32 ? cfg[k] : base[k];
+    const sticks = { lx: eixo("lx"), ly: eixo("ly"), rx: eixo("rx"), ry: eixo("ry") };
+    const gatilhos = detectarGatilhos(pad, sticks);
+    perfis.set(pad.id, { ...sticks, l2: eixo("l2", gatilhos), r2: eixo("r2", gatilhos),
       inverterLy: cfg?.inverterLy === true, inverterRy: cfg?.inverterRy === true,
       zona: Number.isFinite(cfg?.zona) ? Math.max(0.1, Math.min(0.85, cfg.zona)) : padrao.zona });
   }
@@ -69,7 +87,8 @@ export function codigosPressionados(pad, mapa, perfil = perfilGamepad(pad)) {
     if (!codigo) continue;
     const botao = pad.buttons[botoes[nome]];
     const analogico = conversao[nome];
-    const ativo = botao?.pressed || botao?.value >= 0.55 || ativoEixo(nome)
+    const gatilho = nome === "l2" ? perfil.l2 : nome === "r2" ? perfil.r2 : -1;
+    const ativo = botao?.pressed || botao?.value >= 0.55 || ativoEixo(nome) || gatilhoApertado(pad, gatilho)
       || (analogico && !mapa[analogico] && ativoEixo(analogico));
     if (ativo) teclas.add(codigo);
   }
@@ -140,7 +159,7 @@ function criarVisual(painel) {
   let atual, formato, cfg, itens = [], brutos = [];
   function salvar(k,v) {
     if (!atual) return;
-    const novo = k ? {...perfilGamepad(atual), [k]:v} : {...padrao};
+    const novo = k ? {...perfilGamepad(atual), [k]:v} : {...padrao, ...detectarGatilhos(atual)};
     perfis.set(atual.id,novo);
     try { localStorage.setItem(chaveCalibracao + atual.id,JSON.stringify(novo)); } catch {}
     atualizar(atual);
