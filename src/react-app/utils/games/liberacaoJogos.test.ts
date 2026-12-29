@@ -30,6 +30,7 @@ test("develop libera tudo; desligado tira o jogo; sem chave fica como estava", (
   assert.equal(jogoLiberado(chaves, "kart", "a", "develop"), true);
   assert.equal(jogoLiberado(chaves, "kart", "a", "producao"), false);
   assert.equal(jogoLiberado(chaves, "truco", "a", "producao"), true);
+  assert.equal(jogoLiberado(chaves, "novo", "a", "producao", "bloquear"), false);
   assert.equal(jogoLiberado({ kart: { ligado: true, lote: 0 } }, "kart", "a", "producao"), false);
   assert.equal(jogoLiberado({ kart: { ligado: true, lote: 250 } }, "kart", "a", "producao"), true);
 });
@@ -43,10 +44,10 @@ test("rollback: save de formato mais novo fica intacto e não é sobrescrito", (
   assert.equal(podeGravarSave(null, 3), true);
 });
 
-test("save estragado ou abaixo do mínimo é descartado", () => {
-  assert.equal(decidirSave(null, 3), "descartar");
-  assert.equal(decidirSave({}, 3), "descartar");
-  assert.equal(decidirSave({ formato: "3" }, 3), "descartar");
-  assert.equal(decidirSave({ formato: 1.5 }, 3), "descartar");
-  assert.equal(decidirSave({ formato: 1 }, 3, 2), "descartar");
+test("save estragado ou abaixo do mínimo é separado, nunca apagado", () => {
+  assert.equal(decidirSave(null, 3), "separar");
+  assert.equal(decidirSave({}, 3), "separar");
+  assert.equal(decidirSave({ formato: "3" }, 3), "separar");
+  assert.equal(decidirSave({ formato: 1.5 }, 3), "separar");
+  assert.equal(decidirSave({ formato: 1 }, 3, 2), "separar");
 });
