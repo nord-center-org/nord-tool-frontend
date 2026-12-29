@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router";
 import Layout from "@/react-app/components/Layout";
 import HomePage from "@/react-app/pages/Home";
@@ -11,6 +11,7 @@ import VoltarSobreposicao from "@/react-app/components/VoltarSobreposicao";
 import AuthProvider from "@/react-app/components/AuthProvider";
 import ArquivoSoltoNoEditor from "@/react-app/components/ArquivoSoltoNoEditor";
 import TemaProvider from "@/react-app/components/tema/TemaProvider";
+import ErrorBoundary from "@/react-app/components/ErrorBoundary";
 
 /** Telas carregadas só quando abertas: o arquivo principal fica com o login, o início e o layout (etapa 307 do NordGames). */
 const EntregaPage = lazy(() => import("@/react-app/pages/Entrega"));
@@ -69,6 +70,21 @@ const FerramentaEditorVideo = lazy(() => import("@/react-app/pages/FerramentaEdi
 const FerramentaEditorAudio = lazy(() => import("@/react-app/pages/FerramentaEditorAudio"));
 const FerramentaDesign = lazy(() => import("@/react-app/pages/FerramentaDesign"));
 
+/** Telas públicas (cadastro, senha, e-mail): aviso simples enquanto o pedaço chega, em vez de tela em branco. */
+function CarregandoPublica() {
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <p role="status" className="text-sm font-medium text-slate-600">Carregando…</p>
+    </div>
+  );
+}
+
+/** Limite de erro fora do layout: cobre as telas públicas; limpa o erro quando a rota muda. */
+function LimiteDasRotas({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
+}
+
 function CarregandoTela() {
   const { pathname } = useLocation();
   // Games e Repertório mantêm o fundo escuro mesmo com o tema geral claro.
@@ -108,12 +124,13 @@ export default function App() {
         <VoltarSobreposicao />
         <TemaProvider>
         <ArquivoSoltoNoEditor />
+        <LimiteDasRotas>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/cadastro" element={<Suspense fallback={null}><CadastroPage /></Suspense>} />
-          <Route path="/esqueci-senha" element={<Suspense fallback={null}><EsqueciSenhaPage /></Suspense>} />
-          <Route path="/redefinir-senha" element={<Suspense fallback={null}><RedefinirSenhaPage /></Suspense>} />
-          <Route path="/confirmar-email" element={<Suspense fallback={null}><ConfirmarEmailPage /></Suspense>} />
+          <Route path="/cadastro" element={<Suspense fallback={<CarregandoPublica />}><CadastroPage /></Suspense>} />
+          <Route path="/esqueci-senha" element={<Suspense fallback={<CarregandoPublica />}><EsqueciSenhaPage /></Suspense>} />
+          <Route path="/redefinir-senha" element={<Suspense fallback={<CarregandoPublica />}><RedefinirSenhaPage /></Suspense>} />
+          <Route path="/confirmar-email" element={<Suspense fallback={<CarregandoPublica />}><ConfirmarEmailPage /></Suspense>} />
           <Route path="/camera-servico" element={<Suspense fallback={null}><CameraServico /></Suspense>} />
           <Route path="/" element={<RotaProtegida><ObraProvider><Layout /></ObraProvider></RotaProtegida>}>
             <Route index element={<HomePage />} />
@@ -177,6 +194,7 @@ export default function App() {
           {/* URL inexistente: volta ao início (que leva ao login quando não há sessão) em vez de tela em branco */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </LimiteDasRotas>
         </TemaProvider>
       </Router>
     </AuthProvider>
