@@ -79,3 +79,20 @@ test("emissão lotada tira as partículas com menos vida, numa passada só", () 
   // As que sobraram da fumaça são as de mais vida: nenhuma ficou abaixo do mínimo de antes.
   for (let i = 0; i < sis.quantidade; i++) assert.ok(sis.ler(i).opacidade >= vidaMinimaAntes);
 });
+
+test("preset com parte decorativa inválida e cores não finitas não disparam", () => {
+  const sis = new SistemaParticulas(2, 4);
+  assert.equal(presetValido({ ...PRESETS.confete, descartavel: Number.NaN }), false);
+  assert.equal(presetValido({ ...PRESETS.confete, descartavel: 1.5 }), false);
+  assert.equal(sis.disparar(PRESETS.confete, [0, 0, 0], 2, [[1, Number.NaN, 0]]), 0);
+  assert.ok(sis.disparar(PRESETS.confete, [0, 0, 0], 2, [[1, 0, 0], [0, 0, 1]]) > 0);
+  for (const p of Object.values(PRESETS)) assert.equal(presetValido(p), true);
+});
+
+test("a seleção do corte acha as de menos vida com valores repetidos", () => {
+  const sis = new SistemaParticulas(0, 11);
+  const igual = { ...PRESETS.poeira, vida: [1, 1] as [number, number], quantidade: 150, descartavel: 0 };
+  sis.disparar(igual, [0, 0, 0], 3);
+  sis.disparar(PRESETS.faisca, [0, 0, 0], 3);
+  assert.equal(sis.quantidade, LIMITE_POR_NIVEL[0]);
+});

@@ -56,7 +56,8 @@ const par = (v: [number, number]) => finito(v[0]) && finito(v[1]);
 /** Preset utilizável: números finitos, quantidade positiva e vida maior que zero. A direção zero vale como "para cima". */
 export function presetValido(p: Preset): boolean {
   return finito(p.quantidade) && p.quantidade > 0 && par(p.vida) && p.vida[0] > 0 && p.vida[1] > 0 && par(p.velocidade) && par(p.tamanho)
-    && finito(p.abertura) && finito(p.gravidade) && finito(p.arrasto) && p.direcao.every(finito) && p.cor.every(finito);
+    && finito(p.abertura) && finito(p.gravidade) && finito(p.arrasto) && p.direcao.every(finito) && p.cor.every(finito)
+    && finito(p.descartavel) && p.descartavel >= 0 && p.descartavel <= 1;
 }
 
 /**
@@ -96,6 +97,7 @@ export class SistemaParticulas {
   /** Dispara um efeito. Preset inválido não dispara nada e devolve 0. */
   disparar(preset: Preset, origem: [number, number, number], nivel: NivelQualidade, cores?: readonly [number, number, number][]): number {
     if (!presetValido(preset) || !origem.every(finito)) return 0;
+    if (cores && !cores.every(c => c.every(finito))) return 0;
     const n = Math.min(quantidadeNoNivel(preset, nivel), this.limite);
     const sobra = this.vivas + n - this.limite;
     if (sobra > 0) this.liberarMaisVelhas(sobra);
@@ -158,15 +160,14 @@ export class SistemaParticulas {
   }
 
   /**
-   * Libera as `quantas` partículas com menos vida numa passada só: ordena uma cópia das vidas no rascunho (sem
-   * alocar), acha o corte e remove até completar. Custa uma ordenação por disparo lotado.
+   * Libera as `quantas` partículas com menos vida numa passada só: copia as vidas para o rascunho fixo, acha o
+   * corte por seleção parcial (sem criar array nem view, em tempo linear na média) e remove até completar.
    */
   private liberarMaisVelhas(quantas: number): void {
     if (quantas >= this.vivas) { this.vivas = 0; return; }
-    const r = this.rascunho.subarray(0, this.vivas);
-    for (let i = 0; i < this.vivas; i++) r[i] = this.dados[i * CAMPOS + 6];
-    r.sort();
-    const corte = r[quantas - 1];
+    const r = this.rascunho, n = this.vivas;
+    for (let i = 0; i < n; i++) r[i] = this.dados[i * CAMPOS + 6];
+    const corte = enesimoMenor(r, n, quantas - 1);
     let faltam = quantas;
     for (let i = 0; i < this.vivas && faltam > 0;) {
       if (this.dados[i * CAMPOS + 6] <= corte) { this.mover(this.vivas - 1, i); this.vivas--; faltam--; } else i++;
@@ -194,4 +195,20 @@ function girarDeY(x: number, y: number, z: number, d: readonly [number, number, 
   saida[0] = x * (c + kx * kx * um) + y * (-kz * s) + z * (kx * kz * um);
   saida[1] = x * (kz * s) + y * c + z * (-kx * s);
   saida[2] = x * (kz * kx * um) + y * (kx * s) + z * (c + kz * kz * um);
+}
+
+/** O k-ésimo menor valor entre os `n` primeiros de `a` (k a partir de 0), por seleção parcial no próprio array. */
+function enesimoMenor(a: Float32Array, n: number, k: number): number {
+  let lo = 0, hi = n - 1;
+  while (lo < hi) {
+    const pivo = a[(lo + hi) >> 1];
+    let i = lo, j = hi;
+    while (i <= j) {
+      while (a[i] < pivo) i++;
+      while (a[j] > pivo) j--;
+      if (i <= j) { const t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; }
+    }
+    if (k <= j) hi = j; else if (k >= i) lo = i; else return a[k];
+  }
+  return a[k];
 }
