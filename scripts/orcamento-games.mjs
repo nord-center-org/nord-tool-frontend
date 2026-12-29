@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-// Orçamento de peso por jogo, etapa 307 do plano NordGames.
+// Orçamento de JS e CSS gzip por jogo, etapa 307 do plano NordGames.
 //
 // Lê dist/.vite/manifest.json (build com --manifest) e, para cada jogo carregado sob demanda em Games.tsx, soma o
-// tamanho gzip do que o navegador baixa:
+// tamanho gzip dos scripts e estilos que o navegador baixa:
 //   fria   = app + página Games + o jogo, com todas as importações estáticas (primeira visita, nada em cache);
 //   quente = só o que o jogo acrescenta depois de a página Games já estar aberta.
+// Um jogo pode ter mais de uma entrada (menu e partida, por exemplo); conta a união de todas, sem repetir arquivo,
+// porque o fluxo menu → partida pode baixar as duas. Modelos, texturas, áudio e tempo de abrir não entram aqui:
+// ficam para o teste em aparelho real da etapa 310.
 // Compara com o orçamento de scripts/orcamento-games.json e escreve a tabela no stdout e, no CI, no resumo do job.
 //
 // Uso: node scripts/orcamento-games.mjs [dist] [--estrito]
@@ -32,24 +35,51 @@ function entradaApp(manifest) {
   return Object.keys(manifest).find(k => manifest[k].isEntry);
 }
 
+/** Entradas dinâmicas de cada jogo, agrupadas pela pasta do jogo. */
+function entradasPorJogo(manifest) {
+  const jogos = new Map();
+  for (const [chave, no] of Object.entries(manifest)) {
+    if (!no.isDynamicEntry || !chave.startsWith(PASTA_JOGOS)) continue;
+    const jogo = chave.slice(PASTA_JOGOS.length).split("/")[0];
+    if (!jogos.has(jogo)) jogos.set(jogo, []);
+    jogos.get(jogo).push(chave);
+  }
+  return jogos;
+}
+
+/**
+ * Problemas que tornariam a medição falsa: sem entrada da app ou da página Games, nenhum jogo, ou arquivo do
+ * manifesto que não existe no build. Lista vazia quer dizer que dá para confiar nos números.
+ */
+export function validar(manifest, gzip) {
+  const erros = [];
+  const app = entradaApp(manifest);
+  if (!app) erros.push("o manifesto não tem a entrada da app");
+  if (!manifest[PAGINA]) erros.push(`o manifesto não tem a página ${PAGINA}`);
+  const jogos = entradasPorJogo(manifest);
+  if (!jogos.size) erros.push("nenhum jogo carregado sob demanda foi encontrado");
+  const todos = new Set([...(app ? fecho(manifest, app) : []), ...fecho(manifest, PAGINA)]);
+  for (const chaves of jogos.values()) for (const c of chaves) for (const a of fecho(manifest, c)) todos.add(a);
+  const faltando = [...todos].filter(a => gzip(a) == null);
+  if (faltando.length) erros.push(`${faltando.length} arquivo(s) do manifesto não estão no build, como ${faltando.slice(0, 3).join(", ")}`);
+  return erros;
+}
+
 export function calcular(manifest, gzip, orcamento) {
   const somar = s => [...s].reduce((t, a) => t + (gzip(a) ?? 0), 0);
   const base = new Set([...fecho(manifest, entradaApp(manifest)), ...fecho(manifest, PAGINA)]);
   const linhas = [];
-  for (const [chave, no] of Object.entries(manifest)) {
-    if (!no.isDynamicEntry || !chave.startsWith(PASTA_JOGOS)) continue;
-    const jogo = chave.slice(PASTA_JOGOS.length).split("/")[0];
-    const proprios = [...fecho(manifest, chave)].filter(a => !base.has(a));
+  for (const [jogo, chaves] of entradasPorJogo(manifest)) {
+    const proprios = new Set();
+    for (const c of chaves) for (const a of fecho(manifest, c)) if (!base.has(a)) proprios.add(a);
     const quente = somar(proprios);
     const fria = somar(base) + quente;
     const limite = { ...orcamento.padrao, ...(orcamento.jogos?.[jogo] ?? {}) };
-    linhas.push({ jogo, componente: path.basename(chave), friaKb: fria / 1024, quenteKb: quente / 1024,
+    const componente = chaves.length === 1 ? path.basename(chaves[0]) : `${chaves.length} entradas`;
+    linhas.push({ jogo, componente, entradas: chaves.length, friaKb: fria / 1024, quenteKb: quente / 1024,
       passou: fria / 1024 > limite.friaKb || quente / 1024 > limite.quenteKb, limite });
   }
-  // Um jogo pode ter mais de uma entrada (tela e motor): fica a mais pesada.
-  const pior = new Map();
-  for (const l of linhas) if (!pior.has(l.jogo) || l.friaKb > pior.get(l.jogo).friaKb) pior.set(l.jogo, l);
-  return [...pior.values()].sort((a, b) => b.friaKb - a.friaKb);
+  return linhas.sort((a, b) => b.friaKb - a.friaKb);
 }
 
 /** Os arquivos que mais pesam no que todo jogo baixa (app e página Games), para saber onde cortar. */
@@ -80,11 +110,16 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
     if (!cache.has(a)) { const f = path.join(dist, a); cache.set(a, existsSync(f) ? gzipSync(readFileSync(f), { level: 9 }).length : null); }
     return cache.get(a);
   };
-  const linhas = calcular(manifest, gzip, orcamento);
+  const erros = validar(manifest, gzip);
+  const linhas = erros.length ? [] : calcular(manifest, gzip, orcamento);
   const acima = linhas.filter(l => l.passou);
   const base = maioresDaBase(manifest, gzip).map(b => `| ${b.arquivo} | ${b.kb.toFixed(0)} |`).join("\n");
-  const texto = `## Peso dos games (etapa 307)\n\n${orcamento.referencia}\n\n${tabela(linhas)}\n\n${acima.length ? `${acima.length} jogo(s) acima do orçamento.` : "Todos dentro do orçamento."}\n\n### O que mais pesa na base (app e página Games)\n\n| Arquivo | KB gzip |\n|---|---:|\n${base}\n`;
+  const corpo = erros.length
+    ? `A medição não é confiável e não foi feita:\n\n${erros.map(e => `- ${e}`).join("\n")}\n`
+    : `${orcamento.referencia}\n\n${tabela(linhas)}\n\n${acima.length ? `${acima.length} jogo(s) acima do orçamento.` : "Todos dentro do orçamento."}\n\n### O que mais pesa na base (app e página Games)\n\n| Arquivo | KB gzip |\n|---|---:|\n${base}\n`;
+  const texto = `## Orçamento de JS e CSS gzip dos games (etapa 307)\n\nSó scripts e estilos. Modelos, texturas, áudio e tempo de abrir são medidos no aparelho real, na etapa 310.\n\n${corpo}`;
   console.log(texto);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, texto);
-  if (estrito && acima.length) process.exit(1);
+  if (erros.length) console.error(`orcamento-games: ${erros.join("; ")}`);
+  if (estrito && (acima.length || erros.length)) process.exit(1);
 }
