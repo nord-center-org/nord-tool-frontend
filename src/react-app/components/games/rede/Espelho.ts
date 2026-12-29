@@ -37,6 +37,10 @@ export class TransmissorEspelho {
     const canal = pc.createDataChannel("quadros", { ordered: false, maxRetransmits: 0 });
     const par: Par = { pc, canal };
     this.pares.set(vaga, par);
+    canal.onmessage = m => {
+      if (!this.aoComando || typeof m.data !== "string" || m.data.length > 4096) return;
+      try { this.aoComando(vaga, JSON.parse(m.data)); } catch { /* pacote quebrado: o próximo vem */ }
+    };
     pc.onicecandidate = ev => {
       if (ev.candidate) this.enviarSala({ t: "para", vaga, d: { k: "rtc", tipo: "ice", c: ev.candidate.toJSON() } });
     };
@@ -100,6 +104,7 @@ export class TransmissorEspelho {
 /** Lado do celular: responde à oferta da tela e entrega os quadros que chegam (diretos ou pela sala). */
 export class ReceptorEspelho {
   private pc: RTCPeerConnection | null = null;
+  private canal: RTCDataChannel | null = null;
   private pendentes: RTCIceCandidateInit[] = [];
   /** Caminho atual dos quadros: "direto" (Wi-Fi) ou "sala" (servidor). */
   caminho: "direto" | "sala" = "sala";
@@ -116,6 +121,7 @@ export class ReceptorEspelho {
         pc.onicecandidate = ev => { if (ev.candidate) this.enviarSala({ t: "sinal", d: { tipo: "ice", c: ev.candidate.toJSON() } }); };
         pc.ondatachannel = ev => {
           const canal = ev.channel;
+          this.canal = canal;
           canal.onopen = () => this.mudarCaminho("direto");
           canal.onclose = () => this.mudarCaminho("sala");
           canal.onmessage = m => {
@@ -137,6 +143,13 @@ export class ReceptorEspelho {
     }
   }
 
+  /** Manda pelo canal direto, se aberto e sem fila. Falso: quem chamou manda pela sala. */
+  enviarDireto(dados: unknown): boolean {
+    const c = this.canal;
+    if (!c || c.readyState !== "open" || c.bufferedAmount > 16 * 1024) return false;
+    try { c.send(JSON.stringify(dados)); return true; } catch { return false; }
+  }
+
   private mudarCaminho(c: "direto" | "sala") {
     if (this.caminho === c) return;
     this.caminho = c;
@@ -146,5 +159,6 @@ export class ReceptorEspelho {
   fechar() {
     try { this.pc?.close(); } catch { /* já fechada */ }
     this.pc = null;
+    this.canal = null;
   }
 }
