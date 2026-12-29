@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calcular, fecho, tabela } from "./orcamento-games.mjs";
+import { calcular, fecho, maioresDaBase, tabela } from "./orcamento-games.mjs";
 
 const manifest = {
   "index.html": { file: "assets/app.js", isEntry: true, imports: ["_lib.js"], css: ["assets/app.css"] },
@@ -27,4 +27,12 @@ test("fria soma app, página e jogo; quente só o que o jogo acrescenta", () => 
   ]);
   assert.ok(!l.some(x => x.componente === "Tela.tsx"), "só os jogos entram");
   assert.match(tabela(l), /\| bombas \| BombasTaticas.tsx \| 437 \| 211 \| 400\/100 \| acima \|/);
+});
+
+test("uma linha por jogo, a entrada mais pesada, e os maiores arquivos da base", () => {
+  const m = { ...manifest, "src/react-app/components/games/jogos/bombas/motorBombas.ts": { file: "assets/mb.js", isDynamicEntry: true } };
+  const l = calcular(m, a => (a === "assets/mb.js" ? 5 : (kb[a] ?? 0)) * 1024, { padrao: { friaKb: 999, quenteKb: 999 } });
+  assert.equal(l.filter(x => x.jogo === "bombas").length, 1);
+  assert.equal(l.find(x => x.jogo === "bombas").componente, "BombasTaticas.tsx");
+  assert.deepEqual(maioresDaBase(manifest, gzip, 2).map(b => [b.arquivo, b.kb]), [["assets/app.js", 100], ["assets/Games.js", 56]]);
 });

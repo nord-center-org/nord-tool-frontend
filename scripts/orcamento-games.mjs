@@ -46,7 +46,16 @@ export function calcular(manifest, gzip, orcamento) {
     linhas.push({ jogo, componente: path.basename(chave), friaKb: fria / 1024, quenteKb: quente / 1024,
       passou: fria / 1024 > limite.friaKb || quente / 1024 > limite.quenteKb, limite });
   }
-  return linhas.sort((a, b) => b.friaKb - a.friaKb);
+  // Um jogo pode ter mais de uma entrada (tela e motor): fica a mais pesada.
+  const pior = new Map();
+  for (const l of linhas) if (!pior.has(l.jogo) || l.friaKb > pior.get(l.jogo).friaKb) pior.set(l.jogo, l);
+  return [...pior.values()].sort((a, b) => b.friaKb - a.friaKb);
+}
+
+/** Os arquivos que mais pesam no que todo jogo baixa (app e página Games), para saber onde cortar. */
+export function maioresDaBase(manifest, gzip, n = 8) {
+  const base = new Set([...fecho(manifest, entradaApp(manifest)), ...fecho(manifest, PAGINA)]);
+  return [...base].map(a => ({ arquivo: a, kb: (gzip(a) ?? 0) / 1024 })).sort((x, y) => y.kb - x.kb).slice(0, n);
 }
 
 export function tabela(linhas) {
@@ -73,7 +82,8 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
   };
   const linhas = calcular(manifest, gzip, orcamento);
   const acima = linhas.filter(l => l.passou);
-  const texto = `## Peso dos games (etapa 307)\n\n${orcamento.referencia}\n\n${tabela(linhas)}\n\n${acima.length ? `${acima.length} jogo(s) acima do orçamento.` : "Todos dentro do orçamento."}\n`;
+  const base = maioresDaBase(manifest, gzip).map(b => `| ${b.arquivo} | ${b.kb.toFixed(0)} |`).join("\n");
+  const texto = `## Peso dos games (etapa 307)\n\n${orcamento.referencia}\n\n${tabela(linhas)}\n\n${acima.length ? `${acima.length} jogo(s) acima do orçamento.` : "Todos dentro do orçamento."}\n\n### O que mais pesa na base (app e página Games)\n\n| Arquivo | KB gzip |\n|---|---:|\n${base}\n`;
   console.log(texto);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, texto);
   if (estrito && acima.length) process.exit(1);
