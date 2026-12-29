@@ -64,3 +64,34 @@ test("NordInput separa as vagas e esquece um meio desconectado", () => {
   assert.equal(n.ler(0, 10).a, false);
   assert.equal(n.ler(7, 10).meio, null);
 });
+
+test("desvio de analógico parado não rouba o comando do teclado", () => {
+  const m = new MisturadorEntradas();
+  m.receber({ meio: "teclado", em: 0, direcao: "direita" });
+  m.receber({ meio: "controle", em: 10, eixoX: 0.01, eixoY: -0.02 });
+  const e = m.ler(11);
+  assert.equal(e.direcao, "direita");
+  assert.equal(e.meio, "teclado");
+  assert.equal(e.eixoX, undefined);
+});
+
+test("quando o controle solta, o toque que continua mexendo volta a comandar", () => {
+  const m = new MisturadorEntradas();
+  m.receber({ meio: "toque", em: 0, eixoX: 0, eixoY: 0.8 });
+  m.receber({ meio: "controle", em: 10, eixoX: 1, eixoY: 0 });
+  assert.equal(m.ler(11).direcao, "direita");
+  m.receber({ meio: "controle", em: 20, eixoX: 0, eixoY: 0 });
+  const e = m.ler(21);
+  assert.equal(e.direcao, "baixo");
+  assert.equal(e.meio, "toque");
+});
+
+test("eixo NaN ou infinito vira neutro, e valor acima de 1 é cortado", () => {
+  const m = new MisturadorEntradas();
+  m.receber({ meio: "celular", em: 0, eixoX: Number.NaN, eixoY: Number.POSITIVE_INFINITY });
+  const e = m.ler(1);
+  assert.equal(e.direcao, null);
+  assert.equal(e.eixoX, undefined);
+  m.receber({ meio: "celular", em: 2, eixoX: 5, eixoY: 0 });
+  assert.equal(m.ler(3).eixoX, 1);
+});

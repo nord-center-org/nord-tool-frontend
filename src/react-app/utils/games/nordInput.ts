@@ -3,7 +3,8 @@
  * Cada meio entrega uma leitura no formato comum; o misturador de cada vaga junta as leituras recentes numa
  * `Entrada` dos jogos. Assim o jogo não tem código específico de dispositivo: ele só lê a vaga.
  * - Botões: valem se qualquer meio recente da vaga estiver apertando.
- * - Eixos: valem os do meio que mexeu por último; a direção sai dos eixos quando o meio não manda direção.
+ * - Eixos: valem os do meio mais recente que está mexendo de verdade (acima da zona morta); a direção sai dos eixos
+ *   quando o meio não manda direção. Quando ele solta, outro meio que continua mexendo volta a comandar.
  * - Um meio que parou de mandar some depois de `validadeMs`, para um celular que caiu não deixar botão preso.
  */
 import type { Direcao, Entrada } from "./bombas.ts";
@@ -34,39 +35,49 @@ export function direcaoDeEixos(x: number, y: number, zonaMorta = 0.25, anterior:
   return Math.abs(x) >= Math.abs(y) ? horizontal : vertical;
 }
 
+/** Eixo limpo: não finito vira 0 e o valor fica entre -1 e 1. */
+const limparEixo = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
+
+interface LeituraLimpa extends Leitura { eixoX: number; eixoY: number; intencao: boolean }
+
 export class MisturadorEntradas {
-  private ultimas = new Map<Meio, Leitura>();
-  private meioDosEixos: Meio | null = null;
+  private ultimas = new Map<Meio, LeituraLimpa>();
   private direcaoAnterior: Direcao | null = null;
   private pausaAnterior = false;
   private readonly validadeMs: number;
+  private readonly zonaMorta: number;
 
-  constructor(validadeMs = 250) { this.validadeMs = validadeMs; }
+  constructor(validadeMs = 250, zonaMorta = 0.25) { this.validadeMs = validadeMs; this.zonaMorta = zonaMorta; }
 
+  /**
+   * Guarda a leitura já limpa. Eixo abaixo da zona morta vira zero, para o desvio de um analógico parado
+   * não contar como movimento e não tirar o comando de outro meio.
+   */
   receber(l: Leitura): void {
     const antes = this.ultimas.get(l.meio);
     if (antes && l.em < antes.em) return; // leitura velha chegando atrasada
-    this.ultimas.set(l.meio, l);
-    const mexeu = (l.eixoX ?? 0) !== 0 || (l.eixoY ?? 0) !== 0 || (l.direcao ?? null) !== null;
-    if (mexeu) this.meioDosEixos = l.meio;
+    let eixoX = limparEixo(l.eixoX), eixoY = limparEixo(l.eixoY);
+    if (Math.hypot(eixoX, eixoY) < this.zonaMorta) { eixoX = 0; eixoY = 0; }
+    const direcao = l.direcao ?? null;
+    this.ultimas.set(l.meio, { ...l, eixoX, eixoY, direcao, intencao: direcao !== null || eixoX !== 0 || eixoY !== 0 });
   }
 
   /** Esquece um meio de vez (controle desconectado, celular saiu da vaga). */
   esquecer(meio: Meio): void {
     this.ultimas.delete(meio);
-    if (this.meioDosEixos === meio) this.meioDosEixos = null;
   }
 
   /**
-   * A entrada da vaga agora. `pausaApertada` só é verdadeira no quadro em que a pausa foi apertada, para um
-   * Start segurado não abrir e fechar o menu sem parar.
+   * A entrada da vaga agora. Os eixos e a direção vêm do meio mais recente que está mexendo de verdade; quando ele
+   * solta ou expira, outro meio que continua mexendo volta a comandar. `pausaApertada` só é verdadeira no quadro em
+   * que a pausa foi apertada, para um Start segurado não abrir e fechar o menu sem parar.
    */
   ler(agora: number): EntradaVaga & { pausaApertada: boolean } {
     const vivas = [...this.ultimas.values()].filter(l => agora - l.em <= this.validadeMs);
     const a = vivas.some(l => !!l.a), b = vivas.some(l => !!l.b), pausa = vivas.some(l => !!l.pausa);
-    const fonte = vivas.find(l => l.meio === this.meioDosEixos) ?? vivas.sort((p, q) => q.em - p.em)[0];
+    const fonte = vivas.filter(l => l.intencao).sort((p, q) => q.em - p.em)[0];
     const eixoX = fonte?.eixoX ?? 0, eixoY = fonte?.eixoY ?? 0;
-    const direcao = fonte?.direcao !== undefined && fonte.direcao !== null ? fonte.direcao : direcaoDeEixos(eixoX, eixoY, 0.25, this.direcaoAnterior);
+    const direcao = fonte ? (fonte.direcao ?? direcaoDeEixos(eixoX, eixoY, this.zonaMorta, this.direcaoAnterior)) : null;
     this.direcaoAnterior = direcao;
     const pausaApertada = pausa && !this.pausaAnterior;
     this.pausaAnterior = pausa;
