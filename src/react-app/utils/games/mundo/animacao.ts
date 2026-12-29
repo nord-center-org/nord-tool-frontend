@@ -34,10 +34,25 @@ export const MARCHAS: Readonly<Record<Marcha, { ciclo: number; apoio: number; pa
   correr: { ciclo: 0.68, apoio: 0.36, passo: 1.3, altura: 0.28 },
 };
 
-/** Posição do pé (0 esquerdo, 1 direito) relativa ao quadril, no tempo t. `chao` dá a altura do terreno à frente. */
-export function pe(marcha: Marcha, t: number, lado: 0 | 1, chao: (x: number) => number = () => 0): { x: number; y: number; apoiado: boolean } {
+/**
+ * Ciclo que faz o pé de apoio andar para trás exatamente na velocidade do corpo, para o pé não deslizar no chão:
+ * no apoio o pé percorre `passo` em `apoio * ciclo` segundos, então ciclo = passo / (apoio * velocidade).
+ */
+export function cicloParaVelocidade(marcha: Marcha, velocidade: number): number {
   const m = MARCHAS[marcha];
-  const fase = (((t / m.ciclo) + lado * 0.5) % 1 + 1) % 1;
+  if (!Number.isFinite(velocidade) || velocidade <= 0) return m.ciclo;
+  return m.passo / (m.apoio * velocidade);
+}
+
+/**
+ * Posição do pé (0 esquerdo, 1 direito) relativa ao quadril, no tempo t. `chao` recebe o x do pé relativo ao
+ * quadril e dá a altura do terreno ali. Com `velocidade` (m/s do corpo), o ciclo segue a velocidade real; sem
+ * ela, vale o ciclo padrão da marcha.
+ */
+export function pe(marcha: Marcha, t: number, lado: 0 | 1, chao: (x: number) => number = () => 0, velocidade?: number): { x: number; y: number; apoiado: boolean } {
+  const m = MARCHAS[marcha];
+  const ciclo = velocidade === undefined ? m.ciclo : cicloParaVelocidade(marcha, velocidade);
+  const fase = (((t / ciclo) + lado * 0.5) % 1 + 1) % 1;
   if (fase < m.apoio) {
     // Apoio: o pé fica parado no chão enquanto o corpo passa por cima (vai de +passo/2 a -passo/2).
     const x = m.passo / 2 - (fase / m.apoio) * m.passo;
@@ -66,9 +81,45 @@ export function golpe(t: number): { tempo: TempoGolpe; avanco: number } {
   return { tempo: "fim", avanco: 0 };
 }
 
-/** O golpe só acerta no tempo de impacto: a pose e a regra do jogo usam o mesmo relógio. */
+/**
+ * Janela visual do impacto (a pose segura esticada, o brilho aparece). Serve só para desenhar: dura 60 ms, então
+ * um tick pode cair dentro dela várias vezes ou pular por cima. Para dano, use `cruzouImpacto` com `RegistroAcertos`.
+ */
 export function golpeAcerta(t: number): boolean {
   return golpe(t).tempo === "impacto";
+}
+
+/** Instante do golpe em que o dano acontece: o começo do impacto. */
+export const INICIO_IMPACTO = GOLPE.antecipacao + GOLPE.acao;
+
+/**
+ * Evento único de dano: verdadeiro só no tick em que o relógio do golpe passa pelo começo do impacto, qualquer que
+ * seja o tamanho do passo. Assim um salto de 0,19 para 0,27 s não perde o impacto, e 4 ticks dentro da janela não
+ * aplicam dano 4 vezes.
+ */
+export function cruzouImpacto(anterior: number, atual: number): boolean {
+  if (!Number.isFinite(anterior) || !Number.isFinite(atual)) return false;
+  return anterior < INICIO_IMPACTO && atual >= INICIO_IMPACTO;
+}
+
+/**
+ * Guarda quais ataques já acertaram quais alvos, para o mesmo golpe nunca dar dano duas vezes no mesmo alvo
+ * (replay, rede repetindo o pacote, dois quadros no mesmo tick). Guarda no máximo `limite` pares; os mais antigos saem.
+ */
+export class RegistroAcertos {
+  private vistos = new Set<string>();
+  private readonly limite: number;
+
+  constructor(limite = 512) { this.limite = limite; }
+
+  /** Verdadeiro na primeira vez para o par ataque e alvo; falso nas seguintes. */
+  aplicar(idAtaque: string, alvo: string): boolean {
+    const chave = `${idAtaque}|${alvo}`;
+    if (this.vistos.has(chave)) return false;
+    this.vistos.add(chave);
+    if (this.vistos.size > this.limite) this.vistos.delete(this.vistos.values().next().value as string);
+    return true;
+  }
 }
 
 /** Queda de morte: o corpo gira até deitar e quica uma vez antes de parar. Devolve o ângulo em graus e a altura. */

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GOLPE, MARCHAS, golpe, golpeAcerta, ikDoisOssos, pe, queda } from "./animacao.ts";
+import {
+  GOLPE, INICIO_IMPACTO, MARCHAS, RegistroAcertos, cicloParaVelocidade, cruzouImpacto, golpe, golpeAcerta, ikDoisOssos, pe, queda,
+} from "./animacao.ts";
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -60,4 +62,42 @@ test("queda de morte termina deitada e parada", () => {
   assert.equal(queda(0).angulo, 0);
   let anterior = -1;
   for (let t = 0; t < 0.9; t += 0.05) { const q = queda(t); assert.ok(q.angulo >= anterior); anterior = q.angulo; }
+});
+
+test("dano acontece uma vez por golpe, com passo de qualquer tamanho", () => {
+  // Saltos variados, inclusive o de 0,19 para 0,27 s que pula a janela visual inteira.
+  const sequencias = [[0, 0.19, 0.27, 0.5], [0, 1 / 60, 2 / 60, 0.1, 0.2, 0.21, 0.22, 0.5], [0, 0.05, 0.1, 0.15, 0.2, 0.25]];
+  for (const seq of sequencias) {
+    let impactos = 0;
+    for (let i = 1; i < seq.length; i++) if (cruzouImpacto(seq[i - 1], seq[i])) impactos++;
+    assert.equal(impactos, 1, `sequência ${seq.join(",")}`);
+  }
+  assert.equal(cruzouImpacto(0, Number.NaN), false);
+  assert.equal(INICIO_IMPACTO, 0.2);
+});
+
+test("registro de acertos não repete dano no replay nem com pacote duplicado", () => {
+  const r = new RegistroAcertos(2);
+  assert.equal(r.aplicar("golpe-1", "inimigo-a"), true);
+  assert.equal(r.aplicar("golpe-1", "inimigo-a"), false);
+  assert.equal(r.aplicar("golpe-1", "inimigo-b"), true);
+  r.aplicar("golpe-2", "inimigo-a");
+  // O mais antigo saiu pelo limite; os recentes continuam guardados.
+  assert.equal(r.aplicar("golpe-2", "inimigo-a"), false);
+});
+
+test("com a velocidade do corpo, o pé de apoio fica parado no chão do mundo", () => {
+  for (const [marcha, v] of [["andar", 1.4], ["correr", 4.2]] as const) {
+    const dt = 1 / 120;
+    let anterior: number | null = null;
+    let maiorDeslize = 0;
+    for (let t = 0; t < 2; t += dt) {
+      const p = pe(marcha, t, 0, () => 0, v);
+      const xMundo = v * t + p.x;
+      if (p.apoiado && anterior !== null) maiorDeslize = Math.max(maiorDeslize, Math.abs(xMundo - anterior));
+      anterior = p.apoiado ? xMundo : null;
+    }
+    assert.ok(maiorDeslize < 1e-6, `${marcha} deslizou ${maiorDeslize}`);
+  }
+  assert.equal(cicloParaVelocidade("andar", 0), MARCHAS.andar.ciclo);
 });
