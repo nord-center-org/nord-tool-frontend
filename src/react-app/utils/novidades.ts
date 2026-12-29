@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-29-wilddraw-avatar-pintado",
+    data: "2026-12-29",
+    titulo: "Wilddraw: novo arqueiro",
+    texto: "O arqueiro ganhou um visual pintado em 3D, com capa, capuz e arco trabalhados, além de movimentos ligados à partida.",
+    onde: { rotulo: "Nord Games → Wilddraw", caminho: "/gestao/games?aba=biblioteca&jogo=limiar" },
+  },
+  {
     id: "2026-12-28-wilddraw-rodada1",
     data: "2026-12-28",
     titulo: "Wilddraw: combate em movimento",
