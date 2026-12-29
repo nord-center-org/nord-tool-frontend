@@ -103,23 +103,50 @@ export function cruzouImpacto(anterior: number, atual: number): boolean {
 }
 
 /**
- * Guarda quais ataques já acertaram quais alvos, para o mesmo golpe nunca dar dano duas vezes no mesmo alvo
- * (replay, rede repetindo o pacote, dois quadros no mesmo tick). Guarda no máximo `limite` pares; os mais antigos saem.
+ * Guarda quais ataques já acertaram quais alvos, para o mesmo golpe não dar dano duas vezes no mesmo alvo dentro
+ * de uma janela curta (dois quadros no mesmo tick, pacote repetido logo em seguida). É um cache limitado: depois que
+ * um ataque sai pelo limite, ele pode voltar a contar. Não substitui o número de sequência ou tick autoritativo da
+ * simulação nem o registro salvo no checkpoint; serve só como segunda proteção.
  */
 export class RegistroAcertos {
-  private vistos = new Set<string>();
+  // Ataque -> alvos já atingidos. Mapa dentro de mapa, para nenhum par de ids se confundir com outro.
+  private vistos = new Map<string, Set<string>>();
+  private pares = 0;
   private readonly limite: number;
 
   constructor(limite = 512) { this.limite = limite; }
 
-  /** Verdadeiro na primeira vez para o par ataque e alvo; falso nas seguintes. */
+  /** Verdadeiro na primeira vez para o par ataque e alvo; falso nas seguintes enquanto o par estiver guardado. */
   aplicar(idAtaque: string, alvo: string): boolean {
-    const chave = `${idAtaque}|${alvo}`;
-    if (this.vistos.has(chave)) return false;
-    this.vistos.add(chave);
-    if (this.vistos.size > this.limite) this.vistos.delete(this.vistos.values().next().value as string);
+    let alvos = this.vistos.get(idAtaque);
+    if (alvos?.has(alvo)) return false;
+    if (!alvos) { alvos = new Set(); this.vistos.set(idAtaque, alvos); }
+    alvos.add(alvo);
+    this.pares++;
+    // Passou do limite: sai o ataque mais antigo inteiro.
+    while (this.pares > this.limite && this.vistos.size > 1) {
+      const [maisAntigo, seus] = this.vistos.entries().next().value as [string, Set<string>];
+      this.pares -= seus.size;
+      this.vistos.delete(maisAntigo);
+    }
     return true;
   }
+}
+
+/**
+ * Fase da passada acumulada pela distância andada, para a marcha acelerar ou frear sem o pé escorregar: a cada
+ * ciclo o corpo anda `passo / apoio` metros, então a fase avança `distancia / (passo / apoio)`. Guarde o valor de um
+ * quadro para o outro e some a distância do quadro.
+ */
+export function avancarFase(marcha: Marcha, fase: number, distancia: number): number {
+  const m = MARCHAS[marcha];
+  if (!Number.isFinite(distancia) || distancia < 0) return fase;
+  return (((fase + distancia * m.apoio / m.passo) % 1) + 1) % 1;
+}
+
+/** Pé na fase dada (de 0 a 1), em vez do tempo. Use com `avancarFase` quando a velocidade muda. */
+export function peNaFase(marcha: Marcha, fase: number, lado: 0 | 1, chao: (x: number) => number = () => 0): { x: number; y: number; apoiado: boolean } {
+  return pe(marcha, fase * MARCHAS[marcha].ciclo, lado, chao);
 }
 
 /** Queda de morte: o corpo gira até deitar e quica uma vez antes de parar. Devolve o ângulo em graus e a altura. */

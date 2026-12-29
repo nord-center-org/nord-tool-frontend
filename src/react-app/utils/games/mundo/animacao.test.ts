@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  GOLPE, INICIO_IMPACTO, MARCHAS, RegistroAcertos, cicloParaVelocidade, cruzouImpacto, golpe, golpeAcerta, ikDoisOssos, pe, queda,
+  GOLPE, INICIO_IMPACTO, MARCHAS, RegistroAcertos, avancarFase, peNaFase, cicloParaVelocidade, cruzouImpacto, golpe, golpeAcerta, ikDoisOssos, pe, queda,
 } from "./animacao.ts";
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -82,8 +82,12 @@ test("registro de acertos não repete dano no replay nem com pacote duplicado", 
   assert.equal(r.aplicar("golpe-1", "inimigo-a"), false);
   assert.equal(r.aplicar("golpe-1", "inimigo-b"), true);
   r.aplicar("golpe-2", "inimigo-a");
-  // O mais antigo saiu pelo limite; os recentes continuam guardados.
+  // O ataque mais antigo saiu pelo limite; o recente continua guardado.
   assert.equal(r.aplicar("golpe-2", "inimigo-a"), false);
+  // Ids com o caractere que antes separava os dois não se confundem.
+  const s = new RegistroAcertos();
+  assert.equal(s.aplicar("a|b", "c"), true);
+  assert.equal(s.aplicar("a", "b|c"), true);
 });
 
 test("com a velocidade do corpo, o pé de apoio fica parado no chão do mundo", () => {
@@ -100,4 +104,21 @@ test("com a velocidade do corpo, o pé de apoio fica parado no chão do mundo", 
     assert.ok(maiorDeslize < 1e-6, `${marcha} deslizou ${maiorDeslize}`);
   }
   assert.equal(cicloParaVelocidade("andar", 0), MARCHAS.andar.ciclo);
+});
+
+test("acelerando, a fase pela distância mantém o pé de apoio parado no chão", () => {
+  const dt = 1 / 120;
+  let fase = 0, x = 0, v = 0.5, anterior: number | null = null, maiorDeslize = 0;
+  for (let k = 0; k < 480; k++) {
+    v = Math.min(4, v + 2 * dt); // acelera de 0,5 a 4 m/s
+    const d = v * dt;
+    x += d;
+    fase = avancarFase("correr", fase, d);
+    const p = peNaFase("correr", fase, 1);
+    const xMundo = x + p.x;
+    if (p.apoiado && anterior !== null) maiorDeslize = Math.max(maiorDeslize, Math.abs(xMundo - anterior));
+    anterior = p.apoiado ? xMundo : null;
+  }
+  assert.ok(maiorDeslize < 1e-6, `deslizou ${maiorDeslize}`);
+  assert.equal(avancarFase("andar", 0.3, Number.NaN), 0.3);
 });
