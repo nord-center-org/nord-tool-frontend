@@ -1,0 +1,65 @@
+/**
+ * Hub de dispositivos, etapa 28 do plano NordGames: identidade estável por sessão para cada controle, curva de
+ * resposta dos eixos e zona morta com reescala. Hoje a entrada acha o controle pelo índice do navegador
+ * ({@code Gamepad.index}), que muda quando um controle desconecta e volta. Aqui cada controle ganha um token que
+ * a vaga guarda; se dois controles trocam de índice, a vaga segue o token e não troca de pessoa.
+ */
+export interface PadVisto { index: number; id: string; connected: boolean }
+export type CurvaResposta = "linear" | "suave" | "forte";
+
+/** Expoente de cada curva: suave dá precisão perto do centro, forte responde rápido. */
+export const EXPOENTE_CURVA: Readonly<Record<CurvaResposta, number>> = { linear: 1, suave: 1.8, forte: 0.65 };
+
+/** Zona morta com reescala (o eixo sai do 0 logo depois da zona, sem salto) e a curva escolhida. Pura. */
+export function aplicarCurva(valor: number, zonaMorta = 0.15, curva: CurvaResposta = "linear"): number {
+  if (!Number.isFinite(valor)) return 0;
+  const v = Math.max(-1, Math.min(1, valor)), z = Math.max(0, Math.min(0.9, zonaMorta)), m = Math.abs(v);
+  if (m <= z) return 0;
+  return Math.sign(v) * Math.pow((m - z) / (1 - z), EXPOENTE_CURVA[curva]);
+}
+
+/** Mesmo tratamento para um analógico inteiro, pela distância ao centro (a zona morta fica redonda, não quadrada). */
+export function aplicarCurvaEixos(x: number, y: number, zonaMorta = 0.15, curva: CurvaResposta = "linear"): [number, number] {
+  const m = Math.hypot(x, y);
+  if (!(m > 0)) return [0, 0];
+  const nova = aplicarCurva(Math.min(1, m), zonaMorta, curva);
+  return [x / m * nova, y / m * nova];
+}
+
+interface Registro { token: string; index: number; id: string; conectado: boolean }
+
+export class HubDispositivos {
+  private registros: Registro[] = [];
+  private proximo = 1;
+  private readonly vagas = new Map<string, number>();
+
+  /** Chame com a lista de {@code navigator.getGamepads()} a cada quadro (ou nos eventos de conexão). */
+  atualizar(pads: readonly (PadVisto | null)[]) {
+    const vistos = pads.filter((p): p is PadVisto => !!p && p.connected);
+    const usados = new Set<string>();
+    // 1º: mesmo índice e mesmo modelo, ainda conectado: é o mesmo controle.
+    for (const p of vistos) {
+      const r = this.registros.find(x => x.conectado && x.index === p.index && x.id === p.id && !usados.has(x.token));
+      if (r) usados.add(r.token);
+    }
+    for (const r of this.registros) if (r.conectado && !usados.has(r.token)) r.conectado = false;
+    // 2º: controle novo no navegador. Se um do mesmo modelo caiu, é ele voltando: herda o token e a vaga.
+    for (const p of vistos) {
+      if (this.registros.some(x => x.conectado && x.index === p.index && x.id === p.id)) continue;
+      const voltando = this.registros.find(x => !x.conectado && x.id === p.id);
+      if (voltando) { voltando.index = p.index; voltando.conectado = true; }
+      else this.registros.push({ token: `controle-${this.proximo++}`, index: p.index, id: p.id, conectado: true });
+    }
+  }
+
+  /** Token do controle que está agora no índice do navegador. */
+  tokenDoIndice(index: number): string | null { return this.registros.find(r => r.conectado && r.index === index)?.token ?? null; }
+  /** Índice atual do controle do token; null se ele está desconectado. */
+  indiceDoToken(token: string): number | null { const r = this.registros.find(x => x.token === token); return r?.conectado ? r.index : null; }
+  /** Prende o controle a uma vaga. Um controle fica em uma vaga só. */
+  definirVaga(token: string, vaga: number) { for (const [t, v] of this.vagas) if (v === vaga) this.vagas.delete(t); this.vagas.set(token, vaga); }
+  vagaDoToken(token: string): number | null { return this.vagas.get(token) ?? null; }
+  /** Vaga de quem está no índice agora (o que a entrada precisa por quadro). */
+  vagaDoIndice(index: number): number | null { const t = this.tokenDoIndice(index); return t ? this.vagaDoToken(t) : null; }
+  conectados(): { token: string; index: number; id: string }[] { return this.registros.filter(r => r.conectado).map(({ token, index, id }) => ({ token, index, id })); }
+}
