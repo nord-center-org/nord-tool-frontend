@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LIMITE_POR_NIVEL, PRESETS, SistemaParticulas, quantidadeNoNivel } from "./particulas.ts";
+import { FLOATS_POR_PARTICULA, LIMITE_POR_NIVEL, PRESETS, SistemaParticulas, presetValido, quantidadeNoNivel } from "./particulas.ts";
 
 test("os sete efeitos existem e cada nível mais alto mostra pelo menos o mesmo que o anterior", () => {
   assert.deepEqual(Object.keys(PRESETS).sort(), ["agua", "chuva", "confete", "explosao", "faisca", "fumaca", "poeira"]);
@@ -40,4 +40,42 @@ test("chuva cai, confete usa a paleta e a mesma semente repete o efeito", () => 
   const paleta: [number, number, number][] = [[1, 0, 0], [0, 1, 0]];
   c.disparar(PRESETS.confete, [0, 0, 0], 2, paleta);
   for (let i = 0; i < c.quantidade; i++) assert.ok(paleta.some(p => p.join() === c.ler(i).cor.join()));
+});
+
+test("escrever enche o buffer reaproveitado com o mesmo que ler devolve", () => {
+  const sis = new SistemaParticulas(1, 3);
+  sis.disparar(PRESETS.faisca, [1, 2, 3], 1);
+  sis.passo(0.05);
+  const saida = new Float32Array(LIMITE_POR_NIVEL[3] * FLOATS_POR_PARTICULA);
+  const n = sis.escrever(saida);
+  assert.equal(n, sis.quantidade);
+  for (let i = 0; i < n; i++) {
+    const p = sis.ler(i), w = i * FLOATS_POR_PARTICULA;
+    assert.deepEqual([...saida.subarray(w, w + 8)], [p.x, p.y, p.z, p.tamanho, p.opacidade, ...p.cor].map(Math.fround));
+  }
+  // Buffer pequeno: escreve só o que cabe.
+  assert.equal(sis.escrever(new Float32Array(FLOATS_POR_PARTICULA * 2)), Math.min(2, n));
+});
+
+test("direção zero não gera NaN, preset quebrado não dispara e passo inválido é ignorado", () => {
+  const sis = new SistemaParticulas(2, 9);
+  sis.disparar({ ...PRESETS.poeira, direcao: [0, 0, 0] }, [0, 0, 0], 2);
+  sis.passo(0.1);
+  for (let i = 0; i < sis.quantidade; i++) assert.ok(Number.isFinite(sis.ler(i).x) && Number.isFinite(sis.ler(i).y));
+  assert.equal(presetValido({ ...PRESETS.poeira, vida: [Number.NaN, 1] }), false);
+  assert.equal(sis.disparar({ ...PRESETS.poeira, velocidade: [1, Infinity] }, [0, 0, 0], 2), 0);
+  const antes = sis.ler(0);
+  sis.passo(Number.NaN); sis.passo(-1); sis.passo(Infinity);
+  assert.deepEqual(sis.ler(0), antes);
+});
+
+test("emissão lotada tira as partículas com menos vida, numa passada só", () => {
+  const sis = new SistemaParticulas(0, 5);
+  sis.disparar(PRESETS.fumaca, [0, 0, 0], 3);
+  while (sis.quantidade < LIMITE_POR_NIVEL[0]) sis.disparar(PRESETS.fumaca, [0, 0, 0], 3);
+  const vidaMinimaAntes = Math.min(...Array.from({ length: sis.quantidade }, (_, i) => sis.ler(i).opacidade));
+  sis.disparar(PRESETS.explosao, [0, 0, 0], 3);
+  assert.equal(sis.quantidade, LIMITE_POR_NIVEL[0]);
+  // As que sobraram da fumaça são as de mais vida: nenhuma ficou abaixo do mínimo de antes.
+  for (let i = 0; i < sis.quantidade; i++) assert.ok(sis.ler(i).opacidade >= vidaMinimaAntes);
 });

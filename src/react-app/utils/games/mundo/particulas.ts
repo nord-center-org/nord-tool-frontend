@@ -47,11 +47,30 @@ export function quantidadeNoNivel(p: Preset, nivel: NivelQualidade): number {
 // Campos por partícula: x y z vx vy vz vida vidaTotal tamanho gravidade arrasto.
 const CAMPOS = 11;
 
-/** Sistema com memória fixa: não aloca durante o jogo, e a partícula mais perto do fim cede lugar quando lota. */
+/** Floats por partícula que `escrever` entrega: x, y, z, tamanho, opacidade, r, g, b. */
+export const FLOATS_POR_PARTICULA = 8;
+
+const finito = (v: number) => Number.isFinite(v);
+const par = (v: [number, number]) => finito(v[0]) && finito(v[1]);
+
+/** Preset utilizável: números finitos, quantidade positiva e vida maior que zero. A direção zero vale como "para cima". */
+export function presetValido(p: Preset): boolean {
+  return finito(p.quantidade) && p.quantidade > 0 && par(p.vida) && p.vida[0] > 0 && p.vida[1] > 0 && par(p.velocidade) && par(p.tamanho)
+    && finito(p.abertura) && finito(p.gravidade) && finito(p.arrasto) && p.direcao.every(finito) && p.cor.every(finito);
+}
+
+/**
+ * Sistema com memória fixa: os blocos são criados no construtor, e o caminho quente (`disparar`, `passo` e
+ * `escrever`) escreve direto nos arrays, sem criar objeto por partícula. `ler` cria um objeto por chamada e serve
+ * só para teste e ferramenta, não para o quadro. Quando lota, as partículas mais perto do fim cedem lugar.
+ */
 export class SistemaParticulas {
   readonly capacidade: number;
   private dados: Float32Array;
   private cor: Float32Array;
+  /** Rascunho para achar as mais velhas num disparo lotado, uma vez por disparo e não uma vez por partícula. */
+  private rascunho: Float32Array;
+  private giro = new Float64Array(3);
   private vivas = 0;
   private limite: number;
   private sorteio: () => number;
@@ -60,6 +79,7 @@ export class SistemaParticulas {
     this.capacidade = LIMITE_POR_NIVEL[3];
     this.dados = new Float32Array(this.capacidade * CAMPOS);
     this.cor = new Float32Array(this.capacidade * 3);
+    this.rascunho = new Float32Array(this.capacidade);
     this.limite = LIMITE_POR_NIVEL[nivel];
     this.sorteio = rng(semente);
   }
@@ -73,26 +93,35 @@ export class SistemaParticulas {
     if (this.vivas > this.limite) this.vivas = this.limite;
   }
 
+  /** Dispara um efeito. Preset inválido não dispara nada e devolve 0. */
   disparar(preset: Preset, origem: [number, number, number], nivel: NivelQualidade, cores?: readonly [number, number, number][]): number {
-    const n = quantidadeNoNivel(preset, nivel);
-    const s = this.sorteio, entre = ([a, b]: [number, number]) => a + (b - a) * s();
-    const [dx, dy, dz] = preset.direcao;
+    if (!presetValido(preset) || !origem.every(finito)) return 0;
+    const n = Math.min(quantidadeNoNivel(preset, nivel), this.limite);
+    const sobra = this.vivas + n - this.limite;
+    if (sobra > 0) this.liberarMaisVelhas(sobra);
+    const s = this.sorteio, d = this.dados, g = this.giro;
+    const cosMin = Math.cos(Math.min(Math.PI, preset.abertura));
     for (let k = 0; k < n; k++) {
-      if (this.vivas >= this.limite) this.removerMaisVelha();
-      const i = this.vivas++;
-      const teta = s() * Math.PI * 2, cos = 1 - s() * (1 - Math.cos(Math.min(Math.PI, preset.abertura)));
+      const i = this.vivas++, o = i * CAMPOS;
+      const teta = s() * Math.PI * 2, cos = 1 - s() * (1 - cosMin);
       const sen = Math.sqrt(Math.max(0, 1 - cos * cos));
-      const [vx, vy, vz] = girarDeY(sen * Math.cos(teta), cos, sen * Math.sin(teta), dx, dy, dz);
-      const v = entre(preset.velocidade), vida = entre(preset.vida);
-      this.dados.set([origem[0], origem[1], origem[2], vx * v, vy * v, vz * v, vida, vida, entre(preset.tamanho), preset.gravidade, preset.arrasto], i * CAMPOS);
+      girarDeY(sen * Math.cos(teta), cos, sen * Math.sin(teta), preset.direcao, g);
+      const v = preset.velocidade[0] + (preset.velocidade[1] - preset.velocidade[0]) * s();
+      const vida = preset.vida[0] + (preset.vida[1] - preset.vida[0]) * s();
+      d[o] = origem[0]; d[o + 1] = origem[1]; d[o + 2] = origem[2];
+      d[o + 3] = g[0] * v; d[o + 4] = g[1] * v; d[o + 5] = g[2] * v;
+      d[o + 6] = vida; d[o + 7] = vida;
+      d[o + 8] = preset.tamanho[0] + (preset.tamanho[1] - preset.tamanho[0]) * s();
+      d[o + 9] = preset.gravidade; d[o + 10] = preset.arrasto;
       const c = cores?.length ? cores[Math.floor(s() * cores.length)] : preset.cor;
-      this.cor.set(c, i * 3);
+      this.cor[i * 3] = c[0]; this.cor[i * 3 + 1] = c[1]; this.cor[i * 3 + 2] = c[2];
     }
     return n;
   }
 
-  /** Avança dt segundos. */
+  /** Avança dt segundos. Passo não finito ou negativo é ignorado. */
   passo(dt: number): void {
+    if (!Number.isFinite(dt) || dt <= 0) return;
     const d = this.dados;
     for (let i = 0; i < this.vivas;) {
       const o = i * CAMPOS;
@@ -106,17 +135,42 @@ export class SistemaParticulas {
     }
   }
 
-  /** Lê a partícula i para desenhar: posição, tamanho, opacidade pela vida restante e cor. */
+  /**
+   * Caminho do renderizador: escreve as partículas vivas em `saida`, um buffer que a cena reaproveita a cada quadro
+   * (8 floats por partícula, ver `FLOATS_POR_PARTICULA`). Devolve quantas couberam. Não cria nenhum objeto.
+   */
+  escrever(saida: Float32Array): number {
+    const d = this.dados, c = this.cor;
+    const n = Math.min(this.vivas, Math.floor(saida.length / FLOATS_POR_PARTICULA));
+    for (let i = 0; i < n; i++) {
+      const o = i * CAMPOS, w = i * FLOATS_POR_PARTICULA;
+      saida[w] = d[o]; saida[w + 1] = d[o + 1]; saida[w + 2] = d[o + 2]; saida[w + 3] = d[o + 8];
+      saida[w + 4] = Math.max(0, d[o + 6] / d[o + 7]);
+      saida[w + 5] = c[i * 3]; saida[w + 6] = c[i * 3 + 1]; saida[w + 7] = c[i * 3 + 2];
+    }
+    return n;
+  }
+
+  /** Lê a partícula i como objeto. Cria um objeto por chamada: para teste e ferramenta; no quadro, use `escrever`. */
   ler(i: number): { x: number; y: number; z: number; tamanho: number; opacidade: number; cor: [number, number, number] } {
     const o = i * CAMPOS, d = this.dados;
     return { x: d[o], y: d[o + 1], z: d[o + 2], tamanho: d[o + 8], opacidade: Math.max(0, d[o + 6] / d[o + 7]), cor: [this.cor[i * 3], this.cor[i * 3 + 1], this.cor[i * 3 + 2]] };
   }
 
-  private removerMaisVelha(): void {
-    let pior = 0;
-    for (let i = 1; i < this.vivas; i++) if (this.dados[i * CAMPOS + 6] < this.dados[pior * CAMPOS + 6]) pior = i;
-    this.mover(this.vivas - 1, pior);
-    this.vivas--;
+  /**
+   * Libera as `quantas` partículas com menos vida numa passada só: ordena uma cópia das vidas no rascunho (sem
+   * alocar), acha o corte e remove até completar. Custa uma ordenação por disparo lotado.
+   */
+  private liberarMaisVelhas(quantas: number): void {
+    if (quantas >= this.vivas) { this.vivas = 0; return; }
+    const r = this.rascunho.subarray(0, this.vivas);
+    for (let i = 0; i < this.vivas; i++) r[i] = this.dados[i * CAMPOS + 6];
+    r.sort();
+    const corte = r[quantas - 1];
+    let faltam = quantas;
+    for (let i = 0; i < this.vivas && faltam > 0;) {
+      if (this.dados[i * CAMPOS + 6] <= corte) { this.mover(this.vivas - 1, i); this.vivas--; faltam--; } else i++;
+    }
   }
 
   private mover(de: number, para: number): void {
@@ -126,16 +180,18 @@ export class SistemaParticulas {
   }
 }
 
-/** Gira o vetor local (com Y para cima) para que o Y aponte na direção d (rotação de Rodrigues). */
-function girarDeY(x: number, y: number, z: number, dx: number, dy: number, dz: number): [number, number, number] {
-  const len = Math.hypot(dx, dy, dz) || 1;
-  const ux = dx / len, uy = dy / len, uz = dz / len;
-  if (uy > 0.9999) return [x, y, z];
-  if (uy < -0.9999) return [x, -y, -z];
+/**
+ * Gira o vetor local (com Y para cima) para que o Y aponte na direção d (rotação de Rodrigues) e escreve em `saida`.
+ * Direção zero ou não finita vale como "para cima", para nunca dividir por zero.
+ */
+function girarDeY(x: number, y: number, z: number, d: readonly [number, number, number], saida: Float64Array): void {
+  const len = Math.hypot(d[0], d[1], d[2]);
+  const ok = Number.isFinite(len) && len > 1e-9;
+  const ux = ok ? d[0] / len : 0, uy = ok ? d[1] / len : 1, uz = ok ? d[2] / len : 0;
+  if (uy > 0.9999) { saida[0] = x; saida[1] = y; saida[2] = z; return; }
+  if (uy < -0.9999) { saida[0] = x; saida[1] = -y; saida[2] = -z; return; }
   const s = Math.hypot(ux, uz), c = uy, kx = uz / s, kz = -ux / s, um = 1 - c;
-  return [
-    x * (c + kx * kx * um) + y * (-kz * s) + z * (kx * kz * um),
-    x * (kz * s) + y * c + z * (-kx * s),
-    x * (kz * kx * um) + y * (kx * s) + z * (c + kz * kz * um),
-  ];
+  saida[0] = x * (c + kx * kx * um) + y * (-kz * s) + z * (kx * kz * um);
+  saida[1] = x * (kz * s) + y * c + z * (-kx * s);
+  saida[2] = x * (kz * kx * um) + y * (kx * s) + z * (c + kz * kz * um);
 }
