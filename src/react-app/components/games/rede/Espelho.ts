@@ -22,7 +22,8 @@ interface Par { pc: RTCPeerConnection; canal: RTCDataChannel | null }
 export class TransmissorEspelho {
   private pares = new Map<number, Par>();
 
-  constructor(private enviarSala: Enviar) {}
+  /** {@code aoComando} recebe o que o celular manda pelo canal direto (etapa 29: comandos sem reenvio). */
+  constructor(private enviarSala: Enviar, private aoComando?: (vaga: number, dados: unknown) => void) {}
 
   /** O celular desta vaga está recebendo pelo caminho direto? */
   direto(vaga: number): boolean {
