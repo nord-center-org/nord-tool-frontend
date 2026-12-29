@@ -40,8 +40,13 @@ export interface NordRender {
   /** Prepara uma luz direcional para sombras suaves, cobrindo um quadrado de lado {@code area}. */
   sombrear(luz: T.DirectionalLight, area: number, mapa?: number): void;
   contextoPerdido(): boolean;
+  /** Troca orçamento, teto e sombras em tempo de jogo (etapa 13). Com a cena, recompila os materiais se as sombras mudaram. */
+  definirPerfil(perfil: PerfilNordRender, cena?: T.Object3D): void;
   destruir(): void;
 }
+
+/** O que um nível de qualidade muda no renderizador. */
+export interface PerfilNordRender { orcamentoPixels: number; escalaMaxima: number; sombras: boolean; mapaSombra: number }
 
 /** Escala pelo orçamento de pixels: nunca passa do dpr, do teto nem do orçamento. Pura, para testar. */
 export function escalaPorOrcamento(largura: number, altura: number, dpr: number, orcamento = 1_130_000, teto = 1.5): number {
@@ -83,7 +88,9 @@ export function configurarRenderer(gl: T.WebGLRenderer, sombras = true, exposica
 
 /** Cria o renderizador comum. Volta null quando o aparelho não tem WebGL, para o jogo cair no desenho 2D. */
 export function criarNordRender(opcoes: OpcoesNordRender = {}): NordRender | null {
-  const { sombras = true, exposicao = 1, orcamentoPixels = 1_130_000, escalaMaxima = 1.5, escalaMinima = 0.6,
+  let { sombras = true, orcamentoPixels = 1_130_000, escalaMaxima = 1.5 } = opcoes;
+  let mapaPadrao = 1024;
+  const { exposicao = 1, escalaMinima = 0.6,
     alvoQuadroMs = 1000 / 60, dinamica = true, antialias = true, alpha = false, powerPreference = "high-performance" } = opcoes;
   let gl: T.WebGLRenderer;
   try { gl = (opcoes.fabrica ?? (p => new T.WebGLRenderer(p)))({ antialias, alpha, powerPreference }); } catch { return null; }
@@ -112,7 +119,7 @@ export function criarNordRender(opcoes: OpcoesNordRender = {}): NordRender | nul
       if (morto || perdido) return false;
       try { gl.render(cena, camera); return true; } catch { return false; }
     },
-    sombrear(luz, area, mapa = 1024) {
+    sombrear(luz, area, mapa = mapaPadrao) {
       luz.castShadow = sombras;
       luz.shadow.mapSize.set(mapa, mapa);
       const c = luz.shadow.camera, m = area / 2;
@@ -121,6 +128,19 @@ export function criarNordRender(opcoes: OpcoesNordRender = {}): NordRender | nul
       luz.shadow.bias = -0.0005; luz.shadow.normalBias = 0.02; luz.shadow.radius = 3;
     },
     contextoPerdido: () => perdido,
+    definirPerfil(perfil, cena) {
+      const mudouSombra = perfil.sombras !== sombras;
+      orcamentoPixels = perfil.orcamentoPixels; escalaMaxima = perfil.escalaMaxima; sombras = perfil.sombras; mapaPadrao = perfil.mapaSombra;
+      gl.shadowMap.enabled = sombras; q0 = 0;
+      cena?.traverse(o => {
+        if (o instanceof T.DirectionalLight || o instanceof T.SpotLight) {
+          if (o.userData.nordSombra === undefined) o.userData.nordSombra = o.castShadow;
+          o.castShadow = sombras && o.userData.nordSombra === true;
+          if (o.shadow.mapSize.x !== mapaPadrao) { o.shadow.mapSize.set(mapaPadrao, mapaPadrao); o.shadow.map?.dispose(); o.shadow.map = null; }
+        }
+        if (mudouSombra && o instanceof T.Mesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; });
+      });
+    },
     destruir() {
       if (morto) return;
       morto = true;
