@@ -12,12 +12,22 @@
 //
 // Uso: node scripts/orcamento-games.mjs [dist] [--estrito]
 //   --estrito  sai com 1 se algum jogo passar do orçamento (sem ele, só avisa).
-import { existsSync, readFileSync, appendFileSync } from "node:fs";
+import { existsSync, readFileSync, appendFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 
 const PASTA_JOGOS = "src/react-app/components/games/jogos/";
 const PAGINA = "src/react-app/pages/Games.tsx";
+
+/** Chaves de dependência alcançáveis a partir de `chave` que não existem no manifesto. */
+export function dependenciasAusentes(manifest, chave, vistos = new Set(), ausentes = new Set()) {
+  if (vistos.has(chave)) return ausentes;
+  vistos.add(chave);
+  const no = manifest[chave];
+  if (!no) { ausentes.add(chave); return ausentes; }
+  for (const dep of no.imports ?? []) dependenciasAusentes(manifest, dep, vistos, ausentes);
+  return ausentes;
+}
 
 /** Arquivos (js e css) que a entrada puxa, com as importações estáticas, sem as dinâmicas. */
 export function fecho(manifest, chave, vistos = new Set()) {
@@ -51,7 +61,7 @@ function entradasPorJogo(manifest) {
  * Problemas que tornariam a medição falsa: sem entrada da app ou da página Games, nenhum jogo, ou arquivo do
  * manifesto que não existe no build. Lista vazia quer dizer que dá para confiar nos números.
  */
-export function validar(manifest, gzip) {
+export function validar(manifest, gzip, esperados = []) {
   const erros = [];
   const app = entradaApp(manifest);
   if (!app) erros.push("o manifesto não tem a entrada da app");
@@ -62,6 +72,12 @@ export function validar(manifest, gzip) {
   for (const chaves of jogos.values()) for (const c of chaves) for (const a of fecho(manifest, c)) todos.add(a);
   const faltando = [...todos].filter(a => gzip(a) == null);
   if (faltando.length) erros.push(`${faltando.length} arquivo(s) do manifesto não estão no build, como ${faltando.slice(0, 3).join(", ")}`);
+  const raizes = [app, PAGINA, ...[...jogos.values()].flat()].filter(Boolean);
+  const ausentes = new Set();
+  for (const r of raizes) if (manifest[r]) for (const d of dependenciasAusentes(manifest, r)) ausentes.add(d);
+  if (ausentes.size) erros.push(`${ausentes.size} dependência(s) citada(s) no manifesto não existem nele, como ${[...ausentes].slice(0, 3).join(", ")}`);
+  const semMedida = esperados.filter(j => !jogos.has(j));
+  if (semMedida.length) erros.push(`${semMedida.length} de ${esperados.length} jogo(s) sem entrada no manifesto: ${semMedida.join(", ")}`);
   return erros;
 }
 
@@ -110,7 +126,10 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
     if (!cache.has(a)) { const f = path.join(dist, a); cache.set(a, existsSync(f) ? gzipSync(readFileSync(f), { level: 9 }).length : null); }
     return cache.get(a);
   };
-  const erros = validar(manifest, gzip);
+  // Cada pasta em components/games/jogos é um jogo que precisa aparecer medido.
+  const raizJogos = new URL(`../${PASTA_JOGOS}`, import.meta.url);
+  const esperados = existsSync(raizJogos) ? readdirSync(raizJogos, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort() : [];
+  const erros = validar(manifest, gzip, esperados);
   const linhas = erros.length ? [] : calcular(manifest, gzip, orcamento);
   const acima = linhas.filter(l => l.passou);
   const base = maioresDaBase(manifest, gzip).map(b => `| ${b.arquivo} | ${b.kb.toFixed(0)} |`).join("\n");

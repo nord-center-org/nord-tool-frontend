@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calcular, fecho, maioresDaBase, tabela, validar } from "./orcamento-games.mjs";
+import { calcular, dependenciasAusentes, fecho, maioresDaBase, tabela, validar } from "./orcamento-games.mjs";
 
 const manifest = {
   "index.html": { file: "assets/app.js", isEntry: true, imports: ["_lib.js"], css: ["assets/app.css"] },
@@ -50,4 +50,12 @@ test("manifesto incompleto ou arquivo ausente não passa como medido", () => {
   assert.match(validar(semApp, gzip).join(" "), /entrada da app/);
   const faltaArquivo = a => (a === "assets/three.js" ? null : gzip(a));
   assert.match(validar(manifest, faltaArquivo).join(" "), /assets\/three\.js/);
+});
+
+test("dependência citada que não existe no manifesto e jogo esperado sem entrada não passam", () => {
+  const semThree = Object.fromEntries(Object.entries(manifest).filter(([k]) => k !== "_three.js"));
+  assert.deepEqual([...dependenciasAusentes(semThree, "src/react-app/components/games/jogos/bombas/BombasTaticas.tsx")], ["_three.js"]);
+  assert.match(validar(semThree, gzip).join(" "), /_three\.js/);
+  assert.deepEqual(validar(manifest, gzip, ["bombas", "cartas"]), []);
+  assert.match(validar(manifest, gzip, ["bombas", "cartas", "kart"]).join(" "), /1 de 3 jogo\(s\) sem entrada no manifesto: kart/);
 });
