@@ -1,7 +1,10 @@
 /**
  * Sintetizador dos jogos (Web Audio): nenhum arquivo de som. Efeitos 8/16-bit com osciladores, ruído e filtros, e uma
- * trilha de batida simples que acelera nos segundos finais. Só começa a tocar depois de um toque/tecla (regra dos navegadores).
+ * trilha de batida simples que acelera nos segundos finais. Os sons passam por três barramentos (música, efeitos e
+ * interface, em mixagem.ts), com volume separado e mistura pelo estado da partida. Só começa a tocar depois de um toque/tecla (regra dos navegadores).
  */
+import { BARRAMENTOS, ganhoDoBarramento, padraoDaVolta, VOLUMES_PADRAO, type Barramento, type EstadoMix, type Volumes } from "./mixagem.ts";
+
 type Onda = OscillatorType;
 
 class Sintetizador {
@@ -9,6 +12,9 @@ class Sintetizador {
   private mestre: GainNode | null = null;
   private ruido: AudioBuffer | null = null;
   private musica: { parar: () => void; bpm: number; definirBpm: (b: number) => void } | null = null;
+  private barramentos: Partial<Record<Barramento, GainNode>> = {};
+  private volumes: Volumes = { ...VOLUMES_PADRAO };
+  private estado: EstadoMix = "jogando";
   mudo = false;
   private volume = 1;
 
@@ -22,6 +28,12 @@ class Sintetizador {
       this.mestre.gain.value = this.volume * 0.35;
       const comp = this.ctx.createDynamicsCompressor();
       this.mestre.connect(comp).connect(this.ctx.destination);
+      for (const b of BARRAMENTOS) {
+        const g = this.ctx.createGain();
+        g.gain.value = ganhoDoBarramento(b, this.estado, this.volumes);
+        g.connect(this.mestre);
+        this.barramentos[b] = g;
+      }
       const n = this.ctx.sampleRate;
       this.ruido = this.ctx.createBuffer(1, n, n);
       const d = this.ruido.getChannelData(0);
@@ -41,14 +53,34 @@ class Sintetizador {
     if (this.mestre && this.ctx) this.mestre.gain.setTargetAtTime(this.volume * 0.35, this.ctx.currentTime, 0.015);
   }
 
+  /** Volume de um barramento (música, efeitos ou interface), de 0 a 1. */
+  definirVolumeBarramento(barramento: Barramento, volume: number) {
+    this.volumes = { ...this.volumes, [barramento]: Math.min(1, Math.max(0, volume)) };
+    this.aplicarMix();
+  }
+
+  /** Mistura pelo estado da partida (etapa 21). Sem chamar, vale "jogando", que soa como antes. */
+  definirEstado(estado: EstadoMix) {
+    this.estado = estado;
+    this.aplicarMix();
+  }
+
+  private aplicarMix() {
+    if (!this.ctx) return;
+    for (const b of BARRAMENTOS) this.barramentos[b]?.gain.setTargetAtTime(ganhoDoBarramento(b, this.estado, this.volumes), this.ctx.currentTime, 0.08);
+  }
+
+  private saida(b: Barramento): AudioNode | null { return this.barramentos[b] ?? this.mestre; }
+
   definirMudo(m: boolean) {
     this.mudo = m;
     if (m) this.pararMusica();
   }
 
-  private tom(freq: number, dur: number, onda: Onda = "square", vol = 0.3, ate?: number, atraso = 0) {
+  private tom(freq: number, dur: number, onda: Onda = "square", vol = 0.3, ate?: number, atraso = 0, barramento: Barramento = "efeitos") {
     const c = this.iniciar();
-    if (!c || !this.mestre) return;
+    const destino = this.saida(barramento);
+    if (!c || !destino) return;
     const t = c.currentTime + atraso;
     const o = c.createOscillator();
     const g = c.createGain();
@@ -57,14 +89,15 @@ class Sintetizador {
     if (ate) o.frequency.exponentialRampToValueAtTime(Math.max(20, ate), t + dur);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(this.mestre);
+    o.connect(g).connect(destino);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
 
-  private chiado(dur: number, vol = 0.4, filtro = 1200, tipo: BiquadFilterType = "lowpass", ateFiltro?: number, atraso = 0) {
+  private chiado(dur: number, vol = 0.4, filtro = 1200, tipo: BiquadFilterType = "lowpass", ateFiltro?: number, atraso = 0, barramento: Barramento = "efeitos") {
     const c = this.iniciar();
-    if (!c || !this.mestre || !this.ruido) return;
+    const destino = this.saida(barramento);
+    if (!c || !destino || !this.ruido) return;
     const t = c.currentTime + atraso;
     const s = c.createBufferSource();
     s.buffer = this.ruido;
@@ -75,7 +108,7 @@ class Sintetizador {
     const g = c.createGain();
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(f).connect(g).connect(this.mestre);
+    s.connect(f).connect(g).connect(destino);
     s.start(t, Math.random() * 0.5);
     s.stop(t + dur + 0.02);
   }
@@ -94,9 +127,9 @@ class Sintetizador {
   chute() { this.tom(160, 0.07, "square", 0.2, 320); this.chiado(0.08, 0.2, 3000, "highpass"); }
   arremesso() { this.tom(300, 0.25, "triangle", 0.2, 900); }
   bloco() { this.tom(90, 0.12, "square", 0.25, 50); this.chiado(0.1, 0.25, 600); }
-  clique() { this.tom(700, 0.04, "square", 0.1); }
-  contagem(final = false) { this.tom(final ? 1046 : 523, final ? 0.4 : 0.15, "square", 0.22); }
-  alerta() { this.tom(880, 0.12, "square", 0.2); this.tom(660, 0.12, "square", 0.2, undefined, 0.14); }
+  clique() { this.tom(700, 0.04, "square", 0.1, undefined, 0, "interface"); }
+  contagem(final = false) { this.tom(final ? 1046 : 523, final ? 0.4 : 0.15, "square", 0.22, undefined, 0, "interface"); }
+  alerta() { this.tom(880, 0.12, "square", 0.2, undefined, 0, "interface"); this.tom(660, 0.12, "square", 0.2, undefined, 0.14, "interface"); }
   vitoria() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tom(f, i === 5 ? 0.6 : 0.14, "square", 0.2, undefined, i * 0.13)); }
 
   // ---- notas avulsas (o jogo de ritmo toca a própria música no compasso das notas).
@@ -110,7 +143,7 @@ class Sintetizador {
   }
 
   // ---- trilha: baixo + caixa + chimbal num loop de 16 tempos, com o BPM ajustável (acelera no fim da partida).
-  tocarMusica(bpm = 132, escala = [0, 3, 5, 7, 10]) {
+  tocarMusica(bpm = 132, escala = [0, 3, 5, 7, 10], variar = false) {
     this.pararMusica();
     const c = this.iniciar();
     if (!c) return;
@@ -118,17 +151,17 @@ class Sintetizador {
     let atual = bpm;
     let proximo = c.currentTime + 0.05;
     const raiz = 55;
-    const padrao = [0, 0, 2, 0, 3, 0, 2, 4, 0, 0, 2, 0, 4, 3, 2, 1];
     const timer = window.setInterval(() => {
       if (!this.ctx) return;
       while (proximo < this.ctx.currentTime + 0.12) {
         const tempo = proximo - this.ctx.currentTime;
+        const padrao = padraoDaVolta(Math.floor(passo / 16), variar);
         const nota = raiz * 2 ** (escala[padrao[passo % 16] % escala.length] / 12);
-        if (passo % 2 === 0) this.tom(nota, 0.16, "triangle", 0.22, undefined, tempo);
-        if (passo % 4 === 2) this.chiado(0.09, 0.18, 1800, "bandpass", undefined, tempo);
-        if (passo % 4 === 0) this.tom(120, 0.1, "sine", 0.35, 45, tempo);
-        this.chiado(0.025, 0.06, 8000, "highpass", undefined, tempo);
-        if (passo % 8 === 6) this.tom(nota * 4, 0.1, "square", 0.05, undefined, tempo);
+        if (passo % 2 === 0) this.tom(nota, 0.16, "triangle", 0.22, undefined, tempo, "musica");
+        if (passo % 4 === 2) this.chiado(0.09, 0.18, 1800, "bandpass", undefined, tempo, "musica");
+        if (passo % 4 === 0) this.tom(120, 0.1, "sine", 0.35, 45, tempo, "musica");
+        this.chiado(0.025, 0.06, 8000, "highpass", undefined, tempo, "musica");
+        if (passo % 8 === 6) this.tom(nota * 4, 0.1, "square", 0.05, undefined, tempo, "musica");
         proximo += 60 / atual / 4;
         passo++;
       }
