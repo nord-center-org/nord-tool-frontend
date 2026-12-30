@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Box3,Mesh,MeshStandardMaterial,Vector3 } from "three";
+import { animacoesMob,controlarAnimacaoMob } from "./animacoesMobWilddraw.ts";
+import { montarMobEclipse } from "./modeloBestiarioEclipse.ts";
+
+test("Esfinge: quatro apoios, preparação das asas, bote e colapso no solo",()=>{
+  const g=montarMobEclipse("esfinge-partida"),tocar=controlarAnimacaoMob(g,"eclipse"),dur=animacoesMob(g.name,"eclipse");
+  assert.ok(tocar&&dur);
+  const p=(n:string)=>{const o=g.getObjectByName("esfinge:"+n);assert.ok(o,n);return o;};
+  const a=p("pata:frente:-1"),b=p("pata:frente:1"),asa=p("asa:1"),corpo=p("corpo");
+  const luz=p("fissuras").children[0];
+  assert.ok(luz instanceof Mesh&&luz.material instanceof MeshStandardMaterial);
+  const caixa=(o=corpo)=>{o.updateWorldMatrix(true,true);return new Box3().setFromObject(o,true);};
+  const piso=caixa().min.y,base=corpo.position.clone();
+  tocar("Caminhada",.17);const x=a.getWorldPosition(new Vector3()),y=b.getWorldPosition(new Vector3());
+  tocar("Caminhada",.17+dur.Caminhada/2);
+  assert.ok((x.y-y.y)*(a.getWorldPosition(new Vector3()).y-b.getWorldPosition(new Vector3()).y)<0);
+  tocar("Caminhada",.17+dur.Caminhada);
+  assert.ok(x.distanceTo(a.getWorldPosition(new Vector3()))<.001&&Math.abs(caixa().min.y-piso)<.003);
+  tocar("Ataque",.69);assert.ok(asa.rotation.z<-.25&&luz.material.emissiveIntensity>1.2);
+  const z=corpo.position.z;
+  tocar("Ataque",1.04);assert.ok(asa.rotation.z>.40&&caixa().min.y>piso+.19&&corpo.position.z>z+.26);
+  tocar("Ataque",1.27);assert.ok(luz.material.emissiveIntensity>1.9&&caixa().min.y-piso<.09);
+  tocar("Ataque",dur.Ataque);assert.ok(corpo.position.distanceTo(base)<.001);
+  tocar("Morte",.68);assert.ok(p("canela:frente:1").rotation.x>.70&&Math.abs(corpo.rotation.z)<.1);
+  tocar("Morte",dur.Morte);assert.ok(Math.abs(caixa().min.y-piso)<.003&&corpo.rotation.z<-.85&&luz.material.emissiveIntensity===0);
+  assert.ok(caixa(p("dorso")).min.y-piso<.035);
+  tocar(undefined);assert.ok(corpo.position.distanceTo(base)<.001&&Math.abs(p("cauda").rotation.y)<.001);
+});
