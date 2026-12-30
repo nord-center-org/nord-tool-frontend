@@ -5,7 +5,7 @@ export const EVENTO_FICHAS_EVENTO_WILDDRAW="nord:wilddraw:fichas-evento:alterada
 export const chaveFichasEventoWilddraw=(conta:number)=>"nord:wilddraw:fichas-evento:v1:"+conta;
 export const MAX_FICHAS_EDICAO=99,MAX_OPERACOES_FICHAS_EVENTO=5000;
 export const FASES_MIN_FICHA=2,ABATES_MIN_FICHA=12,TICKS_MIN_FICHA=1200;
-import {COSMETICOS_FICHAS_EVENTO_WILDDRAW,cosmeticoFichaEventoValido,type CosmeticoFichaEventoId} from "./tiposCosmeticosEventoWilddraw.ts";
+import {COSMETICOS_FICHAS_EVENTO_WILDDRAW,cosmeticoFichaEventoValido} from "./tiposCosmeticosEventoWilddraw.ts";
 export {COSMETICOS_FICHAS_EVENTO_WILDDRAW,cosmeticoFichaEventoValido,type CosmeticoFichaEventoId} from "./tiposCosmeticosEventoWilddraw.ts";
 export type ReciboParticipacaoFichaEventoWilddraw={id:string;conta:number;tipo:"participacao";edicao:string;dia:string;modo:"surto"|"selo";bioma:string;fases:number;abates:number;passo:number;vitoria:boolean;quantidade:1};
 export type ReciboTrocaFichaEventoWilddraw={id:string;conta:number;tipo:"troca";edicao:string;produtoId:string;dia:string;custo:number};
