@@ -1,0 +1,22 @@
+/* Diário de descobertas. O visor continua navegável, mas nunca concede descoberta. */
+.aq-em-mostruario .aq-mostruario-nome small{font-size:clamp(.62rem,1.4vw,.78rem);line-height:1.12}
+.wd-colecao-mapa,.wd-colecao-previa-mob,.wd-colecao-previa-poder{position:relative;min-width:0;isolation:isolate}
+.aq-em-mostruario .aq-amostra-campo .wd-colecao-mapa{display:grid;place-items:center;min-height:0;width:100%}
+.aq-em-mostruario .aq-amostra-campo .wd-colecao-mapa .wd-mapa-inteiro{grid-column:auto;grid-row:auto;width:min(100%,max(200px,calc((100dvh - 400px) * 1.55556)));height:auto;min-height:0;aspect-ratio:28/18;background:#191b16}
+.wd-colecao-mapa[data-descoberto=false] canvas,
+.wd-best-ficha[data-descoberto=false] .wd-best-palco,
+.aq-poderes-visor[data-descoberto=false] .wd-colecao-previa-poder :is(canvas,video),
+.aq-poderes-visor[data-descoberto=false] .aq-poderes-ficha .wilddraw-arte-colecao,
+.wd-cat .wd-cat-carta[data-descoberto=false] .wd-cat-retrato,
+.aq-mostruario-poderes .aq-card[data-descoberto=false] .wilddraw-arte-colecao{filter:grayscale(.76) brightness(.55);transition:filter .22s ease}
+.aq-mostruario-poderes .aq-card[data-descoberto=false],.wd-cat .wd-cat-carta[data-descoberto=false]{background:linear-gradient(150deg,#292823,#1a1b18);border-color:#645d4c}
+.aq-mostruario-poderes .aq-card[data-descoberto=false] strong,.wd-cat .wd-cat-carta[data-descoberto=false] strong{color:#bdb6a3}
+.aq-mostruario-poderes .aq-card[data-descoberto=false] small,.wd-cat .wd-cat-carta[data-descoberto=false] small{color:#dfc79d;font-size:.67rem}
+.wd-cat .wd-cat-carta[data-descoberto=false] .wd-cat-selo,.aq-mostruario-poderes .aq-card[data-descoberto=false] .aq-poderes-estrelas{filter:grayscale(.8);opacity:.55}
+.wd-best-grupo button[data-descoberto=false]{color:#b6b2a4}
+.wd-descoberta-selo{position:absolute;z-index:5;top:10px;left:50%;transform:translateX(-50%);pointer-events:none;width:max-content;max-width:calc(100% - 18px);padding:5px 10px;border:1px solid #ac9164;border-radius:999px;background:#21201bf0;color:#f2dab3;font:bold .77rem/1.16 Georgia,serif;text-align:center;box-shadow:0 3px 9px #0008}
+@media(orientation:landscape) and (max-height:520px){.aq-em-mostruario .aq-amostra-campo .wd-colecao-mapa{grid-column:2;grid-row:1/4;align-self:start}.aq-em-mostruario .aq-amostra-campo .wd-colecao-mapa .wd-mapa-inteiro{width:min(100%,max(190px,calc((100dvh - 215px) * 1.55556)))}}
+@media(max-width:540px){.aq-em-mostruario .aq-mostruario-nome small{font-size:.58rem}.aq-em-mostruario .wd-descoberta-selo{top:5px;font-size:.69rem}}
+.wd-colecao-previa-poder>.wd-descoberta-selo{position:static;display:block;transform:none;margin:6px auto;box-shadow:none}
+
+@media (orientation:portrait), (min-height:521px){.aq-em-mostruario .aq-amostra-campo{flex:0 0 auto;grid-template-rows:auto auto auto auto}.aq-em-mostruario .aq-amostra-campo .wd-colecao-mapa{align-self:start}}

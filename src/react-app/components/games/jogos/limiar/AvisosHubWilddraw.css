@@ -1,0 +1,17 @@
+/* Acesso compacto no hub e painel modal, sem deslocar o resto da interface. */
+.wd-avisos-botao{position:relative;flex-shrink:0}
+.wd-avisos-botao>span{position:absolute;top:-5px;right:-5px;min-width:17px;padding:2px 4px;border-radius:12px;background:#a85b28;color:#fff7dd;font:bold 10px/1 sans-serif;border:1px solid #f4cf83}
+.wd-avisos-modal{width:min(520px,calc(100vw - 24px));max-height:88dvh;padding:0;border:1px solid #c6a36b;border-radius:18px;background:#2e261b;color:#f6dfae;box-shadow:0 20px 70px #000a;font-family:inherit;overflow:hidden}
+.wd-avisos-modal::backdrop{background:#022b24a8;backdrop-filter:blur(5px)}
+.wd-avisos-modal>header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 15px;background:#443520;border-bottom:1px solid #967343}
+.wd-avisos-modal h2,.wd-avisos-modal h3{display:flex;align-items:center;gap:7px;margin:0;font-size:1rem}
+.wd-avisos-corpo{display:grid;gap:10px;padding:13px;overflow:auto;max-height:calc(88dvh - 64px);overscroll-behavior:contain}
+.wd-avisos-corpo p{margin:4px 0;font-size:.85rem;line-height:1.4}
+.wd-avisos-corpo section{border:1px solid #b7945840;border-radius:12px;background:#ffffff06;padding:12px;display:grid;gap:8px}
+.wd-avisos-opcao{display:flex;align-items:center;gap:8px;font-size:.88rem;line-height:1.3}.wd-avisos-opcao input{width:18px;height:18px;accent-color:#d7b878;flex:none}
+.wd-avisos-corpo article{padding:10px;border:1px solid #b7945850;border-radius:10px;background:#0e171955;display:grid;gap:4px}
+.wd-avisos-corpo article>div,.wd-avisos-codigo{display:flex;flex-wrap:wrap;gap:5px}
+.wd-avisos-corpo button{border:1px solid #bc995f;border-radius:8px;background:#5b4729;color:#fff0ca;padding:8px 10px;font-size:.8rem;min-height:36px;text-align:center}
+.wd-avisos-corpo button:disabled{opacity:.5}.wd-avisos-codigo input{flex:1 1 120px;min-width:0;border:1px solid #c4a36d7a;border-radius:7px;background:#1c1b17;color:#f9e3b6;padding:7px;font:12px monospace}
+@media(max-width:600px){.aq-hub.aq-unificado .aq-chapter-head .aq-top-direita .wd-avisos-botao{width:30px;height:30px}.wd-avisos-modal{max-height:90dvh}.wd-avisos-corpo{max-height:calc(90dvh - 64px);padding:9px}}
+@media(max-width:365px){.aq-hub.aq-unificado .aq-chapter-head .aq-top-direita .wd-avisos-botao{width:25px;height:25px}}
