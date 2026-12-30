@@ -86,6 +86,13 @@ export const NOVIDADES: Novidade[] = [
     texto: "O app Android 1.2.0.1 continua mostrando os avisos do NordTool com ele fechado, agora sem a notificação fixa na barra. Os avisos são conferidos a cada 15 minutos. Atualize o app.",
   },
   {
+    id: "2026-12-28-marketing-estudio-ia",
+    data: "2026-12-28",
+    titulo: "Estúdio IA no Marketing",
+    texto: "O Marketing ganhou um Estúdio IA para gerar imagens e vídeos curtos com modelos abertos, assim que o servidor de IA do NordTool for ligado. Cada modelo mostra se permite uso comercial.",
+    onde: { rotulo: "Gestão Individual → Marketing → Gerar peça", caminho: "/gestao/marketing?aba=gerar" },
+  },
+  {
     id: "2026-12-27-financeiro-recorrentes",
     data: "2026-12-27",
     titulo: "Financeiro acha o que se repete",
