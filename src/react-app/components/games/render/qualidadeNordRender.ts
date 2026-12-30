@@ -50,6 +50,8 @@ export function lerEscolha(armazenamento: Armazenamento | null, chave: string): 
     const v = JSON.parse(bruto) as Partial<EscolhaSalva>;
     if (!v || !NIVEIS.includes(v.nivel as NivelQualidade)) return null;
     const escolha: EscolhaSalva = { nivel: v.nivel as NivelQualidade, manual: v.manual === true };
+    // Ultra só existe por escolha da pessoa: um Ultra automático salvo é inválido e faz medir de novo.
+    if (escolha.nivel === "ultra" && !escolha.manual) return null;
     if (v.pendente === true && !escolha.manual) escolha.pendente = true;
     return escolha;
   } catch { return null; }
@@ -76,7 +78,8 @@ export class ControleQualidade {
   constructor(armazenamento: Armazenamento | null, chave: string, aoMudar: (nivel: NivelQualidade) => void, janelaMs = 3000) {
     this.armazenamento = armazenamento; this.chave = chave; this.aoMudar = aoMudar; this.janelaMs = janelaMs;
     const salvo = lerEscolha(armazenamento, chave);
-    this.nivel = salvo?.nivel ?? "media";
+    // Medição pendente recomeça em Média, para não medir o aparelho com o nível que estava antes.
+    this.nivel = salvo && !salvo.pendente ? salvo.nivel : "media";
     this.manual = salvo?.manual ?? false;
     this.decidido = salvo !== null && !salvo.pendente;
   }
@@ -97,12 +100,16 @@ export class ControleQualidade {
     if (nivel !== this.nivel) { this.nivel = nivel; this.aoMudar(nivel); }
     return true;
   }
-  /** Escolha da pessoa; {@code null} volta ao automático e mede de novo. */
+  /**
+   * Escolha da pessoa; {@code null} volta ao automático: desce (ou sobe) para Média na hora e mede de novo, para a
+   * medição não sair de um Ultra que sobrecarrega o aparelho.
+   */
   escolher(nivel: NivelQualidade | null) {
     if (nivel === null) {
       this.manual = false; this.decidido = false; this.decorrido = 0; this.medidos = [];
       // Fica marcado como pendente: se a página recarregar antes de medir, mede de novo em vez de virar automático.
-      salvarEscolha(this.armazenamento, this.chave, { nivel: this.nivel, manual: false, pendente: true });
+      salvarEscolha(this.armazenamento, this.chave, { nivel: "media", manual: false, pendente: true });
+      if (this.nivel !== "media") { this.nivel = "media"; this.aoMudar("media"); }
       return;
     }
     this.manual = true; this.decidido = true;

@@ -56,7 +56,7 @@ test("Ultra só manual, e o automático volta a medir", () => {
   c.escolher(null);
   for (let t = 0; t < 3100; t += 40) c.registrar(40);
   assert.equal(c.nivel, "baixa");
-  assert.deepEqual(mudou, ["alta", "ultra", "baixa"]);
+  assert.deepEqual(mudou, ["alta", "ultra", "media", "baixa"], "ao voltar ao automático passa por Média antes de medir");
   a.setItem("x", "{lixo"); assert.equal(lerEscolha(a, "x"), null);
   a.setItem("y", JSON.stringify({ nivel: "maxima" })); assert.equal(lerEscolha(a, "y"), null);
   assert.equal(lerEscolha(null, "k"), null);
@@ -81,7 +81,7 @@ test("voltar ao automático e recarregar antes de medir mede de novo, não fica 
   const c = new ControleQualidade(a, "k", n => mudou.push(n));
   c.escolher("ultra");
   c.escolher(null);
-  assert.deepEqual(lerEscolha(a, "k"), { nivel: "ultra", manual: false, pendente: true });
+  assert.deepEqual(lerEscolha(a, "k"), { nivel: "media", manual: false, pendente: true });
   const recarregado = new ControleQualidade(a, "k", n => mudou.push(n));
   let decidiu = false;
   for (let t = 0; t < 3100 && !decidiu; t += 40) decidiu = recarregado.registrar(40);
@@ -106,4 +106,29 @@ test("aba oculta e dt inválido não contam; janela limitada", () => {
   const longo = new ControleQualidade(memoria(), "k", () => {}, 60_000);
   for (let i = 0; i < 5000; i++) longo.registrar(4);
   assert.equal(longo.nivel, "media", "ainda medindo, sem guardar quadros sem fim");
+});
+
+test("voltar ao automático desce para Média na hora e mede a partir dela, antes e depois de recarregar", () => {
+  const a = memoria(); const k = "k-neutro"; const mudou: NivelQualidade[] = [];
+  const c = new ControleQualidade(a, k, n => mudou.push(n), 100);
+  c.escolher("ultra");
+  c.escolher(null);
+  assert.equal(c.nivel, "media", "o diagnóstico não roda em Ultra");
+  assert.deepEqual(mudou, ["ultra", "media"], "o jogo é avisado na hora");
+  assert.deepEqual(lerEscolha(a, k), { nivel: "media", manual: false, pendente: true });
+  const recarregado = new ControleQualidade(a, k, () => {}, 100);
+  assert.equal(recarregado.nivel, "media");
+  for (let i = 0; i < 20; i++) recarregado.registrar(16);
+  assert.equal(recarregado.nivel, "alta");
+});
+
+test("Ultra automático salvo é inválido e faz medir de novo a partir de Média", () => {
+  const a = memoria(); const k = "k-ultra";
+  a.setItem(k, JSON.stringify({ nivel: "ultra", manual: false }));
+  assert.equal(lerEscolha(a, k), null);
+  const c = new ControleQualidade(a, k, () => {}, 100);
+  assert.equal(c.nivel, "media");
+  assert.equal(c.registrar(200), true, "mediu de novo");
+  a.setItem(k, JSON.stringify({ nivel: "alta", manual: false, pendente: true }));
+  assert.equal(new ControleQualidade(a, k, () => {}, 100).nivel, "media", "pendente recomeça em Média");
 });
