@@ -116,9 +116,9 @@ test("voltar ao automático desce para Média na hora e mede a partir dela, ante
   assert.equal(c.nivel, "media", "o diagnóstico não roda em Ultra");
   assert.deepEqual(mudou, ["ultra", "media"], "o jogo é avisado na hora");
   assert.deepEqual(lerEscolha(a, k), { nivel: "media", manual: false, pendente: true });
-  const recarregado = new ControleQualidade(a, k, () => {}, 100);
+  const recarregado = new ControleQualidade(a, k, () => {}, 300);
   assert.equal(recarregado.nivel, "media");
-  for (let i = 0; i < 20; i++) recarregado.registrar(16);
+  for (let i = 0; i < 30; i++) recarregado.registrar(16);
   assert.equal(recarregado.nivel, "alta");
 });
 
