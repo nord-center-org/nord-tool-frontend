@@ -1,0 +1,8 @@
+import {Box3,MathUtils,Mesh,MeshStandardMaterial,type Group} from "three";import type {MovimentoMob} from "./tiposAnimacaoMobWilddraw.ts";
+export const TEMPOS_PULA={Caminhada:1.0,Ataque:1.63,Morte:1.75} as const;
+export function controlarPula(g:Group){const p=(n:string)=>g.getObjectByName("picos:pula:"+n)!,c=p("corpo"),h=p("cabeca"),ls=[-1,1].map(s=>({s,cx:p("coxa:"+s),j:p("joelho:"+s),pe:p("pe:"+s),b:p("braco:"+s),ant:p("antena:"+s),pl:p("placa:"+s)}));if(!c||!h||!ls.every(o=>o.cx&&o.j&&o.pe&&o.b&&o.ant&&o.pl))return;const b=new Box3(),piso=b.setFromObject(g,true).min.y,base=c.position.clone(),luzes:MeshStandardMaterial[]=[];h.traverse(o=>{if(o instanceof Mesh&&o.material instanceof MeshStandardMaterial&&o.material.emissiveIntensity>0){o.material=o.material.clone();luzes.push(o.material);}});const ints=luzes.map(o=>o.emissiveIntensity);
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t%1,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.14,1.45):0,ag=m?Math.sin(Math.PI*MathUtils.clamp(f/.27,0,1)):a?MathUtils.smoothstep(t,0,.48)*(1-MathUtils.smoothstep(t,.48,.66)):0,salto=m?Math.sin(Math.PI*MathUtils.clamp((f-.25)/.58,0,1)):a?Math.sin(Math.PI*MathUtils.clamp((t-.48)/.78,0,1)):0;
+ c.position.copy(base);c.position.z+=a?.38*salto:0;c.rotation.set(.15*ag-.29*salto,0,2.8*q);h.rotation.x=-.15*ag+.18*salto+.2*q;
+ ls.forEach(({s,cx,j,pe,b,ant,pl})=>{cx.rotation.x=-.4*ag+.54*salto+.3*q;j.rotation.x=.64*ag-1.02*salto+.55*q;pe.rotation.x=-.28*ag+.42*salto-.38*q;b.rotation.x=.35*ag-.57*salto-.34*q;ant.rotation.x=-.21*ag+.38*salto+1.55*q;pl.rotation.z=s*(.19*salto-.12*q);});luzes.forEach((o,i)=>o.emissiveIntensity=ints[i]*(1-q));c.position.y+=piso+(a?.32:.24)*salto-b.setFromObject(g,true).min.y;
+ };
+}
