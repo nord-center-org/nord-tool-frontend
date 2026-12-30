@@ -1,0 +1,8 @@
+import {Box3,MathUtils,type Group} from "three";import type {MovimentoMob} from "./tiposAnimacaoMobWilddraw.ts";
+export const TEMPOS_SAPO_BIB={Caminhada:1.42,Ataque:1.72,Morte:1.98} as const;
+export function controlarSapoBib(g:Group){const p=(n:string)=>g.getObjectByName("biblioteca:sapo:"+n)!,c=p("corpo"),gar=p("garganta"),li=p("lingua"),ls=[-1,1].map(s=>({s,a:p("coxa:"+s),b:p("joelho:"+s),f:p("braco:"+s)}));if(!c||!gar||!li||!ls.every(o=>o.a&&o.b&&o.f))return;const box=new Box3(),base=c.position.clone(),esc=gar.scale.clone(),piso=box.setFromObject(g,true).min.y;
+return(mov:MovimentoMob|undefined,t=0)=>{const m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",f=m?(t%TEMPOS_SAPO_BIB.Caminhada)/TEMPOS_SAPO_BIB.Caminhada:0,compress=m?MathUtils.smoothstep(f,0,.22)*(1-MathUtils.smoothstep(f,.22,.35)):0,pulo=m?Math.max(0,Math.sin(Math.PI*MathUtils.clamp((f-.22)/.55,0,1))):0,arm=a?MathUtils.smoothstep(t,.04,.65)*(1-MathUtils.smoothstep(t,.65,.82)):0,bat=a?MathUtils.smoothstep(t,.65,.82)*(1-MathUtils.smoothstep(t,.91,1.28)):0,q=d?MathUtils.smoothstep(t,.14,1.76):0;
+c.position.copy(base);c.rotation.set(-.08*pulo+.06*compress-.10*arm+.10*bat+.1*q,0,Math.PI*q);c.position.z+=.12*bat;gar.scale.copy(esc);gar.scale.y*=1+.26*compress+.61*arm-.35*q;gar.scale.z*=1+.22*arm-.15*q;li.visible=bat>.01;li.scale.z=Math.max(.001,bat);
+ for(const {s,a,b,f} of ls){a.rotation.set(.47*compress-.56*pulo-.21*arm+.25*q,0,s*(.14*pulo-.22*q));b.rotation.x=-.59*compress+.78*pulo+.32*q;f.rotation.set(-.18*compress-.43*pulo+.18*bat-.25*q,0,s*(.12*pulo+.32*q));}
+ c.position.y+=piso-box.setFromObject(g,true).min.y+.22*pulo;
+};}

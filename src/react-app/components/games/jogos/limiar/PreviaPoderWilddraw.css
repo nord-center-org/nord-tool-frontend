@@ -1,0 +1,47 @@
+.wd-previa-poder {
+  --wd-previa-raridade: #dcba75;
+  min-width:0;
+  background:linear-gradient(145deg,#20211c,#101612);
+  border:1px solid color-mix(in srgb,var(--wd-previa-raridade) 35%,#29342a);
+  border-radius:16px;
+  padding:12px;
+  box-shadow:0 13px 32px #0008,inset 0 1px #ffffff0c;
+  color:#f2e4c6;
+}
+.wd-previa-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.wd-previa-cab div{min-width:0;display:flex;flex-direction:column;gap:2px}
+.wd-previa-cab small{font:600 10px/1.25 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.10em;color:var(--wd-previa-raridade)}
+.wd-previa-cab strong{font-size:clamp(18px,3vw,25px);line-height:1.1;color:#fff1d2;overflow-wrap:anywhere}
+.wd-previa-ao-vivo{display:flex;align-items:center;gap:5px;flex-shrink:0;font:650 10px system-ui,sans-serif;white-space:nowrap;color:#c4dec2;padding:5px 7px;border-radius:999px;background:#273c27;border:1px solid #6dbb5540}
+.wd-previa-ao-vivo i{display:block;width:6px;height:6px;border-radius:50%;background:#a7e37d;box-shadow:0 0 10px #62c474}
+.wd-previa-contexto{font-size:12px;line-height:1.3;margin:0 0 8px;color:#e2d5b8}
+.wd-previa-contexto small{display:block;font:11px/1.35 system-ui,sans-serif;color:#a2b1a1}
+.wd-previa-tela{width:100%;aspect-ratio:16/10;min-height:170px;max-height:380px;background:#101d14;position:relative;isolation:isolate;overflow:hidden;border-radius:10px;border:1px solid #d7c49037}
+.wd-previa-tela .wilddraw-palco{width:100%;height:100%;position:absolute;inset:0;overflow:hidden;background:#142318}
+.wd-previa-tela .wilddraw-hud,.wd-previa-tela .wilddraw-evolucao{display:none!important}
+.wd-previa-load{position:absolute;inset:0;display:grid;place-items:center;font:600 12px system-ui,sans-serif;color:#ddd1b4}
+.wd-previa-controles{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+.wd-previa-controles button{border:1px solid #ac95634d;color:#f3e8ce;background:linear-gradient(#3d3728,#262b22);border-radius:7px;padding:8px 11px;font:700 12px/1.1 system-ui,sans-serif;min-height:37px;flex:1 1 auto;cursor:pointer}
+.wd-previa-controles button[aria-pressed="true"]{border-color:#dfbd74;background:linear-gradient(#6c5129,#493918)}
+.wd-previa-controles button:focus-visible{outline:2px solid #f0c45c;outline-offset:2px}
+.wd-previa-medidas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.wd-previa-medidas span{border:1px solid #ab9f7140;border-radius:7px;background:#131d17;padding:6px;text-align:center;min-width:0}
+.wd-previa-medidas small{display:block;font:10px/1.2 system-ui,sans-serif;color:#afbead}
+.wd-previa-medidas b{display:block;font:750 15px/1.25 system-ui,sans-serif;color:#f0dcaa}
+.wd-previa-poder p{margin:9px 0 0;font-size:13px;line-height:1.4;color:#e7dfc6}
+.wd-previa-poder p small{display:block;font:11px/1.4 system-ui,sans-serif;color:#a3b4a7}
+@media(max-width:420px){.wd-previa-poder{padding:9px}.wd-previa-controles button{padding:8px 6px}.wd-previa-medidas small{font-size:9px}.wd-previa-medidas b{font-size:12px}.wd-previa-tela{min-height:145px}}
+
+/* Não permite que uma silhueta provisória ou um frame anterior apareçam na troca de carta. */
+.wd-previa-tela[data-preparando="true"]::after{
+ content:"Preparando criaturas do cenário…";display:grid;place-items:center;position:absolute;inset:0;z-index:20;
+ background:radial-gradient(ellipse at center,#283c2d,#131b17);color:#d9c78d;font:700 13px/1.3 system-ui,sans-serif;
+}
+.wd-previa-contexto strong{display:block;color:#f3e6ca;font-size:14px;line-height:1.3}
+.wd-previa-comparativo{display:grid;grid-template-columns:minmax(75px,1fr) minmax(58px,.72fr) auto minmax(58px,.72fr);align-items:center;gap:8px;margin-top:8px;padding:7px 8px;border-radius:9px;border:1px solid #bda16b37;background:#131c16}
+.wd-previa-comparativo>span{font:650 11px/1.25 system-ui,sans-serif;color:#cfbea0}
+.wd-previa-comparativo>div{display:flex;flex-direction:column;gap:2px;text-align:center;border:1px solid #c1b38430;border-radius:6px;padding:4px;background:#1e2820}
+.wd-previa-comparativo>div[data-ativo="true"]{border-color:#cba963;background:#403b24}
+.wd-previa-comparativo b{font:750 17px/1.1 system-ui,sans-serif;color:#f9e7b6}
+.wd-previa-comparativo small{font:600 9px/1.2 system-ui,sans-serif;color:#aeaf9b}
+.wd-previa-comparativo i{font-style:normal;color:#d0b477}

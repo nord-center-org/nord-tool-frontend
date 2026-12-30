@@ -1,0 +1,14 @@
+/* Visor do equipamento: uma única malha articulada e controles de toque. */
+.wd-avatar-visor{display:grid;gap:8px;min-width:0}
+.wd-avatar-palco{height:clamp(245px,40dvh,470px);min-width:0;position:relative;isolation:isolate;touch-action:none;overflow:hidden;cursor:grab;border-radius:12px;border:1px solid #7c6846;background:radial-gradient(ellipse at 50% 40%,#6d685054,#252922 54%,#181a17)}
+.wd-avatar-palco:active{cursor:grabbing}
+.wd-avatar-palco canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wd-avatar-sem3d{position:absolute;inset:0;z-index:1;display:grid;place-items:center;color:#f6e8c4;margin:0;padding:12px;text-align:center;background:#242017}
+.wd-avatar-acoes,.wd-avatar-movimentos{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.wd-avatar-visor button{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;padding:4px;border:1px solid #a68a5e;background:linear-gradient(135deg,#514129,#2d241a);color:#f6e6bb;cursor:pointer;border-radius:8px;touch-action:manipulation;font:750 .84rem/1.16 Georgia,serif}
+.wd-avatar-acoes svg{width:21px;height:21px}
+.wd-avatar-visor button:hover,.wd-avatar-visor button[aria-pressed=true]{border-color:#efca80;background:linear-gradient(#6c5332,#4e3a22);color:#fff0c5;box-shadow:inset 0 0 0 1px #d9b36e80}
+.wd-avatar-visor button:focus-visible{outline:2px solid #f2d187;outline-offset:2px}
+.wd-avatar-legenda{font-size:.79rem;color:#d1bf99;text-align:center;margin:0}
+@media(max-width:500px){.wd-avatar-movimentos{grid-template-columns:repeat(3,minmax(0,1fr))}.wd-avatar-palco{height:clamp(245px,36dvh,400px)}}
+@media(orientation:landscape) and (max-height:520px){.wd-avatar-palco{height:clamp(180px,50dvh,260px)}.wd-avatar-visor button{min-height:40px}.wd-avatar-movimentos{grid-template-columns:repeat(3,minmax(0,1fr))}}

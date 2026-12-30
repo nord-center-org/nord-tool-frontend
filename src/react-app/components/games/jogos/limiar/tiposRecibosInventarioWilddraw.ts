@@ -1,0 +1,11 @@
+import type {OrigemLootWilddraw,SlotEquipamento} from "./tiposEquipamentoWilddraw.ts";
+export type MoedaCotacaoWilddraw="moedas"|"diamantes";
+export type TierReputacaoWilddraw=0|1|2|3;
+export type CotacaoWilddraw={v:2;conta:number;produto:string;dia:string;moeda:MoedaCotacaoWilddraw;base:number;tier:TierReputacaoWilddraw;percentual:number;especial?:string;evento?:string;final:number};
+export type PremioConclusaoWilddraw={v:1;xp:number;moedas:number};
+export type ReciboCapituloWilddraw={conta:number;capitulo:number;partida:string;vaga:number;bioma:string;tempo:number;passo:number;premio?:PremioConclusaoWilddraw};
+export type ReciboLojaWilddraw={id:string;tipo:"compra"|"forja";produto:string;dia:string;moedas:number;diamantes?:number;conta?:number;evento?:string;cotacao?:CotacaoWilddraw};
+export type ReciboFabricacaoRegionalWilddraw={id:string;conta:number;tipo:"fabricar";receitaId:string};
+export type ReciboFamiliarPermanenteWilddraw={id:string;conta:number;produtoId:string;moedas:number;prova:ReciboCapituloWilddraw;cotacao?:CotacaoWilddraw};
+export type ItemInventario={id:string; ficha:string; local:"bolsa"|"deposito"; favorito:boolean;origem?:OrigemLootWilddraw;compra?:ReciboLojaWilddraw;recompensa?:ReciboCapituloWilddraw;forja?:ReciboFabricacaoRegionalWilddraw;companheiro?:ReciboFamiliarPermanenteWilddraw};
+export type InventarioWilddrawState={versao:1; itens:ItemInventario[]; equipados:Partial<Record<SlotEquipamento,string>>};

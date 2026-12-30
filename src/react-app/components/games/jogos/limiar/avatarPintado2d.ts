@@ -1,6 +1,6 @@
 import type {PoseAvatarPintado} from "./avatarPintadoWilddraw";
-export function pintarAvatarPintado2d(ctx:CanvasRenderingContext2D,x:number,y:number,u:number,frente:number,p:PoseAvatarPintado,pele="#d3ad85",equipe="#87ad72"){
- ctx.save();ctx.translate(x*u,y*u);ctx.scale(u*(frente<0?-1:1),u);const f=p.andando?Math.sin(p.tempo*11):0,z=p.andando?Math.abs(f)*.026:0;
+export function pintarAvatarPintado2d(ctx:CanvasRenderingContext2D,x:number,y:number,u:number,frente:number,p:PoseAvatarPintado,pele="#d3ad85",equipe="#87ad72",desenharArco=true,escala=1){
+ ctx.save();ctx.translate(x*u,y*u);ctx.scale(u*escala*(frente<0?-1:1),u*escala);const f=p.andando?Math.sin(p.tempo*11):0,z=p.andando?Math.abs(f)*.026:0;
  ctx.fillStyle="#14231e88";ctx.beginPath();ctx.ellipse(0,.035,.28,.105,0,0,Math.PI*2);ctx.fill();
  if(p.caido){ctx.translate(-.23,-.08);ctx.rotate(-Math.PI/2);ctx.scale(.7,.7);}
  if(p.esquivando){ctx.translate(.10,.08);ctx.rotate(.16);}
@@ -23,7 +23,7 @@ export function pintarAvatarPintado2d(ctx:CanvasRenderingContext2D,x:number,y:nu
  const mao=.36+p.estalo*.04;
  ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#5b6a45";ctx.lineWidth=.074;ctx.beginPath();ctx.moveTo(.06,-.77);ctx.lineTo(.18,-.68);ctx.lineTo(mao,-.73);ctx.stroke();ctx.strokeStyle="#946c42";ctx.lineWidth=.05;ctx.beginPath();ctx.moveTo(.21,-.69);ctx.lineTo(mao,-.73);ctx.stroke();
  ctx.fillStyle=pele;ctx.beginPath();ctx.arc(mao,-.73,.037,0,Math.PI*2);ctx.fill();
- ctx.strokeStyle="#b18a55";ctx.lineWidth=.025;ctx.beginPath();ctx.moveTo(mao-.12,-1.10);ctx.quadraticCurveTo(mao+.10,-.73,mao-.12,-.38);ctx.stroke();
- ctx.strokeStyle="#e5ce9d";ctx.lineWidth=.009;ctx.beginPath();ctx.moveTo(mao-.12,-1.10);ctx.lineTo(.065-p.estalo*.075,-.74);ctx.lineTo(mao-.12,-.38);ctx.stroke();
+ if(desenharArco){ctx.strokeStyle="#b18a55";ctx.lineWidth=.025;ctx.beginPath();ctx.moveTo(mao-.12,-1.10);ctx.quadraticCurveTo(mao+.10,-.73,mao-.12,-.38);ctx.stroke();
+ ctx.strokeStyle="#e5ce9d";ctx.lineWidth=.009;ctx.beginPath();ctx.moveTo(mao-.12,-1.10);ctx.lineTo(.065-p.estalo*.075,-.74);ctx.lineTo(mao-.12,-.38);ctx.stroke();}
  ctx.fillStyle=equipe;ctx.beginPath();ctx.arc(-.04,-.79,.017,0,Math.PI*2);ctx.fill();ctx.restore();
 }
