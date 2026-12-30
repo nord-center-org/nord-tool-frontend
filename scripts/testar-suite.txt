@@ -787,4 +787,3 @@ src/react-app/components/games/jogos/limiar/recursosOfflineWilddraw.test.ts
 src/react-app/components/games/jogos/limiar/checkpointSalaWilddraw.test.ts
 src/react-app/services/wilddrawComercioOficial.test.ts
 src/react-app/components/games/jogos/limiar/audioOriginalWilddraw.test.ts
-src/react-app/components/games/jogos/limiar/avatarPintadoWilddraw.test.ts
