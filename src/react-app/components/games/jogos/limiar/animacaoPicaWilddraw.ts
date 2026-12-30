@@ -1,0 +1,9 @@
+import {Box3,MathUtils,Mesh,MeshStandardMaterial,type Group} from "three";import type {MovimentoMob} from "./tiposAnimacaoMobWilddraw.ts";
+export const TEMPOS_PICA={Caminhada:1.05,Ataque:1.62,Morte:1.84} as const;
+export function controlarPica(g:Group){const p=(n:string)=>g.getObjectByName("picos:pica:"+n)!,c=p("corpo"),h=p("cabeca"),cauda=p("cauda"),ls=[-1,1].map(s=>({s,perna:p("perna:"+s),j:p("joelho:"+s),pe:p("pe:"+s),asa:p("asa:"+s)}));if(!c||!h||!cauda||!ls.every(o=>o.perna&&o.j&&o.pe&&o.asa))return;
+ const b=new Box3(),piso=b.setFromObject(g,true).min.y,base=c.position.clone(),luzes:MeshStandardMaterial[]=[];h.traverse(o=>{if(o instanceof Mesh&&o.material instanceof MeshStandardMaterial&&o.material.emissiveIntensity>0){o.material=o.material.clone();luzes.push(o.material);}});const ints=luzes.map(o=>o.emissiveIntensity);
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_PICA.Caminhada,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.16,1.52):0,ar=a?MathUtils.smoothstep(t,0,.32)*(1-MathUtils.smoothstep(t,.32,.58)):0,bat=a?Math.max(0,Math.sin((t-.36)*Math.PI*7))*MathUtils.smoothstep(t,.32,.43)*(1-MathUtils.smoothstep(t,1.12,1.62)):0;
+ c.position.copy(base);c.rotation.set(.10*bat,0,1.55*q+(m?.035*Math.sin(f):0));h.rotation.x=-.29*ar+.73*bat+.21*q+(m?.09*Math.sin(f*2+.4):0);cauda.rotation.x=.22*ar-.24*bat+.30*q;
+ ls.forEach(({s,perna,j,pe,asa})=>{const fase=f+(s>0?Math.PI:0),passo=m?Math.sin(fase):0,flex=m?Math.max(0,Math.sin(fase-.4)):0;perna.rotation.x=.44*passo-.45*q;j.rotation.x=-.77*flex-.32*q;pe.rotation.x=-perna.rotation.x-j.rotation.x-.18*flex;asa.rotation.y=s*(.12*ar+.2*bat+.50*q);asa.rotation.z=-s*.19*q;});luzes.forEach((o,i)=>o.emissiveIntensity=ints[i]*(1-q));c.position.y+=piso-b.setFromObject(g,true).min.y;
+ };
+}
