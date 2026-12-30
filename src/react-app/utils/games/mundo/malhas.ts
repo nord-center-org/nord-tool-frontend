@@ -54,7 +54,11 @@ export function medirMalha(m: Malha): PesoMalha {
   return { vertices, triangulos, bytes, bytesComIndice16, degenerados };
 }
 
-/** Normais por vértice, somando a normal de cada triângulo pela área. Use depois de soldar ou simplificar. */
+/**
+ * Normais por vértice, somando a normal de cada triângulo pela área. Use depois de soldar ou simplificar. Num plano
+ * de frente e verso que divide os mesmos vértices, as duas faces se anulam e a normal sai sem direção: nesse caso
+ * use material de dois lados com uma face só, ou vértices separados para cada lado.
+ */
 export function recalcularNormais(m: Malha): Float32Array {
   const p = m.posicoes, n = new Float32Array(p.length);
   for (let t = 0; t < m.indices.length; t += 3) {
@@ -164,13 +168,18 @@ export function cabeNoNivel(m: Malha, nivel: NivelQualidade): { cabe: boolean; e
 }
 
 /**
- * Uma versão da malha por nível (LOD), cada uma dentro do orçamento do seu nível. Cada nível sai do nível de cima,
- * então o nível de baixo nunca tem mais triângulos que o de cima, mesmo em forma desconexa.
+ * Uma versão da malha por nível (LOD). Cada nível sai do nível de cima, então o nível de baixo nunca tem mais
+ * triângulos que o de cima, mesmo em forma desconexa. `cabe` diz, por nível, se a versão ficou dentro do
+ * orçamento; quando é falso, a malha está acima dele e quem chama decide (trocar de modelo, usar impostor ou não
+ * mostrar naquele nível).
  */
-export function gerarLods(m: Malha): Record<NivelQualidade, Malha> {
-  const n3 = simplificar(m, TRIANGULOS_POR_NIVEL[3]).malha;
-  const n2 = simplificar(n3, TRIANGULOS_POR_NIVEL[2]).malha;
-  const n1 = simplificar(n2, TRIANGULOS_POR_NIVEL[1]).malha;
-  const n0 = simplificar(n1, TRIANGULOS_POR_NIVEL[0]).malha;
-  return { 0: n0, 1: n1, 2: n2, 3: n3 };
+export function gerarLods(m: Malha): { malhas: Record<NivelQualidade, Malha>; cabe: Record<NivelQualidade, boolean> } {
+  const r3 = simplificar(m, TRIANGULOS_POR_NIVEL[3]);
+  const r2 = simplificar(r3.malha, TRIANGULOS_POR_NIVEL[2]);
+  const r1 = simplificar(r2.malha, TRIANGULOS_POR_NIVEL[1]);
+  const r0 = simplificar(r1.malha, TRIANGULOS_POR_NIVEL[0]);
+  return {
+    malhas: { 0: r0.malha, 1: r1.malha, 2: r2.malha, 3: r3.malha },
+    cabe: { 0: r0.cabe, 1: r1.cabe, 2: r2.cabe, 3: r3.cabe },
+  };
 }

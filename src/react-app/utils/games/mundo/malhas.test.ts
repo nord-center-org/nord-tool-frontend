@@ -51,7 +51,8 @@ test("malha que já cabe só é soldada", () => {
 });
 
 test("LOD: cada nível cabe no seu orçamento e o nível de cima nunca tem menos triângulos", () => {
-  const lods = gerarLods(esfera(120));
+  const { malhas: lods, cabe } = gerarLods(esfera(120));
+  assert.deepEqual(cabe, { 0: true, 1: true, 2: true, 3: true });
   const t = ([0, 1, 2, 3] as const).map(n => medirMalha(lods[n]).triangulos);
   t.forEach((v, n) => assert.ok(v <= TRIANGULOS_POR_NIVEL[n as 0 | 1 | 2 | 3]));
   assert.ok(t.every((v, i) => i === 0 || v >= t[i - 1]), t.join(" "));
@@ -69,7 +70,7 @@ function esferasSoltas(qtd: number, seg: number): Malha {
 }
 
 test("LOD com formas desconexas fica em ordem, e orçamento baixo não vira malha vazia", () => {
-  const lods = gerarLods(esferasSoltas(9, 70));
+  const { malhas: lods } = gerarLods(esferasSoltas(9, 70));
   const t = ([0, 1, 2, 3] as const).map(n => medirMalha(lods[n]).triangulos);
   assert.ok(t.every((v, i) => (i === 0 || v >= t[i - 1]) && v <= TRIANGULOS_POR_NIVEL[i as 0 | 1 | 2 | 3] && v > 0), t.join(" "));
   // Cubo com meta 1: não dá para caber sem sumir. Volta com forma e avisa.
@@ -81,6 +82,12 @@ test("LOD com formas desconexas fica em ordem, e orçamento baixo não vira malh
   assert.equal(r.cabe, false);
   assert.ok(medirMalha(r.malha).triangulos > 0);
   assert.throws(() => simplificar(cubo, 0));
+  // Uma malha com mais faces soltas do que o nível 0 aguenta, sem como reduzir sem sumir, avisa por nível.
+  const pontas: number[] = [], faces: number[] = [];
+  for (let k = 0; k < 2500; k++) { const b = pontas.length / 3; pontas.push(k * 10, 0, 0, k * 10 + 1, 0, 0, k * 10, 1, 0); faces.push(b, b + 1, b + 2); }
+  const soltas = gerarLods({ posicoes: new Float32Array(pontas), indices: new Uint32Array(faces) });
+  assert.equal(soltas.cabe[3], true);
+  assert.equal(soltas.cabe[0], medirMalha(soltas.malhas[0]).triangulos <= TRIANGULOS_POR_NIVEL[0]);
   assert.throws(() => simplificar(cubo, Number.NaN));
 });
 
