@@ -32,17 +32,19 @@ export function ganhoDoBarramento(barramento: Barramento, estado: EstadoMix, vol
 
 export interface Armazenamento { getItem(chave: string): string | null; setItem(chave: string, valor: string): void }
 export const CHAVE_VOLUMES = "nordgames:volumes";
+/** Volumes por conta no mesmo aparelho; sem conta, a chave antiga (antes de entrar). */
+export const chaveVolumes = (conta?: number | string | null) => (conta === undefined || conta === null ? CHAVE_VOLUMES : `${CHAVE_VOLUMES}:${conta}`);
 
-export function lerVolumes(armazenamento?: Armazenamento | null): Volumes {
+export function lerVolumes(armazenamento?: Armazenamento | null, conta?: number | string | null): Volumes {
   try {
-    const bruto = armazenamento?.getItem(CHAVE_VOLUMES);
+    const bruto = armazenamento?.getItem(chaveVolumes(conta));
     const v = bruto ? (JSON.parse(bruto) as Partial<Volumes>) : {};
     return { musica: limitar(v.musica ?? 1), efeitos: limitar(v.efeitos ?? 1), interface: limitar(v.interface ?? 1) };
   } catch { return { ...VOLUMES_PADRAO }; }
 }
 
-export function salvarVolumes(armazenamento: Armazenamento | null | undefined, volumes: Volumes) {
-  try { armazenamento?.setItem(CHAVE_VOLUMES, JSON.stringify({ musica: limitar(volumes.musica), efeitos: limitar(volumes.efeitos), interface: limitar(volumes.interface) })); } catch { /* sem armazenamento: vale só nesta sessão */ }
+export function salvarVolumes(armazenamento: Armazenamento | null | undefined, volumes: Volumes, conta?: number | string | null) {
+  try { armazenamento?.setItem(chaveVolumes(conta), JSON.stringify({ musica: limitar(volumes.musica), efeitos: limitar(volumes.efeitos), interface: limitar(volumes.interface) })); } catch { /* sem armazenamento: vale só nesta sessão */ }
 }
 
 /**

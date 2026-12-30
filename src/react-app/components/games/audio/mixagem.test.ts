@@ -20,6 +20,11 @@ test("volumes separados ficam salvos e valores ruins viram padrão", () => {
   assert.deepEqual(lerVolumes(a), { musica: 0.3, efeitos: 0.8, interface: 1 });
   a.setItem(CHAVE_VOLUMES, "{quebrado"); assert.deepEqual(lerVolumes(a), { musica: 1, efeitos: 1, interface: 1 });
   assert.deepEqual(lerVolumes(null), { musica: 1, efeitos: 1, interface: 1 });
+  salvarVolumes(a, { musica: 0.2, efeitos: 0.2, interface: 0.2 }, 7);
+  assert.deepEqual(lerVolumes(a, 7), { musica: 0.2, efeitos: 0.2, interface: 0.2 });
+  assert.deepEqual(lerVolumes(a, 8), { musica: 1, efeitos: 1, interface: 1 }, "a conta 8 não herda o volume da 7");
+  salvarVolumes(a, { musica: Number.NaN, efeitos: Infinity, interface: -1 }, 8);
+  assert.deepEqual(lerVolumes(a, 8), { musica: 1, efeitos: 1, interface: 0 });
 });
 
 test("trilha: sem variar repete o padrão de sempre; variando troca a cada 4 voltas", () => {

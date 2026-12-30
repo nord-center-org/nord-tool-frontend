@@ -6,6 +6,8 @@
 import { BARRAMENTOS, ganhoDoBarramento, padraoDaVolta, VOLUMES_PADRAO, type Barramento, type EstadoMix, type Volumes } from "./mixagem.ts";
 
 type Onda = OscillatorType;
+/** Volume vindo de fora: não finito mantém o atual (Math.min/max de NaN continua NaN, e o Web Audio lança). */
+const volumeSeguro = (v: number, atual: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : atual);
 
 class Sintetizador {
   private ctx: AudioContext | null = null;
@@ -15,6 +17,8 @@ class Sintetizador {
   private barramentos: Partial<Record<Barramento, GainNode>> = {};
   private volumes: Volumes = { ...VOLUMES_PADRAO };
   private estado: EstadoMix = "jogando";
+  /** Sons já agendados e ainda tocando: o mudo para todos na hora. */
+  private ativos = new Set<AudioScheduledSourceNode>();
   mudo = false;
   private volume = 1;
 
@@ -49,13 +53,13 @@ class Sintetizador {
   }
 
   definirVolume(volume: number) {
-    this.volume = Math.min(1, Math.max(0, volume));
+    this.volume = volumeSeguro(volume, this.volume);
     if (this.mestre && this.ctx) this.mestre.gain.setTargetAtTime(this.volume * 0.35, this.ctx.currentTime, 0.015);
   }
 
   /** Volume de um barramento (música, efeitos ou interface), de 0 a 1. */
   definirVolumeBarramento(barramento: Barramento, volume: number) {
-    this.volumes = { ...this.volumes, [barramento]: Math.min(1, Math.max(0, volume)) };
+    this.volumes = { ...this.volumes, [barramento]: volumeSeguro(volume, this.volumes[barramento]) };
     this.aplicarMix();
   }
 
@@ -72,10 +76,31 @@ class Sintetizador {
 
   private saida(b: Barramento): AudioNode | null { return this.barramentos[b] ?? this.mestre; }
 
+  /**
+   * Mudo para a trilha e todo som já agendado (até os que começariam daqui a pouco) e zera o mestre na hora; ao tirar
+   * o mudo, o mestre volta ao volume.
+   */
   definirMudo(m: boolean) {
     this.mudo = m;
-    if (m) this.pararMusica();
+    if (m) {
+      this.pararMusica();
+      for (const fonte of this.ativos) { try { fonte.stop(); } catch { /* já parou */ } }
+      this.ativos.clear();
+    }
+    if (this.mestre && this.ctx) {
+      this.mestre.gain.cancelScheduledValues?.(this.ctx.currentTime);
+      this.mestre.gain.setValueAtTime(m ? 0 : this.volume * 0.35, this.ctx.currentTime);
+    }
   }
+
+  /** Guarda o som agendado até ele terminar, para o mudo conseguir parar. */
+  private agendar(fonte: AudioScheduledSourceNode) {
+    this.ativos.add(fonte);
+    fonte.onended = () => { this.ativos.delete(fonte); };
+  }
+
+  /** Quantos sons estão agendados ou tocando agora. */
+  get tocando(): number { return this.ativos.size; }
 
   private tom(freq: number, dur: number, onda: Onda = "square", vol = 0.3, ate?: number, atraso = 0, barramento: Barramento = "efeitos") {
     const c = this.iniciar();
@@ -92,6 +117,7 @@ class Sintetizador {
     o.connect(g).connect(destino);
     o.start(t);
     o.stop(t + dur + 0.02);
+    this.agendar(o);
   }
 
   private chiado(dur: number, vol = 0.4, filtro = 1200, tipo: BiquadFilterType = "lowpass", ateFiltro?: number, atraso = 0, barramento: Barramento = "efeitos") {
@@ -111,6 +137,7 @@ class Sintetizador {
     s.connect(f).connect(g).connect(destino);
     s.start(t, Math.random() * 0.5);
     s.stop(t + dur + 0.02);
+    this.agendar(s);
   }
 
   // ---- efeitos
