@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mensagensCheckpointSalaWilddraw,criarRecebedorCheckpointSalaWilddraw} from "./checkpointSalaWilddraw.ts";
+import {pacoteCheckpointSalaWilddraw,validarCheckpointSalaWilddraw} from "./configCheckpointSalaWilddraw.ts";
+import {criarSlotNativo} from "../../comum/estadoSlotNativo.ts";
+import {lerAvatar} from "../../../../utils/avatar.ts";
+import {criarLimiar} from "../../../../utils/games/limiar.ts";
+test("fragmentos compactados remontam checkpoint exatamente, sem aceitar ordem ou tamanho errado",async()=>{
+ const valor={config:"fantasia",estado:"jardim".repeat(5000),passo:600};
+ const msgs=await mensagensCheckpointSalaWilddraw(valor);const r=criarRecebedorCheckpointSalaWilddraw();let x:unknown;
+ for(const m of msgs)x=await r.receber({...m,t:m.t.replace("wd-checkpoint","wd-retomar")});
+ assert.deepEqual(x,valor);
+ await assert.rejects(r.receber({t:"wd-retomar-inicio",id:crypto.randomUUID(),partes:1,tamanho:2_000_000}));
+ await assert.rejects(r.receber({t:"wd-retomar-parte",id:crypto.randomUUID(),i:0,d:"AAAA"}));
+ await assert.rejects(mensagensCheckpointSalaWilddraw("x".repeat(1_060_000)));
+});
+test("sala, conta, elenco e modo casual autenticam a configuração; estado real do motor mantém o checkpoint",()=>{
+ const vagas=[{nome:"QA1",bot:null,avatar:lerAvatar(null,7)},{nome:"QA2",bot:null,avatar:lerAvatar(null,8),controle:1}];
+ const estado=criarLimiar({modo:"expedicao",bioma:"jardim",semente:99,bots:[null,null]});
+ estado.passo=600;
+ let atual={estado,tempo:10};
+ const slot=criarSlotNativo("limiar",["expedicao","jardim"],vagas,()=>atual,n=>{atual=n;},true);
+ const cp={versao:1,estado:slot.salvar(),rodada:1,vitorias:[0,0],pontos:null};
+ const partida={jogo:"limiar",modo:"expedicao",cenario:"jardim",vagas,vitorias:1,dificuldade:"medio",inicio:1,numero:1,sementeWilddraw:99,capituloWilddraw:1};
+ const elenco=[{vaga:0,idUsuario:7},{vaga:1,idUsuario:8}];
+ const pacote=pacoteCheckpointSalaWilddraw("ABCD",7,false,partida,elenco,cp);
+ assert.ok(pacote);
+ const volta=validarCheckpointSalaWilddraw(JSON.parse(JSON.stringify(pacote)),"ABCD",7,elenco);
+ assert.ok(volta);assert.equal(volta.partida.vagas.length,2);
+ atual.estado.passo=20;assert.ok(slot.carregar((volta.checkpoint as typeof cp).estado));assert.equal(atual.estado.passo,600);
+ assert.equal(validarCheckpointSalaWilddraw(pacote,"WXYZ",7,elenco),undefined);
+ assert.equal(validarCheckpointSalaWilddraw(pacote,"ABCD",8,elenco),undefined);
+ assert.equal(validarCheckpointSalaWilddraw(pacote,"ABCD",7,[{vaga:0,idUsuario:7},{vaga:1,idUsuario:9}]),undefined);
+ assert.equal(pacoteCheckpointSalaWilddraw("ABCD",7,false,{...partida,eventoWilddraw:{id:"mensal",edicao:"mensal"}},elenco,cp),undefined);
+});
+test("config dinâmica preserva vaga admitida só no opt-in Wilddraw",()=>{
+ const vagas:{bot:null;controle?:number}[]=[{bot:null}];let e={estado:{passo:1}};
+ const a=criarSlotNativo("limiar",["expedicao","jardim"],vagas,()=>e,n=>{e=n;},true);
+ const antiga=a.config;vagas.push({bot:null,controle:1});assert.notEqual(a.config,antiga);
+ const salvo=a.salvar();const b=criarSlotNativo("limiar",["expedicao","jardim"],vagas,()=>e,n=>{e=n;},true);assert.ok(b.carregar(salvo));
+});
