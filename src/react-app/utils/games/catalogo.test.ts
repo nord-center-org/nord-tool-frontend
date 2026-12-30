@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -63,7 +64,9 @@ test("filtros da Central: busca sem acento, jogadores, 2D/3D, favoritos e dispon
   assert.equal(filtrarJogos(JOGOS, FILTROS_CENTRAL, new Set())[0].disponivel, true);
 });
 
-test("nada de arquivo de imagem ou som nos jogos: tudo é gerado por código", () => {
+test("ativos dos jogos gerados por código, salvo atlas autoral pinado do Wilddraw", () => {
+  const atlas = fileURLToPath(new URL("../../components/games/jogos/limiar/kitInicialWilddraw.webp", import.meta.url));
+  assert.equal(createHash("sha256").update(readFileSync(atlas)).digest("hex"), "c6d3785ebb503989c4641bea2b5f2c109d7272cf630fcf94db5073c202a8d3a3");
   const raizes = [fileURLToPath(new URL("../../components/games", import.meta.url)), fileURLToPath(new URL(".", import.meta.url))];
   const proibido = /\.(png|jpe?g|gif|webp|svg|bmp|ico|mp3|wav|ogg|m4a|aac|flac|mp4|webm|glb|gltf|obj|fbx|ttf|woff2?)$/i;
   const achados: string[] = [];
@@ -71,7 +74,7 @@ test("nada de arquivo de imagem ou som nos jogos: tudo é gerado por código", (
     for (const nome of readdirSync(dir)) {
       const p = join(dir, nome);
       if (statSync(p).isDirectory()) andar(p);
-      else if (proibido.test(nome)) achados.push(p);
+      else if (proibido.test(nome) && p !== atlas) achados.push(p);
     }
   };
   raizes.forEach(andar);
