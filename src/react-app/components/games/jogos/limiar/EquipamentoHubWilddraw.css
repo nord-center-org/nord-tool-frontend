@@ -1,0 +1,25 @@
+/* Avatar e equipamento compartilham uma só ficha; visor independente da lista de relíquias. */
+.aq-unificado.aq-em-equipamento .aq-shell{width:min(100%,1200px);min-height:100dvh}
+.aq-unificado .aq-painel-equipamentos{padding:clamp(8px,1.8vw,18px);margin:4px clamp(6px,1.4vw,20px) 12px;min-height:0}
+.aq-painel-equipamentos .aq-section-title{justify-content:flex-start;padding-inline:12px}
+.aq-equipamento-corpo{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:start;gap:clamp(10px,2vw,20px)}
+.aq-equipamento-visor{min-width:0;display:grid;gap:8px;padding:clamp(6px,1.4vw,14px);background:linear-gradient(145deg,#392d20,#201a15);border:1px solid #b49a65;border-radius:14px}
+.aq-equipamento-visor-cabeca{display:flex;align-items:center;gap:9px;padding:4px 4px 7px;border-bottom:1px solid #836a464f;color:#f9e7c4;min-width:0}
+.aq-equipamento-visor-cabeca>svg{width:28px;height:28px;flex:none;color:#e5c987}
+.aq-equipamento-visor-cabeca div{min-width:0}
+.aq-equipamento-visor-cabeca small{display:block;color:#d5b879;font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em}
+.aq-equipamento-visor-cabeca h3{margin:0;font-size:clamp(1.1rem,2.8vw,1.5rem);line-height:1.2;overflow-wrap:anywhere}
+.aq-equipamento-detalhes{display:grid;gap:10px;min-width:0}
+.aq-equipamento-detalhes .aq-equipa{background:linear-gradient(150deg,#47382a,#281f17);border:1px solid #9f855a;border-radius:11px;color:#f3e2bd}
+.aq-equipamento-detalhes .aq-equipa p{color:#e9d8b7}
+.aq-equipamento-detalhes .aq-equipa small{color:#d4bd89}
+.aq-equipamento-detalhes .aq-equipa h3,.aq-equipamento-detalhes .aq-equipa h4{margin:2px 0;font-weight:700}
+.aq-equipamento-detalhes .aq-tela{justify-self:start}
+.aq-equipamento-carregando{min-height:clamp(220px,48dvh,410px);display:grid;place-items:center;background:#1b1714;border-radius:10px;color:#f1deae;text-align:center;margin:0}
+@media(max-width:720px) and (orientation:portrait){
+ .aq-equipamento-corpo{grid-template-columns:minmax(0,1fr)}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .aq-equipamento-corpo{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}
+ .aq-unificado .aq-painel-equipamentos{padding:7px}
+}
