@@ -21,8 +21,8 @@ function volume(a:readonly Anel[],n=24,ondulacao=0){
 function tubo(p:P[],r:number,n=16,lados=6){return new T.TubeGeometry(new T.CatmullRomCurve3(p.map(v=>new T.Vector3(...v))),n,r,lados,false);}
 function bola(p:P,s:P,n=16){const g=new T.SphereGeometry(1,n,Math.max(8,n/2));g.scale(...s);g.translate(...p);return g;}
 function caixa(p:P,s:P,rot=0){const g=new T.BoxGeometry(...s);g.rotateY(rot);g.translate(...p);return g;}
-function capuz(){
- const p:number[]=[],idx:number[]=[],borda:P[]=[],n=30,m=17;
+export function capuzPintadoWilddraw(n=30,m=17){
+ const p:number[]=[],idx:number[]=[],borda:P[]=[];
  for(let j=0;j<=m;j++){
   const v=j/m,phi=.05+2.53*v,abertura=.06+.88*Math.sin(Math.PI*v)**.60;
   for(let i=0;i<=n;i++){const t=abertura+(TAU-2*abertura)*i/n,r=Math.sin(phi),d=.004*Math.cos(t*8+v*3)*r;
@@ -34,8 +34,8 @@ function capuz(){
  const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
  return {g,borda:[...borda,...borda.slice().reverse().map(([x,y,z]):P=>[x,-y,z])]};
 }
-function capa(){
- const p:number[]=[],idx:number[]=[],n=24,m=20;
+export function capaPintadaWilddraw(n=24,m=20){
+ const p:number[]=[],idx:number[]=[];
  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
   const v=j/m,u=i/n*2-1,larg=.185+v*.125,curva=Math.cos(u*Math.PI/2);
   const x=-.102-.20*v-.066*curva-.019*Math.cos(u*15+v*3)*Math.sin(v*Math.PI*.83);
@@ -45,14 +45,16 @@ function capa(){
  for(let j=0;j<m;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+1,d=a+n+1,e=d+1;idx.push(a,d,b,b,d,e);}
  const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
+/** Acabamento autoral pintado do modelo original, compartilhado com o rig equipado. */
+export function amostrarPinturaAvatarWilddraw(base:T.Color,tom:Tom,x:number,y:number,z:number,nx:number,ny:number,nz:number){
+ const sombra=c(tom==="pele"?"#80513f":tom==="tecido"?"#25382c":"#33271f"),claro=c(tom==="metal"?"#f2d39a":tom==="tecido"?"#ced29a":tom==="pele"?"#f6d2a2":"#d4af77"),l=Math.max(-1,Math.min(1,nx*.65+nz*.55-ny*.23));
+ const pincel=Math.sin(x*119+y*52+z*21)*Math.cos(z*71-y*31)*.058+Math.sin(y*41+z*19)*.034;
+ const dobra=tom==="tecido"?.035*Math.sin(y*84+x*32+z*11):tom==="madeira"?.045*Math.sin(z*63+x*100):0;
+ return base.clone().lerp(sombra,Math.max(0,-l)*.39).lerp(claro,Math.max(0,l)*.34+Math.max(0,pincel+dobra)).multiplyScalar(1+Math.min(0,pincel+dobra));
+}
 function pintar(g:T.BufferGeometry,base:string,tom:Tom){
- const pos=g.getAttribute("position"),n=g.getAttribute("normal"),cores:number[]=[],cor=c(base),sombra=c(tom==="pele"?"#80513f":tom==="tecido"?"#25382c":"#33271f"),claro=c(tom==="metal"?"#f2d39a":tom==="tecido"?"#ced29a":tom==="pele"?"#f6d2a2":"#d4af77");
- for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),l=Math.max(-1,Math.min(1,n.getX(i)*.65+n.getZ(i)*.55-n.getY(i)*.23));
-  const pincel=Math.sin(x*119+y*52+z*21)*Math.cos(z*71-y*31)*.058+(Math.sin(y*41+z*19)*.034);
-  const dobra=tom==="tecido"?.035*Math.sin(y*84+x*32+z*11):tom==="madeira"?.045*Math.sin(z*63+x*100):0;
-  const q=cor.clone().lerp(sombra,Math.max(0,-l)*.39).lerp(claro,Math.max(0,l)*.34+Math.max(0,pincel+dobra)).multiplyScalar(1+Math.min(0,pincel+dobra));cores.push(q.r,q.g,q.b);
- }
+ const pos=g.getAttribute("position"),n=g.getAttribute("normal"),cores:number[]=[],cor=c(base);
+ for(let i=0;i<pos.count;i++){const q=amostrarPinturaAvatarWilddraw(cor,tom,pos.getX(i),pos.getY(i),pos.getZ(i),n.getX(i),n.getY(i),n.getZ(i));cores.push(q.r,q.g,q.b);}
  g.setAttribute("color",new T.Float32BufferAttribute(cores,3));
 }
 export type PoseAvatarPintado={tempo:number;andando:boolean;estalo:number;esquivando:boolean;caido:boolean};
@@ -77,7 +79,7 @@ export function criarAvatarPintadoWilddraw(config?:AvatarConfig,equipe="#83d6ad"
  for(const lado of [-1,1]){add("torso",bola([-.005,lado*.152,.285],[.105,.086,.053]),verdeEscuro);add("torso",tubo([[-.079,lado*.18,.28],[.01,lado*.218,.27],[.086,lado*.17,.255]],.007,12),verdeClaro);}
  add("torso",bola([.124,-.112,-.01],[.037,.045,.058]),couroEscuro,"couro");
  add("torso",bola([.147,-.112,.017],[.022,.046,.024]),cueroClaro,"couro");
- add("capa",capa(),verde);
+ add("capa",capaPintadaWilddraw(),verde);
 
  // Quiver attached to torso; the cape lies behind it.
  add("torso",tubo([[-.115,.095,-.02],[-.18,.14,.42]],.047,12,12),couroEscuro,"couro");add("torso",bola([-.18,.14,.421],[.047,.047,.012],12),couroEscuro,"couro");
@@ -89,7 +91,7 @@ export function criarAvatarPintadoWilddraw(config?:AvatarConfig,equipe="#83d6ad"
  add("cabeca",tubo([[.082,-.022,.060],[.089,0,.054],[.082,.022,.060]],.0028,10,6),mistura(pele,"#744738",.60),"pele");
  for(const lado of [-1,1]){add("cabeca",bola([.075,lado*.045,.131],[.006,.015,.008],12),"#ded5bb","pele");add("cabeca",bola([.081,lado*.043,.131],[.0045,.005,.0065],10),mistura(olho,"#292b23",.62),"pele");add("cabeca",tubo([[.078,lado*.025,.148],[.083,lado*.047,.153],[.065,lado*.063,.149]],.005,6),cabelo,"pele");}
  add("cabeca",volume([[.163,.078,.074,-.009],[.184,.078,.071,-.014],[.205,.060,.06,-.019],[.225,.015,.020,-.024]],27),cabelo,"pele");
- const h=capuz();add("cabeca",h.g,verde);
+ const h=capuzPintadoWilddraw();add("cabeca",h.g,verde);
  add("cabeca",tubo(h.borda,.006,40,5),verdeClaro);
  add("cabeca",volume([[-.05,.102,.115,-.025],[-.018,.121,.128,-.019],[.005,.118,.124,-.02],[.028,.105,.111,-.025]],30,.025),verdeEscuro);
  for(const suf of ["A","B"] as const){
