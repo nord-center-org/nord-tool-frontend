@@ -4,6 +4,7 @@ import type { VagaJogo } from "./MolduraPartida";
 import { CORES_JOGADORES } from "../central/sprites";
 import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { som } from "../audio/sintetizador";
+import { retangulosTelaDividida, validarCatalogosTelaDividida, type Ret } from "./retangulosTelaDividida";
 
 /**
  * Tela dividida para jogos 3D de corrida (sofá na TV): uma câmera por pessoa (até 4), com o mapa no quarto quadro
@@ -15,7 +16,6 @@ import { som } from "../audio/sintetizador";
 /** `base` é a posição suave da câmera (o tremor é somado só na hora de desenhar); `rumo`, o ângulo suavizado. */
 export interface Vista { i: number; camera: THREE.PerspectiveCamera; pos: THREE.Vector3; base: THREE.Vector3; olhar: THREE.Vector3; olharSuave: THREE.Vector3; rumo: number; tremor: number; pronta: boolean; ret: Ret }
 const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\x27/g, "&#39;");
-interface Ret { x: number; y: number; w: number; h: number }
 export interface ExtraTela { garagem: { ativa: boolean; pronto: boolean[]; espera: number; largada: number; etapa: "cenario" | "veiculo"; cursor: number }; escolhas: string[]; cenario?: string; participa?: boolean[] }
 
 export function criarTelaDividida(o: {
@@ -38,6 +38,7 @@ export function criarTelaDividida(o: {
   aoLargar?: (participa: boolean[]) => void;
 }) {
   const { caixa, renderer, vagas, opcoes } = o;
+  validarCatalogosTelaDividida(opcoes.length, o.cenario?.opcoes.length);
   renderer.domElement.style.cssText = "position:absolute;inset:0;display:block";
   const minhas = vagas.map((v, i) => ({ v, i })).filter(({ v }) => v.privada);
   const pessoas = vagas.map((v, i) => ({ v, i })).filter(({ v }) => !v.bot);
@@ -88,17 +89,19 @@ export function criarTelaDividida(o: {
 
   /** Telas desenhadas agora: na garagem, todas (para quem quiser entrar); na corrida, só de quem participa. */
   const ativas = () => { if (garagem.ativa) return vistas; const a = vistas.filter(v => participa[v.i]); return a.length ? a : vistas; };
-  let ativasAntes = -1;
+  let ativasAntes = -1, larguraAntes = 0, alturaAntes = 0;
   function redimensionar() {
-    const w = Math.max(1, caixa.clientWidth), h = Math.max(1, caixa.clientHeight);
+    const w = caixa.clientWidth, h = caixa.clientHeight;
+    const lista = ativas(), n = lista.length;
+    const rets = retangulosTelaDividida(w, h, n);
+    if (!rets) { ativasAntes = -1; return false; }
     renderer.setSize(w, h);
-    const lista = ativas(), n = lista.length, meio = 2;
-    ativasAntes = n;
+    ativasAntes = n; larguraAntes = w; alturaAntes = h;
     temMapa = n === 3;
-    const corte = `<div style="position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;background:#020617"></div>`;
-    linhas.innerHTML = n <= 1 ? "" : n === 2 ? corte : `${corte}<div style="position:absolute;top:50%;left:0;right:0;height:4px;margin-top:-2px;background:#020617"></div>`;
-    const rets: Ret[] = n <= 1 ? [{ x: 0, y: 0, w, h }] : n === 2 ? [{ x: 0, y: 0, w: w / 2 - meio, h }, { x: w / 2 + meio, y: 0, w: w / 2 - meio, h }]
-      : [0, 1, 2, 3].map(k => ({ x: (k % 2) * (w / 2 + meio), y: Math.floor(k / 2) * (h / 2 + meio), w: w / 2 - meio, h: h / 2 - meio }));
+    const gx = n > 1 ? rets[1].x - rets[0].w : 0;
+    const gy = n > 2 ? rets[2].y - rets[0].h : 0;
+    const corte = `<div style="position:absolute;left:${rets[0].w}px;top:0;bottom:0;width:${gx}px;background:#020617"></div>`;
+    linhas.innerHTML = n <= 1 ? "" : n === 2 ? corte : `${corte}<div style="position:absolute;top:${rets[0].h}px;left:0;right:0;height:${gy}px;background:#020617"></div>`;
     vistas.forEach((v, k) => {
       const pos = lista.indexOf(v);
       rotulos[k].style.display = pos < 0 ? "none" : "flex";
@@ -110,6 +113,7 @@ export function criarTelaDividida(o: {
     const r = temMapa ? rets[3] : { x: 0, y: 0, w, h };
     Object.assign(retMapa, r);
     cameraMapa.aspect = r.w / r.h; cameraMapa.updateProjectionMatrix();
+    return true;
   }
 
   return {
@@ -198,6 +202,10 @@ export function criarTelaDividida(o: {
     /** Desenha cada tela; `antesDe` deixa o jogo ajustar a cena para o dono daquela câmera (-1 = mapa). */
     renderizar(cena: THREE.Scene, antesDe: (dono: number, camera: THREE.PerspectiveCamera) => void) {
       const alt = caixa.clientHeight, larg = caixa.clientWidth;
+      const lista = ativas();
+      if (lista.length !== ativasAntes || larg !== larguraAntes || alt !== alturaAntes) {
+        if (!redimensionar()) return;
+      }
       renderer.setScissorTest(true);
       const uma = (cam: THREE.PerspectiveCamera, r: Ret, dono: number) => {
         antesDe(dono, cam);
@@ -205,8 +213,6 @@ export function criarTelaDividida(o: {
         renderer.setScissor(r.x, alt - r.y - r.h, r.w, r.h);
         renderer.render(cena, cam);
       };
-      const lista = ativas();
-      if (lista.length !== ativasAntes) redimensionar();
       if (!vistas.length) uma(cameraMapa, { x: 0, y: 0, w: larg, h: alt }, -1);
       lista.forEach(v => uma(v.camera, v.ret, v.i));
       if (temMapa) uma(cameraMapa, retMapa, -1);
