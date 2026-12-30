@@ -74,3 +74,24 @@ test("vaga saudável que perde tudo aparece sem resposta e volta ao receber eco"
   assert.equal(m.leitura(0, 3200)!.estado, "ok");
   assert.deepEqual(m.semResposta(3200), []);
 });
+
+test("pedido antigo que vence depois de um eco mais novo não marca a vaga como sem resposta", () => {
+  const m = new MedidorLatencia(500);
+  m.criar(0, 0);
+  const b = m.criar(0, 100); m.receber(b.seq, 120, 0);
+  const l = m.leitura(0, 600)!;
+  assert.equal(l.estado, "ok", "o eco do pedido de 100 é mais novo que o pedido perdido de 0");
+  assert.equal(l.perdidas, 1, "a perda conta no total");
+  assert.deepEqual(m.semResposta(600), []);
+  m.criar(0, 700);
+  assert.equal(m.leitura(0, 1300)!.estado, "sem-resposta", "pedido novo depois do eco venceu");
+  const c = m.criar(0, 1400); m.receber(c.seq, 1420, 0);
+  assert.equal(m.leitura(0, 1500)!.estado, "ok");
+});
+
+test("eco fora de ordem: o eco antigo que chega depois do novo não apaga a perda de um pedido mais novo", () => {
+  const m = new MedidorLatencia(500);
+  const a = m.criar(0, 0); const b = m.criar(0, 50); m.criar(0, 100);
+  m.receber(b.seq, 80, 0); m.receber(a.seq, 90, 0);
+  assert.equal(m.leitura(0, 650)!.estado, "sem-resposta", "o pedido de 100 é mais novo que os dois ecos e venceu");
+});

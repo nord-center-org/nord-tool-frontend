@@ -26,8 +26,14 @@ export class MedidorLatencia {
   private readonly pendentes = new Map<number, { vaga: number; em: number }>();
   private readonly amostras = new Map<number, number[]>();
   private readonly perdas = new Map<number, number>();
-  /** Pedidos que venceram desde o último eco recebido: maior que zero quer dizer que a vaga parou de responder. */
+  /**
+   * Pedidos feitos depois do último eco válido que venceram sem eco: maior que zero quer dizer que a vaga parou de
+   * responder. Um pedido mais antigo que esse eco conta só no total de perdas, porque o eco mais novo já prova que
+   * a vaga responde (ecos podem chegar fora de ordem).
+   */
   private readonly seguidas = new Map<number, number>();
+  /** {@code seq} do pedido mais novo que teve eco válido, por vaga. */
+  private readonly ultimoEco = new Map<number, number>();
   private readonly prazoMs: number;
   constructor(prazoMs = 2000) { this.prazoMs = prazoMs; }
 
@@ -48,20 +54,23 @@ export class MedidorLatencia {
     if (!p || p.vaga !== vaga || !Number.isFinite(agoraMs)) return null;
     this.pendentes.delete(seq);
     const rtt = agoraMs - p.em;
-    if (!(rtt >= 0) || rtt > this.prazoMs) { this.perder(p.vaga); return null; }
-    this.seguidas.set(p.vaga, 0);
+    if (!(rtt >= 0) || rtt > this.prazoMs) { this.perder(p.vaga, seq); return null; }
+    if (seq > (this.ultimoEco.get(p.vaga) ?? 0)) {
+      this.ultimoEco.set(p.vaga, seq);
+      this.seguidas.set(p.vaga, 0);
+    }
     const lista = this.amostras.get(p.vaga) ?? [];
     lista.push(rtt); if (lista.length > JANELA) lista.shift();
     this.amostras.set(p.vaga, lista);
     return rtt;
   }
 
-  private perder(vaga: number) {
+  private perder(vaga: number, seq: number) {
     this.perdas.set(vaga, (this.perdas.get(vaga) ?? 0) + 1);
-    this.seguidas.set(vaga, (this.seguidas.get(vaga) ?? 0) + 1);
+    if (seq > (this.ultimoEco.get(vaga) ?? 0)) this.seguidas.set(vaga, (this.seguidas.get(vaga) ?? 0) + 1);
   }
   private expirar(agoraMs: number) {
-    for (const [seq, p] of this.pendentes) if (agoraMs - p.em > this.prazoMs) { this.pendentes.delete(seq); this.perder(p.vaga); }
+    for (const [seq, p] of this.pendentes) if (agoraMs - p.em > this.prazoMs) { this.pendentes.delete(seq); this.perder(p.vaga, seq); }
   }
 
   /**
@@ -97,7 +106,7 @@ export class MedidorLatencia {
     return [...this.perdas.keys()].filter(v => this.leitura(v)?.estado === "sem-resposta").sort((a, b) => a - b);
   }
 
-  esquecer(vaga: number) { this.amostras.delete(vaga); this.perdas.delete(vaga); this.seguidas.delete(vaga); for (const [s, p] of this.pendentes) if (p.vaga === vaga) this.pendentes.delete(s); }
+  esquecer(vaga: number) { this.amostras.delete(vaga); this.perdas.delete(vaga); this.seguidas.delete(vaga); this.ultimoEco.delete(vaga); for (const [s, p] of this.pendentes) if (p.vaga === vaga) this.pendentes.delete(s); }
 }
 
 /** Linha do perfil da pausa, curta para o celular. */
