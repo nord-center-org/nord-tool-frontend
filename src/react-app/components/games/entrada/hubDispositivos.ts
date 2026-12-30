@@ -3,30 +3,47 @@
  * resposta dos eixos e zona morta com reescala. Hoje a entrada acha o controle pelo índice do navegador
  * ({@code Gamepad.index}), que muda quando um controle desconecta e volta. Aqui cada controle ganha um token que
  * a vaga guarda; se dois controles trocam de índice, a vaga segue o token e não troca de pessoa.
+ *
+ * O {@code Gamepad.id} diz o modelo, não o aparelho. Por isso um controle que volta só herda a vaga quando não há
+ * dúvida: é o único daquele modelo na sessão e só um daquele modelo apareceu. Com dois controles iguais, quem volta
+ * fica sem vaga ({@code pendente}) até alguém apertar um botão nele na hora de escolher a vaga.
  */
 export interface PadVisto { index: number; id: string; connected: boolean }
 export type CurvaResposta = "linear" | "suave" | "forte";
 
 /** Expoente de cada curva: suave dá precisão perto do centro, forte responde rápido. */
 export const EXPOENTE_CURVA: Readonly<Record<CurvaResposta, number>> = { linear: 1, suave: 1.8, forte: 0.65 };
+export const ZONA_MORTA_PADRAO = 0.15;
+
+/** Número vindo do controle ou das preferências: fora do intervalo ou não finito vira o valor seguro. */
+function limitar(valor: number, min: number, max: number, seInvalido: number): number {
+  return Number.isFinite(valor) ? Math.max(min, Math.min(max, valor)) : seInvalido;
+}
+
+/** A preferência salva pode trazer qualquer coisa; só as três curvas conhecidas passam. */
+function curvaValida(curva: unknown): CurvaResposta {
+  return curva === "suave" || curva === "forte" ? curva : "linear";
+}
 
 /** Zona morta com reescala (o eixo sai do 0 logo depois da zona, sem salto) e a curva escolhida. Pura. */
-export function aplicarCurva(valor: number, zonaMorta = 0.15, curva: CurvaResposta = "linear"): number {
+export function aplicarCurva(valor: number, zonaMorta = ZONA_MORTA_PADRAO, curva: CurvaResposta = "linear"): number {
   if (!Number.isFinite(valor)) return 0;
-  const v = Math.max(-1, Math.min(1, valor)), z = Math.max(0, Math.min(0.9, zonaMorta)), m = Math.abs(v);
+  const v = Math.max(-1, Math.min(1, valor)), z = limitar(zonaMorta, 0, 0.9, ZONA_MORTA_PADRAO), m = Math.abs(v);
   if (m <= z) return 0;
-  return Math.sign(v) * Math.pow((m - z) / (1 - z), EXPOENTE_CURVA[curva]);
+  return Math.sign(v) * Math.pow((m - z) / (1 - z), EXPOENTE_CURVA[curvaValida(curva)]);
 }
 
 /** Mesmo tratamento para um analógico inteiro, pela distância ao centro (a zona morta fica redonda, não quadrada). */
-export function aplicarCurvaEixos(x: number, y: number, zonaMorta = 0.15, curva: CurvaResposta = "linear"): [number, number] {
+export function aplicarCurvaEixos(x: number, y: number, zonaMorta = ZONA_MORTA_PADRAO, curva: CurvaResposta = "linear"): [number, number] {
+  // Cada eixo é limpo antes da distância: Infinity em um deles daria NaN no outro.
+  x = limitar(x, -1, 1, 0); y = limitar(y, -1, 1, 0);
   const m = Math.hypot(x, y);
   if (!(m > 0)) return [0, 0];
   const nova = aplicarCurva(Math.min(1, m), zonaMorta, curva);
   return [x / m * nova, y / m * nova];
 }
 
-interface Registro { token: string; index: number; id: string; conectado: boolean }
+interface Registro { token: string; index: number; id: string; conectado: boolean; pendente: boolean }
 
 export class HubDispositivos {
   private registros: Registro[] = [];
@@ -43,12 +60,15 @@ export class HubDispositivos {
       if (r) usados.add(r.token);
     }
     for (const r of this.registros) if (r.conectado && !usados.has(r.token)) r.conectado = false;
-    // 2º: controle novo no navegador. Se um do mesmo modelo caiu, é ele voltando: herda o token e a vaga.
-    for (const p of vistos) {
-      if (this.registros.some(x => x.conectado && x.index === p.index && x.id === p.id)) continue;
-      const voltando = this.registros.find(x => !x.conectado && x.id === p.id);
+    // 2º: controle novo no navegador. Só é "o mesmo que caiu" quando não há dúvida: um só registro daquele modelo
+    // na sessão, desconectado, e um só daquele modelo aparecendo agora. Senão ganha token novo, sem vaga.
+    const novos = vistos.filter(p => !this.registros.some(x => x.conectado && x.index === p.index && x.id === p.id));
+    for (const p of novos) {
+      const domodelo = this.registros.filter(x => x.id === p.id);
+      const aparecendo = novos.filter(q => q.id === p.id).length;
+      const voltando = domodelo.length === 1 && !domodelo[0].conectado && aparecendo === 1 ? domodelo[0] : null;
       if (voltando) { voltando.index = p.index; voltando.conectado = true; }
-      else this.registros.push({ token: `controle-${this.proximo++}`, index: p.index, id: p.id, conectado: true });
+      else this.registros.push({ token: `controle-${this.proximo++}`, index: p.index, id: p.id, conectado: true, pendente: domodelo.length > 0 });
     }
   }
 
@@ -57,9 +77,18 @@ export class HubDispositivos {
   /** Índice atual do controle do token; null se ele está desconectado. */
   indiceDoToken(token: string): number | null { const r = this.registros.find(x => x.token === token); return r?.conectado ? r.index : null; }
   /** Prende o controle a uma vaga. Um controle fica em uma vaga só. */
-  definirVaga(token: string, vaga: number) { for (const [t, v] of this.vagas) if (v === vaga) this.vagas.delete(t); this.vagas.set(token, vaga); }
+  definirVaga(token: string, vaga: number) {
+    for (const [t, v] of this.vagas) if (v === vaga) this.vagas.delete(t);
+    this.vagas.set(token, vaga);
+    const r = this.registros.find(x => x.token === token);
+    if (r) r.pendente = false;
+  }
   vagaDoToken(token: string): number | null { return this.vagas.get(token) ?? null; }
   /** Vaga de quem está no índice agora (o que a entrada precisa por quadro). */
   vagaDoIndice(index: number): number | null { const t = this.tokenDoIndice(index); return t ? this.vagaDoToken(t) : null; }
-  conectados(): { token: string; index: number; id: string }[] { return this.registros.filter(r => r.conectado).map(({ token, index, id }) => ({ token, index, id })); }
+  conectados(): { token: string; index: number; id: string; pendente: boolean }[] {
+    return this.registros.filter(r => r.conectado).map(({ token, index, id, pendente }) => ({ token, index, id, pendente }));
+  }
+  /** Controles que voltaram sem dúvida resolvida: esperam um botão apertado na escolha de vaga. */
+  pendentes(): string[] { return this.registros.filter(r => r.conectado && r.pendente).map(r => r.token); }
 }

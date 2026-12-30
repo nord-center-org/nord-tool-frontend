@@ -28,7 +28,32 @@ test("dois controles trocam de ordem sem trocar vagas", () => {
   assert.equal(hub.tokenDoIndice(1), azul);
 });
 
-test("controle que cai e volta em outro índice herda token e vaga; novo modelo ganha token novo", () => {
+test("controle único do modelo que cai e volta em outro índice herda token e vaga", () => {
+  const hub = new HubDispositivos();
+  hub.atualizar([pad(0, "Azul")]);
+  const azul = hub.tokenDoIndice(0)!;
+  hub.definirVaga(azul, 2);
+  hub.atualizar([]);
+  hub.atualizar([null, null, pad(2, "Azul")]);
+  assert.equal(hub.tokenDoIndice(2), azul); assert.equal(hub.vagaDoIndice(2), 2);
+  assert.deepEqual(hub.pendentes(), []);
+});
+
+test("dois controles iguais que voltam em ordem trocada ficam sem vaga até alguém apertar um botão", () => {
+  const hub = new HubDispositivos();
+  hub.atualizar([pad(0), pad(1)]);
+  const [a, b] = [hub.tokenDoIndice(0)!, hub.tokenDoIndice(1)!];
+  hub.definirVaga(a, 0); hub.definirVaga(b, 1);
+  hub.atualizar([]);
+  hub.atualizar([pad(0), pad(1)]);
+  assert.equal(hub.vagaDoIndice(0), null); assert.equal(hub.vagaDoIndice(1), null);
+  assert.equal(hub.pendentes().length, 2);
+  assert.equal(hub.vagaDoToken(a), 0, "a vaga antiga não passa para ninguém sozinha");
+  hub.definirVaga(hub.tokenDoIndice(1)!, 0);
+  assert.equal(hub.vagaDoIndice(1), 0); assert.equal(hub.pendentes().length, 1);
+});
+
+test("um igual novo não herda a vaga de quem caiu; um modelo diferente ganha token novo", () => {
   const hub = new HubDispositivos();
   hub.atualizar([pad(0), pad(1)]);
   const [a, b] = [hub.tokenDoIndice(0)!, hub.tokenDoIndice(1)!];
@@ -36,10 +61,24 @@ test("controle que cai e volta em outro índice herda token e vaga; novo modelo 
   hub.definirVaga(b, 3);
   hub.atualizar([pad(0)]);
   hub.atualizar([pad(0), null, pad(2)]);
-  assert.equal(hub.tokenDoIndice(2), b); assert.equal(hub.vagaDoIndice(2), 3);
+  assert.notEqual(hub.tokenDoIndice(2), b); assert.equal(hub.vagaDoIndice(2), null, "pode ser outro controle igual");
+  assert.deepEqual(hub.pendentes(), [hub.tokenDoIndice(2)]);
   hub.atualizar([pad(0), null, pad(2), pad(3, "Outro")]);
   assert.ok(![a, b].includes(hub.tokenDoIndice(3)!));
+  assert.deepEqual(hub.pendentes(), [hub.tokenDoIndice(2)], "modelo novo não fica pendente");
   hub.definirVaga(hub.tokenDoIndice(3)!, 3);
   assert.equal(hub.vagaDoToken(b), null, "uma vaga tem um controle só");
   assert.equal(hub.conectados().length, 3);
+});
+
+test("eixo ou preferência inválida não vira NaN", () => {
+  assert.deepEqual(aplicarCurvaEixos(Infinity, 0.5), [0, aplicarCurva(0.5)], "o eixo inválido vira 0 e o outro segue");
+  for (const [x, y] of [[Infinity, 0.5], [Number.NaN, 0.9], [-Infinity, -Infinity], [0.7, Number.NaN]]) {
+    const r = aplicarCurvaEixos(x, y);
+    assert.ok(r.every(Number.isFinite), `${x},${y} deu ${r}`);
+    assert.ok(Math.hypot(...r) <= 1 + 1e-12);
+  }
+  assert.equal(aplicarCurva(0.5, Number.NaN), aplicarCurva(0.5), "zona morta inválida volta ao padrão");
+  assert.equal(aplicarCurva(0.5, 0.15, "turbo" as never), aplicarCurva(0.5, 0.15, "linear"), "curva desconhecida vira linear");
+  assert.ok(Number.isFinite(aplicarCurvaEixos(0.8, 0.1, Infinity, "suave")[0]));
 });
