@@ -2,11 +2,8 @@ import * as T from "three";
 import { ALTURA_LIMIAR as H,LARGURA_LIMIAR as W,type EstadoLimiar,type BiomaLimiar } from "@/react-app/utils/games/limiar";
 import { COR_EL } from "@/react-app/utils/games/cartasLimiar";
 
-export const PALETA_LIMIAR = {
-  jardim:{nome:"Jardim das Ruínas",preto:"#101f23",fundo:"#203d37",piso:"#62706a",escuro:"#2a3a3d",luz:"#89e5b3",ouro:"#ffd698"},
-  geada:{nome:"Estufas de Geada",preto:"#131c2b",fundo:"#24465a",piso:"#466b7a",escuro:"#2d3c5c",luz:"#9eeaff",ouro:"#b5ddff"},
-  eclipse:{nome:"Ruínas do Eclipse",preto:"#21182a",fundo:"#423445",piso:"#62566d",escuro:"#322842",luz:"#e0a3ed",ouro:"#ffb68e"},
-} as const;
+import {PALETA_LIMIAR} from "./paletaLimiarWilddraw";
+export {PALETA_LIMIAR} from "./paletaLimiarWilddraw";
 
 export function criarCenaLimiar(palco:HTMLElement,hud:HTMLCanvasElement,bioma:BiomaLimiar,cores:readonly string[]){
   let gl:T.WebGLRenderer;try{gl=new T.WebGLRenderer({antialias:true,powerPreference:"low-power"});}catch{return null;}
