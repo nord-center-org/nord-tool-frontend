@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as T from "three";
+import { PRESETS_COR, SHADER_COR_VINHETA, aplicarCor, criarPosNordRender, passosDoNivel } from "./posNordRender.ts";
+import { criarNordRender } from "./nordRender.ts";
+
+test("cada nível liga só os passos dele; efeito sai antes de tudo", () => {
+  assert.deepEqual(passosDoNivel("baixa", { rastro: 0.5, foco: { distancia: 5 } }), []);
+  assert.deepEqual(passosDoNivel("media", { rastro: 0.5, foco: { distancia: 5 } }), ["cena", "saida", "cor", "aa"]);
+  assert.deepEqual(passosDoNivel("alta"), ["cena", "bloom", "saida", "cor", "aa"]);
+  assert.deepEqual(passosDoNivel("alta", { rastro: 0.4 }), ["cena", "rastro", "bloom", "saida", "cor", "aa"]);
+  assert.deepEqual(passosDoNivel("ultra", { foco: { distancia: 8 } }), ["cena", "bloom", "foco", "saida", "cor", "aa"]);
+  assert.ok(!passosDoNivel("ultra").includes("foco"));
+  for (const n of ["media", "alta", "ultra"] as const) {
+    const p = passosDoNivel(n);
+    assert.equal(p[0], "cena"); assert.ok(p.indexOf("saida") < p.indexOf("cor") && p.indexOf("cor") < p.indexOf("aa"));
+  }
+});
+
+test("presets de cor ficam em faixa segura e entram nos uniforms", () => {
+  for (const c of Object.values(PRESETS_COR)) {
+    assert.ok(c.saturacao >= 0.8 && c.saturacao <= 1.25 && c.contraste >= 0.95 && c.contraste <= 1.15 && Math.abs(c.brilho) <= 0.05);
+    assert.ok(c.tom.every(v => v >= 0.85 && v <= 1.15));
+  }
+  const u = { ...SHADER_COR_VINHETA.uniforms, tom: { value: new T.Vector3() } };
+  aplicarCor(u, "noturno", { forca: 0.5, suavidade: 0.3 });
+  assert.equal(u.saturacao.value, 0.85); assert.equal(u.vinheta.value, 0.5); assert.deepEqual(u.tom.value.toArray(), [0.9, 0.96, 1.1]);
+  assert.match(SHADER_COR_VINHETA.fragmentShader, /smoothstep/);
+});
+
+test("na Baixa desenha direto pelo NordRender, sem compositor", () => {
+  let desenhos = 0;
+  const tela = { addEventListener() {}, removeEventListener() {}, remove() {} };
+  const gl = { domElement: tela, shadowMap: { enabled: false, type: 0 }, setPixelRatio() {}, setSize() {}, render: () => { desenhos++; }, dispose() {} } as unknown as T.WebGLRenderer;
+  const nord = criarNordRender({ fabrica: () => gl })!;
+  const pos = criarPosNordRender(nord, new T.Scene(), new T.PerspectiveCamera(), "baixa", { rastro: 0.5 });
+  assert.deepEqual(pos.passos, []);
+  assert.equal(pos.desenhar(), true); assert.equal(desenhos, 1);
+  pos.redimensionar(640, 360); pos.destruir(); pos.destruir();
+});
