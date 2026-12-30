@@ -1,0 +1,21 @@
+/* Direção de arte do Wilddraw: pedra, madeira e bronze. Cor forte é informação
+ * (raridade, elemento ou bioma), não um segundo visual de launcher. */
+.aq-hub[data-direcao-arte="fantasia-cartoon-v1"]{
+ --wd-madeira:#35291d;--wd-sombra:#211a14;--wd-metal:#9a8050;--wd-pergaminho:#f4e3bd;
+}
+.aq-hub[data-direcao-arte] :is(.aq-inner,.aq-equipa,.aq-carta-info){
+ color:var(--wd-pergaminho);background:linear-gradient(145deg,var(--wd-madeira),var(--wd-sombra));border-color:var(--wd-metal);
+}
+.aq-hub[data-direcao-arte] :is(.aq-inner,.aq-equipa) p{color:#d8c5a2}
+.aq-hub[data-direcao-arte] .aq-raridades select{
+ background:var(--wd-sombra);color:var(--wd-pergaminho);border-color:var(--wd-metal);
+}
+.aq-hub[data-direcao-arte] :is(.aq-section-title,.aq-companhia,.aq-festival,.aq-amostra-campo,.aq-poderes-visor){
+ box-shadow:inset 0 1px #e7cd9b28,0 2px 8px #160e0870;
+}
+.aq-hub[data-direcao-arte] .aq-mostruario-poderes .aq-card{box-shadow:inset 0 0 0 2px #17130f77,0 2px 4px #110b0870}
+.aq-hub[data-direcao-arte] :is(.aq-rank-btn,.aq-testar-bioma,.aq-blue):focus-visible{
+ outline:2px solid #f3d78f;outline-offset:2px;
+}
+/* O metal raramente é colorido; a raridade continua a distinguir o prêmio. */
+.aq-hub[data-direcao-arte] .wd-relicario-item{border-color:var(--raridade,var(--wd-metal))}
