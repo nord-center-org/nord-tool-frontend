@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 940">
+  <defs><pattern id="grain" width="49" height="47" patternUnits="userSpaceOnUse"><path d="M1 8h2m14 3h1m6 14h4m-17 7h4m18 8h2m8-27h2" stroke="#ffebba" opacity=".17" stroke-linecap="round"/></pattern></defs>
+  <rect width="700" height="940" fill="#243b51"/><rect x="16" y="16" width="668" height="908" rx="24" fill="#2f4b5d" stroke="#7b9da5" stroke-width="2"/><rect x="16" y="16" width="668" height="908" rx="24" fill="url(#grain)"/>
+  <circle cx="400" cy="442" r="224" fill="#7e9b9c"/><circle cx="400" cy="442" r="207" fill="#a5b4a1"/><circle cx="435" cy="381" r="116" fill="#dfc38b"/>
+  <path d="M16 676l153-171 150 66 154-120 211 126v346H16z" fill="#496d68"/><path d="M16 731l158-143 181 76 116-51 213 63v248H16z" fill="#385954"/>
+  <path d="M265 696V422a122 122 0 0 1 244 0v274h-64V419a58 58 0 0 0-116 0v277z" fill="#b3a783"/>
+  <path d="M265 696h64v-97h-64m-1-73h66m-66-83h64m118 83h63m-63 78h63M277 369l57 27m-28-69 59 46m75-40-17 50m55 4-35 32" fill="none" stroke="#746e64" stroke-width="6"/>
+  <path d="M240 714l136-98 133 61 77 99H112z" fill="#6c745f"/><path d="M282 762l92-126 95 84 44 69H220z" fill="#b7a57a"/>
+  <path d="M256 272l33 10-21 43-47 29-43-22 25-30z" fill="#506e5e"/><path d="M200 418q67 61 64 125m-81-90h92m-45 43l36 14m-110 69q51-44 108-36" fill="none" stroke="#526f57" stroke-width="12" stroke-linecap="round"/>
+  <path d="M134 755q-22-3-44-17m44 17q-5-28-20-48m20 48q14-24 28-37m403 26q26-19 46-19m-41 15q8-34 21-47" fill="none" stroke="#88a174" stroke-width="7" stroke-linecap="round"/>
+  <path d="M494 614l36-17 10 21 39 25-7 20-32-13 17 65-38 10-18-62-17 27-25-7 17-53z" fill="#283949" stroke="#d7ac72" stroke-width="4"/>
+  <path d="M467 632q-41 45-19 94m19-94-19 94m-18-46 82-28" fill="none" stroke="#f3d292" stroke-width="5" stroke-linecap="round"/>
+  <text x="350" y="152" font-family="Georgia, serif" font-size="70" text-anchor="middle" letter-spacing="1" font-weight="700" fill="#f5e6bf">WILDDRAW</text>
+  <path d="M110 179h480" stroke="#b7a680" opacity=".72"/><text x="350" y="829" font-family="system-ui, sans-serif" font-size="17" font-weight="700" text-anchor="middle" letter-spacing="7" fill="#f4d9a3">NORD GAMES</text>
+</svg>
