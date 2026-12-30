@@ -252,3 +252,4 @@ src/react-app/utils/falhaCarregamento.test.ts
 src/react-app/utils/games/invariantesJogos.test.ts
 src/react-app/utils/games/liberacaoJogos.test.ts
 src/react-app/utils/games/mundo/terreno.test.ts
+src/react-app/utils/games/mundo/particulas.test.ts
