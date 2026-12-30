@@ -100,6 +100,8 @@ export default defineConfig(({ command, mode }) => {
           target: 'http://localhost:8081',
           changeOrigin: true,
           secure: false,
+          // As salas usam WebSocket pelo mesmo /api no localhost.
+          ws: true,
         },
       },
     },

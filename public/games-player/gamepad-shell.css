@@ -201,3 +201,88 @@
   border:1px solid #aab8d0aa;border-radius:50%;
   background:radial-gradient(circle,#324963bd,#12203dbc);box-sizing:border-box
 }
+
+/* Mobile games: controls float above the scene instead of reserving a second screen. */
+.ng-touch-shell[data-sobreposto="sim"]{
+  --ng-size:min(var(--ng-pad,128px),29vw,24dvh);
+  width:100%;margin:0;padding:0 max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  border:0;border-radius:0;background:none;box-shadow:none;pointer-events:none;gap:0;
+}
+.ng-touch-shell[data-sobreposto="sim"] .ng-pad-engraving{display:none}
+.ng-touch-shell[data-sobreposto="sim"] .ng-touch-dpad{
+  pointer-events:auto;opacity:var(--ng-opacity,.55);box-shadow:inset 0 0 0 1px #a7d8df5c;
+  background:radial-gradient(circle,#142c38ac,#13212bb8);border-color:#e5d8b5ac;
+}
+.ng-touch-shell[data-sobreposto="sim"] .ng-touch-stick{
+  background:radial-gradient(circle at 42% 33%,#f9eac2,#b08f56 62%,#423628);border-color:#f4e5c9
+}
+.ng-touch-shell[data-sobreposto="sim"] .ng-pad-buttons{pointer-events:none}
+.ng-touch-shell[data-sobreposto="sim"] .ng-pad-face{pointer-events:auto;opacity:var(--ng-opacity,.55);background:linear-gradient(#847048,#493a28);border-color:#efd5a6;box-shadow:inset 0 -2px #32251b}
+.ng-touch-shell[data-sobreposto="sim"] .ng-pad-face[data-face="A"]{background:linear-gradient(#687d64,#243e33);border-color:#d9e5b8;box-shadow:inset 0 -2px #14261f}
+.ng-touch-shell[data-sobreposto="sim"] .ng-pad-face[data-apertado],.ng-touch-shell[data-sobreposto="sim"] .ng-pad-face:active{background:#eee0ab;color:#372b19;opacity:1}
+.ng-touch-shell[data-sobreposto="sim"] .ng-pad-action{font-size:clamp(.48rem,1.7vw,.72rem)}
+@media(orientation:landscape) and (max-height:480px){
+  .ng-touch-shell[data-sobreposto="sim"]{--ng-size:min(var(--ng-pad,128px),27dvh)}
+}
+
+/* Editor de toque: faixa inferior com tres alvos independentes. Nao altera
+   #controles (SNES) ou #toque (PS2), nem a posicao dos bits dos consoles. */
+.ng-touch-shell .ng-zona-movimento{
+  grid-area:pad;position:relative;width:100%;aspect-ratio:1;
+  pointer-events:auto;touch-action:none;
+}
+.ng-touch-shell[data-layout="sim"]{
+  position:relative;display:block;height:clamp(112px,28dvh,220px);
+  padding:0;overflow:visible;pointer-events:none;
+}
+.ng-touch-shell[data-sobreposto="sim"][data-layout="sim"]{
+  height:clamp(120px,30dvh,230px);
+  width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
+  margin:auto;padding:0;
+}
+.ng-touch-shell[data-layout="sim"] .ng-pad-engraving{display:none}
+.ng-touch-shell[data-layout="sim"] .ng-zona-movimento{
+  position:absolute;inset:0 auto 0 0;width:50%;height:100%;
+  aspect-ratio:auto;pointer-events:none;
+}
+.ng-touch-shell[data-layout="sim"][data-canhoto="sim"] .ng-zona-movimento{left:auto;right:0}
+.ng-touch-shell[data-layout="sim"][data-amplo="sim"] .ng-zona-movimento{pointer-events:auto}
+.ng-touch-shell[data-layout="sim"] .ng-touch-dpad{
+  position:absolute;left:var(--ng-movimento-x,32%);top:var(--ng-movimento-y,60%);
+  width:var(--ng-movimento-d,var(--ng-size));height:var(--ng-movimento-d,var(--ng-size));
+  transform:translate(-50%,-50%);pointer-events:auto;
+}
+.ng-touch-shell[data-layout="sim"] .ng-pad-buttons{
+  position:absolute;inset:0;display:block;width:100%;height:100%;aspect-ratio:auto;
+  pointer-events:none;
+}
+.ng-touch-shell[data-layout="sim"] .ng-pad-face{
+  position:absolute;left:var(--ng-b-x,72%);top:var(--ng-b-y,68%);
+  width:var(--ng-b-d,54px);height:var(--ng-b-d,54px);
+  transform:translate(-50%,-50%);pointer-events:auto;
+}
+.ng-touch-shell[data-layout="sim"] .ng-pad-face[data-face="A"]{
+  left:var(--ng-a-x,88%);top:var(--ng-a-y,40%);
+  width:var(--ng-a-d,54px);height:var(--ng-a-d,54px);
+}
+.ng-touch-shell[data-layout="sim"] .ng-pad-face[data-apertado],
+.ng-touch-shell[data-layout="sim"] .ng-pad-face:active{
+  transform:translate(-50%,calc(-50% + 1px));
+}
+.ng-touch-shell .ng-touch-dpad[data-dinamico][data-arrastando]{
+  background:none;border-color:transparent;box-shadow:none;
+}
+@media(orientation:landscape) and (max-height:480px){
+  .ng-touch-shell[data-layout="sim"]{height:clamp(97px,35dvh,160px)}
+  .ng-touch-shell[data-sobreposto="sim"][data-layout="sim"]{height:clamp(106px,34dvh,164px)}
+}
+
+/* Indicador passivo de entrada física, sem reservar área de joystick/HUD. */
+.ng-gamepad-indicador{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;margin:0 auto max(6px,env(safe-area-inset-bottom));padding:5px 8px;width:fit-content;max-width:calc(100% - 18px);border:1px solid #9badb66e;border-radius:12px;background:#111e28cc;color:#e7f1f4;box-shadow:0 3px 10px #0b122962;font:600 .72rem/1.25 system-ui;pointer-events:none}
+.ng-gamepad-indicador p{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:0;text-align:center}
+.ng-gamepad-indicador svg{width:16px;height:16px;flex:none;color:#aad6cf}
+.ng-gamepad-indicador strong{color:#d2f2e5}
+.ng-gamepad-indicador span{color:#d4e0e6}
+.ng-gamepad-indicador button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:36px;padding:5px 9px;border-radius:8px;border:1px solid #8eb6bb;background:#274752;color:#f2fdff;pointer-events:auto;cursor:pointer;font:inherit}
+.ng-gamepad-indicador button:focus-visible{outline:2px solid #c5ffdf;outline-offset:2px}
+@media(max-width:440px){.ng-gamepad-indicador{font-size:.66rem}.ng-gamepad-indicador span{max-width:230px}}
