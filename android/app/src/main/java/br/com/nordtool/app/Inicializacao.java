@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/** Liga o serviço em segundo plano quando o celular reinicia ou o app é atualizado. */
+/** Agenda a conferência dos avisos quando o celular reinicia ou o app é atualizado. */
 public class Inicializacao extends BroadcastReceiver {
     @Override
     public void onReceive(Context contexto, Intent intencao) {

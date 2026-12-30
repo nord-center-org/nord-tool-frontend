@@ -80,6 +80,12 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Pessoal → Gestão financeira → Resumo", caminho: "/gestao/financeiro" },
   },
   {
+    id: "2026-12-28-app-android-sem-aviso-fixo",
+    data: "2026-12-28",
+    titulo: "App sem o aviso fixo \"NordTool ativo\"",
+    texto: "O app Android 1.2.0.1 continua mostrando os avisos do NordTool com ele fechado, agora sem a notificação fixa na barra. Os avisos são conferidos a cada 15 minutos. Atualize o app.",
+  },
+  {
     id: "2026-12-27-financeiro-recorrentes",
     data: "2026-12-27",
     titulo: "Financeiro acha o que se repete",
