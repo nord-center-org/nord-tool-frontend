@@ -27,10 +27,19 @@ const CURVAS_CORRIGIDAS: Partial<Record<PistaKart, readonly [string,string]>> = 
   doces: ["0ef943818e691523c87a9e97c00dbb831a858aeaf80e2ee06d35b72fe0924222", "0d87553f4f3e152f16687b042b6d6e824ef10cdb5751c6082a7afd21079e7e90"],
 };
 
-test("oito pistas e corridas determinísticas: originais intactas e curvas corrigidas", () => {
+// A colisão vertical passou a respeitar a altura do item. Só três replays mudaram;
+// os hashes de todas as geometrias e dos outros cinco replays continuam obrigatórios.
+const COLISOES_VERTICAIS: Partial<Record<PistaKart, string>> = {
+  neve: "f7b35d778e509aaaade46faf9e523587a63ab02bc27c733fbfeeb43aaf306bf7",
+  vulcao: "df3852124278e6abbfe88e9fb9878ba096977546ca7032cdd0b39a85bd133f67",
+  espaco: "1c0dd32f3e7c5fcfbd626a52ef699b3792104eb6fab31a896a4fc561ae9368e5",
+};
+
+test("oito pistas e corridas determinísticas: curvas e colisões verticais corrigidas", () => {
   assert.equal(PISTAS_KART_IDS.length, 8);
   for (const pista of PISTAS_KART_IDS) {
-    const [geometria, corrida] = CURVAS_CORRIGIDAS[pista] ?? ESPERADO[pista];
+    const [geometria, corridaAnterior] = CURVAS_CORRIGIDAS[pista] ?? ESPERADO[pista];
+    const corrida = COLISOES_VERTICAIS[pista] ?? corridaAnterior;
     assert.equal(createHash("sha256").update(JSON.stringify(montarPista(pista))).digest("hex"), geometria);
     const b = novaPartidaKart({ modo: "gp", pista, semente: 93, jogadores: Array.from({ length: 3 }, () => ({ bot: "dificil" as const })) });
     const entradas = b.karts.map(() => ({ direcao: null, a: false, b: false }));
