@@ -16,9 +16,13 @@ export const PERFIS: Readonly<Record<NivelQualidade, PerfilNordRender & { pos: b
   ultra: { orcamentoPixels: 2_400_000, escalaMaxima: 2, sombras: true, mapaSombra: 4096, pos: true },
 };
 
-/** Nível pelo tempo de quadro medido: p95 até 20 ms (50 fps) fica Alta; até 33 ms (30 fps), Média; acima, Baixa. */
+/**
+ * Nível pelo tempo de quadro medido: p95 até 20 ms (50 fps) fica Alta; até 33 ms (30 fps), Média; acima, Baixa.
+ * Travadas longas com a aba visível contam (limitadas a 1 s, para uma só não dominar); só o que não é número
+ * finito e positivo fica de fora. A aba oculta quem filtra é {@link ControleQualidade.registrar}.
+ */
 export function nivelPorQuadros(quadrosMs: readonly number[]): NivelQualidade {
-  const validos = quadrosMs.filter(q => q > 0 && q < 250).sort((a, b) => a - b);
+  const validos = quadrosMs.filter(q => Number.isFinite(q) && q > 0).map(q => Math.min(q, 1000)).sort((a, b) => a - b);
   if (validos.length < 10) return "media";
   const p95 = validos[Math.min(validos.length - 1, Math.floor(validos.length * 0.95))];
   return p95 <= 20 ? "alta" : p95 <= 33.4 ? "media" : "baixa";
@@ -34,14 +38,20 @@ export function chaveAparelho(ua: string, largura: number, altura: number, dpr: 
   return PREFIXO + (h >>> 0).toString(36);
 }
 
-export interface EscolhaSalva { nivel: NivelQualidade; manual: boolean }
+/** {@code pendente}: a pessoa voltou ao automático e a medição ainda não terminou; ao abrir de novo, mede outra vez. */
+export interface EscolhaSalva { nivel: NivelQualidade; manual: boolean; pendente?: boolean }
+/** Quadros guardados na medição: 3 s a 240 fps, com folga. */
+const MAX_QUADROS = 1000;
 
 export function lerEscolha(armazenamento: Armazenamento | null, chave: string): EscolhaSalva | null {
   try {
     const bruto = armazenamento?.getItem(chave);
     if (!bruto) return null;
     const v = JSON.parse(bruto) as Partial<EscolhaSalva>;
-    return v && NIVEIS.includes(v.nivel as NivelQualidade) ? { nivel: v.nivel as NivelQualidade, manual: v.manual === true } : null;
+    if (!v || !NIVEIS.includes(v.nivel as NivelQualidade)) return null;
+    const escolha: EscolhaSalva = { nivel: v.nivel as NivelQualidade, manual: v.manual === true };
+    if (v.pendente === true && !escolha.manual) escolha.pendente = true;
+    return escolha;
   } catch { return null; }
 }
 
@@ -68,13 +78,17 @@ export class ControleQualidade {
     const salvo = lerEscolha(armazenamento, chave);
     this.nivel = salvo?.nivel ?? "media";
     this.manual = salvo?.manual ?? false;
-    this.decidido = salvo !== null;
+    this.decidido = salvo !== null && !salvo.pendente;
   }
-  /** Chame a cada quadro com o dt em ms. Volta true quando decidiu o nível agora. */
-  registrar(dtMs: number): boolean {
-    if (this.decidido) return false;
-    this.decorrido += dtMs;
-    this.medidos.push(dtMs);
+  /**
+   * Chame a cada quadro com o dt em ms e se a aba está visível. Quadro com a aba oculta (ou o primeiro depois de
+   * voltar) não conta nem no tempo da medição; dt que não é número finito e positivo é ignorado. Travada com a aba
+   * visível conta. Volta true quando decidiu o nível agora.
+   */
+  registrar(dtMs: number, visivel = true): boolean {
+    if (this.decidido || !visivel || !Number.isFinite(dtMs) || dtMs <= 0) return false;
+    this.decorrido += Math.min(dtMs, 1000);
+    if (this.medidos.length < MAX_QUADROS) this.medidos.push(dtMs);
     if (this.decorrido < this.janelaMs) return false;
     this.decidido = true;
     const nivel = nivelPorQuadros(this.medidos);
@@ -87,7 +101,8 @@ export class ControleQualidade {
   escolher(nivel: NivelQualidade | null) {
     if (nivel === null) {
       this.manual = false; this.decidido = false; this.decorrido = 0; this.medidos = [];
-      salvarEscolha(this.armazenamento, this.chave, { nivel: this.nivel, manual: false });
+      // Fica marcado como pendente: se a página recarregar antes de medir, mede de novo em vez de virar automático.
+      salvarEscolha(this.armazenamento, this.chave, { nivel: this.nivel, manual: false, pendente: true });
       return;
     }
     this.manual = true; this.decidido = true;

@@ -13,7 +13,9 @@ test("níveis pelos quadros: 60 fps Alta, 40 Média, 20 Baixa; pouca amostra fic
   assert.equal(nivelPorQuadros(quadros(50)), "baixa");
   assert.equal(nivelPorQuadros([...quadros(16.7, 180), ...quadros(45, 20)]), "baixa");
   assert.equal(nivelPorQuadros(quadros(16, 5)), "media");
-  assert.equal(nivelPorQuadros([...quadros(16.7), 9999]), "alta");
+  assert.equal(nivelPorQuadros([...quadros(16.7), 9999]), "alta", "uma travada só não derruba o p95");
+  assert.equal(nivelPorQuadros([...quadros(16.7, 180), ...quadros(400, 20)]), "baixa", "travadas de 400 ms com a aba visível contam");
+  assert.equal(nivelPorQuadros([...quadros(16.7), Number.NaN, -5, Infinity]), "alta");
 });
 
 test("perfis só sobem de Baixa a Ultra e Baixa desliga a sombra antes de cortar conteúdo", () => {
@@ -72,4 +74,36 @@ test("definirPerfil troca sombra e mapa ao vivo e devolve a sombra ao subir", ()
   assert.ok(malha.material.version > versao);
   nord.definirPerfil(PERFIS.alta, cena);
   assert.equal(gl.shadowMap.enabled, true); assert.equal(luz.castShadow, true); assert.equal(luz.shadow.mapSize.x, 2048);
+});
+
+test("voltar ao automático e recarregar antes de medir mede de novo, não fica no Ultra", () => {
+  const a = memoria(), mudou: NivelQualidade[] = [];
+  const c = new ControleQualidade(a, "k", n => mudou.push(n));
+  c.escolher("ultra");
+  c.escolher(null);
+  assert.deepEqual(lerEscolha(a, "k"), { nivel: "ultra", manual: false, pendente: true });
+  const recarregado = new ControleQualidade(a, "k", n => mudou.push(n));
+  let decidiu = false;
+  for (let t = 0; t < 3100 && !decidiu; t += 40) decidiu = recarregado.registrar(40);
+  assert.equal(decidiu, true, "voltou a medir depois do recarregamento");
+  assert.equal(recarregado.nivel, "baixa");
+  assert.deepEqual(lerEscolha(a, "k"), { nivel: "baixa", manual: false });
+});
+
+test("aba oculta e dt inválido não contam; janela limitada", () => {
+  const a = memoria();
+  const c = new ControleQualidade(a, "k", () => {});
+  assert.equal(c.registrar(5000, false), false);
+  assert.equal(c.registrar(Number.NaN), false);
+  assert.equal(c.registrar(-16), false);
+  assert.equal(c.registrar(Infinity), false);
+  for (let t = 0; t < 2900; t += 16) assert.equal(c.registrar(16), false);
+  assert.equal(c.registrar(3000, false), false, "aba oculta não completa a janela");
+  let decidiu = false;
+  for (let i = 0; i < 20 && !decidiu; i++) decidiu = c.registrar(16);
+  assert.equal(decidiu, true);
+  assert.equal(c.nivel, "alta");
+  const longo = new ControleQualidade(memoria(), "k", () => {}, 60_000);
+  for (let i = 0; i < 5000; i++) longo.registrar(4);
+  assert.equal(longo.nivel, "media", "ainda medindo, sem guardar quadros sem fim");
 });
