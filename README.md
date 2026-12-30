@@ -1,0 +1,5 @@
+# Fontes reproduzíveis dos verificadores Wilddraw
+
+Branch isolada de preservação, não destinada a merge ou deploy. O manifesto identifica os commits históricos do frontend, os arquivos de entrada, o SHA-256 do artefato e do arquivo de fontes. Cada ZIP contém exclusivamente a entrada e as dependências de código do motor, com hashes por arquivo. Os oito foram extraídos e recompilados em uma árvore limpa, reproduzindo os bytes exatos dos verificadores existentes. Os arquivos de código extraídos foram escaneados sem achados. Não contém credenciais ou dados de jogadores.
+
+Para reproduzir: extraia o ZIP em um diretório novo, disponibilize a dependência Three.js 0.188.0 e, para os sete bundles minificados, Rolldown 1.5.1. Na raiz extraída: `rolldown <entry do manifesto> --platform node --format cjs --minify --file <artifact do manifesto>`. Para o evento legado, esbuild 0.25.12: `esbuild scripts/wilddraw-evento-replay.ts --bundle --platform=node --format=cjs --target=node20 --banner:js='"use strict";' --outfile=wilddraw-evento-replay.cjs`. Compare SHA-256 em LF com o manifesto. Não regenere pins usando uma versão diferente do motor.

@@ -1,0 +1,82 @@
+[
+  {
+    "source": "1dc0f2cf4dded79ca25344f2c16931eea54e4ecc",
+    "entry": "scripts/wilddraw-campanha-economia-replay.ts",
+    "artifact": "wilddraw-campanha-economia-replay.cjs",
+    "compiler": "rolldown 1.5.1",
+    "sha256": "e8dfb4cc907534e067842a57263905a03f95ba0b3c610fdb699ac5e1517e2ea5",
+    "archive": "wilddraw-campanha-economia-replay.zip",
+    "archive_sha256": "6fd291f136455d3812e40fc671e2abc2e7b1faab9f22302d8b2c7ea831e25708",
+    "files": 365
+  },
+  {
+    "source": "e5a612157aa1d6a1fbdea2d450e74779396ac718",
+    "entry": "scripts/wilddraw-campanha-economia-v2-replay.ts",
+    "artifact": "wilddraw-campanha-economia-v2-replay.cjs",
+    "compiler": "rolldown 1.5.1",
+    "sha256": "d80c5a6024afd707600c4bdf692c4afaf7ac4eb98147fe5c55267254d01b5126",
+    "archive": "wilddraw-campanha-economia-v2-replay.zip",
+    "archive_sha256": "ed97de97b509178ad04828af378740552b14a0b0b5f807baf004160c4442730d",
+    "files": 366
+  },
+  {
+    "source": "46486288c6de2d7e9a3af10a7fb8468ba59f38d0",
+    "entry": "scripts/wilddraw-campanha-economia-v3-replay.ts",
+    "artifact": "wilddraw-campanha-economia-v3-replay.cjs",
+    "compiler": "rolldown 1.5.1",
+    "sha256": "d707b4b686a34dc763c0581b96d88e623b956fe2d308806390f2acb4ac9d56e9",
+    "archive": "wilddraw-campanha-economia-v3-replay.zip",
+    "archive_sha256": "e9a5ade4bc85bb0f2d32ac0010507611273c275215d9fec1a51ec8355ee703c7",
+    "files": 368
+  },
+  {
+    "source": "22b5785277543e01a2a08ba1a7ea89779b415a72",
+    "entry": "scripts/wilddraw-campanha-economia-v4-replay.ts",
+    "artifact": "wilddraw-campanha-economia-v4-replay.cjs",
+    "compiler": "rolldown 1.5.1",
+    "sha256": "ec58c3c8aa7f0c7258f6cb2bb04a5738d8268d632264a0480236084078da058a",
+    "archive": "wilddraw-campanha-economia-v4-replay.zip",
+    "archive_sha256": "b0357a5a62ee341bb8eee7868f5407e8e466b0cab77db3f978b9d974e172a4c6",
+    "files": 370
+  },
+  {
+    "source": "0b941c620a479f859cce9a3a604607b4a6ec4d72",
+    "entry": "scripts/wilddraw-competicao-v2-replay.ts",
+    "artifact": "wilddraw-competicao-motor-v2.1.cjs",
+    "compiler": "rolldown 1.5.1",
+    "sha256": "7459e03b443ba54220ec1224332b5d7d5881c74d18d4ee94f88b73263e654b72",
+    "archive": "wilddraw-competicao-motor-v2.1.zip",
+    "archive_sha256": "252acb87d7f41ad369839b07fcd02eec9c40339b88730fcd7fff554432b8dc31",
+    "files": 368
+  },
+  {
+    "source": "2b4e90898c2ec8f02a5624876a35064008f72bef",
+    "entry": "scripts/wilddraw-competicao-v22-replay.ts",
+    "artifact": "wilddraw-competicao-motor-v2.2.cjs",
+    "compiler": "rolldown 1.5.1",
+    "sha256": "f6ca00cf74859685dc1a35e1e0b854815be2253362dc6b4cf36a69d6ccfbf27d",
+    "archive": "wilddraw-competicao-motor-v2.2.zip",
+    "archive_sha256": "ef72bcf967b9ead23de4035dd5ca54495b46f18c6ed258075c0496987dbd5ca0",
+    "files": 369
+  },
+  {
+    "source": "27e418f609ab0458e471a8c9b49e72fec1820eca",
+    "entry": "scripts/wilddraw-competicao-v23-replay.ts",
+    "artifact": "wilddraw-competicao-motor-v2.3.cjs",
+    "compiler": "rolldown 1.5.1",
+    "sha256": "8139b890d4875bbb1902365098c036dee39c66454666316e23046925bc7aee4e",
+    "archive": "wilddraw-competicao-motor-v2.3.zip",
+    "archive_sha256": "40d408d6c232e63731d7dc09c26dc9685f19495a50b52d261b4283ff2ebe2b9d",
+    "files": 369
+  },
+  {
+    "source": "1776efcde861d973cbe781b1ba3c76e201df32f5",
+    "entry": "scripts/wilddraw-evento-replay.ts",
+    "artifact": "wilddraw-evento-replay.cjs",
+    "compiler": "esbuild 0.25.12",
+    "sha256": "2c5dadb8d37a145c8b8c33a078754447f0227d24fa9b212447a81ff68e71366c",
+    "archive": "wilddraw-evento-replay.zip",
+    "archive_sha256": "32836b218f807478ab213daeaefe0a8e083a84ae2fc3844c1bb77da990b20b36",
+    "files": 16
+  }
+]
