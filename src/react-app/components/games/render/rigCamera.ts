@@ -15,12 +15,25 @@ export interface OpcoesRig {
   tremorMaximo?: number; tremorGrausMaximo?: number;
   /** FOV base e o máximo que a velocidade pode abrir (perspectiva). */
   fovBase?: number; fovExtra?: number; velocidadeFovMaxima?: number;
+  /** Preferência "menos movimento": sem tremor e sem o FOV que abre com a velocidade. */
+  menosMovimento?: boolean;
+  /**
+   * Colisão com o cenário: recebe o foco e a posição desejada e devolve a posição permitida (por exemplo, antes de
+   * uma parede). Sem ela, a câmera vai onde o deslocamento manda.
+   */
+  colisao?: (foco: T.Vector3, desejada: T.Vector3) => T.Vector3;
 }
+
+/** dt de um quadro: não finito ou negativo vira 0, e um quadro nunca anda mais que 0,25 s (aba que voltou). */
+const dtSeguro = (dt: number) => (Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.25) : 0);
+const finito = (v: T.Vector3) => Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
+const numero = (v: number | undefined, padrao: number) => (v !== undefined && Number.isFinite(v) ? v : padrao);
 
 /** Suavização que não depende do fps: fração que anda em {@code dt} com a meia-vida dada. */
 export function fatorSuave(dt: number, meiaVida: number): number {
-  if (meiaVida <= 0) return 1;
-  return 1 - Math.pow(0.5, Math.max(0, dt) / meiaVida);
+  if (!Number.isFinite(dt) || dt <= 0) return 0;
+  if (!(meiaVida > 0) || !Number.isFinite(meiaVida)) return 1;
+  return 1 - Math.pow(0.5, dt / meiaVida);
 }
 
 /** Curva suave para transições (começa e termina sem tranco). */
@@ -53,23 +66,33 @@ export class RigCamera {
   private fovAtual: number;
   private transicao: { de: T.Vector3; deFoco: T.Vector3; duracao: number; t: number } | null = null;
   private iniciado = false;
+  private menosMovimento: boolean;
+  private readonly colisao?: (foco: T.Vector3, desejada: T.Vector3) => T.Vector3;
 
   constructor(camera: T.PerspectiveCamera | T.OrthographicCamera, opcoes: OpcoesRig = {}) {
     this.camera = camera;
     this.desloc = new T.Vector3(...(opcoes.deslocamento ?? [0, 8, 10]));
-    this.meiaVida = opcoes.meiaVida ?? 0.12;
-    this.tremorMax = opcoes.tremorMaximo ?? 0.35;
-    this.tremorGraus = opcoes.tremorGrausMaximo ?? 2.5;
-    this.fovBase = opcoes.fovBase ?? (camera instanceof T.PerspectiveCamera ? camera.fov : 50);
-    this.fovExtra = opcoes.fovExtra ?? 12;
-    this.velFovMax = opcoes.velocidadeFovMaxima ?? 30;
+    if (!finito(this.desloc)) this.desloc.set(0, 8, 10);
+    this.meiaVida = Math.max(0, numero(opcoes.meiaVida, 0.12));
+    this.tremorMax = Math.max(0, numero(opcoes.tremorMaximo, 0.35));
+    this.tremorGraus = Math.max(0, numero(opcoes.tremorGrausMaximo, 2.5));
+    this.fovBase = Math.min(150, Math.max(10, numero(opcoes.fovBase, camera instanceof T.PerspectiveCamera ? camera.fov : 50)));
+    this.fovExtra = Math.max(0, numero(opcoes.fovExtra, 12));
+    this.velFovMax = Math.max(1e-3, numero(opcoes.velocidadeFovMaxima, 30));
     this.fovAtual = this.fovBase;
+    this.menosMovimento = opcoes.menosMovimento === true;
+    this.colisao = opcoes.colisao;
   }
 
   /** Soma trauma (0 a 1): o tremor é o trauma ao quadrado e some sozinho em cerca de 1 s. */
-  tremer(quanto: number) { this.trauma = Math.min(1, this.trauma + Math.max(0, quanto)); }
-  /** Zoom de chefão: {@code fator} acima de 1 aproxima. Volte com {@code zoom(1)}. */
-  zoom(fator: number, meiaVida = 0.35) { this.zoomAlvo = Math.min(3, Math.max(0.4, fator)); this.zoomMeiaVida = meiaVida; }
+  tremer(quanto: number) { if (Number.isFinite(quanto)) this.trauma = Math.min(1, this.trauma + Math.max(0, quanto)); }
+  /** Zoom de chefão: {@code fator} acima de 1 aproxima, entre 0,4 e 3. Volte com {@code zoom(1)}. */
+  zoom(fator: number, meiaVida = 0.35) {
+    this.zoomAlvo = Math.min(3, Math.max(0.4, numero(fator, 1)));
+    this.zoomMeiaVida = Math.max(0, numero(meiaVida, 0.35));
+  }
+  /** Liga ou desliga a preferência "menos movimento" na hora. */
+  definirMenosMovimento(sim: boolean) { this.menosMovimento = sim; if (sim) this.trauma = 0; }
   /** Troca de enquadramento (cenário novo, corte de câmera): sai de onde está e chega suave, sem quadro preto. */
   transicionar(duracao = 0.8) {
     this.transicao = { de: this.camera.position.clone(), deFoco: this.foco.clone(), duracao: Math.max(0.01, duracao), t: 0 };
@@ -79,10 +102,18 @@ export class RigCamera {
 
   /** Chame a cada quadro com o alvo, a velocidade dele e o dt em segundos. */
   atualizar(alvo: T.Vector3, velocidade: number, dt: number) {
+    dt = dtSeguro(dt);
     this.tempo += dt;
-    if (!this.iniciado) { this.foco.copy(alvo); this.iniciado = true; } else this.foco.lerp(alvo, fatorSuave(dt, this.meiaVida));
+    // Alvo com NaN ou infinito não entra: a câmera fica no último foco bom.
+    if (finito(alvo)) {
+      if (!this.iniciado) { this.foco.copy(alvo); this.iniciado = true; } else this.foco.lerp(alvo, fatorSuave(dt, this.meiaVida));
+    }
     this.zoomAtual += (this.zoomAlvo - this.zoomAtual) * fatorSuave(dt, this.zoomMeiaVida);
     this.posicaoBase.copy(this.desloc).divideScalar(this.zoomAtual).add(this.foco);
+    if (this.colisao) {
+      const permitida = this.colisao(this.foco, this.posicaoBase.clone());
+      if (permitida && finito(permitida)) this.posicaoBase.copy(permitida);
+    }
     let foco = this.foco;
     if (this.transicao) {
       const tr = this.transicao;
@@ -92,7 +123,7 @@ export class RigCamera {
       foco = tr.deFoco.clone().lerp(this.foco, k);
       if (tr.t >= tr.duracao) this.transicao = null;
     }
-    const tremor = this.trauma * this.trauma;
+    const tremor = this.menosMovimento ? 0 : this.trauma * this.trauma;
     this.camera.position.set(
       this.posicaoBase.x + this.tremorMax * tremor * ruido(this.tempo, 1),
       this.posicaoBase.y + this.tremorMax * tremor * ruido(this.tempo, 2),
@@ -102,7 +133,8 @@ export class RigCamera {
     this.camera.rotateZ(T.MathUtils.degToRad(this.tremorGraus * tremor * ruido(this.tempo, 4)));
     this.trauma = Math.max(0, this.trauma - dt * 1.1);
     if (this.camera instanceof T.PerspectiveCamera) {
-      const alvoFov = this.fovBase + this.fovExtra * Math.min(1, Math.max(0, velocidade) / this.velFovMax);
+      const extra = this.menosMovimento ? 0 : this.fovExtra * Math.min(1, Math.max(0, numero(velocidade, 0)) / this.velFovMax);
+      const alvoFov = this.fovBase + extra;
       this.fovAtual += (alvoFov - this.fovAtual) * fatorSuave(dt, 0.25);
       this.camera.fov = this.fovAtual;
     } else {

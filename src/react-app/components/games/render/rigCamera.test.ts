@@ -66,3 +66,29 @@ test("transição sai de onde a câmera está, sem salto, e termina no novo enqu
   assert.equal(rig.emTransicao, false);
   assert.ok(Math.abs(cam.position.x - 50) < 1e-6);
 });
+
+test("NaN e infinito em dt, alvo, velocidade e fatores não chegam à câmera", () => {
+  const cam = new T.PerspectiveCamera(60, 1, 0.1, 100);
+  const rig = new RigCamera(cam, { meiaVida: Number.NaN, fovBase: Infinity, velocidadeFovMaxima: 0 });
+  rig.atualizar(new T.Vector3(1, 0, 1), 5, 1 / 60);
+  for (const [alvo, vel, dt] of [[new T.Vector3(Number.NaN, 0, 0), 3, 1 / 60], [new T.Vector3(2, 0, 2), Number.NaN, Number.NaN], [new T.Vector3(2, 0, 2), Infinity, -1], [new T.Vector3(Infinity, 0, 0), 3, Infinity]] as const) {
+    rig.tremer(Number.NaN); rig.zoom(Number.NaN, Number.NaN);
+    rig.atualizar(alvo, vel, dt);
+    assert.ok([cam.position.x, cam.position.y, cam.position.z, cam.fov, cam.quaternion.x, cam.quaternion.w].every(Number.isFinite), `${alvo.x} ${vel} ${dt}`);
+  }
+  rig.zoom(99); for (let i = 0; i < 300; i++) rig.atualizar(new T.Vector3(), 0, 1 / 60);
+  assert.ok(cam.position.length() > 10 / 3 - 0.1, "zoom limitado a 3");
+});
+
+test("menos movimento tira o tremor e o FOV da velocidade; colisão segura a câmera", () => {
+  const cam = new T.PerspectiveCamera(60, 1, 0.1, 100);
+  const rig = new RigCamera(cam, { menosMovimento: true, colisao: (_f, p) => p.setZ(Math.min(p.z, 5)) });
+  rig.atualizar(new T.Vector3(), 0, 1 / 60);
+  rig.tremer(1);
+  for (let i = 0; i < 120; i++) rig.atualizar(new T.Vector3(), 100, 1 / 60);
+  assert.ok(Math.abs(cam.fov - 60) < 1e-9, "FOV não abre");
+  assert.ok(Math.abs(cam.position.x) < 1e-9, "sem tremor");
+  assert.ok(cam.position.z <= 5 + 1e-9, "parou antes da parede");
+  rig.definirMenosMovimento(false); rig.tremer(1); rig.atualizar(new T.Vector3(), 100, 1 / 60);
+  assert.ok(cam.fov > 60, "sem a preferência o FOV volta a abrir");
+});
