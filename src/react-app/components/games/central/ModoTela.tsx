@@ -1,3 +1,4 @@
+import { nomeExibicaoJogo } from "@/react-app/utils/games/nomesPartida";
 import BotaoConfigGames from "../entrada/BotaoConfigGames";
 import { Gamepad2, LogOut, Play, Wifi, WifiOff } from "lucide-react";
 import { linkDoControle, MAX_JOGADORES_SALA, type JogadorSala } from "@/react-app/utils/games/sala";
@@ -10,6 +11,7 @@ import { JOGOS } from "@/react-app/utils/games/catalogo";
 import { Pilulas } from "./ConfigPartida";
 import FundoGamer from "./FundoGamer";
 import QrCode from "./QrCode";
+import ConviteSalaNativa from "./ConviteSalaNativa";
 import { CORES_JOGADORES } from "./sprites";
 
 /**
@@ -42,12 +44,14 @@ export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCf
           <section aria-label="Como entrar" className="flex flex-col items-center justify-center gap-4 rounded-3xl bg-slate-950/60 p-6 ring-1 ring-cyan-300/20 backdrop-blur">
             {sala ? (
               <>
+                {jogo==="limiar"?<ConviteSalaNativa key={sala.codigo} codigo={sala.codigo} tamanho={220}/>:<>
                 <div className="rounded-3xl bg-white p-2 shadow-[0_0_60px_rgba(34,211,238,.45)]">
                   <QrCode texto={linkDoControle(window.location.origin, sala.codigo)} tamanho={260} rotulo={`QR Code da sala ${sala.codigo}`} />
                 </div>
                 <p className="text-xs font-black uppercase tracking-[0.4em] text-cyan-300/80">Código da sala</p>
                 <p className="font-mono text-6xl font-black tracking-[0.3em] text-white drop-shadow-[0_0_24px_rgba(34,211,238,.7)] sm:text-7xl" aria-label="Código da sala">{sala.codigo}</p>
                 <p className="text-center text-sm text-white/60">Leia o QR Code com a câmera, ou abra <b className="text-white">Games → Controle</b> no celular e digite o código.</p>
+                </>}
                 <p className={`flex items-center gap-1.5 text-sm font-bold ${sala.estado === "conectado" ? "text-lime-300" : "text-amber-300"}`} aria-live="polite">
                   {sala.estado === "conectado" ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
                   {sala.estado === "conectado" ? "Tela conectada" : sala.estado === "fechada" ? "Sala fechada" : "Conectando…"}
@@ -70,7 +74,7 @@ export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCf
                 return (
                   <li key={i} className={`flex flex-col items-center rounded-2xl px-1 pb-2 pt-1 ring-2 transition ${v ? "bg-white/5" : "bg-white/[.02] ring-white/5"}`} style={v ? { ["--tw-ring-color" as string]: CORES_JOGADORES[i], boxShadow: `0 0 18px ${CORES_JOGADORES[i]}55` } : undefined}>
                     <div className="flex h-[72px] items-end">{v ? <AvatarCorpo config={v.avatar} altura={68} acao={v.bot ? "parado" : "andando"} atraso={i * 0.21} /> : <span className="pb-6 text-2xl font-black text-white/10">?</span>}</div>
-                    <p className="w-full truncate text-center text-[11px] font-black" style={{ color: v ? CORES_JOGADORES[i] : "rgba(255,255,255,.2)" }}>P{i + 1}</p>
+                    <p className="w-full truncate text-center text-[11px] font-black" style={{ color: v ? CORES_JOGADORES[i] : "rgba(255,255,255,.2)" }} title={v?nomeExibicaoJogo(v.nome):"Vaga livre"}>{v?nomeExibicaoJogo(v.nome):"Vaga livre"}</p>
                     <p className="w-full truncate text-center text-[11px] text-white/70">{v ? `${v.nome}${v.bot ? " 🤖" : v.controle !== undefined ? " 📱" : " ⌨️"}` : "livre"}</p>
                   </li>
                 );
