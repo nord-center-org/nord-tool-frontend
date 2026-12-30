@@ -3,11 +3,19 @@
  * partida), só com o consentimento da pessoa e sem dado pessoal. O resumo não leva conta, nome, código de sala,
  * endereço nem identificador de aparelho: só o jogo, a versão, o tipo de tela e números agregados.
  *
- * Começa desligada. Quem envia é o chamador ({@code enviar}); o endpoint do painel entra num PR do backend.
+ * O consentimento é por conta, separado e começa desligado: o "sim" da conta A no aparelho não liga nada para a
+ * conta B. Cada "sim" ganha uma marca nova; se a pessoa revoga e consente de novo, ou se a conta muda, o que foi
+ * medido antes é descartado, mesmo sem {@code fechar}. Quem envia é o chamador; o endpoint do painel entra num PR
+ * do backend, e só deve mandar um resumo quando {@code fechar} o devolver.
  */
-const CHAVE = "nordgames:telemetria";
+const PREFIXO = "nordgames:telemetria:";
+/** Mesmo formato de id de jogo que o backend aceita. */
+const ID_JOGO = /^[a-z0-9-]{1,40}$/;
+/** Versão do jogo: só o número da versão publicada. */
+const VERSAO = /^\d{1,4}$/;
 
 export type TipoTela = "celular" | "tablet" | "computador";
+const TELAS: readonly TipoTela[] = ["celular", "tablet", "computador"];
 export interface ResumoJogo {
   jogo: string;
   versao: string;
@@ -19,12 +27,22 @@ export interface ResumoJogo {
   quedas: number;
 }
 
-export function consentiu(): boolean {
-  try { return globalThis.localStorage?.getItem(CHAVE) === "sim"; } catch { return false; }
+const chave = (conta: number | string) => `${PREFIXO}${conta}`;
+let contadorMarca = 0;
+
+/** Marca do consentimento vigente da conta, ou null sem consentimento. */
+export function marcaConsentimento(conta: number | string): string | null {
+  try {
+    const v = globalThis.localStorage?.getItem(chave(conta));
+    return v && v.startsWith("sim:") ? v : null;
+  } catch { return null; }
 }
 
-export function definirConsentimento(sim: boolean) {
-  try { globalThis.localStorage?.setItem(CHAVE, sim ? "sim" : "nao"); } catch { /* aba anônima: fica desligada */ }
+export function consentiu(conta: number | string): boolean { return marcaConsentimento(conta) !== null; }
+
+export function definirConsentimento(conta: number | string, sim: boolean) {
+  const valor = sim ? `sim:${Date.now()}-${++contadorMarca}` : "nao";
+  try { globalThis.localStorage?.setItem(chave(conta), valor); } catch { /* aba anônima: fica desligada */ }
 }
 
 /** Pelo lado menor da tela, sem guardar a medida. */
@@ -44,12 +62,27 @@ export class TelemetriaJogo {
   private cargas: number[] = [];
   private partidas = 0;
   private quedas = 0;
+  private marca: string | null = null;
   private readonly jogo: string;
   private readonly versao: string;
   private readonly tela: TipoTela;
-  private readonly ligada: () => boolean;
-  constructor(jogo: string, versao: string, tela: TipoTela, ligada: () => boolean = consentiu) {
-    this.jogo = jogo; this.versao = versao; this.tela = tela; this.ligada = ligada;
+  private readonly valida: boolean;
+  private readonly consentimento: () => string | null;
+
+  /**
+   * {@code consentimento} devolve a marca vigente (de {@code marcaConsentimento} da conta atual) ou null. Jogo,
+   * versão e tela fora do formato canônico desligam a instância: nada é medido.
+   */
+  constructor(jogo: string, versao: string, tela: TipoTela, consentimento: () => string | null) {
+    this.jogo = jogo; this.versao = versao; this.tela = tela; this.consentimento = consentimento;
+    this.valida = ID_JOGO.test(jogo) && VERSAO.test(versao) && TELAS.includes(tela);
+  }
+
+  /** Confere o consentimento antes de cada medida: sem ele, ou com outro "sim", descarta o que havia. */
+  private ligada(): boolean {
+    const agora = this.valida ? this.consentimento() : null;
+    if (agora !== this.marca) { this.zerar(); this.marca = agora; }
+    return agora !== null;
   }
 
   /** Uma leitura de fps (por exemplo, a cada segundo do medidor da etapa 24). */
@@ -58,7 +91,10 @@ export class TelemetriaJogo {
   /** Fim de partida: {@code caiu} quando a conexão ou o jogo encerrou antes do fim normal. */
   partidaTerminou(caiu: boolean) { if (!this.ligada()) return; this.partidas++; if (caiu) this.quedas++; }
 
-  /** Resumo para enviar, e zera. Null sem consentimento ou sem nada medido. */
+  /** Revogação ou troca de conta avisada pela tela: descarta na hora, sem esperar a próxima medida. */
+  descartar() { this.zerar(); this.marca = null; }
+
+  /** Resumo para enviar, e zera. Null sem consentimento vigente ou sem nada medido. */
   fechar(): ResumoJogo | null {
     if (!this.ligada() || (!this.fps.length && !this.cargas.length && !this.partidas)) { this.zerar(); return null; }
     const r: ResumoJogo = {
