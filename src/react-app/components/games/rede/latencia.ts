@@ -3,12 +3,23 @@
  * acima de 50 ms. Só mede: quem manda e devolve o eco é o canal da vaga (Espelho por WebRTC ou a sala por
  * WebSocket), que liga isto na etapa 29 (canal direto). Hoje o ClienteSala só manda um ping de manutenção a cada
  * 20 s, sem medir.
+ *
+ * O número é a ida e volta (RTT), não o atraso de um lado só: metade dele só vale como estimativa quando os dois
+ * caminhos são parecidos.
  */
 export const LIMITE_AVISO_MS = 50;
 const JANELA = 30;
 
 export interface Eco { t: "lat"; seq: number; em: number }
-export interface Leitura { vaga: number; ultimaMs: number; mediaMs: number; p95Ms: number; amostras: number; perdidas: number }
+/**
+ * {@code ok}: há amostras. {@code sem-resposta}: pedidos venceram e nenhum eco voltou (vaga caída ou 100% de perda).
+ * {@code aguardando}: pedido feito, ainda dentro do prazo. Os tempos ficam null sem amostra.
+ */
+export type EstadoLatencia = "ok" | "sem-resposta" | "aguardando";
+export interface Leitura {
+  vaga: number; estado: EstadoLatencia; ultimaMs: number | null; mediaMs: number | null; p95Ms: number | null;
+  amostras: number; perdidas: number;
+}
 
 export class MedidorLatencia {
   private seq = 0;
@@ -26,10 +37,13 @@ export class MedidorLatencia {
     return { t: "lat", seq, em: agoraMs };
   }
 
-  /** Eco recebido. Volta a ida e volta em ms, ou null se o eco é desconhecido, repetido ou chegou tarde. */
-  receber(seq: number, agoraMs: number): number | null {
+  /**
+   * Eco recebido pelo canal da {@code vaga}. Volta a ida e volta em ms, ou null se o eco é desconhecido, repetido,
+   * chegou tarde ou veio de outra vaga. O eco de outra vaga não consome o pedido: ele continua esperando o dono.
+   */
+  receber(seq: number, agoraMs: number, vaga: number): number | null {
     const p = this.pendentes.get(seq);
-    if (!p) return null;
+    if (!p || p.vaga !== vaga || !Number.isFinite(agoraMs)) return null;
     this.pendentes.delete(seq);
     const rtt = agoraMs - p.em;
     if (!(rtt >= 0) || rtt > this.prazoMs) { this.perder(p.vaga); return null; }
@@ -44,13 +58,23 @@ export class MedidorLatencia {
     for (const [seq, p] of this.pendentes) if (agoraMs - p.em > this.prazoMs) { this.pendentes.delete(seq); this.perder(p.vaga); }
   }
 
-  leitura(vaga: number): Leitura | null {
-    const l = this.amostras.get(vaga);
-    if (!l?.length) return null;
+  /**
+   * Leitura da vaga. Com {@code agoraMs}, vence antes os pedidos fora do prazo, para uma vaga que parou de
+   * responder aparecer como {@code sem-resposta} mesmo sem pedido novo. Null só para vaga nunca medida.
+   */
+  leitura(vaga: number, agoraMs?: number): Leitura | null {
+    if (agoraMs !== undefined && Number.isFinite(agoraMs)) this.expirar(agoraMs);
+    const l = this.amostras.get(vaga) ?? [];
+    const perdidas = this.perdas.get(vaga) ?? 0;
+    if (!l.length) {
+      const esperando = [...this.pendentes.values()].some(p => p.vaga === vaga);
+      if (!perdidas && !esperando) return null;
+      return { vaga, estado: perdidas ? "sem-resposta" : "aguardando", ultimaMs: null, mediaMs: null, p95Ms: null, amostras: 0, perdidas };
+    }
     const ordem = [...l].sort((a, b) => a - b);
     return {
-      vaga, ultimaMs: l[l.length - 1], mediaMs: Math.round(l.reduce((a, b) => a + b, 0) / l.length),
-      p95Ms: ordem[Math.min(ordem.length - 1, Math.floor(ordem.length * 0.95))], amostras: l.length, perdidas: this.perdas.get(vaga) ?? 0,
+      vaga, estado: "ok", ultimaMs: l[l.length - 1], mediaMs: Math.round(l.reduce((a, b) => a + b, 0) / l.length),
+      p95Ms: ordem[Math.min(ordem.length - 1, Math.floor(ordem.length * 0.95))], amostras: l.length, perdidas,
     };
   }
 
@@ -59,10 +83,17 @@ export class MedidorLatencia {
     return [...this.amostras.keys()].filter(v => (this.leitura(v)?.mediaMs ?? 0) > limiteMs).sort((a, b) => a - b);
   }
 
+  /** Vagas que pararam de responder: pedidos venceram e não há amostra. */
+  semResposta(agoraMs: number): number[] {
+    this.expirar(agoraMs);
+    return [...this.perdas.keys()].filter(v => this.leitura(v)?.estado === "sem-resposta").sort((a, b) => a - b);
+  }
+
   esquecer(vaga: number) { this.amostras.delete(vaga); this.perdas.delete(vaga); for (const [s, p] of this.pendentes) if (p.vaga === vaga) this.pendentes.delete(s); }
 }
 
 /** Linha do perfil da pausa, curta para o celular. */
 export function textoLatencia(l: Leitura, nome: string): string {
+  if (l.mediaMs === null) return l.estado === "sem-resposta" ? `${nome}: sem resposta · ${l.perdidas} perdida${l.perdidas > 1 ? "s" : ""}` : `${nome}: medindo`;
   return `${nome}: ${l.mediaMs} ms (p95 ${l.p95Ms})${l.perdidas ? ` · ${l.perdidas} perdida${l.perdidas > 1 ? "s" : ""}` : ""}${l.mediaMs > LIMITE_AVISO_MS ? " · atraso alto" : ""}`;
 }
