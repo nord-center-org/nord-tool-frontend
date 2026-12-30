@@ -234,3 +234,4 @@ src/react-app/components/games/jogos/limiar/avatarPintadoWilddraw.test.ts
 src/react-app/components/games/render/nordRender.test.ts
 src/react-app/components/games/render/qualidadeNordRender.test.ts
 src/react-app/components/games/render/posNordRender.test.ts
+src/react-app/components/games/render/ceuNordRender.test.ts

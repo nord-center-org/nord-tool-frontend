@@ -82,7 +82,7 @@ test("cena de teste usa só o NordRender e tem sombra ligada", () => {
   assert.equal(f.gl.shadowMap.enabled, true);
   assert.equal(teste.luz.castShadow, true);
   assert.equal(teste.luz.shadow.mapSize.x, 1024);
-  const pecas = teste.cena.children.filter((o): o is T.Mesh => o instanceof T.Mesh);
+  const pecas = teste.cena.children.filter((o): o is T.Mesh => o instanceof T.Mesh && !o.userData.nordLuzECeu);
   assert.equal(pecas.length, 4);
   assert.ok(pecas.filter(p => p.castShadow).length === 3 && pecas.every(p => p.receiveShadow));
   assert.equal(teste.quadro(1280, 720, 16), true);
