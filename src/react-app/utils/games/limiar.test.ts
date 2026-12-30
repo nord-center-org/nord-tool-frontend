@@ -157,3 +157,15 @@ for(const modo of ["surto","selo"] as const){
     }
   });
 }
+
+test("oito jogadores com dez luas, quatro familiares e lâminas preservam privacidade e envelope",()=>{
+  const e=preparar("expedicao",8);
+  for(const j of e.jogadores)for(const id of ["obrasa","oraio","oveneno","ogelo","ocura","pbrasa","praio","pveneno","pgelo","lacerto","lpoção","labate","lferido"])assert.ok(aplicarCartaLimiar(e,j,id));
+  e.pulsos=Array.from({length:315},(_,id)=>({id,x:25.147,y:16.173,sx:2,sy:3,vx:-.34,vy:.55,dono:id%8,dano:13,t:28,inimigo:false,fura:2,paredes:0,saltos:0,dividir:true,quer:false,acertou:[],r:.14,elementos:["brasa","gelo"]}));
+  const q=quadroLimiar(e,7),s=expandirQuadroLimiar(q);
+  assert.ok(s);assert.equal(s.pulsos.length,315);
+  for(const j of s.jogadores){
+    assert.deepEqual(j.visualOrbitas,[3,3,4,4,5,5,6,6,7,7]);assert.deepEqual(j.visualMariposas,[1,2,3,4]);assert.equal(j.cartas.length,j.id===7?13:0);
+  }
+  assert.ok(Buffer.byteLength(JSON.stringify({n:890,s:q,ev:e.eventos,m:{fase:"jogando",contagem:0,pausado:false,rodada:3,vitorias:Array(8).fill(0)}}))<14000);
+});
