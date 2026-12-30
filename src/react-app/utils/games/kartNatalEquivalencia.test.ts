@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { PISTAS_KART_IDS, montarPista } from "./kartNatalPistas.ts";
+import { PISTAS_KART_IDS, montarPista, type PistaKart } from "./kartNatalPistas.ts";
 import { novaPartidaKart } from "./kartNatalEstado.ts";
 import { passoKart } from "./kartNatalSimulacao.ts";
 
@@ -17,10 +17,20 @@ const ESPERADO = {
   espaco: ["6d44aacb12237459a3ed8f93599c634f1d5c7ca3966f0fc73c22ac7ea392df6c", "bf487cc666659734dca1701171590f49116f984218ac8f304b0279fd8868e68a"],
 } as const;
 
-test("separação incremental preserva as oito pistas e a simulação de Natal", () => {
+// Nas cinco pistas revisadas, a correção deliberada evita dobras das bordas;
+// os hashes originais permanecem documentados acima e seguem exigidos nas três intactas.
+const CURVAS_CORRIGIDAS: Partial<Record<PistaKart, readonly [string,string]>> = {
+  deserto: ["b5e710fb5d3c296a1c3e003ea734116fc5cc9bfe326b761f16ffde51a68fcc2f", "952704744d755e6ed52a75a66461cb5eb64874934feb0e83351cf6dbae876fc7"],
+  neon: ["65711408e5c63cac53518f8908dcdf591ea7d49f97e3b123a59f932732493ec1", "89ba5720fc5f02b3dc9e95d80b2e6ec38044c0cc2cf23c7f3c13a91f3eaa7d07"],
+  neve: ["f6c82fad656a858c97670ab5fed9981bfc94a81e1db1d5cbafef690415a66513", "3a8ad168f13e8b0abbf55303fef555cdb8f42d638fe37cfd4a26f0c1b0ab1ffb"],
+  vulcao: ["80fe9c2b7408074dc3310d338b9bcafdffc0fb7006c11140de03d9053e0f2bf2", "0bec76535ad5122b18c5526beb2e9dfa428e9dd2cd86f95cd7bb2420e63b6929"],
+  doces: ["0ef943818e691523c87a9e97c00dbb831a858aeaf80e2ee06d35b72fe0924222", "0d87553f4f3e152f16687b042b6d6e824ef10cdb5751c6082a7afd21079e7e90"],
+};
+
+test("oito pistas e corridas determinísticas: originais intactas e curvas corrigidas", () => {
   assert.equal(PISTAS_KART_IDS.length, 8);
   for (const pista of PISTAS_KART_IDS) {
-    const [geometria, corrida] = ESPERADO[pista];
+    const [geometria, corrida] = CURVAS_CORRIGIDAS[pista] ?? ESPERADO[pista];
     assert.equal(createHash("sha256").update(JSON.stringify(montarPista(pista))).digest("hex"), geometria);
     const b = novaPartidaKart({ modo: "gp", pista, semente: 93, jogadores: Array.from({ length: 3 }, () => ({ bot: "dificil" as const })) });
     const entradas = b.karts.map(() => ({ direcao: null, a: false, b: false }));
