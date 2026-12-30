@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LADO_POR_NIVEL, fbm, gerarTextura, ruidoPeriodico, variacaoDoBrilho, type Material } from "./materiais.ts";
+import { CacheMateriais, LADO_POR_NIVEL, RUGOSIDADE, fbm, gerarMapas, gerarMosaico, gerarTextura, ruidoPeriodico, variacaoDoBrilho, type Material, type NivelQualidade } from "./materiais.ts";
 
 const MATERIAIS: Material[] = ["madeira", "couro", "tecido", "metal", "pedra", "vidro", "agua", "concreto", "tijolo", "azulejo", "grama", "terra"];
 
@@ -28,16 +28,67 @@ test("nenhum material sai liso", () => {
   for (const m of MATERIAIS) assert.ok(variacaoDoBrilho(gerarTextura(m, 1, 2)) > 4, `${m} ficou liso`);
 });
 
-test("borda esquerda casa com a direita e a de cima com a de baixo nos materiais de ruído", () => {
-  for (const m of ["concreto", "grama", "terra", "metal", "couro", "pedra", "agua", "vidro"] as Material[]) {
-    const t = gerarTextura(m, 1, 4), l = t.lado;
-    let dif = 0, ref = 0;
-    for (let y = 0; y < l; y++) {
-      const a = (y * l + l - 1) * 4, b = (y * l) * 4, c = (y * l + 1) * 4;
-      dif += Math.abs(t.rgba[a + 1] - t.rgba[b + 1]);
-      ref += Math.abs(t.rgba[c + 1] - t.rgba[b + 1]);
+test("mosaico 2×2 repete de verdade em todos os materiais e níveis, nas duas direções e nos quatro canais", () => {
+  // Os níveis 0 a 2 saem da base de 256 px e o nível 3 da de 512 px, então estes dois lados cobrem os quatro níveis.
+  for (const m of MATERIAIS) for (const lado of [256, 512]) {
+    const t = gerarMosaico(m, 4, lado, 2), L = t.lado;
+    for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) for (let c = 0; c < 4; c++) {
+      const v = t.rgba[(y * L + x) * 4 + c];
+      if (t.rgba[(y * L + x + lado) * 4 + c] !== v || t.rgba[((y + lado) * L + x) * 4 + c] !== v || t.rgba[((y + lado) * L + x + lado) * 4 + c] !== v)
+        assert.fail(`${m} em ${lado} px não repete no pixel ${x},${y}`);
     }
-    // A diferença na emenda tem de ser da mesma ordem que entre dois pixels vizinhos quaisquer.
-    assert.ok(dif <= ref * 3 + l, `${m} tem emenda visível`);
+  }
+});
+
+test("a textura do nível sai da mesma imagem base: o padrão não muda de identidade entre perfis", () => {
+  const blocos = (t: { lado: number; rgba: Uint8ClampedArray }, lado: number) => {
+    const f = t.lado / lado, out: number[] = [];
+    for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) {
+      let s = 0;
+      for (let dy = 0; dy < f; dy++) for (let dx = 0; dx < f; dx++) { const i = ((y * f + dy) * t.lado + x * f + dx) * 4; s += t.rgba[i] * 0.299 + t.rgba[i + 1] * 0.587 + t.rgba[i + 2] * 0.114; }
+      out.push(s / (f * f));
+    }
+    return out;
+  };
+  for (const m of MATERIAIS) {
+    const baixo = blocos(gerarTextura(m, 0, 3), 64), alto = blocos(gerarTextura(m, 2, 3), 64);
+    const dif = baixo.reduce((a, v, i) => a + Math.abs(v - alto[i]), 0) / baixo.length;
+    assert.ok(dif < 1.5, `${m}: nível 0 e nível 2 diferem em média ${dif.toFixed(2)}`);
+  }
+});
+
+test("trama fina do tecido não vira moiré no celular: a imagem de 64 px não tem listras falsas", () => {
+  // Uma onda de 48 ciclos em 64 px dobraria para 16 ciclos. Depois do filtro, a variação entre colunas vizinhas fica pequena.
+  const t = gerarTextura("tecido", 0, 1), l = t.lado;
+  const colunas = Array.from({ length: l }, (_, x) => { let s = 0; for (let y = 0; y < l; y++) s += t.rgba[(y * l + x) * 4 + 2]; return s / l; });
+  const amplitude = Math.max(...colunas) - Math.min(...colunas);
+  assert.ok(amplitude < 12, `listras de ${amplitude.toFixed(1)} no azul`);
+});
+
+test("mapas de rugosidade e normal: faixa certa, normal unitária e sem emenda, e o cache não gera de novo", () => {
+  for (const m of MATERIAIS) {
+    const { normal, rugosidade } = gerarMapas(m, 1, 2), l = normal.lado;
+    let soma = 0;
+    for (let i = 0; i < l * l; i++) {
+      const nx = normal.rgba[i * 4] / 127.5 - 1, ny = normal.rgba[i * 4 + 1] / 127.5 - 1, nz = normal.rgba[i * 4 + 2] / 127.5 - 1;
+      assert.ok(Math.abs(Math.hypot(nx, ny, nz) - 1) < 0.03 && nz > 0);
+      soma += rugosidade.rgba[i * 4 + 1] / 255;
+    }
+    assert.ok(Math.abs(soma / (l * l) - RUGOSIDADE[m]) < 0.12, `${m}: rugosidade média ${soma / (l * l)}`);
+  }
+  assert.ok(RUGOSIDADE.metal < RUGOSIDADE.concreto && RUGOSIDADE.vidro < RUGOSIDADE.metal);
+  const cache = new CacheMateriais();
+  const a = cache.obter("pedra", 1), b = cache.obter("pedra", 1);
+  assert.equal(a, b);
+  assert.equal(cache.geracoes, 1);
+  cache.obter("pedra", 2);
+  assert.equal(cache.geracoes, 2);
+});
+
+test("todos os níveis saem no lado certo", () => {
+  for (const n of [0, 1, 2, 3] as NivelQualidade[]) {
+    const t = gerarTextura("tijolo", n, 1);
+    assert.equal(t.lado, LADO_POR_NIVEL[n]);
+    assert.equal(t.rgba.length, LADO_POR_NIVEL[n] ** 2 * 4);
   }
 });

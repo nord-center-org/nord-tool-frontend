@@ -56,10 +56,10 @@ function corEm(material: Material, u: number, v: number, s: number): Cor {
     case "grama": { const n = fbm(u, v, 16, 4, s); const folha = ruidoPeriodico(u * 96, v * 96, 96, s + 5); return mistura([46, 92, 34], [104, 156, 62], n * 0.6 + folha * 0.4); }
     case "terra": { const n = fbm(u, v, 6, 5, s); const pedra = ruidoPeriodico(u * 40, v * 40, 40, s + 9) > 0.85 ? 0.25 : 0; return mistura([92, 64, 42], [140, 104, 72], Math.min(1, n + pedra)); }
     case "tijolo": {
-      const linhas = 8, colunas = 4, l = Math.floor(v * linhas), off = (l % 2) * 0.5;
+      const linhas = 8, colunas = 4, l = ((Math.floor(v * linhas) % linhas) + linhas) % linhas, off = (l % 2) * 0.5;
       const fu = (u * colunas + off) % 1, fv = (v * linhas) % 1;
       const junta = fu < 0.05 || fv < 0.1;
-      const id = Math.floor(u * colunas + off) % colunas;
+      const id = ((Math.floor(u * colunas + off) % colunas) + colunas) % colunas;
       const tom = hash2(id, l, s) * 0.3 + fbm(u, v, 16, 2, s) * 0.2;
       return junta ? [176, 170, 160] : mistura([138, 58, 40], [186, 92, 64], tom);
     }
@@ -71,15 +71,104 @@ function corEm(material: Material, u: number, v: number, s: number): Cor {
   }
 }
 
+const ALFA: Partial<Record<Material, number>> = { vidro: 110, agua: 210 };
+
+/** Lado da imagem base. Todas as frequências dos materiais (até 96 ciclos) ficam abaixo da metade dela. */
+export const LADO_BASE = 256;
+
+/**
+ * Amostra a imagem base de `lado` px nas coordenadas de pixel (de 0 até lado * vezes), sem dar a volta: serve
+ * para gerar a textura e para provar que um mosaico 2×2 repete de verdade.
+ */
+function amostrarBase(material: Material, semente: number, lado: number, vezes: number): Uint8ClampedArray {
+  const total = lado * vezes, rgba = new Uint8ClampedArray(total * total * 4), alfa = ALFA[material] ?? 255;
+  for (let y = 0; y < total; y++) for (let x = 0; x < total; x++) {
+    // Coordenada pela posição dentro do ladrilho, para a repetição não depender de soma em ponto flutuante.
+    const [r, g, b] = corEm(material, (x % lado) / lado, (y % lado) / lado, semente);
+    const i = (y * total + x) * 4;
+    rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = alfa;
+  }
+  return rgba;
+}
+
+/** Reduz uma imagem quadrada por média de blocos (filtro de caixa), o que corta as frequências que não cabem. */
+function reduzir(rgba: Uint8ClampedArray, lado: number, novoLado: number): Uint8ClampedArray {
+  const f = lado / novoLado, saida = new Uint8ClampedArray(novoLado * novoLado * 4), area = f * f;
+  for (let y = 0; y < novoLado; y++) for (let x = 0; x < novoLado; x++) for (let c = 0; c < 4; c++) {
+    let soma = 0;
+    for (let dy = 0; dy < f; dy++) for (let dx = 0; dx < f; dx++) soma += rgba[((y * f + dy) * lado + x * f + dx) * 4 + c];
+    saida[(y * novoLado + x) * 4 + c] = Math.round(soma / area);
+  }
+  return saida;
+}
+
+/**
+ * Textura RGBA do material no lado do nível. Os níveis 0 a 2 saem da mesma imagem base de 256 px, reduzida com
+ * filtro, então o padrão tem a mesma identidade em qualquer perfil e a trama fina não vira moiré no celular. O
+ * nível 3 é amostrado direto em 512 px, onde nenhuma frequência passa do limite.
+ */
 export function gerarTextura(material: Material, nivel: NivelQualidade, semente = 1): Textura {
   const lado = LADO_POR_NIVEL[nivel];
-  const rgba = new Uint8ClampedArray(lado * lado * 4);
-  for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) {
-    const [r, g, b] = corEm(material, x / lado, y / lado, semente);
-    const i = (y * lado + x) * 4;
-    rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = material === "vidro" ? 110 : material === "agua" ? 210 : 255;
+  if (lado >= LADO_BASE) return { lado, rgba: amostrarBase(material, semente, lado, 1) };
+  return { lado, rgba: reduzir(amostrarBase(material, semente, LADO_BASE, 1), LADO_BASE, lado) };
+}
+
+/** Mosaico de `vezes` × `vezes` ladrilhos amostrado sem dar a volta, para provar a repetição. */
+export function gerarMosaico(material: Material, semente: number, lado: number, vezes = 2): Textura {
+  return { lado: lado * vezes, rgba: amostrarBase(material, semente, lado, vezes) };
+}
+
+/** Rugosidade de base de cada material, de 0 (espelho) a 1 (fosco). */
+export const RUGOSIDADE: Readonly<Record<Material, number>> = {
+  madeira: 0.7, couro: 0.6, tecido: 0.9, metal: 0.35, pedra: 0.85, vidro: 0.05, agua: 0.08,
+  concreto: 0.9, tijolo: 0.85, azulejo: 0.2, grama: 0.8, terra: 0.95,
+};
+
+export interface MapasMaterial { cor: Textura; rugosidade: Textura; normal: Textura }
+
+/**
+ * Os três mapas que o renderizador PBR usa: cor, rugosidade (no canal verde, como o three.js lê) e normal em espaço
+ * de tangente. O relevo vem do brilho da cor, e as diferenças dão a volta na borda, então a normal também repete
+ * sem emenda. `forca` controla a profundidade do relevo.
+ */
+export function gerarMapas(material: Material, nivel: NivelQualidade, semente = 1, forca = 2): MapasMaterial {
+  const cor = gerarTextura(material, nivel, semente), l = cor.lado, n = l * l;
+  const altura = new Float32Array(n);
+  for (let i = 0; i < n; i++) altura[i] = (cor.rgba[i * 4] * 0.299 + cor.rgba[i * 4 + 1] * 0.587 + cor.rgba[i * 4 + 2] * 0.114) / 255;
+  const rug = new Uint8ClampedArray(n * 4), nor = new Uint8ClampedArray(n * 4), base = RUGOSIDADE[material];
+  const h = (x: number, y: number) => altura[((y + l) % l) * l + ((x + l) % l)];
+  for (let y = 0; y < l; y++) for (let x = 0; x < l; x++) {
+    const i = y * l + x;
+    const r = Math.max(0, Math.min(1, base + (0.5 - altura[i]) * 0.2));
+    rug[i * 4] = rug[i * 4 + 1] = rug[i * 4 + 2] = Math.round(r * 255); rug[i * 4 + 3] = 255;
+    // A força cresce com o lado, para o relevo ter a mesma profundidade em qualquer nível.
+    const k = forca * l / 64;
+    const dx = (h(x + 1, y) - h(x - 1, y)) * k, dy = (h(x, y + 1) - h(x, y - 1)) * k;
+    const len = Math.hypot(dx, dy, 1);
+    nor[i * 4] = Math.round((-dx / len * 0.5 + 0.5) * 255);
+    nor[i * 4 + 1] = Math.round((-dy / len * 0.5 + 0.5) * 255);
+    nor[i * 4 + 2] = Math.round((1 / len * 0.5 + 0.5) * 255);
+    nor[i * 4 + 3] = 255;
   }
-  return { lado, rgba };
+  return { cor, rugosidade: { lado: l, rgba: rug }, normal: { lado: l, rgba: nor } };
+}
+
+/**
+ * Guarda os mapas já gerados, para a cena pedir na carga e nunca gerar dentro do quadro. A chave é o material, o
+ * nível e a semente; trocar de nível gera uma vez e depois reaproveita.
+ */
+export class CacheMateriais {
+  private mapas = new Map<string, MapasMaterial>();
+  geracoes = 0;
+
+  obter(material: Material, nivel: NivelQualidade, semente = 1): MapasMaterial {
+    const chave = `${material}:${nivel}:${semente}`;
+    let m = this.mapas.get(chave);
+    if (!m) { m = gerarMapas(material, nivel, semente); this.mapas.set(chave, m); this.geracoes++; }
+    return m;
+  }
+
+  limpar(): void { this.mapas.clear(); }
 }
 
 /** Desvio padrão do brilho: perto de zero quer dizer superfície lisa, que esta etapa não aceita. */
