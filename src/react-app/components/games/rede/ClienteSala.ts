@@ -1,6 +1,8 @@
+import {criarMedidorLatenciaWilddraw} from "@/react-app/utils/games/previsaoRedeWilddraw";
 import { API_BASE } from "@/react-app/config/api";
 import { salasService, type GameSala } from "@/react-app/services/GamesService";
 import { esperaDaTentativa, urlDoSocket } from "@/react-app/utils/games/sala";
+import { salaAnfitriaoWilddraw } from "@/react-app/utils/games/salaPrivacidade";
 
 export type EstadoConexao = "conectando" | "conectado" | "reconectando" | "fechada";
 
@@ -17,13 +19,16 @@ export class ClienteSala {
   private ws: WebSocket | null = null;
   private tentativas = 0;
   private ping: number | undefined;
+  private sequenciaWilddraw=0;
+  private readonly medidorWilddraw=criarMedidorLatenciaWilddraw();
   private espera: number | undefined;
   private encerrado = false;
+  private readonly donoWilddraw=Symbol("sala");
   ingresso: GameSala;
   private readonly aoMensagem: (m: MensagemSala) => void;
   private readonly aoEstado: (e: EstadoConexao, motivo?: string) => void;
 
-  constructor(ingresso: GameSala, aoMensagem: (m: MensagemSala) => void, aoEstado: (e: EstadoConexao, motivo?: string) => void) {
+  constructor(ingresso: GameSala, aoMensagem: (m: MensagemSala) => void, aoEstado: (e: EstadoConexao, motivo?: string) => void, private readonly aoLatenciaWilddraw?:(latencia:number|null)=>void) {
     this.ingresso = ingresso;
     this.aoMensagem = aoMensagem;
     this.aoEstado = aoEstado;
@@ -38,21 +43,29 @@ export class ClienteSala {
       this.tentativas = 0;
       this.aoEstado("conectado");
       window.clearInterval(this.ping);
-      this.ping = window.setInterval(() => this.enviar({ t: "ping" }), PING_MS);
+      this.sequenciaWilddraw=0;this.medidorWilddraw.limpar();this.aoLatenciaWilddraw?.(null);
+      if(this.ingresso.jogo==="limiar"){
+        const medir=()=>{const agora=performance.now();this.aoLatenciaWilddraw?.(this.medidorWilddraw.valor(agora));this.enviar({t:"ping",n:this.medidorWilddraw.solicitar(agora)});};
+        medir();this.ping=window.setInterval(medir,5000);
+      }else this.ping = window.setInterval(() => this.enviar({ t: "ping" }), PING_MS);
     };
     ws.onmessage = ev => {
       let m: MensagemSala | null = null;
       try { m = JSON.parse(String(ev.data)) as MensagemSala; } catch { /* mensagem estragada: ignora */ }
-      if (!m || typeof m.t !== "string") return;
+      if (!m || typeof m.t !== "string" || this.ws!==ws || this.encerrado) return;
+      if (m.t==="sala" && m.anfitriao===true && this.ingresso.anfitriao && this.ingresso.jogo==="limiar") salaAnfitriaoWilddraw.confirmar(this.donoWilddraw,this.ingresso.codigo);
+      if(m.t==="pong"&&this.ingresso.jogo==="limiar"&&this.medidorWilddraw.receber(m.n,performance.now()))this.aoLatenciaWilddraw?.(this.medidorWilddraw.valor(performance.now()));
       if (m.t === "fechada") {
+        salaAnfitriaoWilddraw.liberar(this.donoWilddraw);
         this.encerrado = true;
         this.aoEstado("fechada", typeof m.motivo === "string" ? m.motivo : undefined);
       }
       this.aoMensagem(m);
     };
     ws.onclose = ev => {
-      window.clearInterval(this.ping);
       if (this.ws !== ws || this.encerrado) return;
+      window.clearInterval(this.ping);this.medidorWilddraw.limpar();this.aoLatenciaWilddraw?.(null);
+      salaAnfitriaoWilddraw.liberar(this.donoWilddraw);
       if (ev.reason === "Conectado em outro aparelho" || ev.reason === "Saiu da sala") {
         this.encerrado = true;
         this.aoEstado("fechada", ev.reason);
@@ -89,10 +102,19 @@ export class ClienteSala {
   }
 
   enviar(m: MensagemSala) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(this.ingresso.jogo==="limiar"&&m.t==="entrada"?{...m,n:this.sequenciaWilddraw++}:m));
+  }
+
+  /** Checkpoint casual em fragmentos pequenos; pula se o socket estiver congestionado. */
+  enviarCheckpointWilddraw(mensagens:readonly MensagemSala[]){
+    const ws=this.ws;if(this.encerrado||this.ingresso.jogo!=="limiar"||!this.ingresso.anfitriao||ws?.readyState!==WebSocket.OPEN||ws.bufferedAmount>64*1024||mensagens.length>46)return false;
+    const textos=mensagens.map(m=>JSON.stringify(m));
+    if(textos.some(t=>t.length>48*1024)||textos.reduce((n,t)=>n+t.length,0)>1_200_000)return false;
+    try{for(const t of textos)ws.send(t);return true;}catch{return false;}
   }
 
   fechar(avisar?: MensagemSala) {
+    salaAnfitriaoWilddraw.liberar(this.donoWilddraw);
     if (avisar) this.enviar(avisar);
     this.encerrado = true;
     window.clearInterval(this.ping);
