@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LimiteFlashes, carregarPreferencias, corDaVaga, intensidadeFlash, moverFoco, preferenciasPadrao, salvarPreferencias, simboloDaVaga, validarPreferencias } from "./preferenciasGames.ts";
+import { LimiteFlashes, aoMudarPreferencias, carregarPreferencias, corDaVaga, intensidadeFlash, moverFoco, preferenciasPadrao, salvarPreferencias, simboloDaVaga, validarPreferencias } from "./preferenciasGames.ts";
 
 test("padrão segue o pedido do sistema e valor estranho volta ao padrão", () => {
   assert.deepEqual(preferenciasPadrao(true), { vibracao: true, textoGrande: false, daltonismo: "nenhum", menosFlash: true, menosMovimento: true });
@@ -18,6 +18,19 @@ test("perfil salvo por conta", () => {
     assert.equal(carregarPreferencias(7).daltonismo, "tritanopia");
     assert.equal(carregarPreferencias(8).daltonismo, "nenhum");
   } finally { g.localStorage = antes; }
+});
+
+test("aviso de mudança vai só para quem acompanha a mesma conta", () => {
+  const recebidos: string[] = [];
+  const sair7 = aoMudarPreferencias(7, p => recebidos.push(`7:${p.daltonismo}`));
+  const sair8 = aoMudarPreferencias(8, p => recebidos.push(`8:${p.daltonismo}`));
+  salvarPreferencias(7, { ...preferenciasPadrao(false), daltonismo: "protanopia" });
+  salvarPreferencias("8", { ...preferenciasPadrao(false), daltonismo: "tritanopia" });
+  assert.deepEqual(recebidos, ["7:protanopia", "8:tritanopia"]);
+  sair7();
+  salvarPreferencias(7, preferenciasPadrao(false));
+  assert.equal(recebidos.length, 2, "quem saiu não recebe mais");
+  sair8();
 });
 
 test("cores seguras e símbolo por vaga", () => {

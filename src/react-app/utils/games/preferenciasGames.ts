@@ -44,17 +44,24 @@ export function carregarPreferencias(conta: number | string): PreferenciasGames 
   } catch { return preferenciasPadrao(); }
 }
 
-const ouvintes = new Set<(p: PreferenciasGames) => void>();
+/** Ouvintes por conta: quem acompanha a conta A nunca recebe a preferência da conta B, mesmo na mesma aba. */
+const ouvintes = new Map<string, Set<(p: PreferenciasGames) => void>>();
 
 export function salvarPreferencias(conta: number | string, p: PreferenciasGames) {
   const valida = validarPreferencias(p);
   try { globalThis.localStorage?.setItem(chave(conta), JSON.stringify(valida)); } catch { /* aba anônima: vale até fechar */ }
-  ouvintes.forEach(f => f(valida));
+  ouvintes.get(String(conta))?.forEach(f => f(valida));
 }
 
-export function aoMudarPreferencias(f: (p: PreferenciasGames) => void): () => void {
-  ouvintes.add(f);
-  return () => ouvintes.delete(f);
+export function aoMudarPreferencias(conta: number | string, f: (p: PreferenciasGames) => void): () => void {
+  const k = String(conta);
+  const lista = ouvintes.get(k) ?? new Set();
+  lista.add(f);
+  ouvintes.set(k, lista);
+  return () => {
+    lista.delete(f);
+    if (!lista.size && ouvintes.get(k) === lista) ouvintes.delete(k);
+  };
 }
 
 /**
@@ -81,6 +88,10 @@ export function intensidadeFlash(alfa: number, p: Pick<PreferenciasGames, "menos
 /**
  * Limita os clarões a 3 por segundo, o teto que as normas de acessibilidade usam para não provocar crise.
  * Vale sempre, com ou sem a preferência ligada.
+ *
+ * O teto vale para quem usa a mesma instância. Clarões de efeitos diferentes só ficam somados no teto se todos
+ * passarem por uma instância só da tela, como {@code LIMITE_FLASHES_DA_TELA}; instâncias separadas não garantem
+ * nada sobre a soma. A redução de flash e de movimento só vale de fato quando o render do jogo usa estas funções.
  */
 export class LimiteFlashes {
   private instantes: number[] = [];
@@ -91,6 +102,9 @@ export class LimiteFlashes {
     return true;
   }
 }
+
+/** Uma instância para a tela inteira: todos os efeitos que piscam passam por ela, e o teto vale para a soma. */
+export const LIMITE_FLASHES_DA_TELA = new LimiteFlashes();
 
 export function escalaTexto(p: Pick<PreferenciasGames, "textoGrande">): number { return p.textoGrande ? 1.25 : 1; }
 
