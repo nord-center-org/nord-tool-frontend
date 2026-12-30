@@ -121,21 +121,22 @@ function checksum(texto: string) {
 export function criarSlotNativo<T extends { estado: object | null }>(
   id: string, regras: readonly unknown[],
   vagas: ReadonlyArray<{ bot: string | null; reserva?: boolean; controle?: number; gamepad?: number; privada?: boolean }>,
-  ler: () => T, aplicar: (estado: T) => void,
+  ler: () => T, aplicar: (estado: T) => void, dinamico=false,
 ): AdaptadorSlotNativo {
-  const config = JSON.stringify([regras, vagas.map(v => [v.bot, !!v.reserva, v.controle ?? null, v.gamepad ?? null, !!v.privada])]);
+  const configAtual=()=>JSON.stringify([regras, vagas.map(v => [v.bot, !!v.reserva, v.controle ?? null, v.gamepad ?? null, !!v.privada])]);
+  const inicial=configAtual(),config=()=>dinamico?configAtual():inicial;
   return {
-    id, config,
+    id, get config(){return config();},
     salvar() {
       const atual = ler();
       if (!atual.estado) return invalido();
       const corpo = codificarEstadoNativo(atual);
-      return { versao: 1, id, config, corpo, checksum: checksum(corpo) };
+      return { versao: 1, id, config:config(), corpo, checksum: checksum(corpo) };
     },
     carregar(dados) {
       if (!dados || typeof dados !== "object") return false;
       const d = dados as Record<string, unknown>;
-      if (d.versao !== 1 || d.id !== id || d.config !== config || typeof d.corpo !== "string" || d.corpo.length > LIMITE || checksum(d.corpo) !== d.checksum) return false;
+      if (d.versao !== 1 || d.id !== id || d.config !== config() || typeof d.corpo !== "string" || d.corpo.length > LIMITE || checksum(d.corpo) !== d.checksum) return false;
       const anterior = ler();
       let novo: T;
       try {

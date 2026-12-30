@@ -31,6 +31,8 @@ export const gamesService = {
 
 export interface GameSala { codigo: string; jogo: string; vaga: number; anfitriao: boolean; bilhete: string; espectador?: boolean }
 
+export interface PrivacidadeSalaNativa { suportada: boolean; privada: boolean; convite: string | null; expiraEm: string | null }
+
 export interface ReplaySnes { geracao: number; quadros: unknown[]; disponivel: boolean; ate: number }
 
 export interface SalaSnesPublica { codigo: string; jogo: string; jogadores: number; espectadores: number; anfitriaoConectado: boolean; emPartida: boolean; anfitriaoNome?: string; maxJogadores?: number; nomesJogadores?: string[]; podeSincronizar?: boolean }
@@ -57,5 +59,10 @@ export const salasService = {
   quadrosSnes: (codigo: string, desde: number, signal?: AbortSignal) => apiFetch<ReplaySnes>(`/games/salas/snes/${encodeURIComponent(codigo)}/quadros?desde=${desde}`, { cache: "no-store", signal, headers: cabecalhoDispositivoSnes() }),
   encerrarSnes: (codigo: string, signal?: AbortSignal) => apiFetch<void>(`/games/salas/snes/${encodeURIComponent(codigo)}`, { method: "DELETE", signal, headers: cabecalhoDispositivoSnes() }),
   entrarSnes: (codigo: string) => apiFetch<GameSala>(`/games/salas/snes/${encodeURIComponent(codigo)}/entrar`, { method: "POST", headers: cabecalhoDispositivoSnes() }),
-  entrar: (codigo: string) => apiFetch<GameSala>(`/games/salas/${encodeURIComponent(codigo)}/entrar`, { method: "POST" }),
+  entrar: (codigo: string, convite?: string) => apiFetch<GameSala>(`/games/salas/${encodeURIComponent(codigo)}/entrar`, {
+    method: "POST", ...(convite ? { body: JSON.stringify({ convite }) } : {}),
+  }),
+  privacidade: (codigo: string, signal?: AbortSignal) => apiFetch<PrivacidadeSalaNativa>(`/games/salas/${encodeURIComponent(codigo)}/privacidade`, { cache: "no-store", signal }),
+  alterarPrivacidade: (codigo: string, privada: boolean) => apiFetch<PrivacidadeSalaNativa>(`/games/salas/${encodeURIComponent(codigo)}/privacidade?privada=${privada}`, { method: "PUT", cache: "no-store" }),
+  renovarConvite: (codigo: string) => apiFetch<PrivacidadeSalaNativa>(`/games/salas/${encodeURIComponent(codigo)}/convite`, { method: "POST", cache: "no-store" }),
 };
