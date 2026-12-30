@@ -69,11 +69,26 @@ export function inclinacaoEm(t: Terreno, x: number, z: number): number {
   return Math.atan(Math.hypot(dx, dz)) * 180 / Math.PI;
 }
 
-/** Empurra uma esfera para fora do chão. Devolve a posição corrigida e se ela está apoiada. */
-export function apoiarEsfera(t: Terreno, centro: Vec3, raio: number): { centro: Vec3; noChao: boolean } {
-  const chao = alturaEm(t, centro.x, centro.z);
-  if (centro.y - raio <= chao) return { centro: { ...centro, y: chao + raio }, noChao: true };
-  return { centro, noChao: false };
+/** Normal do chão no ponto (vetor de tamanho 1 apontando para cima), pela inclinação local nas duas direções. */
+export function normalEm(t: Terreno, x: number, z: number): Vec3 {
+  const d = t.celula / 2;
+  const dx = (alturaEm(t, x + d, z) - alturaEm(t, x - d, z)) / (2 * d);
+  const dz = (alturaEm(t, x, z + d) - alturaEm(t, x, z - d)) / (2 * d);
+  const n = Math.hypot(dx, 1, dz);
+  return { x: -dx / n, y: 1 / n, z: -dz / n };
+}
+
+/**
+ * Apoio de esfera pelo plano tangente do chão sob o centro: a distância do centro ao plano, medida pela normal,
+ * tem de ser pelo menos o raio. Numa rampa de 45°, isso pede subir raio / cos(45°) acima do chão, e não só o raio.
+ * É uma aproximação local, boa para personagem e objeto que rola; não trata quina, degrau nem a esfera tocando o
+ * chão longe do centro. Devolve a posição corrigida, se está apoiada e a normal do contato.
+ */
+export function apoiarEsfera(t: Terreno, centro: Vec3, raio: number): { centro: Vec3; noChao: boolean; normal: Vec3 } {
+  const chao = alturaEm(t, centro.x, centro.z), normal = normalEm(t, centro.x, centro.z);
+  const minimo = chao + raio / normal.y;
+  if (centro.y <= minimo) return { centro: { ...centro, y: minimo }, noChao: true, normal };
+  return { centro, noChao: false, normal };
 }
 
 export interface Caixa { min: Vec3; max: Vec3 }
@@ -84,28 +99,44 @@ export function caixasSeTocam(a: Caixa, b: Caixa): boolean {
 
 /** Raio contra o terreno por passos e refino por bisseção. Devolve a distância do acerto ou null. */
 export function raioNoTerreno(t: Terreno, origem: Vec3, direcao: Vec3, alcance: number): number | null {
-  const len = Math.hypot(direcao.x, direcao.y, direcao.z) || 1;
+  // Entrada inválida não acerta nada, em vez de entrar em laço sem fim.
+  const len = Math.hypot(direcao.x, direcao.y, direcao.z);
+  const valido = Number.isFinite(len) && len > 1e-12 && Number.isFinite(alcance) && alcance >= 0
+    && Number.isFinite(t.celula) && t.celula > 0 && Number.isFinite(origem.x) && Number.isFinite(origem.y) && Number.isFinite(origem.z);
+  if (!valido) return null;
   const d = { x: direcao.x / len, y: direcao.y / len, z: direcao.z / len };
   const acima = (s: number) => origem.y + d.y * s - alturaEm(t, origem.x + d.x * s, origem.z + d.z * s);
   if (acima(0) <= 0) return 0;
   const passo = t.celula / 4;
-  for (let s = passo; s <= alcance + 1e-9; s += passo) {
+  // Anda em passos de um quarto de célula e amostra também o último trecho, mesmo que seja menor que um passo.
+  for (let anterior = 0; anterior < alcance;) {
+    const s = Math.min(anterior + passo, alcance);
     if (acima(s) <= 0) {
-      let lo = s - passo, hi = s;
+      let lo = anterior, hi = s;
       for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (acima(m) > 0) lo = m; else hi = m; }
       return hi;
     }
+    anterior = s;
   }
   return null;
 }
 
-/** Grade de navegação: célula andável quando a inclinação fica até o limite e nenhuma caixa ocupa o centro. */
-export function gradeAndavel(t: Terreno, inclinacaoMaxima: number, obstaculos: readonly Caixa[] = []): Uint8Array {
+/**
+ * Grade de navegação: célula andável quando a inclinação no centro fica até o limite e nenhuma caixa toca a célula
+ * inteira, alargada pelo raio do agente e da altura do chão até a altura do agente.
+ */
+export function gradeAndavel(t: Terreno, inclinacaoMaxima: number, obstaculos: readonly Caixa[] = [], raioAgente = 0, alturaAgente = 1): Uint8Array {
   const g = new Uint8Array(t.tamanho * t.tamanho);
+  const c = t.celula, r = Math.max(0, Number.isFinite(raioAgente) ? raioAgente : 0), folga = 1e-6;
   for (let iz = 0; iz < t.tamanho; iz++) for (let ix = 0; ix < t.tamanho; ix++) {
-    const x = (ix + 0.5) * t.celula, z = (iz + 0.5) * t.celula, y = alturaEm(t, x, z);
-    const ponto = { min: { x, y, z }, max: { x, y: y + 1, z } };
-    const livre = inclinacaoEm(t, x, z) <= inclinacaoMaxima && !obstaculos.some(c => caixasSeTocam(c, ponto));
+    const x = (ix + 0.5) * c, z = (iz + 0.5) * c;
+    // A célula inteira, alargada pelo raio do agente: uma parede fina na divisa bloqueia as duas células vizinhas.
+    const cantos = [alturaEm(t, ix * c, iz * c), alturaEm(t, (ix + 1) * c, iz * c), alturaEm(t, ix * c, (iz + 1) * c), alturaEm(t, (ix + 1) * c, (iz + 1) * c)];
+    const pegada: Caixa = {
+      min: { x: ix * c - r + folga, y: Math.min(...cantos), z: iz * c - r + folga },
+      max: { x: (ix + 1) * c + r - folga, y: Math.max(...cantos) + alturaAgente, z: (iz + 1) * c + r - folga },
+    };
+    const livre = inclinacaoEm(t, x, z) <= inclinacaoMaxima && !obstaculos.some(o => caixasSeTocam(o, pegada));
     g[iz * t.tamanho + ix] = livre ? 1 : 0;
   }
   return g;
