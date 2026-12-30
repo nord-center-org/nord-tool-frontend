@@ -1,0 +1,22 @@
+.wd-hub-atmosfera{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;opacity:.64;mask-image:radial-gradient(ellipse at center,transparent 38%,#000 70%,transparent 100%);contain:strict}
+.wd-hub-atmosfera span{position:absolute;display:block;animation:wd-hub-flutuar var(--wd-hub-tempo) var(--wd-hub-atraso) ease-in-out infinite;opacity:0}.wd-hub-atmosfera svg{display:block;width:100%;height:100%;overflow:visible}
+.wd-hub-atmosfera[data-ativa=false]{visibility:hidden}.wd-hub-atmosfera[data-ativa=false] span{animation-play-state:paused}
+@keyframes wd-hub-flutuar{0%,100%{opacity:0;transform:translate(0,0) rotate(var(--wd-hub-giro))}25%,65%{opacity:.9}100%{transform:translate(var(--wd-hub-dx),var(--wd-hub-dy)) rotate(calc(var(--wd-hub-giro) + 50deg))}}
+@media(prefers-reduced-motion:reduce){.wd-hub-atmosfera span{animation:none;opacity:.36}}
+@media(max-width:600px){.wd-hub-atmosfera{opacity:.48}.wd-hub-atmosfera span:nth-child(n+7){display:none}}
+/* Atalhos juntos, com a mesma altura e sem invadir o quadro ou as setas. */
+.aq-carrossel-capitulos>.wd-hub-atalhos{position:absolute;inset:5px 8px auto;display:flex;justify-content:center;gap:6px;z-index:5;pointer-events:none}
+.wd-hub-atalhos>button{position:relative;inset:auto;transform:none;pointer-events:auto;min-height:34px;padding:5px 9px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #b69a607d;border-radius:11px;background:#211b15e6;color:#ffe5b3;font:700 clamp(11px,1.5vw,13px)/1.1 var(--wilddraw-fonte);white-space:nowrap;box-shadow:0 2px 7px #0005}
+.wd-hub-atalhos>button svg{width:15px;height:15px;flex:none}.wd-hub-atalhos>button:focus-visible{outline:2px solid #f3d78f;outline-offset:2px}.wd-hub-atalhos>button:disabled{opacity:.6}
+@media(max-width:600px){.aq-hub.aq-unificado .aq-chapter-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px;padding:4px 7px;margin:0}
+.aq-hub.aq-unificado .aq-chapter-head .aq-chapter-index{position:relative;inset:auto;transform:none;margin:0;min-height:34px;min-width:0;padding:4px 6px;white-space:nowrap}
+.aq-hub.aq-unificado .aq-chapter-head .aq-top-esquerda{gap:3px;min-width:0}.aq-hub.aq-unificado .aq-chapter-head .aq-top-esquerda>.aq-iconbutton{width:34px;height:34px;flex:none}
+.aq-hub.aq-unificado .aq-chapter-head .aq-card-jogador{flex:1 1 auto;width:auto;max-width:100%;min-width:0;padding-inline:4px}
+.aq-hub.aq-unificado .aq-chapter-head .aq-top-direita{min-width:0;margin:0;justify-content:flex-end;gap:3px}
+.aq-hub.aq-unificado .aq-chapter-head .aq-top-direita .aq-iconbutton{width:34px;height:34px;flex:none}
+.aq-hub.aq-unificado .aq-chapter-head .aq-saldos{flex-direction:column;gap:2px;min-width:0}.aq-hub.aq-unificado .aq-chapter-head .aq-saldo{min-width:0;max-width:100%;padding:3px 4px;gap:2px;font-size:11px}.aq-hub.aq-unificado .aq-chapter-head .aq-saldo svg{width:11px;height:11px}
+.wd-hub-atalhos>button{min-height:40px;padding:4px 8px}.aq-hub.aq-unificado .aq-chapter-head .aq-card-jogador>div{width:100%}}
+@media(max-width:365px){.aq-hub.aq-unificado .aq-chapter-head{gap:2px;padding-inline:4px}.aq-hub.aq-unificado .aq-chapter-head .aq-chapter-index{gap:3px;padding-inline:4px;font-size:.85rem}.aq-hub.aq-unificado .aq-chapter-head .aq-top-esquerda>.aq-iconbutton,.aq-hub.aq-unificado .aq-chapter-head .aq-top-direita .aq-iconbutton{width:30px;height:30px}.aq-hub.aq-unificado .aq-chapter-head .aq-saldo{font-size:10px;padding-inline:2px}.aq-hub.aq-unificado .aq-chapter-head .aq-saldo svg{width:9px;height:9px}}
+
+.aq-island-blender .wd-hub-referencia{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);max-width:90%;width:max-content;text-align:center;background:#211b14ed;border:1px solid #ad926660;border-radius:8px;padding:4px 7px;font:600 11px/1.2 var(--wilddraw-fonte);color:#eeddbb}
+.aq-island-blender:has(canvas) .wd-hub-referencia{display:none}
