@@ -1,0 +1,4 @@
+import type {PecaLua} from "./poderLuasFerrugemWilddraw.ts";
+export const ESTILO_JACARANDA=5;
+export function poseLuaJacaranda(t:number):PecaLua[]{const a=t*.85;return [{x:0,y:0,z:-.035,sx:.15,sy:.15,sz:.11,cor:"#594233",giro:a,forma:"rocha"},...Array.from({length:3},(_,i)=>{const q=a+i*Math.PI*2/3,ab=.14+.035*Math.sin(t*5+i);return{x:Math.cos(q)*ab,y:Math.sin(q)*ab,z:.06,sx:.10,sy:.057,sz:.12,cor:"#9674b4",giro:q,forma:"cristal" as const};}),...Array.from({length:3},(_,i)=>{const q=-a+i*Math.PI*2/3;return{x:Math.cos(q)*.20,y:Math.sin(q)*.20,z:.17,sx:.033,sy:.033,sz:.033,cor:"#d0b8ea",giro:q,forma:"rocha" as const};})];}
+export function impactoLuaJacaranda(t:number,r:number):PecaLua[]{const u=Math.min(1,t/.45),op=1-u;return Array.from({length:9},(_,i)=>{const a=i*Math.PI*2/9+u*1.2;return{x:Math.cos(a)*r*u,y:Math.sin(a)*r*u,z:.12+.33*u,sx:.09*op,sy:.09*op,sz:.08*op,cor:"#a484ce",giro:a,forma:"rocha" as const};});}
