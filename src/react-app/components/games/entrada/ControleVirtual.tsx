@@ -1,204 +1,185 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { eixoAnalogicoToque, lerAnalogico } from "@/react-app/utils/games/configControles";
+import { atualizarOrigemToque, resolverLayoutToque } from "@/react-app/utils/games/layoutToque";
 import type { Direcao } from "@/react-app/utils/games/bombas";
 import { useConfigControles } from "./useConfigControles";
 import { vibrar, type Controles } from "./entrada";
+import IndicadorGamepad,{useFonteEntrada} from "./IndicadorGamepad";
 
 const TAM = { p: 104, m: 128, g: 150 } as const;
 const SETAS: { d: Direcao; s: string }[] = [
-  { d: "cima", s: "▲" },
-  { d: "baixo", s: "▼" },
-  { d: "esquerda", s: "◀" },
-  { d: "direita", s: "▶" },
+  { d: "cima", s: "▲" }, { d: "baixo", s: "▼" },
+  { d: "esquerda", s: "◀" }, { d: "direita", s: "▶" },
 ];
 
-/**
- * Controle virtual de toque (direcional + A + B). O direcional usa eventos de toque nativos com preventDefault, para o
- * navegador não confundir o arrasto com rolar a página (o que cancelava o toque em alguns celulares). Cada dedo é
- * acompanhado pelo seu identificador: dá para segurar a direção e apertar os botões ao mesmo tempo.
- */
-export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB = "Ação" }: { controles: Controles; rotuloA?: string; rotuloB?: string }) {
+/** Controle comum aos jogos nativos e celulares remotos. Cada dedo tem seu
+ * próprio identificador; não intercepta a metade de ação nem o HUD superior. */
+export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB = "Ação", sobreposto = false }: { controles: Controles; rotuloA?: string; rotuloB?: string; sobreposto?: boolean }) {
   const cfg = useConfigControles();
-  const area = useRef<HTMLDivElement>(null);
-  const base = useRef<HTMLSpanElement>(null);
-  const pino = useRef<HTMLSpanElement>(null);
-  const botaoA = useRef<HTMLButtonElement>(null);
-  const botaoB = useRef<HTMLButtonElement>(null);
-  const [ativa, setAtiva] = useState({ eixoX: 0, eixoY: 0 });
-  const tam = TAM[cfg.tamanho];
-  const dinamico = cfg.estilo === "analogico" && cfg.baseAnalogico === "dinamica";
+  const fonte=useFonteEntrada(controles);
+  const oculto=fonte==="gamepad"&&cfg.naTela==="auto";
+  const raiz=useRef<HTMLDivElement>(null), area=useRef<HTMLDivElement>(null), dpad=useRef<HTMLDivElement>(null);
+  const base=useRef<HTMLSpanElement>(null),pino=useRef<HTMLSpanElement>(null);
+  const botaoA=useRef<HTMLButtonElement>(null),botaoB=useRef<HTMLButtonElement>(null);
+  const tam=TAM[cfg.tamanho];
+  const dinamico=cfg.estilo==="analogico"&&cfg.baseAnalogico!=="fixa";
+  const posicionado=cfg.layoutPersonalizado||(sobreposto&&dinamico);
 
-  // Direcional: toque (nativo, não passivo) e mouse/caneta (pointer).
-  useEffect(() => {
-    const el = area.current;
-    if (!el) return;
-    let dedo: number | null = null;
-    let origem: { x: number; y: number } | null = null;
-    const aplicar = (x: number, y: number) => {
-      const r = el.getBoundingClientRect();
-      const raio = r.height / 2;
-      const limite = raio * 0.57;
-      if (dinamico && !origem) origem = { x, y };
-      let dx = x - (origem?.x ?? r.left + r.width / 2), dy = y - (origem?.y ?? r.top + raio);
-      const dist = Math.hypot(dx, dy);
-      if (origem && dist > limite) {
-        origem.x = x - dx * limite / dist;
-        origem.y = y - dy * limite / dist;
-        dx = x - origem.x;
-        dy = y - origem.y;
-      }
-      if (origem && base.current) {
-        base.current.style.left = `${origem.x - r.left - el.clientLeft}px`;
-        base.current.style.top = `${origem.y - r.top - el.clientTop}px`;
-        el.dataset.arrastando = "";
-      }
-      const vetor = cfg.estilo === "analogico" ? eixoAnalogicoToque(dx / limite, dy / limite) : lerAnalogico(dx / raio, dy / raio);
-      const d: Direcao | null = !vetor.eixoX && !vetor.eixoY ? null : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "direita" : "esquerda") : (dy > 0 ? "baixo" : "cima");
-      if (!origem && dist > limite) { dx *= limite / dist; dy *= limite / dist; }
-      if (pino.current) pino.current.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-      if (vetor.eixoX !== controles.virtual.eixoX || vetor.eixoY !== controles.virtual.eixoY) {
-        if (d && d !== controles.virtual.direcao) { vibrar(8); controles.tocarDirecao(d); }
-        if (d) controles.tocarVetor(vetor.eixoX, vetor.eixoY);
-        controles.virtual.direcao = d;
-        Object.assign(controles.virtual, vetor);
-        setAtiva(vetor);
+  useEffect(()=>{
+    const el=raiz.current;if(!el||!posicionado)return;
+    const ajustar=()=>{
+      const w=el.clientWidth,h=el.clientHeight;
+      if(!w||!h)return;
+      const orientacao=window.matchMedia("(orientation: landscape)").matches?"paisagem":"retrato";
+      // A custom layout can only occupy the bottom band, never the game HUD.
+      const g=resolverLayoutToque(w,h,tam,cfg.layoutsToque[orientacao],cfg.canhoto);
+      const zona=cfg.canhoto?w/2:0;
+      for(const [k,v] of Object.entries(g.centros)){
+        el.style.setProperty("--ng-"+k+"-x",String(v.x-(k==="movimento"?zona:0))+"px");
+        el.style.setProperty("--ng-"+k+"-y",v.y+"px");
+        el.style.setProperty("--ng-"+k+"-d",g.diametros[k as keyof typeof g.diametros]+"px");
       }
     };
-    const soltar = () => {
-      dedo = null;
-      origem = null;
-      delete el.dataset.arrastando;
-      if (base.current) { base.current.style.left = ""; base.current.style.top = ""; }
-      controles.virtual.direcao = null;
-      controles.virtual.eixoX = controles.virtual.eixoY = 0;
-      setAtiva({ eixoX: 0, eixoY: 0 });
-      if (pino.current) pino.current.style.transform = "translate(-50%, -50%)";
-    };
-    const inicio = (e: TouchEvent) => {
-      e.preventDefault();
-      if (dedo !== null || mouse) return;
-      const t = e.changedTouches[0];
-      dedo = t.identifier;
-      aplicar(t.clientX, t.clientY);
-    };
-    const mover = (e: TouchEvent) => {
-      e.preventDefault();
-      const t = Array.from(e.changedTouches).find(x => x.identifier === dedo);
-      if (t) aplicar(t.clientX, t.clientY);
-    };
-    const fim = (e: TouchEvent) => {
-      if (Array.from(e.changedTouches).some(x => x.identifier === dedo)) soltar();
-    };
-    let mouse = false;
-    const pDown = (e: PointerEvent) => {
-      if (e.pointerType === "touch" || dedo !== null || e.button !== 0) return;
-      mouse = true;
-      el.setPointerCapture(e.pointerId);
-      aplicar(e.clientX, e.clientY);
-    };
-    const pMove = (e: PointerEvent) => { if (mouse && e.pointerType !== "touch") aplicar(e.clientX, e.clientY); };
-    const pUp = (e: PointerEvent) => { if (e.pointerType !== "touch" && mouse) { mouse = false; soltar(); } };
-    const opc = { passive: false } as AddEventListenerOptions;
-    el.addEventListener("touchstart", inicio, opc);
-    el.addEventListener("touchmove", mover, opc);
-    el.addEventListener("touchend", fim);
-    el.addEventListener("touchcancel", fim);
-    el.addEventListener("pointerdown", pDown);
-    el.addEventListener("pointermove", pMove);
-    el.addEventListener("pointerup", pUp);
-    el.addEventListener("pointercancel", pUp);
-    el.addEventListener("lostpointercapture", pUp);
-    return () => {
-      el.removeEventListener("touchstart", inicio);
-      el.removeEventListener("touchmove", mover);
-      el.removeEventListener("touchend", fim);
-      el.removeEventListener("touchcancel", fim);
-      el.removeEventListener("pointerdown", pDown);
-      el.removeEventListener("pointermove", pMove);
-      el.removeEventListener("pointerup", pUp);
-      el.removeEventListener("pointercancel", pUp);
-      el.removeEventListener("lostpointercapture", pUp);
-      soltar();
-    };
-  }, [controles, cfg.estilo, cfg.tamanho, cfg.canhoto, dinamico]);
+    ajustar();
+    const obs=typeof ResizeObserver!=="undefined"?new ResizeObserver(ajustar):null;
+    obs?.observe(el);window.addEventListener("resize",ajustar);
+    return()=>{obs?.disconnect();window.removeEventListener("resize",ajustar);};
+  },[posicionado,tam,cfg.layoutsToque,cfg.canhoto,oculto]);
 
-  // Botões A e B: o mesmo cuidado (toque nativo e mouse).
-  useEffect(() => {
-    const pares: [HTMLButtonElement | null, "a" | "b"][] = [[botaoA.current, "a"], [botaoB.current, "b"]];
-    const limpar: (() => void)[] = [];
-    for (const [el, k] of pares) {
-      if (!el) continue;
-      const apertar = (e: Event) => { e.preventDefault(); controles.virtual[k] = true; controles.tocar(k); vibrar(15); el.dataset.apertado = "1"; };
-      const largar = () => { controles.virtual[k] = false; delete el.dataset.apertado; };
-      const keyDown = (e: KeyboardEvent) => {
-        if (e.code !== "Space" && e.code !== "Enter") return;
-        e.stopPropagation();
-        e.preventDefault();
-        if (!e.repeat) apertar(e);
+  // Direcional: toque nativo não passivo e mouse/caneta com pointer capture.
+  useEffect(()=>{
+    const el=area.current,visual=dpad.current;if(!el||!visual)return;
+    let dedo:number|null=null,mouse:number|null=null;
+    let origem:{x:number;y:number}|null=null;
+    const setas=Array.from(visual.querySelectorAll<HTMLElement>("[data-direcao]"));
+    const destacar=(x:number,y:number)=>{
+      for(const s of setas){
+        const d=s.dataset.direcao,ativo=(d==="direita"&&x>0)||(d==="esquerda"&&x<0)||(d==="baixo"&&y>0)||(d==="cima"&&y<0);
+        if(ativo)s.dataset.ativo="";else delete s.dataset.ativo;
+      }
+    };
+    const aplicar=(x:number,y:number)=>{
+      const r=visual.getBoundingClientRect(),raio=Math.min(r.height,r.width)/2;
+      if(!raio)return;
+      const limite=raio*.57;
+      if(!origem)origem=dinamico?{x,y}:{x:r.left+r.width/2,y:r.top+r.height/2};
+      const mov=atualizarOrigemToque(dinamico?cfg.baseAnalogico:"fixa",origem,{x,y},limite);
+      origem=mov.origem;
+      const {dx,dy,pinoX,pinoY}=mov;
+      if(dinamico&&base.current){
+        // O centro lógico pode seguir o dedo para fora; a peça visual fica na
+        // faixa inferior para não tapar HUD ou menus.
+        const banda=raiz.current?.getBoundingClientRect();
+        const ladoInicio=banda?banda.left+(cfg.canhoto?banda.width/2:0):0;
+        const cx=banda?Math.min(ladoInicio+banda.width/2-raio,Math.max(ladoInicio+raio,origem.x)):origem.x;
+        const cy=banda?Math.min(banda.bottom-raio,Math.max(banda.top+raio,origem.y)):origem.y;
+        base.current.style.left=(cx-r.left-visual.clientLeft)+"px";
+        base.current.style.top=(cy-r.top-visual.clientTop)+"px";
+        visual.dataset.arrastando="";
+      }
+      const vetor=cfg.estilo==="analogico"?eixoAnalogicoToque(dx/limite,dy/limite,cfg.zonaMortaToque,cfg.sensibilidadeToque):lerAnalogico(dx/raio,dy/raio);
+      const d:Direcao|null=!vetor.eixoX&&!vetor.eixoY?null:Math.abs(dx)>Math.abs(dy)?(dx>0?"direita":"esquerda"):(dy>0?"baixo":"cima");
+      if(pino.current)pino.current.style.transform="translate(calc(-50% + "+pinoX+"px), calc(-50% + "+pinoY+"px))";
+      if(vetor.eixoX!==controles.virtual.eixoX||vetor.eixoY!==controles.virtual.eixoY){
+        if(d&&d!==controles.virtual.direcao){vibrar(8);controles.tocarDirecao(d);}
+        if(d)controles.tocarVetor(vetor.eixoX,vetor.eixoY);
+        controles.virtual.direcao=d;Object.assign(controles.virtual,vetor);
+        destacar(vetor.eixoX,vetor.eixoY);
+      }
+    };
+    const soltar=()=>{
+      dedo=null;mouse=null;origem=null;delete visual.dataset.arrastando;
+      if(base.current){base.current.style.left="";base.current.style.top="";}
+      controles.virtual.direcao=null;controles.virtual.eixoX=controles.virtual.eixoY=0;destacar(0,0);
+      if(pino.current)pino.current.style.transform="translate(-50%, -50%)";
+    };
+    const inicio=(e:TouchEvent)=>{
+      if(dedo!==null||mouse!==null)return;
+      const t=e.changedTouches[0];if(!t)return;
+      e.preventDefault();controles.usarToque();dedo=t.identifier;aplicar(t.clientX,t.clientY);
+    };
+    const mover=(e:TouchEvent)=>{
+      const t=Array.from(e.changedTouches).find(x=>x.identifier===dedo);
+      if(t){e.preventDefault();aplicar(t.clientX,t.clientY);}
+    };
+    const fim=(e:TouchEvent)=>{if(Array.from(e.changedTouches).some(t=>t.identifier===dedo))soltar();};
+    const pDown=(e:PointerEvent)=>{
+      if(e.pointerType==="touch"||dedo!==null||mouse!==null||e.button!==0)return;
+      e.preventDefault();controles.usarToque();mouse=e.pointerId;
+      try{el.setPointerCapture(e.pointerId);}catch{/* ponte webview */}
+      aplicar(e.clientX,e.clientY);
+    };
+    const pMove=(e:PointerEvent)=>{if(mouse===e.pointerId&&e.pointerType!=="touch")aplicar(e.clientX,e.clientY);};
+    const pUp=(e:PointerEvent)=>{if(mouse===e.pointerId&&e.pointerType!=="touch")soltar();};
+    const visibilidade=()=>{if(document.hidden)soltar();};
+    const opc={passive:false} as AddEventListenerOptions;
+    el.addEventListener("touchstart",inicio,opc);el.addEventListener("touchmove",mover,opc);
+    el.addEventListener("touchend",fim);el.addEventListener("touchcancel",fim);
+    el.addEventListener("pointerdown",pDown);el.addEventListener("pointermove",pMove);
+    el.addEventListener("pointerup",pUp);el.addEventListener("pointercancel",pUp);el.addEventListener("lostpointercapture",pUp);
+    window.addEventListener("blur",soltar);window.addEventListener("resize",soltar);document.addEventListener("visibilitychange",visibilidade);
+    return()=>{
+      el.removeEventListener("touchstart",inicio);el.removeEventListener("touchmove",mover);el.removeEventListener("touchend",fim);el.removeEventListener("touchcancel",fim);
+      el.removeEventListener("pointerdown",pDown);el.removeEventListener("pointermove",pMove);el.removeEventListener("pointerup",pUp);el.removeEventListener("pointercancel",pUp);el.removeEventListener("lostpointercapture",pUp);
+      window.removeEventListener("blur",soltar);window.removeEventListener("resize",soltar);document.removeEventListener("visibilitychange",visibilidade);soltar();
+    };
+  },[controles,cfg.estilo,cfg.baseAnalogico,cfg.tamanho,cfg.canhoto,cfg.zonaMortaToque,cfg.sensibilidadeToque,dinamico,posicionado,oculto]);
+
+  useEffect(()=>{
+    const pares:[HTMLButtonElement|null,"a"|"b"][]=[[botaoA.current,"a"],[botaoB.current,"b"]];
+    const limpar:(()=>void)[]=[];
+    for(const [el,k] of pares){
+      if(!el)continue;
+      const dedos=new Set<number>();let mouse:number|null=null,tecla=false;
+      const sincronizar=()=>{
+        const ativo=dedos.size>0||mouse!==null||tecla;
+        if(ativo&&!controles.virtual[k]){controles.usarToque();controles.tocar(k);vibrar(15);}
+        controles.virtual[k]=ativo;
+        if(ativo)el.dataset.apertado="1";else delete el.dataset.apertado;
       };
-      const keyUp = (e: KeyboardEvent) => {
-        if (e.code !== "Space" && e.code !== "Enter") return;
-        e.stopPropagation();
-        e.preventDefault();
-        largar();
-      };
-      const pDown = (e: PointerEvent) => { if (e.pointerType !== "touch") apertar(e); };
-      const pUp = (e: PointerEvent) => { if (e.pointerType !== "touch") largar(); };
-      const opc = { passive: false } as AddEventListenerOptions;
-      el.addEventListener("touchstart", apertar, opc);
-      el.addEventListener("touchend", largar);
-      el.addEventListener("touchcancel", largar);
-      el.addEventListener("pointerdown", pDown);
-      el.addEventListener("pointerup", pUp);
-      el.addEventListener("pointerleave", pUp);
-      el.addEventListener("pointercancel", pUp);
-      el.addEventListener("keydown", keyDown);
-      el.addEventListener("keyup", keyUp);
-      el.addEventListener("blur", largar);
-      limpar.push(() => {
-        el.removeEventListener("touchstart", apertar);
-        el.removeEventListener("touchend", largar);
-        el.removeEventListener("touchcancel", largar);
-        el.removeEventListener("pointerdown", pDown);
-        el.removeEventListener("pointerup", pUp);
-        el.removeEventListener("pointerleave", pUp);
-        el.removeEventListener("pointercancel", pUp);
-        el.removeEventListener("keydown", keyDown);
-        el.removeEventListener("keyup", keyUp);
-        el.removeEventListener("blur", largar);
-        largar();
+      const inicio=(e:TouchEvent)=>{e.preventDefault();for(const t of Array.from(e.changedTouches))dedos.add(t.identifier);sincronizar();};
+      const fim=(e:TouchEvent)=>{for(const t of Array.from(e.changedTouches))dedos.delete(t.identifier);sincronizar();};
+      const pDown=(e:PointerEvent)=>{if(e.pointerType==="touch"||e.button!==0||mouse!==null)return;e.preventDefault();controles.usarToque();mouse=e.pointerId;try{el.setPointerCapture(e.pointerId);}catch{/* webview */}sincronizar();};
+      const pUp=(e:PointerEvent)=>{if(mouse===e.pointerId){mouse=null;sincronizar();}};
+      const keyDown=(e:KeyboardEvent)=>{if(e.code!=="Space"&&e.code!=="Enter")return;e.preventDefault();e.stopPropagation();if(!e.repeat){tecla=true;sincronizar();}};
+      const keyUp=(e:KeyboardEvent)=>{if(e.code!=="Space"&&e.code!=="Enter")return;e.preventDefault();e.stopPropagation();tecla=false;sincronizar();};
+      const largar=()=>{dedos.clear();mouse=null;tecla=false;sincronizar();};
+      const visibilidade=()=>{if(document.hidden)largar();};
+      const opc={passive:false} as AddEventListenerOptions;
+      el.addEventListener("touchstart",inicio,opc);el.addEventListener("touchend",fim);el.addEventListener("touchcancel",fim);
+      el.addEventListener("pointerdown",pDown);el.addEventListener("pointerup",pUp);el.addEventListener("pointercancel",pUp);el.addEventListener("lostpointercapture",pUp);
+      el.addEventListener("keydown",keyDown);el.addEventListener("keyup",keyUp);el.addEventListener("blur",largar);
+      window.addEventListener("blur",largar);window.addEventListener("resize",largar);document.addEventListener("visibilitychange",visibilidade);
+      limpar.push(()=>{
+        el.removeEventListener("touchstart",inicio);el.removeEventListener("touchend",fim);el.removeEventListener("touchcancel",fim);
+        el.removeEventListener("pointerdown",pDown);el.removeEventListener("pointerup",pUp);el.removeEventListener("pointercancel",pUp);el.removeEventListener("lostpointercapture",pUp);
+        el.removeEventListener("keydown",keyDown);el.removeEventListener("keyup",keyUp);el.removeEventListener("blur",largar);
+        window.removeEventListener("blur",largar);window.removeEventListener("resize",largar);document.removeEventListener("visibilitychange",visibilidade);largar();
       });
     }
-    return () => limpar.forEach(f => f());
-  }, [controles, cfg.tamanho, cfg.canhoto]);
+    return()=>limpar.forEach(f=>f());
+  },[controles,cfg.tamanho,cfg.canhoto,posicionado,oculto]);
 
-  const botao = (ref: React.RefObject<HTMLButtonElement | null>, rotulo: string, letra: "A" | "B") => (
+  const botao=(ref:React.RefObject<HTMLButtonElement|null>,rotulo:string,letra:"A"|"B")=>(
     <button ref={ref} type="button" aria-label={rotulo} data-face={letra} className="ng-pad-face">
       <span aria-hidden="true" className="ng-pad-letter">{letra}</span>
       <span aria-hidden="true" className="ng-pad-action">{rotulo}</span>
     </button>
   );
-
-  return (
-    <>
-      <link rel="stylesheet" href="/games-player/gamepad-shell.css" precedence="default" />
-      <div className="ng-touch-shell" data-canhoto={cfg.canhoto ? "sim" : undefined}
-        style={{ "--ng-pad": String(tam) + "px" } as React.CSSProperties}>
-        <div ref={area} role="group" aria-label="Direcional" className="ng-touch-dpad"
-          data-dinamico={dinamico ? "" : undefined}
-          data-analogico={cfg.estilo === "analogico" ? "" : undefined}>
-          {SETAS.map(s => (
-            <span key={s.d} aria-hidden="true" data-direcao={s.d}
-              data-ativo={((s.d === "direita" && ativa.eixoX > 0) || (s.d === "esquerda" && ativa.eixoX < 0) || (s.d === "baixo" && ativa.eixoY > 0) || (s.d === "cima" && ativa.eixoY < 0)) ? "" : undefined}>{s.s}</span>
-          ))}
-          {cfg.estilo === "analogico" && <span ref={base} aria-hidden="true" className="ng-stick-base"><span ref={pino} className="ng-touch-stick" style={{ transform: "translate(-50%, -50%)" }} /></span>}
-        </div>
-        <div className="ng-pad-engraving" aria-hidden="true"><strong>NORD</strong><span>G A M E S</span></div>
-        <div className="ng-pad-buttons" role="group" aria-label="Botões de ação">
-          {botao(botaoB, rotuloB, "B")}
-          {botao(botaoA, rotuloA, "A")}
+  if(oculto)return <IndicadorGamepad controles={controles} rotuloA={rotuloA} rotuloB={rotuloB} permitirToque/>;
+  return <>
+    <link rel="stylesheet" href="/games-player/gamepad-shell.css" precedence="default"/>
+    <div ref={raiz} className="ng-touch-shell" data-sobreposto={sobreposto?"sim":undefined} data-canhoto={cfg.canhoto?"sim":undefined}
+      data-layout={posicionado?"sim":undefined} data-amplo={posicionado&&dinamico?"sim":undefined}
+      style={{"--ng-pad":tam+"px","--ng-opacity":cfg.opacidade/100} as React.CSSProperties}>
+      <div ref={area} className="ng-zona-movimento" role="group" aria-label="Área de movimento">
+        <div ref={dpad} className="ng-touch-dpad" data-dinamico={dinamico?"":undefined} data-analogico={cfg.estilo==="analogico"?"":undefined}>
+          {SETAS.map(s=><span key={s.d} aria-hidden="true" data-direcao={s.d}>{s.s}</span>)}
+          {cfg.estilo==="analogico"&&<span ref={base} aria-hidden="true" className="ng-stick-base"><span ref={pino} className="ng-touch-stick" style={{transform:"translate(-50%, -50%)"}}/></span>}
         </div>
       </div>
-    </>
-  );
+      <div className="ng-pad-engraving" aria-hidden="true"><strong>NORD</strong><span>G A M E S</span></div>
+      <div className="ng-pad-buttons" role="group" aria-label="Botões de ação">{botao(botaoB,rotuloB,"B")}{botao(botaoA,rotuloA,"A")}</div>
+    </div>
+  </>;
 }
