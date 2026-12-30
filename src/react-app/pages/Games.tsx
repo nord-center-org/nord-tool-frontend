@@ -1,3 +1,30 @@
+import {criarRecebedorCheckpointSalaWilddraw,mensagensCheckpointSalaWilddraw} from "@/react-app/components/games/jogos/limiar/checkpointSalaWilddraw";
+import {pacoteCheckpointSalaWilddraw,validarCheckpointSalaWilddraw} from "@/react-app/components/games/jogos/limiar/configCheckpointSalaWilddraw";
+import {permitePartidaLocalOfflineWilddraw} from "@/react-app/utils/games/pedidoOfflineWilddraw";
+import { nomeExibicaoJogo, nomeBotNordTool } from "@/react-app/utils/games/nomesPartida";
+import "@/react-app/components/games/central/CentralGamesFixa.css";
+import {avatarComEquipamentosWilddraw,equipamentosDeAvatarSerializadoWilddraw,aprimoramentosDeAvatarSerializadoWilddraw} from "@/react-app/components/games/jogos/limiar/equipamentoVisualAvatarWilddraw";
+import {lerInventarioWilddraw,aparenciaEquipamentosWilddraw,EVENTO_INVENTARIO_WILDDRAW,chaveInventarioWilddraw,recuperarRecompensasPendentesWilddraw} from "@/react-app/components/games/jogos/limiar/dadosInventarioWilddraw";
+import {chaveRecompensasWilddraw} from "@/react-app/components/games/jogos/limiar/recompensasCapituloWilddraw";
+import {chaveForjaRegionalWilddraw} from "@/react-app/components/games/jogos/limiar/ledgerForjaRegionalWilddraw";
+import {aparenciaAprimoramentosWilddraw} from "@/react-app/components/games/jogos/limiar/aprimoramentosWilddraw";
+import {chaveAprimoramentosWilddraw,EVENTO_APRIMORAMENTOS_WILDDRAW} from "@/react-app/components/games/jogos/limiar/ledgerAprimoramentosWilddraw";
+import {chaveFamiliaresPermanentesWilddraw} from "@/react-app/components/games/jogos/limiar/ledgerFamiliaresPermanentesWilddraw";
+import {chaveEvolucaoWilddraw,EVENTO_EVOLUCAO_WILDDRAW} from "@/react-app/components/games/jogos/limiar/evolucaoPermanenteWilddraw";
+import {avatarComCosmeticoCristalinoWilddraw,cosmeticoDeAvatarSerializadoWilddraw} from "@/react-app/components/games/jogos/limiar/cosmeticosVisuaisWilddraw";
+import {lerCosmeticoCristalinoWilddraw,chaveCosmeticoCristalinoWilddraw,EVENTO_BAZAR_CRISTALINO_WILDDRAW} from "@/react-app/components/games/jogos/limiar/bazarCristalinoWilddraw";
+import {chaveFichasEventoWilddraw,EVENTO_FICHAS_EVENTO_WILDDRAW,recuperarFichasPendentesWilddraw} from "@/react-app/components/games/jogos/limiar/fichasEventoWilddraw";
+import {chaveLojaWilddraw} from "@/react-app/components/games/jogos/limiar/ledgerLojaWilddraw";
+import {definirContaCameraWilddraw} from "@/react-app/components/games/jogos/limiar/preferenciaCameraWilddraw";
+import {avatarComBiotipoWilddraw,biotipoDeAvatarSerializadoWilddraw,lerBiotipoWilddraw,salvarBiotipoWilddraw,type BiotipoWilddraw} from "@/react-app/components/games/jogos/limiar/perfilAvatarWilddraw";
+import CarregamentoWilddraw from "@/react-app/components/games/jogos/limiar/CarregamentoWilddraw";
+import EntradaWilddraw from "@/react-app/components/games/jogos/limiar/EntradaWilddraw";
+import { abrirCampanhaWilddraw, inicioCampanhaWilddraw, lerCampanhaWilddraw, listarCapitulosWilddraw, salvarCapituloWilddraw, type CapituloWilddraw } from "@/react-app/components/games/jogos/limiar/campanhaWilddraw";
+import { sortearBiomaWilddraw } from "@/react-app/components/games/jogos/limiar/catalogoBiomasWilddraw";
+import type { QuadroEvento } from "@/react-app/components/games/jogos/limiar/replayEventoWilddraw";
+import { wilddrawEventosService } from "@/react-app/services/wilddrawEventosService";
+import { ApiError } from "@/react-app/services/apiClient";
+import { gerarPedidoTreinoEventoWilddraw, type PedidoWilddraw, type RegraEventoWilddraw } from "@/react-app/components/games/jogos/limiar/eventosWilddraw";
 import { armazenamentoJogos, lerPreferenciasJogos, salvarPreferenciasJogos } from "@/react-app/utils/games/preferenciasJogos";
 import { sortearSerieFormula } from "@/react-app/utils/games/microSerie";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -99,7 +126,10 @@ const ArenaReliquia = lazy(() => import("@/react-app/components/games/jogos/reli
 const TycoonBoard = lazy(() => import("@/react-app/components/games/jogos/tycoon/TycoonBoard"));
 const RunGun = lazy(() => import("@/react-app/components/games/jogos/runGun/RunGun"));
 const ArenaFighter = lazy(() => import("@/react-app/components/games/jogos/fighter/ArenaFighter"));
-const LimiarDosArcos = lazy(() => import("@/react-app/components/games/jogos/limiar/LimiarDosArcos"));
+const HubArqueiros = lazy(() => import("@/react-app/components/games/jogos/limiar/HubArqueiros"));
+const carregarWilddraw = () => import("@/react-app/components/games/jogos/limiar/LimiarDosArcos");
+const LimiarDosArcos = lazy(carregarWilddraw);
+const DURACAO_ENTRADA_WILDDRAW = 5000;
 const TorresColapso = lazy(() => import("@/react-app/components/games/jogos/torres/TorresColapso"));
 const DefesaBase = lazy(() => import("@/react-app/components/games/jogos/defesa/DefesaBase"));
 const PescariaSubmarino = lazy(() => import("@/react-app/components/games/jogos/pescaria/PescariaSubmarino"));
@@ -156,9 +186,9 @@ function guardarFavoritos(f: Set<string>) {
   try { localStorage.setItem(CHAVE_FAVORITOS, JSON.stringify([...f])); } catch { /* sem armazenamento */ }
 }
 
-type PedidoOnline = { jogo: string; tipo: "normal" | "rapido" | "campanha"; fase?: number };
+type PedidoOnline = { jogo: string; tipo: "normal" | "rapido" | "campanha"; fase?: number; apresentacaoAte?: number; wilddraw?: PedidoWilddraw };
 
-interface Partida { jogo: string; vagas: VagaBombas[]; modo: string; cenario: string; vitorias: number; dificuldade: Dificuldade; inicio: number; numero: number; etapaCampanha?: number }
+interface Partida { jogo: string; vagas: VagaBombas[]; modo: string; cenario: string; vitorias: number; dificuldade: Dificuldade; inicio: number; numero: number; etapaCampanha?: number; sementeWilddraw?: number; capituloWilddraw?: number; qualidadeCampoV2?:true; capituloReplayWilddraw?:true; eventoWilddraw?:RegraEventoWilddraw; tentativaWilddraw?:string; reliquiaWilddraw?:PedidoWilddraw["reliquia"]; localOfflineWilddraw?:true; checkpointSalaWilddraw?:unknown }
 
 type Registro = { estado: "salvando" } | { estado: "salvo"; pontos: number; r: GameRegistro } | { estado: "erro" };
 
@@ -193,6 +223,7 @@ export default function GamesPage() {
   const menuDoJogo = JOGOS_DA_VITRINE.find(j => j.id === menuId && ehJogavel(j.id));
   const aba = parametroAba === "salas" || parametroAba === "biblioteca" ? parametroAba : "inicio";
   const dono = usuario?.id ? String(usuario.id) : "";
+  const contextoOfflineWilddraw=useRef({dono,menuId});contextoOfflineWilddraw.current={dono,menuId};
   const [historico, setHistorico] = useState(() => ({ dono, jogos: lerJogosRecentes(armazenamentoJogos(), dono) }));
   const recentes = comNomesAtuais(historico.dono === dono ? historico.jogos : lerJogosRecentes(armazenamentoJogos(), dono), nomeAtualDoJogo);
   const [fichaImportada, setFichaImportada] = useState<{ dono: string; chave: string } | null>(null);
@@ -217,6 +248,35 @@ export default function GamesPage() {
   const [aberto, setAberto] = useState<Jogo | null>(null);
   const [meuAvatar, setMeuAvatar] = useState<{ dsConfig: string | null; idUsuario: number } | null>(null);
   const [partida, setPartida] = useState<Partida | null>(null);
+  const [estadoEvento,setEstadoEvento]=useState<{carregando?:boolean;mensagem?:string;repetir?:()=>void}>({});
+  const [voltaEventos,setVoltaEventos]=useState(false);
+  const iniciandoEvento=useRef(false);
+  const idReplay=partida?.tentativaWilddraw;
+  const enviarReplay=useCallback((quadros:QuadroEvento[])=>{
+    if(!idReplay)return;
+    const enviar=()=>{
+      setEstadoEvento({carregando:true,mensagem:"Validando sua pontuação…"});
+      void wilddrawEventosService.finalizar(idReplay,quadros)
+        .then(r=>setEstadoEvento({mensagem:`${r.pontuacao.toLocaleString("pt-BR")} pontos registrados no ranking.`}))
+        .catch(e=>setEstadoEvento({mensagem:"Não foi possível registrar a pontuação.",repetir:!(e instanceof ApiError)||(e.status>=500||e.status===429)?enviar:undefined}));
+    };
+    if(quadros.length)enviar();else setEstadoEvento({mensagem:"A partida excedeu o limite de gravação do ranking."});
+  },[idReplay]);
+  const [sementeEntradaWilddraw]=useState(()=>Math.floor(Math.random()*0x100000000));
+  const [progressoWilddraw,setProgressoWilddraw]=useState<{dono:string;valor:CapituloWilddraw}|null>(null);
+  const campanhaSalva=useMemo(()=>lerCampanhaWilddraw(armazenamentoJogos(),dono),[dono]);
+  const campanha=progressoWilddraw?.dono===dono?progressoWilddraw.valor:campanhaSalva??{...inicioCampanhaWilddraw(sementeEntradaWilddraw),qualidadeCampoV2:true as const};
+  const historicoCampanha=useMemo(()=>listarCapitulosWilddraw(armazenamentoJogos(),dono,campanha),[dono,campanha]);
+  useEffect(()=>{
+    if(menuId!=="limiar"||!dono)return;
+    const valor=abrirCampanhaWilddraw(armazenamentoJogos(),dono,()=>sementeEntradaWilddraw);
+    setProgressoWilddraw(atual=>atual?.dono===dono&&atual.valor.raiz===valor.raiz&&atual.valor.capitulo>=valor.capitulo
+      ?atual:{dono,valor});
+  },[dono,menuId,sementeEntradaWilddraw]);
+  const aoLiberarCapitulo=useCallback((novo:CapituloWilddraw)=>{
+    const salvo=salvarCapituloWilddraw(armazenamentoJogos(),dono,novo);
+    if(salvo)setProgressoWilddraw({dono,valor:salvo});
+  },[dono]);
   // Jogo em preparação e a preparação de cada jogo (cada um guarda a sua).
   const [jogoSelecionado, setJogoAtual] = useState("bombas");
   const jogoAtual = menuDoJogo?.id ?? jogoSelecionado;
@@ -249,9 +309,39 @@ export default function GamesPage() {
   const [ondeJogar, setOndeJogar] = useState<"tela" | "celulares">("tela");
   const [modoTela, setModoTela] = useState(false);
   const [sala, setSala] = useState<{ codigo: string; jogo: string; estado: EstadoConexao; aceita: boolean; jogadores: JogadorSala[] } | null>(null);
+  const partidaCheckpointRef=useRef(partida),salaCheckpointRef=useRef(sala),enviandoCheckpointRef=useRef(false),bloqueioRetomadaSala=useRef<string|null>(null);
+  partidaCheckpointRef.current=partida;salaCheckpointRef.current=sala;
   const [erroSala, setErroSala] = useState<string | null>(null);
   const abrindoSala = useRef<AbortController | null>(null);
   const [pedidoOnline, setPedidoOnline] = useState<PedidoOnline | null>(null);
+  const [entradaWilddrawAtiva,setEntradaWilddrawAtiva]=useState<number|null>(null);
+  const [apresentacaoConcluida, setApresentacaoConcluida] = useState<number | null>(null);
+  const [MotorWilddraw, setMotorWilddraw] = useState<Awaited<ReturnType<typeof carregarWilddraw>>["default"] | null>(null);
+  const ArenaWilddraw = MotorWilddraw ?? LimiarDosArcos;
+  const [preferenciaBiotipoWilddraw,setPreferenciaBiotipoWilddraw]=useState<{idUsuario?:number;valor:BiotipoWilddraw;persistido:boolean}>(()=>({idUsuario:usuario?.id,valor:lerBiotipoWilddraw(usuario?.id),persistido:true}));
+  const biotipoWilddraw=preferenciaBiotipoWilddraw.idUsuario===usuario?.id?preferenciaBiotipoWilddraw.valor:lerBiotipoWilddraw(usuario?.id);
+  const mudarBiotipoWilddraw=(valor:BiotipoWilddraw)=>{const persistido=salvarBiotipoWilddraw(usuario?.id,valor);setPreferenciaBiotipoWilddraw({idUsuario:usuario?.id,valor,persistido});};
+  useEffect(()=>definirContaCameraWilddraw(usuario?.id),[usuario?.id]);
+  const ajustesBiotipoWilddraw={valor:biotipoWilddraw,onChange:mudarBiotipoWilddraw,persistido:preferenciaBiotipoWilddraw.idUsuario!==usuario?.id||preferenciaBiotipoWilddraw.persistido};
+  const [revisaoEquipamentos,setRevisaoEquipamentos]=useState(0);
+  useEffect(()=>{const atualizar=(ev:Event)=>{if((ev as CustomEvent<number>).detail===usuario?.id)setRevisaoEquipamentos(n=>n+1);};const outra=(ev:StorageEvent)=>{if(usuario?.id&&(ev.key===chaveInventarioWilddraw(usuario.id)||ev.key===chaveRecompensasWilddraw(usuario.id)||ev.key===chaveForjaRegionalWilddraw(usuario.id)||ev.key===chaveAprimoramentosWilddraw(usuario.id)||ev.key===chaveFamiliaresPermanentesWilddraw(usuario.id)||ev.key===chaveEvolucaoWilddraw(usuario.id)||ev.key===chaveCosmeticoCristalinoWilddraw(usuario.id)||ev.key===chaveLojaWilddraw(usuario.id)||ev.key===chaveFichasEventoWilddraw(usuario.id)))setRevisaoEquipamentos(n=>n+1);};window.addEventListener(EVENTO_INVENTARIO_WILDDRAW,atualizar);window.addEventListener("storage",outra);window.addEventListener(EVENTO_APRIMORAMENTOS_WILDDRAW,atualizar);window.addEventListener(EVENTO_EVOLUCAO_WILDDRAW,atualizar);window.addEventListener(EVENTO_BAZAR_CRISTALINO_WILDDRAW,atualizar);window.addEventListener(EVENTO_FICHAS_EVENTO_WILDDRAW,atualizar);if(usuario?.id){void recuperarRecompensasPendentesWilddraw(usuario.id);void recuperarFichasPendentesWilddraw(usuario.id);}return ()=>{window.removeEventListener(EVENTO_INVENTARIO_WILDDRAW,atualizar);window.removeEventListener("storage",outra);window.removeEventListener(EVENTO_APRIMORAMENTOS_WILDDRAW,atualizar);window.removeEventListener(EVENTO_EVOLUCAO_WILDDRAW,atualizar);window.removeEventListener(EVENTO_BAZAR_CRISTALINO_WILDDRAW,atualizar);window.removeEventListener(EVENTO_FICHAS_EVENTO_WILDDRAW,atualizar);};},[usuario?.id]);
+  const avatarEntradaWilddraw = useMemo(() => {const inventario=lerInventarioWilddraw(usuario?.id);return avatarComCosmeticoCristalinoWilddraw(avatarComEquipamentosWilddraw(avatarComBiotipoWilddraw(avatarDaVaga(0,meuAvatar),biotipoWilddraw),aparenciaEquipamentosWilddraw(inventario),aparenciaAprimoramentosWilddraw(usuario?.id,inventario)),lerCosmeticoCristalinoWilddraw(usuario?.id));},[meuAvatar,biotipoWilddraw,usuario?.id,revisaoEquipamentos]);
+  const apresentarAte = pedidoOnline?.apresentacaoAte;
+  const apresentacaoPronta = apresentarAte === undefined || apresentacaoConcluida === apresentarAte;
+  useEffect(() => {
+    if (apresentarAte === undefined || erroSala) return;
+    const id = window.setTimeout(() => setApresentacaoConcluida(apresentarAte), Math.max(0, apresentarAte - performance.now()));
+    return () => window.clearTimeout(id);
+  }, [apresentarAte, erroSala]);
+  // Mantém a apresentação original até o JS da arena realmente estar pronto.
+  // O cancelamento/início de outro pedido invalida a resposta atrasada.
+  useEffect(() => {
+    if ((menuId!=="limiar"&&pedidoOnline?.jogo !== "limiar") || MotorWilddraw || erroSala) return;
+    let ativo = true;
+    void carregarWilddraw().then(m => { if (ativo) setMotorWilddraw(() => m.default); })
+      .catch(() => { if (ativo&&pedidoOnline?.jogo==="limiar") setErroSala("Não foi possível preparar a arena. Tente novamente."); });
+    return () => { ativo = false; };
+  }, [menuId,pedidoOnline, MotorWilddraw, erroSala]);
   const [euJogo, setEuJogo] = useState(true);
   const [painelControles, setPainelControles] = useState(false);
   // Controles de videogame conectados nesta tela e quais entram como jogadores próprios (o 1º livre joga com você).
@@ -272,6 +362,7 @@ export default function GamesPage() {
   // Espelho: o jogo inteiro em cada celular (conexão direta pelo Wi-Fi ou, na falta dela, pela sala).
   const transmissor = useRef<TransmissorEspelho | null>(null);
   const conectadosEspelho = useRef(new Set<number>());
+  const faseWilddrawRef=useRef<FaseBombas>("contagem");
   const remotas = useMemo(() => new EntradasRemotas(), []);
   const vagasDaCopa = useRef<VagaBombas[]>([]);
   const vagasDaArenaBombas = useRef<VagaBombas[]>([]);
@@ -310,18 +401,19 @@ export default function GamesPage() {
   const comSala = (ondeJogar === "celulares" || modoTela) && !!sala;
   const euNaArena = (ondeJogar === "celulares" || modoTela) ? euJogo : true;
   // Vagas: quem está na tela (se joga), os celulares conectados e os bots escolhidos (0 a 7: sozinho também vale).
+  const [sementeBotPartida]=useState(()=>Math.floor(Math.random()*0x100000000));
   const vagas: VagaBombas[] = useMemo(() => {
     const lista: VagaBombas[] = [];
-    if (euNaArena) lista.push({ nome: usuario?.nome?.split(" ")[0] ?? "Você", bot: null, avatar: avatarDaVaga(0, meuAvatar) });
+    if (euNaArena) lista.push({ nome: nomeExibicaoJogo(usuario?.nome,"Você"), bot: null, avatar: jogoAtual==="limiar"?avatarEntradaWilddraw:avatarDaVaga(0, meuAvatar) });
     padsJogando.slice(0, 8 - lista.length).forEach(i => lista.push({ nome: `Controle ${i + 1}`, bot: null, avatar: avatarDaVaga(lista.length, null), gamepad: i }));
     if (comSala && sala) {
       sala.jogadores.filter(j => j.vaga > 0 && j.conectado).slice(0, 8 - lista.length)
-        .forEach(j => lista.push({ nome: j.nome.split(" ")[0], bot: null, avatar: lerAvatar(j.avatar, j.idUsuario), controle: j.vaga }));
+        .forEach(j => lista.push({ nome: nomeExibicaoJogo(j.nome), bot: null, avatar: jogoAtual==="limiar"?avatarComCosmeticoCristalinoWilddraw(avatarComEquipamentosWilddraw(avatarComBiotipoWilddraw(lerAvatar(j.avatar,j.idUsuario),biotipoDeAvatarSerializadoWilddraw(j.avatar)),equipamentosDeAvatarSerializadoWilddraw(j.avatar),aprimoramentosDeAvatarSerializadoWilddraw(j.avatar)),cosmeticoDeAvatarSerializadoWilddraw(j.avatar)):lerAvatar(j.avatar, j.idUsuario), controle: j.vaga }));
     }
     const bots = Math.min(cfg.bots, 8 - lista.length);
-    for (let n = 1; n <= bots; n++) lista.push({ nome: `Bot ${n}`, bot: cfg.dificuldade, avatar: avatarDaVaga(lista.length, null) });
+    for (let n = 1; n <= bots; n++) lista.push({ nome: nomeBotNordTool(lista,sementeBotPartida), bot: cfg.dificuldade, avatar: avatarDaVaga(lista.length, null) });
     return lista;
-  }, [cfg.bots, cfg.dificuldade, meuAvatar, usuario, comSala, sala, euNaArena, padsJogando]);
+  }, [cfg.bots, cfg.dificuldade, meuAvatar, usuario, comSala, sala, euNaArena, padsJogando,jogoAtual,avatarEntradaWilddraw]);
   const humanos = vagas.filter(v => !v.bot).length;
 
   // Avisos para os celulares (a tela é quem manda).
@@ -342,11 +434,39 @@ export default function GamesPage() {
       conectadosEspelho.current.clear();
       transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg));
       setSala({ codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
+      const receptorCheckpoint=criarRecebedorCheckpointSalaWilddraw();
+      let esperaCheckpoint=false,elencoCheckpoint:JogadorSala[]=[],timerCheckpoint:ReturnType<typeof setTimeout>|undefined;
+      const falhouRetomada=()=>{
+        esperaCheckpoint=false;receptorCheckpoint.limpar();clearTimeout(timerCheckpoint);
+        setPedidoOnline(null);setEntradaWilddrawAtiva(null);
+        setErroSala("O checkpoint da partida não pôde ser retomado. A sala foi preservada; não inicie uma nova partida por cima.");
+      };
       clienteSala.current = new ClienteSala(ingresso, m => {
-        if (m.t === "entrada") remotas.receber(Number(m.vaga), m.d);
+        if(m.t.startsWith("wd-retomar-")){
+          if(!esperaCheckpoint)return;
+          const origemCheckpoint=clienteSala.current;
+          void receptorCheckpoint.receber(m).then(bruto=>{
+            if(bruto===undefined||!esperaCheckpoint||clienteSala.current!==origemCheckpoint||!usuario?.id)return;
+            const salvo=validarCheckpointSalaWilddraw(bruto,ingresso.codigo,usuario.id,elencoCheckpoint);
+            if(!salvo){falhouRetomada();return;}
+            esperaCheckpoint=false;clearTimeout(timerCheckpoint);setPedidoOnline(null);setEntradaWilddrawAtiva(null);setErroSala(null);
+            setModoTela(salvo.modoTela);setEuJogo(!salvo.modoTela);setOndeJogar("celulares");
+            setPartida({...salvo.partida,checkpointSalaWilddraw:salvo.checkpoint});
+          }).catch(()=>{if(clienteSala.current===origemCheckpoint)falhouRetomada();});
+          return;
+        }
+        if (m.t === "entrada") remotas.receber(Number(m.vaga), m.d,m.wd===true);
         else if (m.t === "sinal") void transmissor.current?.receberSinal(Number(m.vaga), m.d);
         else if (m.t === "sala" || m.t === "jogadores") {
           const lista = (m.jogadores as JogadorSala[]) ?? [];
+          elencoCheckpoint=lista;
+          if(jogo==="limiar"&&m.t==="sala"&&m.anfitriao===true&&m.emPartida===true&&
+             !(partidaCheckpointRef.current?.jogo==="limiar"&&salaCheckpointRef.current?.codigo===ingresso.codigo)){
+            bloqueioRetomadaSala.current=ingresso.codigo;setPedidoOnline(null);setEntradaWilddrawAtiva(null);
+            receptorCheckpoint.limpar();clearTimeout(timerCheckpoint);
+            if(m.wdRetomadaDisponivel!==true)falhouRetomada();
+            else{esperaCheckpoint=true;setErroSala("Retomando a partida da sala.");timerCheckpoint=setTimeout(falhouRetomada,20000);}
+          }
           lista.filter(j => !j.conectado).forEach(j => remotas.soltar(j.vaga));
           // Conexão direta com cada celular que entrou (ou voltou); fecha a de quem saiu.
           const agora = new Set(lista.filter(j => j.vaga > 0 && j.conectado).map(j => j.vaga));
@@ -357,7 +477,14 @@ export default function GamesPage() {
         }
       }, (estado, motivo) => {
         setSala(atual => atual && { ...atual, estado });
-        if (estado === "fechada") setErroSala(motivo ?? "A sala foi fechada");
+        if (estado === "fechada") {
+          clearTimeout(timerCheckpoint);esperaCheckpoint=false;receptorCheckpoint.limpar();
+          if(jogo==="limiar"&&motivo==="Conectado em outro aparelho"){
+            transmissor.current?.fechar();transmissor.current=null;conectadosEspelho.current.clear();
+            setPartida(null);setPedidoOnline(null);setEntradaWilddrawAtiva(null);setModoTela(false);
+          }
+          setErroSala(motivo ?? "A sala foi fechada");
+        }
       });
     } catch (e) {
       if (!tentativa.signal.aborted) setErroSala((e as Error).message || "Não deu para abrir a sala");
@@ -367,6 +494,7 @@ export default function GamesPage() {
   };
 
   const fecharSala = useCallback(() => {
+    bloqueioRetomadaSala.current=null;
     abrindoSala.current?.abort();
     abrindoSala.current = null;
     transmissor.current?.fechar();
@@ -416,11 +544,11 @@ export default function GamesPage() {
     if (!ordem[0]) return;
     som.destravar();
     const elenco: VagaBombas[] = repetir ? vagasDaCopa.current : [
-      { nome: usuario?.nome?.split(" ")[0] ?? "Você", bot: null, avatar: avatarDaVaga(0, meuAvatar) },
+      { nome: nomeExibicaoJogo(usuario?.nome,"Você"), bot: null, avatar: avatarDaVaga(0, meuAvatar) },
       ...padsJogando.slice(0, 7).map((indice, i) => ({ nome: "Controle " + (indice + 1), bot: null, avatar: avatarDaVaga(i + 1, null), gamepad: indice })),
     ];
     if (!repetir) for (let i = 0; i < opcoes.bots && elenco.length < 8; i++) {
-      elenco.push({ nome: "Bot " + (i + 1), bot: opcoes.dificuldade, avatar: avatarDaVaga(elenco.length, null) });
+      elenco.push({ nome: nomeBotNordTool(elenco,sementeBotPartida), bot: opcoes.dificuldade, avatar: avatarDaVaga(elenco.length, null) });
     }
     vagasDaCopa.current = elenco;
     fecharSala();
@@ -433,7 +561,7 @@ export default function GamesPage() {
     abrirRodadaCopa(ordem[0], 1, opcoes.dificuldade, elenco);
   };
 
-  const comecar = (numero: number, serie = serieFormula, elencoFormula?: VagaBombas[], modoPedido = cfg.modo, etapaCampanha = 0) => {
+  const comecar = (numero: number, serie = serieFormula, elencoFormula?: VagaBombas[], modoPedido = cfg.modo, etapaCampanha = 0, wilddraw?: PedidoWilddraw, localOfflineWilddraw?:true) => {
     const rapido = !!serie;
     if (copaMista) {
       const jogo = copaMista.ordem[numero - 1];
@@ -452,7 +580,9 @@ export default function GamesPage() {
     if (numero === 1) jogoDaCopa.current = jogoAtual;
     const jogo = numero === 1 || !copa ? jogoAtual : jogoDaCopa.current;
     const n = daPartida.length;
-    const cenario = serie ? serie.ordem[numero - 1] : cfg.cenario;
+    const cenario = serie ? serie.ordem[numero - 1] : jogo==="limiar"
+      ?(modoPedido==="expedicao"?wilddraw?.capitulo?.bioma??campanha.bioma:wilddraw?.bioma??sortearBiomaWilddraw())
+      :cfg.cenario;
     if (rapido && (!cenario || numero <= provaFormulaIniciada.current)) return;
     if (rapido) provaFormulaIniciada.current = numero;
     const modo = rapido ? "voltas" : modoEfetivo(jogo, modoPedido, n);
@@ -466,7 +596,11 @@ export default function GamesPage() {
     // Sozinho: cada tentativa é uma partida; Times só com número par.
     clienteSala.current?.enviar({ t: "fase", emPartida: true });
     registrarNativo(jogo);
-    setPartida({ jogo, vagas: daPartida, modo, cenario, vitorias, dificuldade: serie?.dificuldade ?? cfg.dificuldade, inicio: Date.now(), numero, etapaCampanha });
+    const capitulo=jogo==="limiar"&&modo==="expedicao"?(wilddraw?.capitulo??campanha):undefined;
+    const sementeWilddraw=jogo==="limiar"?(capitulo?.raiz??wilddraw?.evento?.semente??Math.floor(Math.random()*0x100000000)):undefined;
+    if(capitulo)aoLiberarCapitulo(capitulo);
+    if(jogo==="limiar")faseWilddrawRef.current="contagem";
+    setPartida({ jogo, vagas: daPartida, modo, cenario, vitorias, dificuldade: serie?.dificuldade ?? cfg.dificuldade, inicio: Date.now(), numero, etapaCampanha, sementeWilddraw, capituloWilddraw:capitulo?.capitulo, qualidadeCampoV2:capitulo?.qualidadeCampoV2, capituloReplayWilddraw:capitulo&&wilddraw?.capituloReplay?true:undefined, eventoWilddraw:wilddraw?.evento,reliquiaWilddraw:capitulo?wilddraw?.reliquia:undefined,localOfflineWilddraw });
   };
 
   function registrarNativo(id: string) {
@@ -474,7 +608,6 @@ export default function GamesPage() {
     if (jogo) registrarRecente({ chave: "nativo-" + id, tipo: "nord", nome: jogo.nome });
   }
 
-  const abrirFicha = (jogo: Jogo) => setAberto(jogo);
   const abrirRecente = (recente: JogoRecente) => {
     if (recente.tipo === "nord") {
       const jogo = JOGOS_DA_VITRINE.find(item => "nativo-" + item.id === recente.chave);
@@ -497,7 +630,12 @@ export default function GamesPage() {
     navegar(`/gestao/games?${params.toString()}`);
   };
 
-  const jogarModo = (modoPedido: string, etapaCampanha = 0) => {
+  const abrirFicha = (jogo: Jogo) => {
+    if (jogo.id === "limiar") abrirMenuDoJogo(jogo);
+    else setAberto(jogo);
+  };
+
+  const jogarModo = (modoPedido: string, etapaCampanha = 0, wilddraw?: PedidoWilddraw) => {
     if (ondeJogar === "celulares" && (!sala || sala.estado !== "conectado" || humanos === 0)) {
       setErroSala("Conecte pelo menos um celular antes de começar.");
       return;
@@ -506,8 +644,8 @@ export default function GamesPage() {
     if (jogoAtual === "bombas" && modoPedido === "campanha" && etapaCampanha === 0) {
       try { localStorage.removeItem("nord-bombas-checkpoint-v1"); } catch { /* armazenamento indisponivel */ }
     }
-    setCopa(cfg.formato === "unica" || jogoAtual === "bombas" && modoPedido === "campanha" ? null : novaCopa(cfg.formato, vagas.map((v, i) => `P${i + 1} · ${v.nome}`)));
-    comecar(1, null, undefined, modoPedido, etapaCampanha);
+    setCopa(jogoAtual === "limiar" || cfg.formato === "unica" || jogoAtual === "bombas" && modoPedido === "campanha" ? null : novaCopa(cfg.formato, vagas.map(v => v.nome)));
+    comecar(1, null, undefined, modoPedido, etapaCampanha, wilddraw);
   };
   const jogar = () => jogarModo(cfg.modo);
 
@@ -517,9 +655,9 @@ export default function GamesPage() {
     setPodio(null);
     const serie = { ordem: sortearSerieFormula(Object.keys(PISTAS_MICRO) as PistaMicro[]), dificuldade: dificuldadeFormula };
     const elenco = vagas.map(v => v.bot ? { ...v, bot: serie.dificuldade } : v);
-    if (elenco.length === 1) elenco.push({ nome: "Bot 1", bot: serie.dificuldade, avatar: avatarDaVaga(1, null) });
+    if (elenco.length === 1) elenco.push({ nome: nomeBotNordTool(elenco,sementeBotPartida), bot: serie.dificuldade, avatar: avatarDaVaga(1, null) });
     setSerieFormula(serie);
-    setCopa(novaCopa(3, elenco.map((v, i) => `P${i + 1} · ${v.nome}`)));
+    setCopa(novaCopa(3, elenco.map(v => v.nome)));
     comecar(1, serie, elenco);
   };
 
@@ -530,14 +668,17 @@ export default function GamesPage() {
   useEffect(() => {
     if (!pedidoOnline) return;
     if (menuId !== pedidoOnline.jogo) {
+      setEntradaWilddrawAtiva(null);
       setPedidoOnline(null);
       fecharSala();
       return;
     }
-    if (!salaPronta || !humanos || erroSala) return;
+    if (bloqueioRetomadaSala.current!==null&&bloqueioRetomadaSala.current===sala?.codigo)return;
+    if (!salaPronta || !humanos || erroSala || !apresentacaoPronta || (pedidoOnline.jogo === "limiar" && !MotorWilddraw)) return;
     setPedidoOnline(null);
     if (pedidoOnline.tipo === "rapido") iniciarSerieFormula();
     else if (pedidoOnline.tipo === "campanha") jogarModo("campanha", pedidoOnline.fase ?? 0);
+    else if (pedidoOnline.jogo === "limiar") jogarModo(pedidoOnline.wilddraw?.modo ?? "expedicao", 0, pedidoOnline.wilddraw);
     else jogar();
   });
 
@@ -551,6 +692,7 @@ export default function GamesPage() {
   }, [pedidoOnline, salaPronta, erroSala, fecharSala]);
 
   const cancelarOnline = () => {
+    setEntradaWilddrawAtiva(null);
     if (!pedidoOnline) return;
     setPedidoOnline(null);
     setErroSala(null);
@@ -558,10 +700,12 @@ export default function GamesPage() {
   };
 
   const sair = () => {
+    setEntradaWilddrawAtiva(null);
     setSerieFormula(null);
     setCopaMista(null);
     setAberto(null);
-    navegar(abaUrl("biblioteca"), { replace: true });
+    if (partida?.jogo === "limiar" && !modoTela) navegar("/gestao/games?aba=biblioteca&jogo=limiar", { replace: true });
+    else navegar(abaUrl("biblioteca"), { replace: true });
     setPartida(null);
     setCopa(null);
     clienteSala.current?.enviar({ t: "fase", emPartida: false });
@@ -570,7 +714,7 @@ export default function GamesPage() {
 
   // Fim de uma partida: guarda na conta (recorde, conquistas) e, na Copa, soma a colocação na tabela.
   const aoTerminar = useCallback((r: ResultadoBombas & { pontos?: number[] }) => {
-    if (!partida || r.retomadaDeSlot) return;
+    if (!partida || r.retomadaDeSlot || partida.localOfflineWilddraw) return;
     const chegada = partida.jogo === "micro" && chegadaFormula.current?.inicio === partida.inicio ? chegadaFormula.current.ids : null;
     const lugares = chegada?.length === partida.vagas.length
       ? partida.vagas.map((_, i) => chegada.indexOf(i) + 1)
@@ -621,7 +765,7 @@ export default function GamesPage() {
   // Só Bombardeio oferece entrada durante a campanha; as demais partidas mantêm vagas fixas.
   useEffect(() => {
     if (partida?.jogo !== "bombas") return;
-    const candidatos: VagaBombas[] = (partida.modo === "campanha" ? sala?.jogadores ?? [] : []).filter(j => j.vaga > 0 && j.conectado).map(j => ({ nome: j.nome.split(" ")[0], bot: null, avatar: lerAvatar(j.avatar, j.idUsuario), controle: j.vaga }));
+    const candidatos: VagaBombas[] = (partida.modo === "campanha" ? sala?.jogadores ?? [] : []).filter(j => j.vaga > 0 && j.conectado).map(j => ({ nome: nomeExibicaoJogo(j.nome), bot: null, avatar: lerAvatar(j.avatar, j.idUsuario), controle: j.vaga }));
     const temLocal = partida.vagas.some(v => !v.reserva && v.controle === undefined && v.gamepad === undefined);
     const livresPads = pads.filter(p => !partida.vagas.some(v => v.gamepad === p.indice));
     (partida.modo === "campanha" ? livresPads.slice(temLocal ? 1 : 0) : []).forEach(p => candidatos.push({ nome: `Controle ${p.indice + 1}`, bot: null, avatar: avatarDaVaga(p.indice, null), gamepad: p.indice }));
@@ -639,6 +783,65 @@ export default function GamesPage() {
     });
     if (mudou) setPartida(p => p ? { ...p } : p);
   }, [partida, sala?.jogadores, pads, modoTela]);
+
+  // Depois da reconexão, reenvia somente vagas já admitidas, sem mudar o motor.
+  // Uma conta nova nunca recebe a vaga antiga: o servidor a reserva até o lobby.
+  useEffect(()=>{
+    if(partida?.jogo!=="limiar"||sala?.estado!=="conectado")return;
+    const elenco=partida.vagas.map(v=>({nome:v.nome,bot:v.bot,avatar:v.avatar}));
+    partida.vagas.forEach((v,i)=>{
+      if(v.controle===undefined||!sala.jogadores.some(j=>j.vaga===v.controle&&j.conectado))return;
+      clienteSala.current?.enviar({t:"para",vaga:v.controle,d:{k:"lugar",indice:i,cor:CORES_JOGADORES[i],jogo:"limiar",modo:partida.modo}});
+      transmissor.current?.partida(v.controle,{jogo:"limiar",modo:partida.modo,cenario:partida.cenario,vagas:elenco,eu:i,vitoriasParaVencer:partida.vitorias,numero:partida.numero,soControle:modoTela});
+      clienteSala.current?.enviar({t:"para",vaga:v.controle,d:{k:"fase",fase:faseWilddrawRef.current}});
+    });
+  },[partida,sala?.estado,sala?.jogadores,modoTela]);
+
+  // O diálogo permanece o mesmo até o canvas real da partida estar pronto.
+  useEffect(() => {
+    if (entradaWilddrawAtiva===null || partida?.jogo!=="limiar") return;
+    let frame=0;
+    const checar=()=>{
+      const canvas=document.querySelector<HTMLCanvasElement>(".wilddraw-moldura canvas[data-visual]");
+      if(canvas?.isConnected && canvas.width>0 && canvas.height>0){
+        setEntradaWilddrawAtiva(null);
+      }else frame=requestAnimationFrame(checar);
+    };
+    frame=requestAnimationFrame(checar);
+    return ()=>cancelAnimationFrame(frame);
+  },[entradaWilddrawAtiva,partida?.jogo]);
+  const iniciarWilddrawNesteAparelho=async(solicitacao:PedidoWilddraw)=>{
+    if(!permitePartidaLocalOfflineWilddraw(solicitacao)||iniciandoEvento.current||menuId!=="limiar")return;
+    iniciandoEvento.current=true;som.destravar();
+    const origem=contextoOfflineWilddraw.current;
+    setEstadoEvento({carregando:true,mensagem:"Preparando a partida neste aparelho…"});
+    try{
+      const modulo=await carregarWilddraw();
+      if(contextoOfflineWilddraw.current.dono!==origem.dono||contextoOfflineWilddraw.current.menuId!==origem.menuId)return;
+      const elenco:VagaBombas[]=[{nome:nomeExibicaoJogo(usuario?.nome,"Você"),bot:null,avatar:avatarEntradaWilddraw}];
+      padsJogando.slice(0,7).forEach(i=>elenco.push({nome:"Controle "+(i+1),bot:null,avatar:avatarDaVaga(elenco.length,null),gamepad:i}));
+      const totalBots=Math.min(cfg.bots,8-elenco.length);for(let n=0;n<totalBots;n++)elenco.push({nome:nomeBotNordTool(elenco,sementeBotPartida),bot:cfg.dificuldade,avatar:avatarDaVaga(elenco.length,null)});
+      fecharSala();setPedidoOnline(null);setErroSala(null);setCopa(null);setCopaMista(null);setSerieFormula(null);
+      setMotorWilddraw(()=>modulo.default);setModoTela(false);setEuJogo(true);setOndeJogar("tela");
+      setVoltaEventos(solicitacao.modo!=="expedicao");setEntradaWilddrawAtiva(performance.now());
+      comecar(1,null,elenco,solicitacao.modo,0,solicitacao,true);setEstadoEvento({});
+    }catch{
+      if(contextoOfflineWilddraw.current.dono===origem.dono&&contextoOfflineWilddraw.current.menuId===origem.menuId)setEstadoEvento({mensagem:"Não foi possível abrir a arena offline. Prepare o jogo uma vez com conexão."});
+    }finally{iniciandoEvento.current=false;}
+  };
+  const entradaWilddraw=entradaWilddrawAtiva===null?null:<EntradaWilddraw key={entradaWilddrawAtiva}
+    avatar={avatarEntradaWilddraw} idUsuario={usuario?.id}
+    aguardandoRede={!!pedidoOnline&&apresentacaoPronta&&!salaPronta}
+    preparandoArena={!!partida||apresentacaoPronta&&!MotorWilddraw}
+    erro={pedidoOnline?erroSala:null}
+    jogarNesteAparelho={erroSala&&permitePartidaLocalOfflineWilddraw(pedidoOnline?.wilddraw)?()=>void iniciarWilddrawNesteAparelho(pedidoOnline!.wilddraw!):undefined}
+    cancelar={()=>{if(partida?.jogo==="limiar"){fecharSala();sair();}else cancelarOnline();}}
+    tentarNovamente={()=>{
+      if(!pedidoOnline)return;
+      const ate=performance.now()+DURACAO_ENTRADA_WILDDRAW;
+      setErroSala(null);setEntradaWilddrawAtiva(ate);setPedidoOnline({...pedidoOnline,apresentacaoAte:ate});
+      if(sala?.estado!=="conectado")void abrirSala("limiar");
+    }}/>;
 
   if (podio) {
     return (
@@ -663,12 +866,12 @@ export default function GamesPage() {
       placarSobreposto: !["bombas", "cartas", "domino", "micro", "run"].includes(partida.jogo),
       umaRodada: !!copaMista || !!serieFormula,
       onSair: sair,
-      onCoopLocal: !sala && !copaMista ? () => entrarModoTela(partida.jogo) : undefined,
+      onCoopLocal: !sala && !copaMista && !partida.localOfflineWilddraw ? () => entrarModoTela(partida.jogo) : undefined,
       onFim: aoTerminar,
       remotas: sala ? remotas : undefined,
       slotsMotivo: copa || serieFormula ? "Os slots salvam uma partida avulsa, não a sequência da Copa." : undefined,
       slotsBloqueados: sala ? sala.estado !== "conectado" || sala.jogadores.some(j=>j.vaga>0&&j.conectado) : undefined,
-      onFase: (f: FaseBombas) => paraTodos({ k: "fase", fase: f }),
+      onFase: (f: FaseBombas) => { if(partida.jogo==="limiar")faseWilddrawRef.current=f;paraTodos({ k: "fase", fase: f }); },
       onQuadros: sala ? (q: { n: number; eventos: unknown[]; meta: MetaEspelho; quadro: (i: number) => unknown }) => {
         partida.vagas.forEach((v, i) => { if (v.controle !== undefined) transmissor.current?.quadro(v.controle, { n: q.n, s: q.quadro(i), ev: q.eventos, m: q.meta }); });
       } : undefined,
@@ -679,10 +882,12 @@ export default function GamesPage() {
       acaoFim: copa ? (copaAcabou
         ? { rotulo: "Ver o pódio", aoClicar: () => encerrarCopa(copa) }
         : serieFormula ? { rotulo: "Largar agora", aoClicar: () => comecar(partida.numero + 1) } : { rotulo: `Próxima partida (${copa.partidas.length + 1}/${copa.rodadas})`, aoClicar: () => comecar(partida.numero + 1) })
-        : novosJogadores ? { rotulo: "Começar com quem entrou", aoClicar: () => comecar(partida.numero + 1) } : undefined,
+        : novosJogadores ? { rotulo: "Começar com quem entrou", aoClicar: () => partida.jogo==="limiar"
+          ?comecar(partida.numero+1,null,undefined,partida.modo,0,{modo:partida.modo as ModoLimiar,bioma:partida.modo==="expedicao"?campanha.bioma:undefined,capitulo:partida.capituloReplayWilddraw&&partida.capituloWilddraw&&partida.sementeWilddraw!==undefined?{raiz:partida.sementeWilddraw,capitulo:partida.capituloWilddraw,bioma:partida.cenario as BiomaLimiar,qualidadeCampoV2:partida.qualidadeCampoV2}:undefined,capituloReplay:partida.capituloReplayWilddraw,evento:partida.eventoWilddraw,reliquia:partida.reliquiaWilddraw})
+          :comecar(partida.numero+1) } : undefined,
     };
-    return (
-      partida.jogo === "hexagonos" ? (
+    return (<>{entradaWilddraw}
+      {partida.jogo === "hexagonos" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando a arena 3D…</div>}>
           <SumoHexagonos key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoHex} cenario={partida.cenario as CenarioHex} {...comuns} />
         </Suspense>
@@ -777,8 +982,33 @@ export default function GamesPage() {
           <DefesaBase key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoDefesa} mapa={partida.cenario as MapaDefesa} {...comuns} />
         </Suspense>
       ) : partida.jogo === "limiar" ? (
-        <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Abrindo Arqueiros…</div>}>
-          <LimiarDosArcos key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoLimiar} bioma={partida.cenario as BiomaLimiar} {...comuns} />
+        <Suspense fallback={entradaWilddrawAtiva===null?<CarregamentoWilddraw tipo="fase" texto="Preparando a arena…"/>:null}>
+          <ArenaWilddraw preferenciaBiotipo={ajustesBiotipoWilddraw} idUsuarioSaldo={usuario?.id}
+            checkpointSalaWilddraw={partida.checkpointSalaWilddraw}
+            onFalhaCheckpointSalaWilddraw={()=>{setPartida(null);setPedidoOnline(null);setErroSala("Checkpoint incompatível. A sala foi preservada.");}}
+            onCheckpointSalaWilddraw={sala?.estado==="conectado"&&!idReplay&&!partida.localOfflineWilddraw&&!partida.capituloReplayWilddraw&&!partida.eventoWilddraw?.edicao&&usuario?.id?estado=>{
+              const cliente=clienteSala.current;
+              if(!cliente||enviandoCheckpointRef.current||!cliente.ingresso.anfitriao)return;
+              const pacote=pacoteCheckpointSalaWilddraw(sala.codigo,usuario.id,modoTela,partida,sala.jogadores,estado);
+              if(!pacote)return;enviandoCheckpointRef.current=true;
+              void mensagensCheckpointSalaWilddraw(pacote).then(msgs=>{
+                if(clienteSala.current===cliente&&partidaCheckpointRef.current?.jogo==="limiar"&&partidaCheckpointRef.current.inicio===partida.inicio&&partidaCheckpointRef.current.numero===partida.numero)cliente.enviarCheckpointWilddraw(msgs);
+              }).catch(()=>undefined).finally(()=>{enviandoCheckpointRef.current=false;});
+            }:undefined}
+            vagasPendentesWilddraw={sala?.estado==="conectado"&&!idReplay&&!partida.capituloReplayWilddraw&&!partida.eventoWilddraw?.treinoEvento?()=>vagas.filter(v=>v.controle!==undefined&&!partida.vagas.some(atual=>atual.controle===v.controle)):undefined}
+            aoAdmitirWilddraw={i=>{
+              const entrada=partida.vagas[i];if(entrada?.controle===undefined)return;
+              remotas.soltar(entrada.controle); // não reaproveitar comandos enviados enquanto aguardava
+              paraVaga(entrada.controle,{k:"lugar",indice:i,cor:CORES_JOGADORES[i],jogo:"limiar",modo:partida.modo});
+              const elenco=partida.vagas.map(v=>({nome:v.nome,bot:v.bot,avatar:v.avatar}));
+              partida.vagas.forEach((v,k)=>{if(v.controle!==undefined)transmissor.current?.partida(v.controle,{jogo:"limiar",modo:partida.modo,cenario:partida.cenario,vagas:elenco,eu:k,vitoriasParaVencer:partida.vitorias,numero:partida.numero,soControle:modoTela});});
+              paraVaga(entrada.controle,{k:"fase",fase:"jogando"});
+              setPartida(p=>p===partida?{...p}:p);
+            }}
+            key={idReplay??partida.numero} sementeInicial={partida.sementeWilddraw} capituloInicial={partida.capituloWilddraw} qualidadeCampoV2={partida.qualidadeCampoV2} capituloReplay={partida.capituloReplayWilddraw} evento={partida.eventoWilddraw} reliquia={partida.reliquiaWilddraw} aoLiberarCapitulo={aoLiberarCapitulo} vagas={partida.vagas} modo={partida.modo as ModoLimiar} bioma={partida.cenario as BiomaLimiar} {...comuns}
+            {...(idReplay?{enviarReplay,onFim:undefined,onCoopLocal:undefined,slotsMotivo:"Eventos com ranking não permitem carregar ou salvar a partida.",acaoFim:{rotulo:"Voltar aos eventos",aoClicar:sair},
+              avisoFim:<div className="mt-3 text-sm" role="status">{estadoEvento.mensagem}{estadoEvento.repetir&&<button type="button" className="ml-2 underline" onClick={estadoEvento.repetir}>Tentar salvar novamente</button>}</div>}:undefined)}
+            {...(partida.eventoWilddraw?.treinoEvento?{onFim:undefined,onCoopLocal:undefined,slotsMotivo:"Treino local não salva slots nem registra ranking.",acaoFim:{rotulo:"Voltar aos eventos",aoClicar:sair}}:undefined)} />
         </Suspense>
       ) : partida.jogo === "torres" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
@@ -820,14 +1050,14 @@ export default function GamesPage() {
             if (m === "campanha") {
               const humanos = lista.filter(v => !v.bot && !v.reserva);
               lista = Array.from({ length: 8 }, (_, i) => humanos[i] ?? { nome: "Aperte Start", bot: null, avatar: avatarDaVaga(i, null), reserva: true, controle: 100 + i });
-            } else { vagasDaArenaBombas.current = [...lista]; if (partida.numero === 1) setCopa(cfg.formato === "unica" ? null : novaCopa(cfg.formato, lista.map((v, i) => `P${i + 1} · ${v.nome}`))); }
+            } else { vagasDaArenaBombas.current = [...lista]; if (partida.numero === 1) setCopa(cfg.formato === "unica" ? null : novaCopa(cfg.formato, lista.map(v => v.nome))); }
             setPartida(p => p ? { ...p, modo: m, cenario: cfg.cenario, vagas: lista, vitorias: m === "campanha" ? 1 : cfg.vitorias } : p);
           }} /></Suspense>
-      )
-    );
+      )}
+    </>);
   }
 
-  const configuracoesGames = painelControles && <PainelControles onFechar={() => setPainelControles(false)} acoesGerais={
+  const configuracoesGames = painelControles && <PainelControles onFechar={() => setPainelControles(false)} acoesGerais={<>
     <section aria-label="Ações do Nord Games" className="flex flex-wrap gap-2">
       {!modoTela && <button type="button" data-tutorial="games-modo-tela" onClick={() => { setPainelControles(false); entrarModoTela(); }}
         className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-bold hover:bg-white/20">
@@ -845,19 +1075,22 @@ export default function GamesPage() {
         Para usar o celular como controle Bluetooth do PC, atualize o app em Configurações → App Android.
       </p>}
     </section>
-  } />;
+  </>} />;
 
   if (menuDoJogo) {
     const salaDoJogo = sala?.jogo === menuDoJogo.id ? sala : null;
     const pedido = pedidoOnline?.jogo === menuDoJogo.id ? pedidoOnline : null;
     const conectando = !!pedido && !erroSala;
-    const abrirOnline = (tipo: PedidoOnline["tipo"] = "normal", fase?: number) => {
+    const abrirOnline = (tipo: PedidoOnline["tipo"] = "normal", fase?: number, wilddraw?: PedidoWilddraw) => {
       if (conectando) return;
       som.destravar();
       setEuJogo(true);
       setOndeJogar("celulares");
       setErroSala(null);
-      setPedidoOnline({ jogo: menuDoJogo.id, tipo, fase });
+      const apresentacaoAte = menuDoJogo.id === "limiar" ? performance.now() + DURACAO_ENTRADA_WILDDRAW : undefined;
+      // O efeito de preparação acompanha o pedido e não libera a partida antes do módulo.
+      if(apresentacaoAte!==undefined)setEntradaWilddrawAtiva(apresentacaoAte);
+      setPedidoOnline({ jogo: menuDoJogo.id, tipo, fase, apresentacaoAte, wilddraw });
       if (salaDoJogo?.estado !== "conectado") void abrirSala(menuDoJogo.id);
     };
     const estadoOnline = pedido && <div className="flex flex-wrap justify-between gap-2 rounded-lg border border-white/20 bg-slate-950/90 px-3 py-2 text-sm text-white">
@@ -867,6 +1100,62 @@ export default function GamesPage() {
         <button type="button" onClick={cancelarOnline} className="min-h-11 font-bold underline">Cancelar</button>
       </div>
     </div>;
+    if (menuDoJogo.id === "limiar") {
+      const vagasPreparadas = 1 + vagas.filter(v => v.bot || v.gamepad !== undefined).length;
+      const voltarAoCatálogo = () => { cancelarOnline(); setVoltaEventos(false);setEstadoEvento({});navegar(abaUrl("biblioteca"), { replace: true }); };
+      const jogarWilddraw = async (solicitacao:PedidoWilddraw) => {
+        const evento=solicitacao.evento,edicao=evento?.edicao;
+        if(solicitacao.treinoEvento||evento?.treinoEvento){
+          if(iniciandoEvento.current||conectando)return;
+          if(!usuario?.id){setEstadoEvento({mensagem:"Entre na sua conta para receber fichas de participação local."});return;}
+          const treino=edicao?gerarPedidoTreinoEventoWilddraw(edicao,new Date()):undefined;
+          if(!treino?.evento||!treino.bioma||!treino.evento.treinoEvento){setEstadoEvento({mensagem:"Esta edição não está disponível para treino."});return;}
+          iniciandoEvento.current=true;som.destravar();
+          setEstadoEvento({carregando:true,mensagem:"Preparando treino local."});
+          try{
+            const modulo=await carregarWilddraw();setMotorWilddraw(()=>modulo.default);
+            fecharSala();setPedidoOnline(null);setErroSala(null);setCopa(null);setCopaMista(null);setSerieFormula(null);
+            setModoTela(false);setOndeJogar("tela");setVoltaEventos(true);setEstadoEvento({});
+            setPartida({jogo:"limiar",vagas:[{nome:usuario.nome??"Arqueiro",bot:null,avatar:avatarEntradaWilddraw}],modo:treino.modo,
+              cenario:treino.bioma,vitorias:1,dificuldade:cfg.dificuldade,inicio:Date.now(),numero:1,
+              sementeWilddraw:treino.evento.semente,eventoWilddraw:treino.evento});
+          }catch{setEstadoEvento({mensagem:"Não foi possível preparar o treino local."});}
+          finally{iniciandoEvento.current=false;}
+          return;
+        }
+        if(!edicao||!evento){setEstadoEvento({});if(!navigator.onLine&&permitePartidaLocalOfflineWilddraw(solicitacao)){await iniciarWilddrawNesteAparelho(solicitacao);return;}abrirOnline("normal",undefined,solicitacao);return;}
+        if(iniciandoEvento.current||conectando)return;
+        if(!navigator.onLine){setEstadoEvento({mensagem:"O ranking oficial exige conexão. Escolha o treino local ou outro modo."});return;}
+        if(!usuario?.id){setEstadoEvento({mensagem:"Entre na sua conta para disputar o ranking."});return;}
+        iniciandoEvento.current=true;
+        som.destravar();
+        setEstadoEvento({carregando:true,mensagem:"Reservando sua tentativa de hoje…"});
+        try{
+          const modulo = await carregarWilddraw(); setMotorWilddraw(() => modulo.default);
+          const t=await wilddrawEventosService.iniciar(edicao);
+          fecharSala();setPedidoOnline(null);setErroSala(null);setCopa(null);setCopaMista(null);setSerieFormula(null);
+          setVoltaEventos(true);setEstadoEvento({});
+          setPartida({jogo:"limiar",vagas:[{nome:usuario.nome??"Arqueiro",bot:null,avatar:avatarEntradaWilddraw}],modo:t.modo,
+            cenario:t.bioma,vitorias:1,dificuldade:cfg.dificuldade,inicio:Date.now(),numero:1,
+            sementeWilddraw:t.semente,eventoWilddraw:{...evento,semente:t.semente,limite:t.limite},tentativaWilddraw:t.idTentativa});
+        }catch(e){
+          setEstadoEvento({mensagem:e instanceof ApiError&&e.cdErro==="WILDDRAW_TENTATIVA_DIARIA"?"Você já usou sua tentativa de hoje.":e instanceof ApiError&&e.cdErro==="WILDDRAW_EVENTO_INDISPONIVEL"?"Esta edição não está disponível.":"Não foi possível iniciar o evento agora."});
+        }finally{iniciandoEvento.current=false;}
+      };
+      return <>{entradaWilddraw}
+        <Suspense fallback={<CarregamentoWilddraw tipo="abertura" voltar={voltarAoCatálogo}/>}>
+          <HubArqueiros
+            preferenciaBiotipo={ajustesBiotipoWilddraw} idUsuario={usuario?.id} nomeJogador={usuario?.nome} avatarJogador={avatarEntradaWilddraw} campanha={campanha} capitulos={historicoCampanha} conectando={conectando||!!estadoEvento.carregando} podePareo={vagasPreparadas>1}
+            voltar={voltarAoCatálogo} jogar={p => void jogarWilddraw(p)} abrirEventos={voltaEventos} avisoEvento={estadoEvento.mensagem}
+            aoRestaurarMetadados={()=>{const salvo=lerCampanhaWilddraw(armazenamentoJogos(),dono);if(salvo)setProgressoWilddraw({dono,valor:salvo});setPreferenciaBiotipoWilddraw({idUsuario:usuario?.id,valor:lerBiotipoWilddraw(usuario?.id),persistido:true});}}
+            entrada={pedido ? {
+              chave: pedido.apresentacaoAte ?? 0, avatar: avatarEntradaWilddraw, idUsuario: usuario?.id,
+              aguardandoRede: apresentacaoPronta && !salaPronta, preparandoArena: apresentacaoPronta && !MotorWilddraw, erro: erroSala, cancelar: cancelarOnline,
+              tentarNovamente: () => abrirOnline(pedido.tipo, pedido.fase, pedido.wilddraw), jogarNesteAparelho: erroSala&&permitePartidaLocalOfflineWilddraw(pedido.wilddraw)?()=>void iniciarWilddrawNesteAparelho(pedido.wilddraw!):undefined,
+            } : undefined}
+            bots={cfg.bots} maxBots={Math.max(0,8-Math.max(1,humanos))} mudarBots={bots=>setCfg({...cfg,bots})} />
+        </Suspense>{estadoEvento.carregando&&iniciandoEvento.current&&<CarregamentoWilddraw tipo="fase" texto={estadoEvento.mensagem??"Preparando a arena."}/>}</>;
+    }
     let faseSalvaBombas = 0;
     if (menuDoJogo.id === "bombas") {
       try { faseSalvaBombas = Math.min(8, Math.max(0, Number.parseInt(localStorage.getItem("nord-bombas-checkpoint-v1") ?? "", 10) || 0)); } catch { /* sem armazenamento */ }
@@ -908,10 +1197,10 @@ export default function GamesPage() {
   const classeFiltro = (ativo: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold focus-visible:outline-cyan-300 ${ativo ? "bg-cyan-300 text-slate-950" : "bg-white/5 text-white/80 ring-1 ring-white/10 hover:bg-white/10"}`;
 
   return (
-    <div className="relative isolate min-h-screen overflow-clip text-white">
+    <div className="ng-central-fixa relative isolate text-white">
       <FundoGamer />
-      <div className="relative space-y-6 p-3 sm:p-6">
-        <header className="flex flex-wrap items-center gap-4">
+      <div className="ng-central-moldura relative">
+        <header className="ng-central-cabeca flex flex-wrap items-center gap-4">
           <div className="mr-auto flex min-w-0 items-center gap-3">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fuchsia-500 via-pink-500 to-cyan-400 shadow-[0_0_30px_rgba(217,70,239,.6)]"><Gamepad2 className="h-7 w-7" /></span>
             <div className="min-w-0">
@@ -928,7 +1217,7 @@ export default function GamesPage() {
           )}
         </header>
 
-        <nav aria-label="Seções do Nord Games" className="flex flex-wrap gap-1.5 border-b border-white/10 pb-2">
+        <nav aria-label="Seções do Nord Games" className="ng-central-nav flex flex-wrap gap-1.5 border-b border-white/10 pb-2">
           {([{ id: "inicio", titulo: "Início", Icone: Home }, { id: "biblioteca", titulo: "Biblioteca", Icone: LibraryBig }, { id: "salas", titulo: "Salas disponíveis", Icone: Users }] as const).map(({ id, titulo, Icone }) => {
             const atual = aba === id;
             return (
@@ -941,10 +1230,11 @@ export default function GamesPage() {
           })}
         </nav>
 
+        <div className={"ng-central-conteudo"+(aba==="biblioteca"?" ng-central-biblioteca":"")}>
         {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
           <LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
         ) : (
-          <section aria-labelledby="games-biblioteca" className="space-y-4">
+          <section aria-labelledby="games-biblioteca" className="ng-bib-secao">
             <BibliotecaImportada sessaoSnes={sessaoSnes} key={dono + ":" + podeEmular} dono={dono} podeEmular={podeEmular} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}
               onFecharFicha={() => setFichaImportada(null)} onJogarImportado={registrarRecente} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")}
               filtros={filtros} jogosNativos={lista} abrirNativo={id => { const jogo = lista.find(j => j.id === id); if (jogo) abrirFicha(jogo); }} buscar={busca => setFiltros(atuais => ({ ...atuais, busca }))} limpar={() => setFiltros(FILTROS_CENTRAL)} filtrosVisuais={
@@ -1006,6 +1296,7 @@ export default function GamesPage() {
               )} />
           </section>
         )}
+        </div>
       </div>
 
       {aberto && <FichaJogo key={aberto.id} nome={aberto.nome}
