@@ -20,6 +20,14 @@
 		-Server
 	}
 	root * {{.DIST_DIR}}
+
+	# O APK é um zip por dentro: sem o tipo certo, a imagem do Railway (sem tabela de tipos) o servia como
+	# application/zip e o celular salvava "nordtool.zip". Tipo do Android e download com o nome do arquivo.
+	@apk path *.apk
+	header @apk {
+		Content-Type application/vnd.android.package-archive
+		Content-Disposition attachment
+	}
 	encode gzip zstd
 
 	handle /games-player/snes/* {
