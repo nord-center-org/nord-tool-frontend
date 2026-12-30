@@ -75,6 +75,7 @@ export default function TelaPublica({ subtitulo, children, humor = "normal", tre
             </div>}
             <div className="relative z-10 space-y-6 nt-publica-card rounded-3xl p-6 sm:p-8">
               <div className="nt-publica-card-head text-center">
+                <img src="/icones/icone.svg?v=8" alt="" aria-hidden="true" width={56} height={56} className="nt-simbolo mx-auto mb-3 h-14 w-14 rounded-2xl shadow-lg shadow-blue-600/20 select-none" draggable={false} />
                 <h1 ref={logo} className="nt-logo text-3xl font-black tracking-tight" aria-label="NordTool">
                   {[..."Nord"].map((l, i) => <span key={i} data-letra={l} aria-hidden="true" className="nt-letra text-slate-800" style={{ "--nt-chegada-atraso": `${300 + i * 60}ms`, "--nt-montagem-atraso": `${i * 29}ms` } as CSSProperties}>{l}</span>)}
                   {[..."Tool"].map((l, i) => (

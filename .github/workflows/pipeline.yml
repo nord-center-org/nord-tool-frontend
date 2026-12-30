@@ -56,7 +56,14 @@ jobs:
         env:
           # O build exige a URL da API (vite.config.ts); no CI basta uma URL válida.
           VITE_API_BASE_URL: https://api.exemplo.invalid/api/v1/nord-tool
-        run: npm run build
+        # --manifest só no CI: o manifesto alimenta o orçamento de peso dos games (etapa 307). A imagem e o Railway
+        # fazem o build deles sem o manifesto.
+        run: npm run build -- --manifest
+
+      # Etapa 307 do NordGames: peso de cada jogo (carga fria e quente) contra scripts/orcamento-games.json, no
+      # resumo do job. Só avisa; vira bloqueante (--estrito) quando os pilotos estiverem dentro.
+      - name: Peso dos games
+        run: node scripts/orcamento-games.mjs dist
 
       - name: Testes
         run: npm test

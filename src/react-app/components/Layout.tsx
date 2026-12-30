@@ -214,7 +214,8 @@ export default function Layout() {
       >
         <div className="w-[85vw] max-w-80 md:w-80 flex flex-col h-full">
           <div className="p-6 flex items-center justify-between border-b border-slate-100 bg-white sticky top-0 z-10">
-            <div>
+            <div className="flex items-center gap-2.5">
+              <img src="/icones/icone.svg?v=8" alt="" aria-hidden="true" width={36} height={36} className="h-9 w-9 shrink-0 rounded-[10px] shadow-sm select-none" draggable={false} />
               <h1 className="text-2xl font-black tracking-tight select-none" onClick={() => { if (toqueNoLogo(Date.now())) window.dispatchEvent(new Event(EVENTO_DAVI)); }}>
                 <span className="text-slate-800">Nord</span>
                 <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Tool</span>
@@ -276,17 +277,20 @@ export default function Layout() {
                 </div>
               </div>
             )}
-            {gruposDoMenu.map(group => {
+            {gruposDoMenu.map((group, index) => {
               // A Visão Geral (só Início) fica sempre à mostra; na busca, todo grupo que achou algo abre.
               const fixo = group.items.length === 1 && group.items[0].path === "/";
               const aberto = fixo || buscando || abertos.includes(group.title);
               const idLista = idGrupoMenu(group.title);
               return (
                 <div key={group.title}>
+                  {group.nicho?.id === "obras" && gruposDoMenu[index - 1]?.nicho?.id !== group.nicho.id && (
+                    <p className="mt-2 border-t border-slate-100 px-3 pt-3 text-xs font-bold text-slate-700">{group.nicho.nome}</p>
+                  )}
                   {!fixo && (
                     <button type="button" onClick={() => alternar(group.title)} aria-expanded={aberto} aria-controls={idLista}
                       className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-[11px] font-extrabold uppercase tracking-widest text-slate-400 transition-colors hover:bg-slate-50 hover:text-slate-600">
-                      <span>{group.title}</span>
+                      <span className={group.nicho?.id === "obras" ? "pl-2" : undefined}>{group.title}</span>
                       <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${aberto ? "rotate-180" : ""}`} aria-hidden="true" />
                     </button>
                   )}

@@ -128,7 +128,7 @@ export default function NotificacoesConfig() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="flex min-w-0 items-start gap-2 text-sm font-bold text-slate-700">
                       <Bell className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                      <span>Ativas no app: ele fica ligado em segundo plano e avisa mesmo fechado.</span>
+                      <span>Ativas no app: ele confere os avisos a cada 15 minutos, mesmo fechado, sem aviso fixo na barra.</span>
                     </p>
                     <button type="button" onClick={testar} disabled={!!ocupado}
                       className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">

@@ -3,10 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- v2: avisos nas notificações e o NordTool ativo em segundo plano (volta ao reiniciar o celular). -->
+    <!-- v2: avisos nas notificações, conferidos em segundo plano (v18: tarefa agendada, sem notificação fixa). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- v3: o app se atualiza sozinho (a pessoa só confirma a instalação). -->
@@ -99,14 +98,11 @@
             android:exported="false"
             android:foregroundServiceType="camera|microphone" />
 
+        <!-- v18: tarefa agendada a cada 15 minutos que mostra os avisos novos, sem a notificação fixa "NordTool ativo". -->
         <service
             android:name=".ServicoSegundoPlano"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Mantém o NordTool ativo para mostrar na hora os avisos de demandas, SAC e alterações." />
-        </service>
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver
             android:name=".Atualizador$Resultado"

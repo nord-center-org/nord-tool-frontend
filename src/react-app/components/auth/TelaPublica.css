@@ -37,7 +37,7 @@
   border-color: transparent;
   box-shadow: none;
 }
-.nt-publica-em-transicao :is(.nt-publica-call, .nt-publica-controles, .nt-publica-subtitulo) {
+.nt-publica-em-transicao :is(.nt-publica-call, .nt-publica-controles, .nt-publica-subtitulo, .nt-simbolo) {
   animation: nt-login-recolher .48s cubic-bezier(.36,.02,.48,.98) both;
 }
 .nt-publica-em-transicao .nt-obra-stage { animation: nt-login-canteiro 2.78s ease both; }

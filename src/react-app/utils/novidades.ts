@@ -17,6 +17,26 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-30-logo-nova",
+    data: "2026-12-30",
+    titulo: "Logo nova do NordTool",
+    texto: "O NordTool ganhou uma logo nova: o N com a seta do norte. Ela aparece na aba do navegador, no ícone da tela inicial e na imagem quando você compartilha o link no WhatsApp.",
+  },
+  {
+    id: "2026-12-29-wilddraw-avatar-pintado",
+    data: "2026-12-29",
+    titulo: "Wilddraw: novo arqueiro",
+    texto: "O arqueiro ganhou um visual pintado em 3D, com capa, capuz e arco trabalhados, além de movimentos ligados à partida.",
+    onde: { rotulo: "Nord Games → Wilddraw", caminho: "/gestao/games?aba=biblioteca&jogo=limiar" },
+  },
+  {
+    id: "2026-12-28-catalogo-nichos",
+    data: "2026-12-28",
+    titulo: "Seus módulos, organizados por nicho",
+    texto: "Pessoal, Fitness, Músicos, Games e Obras agora têm seus próprios espaços no menu e no início. Seus acessos, favoritos e endereços continuam os mesmos.",
+    onde: { rotulo: "Início", caminho: "/" },
+  },
+  {
     id: "2026-12-28-wilddraw-rodada1",
     data: "2026-12-28",
     titulo: "Wilddraw: combate em movimento",
@@ -71,6 +91,19 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Quanto gastar no mês que vem",
     texto: "O Resumo do Financeiro agora sugere quanto gastar em cada categoria no próximo mês, pelos seis meses anteriores, e mostra a conta: tendência, meses fora da curva e quanto fica guardado das entradas.",
     onde: { rotulo: "Pessoal → Gestão financeira → Resumo", caminho: "/gestao/financeiro" },
+  },
+  {
+    id: "2026-12-28-app-android-sem-aviso-fixo",
+    data: "2026-12-28",
+    titulo: "App sem o aviso fixo \"NordTool ativo\"",
+    texto: "O app Android 1.2.0.1 continua mostrando os avisos do NordTool com ele fechado, agora sem a notificação fixa na barra. Os avisos são conferidos a cada 15 minutos. Atualize o app.",
+  },
+  {
+    id: "2026-12-28-marketing-estudio-ia",
+    data: "2026-12-28",
+    titulo: "Estúdio IA no Marketing",
+    texto: "O Marketing ganhou um Estúdio IA para gerar imagens e vídeos curtos com modelos abertos, assim que o servidor de IA do NordTool for ligado. Cada modelo mostra se permite uso comercial.",
+    onde: { rotulo: "Gestão Individual → Marketing → Gerar peça", caminho: "/gestao/marketing?aba=gerar" },
   },
   {
     id: "2026-12-27-financeiro-recorrentes",
