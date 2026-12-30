@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {Box3,Vector3} from "three";
+import {montarMobBrejo} from "./modeloBestiarioBrejo.ts";
+import {animacoesMob,controlarAnimacaoMob} from "./animacoesMobWilddraw.ts";
+test("Sapo da Taboa: impulsão das pernas, garganta inflada, língua e colapso",()=>{
+ const g=montarMobBrejo("sapo-taboa"),tocar=controlarAnimacaoMob(g,"brejo-sinos"),dur=animacoesMob(g.name,"brejo-sinos");assert.ok(tocar&&dur);
+ const p=(n:string)=>{const o=g.getObjectByName("sapo-taboa:"+n);assert.ok(o,n);return o;};
+ const corpo=p("corpo"),perna=p("perna:1"),lingua=p("lingua"),garganta=p("garganta");
+ const box=()=>{g.updateWorldMatrix(true,true);return new Box3().setFromObject(g,true);};
+ const piso=box().min.y,base=corpo.position.clone(),escala=garganta.scale.clone();
+ tocar("Caminhada",.27);assert.ok(perna.rotation.x>.5&&Math.abs(box().min.y-piso)<.003);
+ tocar("Caminhada",.60);assert.ok(perna.rotation.x<-.8&&box().min.y>piso+.15);
+ const x=corpo.getWorldPosition(new Vector3());tocar("Caminhada",.60+dur.Caminhada);assert.ok(x.distanceTo(corpo.getWorldPosition(new Vector3()))<.001);
+ tocar("Ataque",.46);assert.ok(garganta.scale.x>escala.x*1.5);
+ tocar("Ataque",.67);assert.ok(lingua.visible&&lingua.scale.z>.9);
+ tocar("Ataque",dur.Ataque);assert.ok(!lingua.visible&&corpo.position.distanceTo(base)<.002);
+ tocar("Morte",dur.Morte);assert.ok(corpo.rotation.z<-1.2&&Math.abs(box().min.y-piso)<.003);
+ tocar(undefined);assert.ok(corpo.position.distanceTo(base)<.002&&garganta.scale.distanceTo(escala)<.001);
+});
