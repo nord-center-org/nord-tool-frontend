@@ -1,7 +1,7 @@
 import type { Entrada } from "./bombas.ts";
 import { pistaDe, dist, angulo, LARGURA_PISTA, LARGURA_RAMPA, GRAVIDADE, lateralEm, posicaoMovel, estadoGeiser, noTrecho, chaoEm, pontoDoLooping } from "./kartNatalPistas.ts";
 import { VEL_MAX, RAIO_ARENA, RAIO_KART, NIVEIS_DRIFT, TURBO_DO_NIVEL, desempenho, atualizarIndice, type EstadoKart, type Kart } from "./kartNatalEstado.ts";
-import { usarItem, atingir, sortearItem } from "./kartNatalItens.ts";
+import { usarItem, atingir, sortearItem, chaoDoPonto } from "./kartNatalItens.ts";
 const cruzou = (antes: number, depois: number, alvo: number) => antes < alvo && depois >= alvo && depois - antes < 10;
 
 function reaparecer(e: EstadoKart, k: Kart) {
@@ -37,6 +37,13 @@ function trechosEspeciais(e: EstadoKart, k: Kart, ent: Entrada) {
     return true;
   }
   return false;
+}
+
+// Verifica altura real do objeto somente depois do teste XZ. Caixas flutuam acima do solo;
+// oleo ocupa apenas a superficie. A altura de um fosso nao representa uma superficie valida.
+function aoAlcanceVertical(e: EstadoKart, k: Kart, p: { x: number; z: number }, offset: number, tolerancia: number) {
+  const chao = chaoDoPonto(e, p.x, p.z);
+  return chao > -50 && Math.abs(k.y - chao - offset) <= tolerancia;
 }
 
 export function mover(e: EstadoKart, k: Kart, ent: Entrada) {
@@ -107,12 +114,12 @@ export function mover(e: EstadoKart, k: Kart, ent: Entrada) {
   if (ent.b && !k.usarAnterior && !girando) usarItem(e, k);
   k.usarAnterior = ent.b;
   for (const c of e.caixas) {
-    if (e.passo < c.voltaEm || dist(c, k) > 1.4) continue;
+    if (e.passo < c.voltaEm || dist(c, k) > 1.4 || !aoAlcanceVertical(e, k, c, 0.6, 1.6)) continue;
     c.voltaEm = e.passo + 180;
     if (!k.item) { k.item = sortearItem(e, k); e.eventos.push({ tipo: "caixa", jogador: k.id, item: k.item }); }
   }
-  for (const o of e.oleos) if (o.ate > e.passo && dist(o, k) < 1.3) { o.ate = 0; atingir(e, k, 45); }
-  for (const f of e.falsas) if (f.ate > e.passo && dist(f, k) < 1.4 && e.passo >= k.fantasmaAte) { f.ate = 0; e.eventos.push({ tipo: "explosao", x: f.x, z: f.z, y: k.y }); atingir(e, k, 55); }
+  for (const o of e.oleos) if (o.ate > e.passo && dist(o, k) < 1.3 && aoAlcanceVertical(e, k, o, 0, 0.75)) { o.ate = 0; atingir(e, k, 45); }
+  for (const f of e.falsas) if (f.ate > e.passo && dist(f, k) < 1.4 && e.passo >= k.fantasmaAte && aoAlcanceVertical(e, k, f, 0.6, 1.6)) { f.ate = 0; e.eventos.push({ tipo: "explosao", x: f.x, z: f.z, y: k.y }); atingir(e, k, 55); }
   for (let i = e.alvos.length - 1; i >= 0; i--) {
     if (dist(e.alvos[i], k) < 1.6) { e.eventos.push({ tipo: "alvo", x: e.alvos[i].x, z: e.alvos[i].z }); e.alvos.splice(i, 1); k.estouros++; }
   }
