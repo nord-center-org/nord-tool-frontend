@@ -3,6 +3,8 @@
  * (quando aparece, estilo, lado, tamanho), vibração e o controle de videogame (gamepad).
  */
 import type { Direcao } from "./bombas.ts";
+import { lerSessao } from "../sessao.ts";
+import { LAYOUT_TOQUE_PADRAO, validarLayoutsToque, type LayoutsToque, type BaseAnalogicoToque } from "./layoutToque.ts";
 
 export type AcaoControle = Direcao | "a" | "b" | "pausa";
 export const ACOES: AcaoControle[] = ["cima", "baixo", "esquerda", "direita", "a", "b", "pausa"];
@@ -17,10 +19,17 @@ export interface ConfigControles {
   naTela: "auto" | "sempre" | "nunca";
   /** Analógico (arrasta o polegar, o pino segue o dedo) ou setas fixas (toca em cada seta). */
   estilo: "analogico" | "setas";
-  baseAnalogico: "fixa" | "dinamica";
+  baseAnalogico: BaseAnalogicoToque;
+  versaoToque: 2;
+  layoutPersonalizado: boolean;
+  layoutsToque: LayoutsToque;
+  zonaMortaToque: number;
+  sensibilidadeToque: number;
   /** Canhoto: direcional à direita e botões à esquerda. */
   canhoto: boolean;
   tamanho: "p" | "m" | "g";
+  /** Opacidade dos controles sobrepostos (20–100%). */
+  opacidade: number;
   vibrar: boolean;
   /** Gamepad: troca A e B (para controles com o layout invertido). */
   gamepadTrocarAB: boolean;
@@ -39,7 +48,7 @@ export const TECLAS_PADRAO: Record<AcaoControle, string[]> = {
 };
 
 export const CONFIG_PADRAO: ConfigControles = {
-  teclas: TECLAS_PADRAO, naTela: "auto", estilo: "analogico", baseAnalogico: "fixa", canhoto: false, tamanho: "m", vibrar: true, gamepadTrocarAB: false, zonaMorta: 0.25,
+  teclas: TECLAS_PADRAO, naTela: "auto", estilo: "analogico", baseAnalogico: "fixa", versaoToque: 2, layoutPersonalizado: false, layoutsToque: LAYOUT_TOQUE_PADRAO, zonaMortaToque: .12, sensibilidadeToque: 1, canhoto: false, tamanho: "m", opacidade: 55, vibrar: true, gamepadTrocarAB: false, zonaMorta: 0.25,
 };
 
 const CHAVE = "nord-games-controles";
@@ -60,22 +69,37 @@ export function validarConfig(bruto: unknown): ConfigControles {
   }
   const um = <T extends string>(v: unknown, opcoes: readonly T[], padrao: T): T => (opcoes.includes(v as T) ? (v as T) : padrao);
   const zona = typeof o.zonaMorta === "number" && Number.isFinite(o.zonaMorta) ? Math.min(0.8, Math.max(0.2, o.zonaMorta)) : CONFIG_PADRAO.zonaMorta;
+  const limitar = (v: unknown, min: number, max: number, padrao: number) => typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : padrao;
   return {
     teclas,
     naTela: um(o.naTela, ["auto", "sempre", "nunca"] as const, CONFIG_PADRAO.naTela),
     estilo: um(o.estilo, ["analogico", "setas"] as const, CONFIG_PADRAO.estilo),
-    baseAnalogico: um(o.baseAnalogico, ["fixa", "dinamica"] as const, CONFIG_PADRAO.baseAnalogico),
+    // O antigo "dinamico (infinito)" acompanha o dedo; preservamos esse comportamento.
+    baseAnalogico: o.versaoToque !== 2 && o.baseAnalogico === "dinamica" ? "infinita" : um(o.baseAnalogico, ["fixa", "dinamica", "infinita"] as const, CONFIG_PADRAO.baseAnalogico),
+    versaoToque: 2,
+    layoutPersonalizado: o.layoutPersonalizado === true,
+    layoutsToque: validarLayoutsToque(o.layoutsToque),
+    zonaMortaToque: limitar(o.zonaMortaToque, .02, .45, CONFIG_PADRAO.zonaMortaToque),
+    sensibilidadeToque: limitar(o.sensibilidadeToque, .5, 2, CONFIG_PADRAO.sensibilidadeToque),
     canhoto: o.canhoto === true,
     tamanho: um(o.tamanho, ["p", "m", "g"] as const, CONFIG_PADRAO.tamanho),
+    opacidade: typeof o.opacidade === "number" && Number.isFinite(o.opacidade) ? Math.max(20, Math.min(100, Math.round(o.opacidade))) : CONFIG_PADRAO.opacidade,
     vibrar: o.vibrar !== false,
     gamepadTrocarAB: o.gamepadTrocarAB === true,
     zonaMorta: zona,
   };
 }
 
-export function carregarConfig(): ConfigControles {
+export function chaveConfigControles(idUsuario?: number): string {
+  let id=idUsuario;
+  if(id===undefined)try{id=lerSessao(globalThis.sessionStorage)?.usuario?.id;}catch{/* visitante */}
+  return Number.isSafeInteger(id)&&id!>0 ? CHAVE+":"+id : CHAVE;
+}
+
+export function carregarConfig(idUsuario?: number): ConfigControles {
   try {
-    const t = globalThis.localStorage?.getItem(CHAVE);
+    const chave=chaveConfigControles(idUsuario);
+    const t = globalThis.localStorage?.getItem(chave) ?? globalThis.localStorage?.getItem(CHAVE);
     return validarConfig(t ? JSON.parse(t) : null);
   } catch {
     return validarConfig(null);
@@ -83,15 +107,18 @@ export function carregarConfig(): ConfigControles {
 }
 
 const ouvintes = new Set<(c: ConfigControles) => void>();
+globalThis.addEventListener?.("storage", (e: StorageEvent) => {
+  if(e.key === null || e.key === chaveConfigControles() || e.key === CHAVE)ouvintes.forEach(f=>f(carregarConfig()));
+});
 
-export function salvarConfig(c: ConfigControles) {
+export function salvarConfig(c: ConfigControles, idUsuario?: number) {
   const valida = validarConfig(c);
   try {
-    globalThis.localStorage?.setItem(CHAVE, JSON.stringify(valida));
+    globalThis.localStorage?.setItem(chaveConfigControles(idUsuario), JSON.stringify(valida));
   } catch {
     // Sem armazenamento (aba anônima): vale só até fechar.
   }
-  ouvintes.forEach(f => f(valida));
+  if(chaveConfigControles(idUsuario)===chaveConfigControles())ouvintes.forEach(f => f(valida));
 }
 
 /** Avisa quando a configuração muda (para o controle já em uso atualizar na hora). */
@@ -141,10 +168,10 @@ export function lerAnalogico(x: number, y: number, zonaMorta = 0.18): { eixoX: n
 }
 
 /** Analógico de toque: conserva ângulo e intensidade, com zona morta radial. */
-export function eixoAnalogicoToque(x: number, y: number, zonaMorta = 0.12) {
+export function eixoAnalogicoToque(x: number, y: number, zonaMorta = 0.12, sensibilidade = 1) {
   const dist = Math.hypot(x, y);
   if (!Number.isFinite(dist) || dist <= zonaMorta) return { eixoX: 0, eixoY: 0 };
-  const fator = Math.min(1, (dist - zonaMorta) / (1 - zonaMorta)) / dist;
+  const fator = Math.min(1, (dist - zonaMorta) / (1 - zonaMorta) * Math.max(.5, Math.min(2, sensibilidade))) / dist;
   const quantizar = (v: number) => Math.round(v * 100) / 100 || 0;
   return { eixoX: quantizar(x * fator), eixoY: quantizar(y * fator) };
 }
@@ -157,10 +184,10 @@ export function lerPad(p: { buttons: readonly { pressed: boolean }[]; axes: read
   else if (b(13)) direcao = "baixo";
   else if (b(14)) direcao = "esquerda";
   else if (b(15)) direcao = "direita";
-  else if (Math.hypot(x, y) >= c.zonaMorta) direcao = Math.abs(x) > Math.abs(y) ? (x > 0 ? "direita" : "esquerda") : (y > 0 ? "baixo" : "cima");
+  else if (Math.hypot(x, y) > c.zonaMorta) direcao = Math.abs(x) > Math.abs(y) ? (x > 0 ? "direita" : "esquerda") : (y > 0 ? "baixo" : "cima");
   // Botões de baixo e da esquerda (A/X) fazem A; os de cima e da direita (B/Y) fazem B.
   const a = b(0) || b(2), bb = b(1) || b(3);
   const cruzX = Number(b(15)) - Number(b(14)), cruzY = Number(b(13)) - Number(b(12));
-  const eixos = cruzX || cruzY ? { eixoX: cruzX, eixoY: cruzY } : lerAnalogico(x, y, c.zonaMorta);
-  return { direcao, a: c.gamepadTrocarAB ? bb : a, b: c.gamepadTrocarAB ? a : bb, pausa: b(9), ...(eixos.eixoX && eixos.eixoY ? eixos : {}) };
+  const eixos = cruzX || cruzY ? { eixoX: cruzX, eixoY: cruzY } : eixoAnalogicoToque(x, y, c.zonaMorta);
+  return { direcao, a: c.gamepadTrocarAB ? bb : a, b: c.gamepadTrocarAB ? a : bb, pausa: b(9), ...(direcao ? eixos : {}) };
 }
