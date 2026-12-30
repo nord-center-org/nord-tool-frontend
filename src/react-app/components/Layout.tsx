@@ -214,7 +214,8 @@ export default function Layout() {
       >
         <div className="w-[85vw] max-w-80 md:w-80 flex flex-col h-full">
           <div className="p-6 flex items-center justify-between border-b border-slate-100 bg-white sticky top-0 z-10">
-            <div>
+            <div className="flex items-center gap-2.5">
+              <img src="/icones/icone.svg?v=8" alt="" aria-hidden="true" width={36} height={36} className="h-9 w-9 shrink-0 rounded-[10px] shadow-sm select-none" draggable={false} />
               <h1 className="text-2xl font-black tracking-tight select-none" onClick={() => { if (toqueNoLogo(Date.now())) window.dispatchEvent(new Event(EVENTO_DAVI)); }}>
                 <span className="text-slate-800">Nord</span>
                 <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Tool</span>
