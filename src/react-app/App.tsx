@@ -1,37 +1,40 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router";
 import Layout from "@/react-app/components/Layout";
 import HomePage from "@/react-app/pages/Home";
-import EntregaPage from "@/react-app/pages/Entrega";
-import SettingsPage from "@/react-app/pages/Settings";
-import CronogramaPage from "@/react-app/pages/Cronograma_semanal";
-import ControleChavesPage from "@/react-app/pages/Controle_de_chaves";
-import DaviJobPage from "@/react-app/pages/DaviJob";
-import CasamentoPage from "@/react-app/pages/Casamento";
-import CaixinhaPage from "@/react-app/pages/Caixinha";
-import MedicoesPage from "@/react-app/pages/Medicoes";
 import { ObraProvider } from "@/react-app/hooks/useObra";
-import CadastroPage from "@/react-app/pages/Cadastro";
-import EsqueciSenhaPage from "@/react-app/pages/EsqueciSenha";
-import RedefinirSenhaPage from "@/react-app/pages/RedefinirSenha";
-import ConfirmarEmailPage from "@/react-app/pages/ConfirmarEmail";
-import FinanceiroPage from "@/react-app/pages/Financeiro";
 import ConcretagemInProgress from "@/react-app/components/Placeholder";
-import RelatorioFotograficoPage from "@/react-app/pages/RelatorioFotografico";
-import MapeamentosPage from "@/react-app/pages/Mapeamentos";
-import TreinosPage from "@/react-app/pages/Treinos";
-import LugiaPage from "@/react-app/pages/Lugia";
 import LoginPage from "@/react-app/pages/Login";
-import AlterarSenhaPage from "@/react-app/pages/AlterarSenha";
-import AlterarEmailPage from "@/react-app/pages/AlterarEmail";
-import MeusDadosPage from "@/react-app/pages/MeusDados";
-import MeuAvatarPage from "@/react-app/pages/MeuAvatar";
 import { useExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
 import RotaProtegida from "@/react-app/components/RotaProtegida";
 import VoltarSobreposicao from "@/react-app/components/VoltarSobreposicao";
 import AuthProvider from "@/react-app/components/AuthProvider";
 import ArquivoSoltoNoEditor from "@/react-app/components/ArquivoSoltoNoEditor";
 import TemaProvider from "@/react-app/components/tema/TemaProvider";
+import ErrorBoundary from "@/react-app/components/ErrorBoundary";
+
+/** Telas carregadas só quando abertas: o arquivo principal fica com o login, o início e o layout (etapa 307 do NordGames). */
+const EntregaPage = lazy(() => import("@/react-app/pages/Entrega"));
+const SettingsPage = lazy(() => import("@/react-app/pages/Settings"));
+const CronogramaPage = lazy(() => import("@/react-app/pages/Cronograma_semanal"));
+const ControleChavesPage = lazy(() => import("@/react-app/pages/Controle_de_chaves"));
+const DaviJobPage = lazy(() => import("@/react-app/pages/DaviJob"));
+const CasamentoPage = lazy(() => import("@/react-app/pages/Casamento"));
+const CaixinhaPage = lazy(() => import("@/react-app/pages/Caixinha"));
+const MedicoesPage = lazy(() => import("@/react-app/pages/Medicoes"));
+const CadastroPage = lazy(() => import("@/react-app/pages/Cadastro"));
+const EsqueciSenhaPage = lazy(() => import("@/react-app/pages/EsqueciSenha"));
+const RedefinirSenhaPage = lazy(() => import("@/react-app/pages/RedefinirSenha"));
+const ConfirmarEmailPage = lazy(() => import("@/react-app/pages/ConfirmarEmail"));
+const FinanceiroPage = lazy(() => import("@/react-app/pages/Financeiro"));
+const RelatorioFotograficoPage = lazy(() => import("@/react-app/pages/RelatorioFotografico"));
+const MapeamentosPage = lazy(() => import("@/react-app/pages/Mapeamentos"));
+const TreinosPage = lazy(() => import("@/react-app/pages/Treinos"));
+const LugiaPage = lazy(() => import("@/react-app/pages/Lugia"));
+const AlterarSenhaPage = lazy(() => import("@/react-app/pages/AlterarSenha"));
+const AlterarEmailPage = lazy(() => import("@/react-app/pages/AlterarEmail"));
+const MeusDadosPage = lazy(() => import("@/react-app/pages/MeusDados"));
+const MeuAvatarPage = lazy(() => import("@/react-app/pages/MeuAvatar"));
 
 /** Escadinha 3D carrega three.js: fica num pedaço separado, baixado só quando a tela abre. */
 const MeuAvatarEstudio = lazy(() => import("@/react-app/pages/MeuAvatarEstudio"));
@@ -66,6 +69,21 @@ const FerramentaEditorImagem = lazy(() => import("@/react-app/pages/FerramentaEd
 const FerramentaEditorVideo = lazy(() => import("@/react-app/pages/FerramentaEditorVideo"));
 const FerramentaEditorAudio = lazy(() => import("@/react-app/pages/FerramentaEditorAudio"));
 const FerramentaDesign = lazy(() => import("@/react-app/pages/FerramentaDesign"));
+
+/** Telas públicas (cadastro, senha, e-mail): aviso simples enquanto o pedaço chega, em vez de tela em branco. */
+function CarregandoPublica() {
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <p role="status" className="text-sm font-medium text-slate-600">Carregando…</p>
+    </div>
+  );
+}
+
+/** Limite de erro fora do layout: cobre as telas públicas; limpa o erro quando a rota muda. */
+function LimiteDasRotas({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
+}
 
 function CarregandoTela() {
   const { pathname } = useLocation();
@@ -106,36 +124,37 @@ export default function App() {
         <VoltarSobreposicao />
         <TemaProvider>
         <ArquivoSoltoNoEditor />
+        <LimiteDasRotas>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/cadastro" element={<CadastroPage />} />
-          <Route path="/esqueci-senha" element={<EsqueciSenhaPage />} />
-          <Route path="/redefinir-senha" element={<RedefinirSenhaPage />} />
-          <Route path="/confirmar-email" element={<ConfirmarEmailPage />} />
+          <Route path="/cadastro" element={<Suspense fallback={<CarregandoPublica />}><CadastroPage /></Suspense>} />
+          <Route path="/esqueci-senha" element={<Suspense fallback={<CarregandoPublica />}><EsqueciSenhaPage /></Suspense>} />
+          <Route path="/redefinir-senha" element={<Suspense fallback={<CarregandoPublica />}><RedefinirSenhaPage /></Suspense>} />
+          <Route path="/confirmar-email" element={<Suspense fallback={<CarregandoPublica />}><ConfirmarEmailPage /></Suspense>} />
           <Route path="/camera-servico" element={<Suspense fallback={null}><CameraServico /></Suspense>} />
           <Route path="/" element={<RotaProtegida><ObraProvider><Layout /></ObraProvider></RotaProtegida>}>
             <Route index element={<HomePage />} />
             <Route path="central-equipe" element={<Suspense fallback={<CarregandoTela />}><CentralEquipe /></Suspense>} />
             {/* Entrega numa tela só; os endereços antigos continuam funcionando. */}
-            <Route path="entrega" element={<EntregaPage />} />
+            <Route path="entrega" element={<Suspense fallback={<CarregandoTela />}><EntregaPage /></Suspense>} />
             <Route path="entregas" element={<Navigate to="/entrega?vista=agenda" replace />} />
             <Route path="apartamentos" element={<Navigate to="/entrega?vista=tabela" replace />} />
             <Route path="database" element={<Navigate to="/entrega?vista=tabela" replace />} />
             <Route path="dashboard" element={<Navigate to="/entrega" replace />} />
-            <Route path="configuracoes" element={<SettingsPage />} />
-            <Route path="conta/senha" element={<AlterarSenhaPage />} />
-            <Route path="conta/email" element={<AlterarEmailPage />} />
-            <Route path="conta/dados" element={<MeusDadosPage />} />
+            <Route path="configuracoes" element={<Suspense fallback={<CarregandoTela />}><SettingsPage /></Suspense>} />
+            <Route path="conta/senha" element={<Suspense fallback={<CarregandoTela />}><AlterarSenhaPage /></Suspense>} />
+            <Route path="conta/email" element={<Suspense fallback={<CarregandoTela />}><AlterarEmailPage /></Suspense>} />
+            <Route path="conta/dados" element={<Suspense fallback={<CarregandoTela />}><MeusDadosPage /></Suspense>} />
             <Route path="conta/avatar" element={<EditorAvatarPadrao />} />
             <Route path="conta/avatar/estudio-3d" element={<Suspense fallback={<CarregandoTela />}><MeuAvatarEstudio /></Suspense>} />
-            <Route path="conta/avatar/classico" element={<MeuAvatarPage />} />
-            <Route path="lugia" element={<LugiaPage />} />
+            <Route path="conta/avatar/classico" element={<Suspense fallback={<CarregandoTela />}><MeuAvatarPage /></Suspense>} />
+            <Route path="lugia" element={<Suspense fallback={<CarregandoTela />}><LugiaPage /></Suspense>} />
             <Route path="sac" element={<Suspense fallback={<CarregandoTela />}><Sac /></Suspense>} />
   
             {/* Mapeamentos */}
-            <Route path="mapeamentos/conferencias" element={<MapeamentosPage />} />
+            <Route path="mapeamentos/conferencias" element={<Suspense fallback={<CarregandoTela />}><MapeamentosPage /></Suspense>} />
             <Route path="mapeamentos/pendencias" element={<Pendencias />} />
-            <Route path="mapeamentos/relatorio-fotografico" element={<RelatorioFotograficoPage />} />
+            <Route path="mapeamentos/relatorio-fotografico" element={<Suspense fallback={<CarregandoTela />}><RelatorioFotograficoPage /></Suspense>} />
             <Route path="mapeamentos/placas" element={<Suspense fallback={<CarregandoTela />}><Placas /></Suspense>} />
             <Route path="mapeamentos/lote-ceramica" element={<Suspense fallback={<CarregandoTela />}><LoteCeramica /></Suspense>} />
             <Route path="mapeamentos/cubicagem" element={<Suspense fallback={<CarregandoTela />}><Cubicagem /></Suspense>} />
@@ -152,29 +171,30 @@ export default function App() {
             <Route path="ferramentas/editor-video" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorVideo /></Suspense>} />
             <Route path="ferramentas/editor-audio" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorAudio /></Suspense>} />
             <Route path="ferramentas/design" element={<Suspense fallback={<CarregandoTela />}><FerramentaDesign /></Suspense>} />
-            <Route path="organizacional/controle-chaves" element={<ControleChavesPage />} />
+            <Route path="organizacional/controle-chaves" element={<Suspense fallback={<CarregandoTela />}><ControleChavesPage /></Suspense>} />
             <Route path="treinamentos" element={<Suspense fallback={<CarregandoTela />}><Treinamentos /></Suspense>} />
             <Route path="organizacional/fvs" element={<Suspense fallback={<CarregandoTela />}><Fvs /></Suspense>} />
             <Route path="organizacional/projetos" element={<Suspense fallback={<CarregandoTela />}><Projetos /></Suspense>} />
-            <Route path="organizacional/cronograma" element={<CronogramaPage />} />
+            <Route path="organizacional/cronograma" element={<Suspense fallback={<CarregandoTela />}><CronogramaPage /></Suspense>} />
   
             {/* Gestão Individual */}
-            <Route path="gestao/financeiro" element={<FinanceiroPage />} />
-            <Route path="gestao/treinos" element={<TreinosPage />} />
+            <Route path="gestao/financeiro" element={<Suspense fallback={<CarregandoTela />}><FinanceiroPage /></Suspense>} />
+            <Route path="gestao/treinos" element={<Suspense fallback={<CarregandoTela />}><TreinosPage /></Suspense>} />
             <Route path="gestao/repertorio" element={<Suspense fallback={<CarregandoTela />}><Repertorio /></Suspense>} />
             <Route path="gestao/marketing" element={<Suspense fallback={<CarregandoTela />}><Marketing /></Suspense>} />
             <Route path="gestao/marketing/conectar" element={<Suspense fallback={<CarregandoTela />}><MarketingConectar /></Suspense>} />
             <Route path="gestao/academico" element={<Suspense fallback={<CarregandoTela />}><Academico /></Suspense>} />
-            <Route path="gestao/casamento" element={<CasamentoPage />} />
+            <Route path="gestao/casamento" element={<Suspense fallback={<CarregandoTela />}><CasamentoPage /></Suspense>} />
             <Route path="gestao/games" element={<Suspense fallback={<CarregandoTela />}><Games /></Suspense>} />
             <Route path="gestao/games/controle" element={<Suspense fallback={<CarregandoTela />}><GamesControle /></Suspense>} />
-            <Route path="gestao/caixinha" element={<CaixinhaPage />} />
-            <Route path="organizacional/medicoes" element={<MedicoesPage />} />
-            <Route path="gestao/davi-job" element={<DaviJobPage />} />
+            <Route path="gestao/caixinha" element={<Suspense fallback={<CarregandoTela />}><CaixinhaPage /></Suspense>} />
+            <Route path="organizacional/medicoes" element={<Suspense fallback={<CarregandoTela />}><MedicoesPage /></Suspense>} />
+            <Route path="gestao/davi-job" element={<Suspense fallback={<CarregandoTela />}><DaviJobPage /></Suspense>} />
           </Route>
           {/* URL inexistente: volta ao início (que leva ao login quando não há sessão) em vez de tela em branco */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </LimiteDasRotas>
         </TemaProvider>
       </Router>
     </AuthProvider>
