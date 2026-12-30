@@ -1,0 +1,57 @@
+@font-face{font-family:WilddrawLoading;src:url("/games-player/wilddraw/alegreya-latin.woff2") format("woff2");font-style:normal;font-weight:400 900;font-display:swap}
+.wd-carregamento{position:fixed;inset:0;z-index:110;isolation:isolate;overflow:hidden;display:grid;place-items:end center;background:#132123;color:#f8e5b8;font-family:WilddrawLoading,Georgia,serif;text-align:center}
+.wd-carregamento-portal{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+.wd-carregamento-vinheta{position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 40%,transparent 8%,#08171715 54%,#091411a0 100%),linear-gradient(0deg,#101b19 0%,#101b19c7 13%,#101b1900 48%);pointer-events:none}
+.wd-carregamento-conteudo{width:min(95%,42rem);padding:0 14px max(30px,env(safe-area-inset-bottom));text-shadow:0 3px 12px #07110b;animation:none}
+.wd-carregamento-selo{display:block;font-size:1.5rem;color:#ead08b;line-height:1}
+.wd-carregamento-eyebrow{font:700 .72rem/1.2 WilddrawLoading,Georgia,serif;letter-spacing:.28em;color:#dacaa9}
+.wd-carregamento h1{font:800 clamp(2.8rem,10vw,5.6rem)/.9 WilddrawLoading,Georgia,serif;font-variant:small-caps;letter-spacing:-.045em;margin:.3rem 0 .6rem;color:#fce6b1;filter:drop-shadow(0 3px 2px #261e12)}
+.wd-carregamento p{font:650 clamp(1rem,2.6vw,1.2rem)/1.4 WilddrawLoading,Georgia,serif;margin:.6rem;color:#f1e5cd}
+.wd-carregamento-indicador{display:flex;align-items:center;justify-content:center;gap:9px;margin:.85rem auto}
+.wd-carregamento-indicador i{width:7px;height:7px;border:1px solid #ffe1a8;background:#ceae6f;transform:rotate(45deg);animation:wd-carrega-diamante 1.25s ease-in-out infinite}
+.wd-carregamento-indicador i:nth-child(2){animation-delay:.2s}.wd-carregamento-indicador i:nth-child(3){animation-delay:.4s}
+.wd-carregamento-voltar{margin-top:.2rem;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid #cbb59180;background:#142520cc;color:#f0dfbd;font:700 .9rem WilddrawLoading,Georgia,serif;cursor:pointer}
+.wd-carregamento-voltar:focus-visible{outline:2px solid #f6d28e;outline-offset:3px}
+.wd-portal-luzes{transform-box:fill-box;transform-origin:center;animation:wd-portal-respira 3.2s ease-in-out infinite}
+.wd-portal-runas{transform-box:fill-box;transform-origin:center;animation:wd-portal-rotacao 32s linear infinite}
+.wd-portal-energia{animation:wd-energia 2.3s ease-in-out infinite}
+.wd-portal-particulas{animation:wd-particulas 3s ease-in-out infinite}
+.wd-carregamento-fase .wd-carregamento-portal{filter:hue-rotate(-19deg) saturate(.85)}
+.wd-carregamento-fase .wd-carregamento-conteudo{padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.wd-carregamento-fase h1{font-size:clamp(2.1rem,6vw,3.65rem)}
+.wd-corrida-reserva{display:block;width:min(42vw,125px);height:auto;filter:drop-shadow(0 7px 6px #081411a0);margin:0 auto}
+.wd-corrida-corpo{transform-origin:70px 95px;animation:wd-corredor .4s ease-in-out infinite alternate}
+.wd-corrida-perna-a,.wd-corrida-perna-b{transform-origin:70px 90px;animation:wd-perna .55s ease-in-out infinite alternate}
+.wd-corrida-perna-b{animation-delay:-.55s}
+.wd-corrida-braco{transform-origin:85px 53px;animation:wd-perna .45s ease-in-out infinite alternate}
+.wd-corrida-capa{transform-origin:55px 47px;animation:wd-capa .7s ease-in-out infinite alternate}
+@keyframes wd-carrega-entra{from{opacity:0;transform:translateY(12px)}}
+@keyframes wd-carrega-diamante{0%,100%{opacity:.35;transform:translateY(2px) rotate(45deg) scale(.8)}50%{opacity:1;transform:translateY(-3px) rotate(45deg) scale(1.1)}}
+@keyframes wd-portal-respira{50%{filter:brightness(1.16);opacity:.92}}
+@keyframes wd-portal-rotacao{to{transform:rotate(360deg)}}
+@keyframes wd-energia{0%,100%{opacity:.36}50%{opacity:.9}}
+@keyframes wd-particulas{0%,100%{opacity:.5;transform:translateY(7px)}50%{opacity:.95;transform:translateY(-9px)}}
+@keyframes wd-corredor{from{transform:translateY(0) rotate(-5deg)}to{transform:translateY(-5px) rotate(-2deg)}}
+@keyframes wd-perna{from{transform:rotate(-24deg)}to{transform:rotate(25deg)}}
+@keyframes wd-capa{from{transform:rotate(-6deg)}to{transform:rotate(10deg)}}
+/* Diálogo da fase: mantém o hub visível através da névoa e reserva espaço para o corredor 3D. */
+dialog.wd-entrada-fase{--wilddraw-fonte:WilddrawLoading,Georgia,serif;font-family:var(--wilddraw-fonte);width:min(calc(100% - 22px),650px);border:1px solid #dbbb7f66;border-radius:22px;background:#0e201acc;box-shadow:0 22px 75px #080d0ac9;overflow:auto;color:#f2e1b8}
+dialog.wd-entrada-fase::backdrop{background:#091511ba;backdrop-filter:blur(9px) saturate(.82)}
+.wd-entrada-fase .aq-entrada-miolo{padding:clamp(12px,2.5vw,28px);position:relative;min-height:min(520px,94dvh);isolation:isolate}
+.wd-entrada-fase .wd-carregamento-portal{z-index:-3;opacity:.64;border-radius:18px}
+.wd-entrada-fase .wd-carregamento-vinheta{z-index:-2;border-radius:18px;background:linear-gradient(transparent 7%,#0b191350 49%,#0d1916db 82%,#101b19 100%)}
+.wd-entrada-fase .aq-entrada-ator{height:clamp(150px,37dvh,298px);width:min(76vw,260px);margin:0 auto 5px}
+.wd-entrada-fase .aq-entrada-ator .wd-corrida-reserva{position:absolute;width:68%;height:100%;object-fit:contain;inset:0;margin:auto}
+.wd-entrada-fase .aq-entrada-ator .wd-corrida-reserva{display:none}
+.wd-entrada-fase .aq-entrada-ator[data-visual="reserva"] .wd-corrida-reserva{display:block}
+.wd-entrada-fase .aq-entrada-texto{font-size:clamp(.92rem,2vw,1.05rem)}
+.wd-entrada-fase .aq-entrada-rotulo{letter-spacing:.22em;font-size:.74rem;color:#d7c48f}
+dialog.wd-entrada-fase h2{font:800 clamp(1.55rem,5vw,2.75rem)/1.1 WilddrawLoading,Georgia,serif;margin:.2rem 0 .5rem;color:#fff0cf;text-shadow:0 3px 12px #0b1913}
+.wd-entrada-fase .aq-entrada-pista{width:min(72%,320px);height:5px;background:#374a39;border:1px solid #d3bd7644}
+.wd-entrada-fase .aq-entrada-cancelar,.wd-entrada-fase .aq-entrada-repetir{min-height:44px;padding:0 20px}
+.wd-entrada-fase .wd-carregamento-indicador{margin:0 auto .65rem}
+.wd-entrada-fase[data-erro="true"] .aq-entrada-miolo{min-height:auto;padding:40px 24px}
+.wd-entrada-fase[data-erro="true"] .wd-carregamento-portal{opacity:.25}
+@media (max-width:480px) and (orientation:portrait){.wd-carregamento-portal{width:140%;left:-20%}.wd-carregamento-conteudo{padding-bottom:max(11dvh,env(safe-area-inset-bottom))}.wd-carregamento-fase .wd-carregamento-conteudo{padding-bottom:max(8dvh,env(safe-area-inset-bottom))}.wd-entrada-fase .wd-carregamento-portal{width:100%;left:0}}
+@media (orientation:landscape) and (max-height:530px){.wd-carregamento-conteudo{padding-bottom:12px}.wd-carregamento h1{font-size:clamp(2.3rem,8vh,3.25rem)}.wd-carregamento p{margin:.15rem}.wd-carregamento-indicador{margin:.45rem auto}.wd-carregamento-fase .wd-corrida-reserva{width:70px}.wd-entrada-fase .aq-entrada-miolo{min-height:auto;padding:8px 12px}.wd-entrada-fase .aq-entrada-ator{height:clamp(96px,35dvh,160px)}dialog.wd-entrada-fase h2{font-size:1.45rem;margin:0 0 3px}.wd-entrada-fase .aq-entrada-texto{margin:0 auto 6px}.wd-entrada-fase .aq-entrada-rotulo{margin:0 0 4px}.wd-entrada-fase .aq-entrada-pista{margin-bottom:5px}.wd-entrada-fase .wd-carregamento-indicador{margin:4px auto 7px}}
+@media (prefers-reduced-motion:reduce){.wd-carregamento-fase *,.wd-entrada-fase *{animation:none!important}.wd-carregamento-indicador i{opacity:.9}.wd-entrada-fase .aq-entrada-pista i{transform:scaleX(1)}}

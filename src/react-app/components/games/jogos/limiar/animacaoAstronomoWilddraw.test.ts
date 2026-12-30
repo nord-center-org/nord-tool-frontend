@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Box3,Mesh,MeshStandardMaterial,Vector3,type BufferGeometry } from "three";
+import { animacoesMob,controlarAnimacaoMob } from "./animacoesMobWilddraw.ts";
+import { montarMobEclipse } from "./modeloBestiarioEclipse.ts";
+
+test("Astrônomo: órbitas em sentidos opostos, alinhamento com pulso e queda com três apagamentos",()=>{
+  const g=montarMobEclipse("astronomo-oculto"),tocar=controlarAnimacaoMob(g,"eclipse"),dur=animacoesMob(g.name,"eclipse");
+  assert.ok(tocar&&dur);
+  const p=(n:string)=>{const o=g.getObjectByName("astronomo:"+n);assert.ok(o,n);return o;};
+  const anel=p("anel:0"),anelB=p("anel:1"),halo=p("halo");
+  const luas=[0,1,2].map(i=>p("lua:"+i) as Mesh<BufferGeometry,MeshStandardMaterial>);
+  assert.ok(luas.every(l=>l instanceof Mesh&&l.material instanceof MeshStandardMaterial));
+  const base=anel.quaternion.clone();
+  const a0=luas[0].position.clone(),b0=luas[1].position.clone();
+  tocar("Caminhada",.51);
+  const ponto=luas[0].getWorldPosition(new Vector3());
+  assert.ok(anel.quaternion.angleTo(base)>.15&&a0.distanceTo(luas[0].position)>.2&&b0.distanceTo(luas[1].position)>.2);
+  assert.ok(a0.clone().cross(luas[0].position).y>0&&b0.clone().cross(luas[1].position).y<0);
+  tocar("Caminhada",.51+dur.Caminhada);
+  assert.ok(ponto.distanceTo(luas[0].getWorldPosition(new Vector3()))<.001);
+  tocar("Ataque",.97);
+  assert.ok(anel.quaternion.angleTo(anelB.quaternion)<.25&&halo.scale.x===1);
+  tocar("Ataque",1.27);
+  assert.ok(halo.scale.x>1.4&&luas.every(l=>l.position.z>.34));
+  tocar("Ataque",dur.Ataque);assert.ok(anel.quaternion.angleTo(base)<.001&&luas[0].position.distanceTo(a0)<.001);
+  tocar("Morte",1.35);
+  assert.ok(luas[0].material.emissiveIntensity===0&&luas[2].material.emissiveIntensity>0);
+  tocar("Morte",dur.Morte);g.updateWorldMatrix(true,true);
+  assert.ok(luas.every(l=>l.material.emissiveIntensity===0&&Math.abs(new Box3().setFromObject(l,true).min.y-.024)<.003));
+  const bounds=new Box3().setFromObject(g,true);
+  assert.ok(bounds.max.y<1&&Math.abs(bounds.min.y-.024)<.003);
+  tocar(undefined);
+  assert.ok(anel.quaternion.angleTo(base)<.001&&luas[0].position.distanceTo(a0)<.001);
+});

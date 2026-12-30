@@ -1,0 +1,4 @@
+/** Lâmina de Fenda: dois gumes atravessam o ponto de mira em direções cruzadas. */
+export const EFEITO_LAMINA_FENDA=131072;
+export type PecaLamina={x:number;y:number;z:number;sx:number;sy:number;sz:number;cor:string;giro:number;forma:"aco"|"rastro"|"aro"};
+export function poseLaminaFenda(t:number,r:number):PecaLamina[]{const u=Math.min(1,Math.max(0,t/.42)),op=1-u;return [-1,1].flatMap(l=>{const a=l*.68+(u-.5)*1.05,x=Math.cos(a)*(u-.5)*r*l,y=Math.sin(a)*(u-.5)*r*l,z=.15+.70*Math.sin(u*Math.PI);return [{x,y,z,sx:.56*op,sy:.088*op,sz:.065*op,cor:"#d8e5ef",giro:-a,forma:"aco" as const},{x:x-.43*op*Math.cos(a),y:y-.43*op*Math.sin(a),z,sx:.08*op,sy:.18*op,sz:.075*op,cor:"#9a7951",giro:-a,forma:"aco" as const},...Array.from({length:3},(_,i)=>({x:x-(i+1)*.135*Math.cos(a),y:y-(i+1)*.135*Math.sin(a),z:z*.72,sx:.18*op,sy:.045*op,sz:.025*op,cor:"#9cbbda",giro:-a,forma:"rastro" as const}))];});}

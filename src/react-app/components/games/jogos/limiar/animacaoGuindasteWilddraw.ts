@@ -1,0 +1,8 @@
+import {Box3,MathUtils,type Group} from "three";import type {MovimentoMob} from "./animacoesMobWilddraw.ts";
+export const TEMPOS_GUINDASTE={Caminhada:1.68,Ataque:2.55,Morte:2.65} as const;
+export function controlarGuindaste(g:Group){const p=(n:string)=>g.getObjectByName("cobre:guindaste:"+n)!,c=p("corpo"),torre=p("torre"),rolo=p("rolo"),gancho=p("gancho"),cabo=p("cabo"),legs=[-1,1].flatMap(s=>[0,1,2].map(j=>({s,j,a:p("anca:"+s+":"+j),b:p("joelho:"+s+":"+j),e:p("tornozelo:"+s+":"+j)})));if(!c||!torre||!rolo||!gancho||!cabo||!legs.every(o=>o.a&&o.b&&o.e))return;const box=new Box3(),base=c.position.clone(),gy=gancho.position.y,cy=cabo.position.y,piso=box.setFromObject(g,true).min.y;
+return(mov:MovimentoMob|undefined,t=0)=>{const m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",f=t*2*Math.PI/TEMPOS_GUINDASTE.Caminhada,arm=a?MathUtils.smoothstep(t,.06,.76)*(1-MathUtils.smoothstep(t,.76,1.02)):0,shot=a?MathUtils.smoothstep(t,.76,1.13)*(1-MathUtils.smoothstep(t,1.55,2.55)):0,q=d?MathUtils.smoothstep(t,.2,2.16):0;
+c.position.copy(base);c.rotation.set(.04*(m?Math.sin(f):0)-.07*arm+.12*shot,.0,.035*(m?Math.sin(f):0)+.09*q);torre.rotation.set(-.14*arm+.24*shot+1.02*q,0,.06*(m?Math.sin(f):0)+.23*q);
+const extension=.47*shot-.25*arm-.12*q;gancho.position.y=gy-extension;gancho.rotation.set(.12*(m?Math.sin(f-.4):0)+.38*shot,.24*shot,0);rolo.rotation.x=.9*arm-2.7*shot-.65*q;cabo.position.y=cy-extension*.5;cabo.scale.y=.62+extension;
+for(const {s,j,a,b,e} of legs){const f2=f+Math.PI*((j+(s>0?1:0))%2),p=m?Math.sin(f2):0,l=m?Math.max(0,Math.sin(f2-.4)):0;a.rotation.set(.31*p+.13*shot,0,s*(.22*l+.12*arm+.95*q));b.rotation.z=s*(-.27*l-.16*q);e.rotation.x=-.25*p-.22*shot;e.rotation.z=s*(.1*l-.13*q);}
+c.position.y+=piso-box.setFromObject(g,true).min.y;};}

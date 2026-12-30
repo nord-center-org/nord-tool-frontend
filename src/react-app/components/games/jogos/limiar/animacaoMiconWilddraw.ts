@@ -1,0 +1,6 @@
+import {Box3,MathUtils,type Group} from "three";import type {MovimentoMob} from "./animacoesMobWilddraw.ts";
+export const TEMPOS_MICON={Caminhada:1.18,Ataque:1.9,Morte:2.14} as const;
+export function controlarMicon(g:Group){const p=(n:string)=>g.getObjectByName("esporos:micon:"+n)!,c=p("corpo"),h=p("capuz"),ls=[-1,1].map(s=>({s,a:p("braco:"+s),l:p("perna:"+s)}));if(!c||!h||!ls.every(o=>o.a&&o.l))return;const box=new Box3(),base=c.position.clone(),piso=box.setFromObject(g,true).min.y;
+return(mov:MovimentoMob|undefined,t=0)=>{const m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",f=t*2*Math.PI/TEMPOS_MICON.Caminhada,arm=a?MathUtils.smoothstep(t,.05,.61)*(1-MathUtils.smoothstep(t,.61,.88)):0,bat=a?MathUtils.smoothstep(t,.61,.88)*(1-MathUtils.smoothstep(t,1.11,1.9)):0,q=d?MathUtils.smoothstep(t,.23,1.87):0;c.position.copy(base);c.position.z+=.19*bat;c.rotation.set(.04*(m?Math.sin(f*2):0)-.14*arm+.28*bat+.12*q,0,.075*(m?Math.sin(f):0)+1.47*q);h.rotation.set(.10*(m?Math.sin(f-.45):0)-.18*arm+.34*bat+.18*q,0,.09*(m?Math.cos(f):0)+.13*q);h.scale.set(1+.08*arm+.08*q,1-.13*arm+.11*bat-.28*q,1+.08*arm+.08*q);
+for(const {s,a,l} of ls){const f2=f+(s>0?Math.PI:0),step=m?Math.sin(f2):0;l.rotation.x=.51*step-.16*arm+.22*bat+.43*q;a.rotation.x=-.30*step-.82*arm+.38*bat-.25*q;a.rotation.z=s*(.19*arm-.16*q);}
+c.position.y+=piso-box.setFromObject(g,true).min.y;};}

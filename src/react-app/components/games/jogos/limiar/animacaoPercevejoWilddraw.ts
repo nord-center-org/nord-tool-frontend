@@ -1,0 +1,8 @@
+import {Box3,MathUtils,type Group} from "three";import type {MovimentoMob} from "./animacoesMobWilddraw.ts";
+export const TEMPOS_PERCEVEJO={Caminhada:1.07,Ataque:1.72,Morte:1.95} as const;
+export function controlarPercevejo(g:Group){const p=(n:string)=>g.getObjectByName("cobre:percevejo:"+n)!,c=p("corpo"),h=p("cabeca"),ls=[-1,1].flatMap(s=>[0,1,2].map(i=>({s,i,b:p("perna:"+s+":"+i),j:p("joelho:"+s+":"+i)}))),asas=[-1,1].map(s=>({s,a:p("elitro:"+s),ant:p("antena:"+s)}));if(!c||!h||!ls.every(o=>o.b&&o.j)||!asas.every(o=>o.a&&o.ant))return;const base=c.position.clone(),b=new Box3(),piso=b.setFromObject(g,true).min.y;
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_PERCEVEJO.Caminhada,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.16,1.67):0,arm=a?MathUtils.smoothstep(t,0,.58)*(1-MathUtils.smoothstep(t,.58,.79)):0,bote=a?MathUtils.smoothstep(t,.58,.79)*(1-MathUtils.smoothstep(t,1,1.72)):0;
+ c.position.copy(base);c.position.z+=.25*bote;c.rotation.set(-.12*arm+.12*bote,0,3.05*q+(m?.04*Math.sin(f):0));h.rotation.x=-.18*arm+.24*bote+.2*q;
+ ls.forEach(({s,i,b,j})=>{const fase=f+((i+(s>0?1:0))%2)*Math.PI,passo=m?Math.sin(fase):0,flex=m?Math.max(0,Math.sin(fase-.3)):0;b.rotation.y=s*(.30*passo+.25*arm+.23*q);b.rotation.z=s*(.19*flex+.28*q);j.rotation.z=s*(-.31*flex-.72*q);j.rotation.x=.21*flex+.32*q;});asas.forEach(({s,a,ant})=>{a.rotation.y=s*(.17*arm+.21*q);a.rotation.z=s*(.52*arm+.12*q);ant.rotation.y=s*((m?.2*Math.sin(f-.45):0)+.33*arm-.25*q);ant.rotation.x=.23*bote+.62*q;});c.position.y+=piso-b.setFromObject(g,true).min.y;
+ };
+}

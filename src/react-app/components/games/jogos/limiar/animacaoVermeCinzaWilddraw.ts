@@ -1,0 +1,11 @@
+import {Box3,MathUtils,Mesh,MeshStandardMaterial,Vector3,type Group} from "three";import type {MovimentoMob} from "./animacoesMobWilddraw.ts";
+export const TEMPOS_VERME_CINZA={Caminhada:1.63,Ataque:1.95,Morte:2.24} as const;
+export function controlarVermeCinza(g:Group){const p=(n:string)=>g.getObjectByName("cinza:verme:"+n)!,c=p("corpo"),pele=p("pele"),h=p("cabeca"),aneis=Array.from({length:8},(_,i)=>p("anel:"+i)),dentes=Array.from({length:10},(_,i)=>p("dente:"+i));if(!c||!(pele instanceof Mesh)||!h||!aneis.every(Boolean)||!dentes.every(Boolean))return;
+ const b=new Box3(),base=c.position.clone(),piso=b.setFromObject(g,true).min.y,geo=pele.geometry,pos=geo.getAttribute("position"),orig=Float32Array.from(pos.array),partes=[...aneis,h],origP=partes.map(o=>o.position.clone()),v=new Vector3(),luzes:MeshStandardMaterial[]=[];h.traverse(o=>{if(o instanceof Mesh&&o.material instanceof MeshStandardMaterial&&o.material.emissiveIntensity>0){o.material=o.material.clone();luzes.push(o.material);}});const ints=luzes.map(o=>o.emissiveIntensity);
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_VERME_CINZA.Caminhada,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.18,1.94):0,rec=a?MathUtils.smoothstep(t,0,.62)*(1-MathUtils.smoothstep(t,.62,.86)):0,bote=a?MathUtils.smoothstep(t,.62,.85)*(1-MathUtils.smoothstep(t,1.08,1.95)):0;
+ const u=(z:number)=>MathUtils.clamp((z+1.112)/1.68,0,1),dx=(z:number)=>.17*u(z)*(m?Math.sin(f-u(z)*5):0)+.27*u(z)*q,dy=(z:number)=>(m?.10*Math.sin(f-u(z)*5)*u(z):0)+.18*rec*u(z)-.31*bote*u(z)-1.17*q*u(z)**2,dz=(z:number)=>u(z)*(-.22*rec+.40*bote+.13*q);
+ c.position.copy(base);c.rotation.set(0,0,.12*q);
+ for(let i=0;i<pos.count;i++){const j=i*3,z=orig[j+2];pos.setXYZ(i,orig[j]+dx(z),orig[j+1]+dy(z),z+dz(z));}pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+ partes.forEach((o,i)=>{const p=origP[i],z=p.z;o.position.copy(p).add(v.set(dx(z),dy(z),dz(z)));o.rotation.x=-Math.atan2(dy(z+.02)-dy(z-.02),.04+dz(z+.02)-dz(z-.02))*(1-q)+.32*q;o.rotation.y=Math.atan2(dx(z+.02)-dx(z-.02),.04);});dentes.forEach((o,i)=>{const ang=i*Math.PI/5;o.rotation.x=Math.sin(ang)*.52*rec;o.rotation.y=-Math.cos(ang)*.52*rec;});luzes.forEach((o,i)=>o.emissiveIntensity=(ints[i]+2.3*rec)*(1-q));c.position.y+=piso-b.setFromObject(g,true).min.y;
+ };
+}

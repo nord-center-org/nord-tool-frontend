@@ -1,0 +1,4 @@
+import type {PecaLamina} from "./poderLaminaFendaWilddraw.ts";
+/** Resposta: quatro espadas protegem o arqueiro, giram e expulsam ameaças. */
+export const EFEITO_LAMINA_RESPOSTA=1048576;
+export function poseLaminaResposta(t:number,r:number):PecaLamina[]{const u=Math.min(1,Math.max(0,t/.50)),op=1-u,raio=r*(.18+.64*u);return Array.from({length:4},(_,i)=>{const a=i*Math.PI/2+u*1.35,x=Math.cos(a)*raio,y=Math.sin(a)*raio,z=.25+.50*Math.sin(u*Math.PI);return [{x,y,z,sx:.51*op,sy:.088*op,sz:.09*op,cor:"#e5e9e7",giro:-a,forma:"aco" as const},{x:x-Math.cos(a)*.34*op,y:y-Math.sin(a)*.34*op,z,sx:.07*op,sy:.18*op,sz:.075*op,cor:"#ad8054",giro:-a,forma:"aco" as const},{x:x-Math.cos(a)*.48*op,y:y-Math.sin(a)*.48*op,z,sx:.16*op,sy:.042*op,sz:.075*op,cor:"#704432",giro:-a,forma:"aco" as const},{x:x-Math.cos(a)*.16,y:y-Math.sin(a)*.16,z:.14,sx:.35*op,sy:.065*op,sz:.026*op,cor:"#e69e68",giro:-a,forma:"rastro" as const}];}).flat();}

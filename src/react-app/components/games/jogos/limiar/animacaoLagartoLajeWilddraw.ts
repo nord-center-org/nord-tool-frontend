@@ -1,0 +1,10 @@
+import {Box3,MathUtils,Mesh,type Group} from "three";import type {MovimentoMob} from "./animacoesMobWilddraw.ts";
+export const TEMPOS_LAGARTO_LAJE={Caminhada:1.23,Ataque:1.75,Morte:2.0} as const;
+export function controlarLagartoLaje(g:Group){const p=(n:string)=>g.getObjectByName("cobre:lagarto:"+n)!,c=p("corpo"),h=p("cabeca"),cauda=p("cauda"),ls=[-1,1].flatMap(s=>[-.49,.215].map(z=>({s,z,b:p("perna:"+s+":"+z),j:p("joelho:"+s+":"+z),pe:p("pe:"+s+":"+z),dedos:Array.from({length:5},(_,i)=>p("dedo:"+s+":"+z+":"+i))})));if(!c||!h||!(cauda instanceof Mesh)||!ls.every(o=>o.b&&o.j&&o.pe&&o.dedos.every(Boolean)))return;
+ const b=new Box3(),base=c.position.clone(),piso=b.setFromObject(g,true).min.y,geo=cauda.geometry,pos=geo.getAttribute("position"),orig=Float32Array.from(pos.array);
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_LAGARTO_LAJE.Caminhada,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.2,1.73):0,arm=a?MathUtils.smoothstep(t,0,.58)*(1-MathUtils.smoothstep(t,.58,.77)):0,bote=a?MathUtils.smoothstep(t,.58,.77)*(1-MathUtils.smoothstep(t,.98,1.75)):0;
+ c.position.copy(base);c.position.z+=.31*bote;c.rotation.set(-.09*arm+.13*bote,0,2.86*q+(m?.035*Math.sin(f):0));h.rotation.y=(m?.09*Math.sin(f-.4):0)-.16*arm+.17*bote;h.rotation.x=-.13*arm+.13*q;
+ for(let i=0;i<pos.count;i++){const j=i*3,x=orig[j],z=orig[j+2],u=MathUtils.clamp((-.574-z)/.66,0,1);pos.setXYZ(i,x+u*u*((m?.17*Math.sin(f-u*3):0)+.24*arm-.29*bote-.16*q),orig[j+1]+.065*u*q,z);}pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+ ls.forEach(({s,z,b,j,pe,dedos})=>{const fase=f+(s*z>0?Math.PI:0),passo=m?Math.sin(fase):0,flex=m?Math.max(0,Math.sin(fase-.3)):0;b.rotation.y=s*(.29*passo+.26*q);b.rotation.z=s*(.17*flex+.21*q);j.rotation.x=.34*flex+.33*q;pe.rotation.x=-j.rotation.x;dedos.forEach((o,i)=>{o.rotation.y=s*(i-2)*.07*(flex+arm);o.rotation.z=s*(-.27*flex-.11*arm+.35*q);});});c.position.y+=piso-b.setFromObject(g,true).min.y;
+ };
+}

@@ -1,0 +1,4 @@
+import type {PecaLamina} from "./poderLaminaFendaWilddraw.ts";
+/** Colheita: foice se materializa no abate e ceifa o terreno à volta. */
+export const EFEITO_LAMINA_COLHEITA=524288;
+export function poseLaminaColheita(t:number,r:number):PecaLamina[]{const u=Math.min(1,Math.max(0,t/.46)),op=1-u,a=-1.5+u*Math.PI*2.2,rad=r*.62,z=.24+.32*Math.sin(Math.PI*u);return [{x:Math.cos(a)*rad*.55,y:Math.sin(a)*rad*.55,z,sx:.46*op,sy:.045*op,sz:.055*op,cor:"#866446",giro:-a,forma:"aco"},...Array.from({length:5},(_,i)=>{const q=a+(i-2)*.20;return{x:Math.cos(q)*rad,y:Math.sin(q)*rad,z,sx:.18*op,sy:.09*op,sz:.04*op,cor:i===2?"#f5e7bb":"#c7d0ce",giro:-q+Math.PI/2,forma:"aco" as const};}),...Array.from({length:6},(_,i)=>{const q=a-i*.25;return{x:Math.cos(q)*rad,y:Math.sin(q)*rad,z:.11,sx:.16*op,sy:.045*op,sz:.028*op,cor:"#d39e52",giro:-q+Math.PI/2,forma:"rastro" as const};})];}
