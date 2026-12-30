@@ -45,7 +45,7 @@ async function testar() {
         executando = await page.locator("#estado").textContent();
       }
       const icon = await page.locator('link[rel="icon"]').getAttribute("href");
-      assert.equal(icon, "/icones/icone-32.png?v=7");
+      assert.equal(icon, "/icones/icone-32.png?v=8");
       assert.equal((await page.request.get(origin + icon)).status(), 200);
       await page.getByRole("button", { name: "Configurações do jogo" }).click();
       const painel = page.getByRole("dialog", { name: "Configurações do jogo" });

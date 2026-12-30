@@ -17,6 +17,12 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-30-logo-nova",
+    data: "2026-12-30",
+    titulo: "Logo nova do NordTool",
+    texto: "O NordTool ganhou uma logo nova: o N com a seta do norte. Ela aparece na aba do navegador, no ícone da tela inicial e na imagem quando você compartilha o link no WhatsApp.",
+  },
+  {
     id: "2026-12-28-wilddraw-rodada1",
     data: "2026-12-28",
     titulo: "Wilddraw: combate em movimento",
