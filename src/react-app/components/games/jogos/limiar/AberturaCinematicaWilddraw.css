@@ -1,0 +1,69 @@
+/* Abertura cinematográfica: a composição é vetorial para manter o mesmo acabamento
+   em qualquer densidade, sem disputar WebGL com a maquete que prepara o hub. */
+.wd-carregamento.wd-va-opening{
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;place-items:center;
+  background:radial-gradient(ellipse at 50% 36%,#263f4a 0,#162f35 44%,#102321 78%,#0b1c1e 100%);
+  overflow:hidden;
+}
+.wd-va-atmosfera{position:absolute;inset:0;z-index:-2;pointer-events:none;background:
+  radial-gradient(ellipse at 50% 28%,#8fc5d237 0%,transparent 38%),
+  radial-gradient(ellipse at 4% 72%,#37685930 0%,transparent 44%),
+  radial-gradient(ellipse at 94% 74%,#406e6a28 0%,transparent 45%),
+  repeating-linear-gradient(108deg,#d8e0ca05 0 1px,transparent 1px 11px);
+  animation:wd-va-luz-ambiente 5s ease-in-out infinite alternate}
+.wd-va-cena{position:relative;width:min(100%,1120px);height:100%;max-height:82dvh;aspect-ratio:1080/740;display:block;overflow:visible;align-self:center}
+.wd-va-paisagem-imagem,.wd-va-frente{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;object-fit:contain}
+.wd-va-paisagem-imagem{transform:translateZ(0)}.wd-va-frente{overflow:visible}
+.wd-va-pedra,.wd-va-letra{transform-box:fill-box;transform-origin:50% 50%;animation:wd-va-montar 920ms cubic-bezier(.18,.8,.22,1) both;animation-delay:calc(550ms + var(--wd-atraso,0ms) - var(--wd-avanco,0ms))}
+.wd-va-letra{animation-name:wd-va-forjar;animation-duration:840ms;animation-delay:calc(1150ms + var(--wd-atraso,0ms) - var(--wd-avanco,0ms))}
+.wd-va-titulo{font:800 84px WilddrawLoading,Georgia,serif;letter-spacing:-.025em}
+.wd-va-placa{transform-box:fill-box;transform-origin:50% 52%;animation:wd-va-encaixar 850ms cubic-bezier(.16,.85,.24,1) both;animation-delay:calc(1080ms - var(--wd-avanco,0ms))}
+.wd-va-portal-vivo{transform-box:fill-box;transform-origin:50% 65%;animation:wd-va-portal-vivo 1.35s cubic-bezier(.13,.7,.3,1) both;animation-delay:calc(870ms - var(--wd-avanco,0ms))}
+.wd-va-energia{stroke-dasharray:25 8;animation:wd-va-fluxo 2.8s linear infinite}
+.wd-va-runa{animation:wd-va-runas 2s ease-in-out infinite alternate}
+.wd-va-particulas{transform-box:fill-box;transform-origin:center;animation:wd-va-faísca 2.8s ease-in-out infinite}
+.wd-va-rastro{animation:wd-va-fluxo 4s linear infinite}
+.wd-va-rodape{position:relative;text-align:center;width:min(94vw,42rem);padding:0 16px max(20px,env(safe-area-inset-bottom));margin-top:-13dvh;color:#ede3c4;align-self:end;text-shadow:0 3px 10px #081412;z-index:2}
+.wd-va-subtitulo{font-size:clamp(.7rem,1.4vw,1rem);font-weight:800;letter-spacing:.26em;text-transform:uppercase;color:#e5d1a3}
+.wd-va-opening .wd-va-rodape p{margin:.25rem 0 .6rem;font-size:clamp(.91rem,2.2vw,1.18rem);color:#f6ecd0}
+.wd-va-indicador{display:flex;justify-content:center;gap:11px;margin:0 0 .65rem}
+.wd-va-indicador i{display:block;width:8px;height:8px;border:1px solid #eed097;background:#c79e5d;transform:rotate(45deg);animation:wd-carrega-diamante 1.2s ease-in-out infinite}
+.wd-va-indicador i:nth-child(2){animation-delay:.18s}.wd-va-indicador i:nth-child(3){animation-delay:.36s}
+.wd-va-opening .wd-carregamento-voltar{min-height:44px;min-width:94px;margin-top:0;border-radius:9px;background:#203d37e6;border-color:#d3b07780;font-size:.95rem}
+.wd-va-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.wd-va-opening[data-revelando="true"]{pointer-events:none;animation:wd-va-atravessar 770ms cubic-bezier(.47,.06,.29,1) both;will-change:opacity;}
+.wd-va-opening[data-revelando="true"] .wd-va-rodape{animation:wd-va-sair-rodape 220ms ease-out both}
+.wd-va-opening[data-revelando="true"] .wd-va-cena{animation:wd-va-aproximar 770ms cubic-bezier(.35,.02,.2,1) both}
+@keyframes wd-va-montar{0%{transform:translate(var(--wd-x),var(--wd-y)) rotate(var(--wd-giro)) scale(.72);opacity:0}25%{opacity:.95}86%{transform:translate(0,0) rotate(0) scale(1.018)}100%{transform:none;opacity:1}}
+@keyframes wd-va-forjar{0%{transform:translate(var(--wd-x),var(--wd-y)) rotate(var(--wd-giro)) scale(1.9);opacity:0;}42%{opacity:1}82%{transform:translate(0,0) scale(.98)}100%{transform:none;opacity:1}}
+@keyframes wd-va-encaixar{0%{transform:translateY(80px) scale(.48);opacity:0}45%{opacity:1}100%{transform:none;opacity:1}}
+@keyframes wd-va-portal-vivo{0%{transform:scale(.03,.02);opacity:0}46%{transform:scale(.45,.85);opacity:.6}100%{transform:none;opacity:1}}
+@keyframes wd-va-fluxo{to{stroke-dashoffset:-112}}
+@keyframes wd-va-runas{from{opacity:.45}to{opacity:1}}
+@keyframes wd-va-faísca{0%,100%{opacity:.12;transform:translateY(11px) scale(.65)}50%{opacity:.8;transform:translateY(-15px) scale(1.05)}}
+@keyframes wd-va-luz-ambiente{to{opacity:.6}}
+@keyframes wd-va-atravessar{0%,14%{opacity:1}100%{opacity:0}}
+@media(max-width:600px) and (orientation:portrait){
+  .wd-va-cena{width:132vw;max-width:none;height:auto;max-height:none;margin-top:8dvh;justify-self:center}
+  .wd-va-rodape{margin-top:-7dvh;padding-bottom:max(12dvh,env(safe-area-inset-bottom));width:100%}
+  .wd-va-opening{background:radial-gradient(ellipse at 50% 38%,#38505b 0%,#1b3336 42%,#102421 76%,#0b1c1e 100%)}
+  .wd-va-opening .wd-va-rodape p{font-size:1.05rem}
+}
+@media(orientation:landscape) and (max-height:560px){
+  .wd-va-cena{width:min(100vw,136dvh);max-height:78dvh;height:100%;margin-top:-3dvh}
+  .wd-va-rodape{margin-top:-16dvh;padding-bottom:max(8px,env(safe-area-inset-bottom));}
+  .wd-va-subtitulo{font-size:.65rem;letter-spacing:.21em}
+  .wd-va-opening .wd-va-rodape p{font-size:.85rem;margin:.13rem 0 .3rem}
+  .wd-va-indicador{margin-bottom:.34rem;gap:7px}.wd-va-indicador i{width:6px;height:6px}
+  .wd-va-opening .wd-carregamento-voltar{min-height:37px;font-size:.8rem}
+}
+.wd-va-cortina{position:absolute;inset:0;z-index:10;background:#000;pointer-events:none;animation:wd-va-abrir-do-escuro 780ms ease both;animation-delay:calc(0ms - var(--wd-avanco,0ms))}
+@keyframes wd-va-abrir-do-escuro{0%,40%{opacity:1}100%{opacity:0}}
+
+.wd-va-opening[data-construida=true] :is(.wd-va-atmosfera,.wd-va-particulas,.wd-va-rastro){animation-play-state:paused}
+.wd-va-travessia-luz{position:absolute;left:50%;top:43%;width:18vmin;aspect-ratio:1;z-index:5;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%) scale(.1);opacity:0;background:radial-gradient(circle,#f7fff040 0%,#c8ead546 40%,#ddf8df90 55%,transparent 74%);}
+.wd-va-opening[data-revelando=true] .wd-va-travessia-luz{will-change:transform,opacity;animation:wd-va-expandir-luz 770ms cubic-bezier(.26,.09,.22,1) both;}
+@keyframes wd-va-expandir-luz{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}22%{opacity:.75}72%{opacity:.25}100%{opacity:0;transform:translate(-50%,-50%) scale(14)}}
+
+@keyframes wd-va-sair-rodape{from{opacity:1}to{opacity:0}}
+@keyframes wd-va-aproximar{from{transform:scale(1)}to{transform:scale(1.09)}}
