@@ -26,6 +26,8 @@ export class MedidorLatencia {
   private readonly pendentes = new Map<number, { vaga: number; em: number }>();
   private readonly amostras = new Map<number, number[]>();
   private readonly perdas = new Map<number, number>();
+  /** Pedidos que venceram desde o último eco recebido: maior que zero quer dizer que a vaga parou de responder. */
+  private readonly seguidas = new Map<number, number>();
   private readonly prazoMs: number;
   constructor(prazoMs = 2000) { this.prazoMs = prazoMs; }
 
@@ -47,20 +49,26 @@ export class MedidorLatencia {
     this.pendentes.delete(seq);
     const rtt = agoraMs - p.em;
     if (!(rtt >= 0) || rtt > this.prazoMs) { this.perder(p.vaga); return null; }
+    this.seguidas.set(p.vaga, 0);
     const lista = this.amostras.get(p.vaga) ?? [];
     lista.push(rtt); if (lista.length > JANELA) lista.shift();
     this.amostras.set(p.vaga, lista);
     return rtt;
   }
 
-  private perder(vaga: number) { this.perdas.set(vaga, (this.perdas.get(vaga) ?? 0) + 1); }
+  private perder(vaga: number) {
+    this.perdas.set(vaga, (this.perdas.get(vaga) ?? 0) + 1);
+    this.seguidas.set(vaga, (this.seguidas.get(vaga) ?? 0) + 1);
+  }
   private expirar(agoraMs: number) {
     for (const [seq, p] of this.pendentes) if (agoraMs - p.em > this.prazoMs) { this.pendentes.delete(seq); this.perder(p.vaga); }
   }
 
   /**
    * Leitura da vaga. Com {@code agoraMs}, vence antes os pedidos fora do prazo, para uma vaga que parou de
-   * responder aparecer como {@code sem-resposta} mesmo sem pedido novo. Null só para vaga nunca medida.
+   * responder aparecer como {@code sem-resposta} mesmo sem pedido novo. Vale também para quem já tinha amostras:
+   * um pedido vencido depois do último eco recebido marca {@code sem-resposta}, e os tempos ficam como os últimos
+   * conhecidos. O próximo eco recebido volta para {@code ok}. Null só para vaga nunca medida.
    */
   leitura(vaga: number, agoraMs?: number): Leitura | null {
     if (agoraMs !== undefined && Number.isFinite(agoraMs)) this.expirar(agoraMs);
@@ -73,7 +81,7 @@ export class MedidorLatencia {
     }
     const ordem = [...l].sort((a, b) => a - b);
     return {
-      vaga, estado: "ok", ultimaMs: l[l.length - 1], mediaMs: Math.round(l.reduce((a, b) => a + b, 0) / l.length),
+      vaga, estado: (this.seguidas.get(vaga) ?? 0) > 0 ? "sem-resposta" : "ok", ultimaMs: l[l.length - 1], mediaMs: Math.round(l.reduce((a, b) => a + b, 0) / l.length),
       p95Ms: ordem[Math.min(ordem.length - 1, Math.floor(ordem.length * 0.95))], amostras: l.length, perdidas,
     };
   }
@@ -89,11 +97,12 @@ export class MedidorLatencia {
     return [...this.perdas.keys()].filter(v => this.leitura(v)?.estado === "sem-resposta").sort((a, b) => a - b);
   }
 
-  esquecer(vaga: number) { this.amostras.delete(vaga); this.perdas.delete(vaga); for (const [s, p] of this.pendentes) if (p.vaga === vaga) this.pendentes.delete(s); }
+  esquecer(vaga: number) { this.amostras.delete(vaga); this.perdas.delete(vaga); this.seguidas.delete(vaga); for (const [s, p] of this.pendentes) if (p.vaga === vaga) this.pendentes.delete(s); }
 }
 
 /** Linha do perfil da pausa, curta para o celular. */
 export function textoLatencia(l: Leitura, nome: string): string {
-  if (l.mediaMs === null) return l.estado === "sem-resposta" ? `${nome}: sem resposta · ${l.perdidas} perdida${l.perdidas > 1 ? "s" : ""}` : `${nome}: medindo`;
+  if (l.estado === "sem-resposta") return `${nome}: sem resposta · ${l.perdidas} perdida${l.perdidas > 1 ? "s" : ""}`;
+  if (l.mediaMs === null) return `${nome}: medindo`;
   return `${nome}: ${l.mediaMs} ms (p95 ${l.p95Ms})${l.perdidas ? ` · ${l.perdidas} perdida${l.perdidas > 1 ? "s" : ""}` : ""}${l.mediaMs > LIMITE_AVISO_MS ? " · atraso alto" : ""}`;
 }

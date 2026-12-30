@@ -59,3 +59,18 @@ test("com todos os ecos perdidos a vaga aparece sem resposta, mesmo sem pedido n
   assert.equal(m.leitura(1, 2200)!.estado, "ok");
   assert.deepEqual(m.semResposta(2200), []);
 });
+
+test("vaga saudável que perde tudo aparece sem resposta e volta ao receber eco", () => {
+  const m = new MedidorLatencia(500);
+  const a = m.criar(0, 0); m.receber(a.seq, 20, 0);
+  assert.equal(m.leitura(0)!.estado, "ok");
+  m.criar(0, 100);
+  const caida = m.leitura(0, 3000)!;
+  assert.equal(caida.estado, "sem-resposta", "o pedido de 100 venceu sem eco depois do último sucesso");
+  assert.equal(caida.mediaMs, 20, "os tempos ficam como os últimos conhecidos");
+  assert.deepEqual(m.semResposta(3000), [0]);
+  assert.match(textoLatencia(caida, "P1"), /sem resposta/);
+  const volta = m.criar(0, 3100); m.receber(volta.seq, 3130, 0);
+  assert.equal(m.leitura(0, 3200)!.estado, "ok");
+  assert.deepEqual(m.semResposta(3200), []);
+});
