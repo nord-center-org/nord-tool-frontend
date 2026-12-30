@@ -163,7 +163,10 @@ export class CacheMateriais {
   private readonly limite: number;
   geracoes = 0;
 
-  constructor(limite = 24) { this.limite = Math.max(1, limite); }
+  constructor(limite = 24) {
+    // Limite vindo de configuração: só inteiro a partir de 1; qualquer outro valor volta ao padrão.
+    this.limite = Number.isInteger(limite) && limite >= 1 ? limite : 24;
+  }
 
   get quantidade(): number { return this.mapas.size; }
 

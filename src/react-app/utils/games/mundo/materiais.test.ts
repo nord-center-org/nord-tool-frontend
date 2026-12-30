@@ -125,4 +125,14 @@ test("o cache guarda no máximo o limite e tira o usado há mais tempo", () => {
   assert.equal(cache.geracoes, antes);
   cache.obter("metal", 0);
   assert.equal(cache.geracoes, antes + 1);
+  // Limite inválido volta ao padrão em vez de deixar o cache sem teto.
+  for (const ruim of [Number.NaN, Infinity, 0, -3, 2.5]) {
+    const c = new CacheMateriais(ruim);
+    for (const m of MATERIAIS.slice(0, 3)) c.obter(m, 0, 9);
+    assert.equal(c.quantidade, 3);
+  }
+  // Sementes diferentes ficam separadas no cache.
+  const s = new CacheMateriais();
+  assert.notEqual(s.obter("pedra", 0, 1), s.obter("pedra", 0, 2));
+  assert.equal(s.geracoes, 2);
 });
