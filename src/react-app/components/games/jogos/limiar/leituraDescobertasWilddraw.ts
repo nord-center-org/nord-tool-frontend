@@ -6,7 +6,7 @@ export type Consulta=Pick<Storage,"getItem">;
 export type Escrita=Consulta&Pick<Storage,"setItem">;
 const BIOMAS=BIOMAS_BESTIARIO.map(b=>b.id),MOBS=BIOMAS.flatMap(b=>FICHAS_BESTIARIO[b].map(f=>b+":"+f.id)),PODERES=CARTAS_LIMIAR.map(c=>c.id);
 const catalogo:Record<Tipo,readonly string[]>={biomas:BIOMAS,mobs:MOBS,poderes:PODERES};
-const validos:Record<Tipo,ReadonlySet<string>>={biomas:new Set(BIOMAS),mobs:new Set(MOBS),poderes:new Set(PODERES)};
+export const validos:Record<Tipo,ReadonlySet<string>>={biomas:new Set(BIOMAS),mobs:new Set(MOBS),poderes:new Set(PODERES)};
 export const contaValida=(id:unknown):id is number=>typeof id==="number"&&Number.isSafeInteger(id)&&id>0;
 const vazio=():DescobertasWilddraw=>({biomas:[],mobs:[],poderes:[]});
 export const chaveDescobertaWilddraw=(id:number,tipo:Tipo,valor:string)=>"nord:wilddraw:descoberta:v1:"+id+":"+tipo+":"+valor;
