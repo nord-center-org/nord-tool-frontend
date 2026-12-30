@@ -1,9 +1,10 @@
 import { useCallback, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams, useLocation } from "react-router";
 import { Eye, EyeOff, KeyRound, Loader2, LogIn } from "lucide-react";
 import TelaPublica, { classeBotaoPublico, classeCampoPublico, classeRotuloPublico } from "@/react-app/components/auth/TelaPublica";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { destinoSeguro } from "@/react-app/utils/sessao";
+import { fragmentoConviteParaDestino } from "@/react-app/utils/games/salaPrivacidade";
 import { ApiError } from "@/react-app/services/apiClient";
 import { authService } from "@/react-app/services/AuthService";
 import { forcaSenha, problemaNaSenha } from "@/react-app/utils/cadastro";
@@ -13,6 +14,7 @@ const ROTULO_FORCA = ["", "fraca", "boa", "forte"];
 export default function LoginPage() {
   const { autenticado, entrar, definirSenha, sessaoEncerrada } = useAuth();
   const [params] = useSearchParams();
+  const { hash } = useLocation();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -29,7 +31,8 @@ export default function LoginPage() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [nova, setNova] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
-  const destino = destinoSeguro(params.get("voltar"));
+  const retorno = destinoSeguro(params.get("voltar"));
+  const destino = retorno + fragmentoConviteParaDestino(retorno, hash);
 
   const irAoDestino = useCallback(() => { void navigate(destino, { replace: true }); }, [destino, navigate]);
   if (autenticado && !enviando && !abrindo) return <Navigate to={destino} replace />;
