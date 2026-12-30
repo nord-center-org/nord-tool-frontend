@@ -3,14 +3,17 @@ import { Navigate, useLocation } from "react-router";
 import { ShieldOff } from "lucide-react";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { podeAbrirRota } from "@/react-app/utils/sessao";
+import { fragmentoConviteParaDestino } from "@/react-app/utils/games/salaPrivacidade";
 
 /** Sem sessão vai para o login (voltando à mesma tela depois); sem o módulo da rota mostra o aviso. */
 export default function RotaProtegida({ children }: { children: ReactNode }) {
   const { autenticado } = useAuth();
   const location = useLocation();
   if (!autenticado) {
-    const voltar = encodeURIComponent(location.pathname + location.search);
-    return <Navigate to={`/login?voltar=${voltar}`} replace />;
+    const destino = location.pathname + location.search;
+    const voltar = encodeURIComponent(destino);
+    const convite = fragmentoConviteParaDestino(destino, location.hash);
+    return <Navigate to={`/login?voltar=${voltar}${convite}`} replace />;
   }
   return <>{children}</>;
 }

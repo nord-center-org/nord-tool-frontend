@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-29-wilddraw-avatar-pintado",
+    data: "2026-12-29",
+    titulo: "Wilddraw: novo arqueiro",
+    texto: "O arqueiro ganhou um visual pintado em 3D, com capa, capuz e arco trabalhados, além de movimentos ligados à partida.",
+    onde: { rotulo: "Nord Games → Wilddraw", caminho: "/gestao/games?aba=biblioteca&jogo=limiar" },
+  },
+  {
     id: "2026-12-28-wilddraw-rodada1",
     data: "2026-12-28",
     titulo: "Wilddraw: combate em movimento",
@@ -106,6 +113,13 @@ export const NOVIDADES: Novidade[] = [
     titulo: "Lugia cuida das conversas com anexo",
     texto: "Numa conversa com anexo, e no chat dos cadernos, a Lugia só oferece os modelos que podem receber dados pessoais. Os outros saem da lista, e voltam numa conversa nova sem anexo.",
     onde: { rotulo: "Lugia (IA) → seletor de modelo", caminho: "/lugia" },
+  },
+  {
+    id: "2026-12-23-wilddraw-mobile",
+    data: "2026-12-23",
+    titulo: "Wilddraw: batalha em tela cheia",
+    texto: "Jogue com controles translúcidos, escolha poderes ilustrados e enfrente ondas crescentes no mesmo cenário. Confira os ganhos da partida e revisite capítulos liberados. O saldo de moedas e diamantes acumula localmente, os capítulos desbloqueados têm setas e o combate ganhou animações mais fluidas. A biblioteca ganha a capa do portal e o selo Recomp dourado.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca&jogo=limiar" },
   },
   {
     id: "2026-12-21-app-android-camera-foto",
@@ -208,7 +222,7 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-12-16-games-limiar-recomp",
     data: "2026-12-16",
-    titulo: "Arqueiros: o primeiro Recomp",
+    titulo: "Wilddraw chega ao Nord Games",
     texto: "Monte sua combinação de habilidades em três biomas, no solo ou em salas de até oito participantes.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
