@@ -10,3 +10,4 @@ export type TipoEquipamento=Exclude<SlotEquipamento,"anel1"|"anel2"|"armaReserva
 export type RaridadeEquipamento="comum"|"incomum"|"rara"|"epica";
 export type FichaEquipamento={id:string; nome:string; tipo:TipoEquipamento; descricao:string; atributos:AtributosEquipamento; raridade?:RaridadeEquipamento; bioma?:string; fonte?:"elite"|"chefe"; visualBase?:string};
 export type OrigemLootWilddraw={partida:string;vaga:number;capitulo:number;evento:number;bioma:string;fonte:"elite"|"chefe"};
+export type EquipamentoVisualWilddraw=Partial<Record<SlotEquipamento,string>>;
