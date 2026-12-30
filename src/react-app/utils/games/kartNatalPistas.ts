@@ -34,7 +34,7 @@ const LAYOUTS: Record<PistaKart, LayoutPista> = {
   },
   // Longa e rápida: dunas enormes, cânion largo pra pular, três trampolins de areia e pedras rolando.
   deserto: {
-    pontos: [[-46, -8], [-34, -22], [-6, -26], [24, -24], [44, -14], [46, 2], [30, 6], [14, 4], [6, 14], [30, 20], [10, 34], [-22, 28], [-38, 14]], escala: 0.9,
+    pontos: [[-45, -8], [-34, -22], [-6, -26], [24, -24], [44, -14], [44, 2], [30, 6], [10, 4], [7, 13], [28, 22], [10, 41], [-22, 27], [-38, 14]], escala: 0.9,
     relevo: [[5.5, 2, 1.7], [3.5, 5, 0.2]], looping: null, rampa: { em: 0.2, fosso: 13 }, trampolins: [0.42, 0.52, 0.86], paredes: 1, turbos: [0.08, 0.34, 0.62], gravidade: 1,
     armadilhas: [
       { tipo: "movel", em: 0.3, amplitude: 4, periodo: 200, fase: 0, raio: 1.3 },
@@ -45,7 +45,7 @@ const LAYOUTS: Record<PistaKart, LayoutPista> = {
   },
   // Cidade: quarteirões em ângulo reto, chão plano, duas curvas na parede, muitos turbos e lasers que varrem a pista.
   neon: {
-    pontos: [[-38, -22], [-12, -24], [-10, -8], [8, -8], [10, -24], [38, -22], [40, 0], [26, 4], [26, 20], [0, 22], [-26, 20], [-26, 4], [-40, 0]], escala: 0.88,
+    pontos: [[-38, -22], [-12, -24], [-8, -8], [6, -8], [10, -24], [38, -22], [40, 0], [26, 4], [22, 20], [0, 22], [-24, 20], [-26, 4], [-40, -2]], escala: 0.88,
     relevo: [[0.8, 2, 2.6], [0.5, 3, 4.0]], looping: 0.75, rampa: null, trampolins: [], paredes: 2, turbos: [0.05, 0.2, 0.33, 0.47, 0.6, 0.88], gravidade: 1,
     armadilhas: [
       { tipo: "movel", em: 0.12, amplitude: 4, periodo: 180, fase: 0, raio: 0.7 },
@@ -68,7 +68,7 @@ const LAYOUTS: Record<PistaKart, LayoutPista> = {
   },
   // Montanha: zigue-zague em curvas fechadas, sobe e desce forte, placas de gelo e bolas de neve rolando.
   neve: {
-    pontos: [[-42, -22], [-16, -26], [10, -24], [34, -26], [44, -12], [32, -4], [8, -8], [-10, 2], [8, 12], [34, 10], [42, 24], [16, 30], [-14, 28], [-36, 20], [-46, 0]], escala: 0.82,
+    pontos: [[-43, -23], [-16, -26], [10, -24], [34, -27], [45, -12], [32, -4], [8, -8], [-6, 2], [8, 12], [34, 9], [43, 24], [16, 30], [-14, 28], [-36, 20], [-46, 0]], escala: 0.82,
     relevo: [[6.5, 1, 0.9], [2.5, 4, 3.4]], looping: null, rampa: { em: 0.82, fosso: 9 }, trampolins: [0.12], paredes: 2, turbos: [0.06, 0.62], gravidade: 1,
     armadilhas: [
       { tipo: "poca", em: 0.2, comp: 22, lado: 0, meia: 4.5, efeito: "gelo" },
@@ -80,7 +80,7 @@ const LAYOUTS: Record<PistaKart, LayoutPista> = {
   },
   // Cratera compacta: salto sobre a lava, looping, beiradas de lava e gêiseres de fogo.
   vulcao: {
-    pontos: [[-34, 0], [-28, -20], [-4, -28], [22, -24], [36, -6], [28, 10], [10, 8], [2, 18], [14, 30], [-12, 32], [-30, 20]], escala: 0.95,
+    pontos: [[-35, 0], [-28, -20], [-4, -28], [22, -24], [36, -6], [28, 10], [10, 8], [4, 14], [14, 30], [-12, 34], [-30, 20]], escala: 0.95,
     relevo: [[4, 2, 2.2], [3, 3, 5.0]], looping: 0.15, rampa: { em: 0.45, fosso: 11 }, trampolins: [], paredes: 1, turbos: [0.3, 0.86], gravidade: 1,
     armadilhas: [
       { tipo: "poca", em: 0.32, comp: 16, lado: 3.6, meia: 1.1, efeito: "lava" },
@@ -92,7 +92,7 @@ const LAYOUTS: Record<PistaKart, LayoutPista> = {
   },
   // Pula-pula: cinco trampolins, lombadas curtas, poças de chocolate e pirulitos balançando.
   doces: {
-    pontos: [[-34, -10], [-20, -24], [0, -14], [18, -26], [34, -14], [30, 4], [18, 10], [32, 22], [10, 26], [-8, 18], [-26, 24], [-36, 10]], escala: 1,
+    pontos: [[-36, -10], [-20, -26], [0, -13], [18, -28], [35, -14], [30, 4], [26, 10], [27, 22], [10, 27], [-8, 16], [-26, 26], [-36, 10]], escala: 1,
     relevo: [[1.5, 5, 4.4], [1.0, 8, 0.7]], looping: null, rampa: { em: 0.5, fosso: 8 }, trampolins: [0.1, 0.24, 0.36, 0.68, 0.84], paredes: 0, turbos: [0.04, 0.6], gravidade: 1,
     armadilhas: [
       { tipo: "poca", em: 0.17, comp: 10, lado: -2, meia: 2.2, efeito: "lama" },
