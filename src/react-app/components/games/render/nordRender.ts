@@ -48,11 +48,17 @@ export interface NordRender {
 /** O que um nível de qualidade muda no renderizador. */
 export interface PerfilNordRender { orcamentoPixels: number; escalaMaxima: number; sombras: boolean; mapaSombra: number }
 
-/** Escala pelo orçamento de pixels: nunca passa do dpr, do teto nem do orçamento. Pura, para testar. */
-export function escalaPorOrcamento(largura: number, altura: number, dpr: number, orcamento = 1_130_000, teto = 1.5): number {
-  if (!(largura > 0) || !(altura > 0)) return 1;
-  const porPixels = Math.sqrt(orcamento / (largura * altura));
-  return Math.max(0.25, Math.min(teto, dpr > 0 ? dpr : 1, porPixels));
+/**
+ * Escala pelo orçamento de pixels: nunca passa do dpr, do teto, do orçamento nem do lado máximo do buffer (4096, o
+ * mínimo que o WebGL garante em celular). Não tem piso fixo: numa tela enorme a escala desce o que for preciso, até
+ * 1 pixel de buffer por lado. O canvas mantém o tamanho na página e só o buffer encolhe, então a área do jogo nunca é
+ * cortada; abaixo de 0,5 o jogo deve baixar o nível de qualidade. Entrada não finita usa o padrão. Pura.
+ */
+export function escalaPorOrcamento(largura: number, altura: number, dpr: number, orcamento = 1_130_000, teto = 1.5, ladoMax = 4096): number {
+  if (!(largura > 0 && altura > 0 && largura < Infinity && altura < Infinity)) return 1;
+  const ok = (v: number, padrao: number) => (v > 0 && v < Infinity ? v : padrao);
+  const porPixels = Math.sqrt(ok(orcamento, 1_130_000) / (largura * altura)), porLado = ok(ladoMax, 4096) / Math.max(largura, altura);
+  return Math.max(1 / Math.min(largura, altura), Math.min(ok(teto, 1.5), ok(dpr, 1), porPixels, porLado));
 }
 
 /**

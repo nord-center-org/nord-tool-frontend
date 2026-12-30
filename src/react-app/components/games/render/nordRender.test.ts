@@ -30,7 +30,20 @@ test("escala respeita dpr, teto e orçamento de pixels", () => {
   const q = escalaPorOrcamento(2560, 1440, 2);
   assert.ok(q < 1 && Math.abs(2560 * 1440 * q * q - 1_130_000) < 1);
   assert.equal(escalaPorOrcamento(0, 400, 2), 1);
-  assert.equal(escalaPorOrcamento(100_000, 100_000, 2), 0.25);
+  const enorme = escalaPorOrcamento(100_000, 100_000, 2);
+  assert.ok(enorme < 0.25, "sem piso fixo: o orçamento manda");
+  assert.ok(100_000 * 100_000 * enorme * enorme <= 1_130_000 + 1);
+  assert.equal(escalaPorOrcamento(1e9, 10, 1), 1 / 10, "piso físico de 1 pixel por lado");
+});
+
+test("escala respeita o lado máximo do buffer e ignora entrada não finita", () => {
+  const larga = escalaPorOrcamento(8000, 100, 2);
+  assert.ok(8000 * larga <= 4096 + 1e-9, "lado do buffer dentro do limite");
+  assert.equal(escalaPorOrcamento(Infinity, 400, 2), 1);
+  assert.equal(escalaPorOrcamento(800, Number.NaN, 2), 1);
+  assert.equal(escalaPorOrcamento(800, 450, Number.NaN), 1, "dpr inválido vale 1");
+  assert.equal(escalaPorOrcamento(800, 450, 2, Infinity, Number.NaN), 1.5, "orçamento e teto inválidos voltam ao padrão");
+  for (const v of [escalaPorOrcamento(800, 450, -3, -1, -2), escalaPorOrcamento(3000, 3000, 2, Number.NaN)]) assert.ok(Number.isFinite(v) && v > 0);
 });
 
 test("escala dinâmica desce com quadro pesado e volta com folga", () => {
