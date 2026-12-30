@@ -1,6 +1,6 @@
 import type {ReciboLojaWilddraw} from "./tiposRecibosInventarioWilddraw.ts";
 export type {ReciboLojaWilddraw} from "./tiposRecibosInventarioWilddraw.ts";
-import {cotacaoHistoricaValidaWilddraw,mesmaCotacaoWilddraw,type CotacaoWilddraw} from "./cotacoesWilddraw.ts";
+import {cotacaoHistoricaValidaWilddraw,mesmaCotacaoWilddraw} from "./cotacoesWilddraw.ts";
 import {produtoCristalinoWilddraw} from "./catalogoCristalinoWilddraw.ts";
 import {edicaoBazarCristalinoWilddraw,ofertaLojaWilddraw,ofertaAtivaLojaWilddraw,ofertaEventoLojaWilddraw,chaveEstoqueLojaWilddraw,periodoLojaValido,MATERIAIS_ARCO_WILDDRAW,type MaterialLojaWilddraw} from "./catalogoLojaWilddraw.ts";
 export const EVENTO_LOJA_WILDDRAW="nord:wilddraw:loja:alterada";
