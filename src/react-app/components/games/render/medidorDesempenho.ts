@@ -5,11 +5,22 @@
  */
 export interface InfoRender { render: { calls: number; triangles: number }; memory?: { geometries: number; textures: number } }
 
-export interface Leitura { fps: number; p95Ms: number; chamadas: number; triangulos: number; geometrias: number; texturas: number }
+/** {@code travadas}: quadros de 250 ms ou mais com a aba visível; {@code maiorMs}: o maior quadro da janela. */
+export interface Leitura {
+  fps: number; p95Ms: number; chamadas: number; triangulos: number; geometrias: number; texturas: number;
+  travadas: number; maiorMs: number;
+}
 
-/** Junta os últimos quadros (até 120) e o info do renderer numa leitura. Pura, para testar. */
+/** A partir daqui um quadro é uma travada que a pessoa sente. */
+export const TRAVADA_MS = 250;
+
+/**
+ * Junta os últimos quadros (até 120) e o info do renderer numa leitura. Pura, para testar. Todo quadro finito e
+ * positivo entra na média e no p95, inclusive as travadas, que também são contadas à parte: quem filtra a aba oculta
+ * é {@code registrar}, para uma queda real na frente da pessoa nunca sumir da medida.
+ */
 export function ler(quadrosMs: readonly number[], info?: InfoRender): Leitura {
-  const validos = quadrosMs.filter(q => q > 0 && q < 1000);
+  const validos = quadrosMs.filter(q => Number.isFinite(q) && q > 0);
   const media = validos.length ? validos.reduce((a, b) => a + b, 0) / validos.length : 0;
   const ordenados = [...validos].sort((a, b) => a - b);
   const p95 = ordenados.length ? ordenados[Math.min(ordenados.length - 1, Math.floor(ordenados.length * 0.95))] : 0;
@@ -17,13 +28,15 @@ export function ler(quadrosMs: readonly number[], info?: InfoRender): Leitura {
     fps: media ? Math.round(1000 / media) : 0, p95Ms: +p95.toFixed(1),
     chamadas: info?.render.calls ?? 0, triangulos: info?.render.triangles ?? 0,
     geometrias: info?.memory?.geometries ?? 0, texturas: info?.memory?.textures ?? 0,
+    travadas: validos.filter(q => q >= TRAVADA_MS).length, maiorMs: +(ordenados[ordenados.length - 1] ?? 0).toFixed(1),
   };
 }
 
 /** Texto do canto, curto para caber no celular. */
 export function textoLeitura(l: Leitura): string {
   const tri = l.triangulos >= 1000 ? (l.triangulos / 1000).toFixed(l.triangulos >= 100_000 ? 0 : 1) + "k" : String(l.triangulos);
-  return `${l.fps} fps · p95 ${l.p95Ms} ms\n${l.chamadas} chamadas · ${tri} triângulos\n${l.geometrias} geometrias · ${l.texturas} texturas`;
+  const travadas = l.travadas ? `\n${l.travadas} travada${l.travadas > 1 ? "s" : ""} · maior ${l.maiorMs} ms` : "";
+  return `${l.fps} fps · p95 ${l.p95Ms} ms\n${l.chamadas} chamadas · ${tri} triângulos\n${l.geometrias} geometrias · ${l.texturas} texturas${travadas}`;
 }
 
 /** Modo de teste ligado pela URL ou pelo armazenamento. */
@@ -34,8 +47,11 @@ export function modoTesteLigado(busca: string, armazenamento?: { getItem(chave: 
 
 export interface MedidorDesempenho {
   readonly ligado: boolean;
-  /** Chame a cada quadro com o dt em ms e o {@code renderer.info}; o texto atualiza 4 vezes por segundo. */
-  registrar(dtMs: number, info?: InfoRender): void;
+  /**
+   * Chame a cada quadro com o dt em ms, o {@code renderer.info} e se a aba está visível (o quadro de aba oculta não
+   * entra); o texto atualiza 4 vezes por segundo.
+   */
+  registrar(dtMs: number, info?: InfoRender, visivel?: boolean): void;
   leitura(): Leitura;
   destruir(): void;
 }
@@ -44,9 +60,19 @@ export interface MedidorDesempenho {
  * Cria o medidor dentro de {@code caixa} (o palco do jogo). Fora do modo de teste, não cria nada na tela
  * e {@code registrar} não faz nada, para não custar nada na partida normal.
  */
-export function criarMedidorDesempenho(caixa: HTMLElement | null, ligado = typeof window !== "undefined" && modoTesteLigado(window.location.search, window.localStorage)): MedidorDesempenho {
+/** Lê o modo de teste da página atual; o acesso ao localStorage pode lançar (contexto restrito) e fica dentro do try. */
+function ligadoNaPagina(): boolean {
+  try {
+    if (typeof window === "undefined") return false;
+    let armazenamento: Storage | null = null;
+    try { armazenamento = window.localStorage; } catch { armazenamento = null; }
+    return modoTesteLigado(window.location.search, armazenamento);
+  } catch { return false; }
+}
+
+export function criarMedidorDesempenho(caixa: HTMLElement | null, ligado = ligadoNaPagina()): MedidorDesempenho {
   const quadros: number[] = [];
-  let ultimaInfo: InfoRender | undefined, acumulado = 0, painel: HTMLElement | null = null;
+  let ultimaInfo: InfoRender | undefined, acumulado = 0, painel: HTMLElement | null = null, ativo = ligado;
   if (ligado && caixa && typeof document !== "undefined") {
     painel = document.createElement("pre");
     painel.setAttribute("aria-hidden", "true");
@@ -56,14 +82,15 @@ export function criarMedidorDesempenho(caixa: HTMLElement | null, ligado = typeo
   }
   return {
     ligado,
-    registrar(dtMs, info) {
-      if (!ligado) return;
+    registrar(dtMs, info, visivel = true) {
+      if (!ativo || !visivel || !Number.isFinite(dtMs) || dtMs <= 0) return;
       quadros.push(dtMs); if (quadros.length > 120) quadros.shift();
       if (info) ultimaInfo = { render: { calls: info.render.calls, triangles: info.render.triangles }, memory: info.memory && { geometries: info.memory.geometries, textures: info.memory.textures } };
       acumulado += dtMs;
       if (painel && acumulado >= 250) { acumulado = 0; painel.textContent = textoLeitura(ler(quadros, ultimaInfo)); }
     },
     leitura: () => ler(quadros, ultimaInfo),
-    destruir() { painel?.remove(); painel = null; quadros.length = 0; },
+    /** Para de registrar, tira o painel e esquece os números. */
+    destruir() { ativo = false; painel?.remove(); painel = null; quadros.length = 0; ultimaInfo = undefined; acumulado = 0; },
   };
 }
