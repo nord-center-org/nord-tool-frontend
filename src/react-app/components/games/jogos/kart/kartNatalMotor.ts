@@ -224,8 +224,8 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
   montarCenario(pistaInicial);
 
   return {
-    // A geometria e o estado mudaram: um slot antigo permanece guardado, mas não deve ser lido como a nova pista.
-    slot: criarSlotNativo("kart", [modo, pistaPedida, "natal-v1"], vagas,
+    // A geometria de cinco pistas foi corrigida: slots natal-v1 ficam guardados, sem restaurar posições incompatíveis.
+    slot: criarSlotNativo("kart", [modo, pistaPedida, "natal-v2"], vagas,
       () => ({ estado, tempo, extra: tela.extra() }),
       novo => {
         estado = novo.estado; tempo = novo.tempo; pendentes = [];
