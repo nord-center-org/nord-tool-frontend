@@ -1,8 +1,8 @@
 import type {ReciboFamiliarPermanenteWilddraw} from "./tiposRecibosInventarioWilddraw.ts";
 export type {ReciboFamiliarPermanenteWilddraw} from "./tiposRecibosInventarioWilddraw.ts";
-import {cotacaoHistoricaValidaWilddraw,mesmaCotacaoWilddraw,type CotacaoWilddraw} from "./cotacoesWilddraw.ts";
+import {cotacaoHistoricaValidaWilddraw,mesmaCotacaoWilddraw} from "./cotacoesWilddraw.ts";
 import {ofertaFamiliarPermanenteWilddraw} from "./catalogoFamiliaresPermanentesWilddraw.ts";
-import {lerRecompensasWilddraw,reciboCapituloValido,mesmoReciboCapituloWilddraw,type ReciboCapituloWilddraw} from "./recompensasCapituloWilddraw.ts";
+import {lerRecompensasWilddraw,reciboCapituloValido,mesmoReciboCapituloWilddraw} from "./recompensasCapituloWilddraw.ts";
 export const EVENTO_FAMILIARES_PERMANENTES_WILDDRAW="nord:wilddraw:familiares:alterados";
 export const chaveFamiliaresPermanentesWilddraw=(conta:number)=>"nord:wilddraw:familiares:v1:"+conta;
 export type LedgerFamiliaresPermanentesWilddraw={v:1;operacoes:ReciboFamiliarPermanenteWilddraw[]};
