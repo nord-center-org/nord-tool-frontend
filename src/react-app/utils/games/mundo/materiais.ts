@@ -155,16 +155,26 @@ export function gerarMapas(material: Material, nivel: NivelQualidade, semente = 
 
 /**
  * Guarda os mapas já gerados, para a cena pedir na carga e nunca gerar dentro do quadro. A chave é o material, o
- * nível e a semente; trocar de nível gera uma vez e depois reaproveita.
+ * nível e a semente; trocar de nível gera uma vez e depois reaproveita. Guarda no máximo `limite` conjuntos por
+ * cena: passando disso, sai o usado há mais tempo. Chame `limpar` ao sair da cena.
  */
 export class CacheMateriais {
   private mapas = new Map<string, MapasMaterial>();
+  private readonly limite: number;
   geracoes = 0;
+
+  constructor(limite = 24) { this.limite = Math.max(1, limite); }
+
+  get quantidade(): number { return this.mapas.size; }
 
   obter(material: Material, nivel: NivelQualidade, semente = 1): MapasMaterial {
     const chave = `${material}:${nivel}:${semente}`;
     let m = this.mapas.get(chave);
-    if (!m) { m = gerarMapas(material, nivel, semente); this.mapas.set(chave, m); this.geracoes++; }
+    if (m) { this.mapas.delete(chave); this.mapas.set(chave, m); return m; }
+    m = gerarMapas(material, nivel, semente);
+    this.mapas.set(chave, m);
+    this.geracoes++;
+    while (this.mapas.size > this.limite) this.mapas.delete(this.mapas.keys().next().value as string);
     return m;
   }
 

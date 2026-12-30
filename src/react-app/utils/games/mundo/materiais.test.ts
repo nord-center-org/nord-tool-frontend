@@ -92,3 +92,37 @@ test("todos os níveis saem no lado certo", () => {
     assert.equal(t.rgba.length, LADO_POR_NIVEL[n] ** 2 * 4);
   }
 });
+
+test("a borda do ladrilho não salta mais que a pior coluna ou linha de dentro, em todos os materiais e níveis", () => {
+  for (const m of MATERIAIS) for (const n of [0, 1, 2, 3] as NivelQualidade[]) {
+    const t = gerarTextura(m, n, 6), l = t.lado;
+    // Salto médio (RGB) entre a coluna x e a seguinte; a de índice l - 1 é a emenda com a coluna 0.
+    const saltoColuna = (x: number) => { let s = 0; for (let y = 0; y < l; y++) for (let c = 0; c < 3; c++) s += Math.abs(t.rgba[(y * l + (x + 1) % l) * 4 + c] - t.rgba[(y * l + x) * 4 + c]); return s / (l * 3); };
+    const saltoLinha = (y: number) => { let s = 0; for (let x = 0; x < l; x++) for (let c = 0; c < 3; c++) s += Math.abs(t.rgba[(((y + 1) % l) * l + x) * 4 + c] - t.rgba[(y * l + x) * 4 + c]); return s / (l * 3); };
+    let piorColuna = 0, piorLinha = 0, mediaColuna = 0, mediaLinha = 0;
+    for (let i = 0; i < l - 1; i++) {
+      piorColuna = Math.max(piorColuna, saltoColuna(i)); piorLinha = Math.max(piorLinha, saltoLinha(i));
+      mediaColuna += saltoColuna(i) / (l - 1); mediaLinha += saltoLinha(i) / (l - 1);
+    }
+    // Sem junta de propósito, a emenda tem de parecer uma coluna qualquer: no máximo o dobro do salto médio.
+    if (m !== "tijolo" && m !== "azulejo") {
+      assert.ok(saltoColuna(l - 1) <= mediaColuna * 2, `${m} nível ${n}: emenda vertical ${(saltoColuna(l - 1) / mediaColuna).toFixed(2)}× a média`);
+      assert.ok(saltoLinha(l - 1) <= mediaLinha * 2, `${m} nível ${n}: emenda horizontal ${(saltoLinha(l - 1) / mediaLinha).toFixed(2)}× a média`);
+    }
+    assert.ok(saltoColuna(l - 1) <= piorColuna + 1e-9, `${m} nível ${n}: emenda vertical de ${saltoColuna(l - 1).toFixed(2)}, pior de dentro ${piorColuna.toFixed(2)}`);
+    assert.ok(saltoLinha(l - 1) <= piorLinha + 1e-9, `${m} nível ${n}: emenda horizontal de ${saltoLinha(l - 1).toFixed(2)}, pior de dentro ${piorLinha.toFixed(2)}`);
+  }
+});
+
+test("o cache guarda no máximo o limite e tira o usado há mais tempo", () => {
+  const cache = new CacheMateriais(2);
+  cache.obter("pedra", 0); cache.obter("metal", 0);
+  cache.obter("pedra", 0); // pedra passa a ser a mais recente
+  cache.obter("vidro", 0); // sai o metal
+  assert.equal(cache.quantidade, 2);
+  const antes = cache.geracoes;
+  cache.obter("pedra", 0);
+  assert.equal(cache.geracoes, antes);
+  cache.obter("metal", 0);
+  assert.equal(cache.geracoes, antes + 1);
+});
