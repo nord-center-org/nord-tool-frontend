@@ -27,7 +27,7 @@ export function criarMotorLimiar(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Modo
   faixaMobile.append(tag,nome,dados);
   palco.append(cv);caixa.append(fundo,faixaMobile,palco);
   const ctx=cv.getContext("2d")!;
-  const cena=criarCenaLimiar(palco,cv,bioma,CORES_JOGADORES,vagas.map(v=>v.avatar)),tema=PALETA_LIMIAR[bioma];
+  const cena=criarCenaLimiar(palco,cv,bioma,CORES_JOGADORES,undefined,1,vagas.map(v=>v.avatar)),tema=PALETA_LIMIAR[bioma];
   const dock=document.createElement("section");dock.setAttribute("aria-label","Escolha de evolução");
   dock.style.cssText="position:absolute;inset:auto 12px 8px;z-index:2;padding:8px 9px;border-radius:12px;background:#0b1929f3;border:1px solid #6c9faaa0;display:none;color:white;font:12px system-ui;box-shadow:0 8px 22px #0008";
   const barra=cartão("");barra.style.cssText="font-weight:850;color:#d4f7ee;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center";
