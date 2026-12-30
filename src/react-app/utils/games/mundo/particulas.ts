@@ -169,8 +169,12 @@ export class SistemaParticulas {
     for (let i = 0; i < n; i++) r[i] = this.dados[i * CAMPOS + 6];
     const corte = enesimoMenor(r, n, quantas - 1);
     let faltam = quantas;
-    for (let i = 0; i < this.vivas && faltam > 0;) {
-      if (this.dados[i * CAMPOS + 6] <= corte) { this.mover(this.vivas - 1, i); this.vivas--; faltam--; } else i++;
+    // Primeiro as que têm vida abaixo do corte (todas saem), depois completa com as que empatam no corte.
+    for (const soIguais of [false, true]) {
+      for (let i = 0; i < this.vivas && faltam > 0;) {
+        const vida = this.dados[i * CAMPOS + 6];
+        if (soIguais ? vida === corte : vida < corte) { this.mover(this.vivas - 1, i); this.vivas--; faltam--; } else i++;
+      }
     }
   }
 

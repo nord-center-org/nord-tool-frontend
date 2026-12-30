@@ -96,3 +96,17 @@ test("a seleção do corte acha as de menos vida com valores repetidos", () => {
   sis.disparar(PRESETS.faisca, [0, 0, 0], 3);
   assert.equal(sis.quantidade, LIMITE_POR_NIVEL[0]);
 });
+
+test("com vidas misturadas e empate no corte, saem sempre as de menos vida", () => {
+  const sis = new SistemaParticulas(0, 2);
+  // O tamanho marca cada partícula: 0,1 para vida 2, 0,2 para vida 1 e 0,5 para as de vida 5.
+  const uma = (vida: number, tamanho: number) => ({ ...PRESETS.poeira, quantidade: 1, descartavel: 0, vida: [vida, vida] as [number, number], tamanho: [tamanho, tamanho] as [number, number] });
+  // As duas de vida 2 entram antes da de vida 1, para uma passada única tirar as de 2 primeiro.
+  sis.disparar(uma(2, 0.1), [0, 0, 0], 3); sis.disparar(uma(2, 0.1), [0, 0, 0], 3); sis.disparar(uma(1, 0.2), [0, 0, 0], 3);
+  while (sis.quantidade < LIMITE_POR_NIVEL[0]) sis.disparar(uma(5, 0.5), [0, 0, 0], 3);
+  sis.disparar({ ...uma(5, 0.5), quantidade: 2 }, [0, 0, 0], 3);
+  assert.equal(sis.quantidade, LIMITE_POR_NIVEL[0]);
+  const conta = (tamanho: number) => Array.from({ length: sis.quantidade }, (_, i) => sis.ler(i).tamanho).filter(t => Math.abs(t - tamanho) < 1e-6).length;
+  assert.equal(conta(0.2), 0, "a de vida 1 tinha de sair");
+  assert.equal(conta(0.1), 1, "das duas de vida 2, sai só uma");
+});
