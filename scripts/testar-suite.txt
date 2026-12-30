@@ -237,3 +237,5 @@ src/react-app/components/games/render/posNordRender.test.ts
 src/react-app/components/games/render/ceuNordRender.test.ts
 src/react-app/components/games/render/rigCamera.test.ts
 src/react-app/components/games/render/medidorDesempenho.test.ts
+src/react-app/components/games/audio/mixagem.test.ts
+src/react-app/components/games/audio/sintetizador.test.ts
