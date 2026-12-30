@@ -1,0 +1,9 @@
+import {Box3,MathUtils,type Group} from "three";import type {MovimentoMob} from "./tiposAnimacaoMobWilddraw.ts";
+export const TEMPOS_ANDORINHA={Caminhada:1.05,Ataque:1.72,Morte:2.0} as const;
+export function controlarAndorinha(g:Group){const p=(n:string)=>g.getObjectByName("cobre:andorinha:"+n)!,c=p("corpo"),h=p("cabeca"),ls=[-1,1].map(s=>({s,a:p("asa:"+s),ca:p("cauda:"+s),g:p("garra:"+s),penas:Array.from({length:8},(_,i)=>p("primaria:"+s+":"+i)),sec:Array.from({length:5},(_,i)=>p("secundaria:"+s+":"+i))}));if(!c||!h||!ls.every(o=>o.a&&o.ca&&o.g&&o.penas.every(Boolean)&&o.sec.every(Boolean)))return;
+ const b=new Box3(),base=c.position.clone();
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_ANDORINHA.Caminhada,m=mov==="Voo"||mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.13,1.74):0,arm=a?MathUtils.smoothstep(t,0,.52)*(1-MathUtils.smoothstep(t,.52,.75)):0,bote=a?MathUtils.smoothstep(t,.52,.75)*(1-MathUtils.smoothstep(t,1,1.72)):0;
+ c.position.copy(base);c.position.y+=(m?.065*Math.sin(f*2-.6):0)+.12*arm-.19*bote;c.position.z+=.35*bote;c.rotation.set(-.19*arm+.42*bote+.16*q,0,.14*q+(m?.06*Math.sin(f):0));h.rotation.x=(m?-.06*Math.sin(f*2-.4):0)-.11*arm-.21*bote+.12*q;
+ ls.forEach(({s,a,ca,g,penas,sec})=>{a.rotation.z=s*((m?.62*Math.sin(f*2):0)+.48*arm-.35*bote-.10*q);a.rotation.y=s*(.23*arm+.45*bote+1.03*q);a.rotation.x=(m?.11*Math.sin(f*2-.55):0)+.20*q;penas.forEach((o,i)=>o.rotation.x=(m?.16*Math.sin(f*2-i*.25):0)+.13*bote+.17*q);sec.forEach((o,i)=>o.rotation.x=(m?.09*Math.sin(f*2-i*.3-.4):0)+.07*bote+.12*q);ca.rotation.y=s*((m?.09*Math.sin(f-.8):0)-.15*arm+.29*bote+.24*q);ca.rotation.x=.13*arm-.23*bote+.19*q;g.rotation.x=.75*bote+.39*q;});if(d)c.position.y+=MathUtils.smoothstep(t,.13,1.74)*(.025-b.setFromObject(g,true).min.y);
+ };
+}
