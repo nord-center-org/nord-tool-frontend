@@ -148,6 +148,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Lugia (IA) → seletor de modelo", caminho: "/lugia" },
   },
   {
+    id: "2026-12-23-wilddraw-mobile",
+    data: "2026-12-23",
+    titulo: "Wilddraw: batalha em tela cheia",
+    texto: "Jogue com controles translúcidos, escolha poderes ilustrados e enfrente ondas crescentes no mesmo cenário. Confira os ganhos da partida e revisite capítulos liberados. O saldo de moedas e diamantes acumula localmente, os capítulos desbloqueados têm setas e o combate ganhou animações mais fluidas. A biblioteca ganha a capa do portal e o selo Recomp dourado.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca&jogo=limiar" },
+  },
+  {
     id: "2026-12-21-app-android-camera-foto",
     data: "2026-12-21",
     titulo: "Câmera de volta nas fotos do app",
@@ -248,7 +255,7 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-12-16-games-limiar-recomp",
     data: "2026-12-16",
-    titulo: "Arqueiros: o primeiro Recomp",
+    titulo: "Wilddraw chega ao Nord Games",
     texto: "Monte sua combinação de habilidades em três biomas, no solo ou em salas de até oito participantes.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },

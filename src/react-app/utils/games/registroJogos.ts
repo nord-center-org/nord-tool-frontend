@@ -1,3 +1,4 @@
+import { NOMES_ARQUEIROS } from "./nomesArqueiros.ts";
 import { MICRO_PISTAS, PISTAS_MICRO } from "./microCorrida.ts";
 /**
  * Jogos já jogáveis e o que a preparação precisa saber de cada um: modos (com o nome do modo quando se joga
@@ -32,10 +33,11 @@ export const JOGAVEIS: Record<string, DefJogo> = {
   limiar: {
     id: "limiar",
     modos: [
-      { valor: "expedicao", rotulo: "Expedição", rotuloSolo: "Expedição", regraSolo: "atravesse 12 fases e supere os guardiões." },
-      { valor: "surto", rotulo: "Surto", rotuloSolo: "Surto", regraSolo: "sobreviva às ondas no tempo marcado." },
-      { valor: "selo", rotulo: "Selo", rotuloSolo: "Selo", regraSolo: "preencha os selos com ecos das criaturas." },
-      { valor: "arena", rotulo: "Arena", regraSolo: "modo competitivo em três rodadas, com trio de cartas automáticas." },
+      { valor: "expedicao", rotulo: NOMES_ARQUEIROS.expedicao, rotuloSolo: NOMES_ARQUEIROS.expedicao, regraSolo: "avance sem limite fixo e derrote um guardião a cada cinco capítulos." },
+      { valor: "surto", rotulo: NOMES_ARQUEIROS.surto, rotuloSolo: NOMES_ARQUEIROS.surto, regraSolo: "sobreviva às ondas no tempo marcado." },
+      { valor: "selo", rotulo: NOMES_ARQUEIROS.selo, rotuloSolo: NOMES_ARQUEIROS.selo, regraSolo: "preencha os selos com ecos das criaturas." },
+      { valor: "arena", rotulo: NOMES_ARQUEIROS.arena, rotuloSolo: NOMES_ARQUEIROS.arena, regraSolo: "vença três rodadas PvE, sozinho ou em equipe; pontos por dano real." },
+      { valor: "objetivos", rotulo: NOMES_ARQUEIROS.objetivos, rotuloSolo: NOMES_ARQUEIROS.objetivos, regraSolo: "cumpra quatro missões; a cada avanço muda a arena e o bioma." },
     ],
     cenarios: [{ valor: "jardim", rotulo: "Jardim das Ruínas" }, { valor: "geada", rotulo: "Estufas de Geada" }, { valor: "eclipse", rotulo: "Ruínas do Eclipse" }],
     rotuloCenario: "Bioma",
