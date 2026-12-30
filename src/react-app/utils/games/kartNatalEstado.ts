@@ -105,9 +105,10 @@ export interface EstadoKart {
 /** Troca o kart de um piloto (garagem, antes da largada). */
 export function escolherModeloKart(e: EstadoKart, jogador: number, modelo: string) {
   const k = e.karts[jogador];
-  if (k && modelo in DESEMPENHO_KART) k.modelo = modelo as ModeloKartId;
+  if (k && modeloValido(modelo)) k.modelo = modelo;
 }
-export const desempenho = (k: Kart) => DESEMPENHO_KART[k.modelo ?? "classico"];
+const modeloValido = (modelo: unknown): modelo is ModeloKartId => typeof modelo === "string" && Object.hasOwn(DESEMPENHO_KART, modelo);
+export const desempenho = (k: Kart) => DESEMPENHO_KART[modeloValido(k.modelo) ? k.modelo : "classico"];
 
 export function novaPartidaKart(o: { modo: ModoKart; pista: PistaKart; semente: number; jogadores: { bot: Dificuldade | null }[] }): EstadoKart {
   const sorteio = rng(o.semente);
