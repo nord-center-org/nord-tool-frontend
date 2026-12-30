@@ -1,6 +1,6 @@
 import type {PoseAvatarPintado} from "./avatarPintadoWilddraw";
-export function pintarAvatarPintado2d(ctx:CanvasRenderingContext2D,x:number,y:number,u:number,frente:number,p:PoseAvatarPintado,pele="#d3ad85",equipe="#87ad72",desenharArco=true){
- ctx.save();ctx.translate(x*u,y*u);ctx.scale(u*(frente<0?-1:1),u);const f=p.andando?Math.sin(p.tempo*11):0,z=p.andando?Math.abs(f)*.026:0;
+export function pintarAvatarPintado2d(ctx:CanvasRenderingContext2D,x:number,y:number,u:number,frente:number,p:PoseAvatarPintado,pele="#d3ad85",equipe="#87ad72",desenharArco=true,escala=1){
+ ctx.save();ctx.translate(x*u,y*u);ctx.scale(u*escala*(frente<0?-1:1),u*escala);const f=p.andando?Math.sin(p.tempo*11):0,z=p.andando?Math.abs(f)*.026:0;
  ctx.fillStyle="#14231e88";ctx.beginPath();ctx.ellipse(0,.035,.28,.105,0,0,Math.PI*2);ctx.fill();
  if(p.caido){ctx.translate(-.23,-.08);ctx.rotate(-Math.PI/2);ctx.scale(.7,.7);}
  if(p.esquivando){ctx.translate(.10,.08);ctx.rotate(.16);}
