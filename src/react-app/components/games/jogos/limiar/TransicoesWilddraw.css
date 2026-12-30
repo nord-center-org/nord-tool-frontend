@@ -1,0 +1,19 @@
+/* Transições leves em compositor; nenhuma delas altera o fluxo ou captura entrada. */
+.wd-fundo-anterior{position:fixed;inset:0;z-index:-1;pointer-events:none;will-change:opacity}
+.aq-hub .aq-dock button>span,.aq-hub .aq-mostruario-sessoes button .aq-mostruario-emblema{transition:transform 200ms cubic-bezier(.2,.75,.25,1)}
+.aq-hub .aq-dock button[aria-pressed=true]>span,.aq-hub .aq-mostruario-sessoes button[aria-pressed=true] .aq-mostruario-emblema{transform:translateY(-2px) scale(1.045)}
+.aq-hub :is(.aq-dock,.aq-mostruario-sessoes,.aq-poderes-setas,.aq-world-main) button:active:not(:disabled){scale:.97}
+.wd-livro[open]:not([data-fechando]){animation:wd-livro-entrar 280ms cubic-bezier(.2,.75,.25,1) both}
+.wd-livro[open]::backdrop{animation:wd-livro-fundo 250ms ease-out both}
+.wd-livro[data-fechando=true]::backdrop{animation:wd-livro-fundo-sair 180ms ease-out both}
+@keyframes wd-livro-entrar{from{opacity:0;transform:translate3d(0,11px,0) scale(.97)}to{opacity:1;transform:none}}
+@keyframes wd-livro-fundo{from{opacity:0}to{opacity:1}}
+@keyframes wd-livro-fundo-sair{from{opacity:1}to{opacity:0}}
+.wd-bioma-passagem{position:absolute;inset:0;z-index:90;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:6px;overflow:hidden;
+  color:#f9e5b1;text-align:center;font-family:Georgia,serif;
+  background:radial-gradient(ellipse at 50% 46%,color-mix(in srgb,var(--wd-passagem-nevoa) 36%,#f9f3d7) 0%,var(--wd-passagem-fundo) 48%,#101918 82%);
+}
+.wd-bioma-passagem-runa{font-size:clamp(2.2rem,9vmin,4.8rem);line-height:1;color:#ffe6ac;animation:wd-passagem-runa 420ms cubic-bezier(.2,.75,.25,1) both}
+.wd-bioma-passagem-texto{display:grid;gap:1px;text-shadow:0 2px 4px #0a1816;font-size:clamp(.9rem,3.3vmin,1.3rem)}
+.wd-bioma-passagem-texto strong{font-weight:800}.wd-bioma-passagem-texto small{font-size:.78em;color:#f9ebce}
+@keyframes wd-passagem-runa{from{transform:scale(.45) rotate(-10deg);opacity:.2}45%{opacity:1;transform:scale(1.04)}to{transform:scale(1.23);opacity:0}}
