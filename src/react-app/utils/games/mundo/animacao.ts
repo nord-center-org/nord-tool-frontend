@@ -107,6 +107,8 @@ export function cruzouImpacto(anterior: number, atual: number): boolean {
  * de uma janela curta (dois quadros no mesmo tick, pacote repetido logo em seguida). É um cache limitado: depois que
  * um ataque sai pelo limite, ele pode voltar a contar. Não substitui o número de sequência ou tick autoritativo da
  * simulação nem o registro salvo no checkpoint; serve só como segunda proteção.
+ * O limite é suave: o ataque mais recente nunca é tirado, então um ataque que acerta mais alvos que o limite passa
+ * dele. Quem usa deve limitar os alvos por ataque (uma explosão acerta no máximo N inimigos, por exemplo).
  */
 export class RegistroAcertos {
   // Ataque -> alvos já atingidos. Mapa dentro de mapa, para nenhum par de ids se confundir com outro.
