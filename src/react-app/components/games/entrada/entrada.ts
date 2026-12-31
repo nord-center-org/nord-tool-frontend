@@ -1,7 +1,7 @@
 import { NordInput, type Leitura } from "@/react-app/utils/games/nordInput";
 import { adaptadorCarregado, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
 import { DIRECOES, type Direcao, type Entrada } from "@/react-app/utils/games/bombas";
-import { aoMudarConfig, carregarConfig, lerPad, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
+import { aoMudarConfig, carregarConfig, lerPad, lerPadCorrida, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
 
 /**
  * Entrada unificada dos jogos: teclado (teclas remapeáveis nas preferências), o controle virtual de toque e o controle
@@ -22,22 +22,26 @@ export function gamepadsConectados(): { indice: number; nome: string }[] {
   }
 }
 
+export type PerfilEntradaJogo = "padrao" | "corrida";
+
 /** Lê um gamepad pelo índice (null se não estiver conectado). */
-export function lerGamepad(indice: number, cfg: ConfigControles = carregarConfig()): LeituraGamepad | null {
+export function lerGamepad(indice: number, cfg: ConfigControles = carregarConfig(), tipo: PerfilEntradaJogo = "padrao"): LeituraGamepad | null {
   try {
     const p = navigator.getGamepads?.()[indice];
     if (!p?.connected) return null;
     const a = adaptadorCarregado();
-    if (!a) return lerPad(p, cfg);
+    const ler = tipo === "corrida" ? lerPadCorrida : lerPad;
+    if (!a) return ler(p, cfg);
     const perfil = a.perfilGamepad(p);
     const [x, y] = a.eixosDoPad(p, perfil);
-    return lerPad({ buttons: p.buttons, axes: [x,y] }, { ...cfg, zonaMorta: perfil.zona });
+    return ler({ mapping: p.mapping, buttons: p.buttons, axes: [x,y] }, { ...cfg, zonaMorta: perfil.zona });
   } catch {
     return null;
   }
 }
 
 export class Controles {
+  constructor(readonly perfilEntrada: PerfilEntradaJogo = "padrao") {}
   private apertadas = new Map<string, number>();
   /** Botões tocados desde a última leitura: um toque rápido (apertar e soltar entre dois passos) não se perde. */
   private tocados = new Set<"a" | "b" | "pausa">();
@@ -134,7 +138,7 @@ export class Controles {
     if (!s.direcao && this.direcaoTocada) s.direcao = this.direcaoTocada;
     this.direcaoTocada = null;
     const indice = this.indiceDoGamepad();
-    const pad = indice === null ? null : lerGamepad(indice, this.cfg);
+    const pad = indice === null ? null : lerGamepad(indice, this.cfg, this.perfilEntrada);
     const pausaPad = !!pad?.pausa && !this.padAntes?.pausa;
     this.padAntes = pad;
     const tecla = s.direcao ? { eixoX: Math.sign(tecladoX) || DIRECOES[s.direcao][0], eixoY: Math.sign(tecladoY) || DIRECOES[s.direcao][1] } : { eixoX: 0, eixoY: 0 };
@@ -159,9 +163,9 @@ export class Controles {
  */
 export class LeitorGamepad {
   private antes: LeituraGamepad | null = null;
-  constructor(readonly indice: number) {}
+  constructor(readonly indice: number, private perfilEntrada: PerfilEntradaJogo = "padrao") {}
   ler(): EstadoControle {
-    const p = lerGamepad(this.indice);
+    const p = lerGamepad(this.indice, carregarConfig(), this.perfilEntrada);
     const pausa = !!p?.pausa && !this.antes?.pausa;
     this.antes = p;
     const d = p?.direcao ? DIRECOES[p.direcao] : [0, 0];
@@ -207,7 +211,7 @@ export class LeitorDaPartida {
   private pads = new Map<number, LeitorGamepad>();
   private nordInput = new NordInput();
   constructor(private vagas: OrigemVaga[], private controles: Controles, private local: number) {
-    vagas.forEach((v, i) => { if (v.gamepad !== undefined && !v.bot) this.pads.set(i, new LeitorGamepad(v.gamepad)); });
+    vagas.forEach((v, i) => { if (v.gamepad !== undefined && !v.bot) this.pads.set(i, new LeitorGamepad(v.gamepad, this.controles.perfilEntrada)); });
     controles.gamepadsDeOutros = vagas.filter(v => v.gamepad !== undefined).map(v => v.gamepad!);
   }
 
@@ -225,7 +229,7 @@ export class LeitorDaPartida {
         const r=remotas?.ler(v.controle);domino=r?.domino;
         this.nordInput.receber(i,{meio:"celular",em:agora,direcao:r?.x??null,a:!!r?.a,b:!!r?.b,pausa:!!r?.p,eixoX:r?.eixoX,eixoY:r?.eixoY,normalizada:true});
       }else if(v.gamepad!==undefined){
-        if(this.pads.get(i)?.indice!==v.gamepad)this.pads.set(i,new LeitorGamepad(v.gamepad));
+        if(this.pads.get(i)?.indice!==v.gamepad)this.pads.set(i,new LeitorGamepad(v.gamepad, this.controles.perfilEntrada));
         this.nordInput.receber(i,{...this.pads.get(i)!.ler(),meio:"controle",em:agora,normalizada:true});
       }else if(i===this.local){for(const l of fontes)this.nordInput.receber(i,l);}
       const {direcao,a,b,pausa:p,eixoX,eixoY}=this.nordInput.ler(i,agora);

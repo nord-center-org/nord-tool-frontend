@@ -59,12 +59,12 @@ function CorridaCarreira({ corrida, confirmar, sair, aviso }: {
   const receber = useRef(confirmar);
   receber.current = confirmar;
   const criar = useCallback((caixa: HTMLDivElement, ganchos: GanchosMotor) =>
-    criarMotorMicro(caixa, vagas, "voltas", corrida.pista, ganchos, false,
+    criarMotorMicro(caixa, vagas, "voltas", corrida.pista, ganchos, true,
       corrida.melhorias, ordem => receber.current(ordem)), [corrida, vagas]);
   return <div>
-    <MolduraPartida telaLimpa titulo={nomeJogo("micro")} modoRotulo="Modo história" detalhe={PISTAS_MICRO[corrida.pista].nome}
+    <MolduraPartida perfilEntrada="corrida" telaLimpa titulo={nomeJogo("micro")} modoRotulo="Modo história" detalhe={PISTAS_MICRO[corrida.pista].nome}
       vagas={vagas} vitoriasParaVencer={1} bpm={0} botoes={{ a: "Turbo", b: "Freio" }} criarMotor={criar}
-      ajudaTeclado="↑ acelera · ↓/X freia · ←/→ dirige · Espaço/Z: turbo · Esc/P: pausa"
+      ajudaTeclado="↑ acelera · ↓/X freia · ←/→ dirige · Espaço/Z: turbo · LT/RT: freio/acelera · Esc/P: pausa"
       onSair={sair} avisoFim={aviso} acaoFim={{ rotulo: "Voltar ao campeonato", aoClicar: sair }} />
   </div>;
 }

@@ -106,6 +106,7 @@ interface Props {
   placarSobreposto?: boolean;
   contagemNoMotor?: boolean;
   controlesNaMesa?: boolean;
+  perfilEntrada?: import("../entrada/entrada").PerfilEntradaJogo;
 }
 
 
@@ -113,11 +114,11 @@ interface Props {
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, criarMotor, onSair, onFim, avisoFim, acaoFim,
   subtitulo, remotas, slotsBloqueados, slotsMotivo, onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
-  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, contagemNoMotor = false, controlesNaMesa = false,
+  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, contagemNoMotor = false, controlesNaMesa = false, perfilEntrada = "padrao",
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorJogo | null>(null);
-  const controles = useMemo(() => new Controles(), []);
+  const controles = useMemo(() => new Controles(perfilEntrada), [perfilEntrada]);
   const [fase, setFase] = useState<FasePartida>("contagem");
   const faseRef = useRef<FasePartida>("contagem");
   const [contagem, setContagem] = useState(3);

@@ -58,7 +58,7 @@ export default function GamesControlePage() {
   const entregarQuadro = useCallback((d: unknown) => { const q = lerQuadro(d); if (q) ouvintes.current.forEach(f => f(q)); }, []);
   const [resultado, setResultado] = useState<{ pontos: number; venceu: boolean; colocacao: number; registro: GameRegistro | null } | null>(null);
   const cliente = useRef<ClienteSala | null>(null);
-  const controles = useMemo(() => new Controles(), []);
+  const controles = useMemo(() => new Controles(jogo === "micro" ? "corrida" : "padrao"), [jogo]);
 
   const aoMensagem = useCallback((m: MensagemSala) => {
     if (m.t === "sala") {

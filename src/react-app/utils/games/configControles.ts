@@ -164,3 +164,27 @@ export function lerPad(p: { buttons: readonly { pressed: boolean }[]; axes: read
   const eixos = cruzX || cruzY ? { eixoX: cruzX, eixoY: cruzY } : lerAnalogico(x, y, c.zonaMorta);
   return { direcao, a: c.gamepadTrocarAB ? bb : a, b: c.gamepadTrocarAB ? a : bb, pausa: b(9), ...(eixos.eixoX && eixos.eixoY ? eixos : {}) };
 }
+
+/** Corridas preservam a intensidade do analógico esquerdo e calibram LT/RT só no mapeamento standard. */
+export function lerPadCorrida(p: { mapping: string; buttons: readonly { pressed: boolean; value?: number }[]; axes: readonly number[] },
+    c: Pick<ConfigControles, "gamepadTrocarAB" | "zonaMorta">): LeituraGamepad {
+  const comum = lerPad(p, c);
+  const cruzX = Number(!!p.buttons[15]?.pressed) - Number(!!p.buttons[14]?.pressed);
+  const cruzY = Number(!!p.buttons[13]?.pressed) - Number(!!p.buttons[12]?.pressed);
+  const cruz = [12,13,14,15].some(i => p.buttons[i]?.pressed);
+  const [x = 0, y = 0] = p.axes; // nunca lê o analógico direito
+  const eixo = cruz ? { eixoX: cruzX, eixoY: cruzY } : eixoAnalogicoToque(x, y, c.zonaMorta);
+  const gatilho = (i: number) => {
+    if (p.mapping !== "standard") return 0;
+    const b = p.buttons[i];
+    const v = b?.value ?? Number(!!b?.pressed);
+    return Number.isFinite(v) ? Math.max(0, Math.min(1, (v - .08) / .92)) : 0;
+  };
+  const freio = gatilho(6), acelera = gatilho(7);
+  // LT tem prioridade quando os dois estão pressionados; sem gatilho, mantém o stick/D-pad tradicional.
+  const eixoY = Math.round((freio > 0 ? freio : acelera > 0 ? -acelera : eixo.eixoY) * 100) / 100;
+  const eixoX = eixo.eixoX;
+  const direcao: Direcao | null = eixoX || eixoY ? Math.abs(eixoX) > Math.abs(eixoY)
+    ? eixoX > 0 ? "direita" : "esquerda" : eixoY > 0 ? "baixo" : "cima" : null;
+  return { ...comum, direcao, eixoX, eixoY };
+}

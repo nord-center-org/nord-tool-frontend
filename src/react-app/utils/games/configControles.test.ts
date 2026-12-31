@@ -1,7 +1,7 @@
 import { lerAnalogico } from "./configControles.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONFIG_PADRAO, TECLAS_PADRAO, lerPad, mapaDeTeclas, nomeDaTecla, trocarTecla, validarConfig } from "./configControles.ts";
+import { CONFIG_PADRAO, TECLAS_PADRAO, lerPad, lerPadCorrida, mapaDeTeclas, nomeDaTecla, trocarTecla, validarConfig } from "./configControles.ts";
 
 test("config inválida volta ao padrão; valores fora do lugar são ignorados", () => {
   assert.deepEqual(validarConfig(null), CONFIG_PADRAO);
@@ -50,4 +50,29 @@ test("analógico reconhece os oito setores e respeita o centro", () => {
   assert.deepEqual(lerAnalogico(1, 0.2), { eixoX: 1, eixoY: 0 });
   assert.deepEqual(lerAnalogico(0.05, -0.03), { eixoX: 0, eixoY: 0 });
   assert.deepEqual(lerAnalogico(NaN, 1), { eixoX: 0, eixoY: 0 });
+});
+
+const padCorrida = (lt=0,rt=0,axes=[0,0,0,0],mapping="standard",aperta:number[]=[]) => ({
+  mapping,axes,buttons:Array.from({length:17},(_,i)=>({pressed:aperta.includes(i),value:i===6?lt:i===7?rt:0}))
+});
+const cfgCorrida={gamepadTrocarAB:false,zonaMorta:.18};
+
+test("corrida: gatilhos padrão calibrados e proporcionais, freio prioritário",()=>{
+ for (const [lt,rt,y] of [[0,0,0],[.08,.07,0],[0,.54,-.5],[.54,1,.5],[1,1,1],[0,1,-1],[NaN,Infinity,0],[1.4,-1,1]]) {
+   const q=lerPadCorrida(padCorrida(lt,rt),cfgCorrida);assert.equal(q.eixoY,y);assert.equal(q.eixoX,0);
+ }
+});
+test("corrida: intensidade do stick esquerdo com gatilho independente, direito ignorado",()=>{
+ const q=lerPadCorrida(padCorrida(0,.54,[.59,0,1,-1]),cfgCorrida);
+ assert.deepEqual([q.eixoX,q.eixoY],[.5,-.5]);
+ const neutro=lerPadCorrida(padCorrida(0,0,[.03,0,1,-1]),cfgCorrida);
+ assert.deepEqual([neutro.direcao,neutro.eixoX,neutro.eixoY],[null,0,0]);
+ assert.equal(lerPadCorrida(padCorrida(0,0,[0,-.59,1,1]),cfgCorrida).eixoY,-.5);
+});
+test("corrida: controle genérico não adivinha gatilho; D-pad e A/B continuam compatíveis",()=>{
+ const q=lerPadCorrida(padCorrida(1,1,[.59,0,1,1],"",[12,15,0]),cfgCorrida);
+ assert.deepEqual([q.eixoX,q.eixoY,q.a,q.b],[1,-1,true,false]);
+ assert.equal(lerPadCorrida(padCorrida(0,1,[0,0,1,1],""),cfgCorrida).direcao,null);
+ assert.equal(lerPadCorrida(padCorrida(0,0,[0,0,1,1],"standard",[0]),{...cfgCorrida,gamepadTrocarAB:true}).b,true);
+ assert.equal(lerPad(padCorrida(0,1),cfgCorrida).direcao,null,"fora de corrida não muda controle");
 });
