@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { PRESETS_COR, SHADER_COR_VINHETA, aplicarCor, criarPosNordRender, passosDoNivel } from "./posNordRender.ts";
+import { PRESETS_COR, SHADER_COR_VINHETA, aplicarCor, criarPosNordRender, descartarCompositor, passosDoNivel } from "./posNordRender.ts";
 import { criarNordRender } from "./nordRender.ts";
 
 test("cada nível liga só os passos dele; efeito sai antes de tudo", () => {
@@ -37,4 +37,20 @@ test("na Baixa desenha direto pelo NordRender, sem compositor", () => {
   assert.deepEqual(pos.passos, []);
   assert.equal(pos.desenhar(), true); assert.equal(desenhos, 1);
   pos.redimensionar(640, 360); pos.destruir(); pos.destruir();
+  assert.equal(pos.desenhar(), false); assert.equal(desenhos, 1); pos.definirNivel("alta"); assert.deepEqual(pos.passos, []);
+});
+
+test("descarta todos os passes e compositor uma vez, mesmo se um recurso falhar",()=>{
+  const chamados:string[]=[];
+  const a={dispose(){chamados.push("a");}},b={dispose(){chamados.push("b");throw Error("contexto perdido");}},c={dispose(){chamados.push("c");}};
+  descartarCompositor({passes:[a,b,a,c],dispose(){chamados.push("composer");}});
+  assert.deepEqual(chamados,["a","b","c","composer"]);
+});
+test("falha ao criar o compositor volta ao render direto, sem travar a cena",()=>{
+  let desenhos=0;
+  const tela={addEventListener(){},removeEventListener(){},remove(){}};
+  const gl={domElement:tela,shadowMap:{enabled:false,type:0},setPixelRatio(){},setSize(){},render(){desenhos++;},dispose(){}} as unknown as T.WebGLRenderer;
+  const nord=criarNordRender({fabrica:()=>gl})!;
+  const pos=criarPosNordRender(nord,new T.Scene(),new T.PerspectiveCamera(),"alta");
+  assert.deepEqual(pos.passos,[]);assert.equal(pos.desenhar(),true);assert.equal(desenhos,1);pos.redimensionar(Number.NaN,360);pos.destruir();
 });

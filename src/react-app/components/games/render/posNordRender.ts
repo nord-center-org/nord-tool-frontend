@@ -90,36 +90,51 @@ export interface PosNordRender {
   destruir(): void;
 }
 
+/** EffectComposer.dispose libera seus alvos internos, mas não os passes que
+ * adicionamos (bloom, DOF, afterimage, shaders). Descartá-los antes do compositor. */
+export function descartarCompositor(c: { passes: readonly { dispose(): void }[]; dispose(): void }) {
+  for (const p of new Set(c.passes)) { try { p.dispose(); } catch { /* liberar os demais mesmo se um falhar */ } }
+  try { c.dispose(); } catch { /* contexto já indisponível */ }
+}
 export function criarPosNordRender(nord: NordRender, cena: T.Scene, camera: T.Camera, nivel: NivelQualidade, opcoes: OpcoesPos = {}): PosNordRender {
   let composer: EffectComposer | null = null, passos: Passo[] = [], largura = 1, altura = 1;
+  let atual: NivelQualidade | undefined, morto = false;
+  function descartar() { const anterior = composer; composer = null; if (anterior) descartarCompositor(anterior); }
   function montar(n: NivelQualidade) {
-    composer?.dispose(); composer = null;
-    passos = passosDoNivel(n, opcoes);
+    if (morto || atual === n) return;
+    atual = n; descartar(); passos = passosDoNivel(n, opcoes);
     if (!passos.length) return;
     const gl = nord.renderer;
-    composer = new EffectComposer(gl);
-    for (const p of passos) {
-      if (p === "cena") composer.addPass(new RenderPass(cena, camera));
-      else if (p === "rastro") composer.addPass(new AfterimagePass(Math.min(0.95, Math.max(0, opcoes.rastro ?? 0))));
-      else if (p === "bloom") { const b = opcoes.bloom ?? { forca: 0.55, raio: 0.4, limiar: 0.85 }; composer.addPass(new UnrealBloomPass(new T.Vector2(largura, altura), b.forca, b.raio, b.limiar)); }
-      else if (p === "foco") composer.addPass(new BokehPass(cena, camera, { focus: opcoes.foco!.distancia, aperture: opcoes.foco!.abertura ?? 0.0015, maxblur: 0.006 }));
-      else if (p === "saida") composer.addPass(new OutputPass());
-      else if (p === "cor") { const s = new ShaderPass(SHADER_COR_VINHETA); aplicarCor(s.uniforms as typeof SHADER_COR_VINHETA.uniforms, opcoes.cor ?? "neutro", opcoes.vinheta); composer.addPass(s); }
-      else if (p === "aa") composer.addPass(new FXAAPass());
-    }
-    composer.setPixelRatio(nord.escala() || 1);
-    composer.setSize(largura, altura);
+    try {
+      composer = new EffectComposer(gl);
+      for (const p of passos) {
+        if (p === "cena") composer.addPass(new RenderPass(cena, camera));
+        else if (p === "rastro") composer.addPass(new AfterimagePass(Math.min(0.95, Math.max(0, opcoes.rastro ?? 0))));
+        else if (p === "bloom") { const b = opcoes.bloom ?? { forca: 0.55, raio: 0.4, limiar: 0.85 }; composer.addPass(new UnrealBloomPass(new T.Vector2(largura, altura), b.forca, b.raio, b.limiar)); }
+        else if (p === "foco") composer.addPass(new BokehPass(cena, camera, { focus: opcoes.foco!.distancia, aperture: opcoes.foco!.abertura ?? 0.0015, maxblur: 0.006 }));
+        else if (p === "saida") composer.addPass(new OutputPass());
+        else if (p === "cor") { const s = new ShaderPass(SHADER_COR_VINHETA); aplicarCor(s.uniforms as typeof SHADER_COR_VINHETA.uniforms, opcoes.cor ?? "neutro", opcoes.vinheta); composer.addPass(s); }
+        else if (p === "aa") composer.addPass(new FXAAPass());
+      }
+      composer.setPixelRatio(nord.escala() || 1);
+      composer.setSize(largura, altura);
+    } catch { descartar(); passos = []; }
   }
   montar(nivel);
   return {
     get passos() { return passos; },
     desenhar() {
+      if (morto) return false;
       if (!composer) return nord.desenhar(cena, camera);
       if (nord.contextoPerdido()) return false;
-      try { composer.render(); return true; } catch { return false; }
+      try { composer.render(); return true; } catch { descartar(); passos = []; return nord.desenhar(cena, camera); }
     },
-    redimensionar(w, h) { largura = Math.max(1, w); altura = Math.max(1, h); composer?.setPixelRatio(nord.escala() || 1); composer?.setSize(largura, altura); },
+    redimensionar(w, h) {
+      if (morto || !Number.isFinite(w) || !Number.isFinite(h)) return;
+      largura = Math.max(1, w); altura = Math.max(1, h);
+      try { composer?.setPixelRatio(nord.escala() || 1); composer?.setSize(largura, altura); } catch { descartar(); passos = []; }
+    },
     definirNivel(n) { montar(n); },
-    destruir() { composer?.dispose(); composer = null; },
+    destruir() { if (morto) return; morto = true; passos = []; descartar(); },
   };
 }
