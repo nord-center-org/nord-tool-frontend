@@ -63,9 +63,17 @@ export function consumidorPastaPublica(p, ids) {
 export function caminhosPublicosEmTexto(texto, paths, origem) {
   const achados=new Set();
   for(const p of paths) if((eTextoPublico(p)||eMidia(p))&&texto.includes(`/${p}`)) achados.add(p);
-  if(origem) for(const m of texto.matchAll(/["'`](\.{1,2}\/[a-z0-9_./%-]+)(?=["'`?#])/gi)) {
-    const p=path.posix.normalize(path.posix.join(path.posix.dirname(origem),m[1]));
-    if(!p.startsWith("../")&&(eMidia(p)||eTextoPublico(p)))achados.add(p);
+  if(origem){
+    const conhecidos=new Set(paths);
+    const incluir=(literal,explicito=false)=>{
+      const valor=literal.split(/[?#]/)[0];
+      if(!valor||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(valor)||!/^[a-z0-9_./%-]+$/i.test(valor))return;
+      const p=valor.startsWith("/")?valor.slice(1):path.posix.normalize(path.posix.join(path.posix.dirname(origem),valor));
+      if(!p.startsWith("../")&&(eMidia(p)||eTextoPublico(p))&&(explicito||conhecidos.has(p)))achados.add(p);
+    };
+    for(const m of texto.matchAll(/["'`]([a-z0-9_./%-]+(?:[?#][^"'`\s]*)?)["'`]/gi)) incluir(m[1],/^\.{1,2}\//.test(m[1]));
+    for(const m of texto.matchAll(/url\(\s*(?:["']([^"']+)["']|([^"'()\s]+))\s*\)/gi))incluir(m[1]??m[2],true);
+    for(const m of texto.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/gi))incluir(m[1],true);
   }
   return [...achados];
 }

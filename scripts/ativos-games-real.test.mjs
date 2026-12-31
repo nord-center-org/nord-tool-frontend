@@ -25,3 +25,11 @@ test("inventário real cobre scripts públicos e referências transitivas fora d
  for(const n of ["cover.png","texture.png"]){f.write(f.repo,`public/shared/${n}`,"arte");f.write(f.dist,`shared/${n}`,"arte");}
  const r=inventariarMidias(f);assert.ok(r.midias.some(x=>x.path==="public/shared/cover.png"));assert.ok(r.midias.some(x=>x.path==="public/shared/texture.png"));assert.match(r.erros.join(),/inline.*shared\/outro.js/);
 });
+test("inventário real cobre caminho relativo nu e url CSS sem aspas",t=>{
+ const f=fixture(t);f.write(f.dist,"games-player/kart/player.html",`<link href="/shared/style.css"><script src="/shared/menu.js"></script>`);
+ for(const root of [f.repo+"/public",f.dist]){
+   f.write(root,"shared/menu.js",`const p="texture.png"`);f.write(root,"shared/style.css",`main {background:url(./tile.hdr)} .bad {background:url(missing.webp)}`);
+   f.write(root,"shared/texture.png","arte");f.write(root,"shared/tile.hdr","hdr");
+ }
+ const r=inventariarMidias(f);assert.ok(r.midias.some(x=>x.path==="public/shared/texture.png"));assert.ok(r.midias.some(x=>x.path==="public/shared/tile.hdr"));assert.match(r.erros.join(),/missing.webp/);
+});
