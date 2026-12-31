@@ -92,3 +92,16 @@ test("menos movimento tira o tremor e o FOV da velocidade; colisão segura a câ
   rig.definirMenosMovimento(false); rig.tremer(1); rig.atualizar(new T.Vector3(), 100, 1 / 60);
   assert.ok(cam.fov > 60, "sem a preferência o FOV volta a abrir");
 });
+
+test("duracao invalida de transicao nao deixa camera NaN nem presa",()=>{
+  for(const duracao of [NaN,Infinity,-Infinity]){
+    const cam=new T.PerspectiveCamera(50,1,.1,100),rig=new RigCamera(cam,{meiaVida:0});
+    passos(rig,new T.Vector3(0,0,0),0,1);rig.transicionar(duracao);rig.atualizar(new T.Vector3(3,0,0),0,1/60);
+    assert.ok(cam.position.toArray().every(Number.isFinite));
+    passos(rig,new T.Vector3(3,0,0),0,120);assert.equal(rig.emTransicao,false);
+  }
+});
+test("FOV somado nunca ultrapassa 150 graus nem inverte a projecao",()=>{
+  const cam=new T.PerspectiveCamera(50,1,.1,100),rig=new RigCamera(cam,{fovBase:145,fovExtra:1000,velocidadeFovMaxima:30});
+  passos(rig,new T.Vector3(),100,1000);assert.ok(cam.fov>=145&&cam.fov<=150);assert.ok(cam.projectionMatrix.elements[0]>0);
+});
