@@ -19,7 +19,7 @@ export const MAX_ABAS = 8;
 
 // Contenção E019: escrita só volta após correção de identidade, concorrência e permissões.
 export const EXPLORADOR_ESCRITA_DISPONIVEL: boolean = false;
-export const AVISO_EXPLORADOR_LEITURA = "Explorador temporariamente em modo somente leitura. As ações de arquivo e de compactados voltarão após a validação de segurança.";
+export const AVISO_EXPLORADOR_LEITURA = "Explorador temporariamente em modo somente leitura. As ações de arquivo, compactados e menu do Windows voltarão após a validação de segurança.";
 
 export interface ResultadoPastaExplorador { chave: string; pasta: PastaExplorador | null }
 export function chavePastaExplorador(aba: Aba, versao: number, recarga: number): string {
@@ -143,4 +143,12 @@ export function lerConteudo(v: unknown): ConteudoCompactado | null {
   const c = v as { nomes?: unknown; cortado?: unknown } | null;
   if (!c || typeof c !== "object" || !Array.isArray(c.nomes)) return null;
   return { nomes: c.nomes.filter((n): n is string => typeof n === "string"), cortado: c.cortado === true };
+}
+
+/** A pasta e o nome de um caminho que veio do Windows (com \\ ou /), para abrir o explorador com o arquivo selecionado. */
+export function pastaDoArquivo(caminho: string): { pasta: string; nome: string } | null {
+  const corte = Math.max(caminho.lastIndexOf("\\"), caminho.lastIndexOf("/"));
+  if (corte <= 0 || corte === caminho.length - 1) return null;
+  const pasta = caminho.slice(0, corte);
+  return { pasta: /^[A-Za-z]:$/.test(pasta) ? `${pasta}\\` : pasta, nome: caminho.slice(corte + 1) };
 }

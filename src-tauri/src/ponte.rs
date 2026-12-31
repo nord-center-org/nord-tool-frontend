@@ -150,6 +150,8 @@ pub enum Desfazer {
     Mover { de: String, para: String },
     /// E019: manda para a lixeira a cópia feita pelo explorador.
     Copia { caminho: String },
+    /// E020: volta o menu de contexto dos compactados como estava (`anterior` = ligado antes).
+    Menu { anterior: bool },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

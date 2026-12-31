@@ -311,6 +311,10 @@ pub fn ponte_desfazer(app: AppHandle, id: u64) -> Result<(), String> {
             explorador_acoes::exigir_escrita_segura()?;
             explorador_acoes::desfazer_copia(&caminho, &arquivos::pastas_da_pessoa())?;
         },
+        Some(Desfazer::Menu { anterior }) => {
+            explorador_acoes::exigir_escrita_segura()?;
+            crate::compactados::definir_menu(anterior)?;
+        },
         None => return Err("essa ação não tem como ser desfeita".into()),
     }
     ponte::marcar_desfeita(&p, id)

@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-compactados-menu-windows",
+    data: "2026-12-31",
+    titulo: "Abrir com o NordTool no menu do Windows",
+    texto: "No explorador de arquivos do NordTool para Windows, o botão Menu do Windows põe \"Abrir com o NordTool\" no clique com o botão direito dos ZIP, 7z, RAR e TAR. O arquivo abre no explorador, pronto para ver o conteúdo e extrair.",
+    onde: { rotulo: "Ferramentas → Explorador de arquivos", caminho: "/ferramentas/explorador" },
+  },
+  {
     id: "2026-12-31-explorador-compactados",
     data: "2026-12-31",
     titulo: "ZIP, 7z, RAR e TAR no explorador",

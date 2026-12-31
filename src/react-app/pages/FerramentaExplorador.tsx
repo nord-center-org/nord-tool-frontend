@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as TecladoReact } from "react";
-import { ArchiveRestore, ArrowUp, ChevronRight, Columns2, Copy, Download, Eye, File, Folder, FolderInput, FolderOpen, Loader2, PencilLine, Plus, RefreshCw, Trash2, Undo2, X } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { ArchiveRestore, ArrowUp, ChevronRight, Columns2, Copy, Download, Eye, File, Folder, FolderInput, FolderOpen, Loader2, MousePointerClick, PencilLine, Plus, RefreshCw, Trash2, Undo2, X } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
 import {
   EXPLORADOR_ESCRITA_DISPONIVEL, AVISO_EXPLORADOR_LEITURA, chavePastaExplorador, pastaDaSolicitacao,
-  abaAtiva, abrirAba, ehCompactado, fecharAba, filtrarItens, lerAcao, lerConteudo, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
+  abaAtiva, abrirAba, ehCompactado, fecharAba, filtrarItens, lerAcao, lerConteudo, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, pastaDoArquivo, tamanhoLegivel,
   type AcaoExplorador, type ConteudoCompactado, type ItemExplorador, type Painel, type ResultadoPastaExplorador, type PreviaExplorador, type RaizExplorador,
 } from "@/react-app/utils/explorador";
 
@@ -55,9 +56,9 @@ function PreviaArquivo({ item }: { item: ItemExplorador }) {
 type Agir = (comando: string, args: Record<string, unknown>) => Promise<boolean>;
 const botaoAcao = "inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-30";
 
-function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex", comPrevia, destino, recarga, agir }: {
+function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex", comPrevia, destino, recarga, agir, nomeInicial }: {
   painel: Painel; mudar: (p: Painel) => void; raizes: RaizExplorador[]; foco: boolean; aoFocar: () => void; classe?: string; comPrevia: boolean;
-  destino: string | null; recarga: number; agir: Agir;
+  destino: string | null; recarga: number; agir: Agir; nomeInicial?: string;
 }) {
   const [resultado, setResultado] = useState<ResultadoPastaExplorador | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -94,6 +95,12 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
       setErro(typeof e === "string" ? e : "Não deu para abrir o arquivo.");
     }
   };
+
+  // Aberto pelo menu de contexto do Windows (E020): seleciona o arquivo pedido quando a pasta chega.
+  useEffect(() => {
+    const achado = nomeInicial ? pasta?.itens.find(i => i.nome === nomeInicial) : undefined;
+    if (achado) setSelecionado(achado.caminho);
+  }, [pasta, nomeInicial]);
 
   const itens = filtrarItens(pasta?.itens ?? [], filtro);
   const pai = pasta && pasta.trilha.length > 1 ? pasta.trilha[pasta.trilha.length - 2] : null;
@@ -207,6 +214,9 @@ export default function FerramentaExplorador() {
   const [recarga, setRecarga] = useState(0);
   const [feitas, setFeitas] = useState<AcaoExplorador[]>([]); // o que dá para desfazer nesta sessão, a mais nova primeiro
   const [aviso, setAviso] = useState<string | null>(null);
+  const [menuWindows, setMenuWindows] = useState(false);
+  const [params] = useSearchParams();
+  const pedido = EXPLORADOR_ESCRITA_DISPONIVEL ? pastaDoArquivo(params.get("arquivo") ?? "") : null;
   const iniciado = useRef(false);
   const exe = invocadorExe();
 
@@ -244,11 +254,26 @@ export default function FerramentaExplorador() {
     try {
       await exe?.("ponte_desfazer", { id: a.id });
       setAviso(`Desfeito: ${a.resumo}.`);
+      exe?.("compactados_menu_ligado").then(v => setMenuWindows(v === true)).catch(() => undefined);
     } catch (e) {
       setAviso(typeof e === "string" ? e : "Não deu para desfazer.");
     }
     setFeitas(resto);
     setRecarga(n => n + 1);
+  };
+
+  useEffect(() => {
+    if (EXPLORADOR_ESCRITA_DISPONIVEL) exe?.("compactados_menu_ligado").then(v => setMenuWindows(v === true)).catch(() => undefined);
+  }, [exe]);
+
+  // Pedido do menu de contexto: o primeiro painel abre na pasta do arquivo.
+  const pastaPedida = pedido?.pasta;
+  useEffect(() => {
+    if (raizes && pastaPedida) setPaineis(ps => [painelNovo(pastaPedida, novoId()), ...ps.slice(1)]);
+  }, [raizes, pastaPedida]);
+
+  const alternarMenu = async () => {
+    if (await agir("compactados_menu", { ligar: !menuWindows })) setMenuWindows(m => !m);
   };
 
   const mudarPainel = useCallback((n: number) => (p: Painel) => setPaineis(ps => ps.map((x, i) => (i === n ? p : x))), []);
@@ -277,6 +302,11 @@ export default function FerramentaExplorador() {
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 disabled:opacity-30">
           <Undo2 className="h-4 w-4" />Desfazer
         </button>
+        {EXPLORADOR_ESCRITA_DISPONIVEL && <button type="button" onClick={() => void alternarMenu()} aria-pressed={menuWindows}
+          title="Abrir com o NordTool no menu de contexto dos ZIP, 7z, RAR e TAR (no Windows 11, em Mostrar mais opções)"
+          className={`hidden items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold lg:inline-flex ${menuWindows ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600"}`}>
+          <MousePointerClick className="h-4 w-4" />Menu do Windows
+        </button>}
         <button type="button" onClick={() => setComPrevia(v => !v)} aria-pressed={comPrevia} title="Pré-visualização do arquivo selecionado"
           className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${comPrevia ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600"}`}>
           <Eye className="h-4 w-4" />Pré-visualização
@@ -297,7 +327,7 @@ export default function FerramentaExplorador() {
           {paineis.slice(0, duplo ? 2 : 1).map((p, n) => (
             <PainelExplorador key={n} painel={p} mudar={mudarPainel(n)} raizes={raizes} foco={foco === n} aoFocar={() => setFoco(n)}
               classe={n === 1 ? "hidden md:flex" : "flex"} comPrevia={comPrevia} recarga={recarga} agir={agir}
-              destino={duplo && paineis[1 - n] ? abaAtiva(paineis[1 - n]).caminho : null} />
+              destino={duplo && paineis[1 - n] ? abaAtiva(paineis[1 - n]).caminho : null} nomeInicial={n === 0 ? pedido?.nome : undefined} />
           ))}
         </div>
       )}

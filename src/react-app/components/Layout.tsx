@@ -21,6 +21,7 @@ import { alternarGrupo, grupoDaRota, lerGruposAbertos, rotaFavorita, salvarGrupo
 import { alternarFavorito, itensFavoritos, lerFavoritosLocais, limparFavoritos, salvarFavoritosLocais } from "@/react-app/utils/menuFavoritos";
 import { GRUPOS_NAVEGACAO, buscarNoMenu, gruposPermitidos, type ItemNavegacao } from "@/react-app/utils/navegacao";
 import PaletaComandos from "@/react-app/components/PaletaComandos";
+import AberturaCompactado from "@/react-app/components/appExe/AberturaCompactado";
 import { abertoComoApp, mostrarGuiaIphone } from "@/react-app/utils/appAndroid";
 import BotaoDownloadApps from "@/react-app/components/appAndroid/BotaoDownloadApps";
 import AvisoReinstalarApp from "@/react-app/components/appAndroid/AvisoReinstalarApp";
@@ -393,6 +394,7 @@ export default function Layout() {
       <GatinhoSecreto />
       <BotaoSac />
       <PaletaComandos grupos={gruposVisiveis} />
+      <AberturaCompactado />
       {tutorial && <Tutorial key={location.pathname} tutorial={tutorial} raiz={raizDoTutorial} onPasso={prepararPasso} onFechar={fecharTutorial} />}
     </div>
     </NovidadesSacProvider>
