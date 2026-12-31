@@ -83,6 +83,7 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
   const atual = useRef(0);
 
   useEffect(() => {
+    if (kart && identidade) return;
     if (tela !== "titulo") { painel.current?.focus({ preventScroll: true }); return; }
     botoes.current[atual.current]?.focus({ preventScroll: true });
     let anterior: number | null = null;
@@ -99,7 +100,7 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
       anterior = tecla;
     }, 70);
     return () => window.clearInterval(timer);
-  }, [tela, opcoesMenu.length]);
+  }, [tela, opcoesMenu.length, kart, identidade]);
 
   const abrirTela = (id: Tela | "online" | "voltar") => {
     if (id === "voltar") voltar();
