@@ -16,6 +16,7 @@ import { CORES_JOGADORES } from "@/react-app/components/games/central/sprites";
 import { JOGOS } from "@/react-app/utils/games/catalogo";
 import { JOGAVEIS } from "@/react-app/utils/games/registroJogos";
 import { lerAvatar } from "@/react-app/utils/avatar";
+import { ecoLatenciaDoCelular } from "@/react-app/components/games/rede/diagnosticoSala";
 import { CONTROLE_SOLTO, lerAviso, mesmaEntrada, normalizarCodigo, type EntradaControle, type JogadorSala, type MaoPrivada } from "@/react-app/utils/games/sala";
 import MaoNoCelular from "@/react-app/components/games/jogos/cartas/MaoNoCelular";
 import { gamesService, salasService, type GameRegistro } from "@/react-app/services/GamesService";
@@ -70,6 +71,7 @@ export default function GamesControlePage() {
       setJogadores((m.jogadores as JogadorSala[]) ?? []);
     } else if (m.t === "host") {
       const d = (m.d && typeof m.d === "object" ? m.d : {}) as Record<string, unknown>;
+      const eco=ecoLatenciaDoCelular(d);if(eco){cliente.current?.enviar(eco);return;}
       if (d.k === "rtc") { void receptor.current?.receberSinal(d); return; }
       if (d.k === "quadro") { entregarQuadro(d); return; }
       if (d.k === "partida") { const p = lerPartida(d); if (p) { setRodadaEmCurso(false); setPartidaEsp(p); if (p.jogo === "arkanoid") setVerJogo(true); else if (p.soControle) setVerJogo(false); } return; }

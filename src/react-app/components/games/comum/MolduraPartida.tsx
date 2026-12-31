@@ -9,6 +9,7 @@ import type { AvatarConfig } from "@/react-app/utils/avatar";
 import type { Dificuldade, Entrada } from "@/react-app/utils/games/bombas";
 import type { EntradasRemotas, MaoPrivada } from "@/react-app/utils/games/sala";
 import type { MetaEspelho } from "@/react-app/utils/games/espelho";
+import { textoLatencia, type Leitura as LeituraLatencia } from "../rede/latencia";
 import { iniciarLaco } from "../motor2d/laco";
 import { som } from "../audio/sintetizador";
 import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../entrada/entrada";
@@ -84,6 +85,7 @@ interface Props {
   /** O host pode retomar um slot somente antes de outros jogadores conectarem. */
   slotsBloqueados?: boolean;
   slotsMotivo?: string;
+  latencias?:readonly LeituraLatencia[];
   onFase?: (f: FasePartida) => void;
   onMorte?: (indice: number) => void;
   /** Dados privados de uma vaga (vão só para o celular dela). */
@@ -112,12 +114,13 @@ interface Props {
 /** Moldura comum das partidas: placar, contagem, rodadas, pausa, fim e controles (teclado, toque e celulares). */
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, criarMotor, onSair, onFim, avisoFim, acaoFim,
-  subtitulo, remotas, slotsBloqueados, slotsMotivo, onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
+  subtitulo, remotas, slotsBloqueados, slotsMotivo, latencias=[], onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
   guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, contagemNoMotor = false, controlesNaMesa = false,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorJogo | null>(null);
   const controles = useMemo(() => new Controles(), []);
+  const [fps,setFps]=useState<number|null>(null);
   const [fase, setFase] = useState<FasePartida>("contagem");
   const faseRef = useRef<FasePartida>("contagem");
   const [contagem, setContagem] = useState(3);
@@ -282,6 +285,8 @@ export default function MolduraPartida({
     };
     let ultimoPlacar = 0;
     let tempoTotal = 0;
+    let inicioFps=performance.now(),quadrosFps=0;
+    const resetFps=()=>{inicioFps=performance.now();quadrosFps=0;setFps(null);};document.addEventListener("visibilitychange",resetFps);
     const atualizar = () => {
       const m = motor.current;
       if (!m) return;
@@ -324,6 +329,7 @@ export default function MolduraPartida({
       const m = motor.current;
       if (!m) return;
       tempoTotal += dt;
+      const agora=performance.now();if(document.hidden){inicioFps=agora;quadrosFps=0;}else{quadrosFps++;if(agora-inicioFps>=1000){setFps(Math.round(quadrosFps*1000/(agora-inicioFps)));inicioFps=agora;quadrosFps=0;}}
       const suspenso = pausadoRef.current || guiaAbertoRef.current || suspensoPorAjustes();
       m.desenhar(faseRef.current === "jogando" && !suspenso ? alfa : 1, suspenso ? 0 : dt, faseRef.current, ultimoRef.current?.vencedor ?? null);
       if (tempoTotal - ultimoPlacar > 0.15) {
@@ -332,7 +338,7 @@ export default function MolduraPartida({
       }
     };
     const laco = iniciarLaco(atualizar, desenhar);
-    return () => { laco.parar(); controles.desligar(); };
+    return () => { document.removeEventListener("visibilitychange",resetFps);laco.parar(); controles.desligar(); };
   }, [controles, vagas, remotas, local, metaVitorias, bpm, solo, mudarFase, umaRodada, suspensoPorAjustes]);
 
   const proximaRodada = () => { rodadaRef.current += 1; setRodada(rodadaRef.current); novaRodada(); };
@@ -435,6 +441,8 @@ export default function MolduraPartida({
         {pausado && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/60">
             <p className="text-3xl font-black">Pausado</p>
+            <p className="text-xs text-white/80">{fps===null?"Medindo FPS":`FPS: ${fps}`} · Tela {tamanho}% · {controles.config.estilo}</p>
+            {!!latencias.length&&<ul className="max-h-24 overflow-y-auto text-xs text-white/80" aria-label="RTT pela sala">{latencias.map(l=><li key={l.vaga}>{textoLatencia(l,vagas.find(v=>v.controle===l.vaga)?.nome??`Vaga ${l.vaga}`)}</li>)}</ul>}
             <button type="button" onClick={alternarPausa} className="rounded-xl bg-white px-5 py-2 font-black text-slate-900">Continuar</button>
             {onCoopLocal && <button type="button" onClick={onCoopLocal} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-2 font-bold text-slate-950"><Smartphone className="h-4 w-4" />Coop local · celulares como joystick</button>}
             {!telaLimpa && <button type="button" onClick={onSair} className="rounded-xl bg-white/15 px-5 py-2 font-bold">Sair para a Central</button>}
@@ -517,6 +525,8 @@ export default function MolduraPartida({
             {abaAjustes==="rede"&&<section className="space-y-2 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
               <h3 className="font-bold text-cyan-200">Ambiente online</h3>
               <p className="text-white/70">{remotas?"Sala ativa. As preferências valem só nesta tela.":"Esta partida está no modo local."}</p>
+              <p className="text-xs text-white/80">{fps===null?"Medindo FPS":"FPS: "+fps} · Escala de tela: {tamanho}% · Perfil de controle: {controles.config.estilo}</p>
+              <p className="text-xs text-white/60">RTT de ida e volta pela sala WebSocket (não mede atraso físico do controle).</p><ul className="space-y-1 text-xs" aria-label="Diagnóstico por vaga">{vagas.map((v,i)=>{const l=latencias.find(l=>l.vaga===v.controle);return <li key={i} className={l?.estado==="sem-resposta"||(l?.mediaMs??0)>50?"text-amber-200":"text-white/70"}>{v.bot?`${v.nome}: bot local`:v.controle===undefined?`${v.nome}: local (RTT não aplicável)`:l?textoLatencia(l,v.nome):`${v.nome}: aguardando medida`}</li>;})}</ul>
               {!remotas&&onCoopLocal&&<button type="button" onClick={()=>{ajustes.current?.close();onCoopLocal();}} className="rounded-lg bg-white/15 px-3 py-2">Configurar celulares como controle</button>}
             </section>}
             {abaAjustes==="audio"&&<section className="space-y-3 rounded-xl bg-white/5 p-3">
