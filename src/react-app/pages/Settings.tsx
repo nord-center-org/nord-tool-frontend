@@ -4,7 +4,7 @@ import { listarStatusVistoria } from "@/react-app/services/EndpointsDominioServi
 import { CHAVE_PRE_CARREGAMENTO, lerPreCarregamento, type PreCarregamento } from "@/react-app/utils/preCarregamentoApartamentos";
 import {
   Settings as SettingsIcon, Save, ChevronDown, ChevronUp,
-  Loader2, Building2, Clock, Filter, Database, LayoutDashboard, FolderCog, Wrench, ShieldCheck, Network, KeyRound, LogOut, Mail, ScrollText, Smile, UserRound } from "lucide-react";
+  Loader2, Building2, Clock, Filter, Database, LayoutDashboard, FolderCog, Wrench, ShieldCheck, Network, KeyRound, LogOut, Mail, Monitor, ScrollText, Smile, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import { ControleChavesService, type ObraControleChaves } from "../services/ControleChavesService";
 import { OpcoesColaboradorService, type Empresa, type Cargo, type Permissao } from "../services/OpcoesColaboradorService";
@@ -263,6 +263,9 @@ export default function SettingsPage() {
                     </Link>
                     <Link to="/conta/avatar" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
                       <Smile className="h-4 w-4" /> Meu avatar
+                    </Link>
+                    <Link to="/conta/computadores" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                      <Monitor className="h-4 w-4" /> Meu computador
                     </Link>
                     <Link to="/conta/email" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
                       <Mail className="h-4 w-4" /> Alterar e-mail
