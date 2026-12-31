@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MICRO_LARGADA, MICRO_MEIA_PISTA, MICRO_SETOR, MICRO_TEMPO, MICRO_VOLTAS, classificacaoMicro, criarEstadoMicro, entradaMicro,
+import { MICRO_LARGADA, MICRO_MEIA_PISTA, MICRO_SETOR, MICRO_TEMPO, MICRO_VOLTAS, MICRO_PISTAS, PISTAS_MICRO, classificacaoMicro, criarEstadoMicro, entradaMicro,
   diferencaAngularMicro, passoMicro, pontoPistaMicro, type PistaMicro, type EstadoMicro } from "./microCorrida.ts";
 
 const pistas: PistaMicro[] = ["oficina", "cafe", "brinquedo"];
@@ -163,4 +163,62 @@ test("areia reduz velocidade e desliga turbo sem invalidar a pista", async () =>
   const c = passoMicro(e, [{ x: 0, y: -1, turbo: true }]).carros[0];
   assert.equal(c.asfalto, true); assert.equal(c.impulsionando, false);
   assert.ok(Math.hypot(c.vx, c.vy) <= .00701);
+});
+
+
+test("contato coincidente separa deterministicamente e o grid comprimido fica dentro do campo", () => {
+  const e = criarEstadoMicro({ jogadores: 2, modo: "voltas", pista: "oficina" });
+  Object.assign(e.carros[1], { x: e.carros[0].x, y: e.carros[0].y, angulo: e.carros[0].angulo });
+  const depois = passoMicro(e, []);
+  assert.ok(Math.hypot(depois.carros[0].x - depois.carros[1].x, depois.carros[0].y - depois.carros[1].y) >= .033 - 1e-12);
+  assert.deepEqual(depois, passoMicro(e, []));
+  assert.deepEqual(depois.carros.map(c => c.impacto), [10, 10]);
+  assert.deepEqual(depois.carros.map(c => c.checkpoint), [1, 1]);
+  for (const x of [.035, .965]) for (const y of [.035, .965]) {
+    let comprimido = criarEstadoMicro({ jogadores: 8, modo: "copa", pista: "oficina" });
+    comprimido.carros.forEach(c => Object.assign(c, { x, y, angulo: 0 }));
+    for (let i = 0; i < 16; i++) comprimido = passoMicro(comprimido, []);
+    assert.ok(comprimido.carros.every(c => c.x >= .035 && c.x <= .965 && c.y >= .035 && c.y <= .965));
+    assert.equal(new Set(comprimido.carros.map(c => `${c.x.toFixed(8)},${c.y.toFixed(8)}`)).size, 8);
+    assert.ok(comprimido.carros.every(c => c.voltas === 0 && c.checkpoint === 1));
+  }
+});
+
+test("grid e checkpoints de todos os 20 circuitos preservam o contrato de corrida e Copa", () => {
+  assert.equal(new Set(MICRO_PISTAS.map(p => PISTAS_MICRO[p].nome)).size, 20);
+  for (const pista of MICRO_PISTAS) for (const modo of ["voltas", "copa"] as const) {
+    let e = criarEstadoMicro({ jogadores: 8, modo, pista, bots: Array(8).fill("dificil") });
+    assert.ok(e.carros.every(c => c.checkpoint === 1 && c.voltas === 0 && c.asfalto));
+    for (let i = 0; i < MICRO_TEMPO && !e.terminou; i++) e = passoMicro(e, []);
+    assert.ok(e.terminou && e.vencedor !== null, `${pista}/${modo}`);
+    assert.ok(e.carros.every(c => c.x >= .035 && c.x <= .965 && c.y >= .035 && c.y <= .965 && c.voltas === Math.floor((c.checkpoint - 1) / 4)));
+    if (modo === "voltas") assert.equal(e.carros[e.vencedor!].voltas, MICRO_VOLTAS);
+    else assert.equal(e.passo, MICRO_TEMPO);
+    assert.equal(passoMicro(e, []), e);
+  }
+});
+
+
+test("separação radial de carros coincidentes no gate não fabrica setor, volta nem vitória", () => {
+  for (const pista of MICRO_PISTAS) for (const checkpoint of [1, 2, 3, 4, 12]) for (const distancia of [0, .000005]) {
+    const e = criarEstadoMicro({ jogadores: 2, modo: "voltas", pista });
+    const a = MICRO_LARGADA + checkpoint * MICRO_SETOR - .005;
+    for (const [i, c] of e.carros.entries()) {
+      Object.assign(c, pontoPistaMicro(pista, a - i * distancia), { checkpoint, voltas: Math.floor((checkpoint - 1) / 4), pontos: 25 * (checkpoint - 1), vx: 0, vy: 0 });
+    }
+    const n = passoMicro(e, []);
+    assert.equal(n.terminou, false);
+    assert.ok(n.carros.every(c => c.checkpoint === checkpoint && c.voltas === Math.floor((checkpoint - 1) / 4) && c.pontos === 25 * (checkpoint - 1)), `${pista}/${checkpoint}/${distancia}`);
+  }
+});
+
+
+test("contato normal mantém passagem física pelo gate, sem prender o piloto no setor anterior", () => {
+  const e = criarEstadoMicro({ jogadores: 2, modo: "copa", pista: "oficina" });
+  const eixo = MICRO_LARGADA + MICRO_SETOR;
+  for (const [i, c] of e.carros.entries()) Object.assign(c, pontoPistaMicro(e.pista, eixo - (i ? .04 : .005)), { angulo: eixo + Math.PI / 2, vx: 0, vy: 0 });
+  const n = passoMicro(e, []);
+  assert.equal(n.carros[0].checkpoint, 2);
+  assert.equal(n.carros[0].voltas, 0);
+  assert.ok(diferencaAngularMicro(Math.atan2(n.carros[0].y - .5, n.carros[0].x - .5), eixo) > 0);
 });

@@ -1,3 +1,5 @@
+import { distribuirRotulosMicro, type AncoraRotuloMicro } from "@/react-app/utils/games/microRotulos";
+import { nomeCompactoVagaJogo, nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { classificacaoMicro, criarEstadoMicro, diferencaAngularMicro, entradaMicro, passoMicro, pontoPistaMicro, trechoMicro, PISTAS_MICRO,
@@ -120,6 +122,28 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     visual?.redimensionar(w, h, dpr);
   }
 
+  // Prioriza o jogador local, mantendo cada nome legível mesmo num grid compacto.
+  function rotular(ancoras: Omit<AncoraRotuloMicro, "largura">[]) {
+    ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+    const nomes = ancoras.map(a => {
+      const nome = nomeCompactoVagaJogo(vagas, a.id);
+      return { ...a, nome: a.id === eu ? nome + " •" : nome };
+    });
+    const rotulos = distribuirRotulosMicro(nomes.map(a => ({ ...a, largura: ctx.measureText(a.nome).width })), w, h, eu, mostrarHud && h > 110 ? 52 : 0);
+    for (const r of rotulos) {
+      if (Math.hypot(r.px - r.x, r.py - (r.y - r.deslocamento)) < 8) continue;
+      ctx.strokeStyle = "#cbd5e188"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.px, r.py + 3); ctx.stroke();
+    }
+    for (const r of rotulos) {
+      const nome = nomes.find(a => a.id === r.id)!.nome;
+      ctx.lineWidth = 3; ctx.strokeStyle = "#0a1321";
+      ctx.strokeText(nome, r.px, r.py, r.largura);
+      ctx.fillStyle = r.id === eu ? "#fef3c7" : "#f8fafc";
+      ctx.fillText(nome, r.px, r.py, r.largura);
+    }
+  }
+
   function carro(c: CarroMicro, a: number) {
     const p = anterior.carros[c.id] ?? c;
     const x = sx(lerp(p.x, c.x, a)), y = sy(lerp(p.y, c.y, a));
@@ -145,9 +169,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     ctx.fillStyle = c.impacto > 5 ? "#fecaca" : "#f8fafc"; ctx.fillRect(-.23, -.1, .17, .20);
     if (c.id === eu) { ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = .065; ctx.strokeRect(-.95, -.6, 1.98, 1.20); }
     ctx.restore();
-    ctx.font = "bold " + Math.max(10, lado * .64) + "px monospace"; ctx.textAlign = "center";
-    ctx.lineWidth = 3; ctx.strokeStyle = "#111827"; ctx.strokeText("P" + (c.id + 1), x, y - lado);
-    ctx.fillStyle = "#f8fafc"; ctx.fillText("P" + (c.id + 1), x, y - lado);
+    return { id: c.id, x, y, deslocamento: lado };
   }
 
   function hud(c: CarroMicro) {
@@ -158,7 +180,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     const volta = modo === "copa" ? String(c.voltas) : Math.min(c.voltas + 1, MICRO_VOLTAS) + "/" + MICRO_VOLTAS;
     const velocidade = Math.round(Math.hypot(c.vx, c.vy) * 23000);
     ctx.textAlign = "center"; ctx.font = "bold " + (w < 390 ? 10 : 12) + "px monospace"; ctx.fillStyle = "#f8fafc";
-    ctx.fillText("P" + pos + "/" + estado.carros.length + "   VOLTA " + volta + "   " + Math.ceil(estado.restante / MICRO_TPS) + "s   " + velocidade + " km/h", w / 2, 24);
+    ctx.fillText(pos + "º/" + estado.carros.length + "   VOLTA " + volta + "   " + Math.ceil(estado.restante / MICRO_TPS) + "s   " + velocidade + " km/h", w / 2, 24);
     ctx.textAlign = "left"; ctx.fillText("TURBO", x + 10, 41);
     const barW = largura - 64;
     ctx.fillStyle = "#334155"; ctx.fillRect(x + 55, 33, barW, 7);
@@ -184,7 +206,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     },
     placar() {
       return { tempo: Math.ceil(estado.restante / MICRO_TPS), alerta: estado.restante < 10 * MICRO_TPS,
-        jogadores: estado.carros.map(c => ({ vivo: true, texto: "P" + (posicoes.findIndex(v => v.id === c.id) + 1)
+        jogadores: estado.carros.map(c => ({ vivo: true, texto: (posicoes.findIndex(v => v.id === c.id) + 1) + "º"
           + " · " + c.voltas + (c.voltas === 1 ? " volta" : " voltas") + (c.melhorVolta == null ? "" : " · " + tempoVolta(c.melhorVolta)) })),
       };
     },
@@ -200,20 +222,11 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       });
       if (visual && poses && visual.desenhar(poses)) {
         if (canvas.dataset.visual !== "3d") canvas.dataset.visual = "3d";
-        poses.forEach(({ x, y }, i) => {
-          const pt = visual.telaPara(x, y);
-          const deslocamento = Math.max(11, escala * .021);
-          ctx.textAlign = "center"; ctx.font = "bold 11px monospace";
-          ctx.strokeStyle = "#0a1321"; ctx.lineWidth = 3;
-          const rotulo = i === eu ? "P" + (i + 1) + " ▼" : "P" + (i + 1);
-          ctx.strokeText(rotulo, pt.x, pt.y - deslocamento);
-          ctx.fillStyle = i === eu ? "#fef3c7" : "#f8fafc";
-          ctx.fillText(rotulo, pt.x, pt.y - deslocamento);
-        });
+        rotular(poses.map(({ x, y }, id) => ({ id, ...visual.telaPara(x, y), deslocamento: Math.max(11, escala * .021) })));
       } else {
         if (canvas.dataset.visual !== "2d") canvas.dataset.visual = "2d";
         ctx.drawImage(fundo, 0, 0, w, h);
-        estado.carros.forEach(c => carro(c, a));
+        rotular(estado.carros.map(c => carro(c, a)));
       }
       const c = estado.carros[eu] ?? estado.carros[0]; if (mostrarHud) hud(c);
       const areia = c.asfalto && trechoMicro(pista, Math.atan2(c.y - .5, c.x - .5))?.tipo === "areia";
@@ -225,7 +238,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       if (fase === "fimRodada" || fase === "fimPartida") {
         ctx.fillStyle = "#020617be"; ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = "#f8fafc"; ctx.textAlign = "center"; ctx.font = "bold 22px monospace";
-        ctx.fillText(vencedor === null ? "Bandeirada final" : "P" + (vencedor + 1) + " venceu!", w / 2, h / 2);
+        ctx.fillText(vencedor === null ? "Bandeirada final" : nomeDaVagaJogo(vagas, vencedor) + " venceu!", w / 2, h / 2, Math.max(1, w - 20));
         ctx.font = "bold 13px monospace"; ctx.fillStyle = "#bae6fd";
         if (c.melhorVolta != null) ctx.fillText("Melhor volta: " + tempoVolta(c.melhorVolta), w / 2, h / 2 + 25);
       }
