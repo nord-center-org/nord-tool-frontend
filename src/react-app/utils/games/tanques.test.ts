@@ -83,3 +83,48 @@ test("bots de 2 a 8, Mata-Mata e Times: a rodada acaba com vencedor; sozinho, os
   assert.equal(solo.vencedor, 0);
   assert.equal(pontosTanques(solo)[0], 1000);
 });
+
+test("vagas coincidentes saem da sobreposição de modo determinístico, sem alterar regras da rodada", () => {
+  const criar = () => {
+    const e = novaPartidaTanques({ modo: "times", arena: "neve", semente: 93, jogadores: [{ bot: null }, { bot: null }] });
+    limpar(e);
+    for (const t of e.tanques) { t.x = 21; t.z = 21; }
+    return e;
+  };
+  const a = criar(), b = criar();
+  for (const e of [a, b]) passoTanques(e, parado(e));
+  const posicoes = (e: EstadoTanques) => e.tanques.map(t => [t.x, t.z]);
+  const [p, q] = a.tanques;
+  assert.ok(Math.hypot(p.x - q.x, p.z - q.z) >= 1.5 - 1e-9);
+  assert.deepEqual(posicoes(a), posicoes(b));
+  assert.equal(p.blindagem, BLINDAGEM);
+  assert.equal(q.blindagem, BLINDAGEM);
+  assert.equal(a.terminado, false);
+  assert.deepEqual(a.eventos, []);
+});
+
+test("desempate de contato junto à borda mantém ambas as vagas em chão livre", () => {
+  const e = novaPartidaTanques({ modo: "matamata", arena: "fabrica", semente: 93, jogadores: [{ bot: null }, { bot: null }] });
+  limpar(e);
+  for (const t of e.tanques) { t.x = 2.8; t.z = 21; }
+  passoTanques(e, parado(e));
+  const [a, b] = e.tanques;
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 1.5 - 1e-9);
+  for (const t of e.tanques) for (const dx of [-0.75, 0.75]) for (const dz of [-0.75, 0.75]) {
+    assert.equal(solido(e, t.x + dx, t.z + dz), false);
+  }
+});
+
+test("coincidência no canto não atravessa borda nem move vaga derrotada", () => {
+  const e = novaPartidaTanques({ modo: "matamata", arena: "deserto", semente: 93, jogadores: [{ bot: null }, { bot: null }, { bot: null }] });
+  limpar(e);
+  for (const t of e.tanques) { t.x = 2.8; t.z = 2.8; }
+  e.tanques[2].vivo = false;
+  passoTanques(e, parado(e));
+  const [a, b, derrotado] = e.tanques;
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 1.5 - 1e-9);
+  assert.deepEqual([derrotado.x, derrotado.z], [2.8, 2.8]);
+  for (const t of [a, b]) for (const dx of [-0.75, 0.75]) for (const dz of [-0.75, 0.75]) {
+    assert.equal(solido(e, t.x + dx, t.z + dz), false);
+  }
+});
