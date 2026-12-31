@@ -269,6 +269,39 @@ export function decisaoDoBot(e: EstadoTanques, t: Tanque): Entrada {
   return { direcao, a: a || atirarCaixote, b };
 }
 
+/** Contato exatamente coincidente: escolha um eixo livre sem sortear nem dividir por zero. */
+function separarCoincidentes(e: EstadoTanques, a: Tanque, b: Tanque) {
+  const x = a.x, z = a.z;
+  const diag = Math.SQRT1_2;
+  const eixos = [[1, 0], [0, 1], [diag, diag], [diag, -diag]];
+  // Prefere afastar igualmente as vagas; junto à borda, tenta apenas a vaga com espaço.
+  for (const [dx, dz] of eixos) {
+    const ax = x - dx * RAIO, az = z - dz * RAIO, bx = x + dx * RAIO, bz = z + dz * RAIO;
+    if (cabe(e, ax, az) && cabe(e, bx, bz)) {
+      a.x = ax; a.z = az; b.x = bx; b.z = bz;
+      return;
+    }
+  }
+  for (const [dx, dz] of eixos) for (const sinal of [1, -1]) {
+    const t = sinal === 1 ? b : a;
+    const mx = x + sinal * dx * RAIO, mz = z + sinal * dz * RAIO;
+    const nx = x + sinal * dx * RAIO * 2, nz = z + sinal * dz * RAIO * 2;
+    if (cabe(e, mx, mz) && cabe(e, nx, nz)) {
+      t.x = nx; t.z = nz;
+      return;
+    }
+  }
+  // Uma área apertada pode não comportar duas vagas; nunca empurrar para dentro da parede.
+  for (const [dx, dz] of eixos) for (const sinal of [1, -1]) {
+    const t = sinal === 1 ? b : a;
+    const nx = x + sinal * dx * RAIO, nz = z + sinal * dz * RAIO;
+    if (cabe(e, nx, nz)) {
+      t.x = nx; t.z = nz;
+      return;
+    }
+  }
+}
+
 // ---------------------------------------------------------------- passo
 
 export function passoTanques(e: EstadoTanques, entradas: Entrada[]) {
@@ -298,7 +331,8 @@ export function passoTanques(e: EstadoTanques, entradas: Entrada[]) {
     const a = e.tanques[i], b = e.tanques[j];
     if (!a.vivo || !b.vivo) continue;
     const d = dist(a, b);
-    if (d > 0 && d < RAIO * 2) {
+    if (d === 0) separarCoincidentes(e, a, b);
+    else if (d < RAIO * 2) {
       const f = (RAIO * 2 - d) / 2 / d;
       const ax = a.x + (a.x - b.x) * f, az = a.z + (a.z - b.z) * f, bx = b.x + (b.x - a.x) * f, bz = b.z + (b.z - a.z) * f;
       if (cabe(e, ax, az)) { a.x = ax; a.z = az; }
