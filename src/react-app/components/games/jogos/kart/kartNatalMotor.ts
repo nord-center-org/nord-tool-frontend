@@ -1,3 +1,4 @@
+import {AntecipacaoGiro} from "@/react-app/utils/games/antecipacaoGiro";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
 import type { Entrada } from "@/react-app/utils/games/bombas";
@@ -200,6 +201,7 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     }
   }
 
+  const antecipacao = new AntecipacaoGiro(), privada=vagas.findIndex(v=>v.privada);
   const guardarAnteriores = (e: EstadoKart) => e.karts.forEach((k, i) => { if (karts[i]) Object.assign(karts[i], { x: k.x, z: k.z, y: k.y ?? 0, ang: k.ang, trilho: k.trilho ?? -1 }); });
   const novaPartida = (id: PistaKart) => {
     estado = novaPartidaKart({ modo, pista: id, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
@@ -335,12 +337,13 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
         const o = karts[i];
         const visivel = !k.fora;
         o.g.visible = o.sombra.visible = visivel;
-        if (!visivel) return;
+        if (!visivel) {if(i===privada)antecipacao.zerar();return;}
         let da = k.ang - o.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
         const noTrilho = (k.trilho ?? -1) >= 0;
         const interp = (o.trilho >= 0) === noTrilho ? alfa : 1;
         let x = o.x + (k.x - o.x) * interp, z = o.z + (k.z - o.z) * interp, y = o.y + ((k.y ?? 0) - o.y) * interp;
-        const ang = o.ang + da * interp;
+        const adiantado=i===privada?antecipacao.atualizar(ganchos.direcaoVisual?.(),dt,.042,fase==="jogando"&&(ganchos.entradaAtiva?.()??true)&&!noTrilho&&!k.noAr&&k.giroAte<=e.passo&&!k.fora&&k.caiuAte<=e.passo&&Math.abs(k.drift)<.01):0;
+        const ang = o.ang + da * interp+adiantado;
         let inclinacao = 0, rolagem = 0;
         if (modo === "gp") {
           if (noTrilho) inclinacao = Math.PI * 2 * (o.trilho >= 0 ? o.trilho + (k.trilho - o.trilho) * alfa : k.trilho);

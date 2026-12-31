@@ -56,6 +56,7 @@ export interface GanchosMotor {
   morte(indice: number): void;
   jogarDomino?(acao: import("@/react-app/utils/games/sala").ComandoDomino): void;
   entradaAtiva?(): boolean;
+  direcaoVisual?(): import("@/react-app/utils/games/bombas").Direcao|null;
   /** Vibração curta para quem está na tela (ex.: pegou item). */
   vibrarLocal(indice: number, padrao: number | number[]): void;
   /** Manda o que só esta vaga pode ver (a mão) para o celular dela; vagas sem celular ignoram. */
