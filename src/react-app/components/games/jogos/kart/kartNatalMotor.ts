@@ -13,6 +13,7 @@ import { criarTelaDividida, type ExtraTela } from "../../comum/telaDividida3d";
 import { MODELOS_KART, criarFabricaKarts, type ModeloKart } from "./modelosKart";
 import { PISTAS_KART, DESCRICAO_PISTA, miniaturaPista, texturaCaixa, PISTA_ALEATORIA, PISTA_ALEATORIA_COPA, sortearPista, miniaturaAleatoria, COR_ITEM, ICONE_ITEM, NOME_ITEM, COR_DRIFT, saida, vaiVem } from "./kartNatalTema";
 import { criarCenarioKartNatal } from "./kartNatalCenario";
+import { criarCacheApoioKart, type ApoioKart } from "./kartNatalApoio";
 export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoKart, pistaPedida: string, ganchos: GanchosMotor): MotorJogo {
   const sorteada = pistaPedida === PISTA_ALEATORIA || pistaPedida === PISTA_ALEATORIA_COPA || !PISTAS_KART_IDS.includes(pistaPedida as PistaKart);
   const naCopa = pistaPedida === PISTA_ALEATORIA_COPA;
@@ -29,7 +30,7 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
   const guardar = <T extends { dispose(): void }>(x: T) => { descartaveis.push(x); return x; };
 
   const cenario = criarCenarioKartNatal(cena, modo, pistaInicial, guardar);
-  const { montarCenario, maisPerto } = cenario;
+  const { montarCenario } = cenario;
 
   // ------------------------------------------------------------ itens
   const geoCaixa = guardar(new THREE.BoxGeometry(1.2, 1.2, 1.2));
@@ -47,7 +48,7 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     return g;
   };
   let caixas: THREE.Group[] = [];
-  let alturaCaixas: number[] = [];
+  let apoioCaixas: ApoioKart[] = [];
   let caixaViva: boolean[] = [];
   // Míssil: corpo, ponta, aletas e chama.
   const matMissil = guardar(new THREE.MeshStandardMaterial({ color: "#ef4444", emissive: "#7f1d1d", emissiveIntensity: 0.5, metalness: 0.4, roughness: 0.3 }));
@@ -100,11 +101,13 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     lista.forEach((m, i) => { m.visible = i < n; });
     return lista;
   };
-  const alturaEm = (x: number, z: number) => (modo === "gp" ? cenario.P.alturas[maisPerto(x, z).i] : 0);
+  const cacheApoio = criarCacheApoioKart(), eixoZ = new THREE.Vector3(0, 0, 1), normalApoio = new THREE.Vector3();
+  const apoioEm = (x:number,z:number) => cacheApoio(modo === "gp" ? cenario.P : null,x,z);
+  const orientarSolo = (o:THREE.Object3D,a:ApoioKart) => o.quaternion.setFromUnitVectors(eixoZ,normalApoio.set(a.nx,a.ny,a.nz));
   const montarCaixas = (e: EstadoKart) => {
     caixas.forEach(c => cena.remove(c));
     caixas = e.caixas.map(() => novaCaixa(false));
-    alturaCaixas = e.caixas.map(c => alturaEm(c.x, c.z));
+    apoioCaixas = e.caixas.map(c => apoioEm(c.x, c.z));
     caixaViva = e.caixas.map(() => true);
   };
 
@@ -239,7 +242,7 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     start(indice: number) { return tela.entrar(indice); },
     iniciarRodada() {
       pendentes = [];
-      faiscas.splice(0).forEach(f => cena.remove(f.m));
+      faiscas.splice(0).forEach(f => { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); });
       explosoes.splice(0).forEach(x => { cena.remove(x.m); (x.m.material as THREE.Material).dispose(); });
       roleta.fill(0);
       tela.iniciar();
@@ -256,7 +259,7 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const e = estado;
       if (!e) return;
-      if (modo === "gp" && cenario.pistaMontada !== e.pista) montarCenario(e.pista);
+      if (modo === "gp" && cenario.pistaMontada !== e.pista) { montarCenario(e.pista); montarCaixas(e); }
       tempo += dt;
       cenario.faixas.forEach(t => { t.offset.y = -tempo * 2.5; });
       cenario.bandeiras.forEach((b, k) => { b.rotation.x = Math.sin(tempo * 3 + k) * 0.15; });
@@ -286,17 +289,17 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
       }
       if (caixas.length !== e.caixas.length) montarCaixas(e);
       e.caixas.forEach((c, i) => {
-        const g = caixas[i], viva = e.passo >= c.voltaEm, y = alturaCaixas[i] + 1.25;
+        const g = caixas[i], viva = e.passo >= c.voltaEm, a = apoioCaixas[i], y = a.y + 1.25;
         // Pegou: estouro colorido; volta crescendo do nada.
-        if (caixaViva[i] && !viva) ["#f472b6", "#facc15", "#4ade80", "#38bdf8"].forEach(cor => faisca(c.x, y - 0.5, c.z, cor, 5, 6));
+        if (a.valido && caixaViva[i] && !viva) ["#f472b6", "#facc15", "#4ade80", "#38bdf8"].forEach(cor => faisca(a.x, y - 0.5, a.z, cor, 5, 6));
         caixaViva[i] = viva;
         const cresce = viva ? Math.min(1, (e.passo - c.voltaEm) / 25) : 0;
-        g.visible = cresce > 0;
+        g.visible = a.valido && cresce > 0;
         g.scale.setScalar(saida(cresce) * (1 + Math.sin(tempo * 4 + i) * 0.04));
-        g.position.set(c.x, y + Math.sin(tempo * 2.5 + i) * 0.18, c.z);
+        g.position.set(a.x, y + Math.sin(tempo * 2.5 + i) * 0.18, a.z);
         g.children[0].rotation.set(tempo * 0.7 + i, tempo * 1.1, 0.4);
         g.children[1]?.rotation.set(tempo * 2, tempo * 3, 0);
-        const anel = g.getObjectByName("anel"); if (anel) { anel.rotation.z = tempo * 2; anel.position.y = -1.0 - Math.sin(tempo * 2.5 + i) * 0.18; }
+        const anel = g.getObjectByName("anel"); if (anel) { orientarSolo(anel,a); anel.rotateZ(tempo*2); anel.position.y = -1.0 - Math.sin(tempo * 2.5 + i) * 0.18; }
       });
       usar(reserva.misseis, e.misseis.length, novoMissil).forEach((m, i) => {
         const s = e.misseis[i]; if (!s) return;
@@ -310,7 +313,7 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
       });
       usar(reserva.falsas, e.falsas.length, () => novaCaixa(true)).forEach((m, i) => {
         const f = e.falsas[i]; if (!f) return;
-        m.position.set(f.x, alturaEm(f.x, f.z) + 1.25 + Math.sin(tempo * 2.5 + i) * 0.18, f.z); m.children[0].rotation.set(tempo * 0.7, tempo * 1.1, 0.4);
+        const a = apoioEm(f.x,f.z); m.visible=a.valido; m.position.set(a.x, a.y + 1.25 + Math.sin(tempo * 2.5 + i) * 0.18, a.z); m.children[0].rotation.set(tempo * 0.7, tempo * 1.1, 0.4);
       });
       for (let k = explosoes.length - 1; k >= 0; k--) {
         const x = explosoes[k]; x.t += dt;
@@ -318,7 +321,7 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
         x.m.scale.setScalar(x.raio * saida(t)); mat.opacity = 0.9 * (1 - t); mat.color.setHSL(0.08 - t * 0.06, 1, 0.55 + 0.2 * (1 - t));
         if (t >= 1) { cena.remove(x.m); mat.dispose(); explosoes.splice(k, 1); }
       }
-      usar(reserva.oleos, e.oleos.length, () => { const m = new THREE.Mesh(geoOleo, matOleo); m.rotation.x = -Math.PI / 2; return m; }).forEach((m, i) => { const o = e.oleos[i]; if (o) m.position.set(o.x, alturaEm(o.x, o.z) + 0.12, o.z); });
+      usar(reserva.oleos, e.oleos.length, () => new THREE.Mesh(geoOleo, matOleo)).forEach((m, i) => { const o = e.oleos[i]; if (o) { const a=apoioEm(o.x,o.z); m.visible=a.valido; m.position.set(a.x+a.nx*0.1,a.y+0.05+a.ny*0.1,a.z+a.nz*0.1); orientarSolo(m,a); } });
       usar(reserva.alvos, e.alvos.length, () => new THREE.Mesh(geoAlvo, matAlvo)).forEach((m, i) => { const a = e.alvos[i]; if (a) m.position.set(a.x, 1.4 + Math.sin(tempo * 2 + i) * 0.3, a.z); });
 
       e.karts.forEach((k, i) => {
