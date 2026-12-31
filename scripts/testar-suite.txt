@@ -68,6 +68,7 @@ src/react-app/utils/appAndroidVersao.test.ts
 src/react-app/utils/appAndroidDownload.test.ts
 src/react-app/utils/appExe.test.ts
 src/react-app/utils/preferenciasExe.test.ts
+src/react-app/utils/ponteExe.test.ts
 src/react-app/utils/controleBluetooth.test.ts
 src/react-app/utils/editorImagem.test.ts
 src/react-app/utils/varinhaMagica.test.ts
