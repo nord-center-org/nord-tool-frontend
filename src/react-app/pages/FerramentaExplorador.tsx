@@ -9,7 +9,7 @@ import {
 } from "@/react-app/utils/explorador";
 
 let proximoId = 1;
-const novoId = () => proximoId++;
+const novoId = () => proximoId++; // ids das abas, só nesta sessão da tela
 
 const dataCurta = (ms: number) =>
   ms ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(ms)) : "";
@@ -132,13 +132,11 @@ export default function FerramentaExplorador() {
   useEffect(() => {
     if (!exe || iniciado.current) return;
     iniciado.current = true;
-    exe("explorador_raizes")
-      .then(v => {
-        const r = lerRaizes(v);
-        setRaizes(r);
-        if (r.length > 0) setPaineis([painelNovo(r[0].caminho, novoId()), painelNovo((r[2] ?? r[0]).caminho, novoId())]);
-      })
-      .catch(e => setErro(typeof e === "string" ? e : "Não deu para abrir o explorador."));
+    exe("explorador_raizes").then(v => {
+      const r = lerRaizes(v);
+      setRaizes(r);
+      if (r.length > 0) setPaineis([painelNovo(r[0].caminho, novoId()), painelNovo((r[2] ?? r[0]).caminho, novoId())]);
+    }).catch(e => setErro(typeof e === "string" ? e : "Não deu para abrir o explorador."));
   }, [exe]);
 
   const mudarPainel = useCallback((n: number) => (p: Painel) => setPaineis(ps => ps.map((x, i) => (i === n ? p : x))), []);
@@ -147,10 +145,7 @@ export default function FerramentaExplorador() {
     return (
       <div className="mx-auto max-w-lg py-8">
         <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex items-center gap-3">
-            <div className="rounded-2xl bg-blue-50 p-3 text-blue-600"><FolderOpen className="h-6 w-6" /></div>
-            <h1 className="text-xl font-bold text-slate-800">Explorador de arquivos</h1>
-          </div>
+          <h1 className="flex items-center gap-3 text-xl font-bold text-slate-800"><FolderOpen className="h-6 w-6 text-blue-600" />Explorador de arquivos</h1>
           <p className="text-sm text-slate-600">O explorador abre as pastas do computador, por isso só funciona no NordTool para Windows.</p>
           <a href={ENDERECO_EXE} className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-sm font-bold text-white hover:bg-slate-700">
             <Download className="h-4 w-4" />Baixar o Exe para Windows

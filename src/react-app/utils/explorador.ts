@@ -2,6 +2,7 @@
  * Regras puras do explorador de arquivos do Exe (SPEC-40 E019): o que o Exe devolve (src-tauri/src/explorador.rs),
  * as abas de cada painel e o tamanho legível. A tela fica em pages/FerramentaExplorador.tsx.
  */
+import { normalizarBusca } from "./navegacao.ts";
 
 export interface RaizExplorador { nome: string; caminho: string }
 export interface ItemExplorador { nome: string; caminho: string; pasta: boolean; tamanho: number; modificado: number }
@@ -88,7 +89,6 @@ export function nomeDaPasta(caminho: string): string {
 
 /** Filtra os itens da pasta pelo texto digitado, sem acento e sem diferença de maiúsculas. */
 export function filtrarItens(itens: ItemExplorador[], texto: string): ItemExplorador[] {
-  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const t = norm(texto.trim());
-  return t ? itens.filter(i => norm(i.nome).includes(t)) : itens;
+  const t = normalizarBusca(texto.trim());
+  return t ? itens.filter(i => normalizarBusca(i.nome).includes(t)) : itens;
 }

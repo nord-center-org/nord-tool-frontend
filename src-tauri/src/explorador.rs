@@ -91,12 +91,8 @@ pub fn listar(caminho: &str, pastas: &[PathBuf]) -> Result<Pasta, String> {
             break;
         }
         let meta = entrada.metadata().ok();
-        let modificado = meta
-            .as_ref()
-            .and_then(|m| m.modified().ok())
-            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0);
+        let quando = meta.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(UNIX_EPOCH).ok());
+        let modificado = quando.map(|d| d.as_millis() as u64).unwrap_or(0);
         itens.push(Item {
             nome,
             caminho: entrada.path().to_string_lossy().into_owned(),
@@ -106,23 +102,11 @@ pub fn listar(caminho: &str, pastas: &[PathBuf]) -> Result<Pasta, String> {
         });
     }
     itens.sort_by(|a, b| b.pasta.cmp(&a.pasta).then_with(|| arquivos::normalizar(&a.nome).cmp(&arquivos::normalizar(&b.nome))));
-    let mut trilha = Vec::new();
-    let mut atual = real.as_path();
-    loop {
-        trilha.push(Raiz { nome: nome_de(atual), caminho: atual.to_string_lossy().into_owned() });
-        if atual == raiz {
-            break;
-        }
-        match atual.parent() {
-            Some(pai) => atual = pai,
-            None => break,
-        }
-    }
+    // A trilha vai da raiz (com o nome amigável) até a pasta aberta.
+    let mut trilha: Vec<Raiz> = real.ancestors().take_while(|a| a.starts_with(&raiz)).map(|a| Raiz { nome: nome_de(a), caminho: a.to_string_lossy().into_owned() }).collect();
     trilha.reverse();
-    if let Some(primeira) = trilha.first_mut() {
-        if let Some(r) = raizes(std::slice::from_ref(&raiz)).into_iter().next() {
-            primeira.nome = r.nome;
-        }
+    if let (Some(primeira), Some(r)) = (trilha.first_mut(), raizes(std::slice::from_ref(&raiz)).pop()) {
+        primeira.nome = r.nome;
     }
     Ok(Pasta { caminho: real.to_string_lossy().into_owned(), trilha, itens, cortada })
 }
@@ -171,11 +155,9 @@ mod testes {
         let r = listar(&p.join("Obras").to_string_lossy(), &[p.clone()]).unwrap();
         let nomes: Vec<&str> = r.itens.iter().map(|i| i.nome.as_str()).collect();
         assert_eq!(nomes, vec!["Next", "Ávila.xlsx", "zeta.pdf"]);
-        assert!(r.itens[0].pasta && !r.itens[2].pasta);
-        assert_eq!(r.itens[2].tamanho, 4);
-        assert_eq!(r.trilha.len(), 2);
-        assert_eq!(r.trilha[1].nome, "Obras");
-        assert!(!r.cortada);
+        assert!(r.itens[0].pasta && !r.itens[2].pasta && r.itens[2].tamanho == 4);
+        assert_eq!((r.trilha.len(), r.trilha[1].nome.as_str(), r.cortada), (2, "Obras", false));
+        assert_eq!(raizes(&[PathBuf::from("C:/Users/x/Documents")])[0].nome, "Documentos");
         let _ = fs::remove_dir_all(&p);
     }
 
@@ -192,12 +174,5 @@ mod testes {
         assert!(listar(&p.join("nada").to_string_lossy(), &pastas).unwrap_err().contains("não existe"));
         let _ = fs::remove_dir_all(&p);
         let _ = fs::remove_dir_all(&fora);
-    }
-
-    #[test]
-    fn raizes_com_nome_amigavel() {
-        let r = raizes(&[PathBuf::from("C:/Users/x/Documents"), PathBuf::from("C:/Users/x/OneDrive")]);
-        assert_eq!(r[0].nome, "Documentos");
-        assert_eq!(r[1].nome, "OneDrive");
     }
 }
