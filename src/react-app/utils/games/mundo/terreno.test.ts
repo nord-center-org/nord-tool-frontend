@@ -112,3 +112,14 @@ test("trocar aparência do chão e decoração visual não altera colisão e nav
   assert.deepEqual(apoiarEsfera(t,pos,.45),antes);assert.equal(raioNoTerreno(t,{x:pos.x,y:30,z:pos.z},{x:0,y:-1,z:0},60),raio);assert.deepEqual(gradeAndavel(t,35),grade);
   prop.geometry.dispose();prop.material.dispose();chao.geometry.dispose();chao.material.dispose();
 });
+test("celula submilimetrica e malha externa degenerada sao recusadas",()=>{
+  assert.throws(()=>gerarTerreno({...OPCOES,celula:Number.MIN_VALUE}),RangeError);
+  assert.throws(()=>gerarTerreno({...OPCOES,celula:.000999}),RangeError);
+  const t=gerarTerreno({...OPCOES,celula:.001});assert.ok(Object.values(normalEm(t,.01,.01)).every(Number.isFinite));
+  assert.equal(raioNoTerreno({...t,celula:Number.MIN_VALUE},{x:0,y:100,z:0},{x:1,y:0,z:0},1),null);
+});
+test("raycast recusa alcance fora do orcamento de amostras sem travar",()=>{
+  const t=plano(8,()=>0);
+  assert.equal(raioNoTerreno(t,{x:0,y:10,z:0},{x:1,y:0,z:0},Number.MAX_VALUE),null);
+  assert.ok(Math.abs(raioNoTerreno(t,{x:0,y:10,z:0},{x:0,y:-1,z:0},64)!-10)<1e-5);
+});

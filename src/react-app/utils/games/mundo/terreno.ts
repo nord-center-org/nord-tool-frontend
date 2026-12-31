@@ -19,6 +19,11 @@ export function criarRuido(semente: number): (x: number, z: number) => number {
     return Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0;
   };
 }
+/** Unidade minima de terreno: um milimetro, acima da folga da grade. */
+const CELULA_MINIMA = .001;
+/** Oito mil celulas (32768 amostras) ja excedem mapas de 512 lados. */
+const MAX_AMOSTRAS_RAIO = 32768;
+
 export interface OpcoesTerreno { semente: number; tamanho: number; celula: number; altura: number; escala: number; oitavas?: number }
 
 /** Campo de alturas em grade: (tamanho + 1)² vértices, com `celula` metros entre eles. */
@@ -28,7 +33,7 @@ export function gerarTerreno(o: OpcoesTerreno): Terreno {
   const oitavas = o.oitavas ?? 4;
   // Entrada de mapa vem de uma semente/configuração: limite antes de alocar.
   if (!Number.isInteger(o.tamanho) || o.tamanho < 1 || o.tamanho > 512 ||
-      !Number.isFinite(o.celula) || o.celula <= 0 || !Number.isFinite(o.celula * o.tamanho) ||
+      !Number.isFinite(o.celula) || o.celula < CELULA_MINIMA || !Number.isFinite(o.celula * o.tamanho) ||
       !Number.isFinite(Math.fround(o.altura)) || o.altura < 0 ||
       !Number.isFinite(o.escala) || o.escala < 0 ||
       !Number.isInteger(oitavas) || oitavas < 1 || oitavas > 8 ||
@@ -97,15 +102,18 @@ export function raioNoTerreno(t: Terreno, origem: Vec3, direcao: Vec3, alcance: 
   // Entrada inválida não acerta nada, em vez de entrar em laço sem fim.
   const len = Math.hypot(direcao.x, direcao.y, direcao.z);
   const valido = Number.isFinite(len) && len > 1e-12 && Number.isFinite(alcance) && alcance >= 0
-    && Number.isFinite(t.celula) && t.celula > 0 && Number.isFinite(origem.x) && Number.isFinite(origem.y) && Number.isFinite(origem.z);
+    && Number.isFinite(t.celula) && t.celula >= CELULA_MINIMA && Number.isFinite(origem.x) && Number.isFinite(origem.y) && Number.isFinite(origem.z);
   if (!valido) return null;
   const d = { x: direcao.x / len, y: direcao.y / len, z: direcao.z / len };
   const acima = (s: number) => origem.y + d.y * s - alturaEm(t, origem.x + d.x * s, origem.z + d.z * s);
   if (acima(0) <= 0) return 0;
   const passo = t.celula / 4;
+  // Alcances fora do dominio do jogo sao invalidos; nao aumentar passo e perder colisao.
+  if (alcance / passo > MAX_AMOSTRAS_RAIO) return null;
   // Anda em passos de um quarto de célula e amostra também o último trecho, mesmo que seja menor que um passo.
   for (let anterior = 0; anterior < alcance;) {
     const s = Math.min(anterior + passo, alcance);
+    if (s <= anterior) return null;
     if (acima(s) <= 0) {
       let lo = anterior, hi = s;
       for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (acima(m) > 0) lo = m; else hi = m; }
