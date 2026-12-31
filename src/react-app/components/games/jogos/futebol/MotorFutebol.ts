@@ -1,6 +1,6 @@
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
-import { criarEstadoFut, entradaFut, passoFut, type EstadoFut, type CampoFut, type ModoFut } from "@/react-app/utils/games/futebolArcade";
+import { FUT_TPS, criarEstadoFut, entradaFut, passoFut, resultadoFut, type EstadoFut, type CampoFut, type ModoFut } from "@/react-app/utils/games/futebolArcade";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { CAMPOS_FUT, criarCenaFutebol, posFut, TIMES_FUT } from "./CenaFutebol";
 
@@ -50,7 +50,7 @@ export function criarMotorFutebol(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
     return pontos;
   }
   function placar(estado:EstadoFut){
-    const t=estado.golDeOuro?"GOL DE OURO":String(Math.floor(Math.max(0,Math.ceil(estado.restante/60))/60)).padStart(2,"0")+":"+String(Math.max(0,Math.ceil(estado.restante/60))%60).padStart(2,"0");
+    const t=estado.golDeOuro?("GOL DE OURO · "+Math.max(0,Math.ceil((60*FUT_TPS-(estado.ouro??0))/FUT_TPS))+"s"):String(Math.floor(Math.max(0,Math.ceil(estado.restante/60))/60)).padStart(2,"0")+":"+String(Math.max(0,Math.ceil(estado.restante/60))%60).padStart(2,"0");
     const a=Math.max(77,Math.min(119,w*.25)),meio=w/2;
     ctx.fillStyle="#0b1221ed";ctx.beginPath();ctx.roundRect(meio-a,7,a*2,46,10);ctx.fill();
     ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="800 11px system-ui";
@@ -84,13 +84,10 @@ export function criarMotorFutebol(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
         for(const [i,p]of e.jogadores.entries())if(p.time===time&&i<vagas.length)g.vibrarLocal(i,90);
         ultimoGols=[...e.gols];animGol=1.15;cena?.gol();
       }
-      if(!e.terminou)return null;
-      const time=e.gols[0]===e.gols[1]?null:(e.gols[0]>e.gols[1]?0:1);
-      const winners=time===null?[]:e.jogadores.filter(p=>p.time===time).map(p=>p.id);
-      return {vencedor:winners.find(i=>i<vagas.length)??null,vencedores:winners.filter(i=>i<vagas.length),time,pontos:e.jogadores.map(p=>p.pontos)};
+      return resultadoFut(e,vagas.length);
     },
     placar(){
-      return {tempo:e?Math.ceil(e.restante/60):120,alerta:!!e?.golDeOuro,jogadores:vagas.map((_,i)=>({
+      return {tempo:e?(e.golDeOuro?Math.max(0,Math.ceil((60*FUT_TPS-(e.ouro??0))/FUT_TPS)):Math.ceil(e.restante/FUT_TPS)):120,alerta:!!e?.golDeOuro,jogadores:vagas.map((_,i)=>({
         vivo:true,texto:e?("T"+(e.jogadores[i]?.time===0?"A":"B")+" "+e.gols[e.jogadores[i]?.time??0]):"—",
       }))};
     },

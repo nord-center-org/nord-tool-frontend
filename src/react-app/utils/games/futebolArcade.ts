@@ -10,6 +10,13 @@ export interface EntradaFut{x:number;y:number;chute:boolean;carrinho:boolean}
 export function criarEstadoFut(op:{jogadores:number;modo:ModoFut;campo:CampoFut;bots?:(Dificuldade|null)[]}):EstadoFut{const humanos=Math.max(1,Math.min(8,op.jogadores));const extras=op.modo==="coop"?Math.max(2,humanos):Math.max(0,2-humanos);const n=humanos+extras;return{passo:0,restante:FUT_TEMPO,modo:op.modo,campo:op.campo,jogadores:Array.from({length:n},(_,id)=>{const bot=id>=humanos?"medio":op.bots?.[id]??null;const time=(op.modo==="coop"?(id<humanos?0:1):id%2) as 0|1;return{id,bot,time,x:time===1?.72:.28,y:.2+(id%4)*.18,vx:0,vy:0,angulo:time===1?Math.PI:0,carga:0,recarga:0,pontos:0,vivo:true};}),bola:{x:.5,y:.5,vx:0,vy:0,dono:null},goleiros:[.5,.5],gols:[0,0],terminou:false,vencedor:null,golDeOuro:false}}
 function wrap(e:EstadoFut,time:0|1){const best=e.jogadores.filter(p=>p.time===time).sort((a,b)=>b.pontos-a.pontos)[0];return best?.id??null}
 function encerrar(e:EstadoFut,time:0|1|null){e.terminou=true;e.vencedor=time===null?null:wrap(e,time)}
+/** Resultado consumido pelo motor e pela Copa, inclusive desempate sem gol. */
+export function resultadoFut(e: EstadoFut, vagas: number) {
+  if (!e.terminou) return null;
+  const time = e.vencedor === null ? null : e.jogadores.find(p => p.id === e.vencedor)?.time ?? null;
+  const vencedores = time === null ? [] : e.jogadores.filter(p => p.time === time && p.id < vagas).map(p => p.id);
+  return { vencedor: vencedores[0] ?? null, vencedores, time, pontos: e.jogadores.map(p => p.pontos) };
+}
 export function entradaFut(d:Direcao|null,x:number|undefined,y:number|undefined,a:boolean,b:boolean):EntradaFut{return{x:x??(d==="direita"?1:d==="esquerda"?-1:0),y:y??(d==="baixo"?1:d==="cima"?-1:0),chute:a,carrinho:b}}
 /** The closest teammate presses; the others get open instead of chasing in a pack. */
 export function pensarBotFut(e: EstadoFut, p: AtletaFut): EntradaFut {
@@ -52,7 +59,7 @@ if(e.bola.x<0||e.bola.x>1){e.bola.x=.5;e.bola.y=.5;e.bola.vx=0;e.bola.vy=0;}}
 if(e.golDeOuro&&e.modo==="copa"){
   e.ouro=(e.ouro??0)+1;
   // Regra da Copa de Natal: aos 60 s, decide quem levou a bola ao campo adversário.
-  if(e.ouro>=60*FUT_TPS){encerrar(e,e.bola.x>.5?0:1);return e;}
+  if(e.ouro>=60*FUT_TPS){encerrar(e,Math.abs(e.bola.x-.5)<1e-6?null:e.bola.x>.5?0:1);return e;}
 }
 if(e.restante<=0){if(e.gols[0]===e.gols[1]&&e.modo==="copa")e.golDeOuro=true;else encerrar(e,e.gols[0]===e.gols[1]?null:e.gols[0]>e.gols[1]?0:1);}
 return e;}

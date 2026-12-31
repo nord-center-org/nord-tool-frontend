@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {FUT_TPS,FUT_TEMPO,criarEstadoFut,passoFut,pensarBotFut} from "./futebolArcade.ts";
+import test from "node:test";import assert from "node:assert/strict";import {FUT_TPS,FUT_TEMPO,criarEstadoFut,passoFut,pensarBotFut,resultadoFut} from "./futebolArcade.ts";
 test("cria dois times em campo responsivo",()=>{const e=criarEstadoFut({jogadores:4,modo:"partida",campo:"society"});assert.equal(e.jogadores.length,4);assert.equal(e.jogadores[0].time,0);assert.equal(e.jogadores[1].time,1);});
 test("jogador se aproxima da bola e a recolhe",()=>{let e=criarEstadoFut({jogadores:2,modo:"partida",campo:"gramado"});e.jogadores[0].x=.49;e.jogadores[0].y=.5;e=passoFut(e,[{x:0,y:0,chute:false,carrinho:false}]);assert.equal(e.bola.dono,0);});
 test("após 120 segundos, empate na Copa ativa gol de ouro",()=>{let e=criarEstadoFut({jogadores:2,modo:"copa",campo:"praia"});e.restante=1;e=passoFut(e,[]);assert.equal(e.golDeOuro,true);assert.equal(e.terminou,false);assert.equal(FUT_TEMPO,7200);});
@@ -31,7 +31,7 @@ test("CPU fácil e difícil mantêm velocidades distintas; nenhuma mudança na e
 });
 
 test("Copa encerra o gol de ouro em 60 segundos, sem criar gol fictício", () => {
-  for (const x of [.42, .58]) {
+  for (const x of [.42, .5, .58]) {
     let e = criarEstadoFut({jogadores:2,modo:"copa",campo:"gramado"});
     e.restante = 1;
     e.bola.x = x;
@@ -41,7 +41,11 @@ test("Copa encerra o gol de ouro em 60 segundos, sem criar gol fictício", () =>
     assert.equal(e.terminou,false);
     e=passoFut(e,[]);
     assert.equal(e.terminou,true);
-    assert.equal(e.vencedor,x>.5?0:1);
+    assert.equal(e.vencedor,x===.5?null:x>.5?0:1);
+    const resultado=resultadoFut(e,2);
+    assert.equal(resultado?.vencedor,e.vencedor);
+    assert.equal(resultado?.time,e.vencedor);
+    assert.deepEqual(resultado?.vencedores,e.vencedor===null?[]:[e.vencedor]);
     assert.deepEqual(e.gols,[0,0]);
     assert.equal(passoFut(e,[]),e);
   }
