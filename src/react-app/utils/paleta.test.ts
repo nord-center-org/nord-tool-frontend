@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_TELAS, calcular, converter, eAtalhoDaPaleta, resultadosDaPaleta } from './paleta.ts';
+import { MAX_PROGRAMAS, MAX_TELAS, calcular, converter, eAtalhoDaPaleta, lerProgramas, resultadosDaPaleta } from './paleta.ts';
 import type { GrupoNavegacao } from './navegacao.ts';
 
 const icone = (() => null) as unknown as GrupoNavegacao['items'][number]['icon'];
@@ -64,4 +64,19 @@ test('atalho Ctrl+K ou Cmd+K, sem Alt e sem Shift', () => {
   assert.equal(eAtalhoDaPaleta({ ...base, metaKey: true, key: 'K' }), true);
   assert.equal(eAtalhoDaPaleta({ ...base, ctrlKey: true, shiftKey: true }), false);
   assert.equal(eAtalhoDaPaleta(base), false);
+});
+
+test('programas do Windows: só com algo digitado, depois das telas e até o limite', () => {
+  const programas = [{ nome: 'AutoCAD 2025', caminho: 'C:/a.lnk' }, { nome: 'Bloco de Notas', caminho: 'C:/b.lnk' }];
+  assert.deepEqual(resultadosDaPaleta('autocad', grupos, programas), [{ tipo: 'programa', titulo: 'AutoCAD 2025', caminho: 'C:/a.lnk' }]);
+  assert.equal(resultadosDaPaleta('', grupos, programas).some(r => r.tipo === 'programa'), false);
+  assert.deepEqual(resultadosDaPaleta('medi', grupos, programas).map(r => r.tipo), ['tela']);
+  const muitos = Array.from({ length: 20 }, (_, n) => ({ nome: `Programa ${n}`, caminho: `C:/${n}.lnk` }));
+  assert.equal(resultadosDaPaleta('programa', grupos, muitos).length, MAX_PROGRAMAS);
+  assert.equal(resultadosDaPaleta('2+2', grupos, programas)[0].tipo, 'conta');
+});
+
+test('lerProgramas aceita só a lista que o Exe devolve', () => {
+  assert.deepEqual(lerProgramas([{ nome: 'X', caminho: 'C:/x.lnk' }, { nome: 1 }, null]), [{ nome: 'X', caminho: 'C:/x.lnk' }]);
+  assert.deepEqual(lerProgramas('não é lista'), []);
 });
