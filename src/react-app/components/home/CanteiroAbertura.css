@@ -64,10 +64,13 @@
 .nt-obra-webgl ~ .nt-equipe-obra .nt-passeio {animation:none;}
 .nt-obra-webgl ~ .nt-equipe-obra {padding-top:2.4rem;}
 
-/* O login e o Início não exibem mais a animação 2D enquanto o 3D carrega. */
+/* O login e o Início não exibem mais a animação 2D enquanto o 3D carrega ou tenta se recuperar. */
 .nt-obra-stage[data-canteiro-periodo="manha"] {background:linear-gradient(160deg,#a9d1df,#d6e6e4 72%,#7a9694)}
 .nt-obra-stage[data-canteiro-periodo="tarde"] {background:linear-gradient(160deg,#b18087,#e7bbb0 72%,#8a8591)}
 .nt-obra-stage[data-canteiro-periodo="noite"] {background:linear-gradient(160deg,#13253b,#28425e 72%,#233744)}
+/* Sem WebGL: fundo neutro e legivel, nunca a cena legada de obra 2D. */
+.nt-obra-stage[data-canteiro="fallback"] {background:radial-gradient(ellipse at 24% 22%,#385c7b 0%,#192f47 49%,#0c1829 100%);}
+
 
 .nt-publica-sem-avatar .nt-publica-form { margin-top: 0; }
 .nt-publica-sem-avatar .nt-publica-card-head { padding-inline-start: 0; min-height: 0; text-align: center; }
