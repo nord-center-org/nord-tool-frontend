@@ -201,3 +201,14 @@
   border:1px solid #aab8d0aa;border-radius:50%;
   background:radial-gradient(circle,#324963bd,#12203dbc);box-sizing:border-box
 }
+
+/* SPEC-41 E023: controle da arena sobre o campo, sem ocupar a altura do jogo.
+   A área central deixa passar cliques/toques; só os dois grupos recebem ponteiro. */
+.ng-overlay .ng-touch-shell{
+ width:100%;max-width:100%;grid-template-columns:var(--ng-size) minmax(0,1fr) var(--ng-size);
+ margin:0;padding:.25rem max(.65rem,env(safe-area-inset-right)) .35rem max(.65rem,env(safe-area-inset-left));
+ background:none;border:0;border-radius:0;box-shadow:none;pointer-events:none;touch-action:auto;
+}
+.ng-overlay .ng-pad-engraving{display:none}
+.ng-overlay .ng-touch-dpad,.ng-overlay .ng-pad-buttons{pointer-events:auto;opacity:.66}
+.ng-overlay .ng-touch-dpad[data-arrastando],.ng-overlay .ng-pad-buttons:focus-within{opacity:.82}

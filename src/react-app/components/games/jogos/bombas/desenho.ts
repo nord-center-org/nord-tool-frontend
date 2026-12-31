@@ -247,7 +247,7 @@ export function desenharChama(ctx: CanvasRenderingContext2D, x: number, y: numbe
 
 /** Jogador: sombra, anel da cor P#, avatar pixel com balanço ao andar e o rótulo P#. */
 /** Jogador com o avatar de corpo inteiro: anda nas 4 direções, respira parado e comemora no fim. */
-export function desenharJogador(ctx: CanvasRenderingContext2D, j: Jogador, pos: Interpolado, t: number, folha: HTMLCanvasElement | undefined, tempo: number, passo: number, comemorando = false, reduzirMovimento = false, emMovimento?: boolean) {
+export function desenharJogador(ctx: CanvasRenderingContext2D, j: Jogador, pos: Interpolado, t: number, folha: HTMLCanvasElement | undefined, tempo: number, passo: number, comemorando = false, reduzirMovimento = false, emMovimento?: boolean, nome=`Jogador ${j.id+1}`) {
   const cx = pos.x * t + t / 2, cy = pos.y * t + t / 2;
   const cor = CORES_JOGADORES[j.id % 8];
   const andando = emMovimento ?? (j.andou > 0 && (Math.abs(pos.x - j.alvoX) > 0.01 || Math.abs(pos.y - j.alvoY) > 0.01));
@@ -294,9 +294,9 @@ export function desenharJogador(ctx: CanvasRenderingContext2D, j: Jogador, pos: 
   ctx.textAlign = "center";
   ctx.lineWidth = Math.max(2, t * 0.06);
   ctx.strokeStyle = "rgba(0,0,0,.8)";
-  ctx.strokeText(`P${j.id + 1}`, cx, cy - t * 1.08 - pulo);
+  ctx.strokeText(nome, cx, cy - t * 1.08 - pulo,t*1.75);
   ctx.fillStyle = cor;
-  ctx.fillText(`P${j.id + 1}`, cx, cy - t * 1.08 - pulo);
+  ctx.fillText(nome, cx, cy - t * 1.08 - pulo,t*1.75);
 }
 
 /** Quem foi atingido cai de lado, gira e some (0,9 s). */

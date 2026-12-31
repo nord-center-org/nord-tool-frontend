@@ -3,6 +3,8 @@ import { BookOpen, Pause, Play, RotateCcw, Settings, Smartphone, Volume2, Volume
 import { AuthContext } from "@/react-app/hooks/useAuth";
 import { AbasEmulador, type AbaEmulador } from "../entrada/AbasEmulador";
 import PainelSlots from "../entrada/PainelSlots";
+import { useFocoGamepadNord } from "../entrada/useFocoGamepadNord";
+import HudVagasNord from "./HudVagasNord";
 import type { AdaptadorSlotNativo } from "./estadoSlotNativo";
 import Avatar from "@/react-app/components/avatar/Avatar";
 import type { AvatarConfig } from "@/react-app/utils/avatar";
@@ -138,6 +140,8 @@ export default function MolduraPartida({
   const ultimoRef = useRef<FimRodada | null>(null);
   const [toque, setToque] = useState(() => mostrarControleNaTela());
   const ajustes = useRef<HTMLDialogElement>(null);
+  const focoOverlay=useRef<HTMLDivElement>(null);
+  useFocoGamepadNord(ajustes,focoOverlay,pausado||fase==="fimRodada"||fase==="fimPartida");
   const [abaAjustes,setAbaAjustes]=useState<AbaEmulador>("sistema");
   const conta=useContext(AuthContext)?.usuario?.id;
   const redeProtegida=slotsBloqueados??!!remotas;
@@ -382,48 +386,33 @@ export default function MolduraPartida({
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" onPointerDown={() => som.destravar()} onKeyDown={() => som.destravar()}>
       {!telaLimpa && <><header className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
-        <button type="button" onClick={onSair} aria-label="Sair do jogo" className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><X className="h-5 w-5" /></button>
+        <button type="button" onClick={onSair} aria-label="Sair do jogo" className="rounded-xl bg-white/10 min-h-11 min-w-11 grid place-items-center p-2 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-cyan-300"><X className="h-5 w-5" /></button>
         <div className="mr-auto min-w-0">
           <p className="truncate text-sm font-black">{titulo} · {modoRotulo}</p>
           <p className="text-xs text-white/60">{subtitulo ? `${subtitulo} · ` : ""}{detalhe}{solo || cooperativoContinuo ? "" : ` · rodada ${rodada} · vence quem fizer ${vitoriasParaVencer}`}</p>
         </div>
         <span className={`rounded-xl px-3 py-1.5 font-mono text-lg font-black tabular-nums ${placar?.alerta ? "animate-pulse bg-red-600" : "bg-white/10"}`} aria-label="Tempo restante">{tempo}</span>
-        {guia && <button type="button" onClick={() => setGuiaAberto(true)} aria-label="Como jogar" className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><BookOpen className="h-5 w-5" /></button>}
-        <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); try { localStorage.setItem("@NordGames:arena:mudo", String(!mudo)); } catch { /* vale nesta visita */ } if (mudo && fase === "jogando" && bpm > 0) som.tocarMusica(bpm); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2 hover:bg-white/20">
+        {guia && <button type="button" onClick={() => setGuiaAberto(true)} aria-label="Como jogar" className="rounded-xl bg-white/10 min-h-11 min-w-11 grid place-items-center p-2 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-cyan-300"><BookOpen className="h-5 w-5" /></button>}
+        <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); try { localStorage.setItem("@NordGames:arena:mudo", String(!mudo)); } catch { /* vale nesta visita */ } if (mudo && fase === "jogando" && bpm > 0) som.tocarMusica(bpm); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 min-h-11 min-w-11 grid place-items-center p-2 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-cyan-300">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
         <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog" title="Configurações do jogo"
           onClick={abrirAjustes}
-          className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><Settings className="h-5 w-5" /></button>
-        <button type="button" onClick={alternarPausa} disabled={fase !== "jogando"} aria-label={pausado ? "Continuar" : "Pausar"} className="rounded-xl bg-white/10 p-2 hover:bg-white/20 disabled:opacity-40">
+          className="rounded-xl bg-white/10 min-h-11 min-w-11 grid place-items-center p-2 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-cyan-300"><Settings className="h-5 w-5" /></button>
+        <button type="button" onClick={alternarPausa} disabled={fase !== "jogando"} aria-label={pausado ? "Continuar" : "Pausar"} className="rounded-xl bg-white/10 min-h-11 min-w-11 grid place-items-center p-2 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-cyan-300 disabled:opacity-40">
           {pausado ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
         </button>
       </header>
 
-      <ul className="flex gap-1.5 overflow-x-auto px-3 pb-2 sm:px-4" aria-label="Jogadores">
-        {vagas.map((v, i) => {
-          const j = placar?.jogadores[i];
-          return (
-            <li key={i} className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-1 ${j && !j.vivo ? "opacity-40" : ""}`} style={{ background: `${CORES_JOGADORES[i]}26`, boxShadow: `inset 0 0 0 2px ${CORES_JOGADORES[i]}` }}>
-              <Avatar config={v.avatar} tamanho={28} semFundo className="[image-rendering:pixelated]" />
-              <div className="leading-tight">
-                <p className="text-xs font-black" style={{ color: CORES_JOGADORES[i] }}>P{i + 1}{v.bot ? " 🤖" : (v.controle ?? 100) < 100 ? " 📱" : ""}</p>
-                <p className="text-[11px] tabular-nums text-white/80">{j?.texto ?? ""}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ul></>}
+      <HudVagasNord vagas={vagas} placar={placar?.jogadores} vitorias={vitorias} mostrarVitorias={!solo&&!cooperativoContinuo}/></>}
       {telaLimpa && <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog"
         onClick={abrirAjustes}
         className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-950/55 text-white hover:bg-slate-900 focus-visible:ring-2 focus-visible:ring-rose-300">
         <Settings className="h-5 w-5" aria-hidden />
       </button>}
-      {telaLimpa && placarSobreposto && <div className="pointer-events-none absolute left-2 right-16 top-[max(.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-1 text-xs">
+      {telaLimpa&&placarSobreposto&&<div className="pointer-events-none absolute left-2 right-16 top-[max(.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-1 text-xs">
         <span className="rounded-md bg-slate-950/80 px-2 py-1 font-mono font-bold tabular-nums" aria-label="Tempo restante">{tempo}</span>
-        {placar?.jogadores.map((j, i) => j?.texto && <span key={i} className="rounded-md bg-slate-950/80 px-2 py-1 font-semibold" style={{ borderBottom: "2px solid " + CORES_JOGADORES[i] }}>
-          P{i + 1}: {j.texto}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}
-        </span>)}
+        <HudVagasNord sobreposto vagas={vagas} placar={placar?.jogadores} vitorias={vitorias} mostrarVitorias={!solo&&!cooperativoContinuo}/>
       </div>}
       <div className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${telaLimpa ? "" : "px-2"}`}>
         <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: `${tamanho}%`, height: `${tamanho}%` }} />
@@ -433,7 +422,7 @@ export default function MolduraPartida({
           </div>
         )}
         {pausado && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/60">
+          <div ref={focoOverlay} data-sem-atalho className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/60">
             <p className="text-3xl font-black">Pausado</p>
             <button type="button" onClick={alternarPausa} className="rounded-xl bg-white px-5 py-2 font-black text-slate-900">Continuar</button>
             {onCoopLocal && <button type="button" onClick={onCoopLocal} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-2 font-bold text-slate-950"><Smartphone className="h-4 w-4" />Coop local · celulares como joystick</button>}
@@ -441,7 +430,7 @@ export default function MolduraPartida({
           </div>
         )}
         {(fase === "fimRodada" || fase === "fimPartida") && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/55 p-4">
+          <div ref={focoOverlay} data-sem-atalho className="absolute inset-0 z-10 flex items-center justify-center bg-black/55 p-4">
             <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center text-slate-900 shadow-2xl">
               <p className="text-xs font-black uppercase tracking-widest text-slate-500">{fase === "fimPartida" ? "Fim da partida" : `Fim da rodada ${rodada}`}</p>
               {fase === "fimPartida" && campeao >= 0 ? (
@@ -449,7 +438,7 @@ export default function MolduraPartida({
                   <div className="mx-auto mt-3 w-24 rounded-2xl p-1" style={{ background: CORES_JOGADORES[campeao] }}>
                     <Avatar config={vagas[campeao].avatar} tamanho={88} />
                   </div>
-                  <p className="mt-3 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.venceu : `🏆 P${campeao + 1} venceu!`}</p>
+                  <p className="mt-3 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.venceu : `🏆 ${vagas[campeao].nome} venceu!`}</p>
                   <p className="text-sm text-slate-500">{vagas[campeao].nome}</p>
                 </>
               ) : (
@@ -465,7 +454,7 @@ export default function MolduraPartida({
                   {vagas.map((v, i) => ({ v, i })).sort((a, b) => vitorias[b.i] - vitorias[a.i]).map(({ v, i }) => (
                     <li key={i} className="flex items-center gap-2">
                       <span className="h-3 w-3 rounded-full" style={{ background: CORES_JOGADORES[i] }} />
-                      <span className="font-bold">P{i + 1}</span><span className="truncate text-slate-500">{v.nome}</span>
+                      <span className="min-w-0 break-words font-bold">{v.nome}</span>
                       <span className="ml-auto font-black tabular-nums">{"★".repeat(vitorias[i]) || "–"}</span>
                     </li>
                   ))}
@@ -488,22 +477,16 @@ export default function MolduraPartida({
         )}
       </div>
 
-      {controlesNaMesa ? null : telaLimpa ? (local >= 0 && toque && <div className="pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-[9]">
-        <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
-      </div>) : local < 0 ? (
-        <p className="px-4 py-2 text-center text-xs text-white/50">Todos jogam pelos celulares · Esc pausa</p>
-      ) : toque ? (
-        <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
-      ) : (
-        <p className="px-4 py-2 text-center text-xs text-white/50">{ajudaTeclado}</p>
-      )}
+      {controlesNaMesa?null:local>=0&&toque?<div className="ng-overlay pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-[9]">
+        <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b}/>
+      </div>:telaLimpa?null:local<0?<p className="px-4 py-2 text-center text-xs text-white/50">Todos jogam pelos celulares · Esc pausa</p>:<p className="px-4 py-2 text-center text-xs text-white/50">{ajudaTeclado}</p>}
       <dialog ref={ajustes} data-sem-atalho aria-labelledby="tit-ajustes-arena" style={{ colorScheme: "dark" }} onClose={()=>setToque(mostrarControleNaTela())}
-        className="m-auto max-h-[90dvh] w-[min(94vw,670px)] overflow-y-auto rounded-2xl border border-white/20 bg-slate-950 p-0 text-white backdrop:bg-slate-950/80">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-slate-950 p-4">
+        className="m-auto max-h-[90dvh] w-[min(94vw,670px)] overflow-hidden open:flex open:flex-col rounded-2xl border border-white/20 bg-slate-950 p-0 text-white backdrop:bg-slate-950/80">
+        <div className="z-10 flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-slate-950 p-3">
           <div><p className="text-[10px] font-black uppercase tracking-[.25em] text-cyan-300">Nord Games</p><h2 id="tit-ajustes-arena" className="text-xl font-black">Configurações do emulador</h2></div>
           <button data-voltar-fechar type="button" onClick={() => ajustes.current?.close()} aria-label="Fechar configurações" className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><X size={20} aria-hidden /></button>
         </div>
-        <div className="space-y-3 p-3 text-sm sm:p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-3 p-3 text-sm sm:p-4">
           <AbasEmulador abas={["sistema","video","audio","controles","toque","slots","rede"]} ativa={abaAjustes} mudar={setAbaAjustes}>
             {abaAjustes==="sistema"&&<section className="space-y-2 rounded-xl border border-white/10 p-3">
               <h3 className="font-bold text-cyan-200">{titulo} · {modoRotulo}</h3>
@@ -541,7 +524,7 @@ export default function MolduraPartida({
           <div className="flex max-h-[90dvh] flex-col p-5 sm:p-8">
             <div className="mb-5 flex shrink-0 items-center justify-between gap-3">
               <h2 id="titulo-guia-jogo" className="text-xl font-black">Como jogar · {titulo}</h2>
-              <button type="button" onClick={fecharGuia} aria-label="Fechar guia" className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><X className="h-5 w-5" /></button>
+              <button type="button" onClick={fecharGuia} aria-label="Fechar guia" className="rounded-xl bg-white/10 min-h-11 min-w-11 grid place-items-center p-2 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-cyan-300"><X className="h-5 w-5" /></button>
             </div>
             <div className="min-h-0 overflow-y-auto pr-1">{guiaAberto && guia}</div>
             <button ref={botaoGuia} type="button" onClick={fecharGuia} className="mt-6 w-full shrink-0 rounded-2xl bg-amber-300 px-5 py-3 font-black text-slate-950 hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{fase === "contagem" ? "Vamos jogar!" : "Voltar à partida"}</button>

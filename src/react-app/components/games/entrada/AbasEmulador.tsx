@@ -23,10 +23,10 @@ export function AbasEmulador({ abas, ativa, mudar, children }: {
     e.preventDefault();mudar(abas[n]);document.getElementById(id+"-"+abas[n])?.focus();
   };
   return <>
-    <div role="tablist" aria-label="Categorias do emulador" className="flex shrink-0 gap-1 overflow-x-auto rounded-xl border border-white/10 bg-black/25 p-1">
+    <div role="tablist" aria-label="Categorias do emulador" className="grid shrink-0 grid-cols-4 gap-1 rounded-xl sm:[grid-template-columns:repeat(auto-fit,minmax(65px,1fr))] border border-white/10 bg-black/25 p-1">
       {abas.map((a,i)=>{ const [titulo,Icone]=guia[a]; return <button type="button" role="tab" key={a}
         id={id+"-"+a} aria-controls={id+"-painel"} aria-selected={ativa===a} tabIndex={ativa===a?0:-1}
-        onKeyDown={e=>mover(e,i)} onClick={()=>mudar(a)} className={"flex min-h-12 min-w-max flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 "+(ativa===a?"bg-cyan-300 text-slate-950":"text-slate-300 hover:bg-white/10")}>
+        onKeyDown={e=>mover(e,i)} onClick={()=>mudar(a)} className={"flex min-h-10 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[10px] sm:flex-row sm:gap-1 sm:text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 "+(ativa===a?"bg-cyan-300 text-slate-950":"text-slate-300 hover:bg-white/10")}>
         <Icone size={15} aria-hidden />{titulo}
       </button>; })}
     </div>
