@@ -277,20 +277,17 @@ export default function Layout() {
                 </div>
               </div>
             )}
-            {gruposDoMenu.map((group, index) => {
+            {gruposDoMenu.map(group => {
               // A Visão Geral (só Início) fica sempre à mostra; na busca, todo grupo que achou algo abre.
               const fixo = group.items.length === 1 && group.items[0].path === "/";
               const aberto = fixo || buscando || abertos.includes(group.title);
               const idLista = idGrupoMenu(group.title);
               return (
                 <div key={group.title}>
-                  {group.nicho?.id === "obras" && gruposDoMenu[index - 1]?.nicho?.id !== group.nicho.id && (
-                    <p className="mt-2 border-t border-slate-100 px-3 pt-3 text-xs font-bold text-slate-700">{group.nicho.nome}</p>
-                  )}
                   {!fixo && (
                     <button type="button" onClick={() => alternar(group.title)} aria-expanded={aberto} aria-controls={idLista}
                       className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-[11px] font-extrabold uppercase tracking-widest text-slate-400 transition-colors hover:bg-slate-50 hover:text-slate-600">
-                      <span className={group.nicho?.id === "obras" ? "pl-2" : undefined}>{group.title}</span>
+                      <span>{group.title}</span>
                       <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${aberto ? "rotate-180" : ""}`} aria-hidden="true" />
                     </button>
                   )}
