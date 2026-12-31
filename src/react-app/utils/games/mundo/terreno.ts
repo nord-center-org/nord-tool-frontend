@@ -2,44 +2,39 @@
  * Etapa 18 do NordGames: terreno, colisão e navegação como fonte da verdade, sem depender da aparência.
  * O jogo desenha o que quiser por cima; quem decide onde se pisa, o que bate e por onde se anda é este módulo.
  * Tudo é determinístico pela semente, então dois aparelhos na mesma sala geram o mesmo terreno.
- * Sem biblioteca nova: ruído de gradiente próprio. Jolt e Recast entram depois, só se um jogo provar que precisa.
+ * FastNoiseLite já pinado no catálogo; Jolt e Recast entram onde o jogo provar que precisa.
  */
-import { rng } from "../rngEstado.ts";
+import { criarRuido as criarRuidoFast } from "../ruido.ts";
 
 export interface Vec3 { x: number; y: number; z: number }
 
-/** Ruído de gradiente 2D com semente (Perlin clássico), de -1 a 1. */
+/** FastNoiseLite OpenSimplex2 comum ao Kart, pinado no lockfile. Coordenada
+ * contínua em frequência 1; o terreno aplica sua própria escala/oitavas. */
 export function criarRuido(semente: number): (x: number, z: number) => number {
-  const sorteio = rng(semente);
-  const p = Array.from({ length: 256 }, (_, i) => i);
-  for (let i = 255; i > 0; i--) { const j = Math.floor(sorteio() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
-  const perm = new Uint8Array(512);
-  for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
-  const suave = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-  const grad = (h: number, x: number, z: number) => {
-    const g = h & 7;
-    const u = g < 4 ? x : z, v = g < 4 ? z : x;
-    return ((g & 1) ? -u : u) + ((g & 2) ? -2 * v : 2 * v);
-  };
+  if (!Number.isSafeInteger(semente)) throw new RangeError("Semente inválida.");
+  const ruido = criarRuidoFast(semente, 1);
   return (x, z) => {
-    const xi = Math.floor(x) & 255, zi = Math.floor(z) & 255;
-    const xf = x - Math.floor(x), zf = z - Math.floor(z);
-    const u = suave(xf), v = suave(zf);
-    const aa = perm[perm[xi] + zi], ab = perm[perm[xi] + zi + 1], ba = perm[perm[xi + 1] + zi], bb = perm[perm[xi + 1] + zi + 1];
-    const l1 = grad(aa, xf, zf) + u * (grad(ba, xf - 1, zf) - grad(aa, xf, zf));
-    const l2 = grad(ab, xf, zf - 1) + u * (grad(bb, xf - 1, zf - 1) - grad(ab, xf, zf - 1));
-    return Math.max(-1, Math.min(1, (l1 + v * (l2 - l1)) / 2));
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return 0;
+    const v = ruido(x, z);
+    return Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0;
   };
 }
-
 export interface OpcoesTerreno { semente: number; tamanho: number; celula: number; altura: number; escala: number; oitavas?: number }
 
 /** Campo de alturas em grade: (tamanho + 1)² vértices, com `celula` metros entre eles. */
 export interface Terreno { tamanho: number; celula: number; alturas: Float32Array }
 
 export function gerarTerreno(o: OpcoesTerreno): Terreno {
+  const oitavas = o.oitavas ?? 4;
+  // Entrada de mapa vem de uma semente/configuração: limite antes de alocar.
+  if (!Number.isInteger(o.tamanho) || o.tamanho < 1 || o.tamanho > 512 ||
+      !Number.isFinite(o.celula) || o.celula <= 0 || !Number.isFinite(o.celula * o.tamanho) ||
+      !Number.isFinite(Math.fround(o.altura)) || o.altura < 0 ||
+      !Number.isFinite(o.escala) || o.escala < 0 ||
+      !Number.isInteger(oitavas) || oitavas < 1 || oitavas > 8 ||
+      !Number.isFinite(o.escala * o.tamanho * 2 ** (oitavas - 1))) throw new RangeError("Terreno fora dos limites.");
   const ruido = criarRuido(o.semente);
-  const n = o.tamanho + 1, oitavas = o.oitavas ?? 4;
+  const n = o.tamanho + 1;
   const alturas = new Float32Array(n * n);
   for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) {
     let soma = 0, amp = 1, freq = 1, norma = 0;
