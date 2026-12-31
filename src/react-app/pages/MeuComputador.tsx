@@ -1,8 +1,38 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Loader2, Monitor, RefreshCw } from "lucide-react";
+import { AlertTriangle, Loader2, Monitor, Pencil, RefreshCw } from "lucide-react";
 
 import { computadorService } from "@/react-app/services/ComputadorService";
+import { noExe } from "@/react-app/utils/appExe";
+import { gravarNomeDoComputador, nomeDoComputador } from "@/react-app/utils/presencaExe";
 import { descreverUltimoSinal, estadoDoComputador, temVersaoMinima, type ListaComputadores } from "@/react-app/utils/meuComputador";
+
+function armazenamentoLocal(): Storage | undefined {
+  try { return localStorage; } catch { return undefined; }
+}
+
+/** Só no Exe: o nome com que este computador aparece no painel e no app Android. */
+function NomeDesteComputador({ aoTrocar }: { aoTrocar: () => void }) {
+  const [nome, setNome] = useState(() => nomeDoComputador(armazenamentoLocal()));
+  const [editando, setEditando] = useState(false);
+  const [rascunho, setRascunho] = useState(nome);
+  if (!editando) {
+    return (
+      <p className="flex items-center justify-between gap-3 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">
+        <span className="min-w-0 truncate">Este computador: <strong>{nome}</strong></span>
+        <button type="button" onClick={() => { setRascunho(nome); setEditando(true); }} className="inline-flex shrink-0 items-center gap-1 font-bold hover:underline">
+          <Pencil className="h-3 w-3" />Renomear
+        </button>
+      </p>
+    );
+  }
+  return (
+    <form className="flex gap-2" onSubmit={e => { e.preventDefault(); setNome(gravarNomeDoComputador(armazenamentoLocal(), rascunho)); setEditando(false); aoTrocar(); }}>
+      <input value={rascunho} maxLength={60} onChange={e => setRascunho(e.target.value)} aria-label="Nome deste computador"
+        className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      <button type="submit" disabled={!rascunho.trim()} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">Salvar</button>
+    </form>
+  );
+}
 
 const tons = {
   alerta: "bg-amber-50 text-amber-800",
@@ -52,6 +82,7 @@ export default function MeuComputadorPage() {
             <RefreshCw className={`h-4 w-4 ${carregando ? "animate-spin" : ""}`} />
           </button>
         </div>
+        {noExe() && <NomeDesteComputador aoTrocar={() => void carregar()} />}
         {!lista && !erro && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</p>}
         {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
         {lista && lista.computadores.length === 0 && (

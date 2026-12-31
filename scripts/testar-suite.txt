@@ -278,3 +278,4 @@ src/react-app/components/games/jogos/kart/kartNatalApoio.test.ts
 src/react-app/components/games/jogos/kart/kartNatalEspelho.test.ts
 src/react-app/utils/games/kartNatalBotsGp.test.ts
 src/react-app/utils/meuComputador.test.ts
+src/react-app/utils/presencaExe.test.ts
