@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CAPAS_JOGOS } from "./capasJogos.ts";
-import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, nomeJogo, permiteConexaoImportada } from "./catalogo.ts";
+import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, destaquesCompletos, filtrarJogos, nomeJogo, permiteConexaoImportada } from "./catalogo.ts";
 
 test("33 jogos, ids únicos, 1 a 8 jogadores", () => {
   assert.equal(JOGOS.length, 33);
@@ -132,3 +132,4 @@ test("E077: conexão e recentes compõem com gênero, vagas e favoritos", () => 
   assert.equal(permiteConexaoImportada("ps2",true,"online"),false);
   assert.equal(permiteConexaoImportada("ps2",true,"local"),true);
 });
+test("E078: carrossel preserva curadoria e inclui cada jogo visível jogável sem repetir",()=>{const lista=destaquesCompletos(JOGOS);assert.equal(lista.length,JOGOS_DA_VITRINE.filter(j=>j.disponivel).length);assert.equal(new Set(lista.map(j=>j.id)).size,lista.length);assert.deepEqual(lista.slice(0,destaquesDaCentral(JOGOS).length),destaquesDaCentral(JOGOS));assert.ok(!lista.some(j=>j.id==="duelo"||j.id==="reliquia"));});

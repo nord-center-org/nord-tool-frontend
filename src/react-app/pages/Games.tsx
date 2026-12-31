@@ -39,7 +39,7 @@ import { lerAvatar } from "@/react-app/utils/avatar";
 import { abrirControleBluetooth, situacaoControleBluetooth } from "@/react-app/utils/controleBluetooth";
 import { classificacao, colocacoes, novaCopa, registrarPartida, resumoDaCopa, sortearCopa, terminou, type Copa } from "@/react-app/utils/games/copa";
 import { pontosBombas } from "@/react-app/utils/games/pontuacao";
-import { CATEGORIAS, FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, type FiltrosCentral, type Jogo } from "@/react-app/utils/games/catalogo";
+import { CATEGORIAS, FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesCompletos, filtrarJogos, type FiltrosCentral, type Jogo } from "@/react-app/utils/games/catalogo";
 import type { Bioma, Dificuldade } from "@/react-app/utils/games/bombas";
 import type { ModoHex } from "@/react-app/utils/games/hexagonos";
 import type { CenarioHex } from "@/react-app/components/games/jogos/hexagonos/motorHexagonos";
@@ -117,7 +117,7 @@ const FugaMasmorra = lazy(() => import("@/react-app/components/games/jogos/masmo
 const HordaZumbi = lazy(() => import("@/react-app/components/games/jogos/horda/HordaZumbi"));
 const GuerraNaval = lazy(() => import("@/react-app/components/games/jogos/naval/GuerraNaval"));
 
-const DESTAQUES = destaquesDaCentral(JOGOS_DA_VITRINE);
+const DESTAQUES = destaquesCompletos(JOGOS_DA_VITRINE).filter(j => ehJogavel(j.id));
 type SerieFormula = { ordem: PistaMicro[]; dificuldade: Dificuldade };
 
 
@@ -143,7 +143,7 @@ function ProximoGrandePremio({ nome, avancar }: { nome: string; avancar: () => v
 }
 
 const JOGOS_COPA = JOGOS_DA_VITRINE.filter(j => j.disponivel && !!MODOS_COPA_RAPIDA[j.id]);
-type PedidoOnline = { jogo: string; tipo: "normal" | "rapido" | "campanha"; fase?: number };
+type PedidoOnline = { jogo: string; tipo: "normal" | "rapido" | "campanha"; fase?: number; destaque?: boolean };
 
 interface Partida { jogo: string; vagas: VagaBombas[]; modo: string; cenario: string; vitorias: number; dificuldade: Dificuldade; inicio: number; numero: number; etapaCampanha?: number }
 
@@ -463,6 +463,17 @@ export default function GamesPage() {
     navegar(`/gestao/games?${params.toString()}`);
   };
 
+  // Um clique na vitrine usa a mesma sessão automática que o menu, sem pular o contrato de entrada.
+  const jogarAgoraDestaque=(jogo:Jogo)=>{
+    if(!jogo.disponivel||!ehJogavel(jogo.id)||abrindoSala.current)return;
+    som.destravar();
+    if(sala?.jogo!==jogo.id&&sala)fecharSala();
+    abrirMenuDoJogo(jogo);
+    setEuJogo(true);setOndeJogar("celulares");setErroSala(null);
+    setPedidoOnline({jogo:jogo.id,tipo:"normal",destaque:true});
+    if(sala?.jogo!==jogo.id||sala.estado!=="conectado")void abrirSala(jogo.id);
+  };
+
   const jogarModo = (modoPedido: string, etapaCampanha = 0) => {
     if (ondeJogar === "celulares" && (!sala || sala.estado !== "conectado" || humanos === 0)) {
       setErroSala("Conecte pelo menos um celular antes de começar.");
@@ -496,6 +507,8 @@ export default function GamesPage() {
   useEffect(() => {
     if (!pedidoOnline) return;
     if (menuId !== pedidoOnline.jogo) {
+      // BrowserRouter pode atualizar a URL antes de entregar o novo menu ao render.
+      if (pedidoOnline.destaque && new URLSearchParams(window.location.search).get("jogo") === pedidoOnline.jogo) return;
       setPedidoOnline(null);
       fecharSala();
       return;
@@ -504,6 +517,7 @@ export default function GamesPage() {
     setPedidoOnline(null);
     if (pedidoOnline.tipo === "rapido") iniciarSerieFormula();
     else if (pedidoOnline.tipo === "campanha") jogarModo("campanha", pedidoOnline.fase ?? 0);
+    else if (pedidoOnline.destaque && jogoAtual === "bombas" && cfg.modo === "campanha") jogarModo(configPadrao(jogoAtual).modo); // O destaque nunca reinicia a campanha.
     else jogar();
   });
 
@@ -817,19 +831,19 @@ export default function GamesPage() {
     const salaDoJogo = sala?.jogo === menuDoJogo.id ? sala : null;
     const pedido = pedidoOnline?.jogo === menuDoJogo.id ? pedidoOnline : null;
     const conectando = !!pedido && !erroSala;
-    const abrirOnline = (tipo: PedidoOnline["tipo"] = "normal", fase?: number) => {
+    const abrirOnline = (tipo: PedidoOnline["tipo"] = "normal", fase?: number, destaque = false) => {
       if (conectando) return;
       som.destravar();
       setEuJogo(true);
       setOndeJogar("celulares");
       setErroSala(null);
-      setPedidoOnline({ jogo: menuDoJogo.id, tipo, fase });
+      setPedidoOnline({ jogo: menuDoJogo.id, tipo, fase, destaque });
       if (salaDoJogo?.estado !== "conectado") void abrirSala(menuDoJogo.id);
     };
     const estadoOnline = pedido && <div className="flex flex-wrap justify-between gap-2 rounded-lg border border-white/20 bg-slate-950/90 px-3 py-2 text-sm text-white">
       {erroSala ? <p role="alert" className="text-amber-200">{erroSala}</p> : <p role="status">Conectando à partida…</p>}
       <div className="flex gap-3">
-        {erroSala && <button type="button" onClick={() => abrirOnline(pedido.tipo, pedido.fase)} className="min-h-11 font-bold underline">Tentar novamente</button>}
+        {erroSala && <button type="button" onClick={() => abrirOnline(pedido.tipo, pedido.fase, pedido.destaque)} className="min-h-11 font-bold underline">Tentar novamente</button>}
         <button type="button" onClick={cancelarOnline} className="min-h-11 font-bold underline">Cancelar</button>
       </div>
     </div>;
@@ -838,7 +852,7 @@ export default function GamesPage() {
       try { faseSalvaBombas = Math.min(8, Math.max(0, Number.parseInt(localStorage.getItem("nord-bombas-checkpoint-v1") ?? "", 10) || 0)); } catch { /* sem armazenamento */ }
     }
     return <><div className="fixed right-3 top-3 z-[90]"><BotaoConfigGames onClick={() => setPainelControles(true)} /></div><MenuArcade key={menuDoJogo.id} jogoId={menuDoJogo.id} nome={menuDoJogo.nome} tema={menuDoJogo.id === "micro" ? "formula" : menuDoJogo.id === "cartas" ? "uno" : menuDoJogo.id === "bombas" ? "bombas" : menuDoJogo.id === "run" ? "aviacao" : undefined} arte={<CapaJogo jogo={menuDoJogo} />}
-      voltar={() => { cancelarOnline(); navegar(abaUrl("biblioteca"), { replace: true }); }} abrirOnline={() => abrirOnline()} cancelarOnline={cancelarOnline}
+      voltar={() => { cancelarOnline(); navegar(abaUrl("biblioteca"), { replace: true }); }} abrirOnline={() => abrirOnline("normal",undefined,pedido?.destaque)} cancelarOnline={cancelarOnline}
       fundoJogo={menuDoJogo.id === "bombas" ? <Suspense fallback={<p className="p-4 text-sm text-slate-300" role="status">Carregando arena...</p>}><ArenaBombasAoVivo bioma={cfg.cenario === "gelo" || cfg.cenario === "vulcao" ? cfg.cenario : "fabrica"} /></Suspense> : menuDoJogo.id === "micro" ? <Suspense fallback={<div className="h-full w-full bg-slate-900" />}><MicroAbertura3d pista={cfg.cenario as PistaMicro} /></Suspense> : menuDoJogo.id === "cartas" ? <Suspense fallback={null}><AberturaUno mesa={cfg.cenario as MesaCartas} /></Suspense> : undefined}
       opcoes={<ConfigPartida jogo={menuDoJogo.id} cfg={cfg} mudar={setCfg} humanos={humanos} />}
       salas={<SalasNativas catalogo={JOGOS_DA_VITRINE} jogo={menuDoJogo.id} mostrarVazio />}
@@ -908,7 +922,7 @@ export default function GamesPage() {
         </nav>
 
         {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
-          <LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
+          <LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} onJogarAgora={jogarAgoraDestaque} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
         ) : (
           <section aria-labelledby="games-biblioteca" className="space-y-4">
             <BibliotecaImportada sessaoSnes={sessaoSnes} key={dono + ":" + podeEmular} dono={dono} podeEmular={podeEmular} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}
