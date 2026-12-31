@@ -15,6 +15,8 @@ import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../en
 import PainelControles from "../entrada/PainelControles";
 import ControleVirtual from "../entrada/ControleVirtual";
 import { CORES_JOGADORES } from "../central/sprites";
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
+import HudVagasNord from "./HudVagasNord";
 
 /** Uma vaga da partida: bot, quem está na tela (teclado/toque) ou um celular da sala ({@code controle} = vaga na sala). */
 export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
@@ -351,7 +353,7 @@ export default function MolduraPartida({
     if (pausadoRef.current) som.pararMusica(); else if (bpm > 0) som.tocarMusica(bpm);
   };
   const tempo = placar ? `${Math.floor(placar.tempo / 60)}:${String(placar.tempo % 60).padStart(2, "0")}` : "--:--";
-  const nomeVencedor = ultimo ? (ultimo.time !== null && ultimo.time !== undefined ? `Time ${ultimo.time === 0 ? "Ímpar (P1, P3…)" : "Par (P2, P4…)"}` : ultimo.vencedor !== null ? `P${ultimo.vencedor + 1} · ${vagas[ultimo.vencedor].nome}` : "Empate") : "";
+  const nomeVencedor = ultimo ? (ultimo.time !== null && ultimo.time !== undefined ? `Time ${ultimo.time === 0 ? "Ímpar" : "Par"}` : ultimo.vencedor !== null ? nomeDaVagaJogo(vagas,ultimo.vencedor) : "Empate") : "";
   const campeao = vitorias.findIndex(v => v >= metaVitorias);
 
   const adaptador = motor.current?.slot;
@@ -400,30 +402,15 @@ export default function MolduraPartida({
         </button>
       </header>
 
-      <ul className="flex gap-1.5 overflow-x-auto px-3 pb-2 sm:px-4" aria-label="Jogadores">
-        {vagas.map((v, i) => {
-          const j = placar?.jogadores[i];
-          return (
-            <li key={i} className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-1 ${j && !j.vivo ? "opacity-40" : ""}`} style={{ background: `${CORES_JOGADORES[i]}26`, boxShadow: `inset 0 0 0 2px ${CORES_JOGADORES[i]}` }}>
-              <Avatar config={v.avatar} tamanho={28} semFundo className="[image-rendering:pixelated]" />
-              <div className="leading-tight">
-                <p className="text-xs font-black" style={{ color: CORES_JOGADORES[i] }}>P{i + 1}{v.bot ? " 🤖" : (v.controle ?? 100) < 100 ? " 📱" : ""}</p>
-                <p className="text-[11px] tabular-nums text-white/80">{j?.texto ?? ""}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ul></>}
+      <HudVagasNord vagas={vagas} placar={placar?.jogadores} vitorias={vitorias} mostrarVitorias={!solo&&!cooperativoContinuo}/></>}
       {telaLimpa && <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog"
         onClick={abrirAjustes}
         className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-950/55 text-white hover:bg-slate-900 focus-visible:ring-2 focus-visible:ring-rose-300">
         <Settings className="h-5 w-5" aria-hidden />
       </button>}
       {telaLimpa && placarSobreposto && <div data-games-placar className="pointer-events-none absolute left-2 right-16 top-[max(.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-1 text-xs">
-        <span className="rounded-md bg-slate-950/80 px-2 py-1 font-mono font-bold tabular-nums" aria-label="Tempo restante">{tempo}</span>
-        {placar?.jogadores.map((j, i) => j?.texto && <span key={i} className="rounded-md bg-slate-950/80 px-2 py-1 font-semibold" style={{ borderBottom: "2px solid " + CORES_JOGADORES[i] }}>
-          P{i + 1}: {j.texto}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}
-        </span>)}
+        <span className="rounded-md bg-slate-950/80 px-2 py-1 font-mono font-bold tabular-nums text-white" aria-label="Tempo restante">{tempo}</span>
+        <HudVagasNord sobreposto vagas={vagas} placar={placar?.jogadores} vitorias={vitorias} mostrarVitorias={!solo&&!cooperativoContinuo}/>
       </div>}
       <div className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${telaLimpa ? "" : "px-2"}`}>
         <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: `${tamanho}%`, height: `${tamanho}%` }} />
@@ -449,8 +436,8 @@ export default function MolduraPartida({
                   <div className="mx-auto mt-3 w-24 rounded-2xl p-1" style={{ background: CORES_JOGADORES[campeao] }}>
                     <Avatar config={vagas[campeao].avatar} tamanho={88} />
                   </div>
-                  <p className="mt-3 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.venceu : `🏆 P${campeao + 1} venceu!`}</p>
-                  <p className="text-sm text-slate-500">{vagas[campeao].nome}</p>
+                  <p className="mt-3 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.venceu : `🏆 ${nomeDaVagaJogo(vagas,campeao)} venceu!`}</p>
+                  <p className="text-sm text-slate-500">{nomeDaVagaJogo(vagas,campeao)}</p>
                 </>
               ) : (
                 <p className="mt-2 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.perdeu : nomeVencedor === "Empate" ? "Empate!" : `${nomeVencedor} venceu a rodada`}</p>
@@ -462,10 +449,10 @@ export default function MolduraPartida({
               )}
               {!ultimo?.classificacao?.length && !solo && !cooperativoContinuo && (
                 <ol className="mt-4 space-y-1 text-left text-sm">
-                  {vagas.map((v, i) => ({ v, i })).sort((a, b) => vitorias[b.i] - vitorias[a.i]).map(({ v, i }) => (
+                  {vagas.map((_, i) => i).sort((a, b) => vitorias[b] - vitorias[a]).map(i => (
                     <li key={i} className="flex items-center gap-2">
                       <span className="h-3 w-3 rounded-full" style={{ background: CORES_JOGADORES[i] }} />
-                      <span className="font-bold">P{i + 1}</span><span className="truncate text-slate-500">{v.nome}</span>
+                      <span className="min-w-0 truncate font-bold" title={nomeDaVagaJogo(vagas,i)}>{nomeDaVagaJogo(vagas,i)}</span>
                       <span className="ml-auto font-black tabular-nums">{"★".repeat(vitorias[i]) || "–"}</span>
                     </li>
                   ))}
