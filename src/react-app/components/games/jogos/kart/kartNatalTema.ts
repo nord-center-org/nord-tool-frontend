@@ -104,7 +104,8 @@ export function texturaAsfalto(cor: string, semente: number) {
   const c = document.createElement("canvas");
   c.width = c.height = 256;
   const g = c.getContext("2d")!, img = g.createImageData(256, 256);
-  const base = new THREE.Color(cor), grao = criarRuido(semente, 0.35, 2), mancha = criarRuido(semente + 7, 0.04, 3);
+  // Os bytes do Canvas sao sRGB; nao gravar canais lineares em uma textura sRGB.
+  const base = new THREE.Color(cor).convertLinearToSRGB(), grao = criarRuido(semente, 0.35, 2), mancha = criarRuido(semente + 7, 0.04, 3);
   for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
     // Amostra num toro (dois círculos) para a textura emendar nas bordas.
     const a = (x / 256) * Math.PI * 2, b = (y / 256) * Math.PI * 2;
