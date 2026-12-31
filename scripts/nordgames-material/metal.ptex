@@ -1,0 +1,235 @@
+{
+  "type": "graph",
+  "name": "NordGames_metal",
+  "label": "NordGames / metal",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "nodes": [
+    {
+      "name": "ng_forma",
+      "type": "noise_anisotropic",
+      "node_position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "interpolation": 1,
+        "scale_x": 4,
+        "scale_y": 112,
+        "smoothness": 0.65
+      }
+    },
+    {
+      "name": "ng_micro",
+      "type": "perlin",
+      "node_position": {
+        "x": 0,
+        "y": 230
+      },
+      "parameters": {
+        "iterations": 3,
+        "persistence": 0.58,
+        "scale_x": 7,
+        "scale_y": 3
+      }
+    },
+    {
+      "name": "ng_relevo",
+      "type": "math",
+      "node_position": {
+        "x": 280,
+        "y": 90
+      },
+      "parameters": {
+        "op": 2,
+        "clamp": true,
+        "default_in1": 0,
+        "default_in2": 0
+      }
+    },
+    {
+      "name": "ng_cor",
+      "type": "colorize",
+      "node_position": {
+        "x": 510,
+        "y": 0
+      },
+      "parameters": {
+        "gradient": {
+          "type": "Gradient",
+          "interpolation": 1,
+          "points": [
+            {
+              "pos": 0,
+              "r": 0.19,
+              "g": 0.23,
+              "b": 0.26,
+              "a": 1.0
+            },
+            {
+              "pos": 0.25,
+              "r": 0.36,
+              "g": 0.42,
+              "b": 0.46,
+              "a": 1.0
+            },
+            {
+              "pos": 0.6,
+              "r": 0.62,
+              "g": 0.68,
+              "b": 0.72,
+              "a": 1.0
+            },
+            {
+              "pos": 1,
+              "r": 0.91,
+              "g": 0.88,
+              "b": 0.78,
+              "a": 1.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wd_debug_cor",
+      "type": "debug",
+      "node_position": {
+        "x": 760,
+        "y": 0
+      },
+      "parameters": {}
+    },
+    {
+      "name": "ng_altura",
+      "type": "colorize",
+      "node_position": {
+        "x": 510,
+        "y": 240
+      },
+      "parameters": {
+        "gradient": {
+          "type": "Gradient",
+          "interpolation": 1,
+          "points": [
+            {
+              "pos": 0,
+              "r": 0.44,
+              "g": 0.44,
+              "b": 0.44,
+              "a": 1.0
+            },
+            {
+              "pos": 1,
+              "r": 0.57,
+              "g": 0.57,
+              "b": 0.57,
+              "a": 1.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wd_debug_altura",
+      "type": "debug",
+      "node_position": {
+        "x": 760,
+        "y": 240
+      },
+      "parameters": {}
+    },
+    {
+      "name": "ng_aspereza",
+      "type": "colorize",
+      "node_position": {
+        "x": 510,
+        "y": 480
+      },
+      "parameters": {
+        "gradient": {
+          "type": "Gradient",
+          "interpolation": 1,
+          "points": [
+            {
+              "pos": 0,
+              "r": 0.42,
+              "g": 0.42,
+              "b": 0.42,
+              "a": 1.0
+            },
+            {
+              "pos": 1,
+              "r": 0.13,
+              "g": 0.13,
+              "b": 0.13,
+              "a": 1.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wd_debug_aspereza",
+      "type": "debug",
+      "node_position": {
+        "x": 760,
+        "y": 480
+      },
+      "parameters": {}
+    }
+  ],
+  "connections": [
+    {
+      "from": "ng_forma",
+      "from_port": 0,
+      "to": "ng_relevo",
+      "to_port": 0
+    },
+    {
+      "from": "ng_micro",
+      "from_port": 0,
+      "to": "ng_relevo",
+      "to_port": 1
+    },
+    {
+      "from": "ng_relevo",
+      "from_port": 0,
+      "to": "ng_cor",
+      "to_port": 0
+    },
+    {
+      "from": "ng_cor",
+      "from_port": 0,
+      "to": "wd_debug_cor",
+      "to_port": 0
+    },
+    {
+      "from": "ng_relevo",
+      "from_port": 0,
+      "to": "ng_altura",
+      "to_port": 0
+    },
+    {
+      "from": "ng_altura",
+      "from_port": 0,
+      "to": "wd_debug_altura",
+      "to_port": 0
+    },
+    {
+      "from": "ng_relevo",
+      "from_port": 0,
+      "to": "ng_aspereza",
+      "to_port": 0
+    },
+    {
+      "from": "ng_aspereza",
+      "from_port": 0,
+      "to": "wd_debug_aspereza",
+      "to_port": 0
+    }
+  ]
+}
