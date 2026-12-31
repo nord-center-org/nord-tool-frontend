@@ -1,0 +1,69 @@
+# Bandeja, início com o Windows e atalho global (SPEC-40 E006). Ver embalagem-e-permissoes.md: `atalho` e `sistema.alterar`.
+
+[[permission]]
+identifier = "allow-exe-preferencias"
+description = "Lê se o NordTool inicia com o Windows e qual é o atalho global."
+commands.allow = ["exe_preferencias"]
+
+[[permission]]
+identifier = "allow-exe-inicio"
+description = "Liga ou desliga o início do NordTool com o Windows, escondido na bandeja."
+commands.allow = ["exe_inicio"]
+
+[[permission]]
+identifier = "allow-exe-atalho"
+description = "Troca ou desliga o atalho global que mostra e esconde o NordTool."
+commands.allow = ["exe_atalho"]
+
+# Ponte segura (SPEC-40 E007): as permissões de cada módulo e o registro com desfazer.
+
+[[permission]]
+identifier = "allow-ponte-permissoes"
+description = "Lista as permissões de cada módulo do exe e se estão ligadas."
+commands.allow = ["ponte_permissoes"]
+
+[[permission]]
+identifier = "allow-ponte-definir"
+description = "Liga ou desliga uma permissão registrada de um módulo do exe."
+commands.allow = ["ponte_definir"]
+
+[[permission]]
+identifier = "allow-ponte-registro"
+description = "Lê o registro das ações do exe."
+commands.allow = ["ponte_registro"]
+
+[[permission]]
+identifier = "allow-ponte-desfazer"
+description = "Desfaz uma ação do registro que tem como ser desfeita."
+commands.allow = ["ponte_desfazer"]
+
+[[permission]]
+identifier = "allow-ponte-motores"
+description = "Lista os motores da lista fechada e se cada um confere com o hash."
+commands.allow = ["ponte_motores"]
+
+# Auxiliar de administrador (SPEC-40 E008): só as ações da lista fechada, com a confirmação do Windows.
+
+[[permission]]
+identifier = "allow-admin-executar"
+description = "Pede ao Windows para rodar, como administrador, uma ação da lista fechada do auxiliar."
+commands.allow = ["admin_executar"]
+
+# App Android companheiro (SPEC-40 E013): comandos pedidos pelo celular, recebidos no sinal de presença.
+
+[[permission]]
+identifier = "allow-companheiro-mostrar"
+description = "Traz o NordTool para a frente quando o celular pede."
+commands.allow = ["companheiro_mostrar"]
+
+# Paleta de comandos (SPEC-40 E016): os programas do menu Iniciar.
+
+[[permission]]
+identifier = "allow-paleta-programas"
+description = "Lista os programas do menu Iniciar para a paleta de comandos."
+commands.allow = ["paleta_programas"]
+
+[[permission]]
+identifier = "allow-paleta-abrir"
+description = "Abre um programa do menu Iniciar escolhido na paleta."
+commands.allow = ["paleta_abrir"]

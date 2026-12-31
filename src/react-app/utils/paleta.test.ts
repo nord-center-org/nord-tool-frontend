@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MAX_PROGRAMAS, MAX_TELAS, calcular, converter, eAtalhoDaPaleta, lerProgramas, resultadosDaPaleta } from './paleta.ts';
+import type { GrupoNavegacao } from './navegacao.ts';
+
+const icone = (() => null) as unknown as GrupoNavegacao['items'][number]['icon'];
+const grupos: GrupoNavegacao[] = [
+  { title: 'Ferramentas', items: [{ path: '/ferramentas/editor-pdf', label: 'Editor de PDF', icon: icone }] },
+  { title: 'Medições', items: [{ path: '/medicoes', label: 'Medições', icon: icone, busca: 'boletim' }] },
+];
+
+test('calculadora: precedência, parênteses, potência, vírgula e por cento', () => {
+  assert.equal(calcular('2+3*4'), 14);
+  assert.equal(calcular('(2+3)*4'), 20);
+  assert.equal(calcular('2^3^2'), 512);
+  assert.equal(calcular('2,5*2'), 5);
+  assert.equal(calcular('10% * 250'), 25);
+  assert.equal(calcular('-3 + 5'), 2);
+  assert.equal(calcular('7 × 6 ÷ 2'), 21);
+});
+
+test('calculadora recusa o que não é conta', () => {
+  assert.equal(calcular('42'), null);
+  assert.equal(calcular('-42'), null);
+  assert.equal(calcular('medições'), null);
+  assert.equal(calcular('2+'), null);
+  assert.equal(calcular('(2+3'), null);
+  assert.equal(calcular('1/0'), null);
+  assert.equal(calcular('alert(1)+1'), null);
+  assert.equal(calcular(''), null);
+});
+
+test('conversões de comprimento, área, volume, massa e temperatura', () => {
+  assert.deepEqual(converter('2,5 m em cm'), { valor: 250, de: 'm', para: 'cm' });
+  assert.deepEqual(converter('1 ha para m2'), { valor: 10000, de: 'ha', para: 'm²' });
+  assert.deepEqual(converter('3 m³ em l'), { valor: 3000, de: 'm³', para: 'L' });
+  assert.deepEqual(converter('1500 g em kg'), { valor: 1.5, de: 'g', para: 'kg' });
+  assert.equal(Math.round(converter('100 °C em F')!.valor), 212);
+  assert.equal(Math.round(converter('0 c em k')!.valor * 100) / 100, 273.15);
+  assert.equal(converter('2 m em kg'), null);
+  assert.equal(converter('2 xyz em cm'), null);
+  assert.equal(converter('editor de pdf'), null);
+});
+
+test('resultados: conta e conversão aparecem antes, sem telas junto', () => {
+  const conta = resultadosDaPaleta('12*3', grupos);
+  assert.deepEqual(conta, [{ tipo: 'conta', titulo: '12*3 =', valor: '36' }]);
+  const conv = resultadosDaPaleta('2 km em m', grupos);
+  assert.equal(conv[0].tipo, 'conversao');
+  assert.equal((conv[0] as { valor: string }).valor, '2.000 m');
+});
+
+test('resultados: telas pela busca do menu, sem acento e por termo extra', () => {
+  assert.deepEqual(resultadosDaPaleta('medicoes', grupos).map(r => r.titulo), ['Medições']);
+  assert.deepEqual(resultadosDaPaleta('boletim', grupos).map(r => r.titulo), ['Medições']);
+  assert.equal(resultadosDaPaleta('', grupos).length, 2);
+  const muitos: GrupoNavegacao[] = [{ title: 'G', items: Array.from({ length: 20 }, (_, n) => ({ path: `/t${n}`, label: `Tela ${n}`, icon: icone })) }];
+  assert.equal(resultadosDaPaleta('', muitos).length, MAX_TELAS);
+});
+
+test('atalho Ctrl+K ou Cmd+K, sem Alt e sem Shift', () => {
+  const base = { key: 'k', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
+  assert.equal(eAtalhoDaPaleta({ ...base, ctrlKey: true }), true);
+  assert.equal(eAtalhoDaPaleta({ ...base, metaKey: true, key: 'K' }), true);
+  assert.equal(eAtalhoDaPaleta({ ...base, ctrlKey: true, shiftKey: true }), false);
+  assert.equal(eAtalhoDaPaleta(base), false);
+});
+
+test('programas do Windows: só com algo digitado, depois das telas e até o limite', () => {
+  const programas = [{ nome: 'AutoCAD 2025', caminho: 'C:/a.lnk' }, { nome: 'Bloco de Notas', caminho: 'C:/b.lnk' }];
+  assert.deepEqual(resultadosDaPaleta('autocad', grupos, programas), [{ tipo: 'programa', titulo: 'AutoCAD 2025', caminho: 'C:/a.lnk' }]);
+  assert.equal(resultadosDaPaleta('', grupos, programas).some(r => r.tipo === 'programa'), false);
+  assert.deepEqual(resultadosDaPaleta('medi', grupos, programas).map(r => r.tipo), ['tela']);
+  const muitos = Array.from({ length: 20 }, (_, n) => ({ nome: `Programa ${n}`, caminho: `C:/${n}.lnk` }));
+  assert.equal(resultadosDaPaleta('programa', grupos, muitos).length, MAX_PROGRAMAS);
+  assert.equal(resultadosDaPaleta('2+2', grupos, programas)[0].tipo, 'conta');
+});
+
+test('lerProgramas aceita só a lista que o Exe devolve', () => {
+  assert.deepEqual(lerProgramas([{ nome: 'X', caminho: 'C:/x.lnk' }, { nome: 1 }, null]), [{ nome: 'X', caminho: 'C:/x.lnk' }]);
+  assert.deepEqual(lerProgramas('não é lista'), []);
+});

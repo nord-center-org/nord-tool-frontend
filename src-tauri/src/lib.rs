@@ -1,11 +1,68 @@
 //! Casca do NordTool para Windows (SPEC-40 E001). A tela é o mesmo build do Web, embutido no exe;
-//! o lado nativo só expõe o cofre do Windows. As outras funções entram pela ponte segura da E007.
+//! o lado nativo expõe o cofre do Windows (E001) e a bandeja, o início com o Windows e o atalho global (E006).
+//! Toda função nova passa pela ponte segura da E007 (`ponte.rs`): permissão por módulo, registro e desfazer.
 
+mod admin;
+mod bandeja;
 mod cofre;
+mod paleta;
+mod ponte;
+
+pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
+use tauri::WindowEvent;
+use tauri_plugin_global_shortcut::ShortcutState;
 
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![cofre::cofre_ler, cofre::cofre_gravar, cofre::cofre_apagar])
+        // Primeiro plugin: abrir o exe de novo só traz a janela que já está aberta.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _pasta| bandeja::mostrar(app)))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![bandeja::ARG_BANDEJA])))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, atalho, ev| {
+                    if ev.state() == ShortcutState::Pressed {
+                        if paleta::e_da_paleta(atalho) {
+                            paleta::abrir(app);
+                        } else {
+                            bandeja::alternar(app);
+                        }
+                    }
+                })
+                .build(),
+        )
+        .setup(|app| {
+            ponte::validar_catalogo(&ponte::CATALOGO)?;
+            bandeja::montar(app.handle())?;
+            paleta::registrar(app.handle());
+            // A janela nasce escondida (tauri.conf); só fica na bandeja quando o Windows abriu o NordTool sozinho.
+            if !std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
+                bandeja::mostrar(app.handle());
+            }
+            Ok(())
+        })
+        .on_window_event(|janela, ev| {
+            if let WindowEvent::CloseRequested { api, .. } = ev {
+                api.prevent_close();
+                let _ = janela.hide();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            cofre::cofre_ler,
+            cofre::cofre_gravar,
+            cofre::cofre_apagar,
+            bandeja::exe_preferencias,
+            bandeja::exe_inicio,
+            bandeja::exe_atalho,
+            bandeja::ponte_permissoes,
+            bandeja::ponte_definir,
+            bandeja::ponte_registro,
+            bandeja::ponte_motores,
+            admin::admin_executar,
+            bandeja::ponte_desfazer,
+            bandeja::companheiro_mostrar,
+            paleta::paleta_programas,
+            paleta::paleta_abrir
+        ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");
 }

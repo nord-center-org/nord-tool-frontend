@@ -4,7 +4,7 @@ import { listarStatusVistoria } from "@/react-app/services/EndpointsDominioServi
 import { CHAVE_PRE_CARREGAMENTO, lerPreCarregamento, type PreCarregamento } from "@/react-app/utils/preCarregamentoApartamentos";
 import {
   Settings as SettingsIcon, Save, ChevronDown, ChevronUp,
-  Loader2, Building2, Clock, Filter, Database, LayoutDashboard, FolderCog, Wrench, ShieldCheck, Network, KeyRound, LogOut, Mail, ScrollText, Smile, UserRound } from "lucide-react";
+  Loader2, Building2, Clock, Filter, Database, LayoutDashboard, FolderCog, Wrench, ShieldCheck, Network, KeyRound, LogOut, Mail, Monitor, ScrollText, Smile, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import { ControleChavesService, type ObraControleChaves } from "../services/ControleChavesService";
 import { OpcoesColaboradorService, type Empresa, type Cargo, type Permissao } from "../services/OpcoesColaboradorService";
@@ -25,6 +25,9 @@ import AparenciaConfig from "../components/tema/AparenciaConfig";
 import NotificacoesConfig from "../components/notificacoes/NotificacoesConfig";
 import AppAndroidConfig from "../components/appAndroid/AppAndroidConfig";
 import { infoDoApp } from "../utils/appAndroid";
+import ExeConfig from "../components/appExe/ExeConfig";
+import PonteConfig from "../components/appExe/PonteConfig";
+import { noExe as abertoNoExe } from "../utils/appExe";
 import PixConfig from "../components/configuracoes/PixConfig";
 import BuscaConfiguracoes from "../components/configuracoes/BuscaConfiguracoes";
 import SessaoAtivaConfig from "../components/configuracoes/SessaoAtivaConfig";
@@ -59,7 +62,11 @@ export default function SettingsPage() {
   const ehAdminChaves = podeAcessar(usuario?.permissoes, "CONTROLE_CHAVES", "ADMIN");
   const [acessosAberto, setAcessosAberto] = useState(false);
   const [noApp] = useState(() => !!infoDoApp(typeof navigator === "undefined" ? undefined : navigator.userAgent));
-  const categorias = categoriasVisiveis(ehAdmin, noApp);
+  const [noExe] = useState(() => abertoNoExe());
+  // Mudar o atalho recarrega o registro, e desfazer pelo registro recarrega o atalho (SPEC-40 E007).
+  const [versaoExe, setVersaoExe] = useState(0);
+  const [versaoPonte, setVersaoPonte] = useState(0);
+  const categorias = categoriasVisiveis(ehAdmin, noApp, noExe);
   const [categoriaAtiva, setCategoriaAtiva] = useState<CategoriaConfig>("conta");
   const [destacado, setDestacado] = useState<string | null>(null);
   const tempoDestaque = useRef<number | undefined>(undefined);
@@ -232,7 +239,7 @@ export default function SettingsPage() {
     <div className=" animate-entrada mx-auto">
       <CabecalhoPagina icone={SettingsIcon} titulo="Configurações" subtitulo="Sua conta, a administração e os parâmetros das frentes de serviço" />
 
-      <BuscaConfiguracoes ehAdmin={ehAdmin} noApp={noApp} onEscolher={irPara} />
+      <BuscaConfiguracoes ehAdmin={ehAdmin} noApp={noApp} noExe={noExe} onEscolher={irPara} />
 
       <div className="flex flex-col gap-4 md:flex-row md:items-start">
         <nav aria-label="Categorias das configurações" className="-mx-1 flex shrink-0 gap-1 overflow-x-auto px-1 pb-1 md:sticky md:top-4 md:w-56 md:flex-col md:overflow-visible">
@@ -260,6 +267,9 @@ export default function SettingsPage() {
                     </Link>
                     <Link to="/conta/avatar" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
                       <Smile className="h-4 w-4" /> Meu avatar
+                    </Link>
+                    <Link to="/conta/computadores" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                      <Monitor className="h-4 w-4" /> Meu computador
                     </Link>
                     <Link to="/conta/email" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
                       <Mail className="h-4 w-4" /> Alterar e-mail
@@ -643,6 +653,14 @@ export default function SettingsPage() {
             {noApp && (
               <Item id="app-android" destacado={destacado}>
                 <AppAndroidConfig />
+              </Item>
+            )}
+            {noExe && (
+              <Item id="exe-windows" destacado={destacado}>
+                <div className="space-y-4">
+                  <ExeConfig key={`exe-${versaoExe}`} aoMudar={() => setVersaoPonte(v => v + 1)} />
+                  <PonteConfig key={`ponte-${versaoPonte}`} aoMudar={() => setVersaoExe(v => v + 1)} />
+                </div>
               </Item>
             )}
             <Item id="creditos" destacado={destacado}>

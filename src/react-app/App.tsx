@@ -35,6 +35,7 @@ const LugiaPage = lazy(() => import("@/react-app/pages/Lugia"));
 const AlterarSenhaPage = lazy(() => import("@/react-app/pages/AlterarSenha"));
 const AlterarEmailPage = lazy(() => import("@/react-app/pages/AlterarEmail"));
 const MeusDadosPage = lazy(() => import("@/react-app/pages/MeusDados"));
+const MeuComputadorPage = lazy(() => import("@/react-app/pages/MeuComputador"));
 const MeuAvatarPage = lazy(() => import("@/react-app/pages/MeuAvatar"));
 
 /** Escadinha 3D carrega three.js: fica num pedaço separado, baixado só quando a tela abre. */
@@ -147,6 +148,7 @@ export default function App() {
             <Route path="conta/senha" element={<Suspense fallback={<CarregandoTela />}><AlterarSenhaPage /></Suspense>} />
             <Route path="conta/email" element={<Suspense fallback={<CarregandoTela />}><AlterarEmailPage /></Suspense>} />
             <Route path="conta/dados" element={<Suspense fallback={<CarregandoTela />}><MeusDadosPage /></Suspense>} />
+            <Route path="conta/computadores" element={<Suspense fallback={<CarregandoTela />}><MeuComputadorPage /></Suspense>} />
             <Route path="conta/avatar" element={<EditorAvatarPadrao />} />
             <Route path="conta/avatar/estudio-3d" element={<Suspense fallback={<CarregandoTela />}><MeuAvatarEstudio /></Suspense>} />
             <Route path="conta/avatar/classico" element={<Suspense fallback={<CarregandoTela />}><MeuAvatarPage /></Suspense>} />

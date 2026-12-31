@@ -17,6 +17,17 @@ const PALETA = {
 export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boolean, tema: DataComemorativa | null, cenario: CenarioCanteiro, semAtores = false, piso?: HTMLElement | null) {
   const cores = PALETA[periodo];
   const renderer = new T.WebGLRenderer({ alpha: false, antialias: true, powerPreference: "low-power" });
+  const limpezas: Array<() => void> = [];
+  function liberar() {
+    // A montagem também pode falhar depois de reservar o contexto WebGL.
+    for (const limpar of limpezas.splice(0).reverse()) {
+      try { limpar(); } catch (erro) {
+        if (import.meta.env.DEV) console.warn("Erro ao liberar o canteiro 3D.", erro);
+      }
+    }
+  }
+  limpezas.push(() => renderer.domElement.remove(), () => renderer.forceContextLoss(), () => renderer.dispose());
+  try {
   renderer.setClearColor(cores.ceu);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.45));
   renderer.outputColorSpace = T.SRGBColorSpace;
@@ -26,6 +37,7 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
   canvas.style.cssText = "display:block;width:100%;height:100%;";
   host.append(canvas);
   const scene = new T.Scene();
+  limpezas.push(() => scene.traverse(n => { if (n instanceof T.InstancedMesh) n.dispose(); }));
   scene.fog = new T.Fog(cores.nevoa, 36, 86);
   const camera = new T.PerspectiveCamera(33, 1, .1, 140);
   scene.add(new T.HemisphereLight(cores.ambiente, "#38434b", cores.noite ? 2.25 : 2.2));
@@ -34,6 +46,7 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
   scene.add(sol);
   const geo = new T.BoxGeometry(1, 1, 1);
   const mats = new Map<string, T.MeshStandardMaterial>();
+  limpezas.push(() => geo.dispose(), () => mats.forEach(m => m.dispose()));
   function materia(cor: string, em = false) {
     const id = cor + Number(em);
     let m = mats.get(id);
@@ -139,6 +152,7 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
   // Copas irregulares com luz e sombra, galhos visiveis e folhagem em dois planos.
   const geoCopa = new T.IcosahedronGeometry(1, 1);
   const geoGalho = new T.CylinderGeometry(.55, 1, 1, 7);
+  limpezas.push(() => geoCopa.dispose(), () => geoGalho.dispose());
   const arvores = [
     [-10.65, 6.98, .86, .2], [-7.65, 7.3, .60, 1.8],
     [8.45, 7.24, .66, 3.8], [11.35, 6.95, .91, 5.1],
@@ -245,8 +259,11 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
   soldaGeo.setAttribute("position", new T.BufferAttribute(fagulhas,3));
   const soldaMat = new T.PointsMaterial({color:"#ffd980",size:.115,transparent:true,depthWrite:false});
   const solda = new T.Points(soldaGeo,soldaMat); solda.position.set(2.05,5.72,1.05); scene.add(solda);
+  limpezas.push(() => soldaGeo.dispose(), () => soldaMat.dispose());
   const atmosfera=montarAtmosferaCanteiro3d(scene,periodo,tema);
+  limpezas.push(() => atmosfera.dispose());
   const desfile=semAtores ? null : montarDesfile3d(scene,host,cenario);
+  limpezas.push(() => desfile?.dispose());
   caixa(carga,0,-.12,0,1.27,.23,.7,"#a57d57");
   for(let i=0;i<5;i++) caixa(carga,0,.015,-.28+i*.14,1.23,.09,.11,"#d2a474");
 
@@ -254,9 +271,11 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
   const faseRoot = new T.Group();
   scene.add(bairroRoot,faseRoot);
   const bairro = montarBairroCanteiro3d(bairroRoot,periodo,cenario.variante);
+  limpezas.push(() => bairro.dispose());
   const fase = cenario.fase === "estrutura" ? null : cenario.fase === "entrega"
     ? montarEntregaCanteiro3d(faseRoot,cenario.variante,cores.noite,!semAtores)
     : montarFaseCanteiro3d(faseRoot,cenario.fase,cenario.variante,cores.noite,!semAtores);
+  limpezas.push(() => fase?.dispose());
   // Repetições estáticas usam lotes por material, sem tirar o movimento das peças.
   function agruparEstatico(root:T.Object3D) {
     const lotes = new Map<T.Material, T.Mesh[]>();
@@ -322,6 +341,7 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
     piso?.style.removeProperty("--nt-via-dir");
   }
   if (piso) canvas.addEventListener("webglcontextlost", limparRecorte);
+  limpezas.push(() => { canvas.removeEventListener("webglcontextlost", limparRecorte); limparRecorte(); });
   function resize() {
     const { clientWidth:w, clientHeight:h } = host;
     if (!w || !h || encerrado) return;
@@ -392,19 +412,23 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
     }
     if (raf) { cancelAnimationFrame(raf); raf=0; anterior=0; }
   }
-  const obs = new ResizeObserver(resize); obs.observe(host);
-  const inter = new IntersectionObserver(([e])=>{visivel=e.isIntersecting; atualizarLoop();}); inter.observe(host);
+  const obs = new ResizeObserver(resize);
+  limpezas.push(() => obs.disconnect());
+  obs.observe(host);
+  const inter = new IntersectionObserver(([e])=>{visivel=e.isIntersecting; atualizarLoop();});
+  limpezas.push(() => inter.disconnect());
+  inter.observe(host);
   document.addEventListener("visibilitychange",atualizarLoop);
+  limpezas.push(() => { encerrado = true; cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", atualizarLoop); });
   resize(); atualizarLoop();
   return {
     canvas,
     passar(numero: number){ desfile?.passar(numero,t); desenhar(); },
-    dispose(){
-      encerrado=true; cancelAnimationFrame(raf); obs.disconnect(); inter.disconnect();
-      document.removeEventListener("visibilitychange",atualizarLoop);
-      canvas.removeEventListener("webglcontextlost", limparRecorte);
-      limparRecorte();
-      desfile?.dispose(); atmosfera.dispose(); fase?.dispose(); bairro.dispose(); soldaGeo.dispose(); soldaMat.dispose(); scene.traverse(n=>{if(n instanceof T.InstancedMesh) n.dispose();}); geo.dispose(); geoCopa.dispose(); geoGalho.dispose(); mats.forEach(m=>m.dispose()); renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
-    },
+    dispose: liberar,
   };
+  } catch (erro) {
+    liberar();
+    host.replaceChildren();
+    throw erro;
+  }
 }

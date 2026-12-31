@@ -17,6 +17,26 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-paleta-de-comandos",
+    data: "2026-12-31",
+    titulo: "Paleta de comandos",
+    texto: "Aperte Ctrl+K (ou Alt+Espaço no NordTool para Windows) para abrir qualquer tela pelo nome, fazer uma conta ou converter unidades, como 2,5 m em cm.",
+  },
+  {
+    id: "2026-12-31-chamar-computador",
+    data: "2026-12-31",
+    titulo: "Chame o computador pelo celular",
+    texto: "Em Meu computador, o botão Trazer para a frente faz o NordTool para Windows aparecer na tela daquele computador em até um minuto. Dá para desligar isso nas Configurações do NordTool para Windows.",
+    onde: { rotulo: "Configurações → Meu computador", caminho: "/conta/computadores" },
+  },
+  {
+    id: "2026-12-31-meu-computador",
+    data: "2026-12-31",
+    titulo: "Meu computador",
+    texto: "Uma tela nova mostra em quais computadores o NordTool para Windows está aberto, com a versão de cada um e o aviso quando precisa atualizar. Ela funciona no site e no app.",
+    onde: { rotulo: "Configurações → Meu computador", caminho: "/conta/computadores" },
+  },
+  {
     id: "2026-12-30-logo-nova",
     data: "2026-12-30",
     titulo: "Logo nova do NordTool",

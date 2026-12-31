@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "principal",
-  "description": "Janela principal do NordTool: só o básico do Tauri e os comandos do cofre. Cada função nova entra pela ponte da E007.",
+  "description": "Janela principal do NordTool: o básico do Tauri, o cofre (E001) a bandeja, o início com o Windows e o atalho (E006) a ponte com registro e desfazer (E007) e o auxiliar de administrador (E008). Cada função nova entra pela ponte da E007.",
   "windows": ["principal"],
-  "permissions": ["core:default", "allow-cofre-ler", "allow-cofre-gravar", "allow-cofre-apagar"]
+  "permissions": ["core:default", "allow-cofre-ler", "allow-cofre-gravar", "allow-cofre-apagar", "allow-exe-preferencias", "allow-exe-inicio", "allow-exe-atalho", "allow-ponte-permissoes", "allow-ponte-definir", "allow-ponte-registro", "allow-ponte-desfazer", "allow-ponte-motores", "allow-admin-executar", "allow-companheiro-mostrar", "allow-paleta-programas", "allow-paleta-abrir"]
 }
