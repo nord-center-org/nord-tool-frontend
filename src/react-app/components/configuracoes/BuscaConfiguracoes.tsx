@@ -3,10 +3,10 @@ import { Search, X } from "lucide-react";
 import { buscarOpcoes, CATEGORIAS_CONFIG, type OpcaoConfig } from "@/react-app/utils/buscaConfiguracoes";
 
 /** FUNC-22: busca no topo das Configurações; escolher um resultado leva até a opção e a destaca. */
-export default function BuscaConfiguracoes({ ehAdmin, noApp, onEscolher }: { ehAdmin: boolean; noApp: boolean; onEscolher: (id: string) => void }) {
+export default function BuscaConfiguracoes({ ehAdmin, noApp, noExe = false, onEscolher }: { ehAdmin: boolean; noApp: boolean; noExe?: boolean; onEscolher: (id: string) => void }) {
   const [termo, setTermo] = useState("");
   const [ativo, setAtivo] = useState(0);
-  const resultados = buscarOpcoes(termo, ehAdmin, noApp);
+  const resultados = buscarOpcoes(termo, ehAdmin, noApp, noExe);
   const escolher = (o: OpcaoConfig) => { onEscolher(o.id); setTermo(""); setAtivo(0); };
   const categoria = (o: OpcaoConfig) => CATEGORIAS_CONFIG.find(c => c.id === o.categoria)?.titulo ?? "";
 

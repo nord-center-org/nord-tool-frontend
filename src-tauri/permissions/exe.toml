@@ -1,0 +1,16 @@
+# Bandeja, início com o Windows e atalho global (SPEC-40 E006). Ver embalagem-e-permissoes.md: `atalho` e `sistema.alterar`.
+
+[[permission]]
+identifier = "allow-exe-preferencias"
+description = "Lê se o NordTool inicia com o Windows e qual é o atalho global."
+commands.allow = ["exe_preferencias"]
+
+[[permission]]
+identifier = "allow-exe-inicio"
+description = "Liga ou desliga o início do NordTool com o Windows, escondido na bandeja."
+commands.allow = ["exe_inicio"]
+
+[[permission]]
+identifier = "allow-exe-atalho"
+description = "Troca ou desliga o atalho global que mostra e esconde o NordTool."
+commands.allow = ["exe_atalho"]

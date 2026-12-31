@@ -1,0 +1,219 @@
+//! Bandeja do sistema, início com o Windows e atalho global (SPEC-40 E006).
+//!
+//! - Fechar a janela esconde o NordTool na bandeja; "Sair" no menu da bandeja encerra de verdade.
+//! - O início com o Windows vem desligado. Ligado, o NordTool abre escondido na bandeja (`--bandeja`).
+//! - O atalho global mostra e esconde a janela. Vem como Ctrl+Alt+N e pode ser trocado ou desligado
+//!   (permissão `atalho`); fica em `preferencias.json` na pasta de configuração do NordTool.
+
+use std::{fs, path::Path, sync::Mutex};
+
+use serde::{Deserialize, Serialize};
+use tauri::{
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Manager, Wry,
+};
+use tauri_plugin_autostart::ManagerExt as _;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+
+pub const ARG_BANDEJA: &str = "--bandeja";
+pub const ATALHO_PADRAO: &str = "Ctrl+Alt+N";
+const JANELA: &str = "principal";
+const ARQUIVO: &str = "preferencias.json";
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Preferencias {
+    /// None: atalho desligado.
+    pub atalho: Option<String>,
+}
+
+impl Default for Preferencias {
+    fn default() -> Self {
+        Self { atalho: Some(ATALHO_PADRAO.into()) }
+    }
+}
+
+/// O que está gravado; sem arquivo ou com arquivo estragado, o padrão.
+pub fn ler_preferencias(pasta: &Path) -> Preferencias {
+    fs::read_to_string(pasta.join(ARQUIVO))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+pub fn gravar_preferencias(pasta: &Path, p: &Preferencias) -> Result<(), String> {
+    fs::create_dir_all(pasta).map_err(|e| e.to_string())?;
+    let texto = serde_json::to_string_pretty(p).map_err(|e| e.to_string())?;
+    fs::write(pasta.join(ARQUIVO), texto).map_err(|e| e.to_string())
+}
+
+/// Aceita só combinações com Ctrl, Alt, Shift ou Win e uma tecla; Alt+Espaço fica para a paleta (E016).
+pub fn validar_atalho(texto: &str) -> Result<Shortcut, String> {
+    let atalho: Shortcut = texto.parse().map_err(|_| format!("não reconheci o atalho \"{texto}\""))?;
+    if atalho.mods.is_empty() {
+        return Err("o atalho precisa de Ctrl, Alt, Shift ou Win junto com a tecla".into());
+    }
+    let alt_espaco: Shortcut = "Alt+Space".parse().map_err(|_| "atalho interno inválido".to_string())?;
+    if atalho == alt_espaco {
+        return Err("Alt+Espaço fica para a paleta de comandos".into());
+    }
+    Ok(atalho)
+}
+
+/// Estado guardado no app: o atalho registrado agora e o item da bandeja, para refletir a troca feita pela tela.
+pub struct Estado {
+    atalho: Mutex<Option<Shortcut>>,
+    inicio: CheckMenuItem<Wry>,
+}
+
+pub fn mostrar(app: &AppHandle) {
+    if let Some(j) = app.get_webview_window(JANELA) {
+        let _ = j.unminimize();
+        let _ = j.show();
+        let _ = j.set_focus();
+    }
+}
+
+/// Atalho global: esconde se a janela está na frente; senão, traz.
+pub fn alternar(app: &AppHandle) {
+    if let Some(j) = app.get_webview_window(JANELA) {
+        let na_frente = j.is_visible().unwrap_or(false) && j.is_focused().unwrap_or(false) && !j.is_minimized().unwrap_or(false);
+        if na_frente {
+            let _ = j.hide();
+        } else {
+            mostrar(app);
+        }
+    }
+}
+
+fn pasta(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path().app_config_dir().map_err(|e| e.to_string())
+}
+
+fn inicio_ligado(app: &AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+fn definir_inicio(app: &AppHandle, ligado: bool) -> Result<bool, String> {
+    let r = if ligado { app.autolaunch().enable() } else { app.autolaunch().disable() };
+    r.map_err(|e| e.to_string())?;
+    let agora = inicio_ligado(app);
+    if let Some(e) = app.try_state::<Estado>() {
+        let _ = e.inicio.set_checked(agora);
+    }
+    Ok(agora)
+}
+
+/// Troca o atalho registrado. Se o novo não registra (outro programa já usa), volta o anterior.
+fn trocar_atalho(app: &AppHandle, novo: Option<Shortcut>) -> Result<(), String> {
+    let estado = app.state::<Estado>();
+    let mut atual = estado.atalho.lock().map_err(|_| "estado do atalho travado".to_string())?;
+    let atalhos = app.global_shortcut();
+    if let Some(a) = *atual {
+        let _ = atalhos.unregister(a);
+    }
+    if let Some(n) = novo {
+        if atalhos.register(n).is_err() {
+            if let Some(a) = *atual {
+                let _ = atalhos.register(a);
+            }
+            return Err("esse atalho já é usado por outro programa".into());
+        }
+    }
+    *atual = novo;
+    Ok(())
+}
+
+/// Monta a bandeja e registra o atalho salvo. Chamado no setup do app.
+pub fn montar(app: &AppHandle) -> tauri::Result<()> {
+    let abrir = MenuItem::with_id(app, "abrir", "Abrir o NordTool", true, None::<&str>)?;
+    let inicio = CheckMenuItem::with_id(app, "inicio", "Iniciar com o Windows", true, inicio_ligado(app), None::<&str>)?;
+    let sair = MenuItem::with_id(app, "sair", "Sair do NordTool", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&abrir, &inicio, &PredefinedMenuItem::separator(app)?, &sair])?;
+    app.manage(Estado { atalho: Mutex::new(None), inicio });
+
+    let mut bandeja = TrayIconBuilder::with_id("principal")
+        .tooltip("NordTool")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, ev| match ev.id().as_ref() {
+            "abrir" => mostrar(app),
+            "inicio" => {
+                let _ = definir_inicio(app, !inicio_ligado(app));
+            }
+            "sair" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|bandeja, ev| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
+                mostrar(bandeja.app_handle());
+            }
+        });
+    if let Some(icone) = app.default_window_icon() {
+        bandeja = bandeja.icon(icone.clone());
+    }
+    bandeja.build(app)?;
+
+    // Atalho salvo que deixou de valer (ou que outro programa pegou) não impede o NordTool de abrir.
+    if let Ok(p) = pasta(app) {
+        if let Some(a) = ler_preferencias(&p).atalho.and_then(|t| validar_atalho(&t).ok()) {
+            let _ = trocar_atalho(app, Some(a));
+        }
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+pub struct PreferenciasExe {
+    inicio: bool,
+    atalho: Option<String>,
+    padrao: &'static str,
+}
+
+#[tauri::command]
+pub fn exe_preferencias(app: AppHandle) -> Result<PreferenciasExe, String> {
+    Ok(PreferenciasExe { inicio: inicio_ligado(&app), atalho: ler_preferencias(&pasta(&app)?).atalho, padrao: ATALHO_PADRAO })
+}
+
+#[tauri::command]
+pub fn exe_inicio(app: AppHandle, ligado: bool) -> Result<bool, String> {
+    definir_inicio(&app, ligado)
+}
+
+/// `atalho` None desliga. Grava só depois de registrar.
+#[tauri::command]
+pub fn exe_atalho(app: AppHandle, atalho: Option<String>) -> Result<Option<String>, String> {
+    let novo = atalho.as_deref().map(validar_atalho).transpose()?;
+    trocar_atalho(&app, novo)?;
+    let p = pasta(&app)?;
+    let mut prefs = ler_preferencias(&p);
+    prefs.atalho = atalho;
+    gravar_preferencias(&p, &prefs)?;
+    Ok(prefs.atalho)
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn atalho_precisa_de_modificador_e_nao_pega_a_paleta() {
+        assert!(validar_atalho("Ctrl+Alt+N").is_ok());
+        assert!(validar_atalho("Shift+F9").is_ok());
+        assert!(validar_atalho("N").unwrap_err().contains("Ctrl"));
+        assert!(validar_atalho("Alt+Space").unwrap_err().contains("paleta"));
+        assert!(validar_atalho("Ctrl+Banana").is_err());
+    }
+
+    #[test]
+    fn preferencias_voltam_ao_padrao_e_gravam() {
+        let pasta = std::env::temp_dir().join(format!("nordtool-prefs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&pasta);
+        assert_eq!(ler_preferencias(&pasta), Preferencias::default());
+        gravar_preferencias(&pasta, &Preferencias { atalho: None }).unwrap();
+        assert_eq!(ler_preferencias(&pasta).atalho, None);
+        fs::write(pasta.join(ARQUIVO), "{ estragado").unwrap();
+        assert_eq!(ler_preferencias(&pasta), Preferencias::default());
+        let _ = fs::remove_dir_all(&pasta);
+    }
+}
