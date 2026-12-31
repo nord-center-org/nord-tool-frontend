@@ -71,3 +71,11 @@ export async function definirAtalho(invocar: Invocar, atalho: string | null): Pr
   const r = await invocar("exe_atalho", { atalho });
   return typeof r === "string" ? r : null;
 }
+
+/**
+ * Ponto de restauração do Windows pelo auxiliar de administrador (E008): o Windows pede a confirmação (UAC) e só
+ * então cria. A descrição vai conferida dos dois lados: até 60 letras, números e pontuação simples.
+ */
+export async function criarPontoRestauracao(invocar: Invocar, descricao = "Feito pelo NordTool"): Promise<void> {
+  await invocar("admin_executar", { acao: { acao: "ponto-restauracao", descricao } });
+}

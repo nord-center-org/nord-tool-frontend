@@ -41,3 +41,10 @@ commands.allow = ["ponte_desfazer"]
 identifier = "allow-ponte-motores"
 description = "Lista os motores da lista fechada e se cada um confere com o hash."
 commands.allow = ["ponte_motores"]
+
+# Auxiliar de administrador (SPEC-40 E008): só as ações da lista fechada, com a confirmação do Windows.
+
+[[permission]]
+identifier = "allow-admin-executar"
+description = "Pede ao Windows para rodar, como administrador, uma ação da lista fechada do auxiliar."
+commands.allow = ["admin_executar"]

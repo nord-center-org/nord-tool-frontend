@@ -1,5 +1,6 @@
 {
   "modulos": {
+    "auxiliar": { "etapa": "E008", "nome": "Ações de administrador", "permissoes": ["admin"] },
     "exe": { "etapa": "E006", "nome": "Bandeja, início com o Windows e atalho", "permissoes": ["atalho", "sistema.alterar"] }
   },
   "motores": []
