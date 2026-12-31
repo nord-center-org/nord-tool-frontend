@@ -115,3 +115,20 @@ export function lerAcao(v: unknown): AcaoExplorador | null {
   if (!e || typeof e !== "object" || typeof e.id !== "number" || typeof e.resumo !== "string") return null;
   return { id: e.id, resumo: e.resumo, desfazivel: e.desfazer != null };
 }
+
+/** Extensões que o Exe abre com o extrator do Windows (E020); a mesma lista do `compactados.rs`. */
+export const EXTENSOES_COMPACTADAS = ["zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz", "cab"];
+
+export function ehCompactado(nome: string): boolean {
+  const ponto = nome.lastIndexOf(".");
+  return ponto > 0 && EXTENSOES_COMPACTADAS.includes(nome.slice(ponto + 1).toLowerCase());
+}
+
+export interface ConteudoCompactado { nomes: string[]; cortado: boolean }
+
+/** O conteúdo de um compactado que veio do Exe; nomes que não são texto ficam de fora. */
+export function lerConteudo(v: unknown): ConteudoCompactado | null {
+  const c = v as { nomes?: unknown; cortado?: unknown } | null;
+  if (!c || typeof c !== "object" || !Array.isArray(c.nomes)) return null;
+  return { nomes: c.nomes.filter((n): n is string => typeof n === "string"), cortado: c.cortado === true };
+}

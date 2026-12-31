@@ -101,3 +101,8 @@ commands.allow = ["explorador_previa"]
 identifier = "allow-explorador-acoes"
 description = "Copia, move, renomeia e manda para a lixeira itens das pastas da pessoa no explorador de arquivos."
 commands.allow = ["explorador_copiar", "explorador_mover", "explorador_renomear", "explorador_lixeira"]
+
+[[permission]]
+identifier = "allow-compactados"
+description = "Mostra o conteúdo e extrai arquivos ZIP, 7z, RAR e TAR das pastas da pessoa com o extrator do Windows."
+commands.allow = ["compactados_listar", "compactados_extrair"]

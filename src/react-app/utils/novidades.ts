@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-explorador-compactados",
+    data: "2026-12-31",
+    titulo: "ZIP, 7z, RAR e TAR no explorador",
+    texto: "No explorador de arquivos do NordTool para Windows, um clique num arquivo compactado mostra o que tem dentro, e Extrair cria uma pasta nova ao lado com o conteúdo, sem instalar nenhum programa.",
+    onde: { rotulo: "Ferramentas → Explorador de arquivos", caminho: "/ferramentas/explorador" },
+  },
+  {
     id: "2026-12-31-explorador-acoes",
     data: "2026-12-31",
     titulo: "Copiar, mover, renomear e lixeira no explorador",
