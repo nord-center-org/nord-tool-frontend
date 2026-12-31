@@ -17,6 +17,18 @@ export interface Painel { abas: Aba[]; ativa: number }
 
 export const MAX_ABAS = 8;
 
+// Contenção E019: escrita só volta após correção de identidade, concorrência e permissões.
+export const EXPLORADOR_ESCRITA_DISPONIVEL: boolean = false;
+export const AVISO_EXPLORADOR_LEITURA = "Explorador temporariamente em modo somente leitura. As ações de arquivo voltarão após a validação de segurança.";
+
+export interface ResultadoPastaExplorador { chave: string; pasta: PastaExplorador | null }
+export function chavePastaExplorador(aba: Aba, versao: number, recarga: number): string {
+  return JSON.stringify([aba.id, aba.caminho, versao, recarga]);
+}
+export function pastaDaSolicitacao(resultado: ResultadoPastaExplorador | null, chave: string): PastaExplorador | null {
+  return resultado?.chave === chave ? resultado.pasta : null;
+}
+
 const ehRaiz = (x: unknown): x is RaizExplorador =>
   !!x && typeof x === "object" && typeof (x as RaizExplorador).nome === "string" && typeof (x as RaizExplorador).caminho === "string";
 

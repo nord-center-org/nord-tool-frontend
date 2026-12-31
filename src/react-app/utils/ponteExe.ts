@@ -3,6 +3,7 @@
  * src-tauri/src/bandeja.rs e a regra em src-tauri/src/ponte.rs; aqui só a leitura e os textos da tela.
  */
 import type { Invocar } from "./appExe";
+import { EXPLORADOR_ESCRITA_DISPONIVEL } from "./explorador.ts";
 
 export interface PermissaoExe { modulo: string; nome: string; etapa: string; permissao: string; ligada: boolean }
 export interface EntradaRegistro { id: number; quando: number; modulo: string; permissao: string; resumo: string; desfazer: { tipo: string } | null; desfeita: boolean }
@@ -47,7 +48,8 @@ export function quandoFoi(segundos: number): string {
     .format(new Date(segundos * 1000)).replace(",", "");
 }
 
-export const podeDesfazer = (e: EntradaRegistro) => !!e.desfazer && !e.desfeita;
+export const podeDesfazer = (e: EntradaRegistro) => !!e.desfazer && !e.desfeita
+  && (EXPLORADOR_ESCRITA_DISPONIVEL || (e.desfazer.tipo === "atalho" || e.desfazer.tipo === "inicio"));
 
 export async function buscarPonte(invocar: Invocar): Promise<{ permissoes: PermissaoExe[]; registro: EntradaRegistro[] }> {
   const [p, r] = await Promise.all([invocar("ponte_permissoes"), invocar("ponte_registro")]);

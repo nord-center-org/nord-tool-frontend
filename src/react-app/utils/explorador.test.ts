@@ -2,8 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  MAX_ABAS, abaAtiva, abrirAba, fecharAba, filtrarItens, lerAcao, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
+  MAX_ABAS, EXPLORADOR_ESCRITA_DISPONIVEL, chavePastaExplorador, pastaDaSolicitacao, abaAtiva, abrirAba, fecharAba, filtrarItens, lerAcao, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
 } from './explorador.ts';
+
+test('contenção: escrita indisponível e resposta antiga nunca alimenta a aba ativa', () => {
+  const docs = { id: 1, caminho: 'C:/Docs' }, fotos = { id: 2, caminho: 'C:/Fotos' };
+  const chaveDocs = chavePastaExplorador(docs, 0, 0);
+  const pasta = { caminho: docs.caminho, trilha: [], itens: [], cortada: false };
+  const resultado = { chave: chaveDocs, pasta };
+  assert.equal(EXPLORADOR_ESCRITA_DISPONIVEL, false);
+  assert.equal(pastaDaSolicitacao(resultado, chaveDocs), pasta);
+  assert.equal(pastaDaSolicitacao(resultado, chavePastaExplorador(fotos, 0, 0)), null);
+  assert.equal(pastaDaSolicitacao(resultado, chavePastaExplorador(docs, 1, 0)), null);
+  assert.equal(pastaDaSolicitacao(resultado, chavePastaExplorador({ ...docs, id: 3 }, 0, 0)), null);
+});
 
 test('abas: abre ao lado da ativa, navega só na ativa e fecha mantendo uma', () => {
   let p = painelNovo('C:/Docs', 1);

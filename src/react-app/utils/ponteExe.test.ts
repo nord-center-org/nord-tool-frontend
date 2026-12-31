@@ -16,6 +16,10 @@ test("só oferece desfazer para ação com volta que ainda não foi desfeita", (
   assert.equal(podeDesfazer(entrada(1)), true);
   assert.equal(podeDesfazer(entrada(2, { desfeita: true })), false);
   assert.equal(podeDesfazer(entrada(3, { desfazer: null })), false);
+  assert.equal(podeDesfazer(entrada(4, { modulo: "explorador", desfazer: { tipo: "mover" } })), false);
+  assert.equal(podeDesfazer(entrada(5, { modulo: "explorador", desfazer: { tipo: "copia" } })), false);
+  assert.equal(podeDesfazer(entrada(6, { modulo: "compactados", desfazer: { tipo: "inesperado" } })), false);
+  assert.equal(podeDesfazer(entrada(7, { desfazer: { tipo: "inicio" } })), true);
 });
 
 test("lê o registro e descarta o que veio estranho; data no horário de Brasília", async () => {
