@@ -20,7 +20,7 @@ use crate::ponte::{self, Desfazer};
 
 pub const ARG_BANDEJA: &str = "--bandeja";
 pub const ATALHO_PADRAO: &str = "Ctrl+Alt+N";
-const JANELA: &str = "principal";
+pub const JANELA: &str = "principal";
 /// O módulo desta etapa na ponte (`ponte.json`).
 const MODULO: &str = "exe";
 const MODULO_COMPANHEIRO: &str = "companheiro";

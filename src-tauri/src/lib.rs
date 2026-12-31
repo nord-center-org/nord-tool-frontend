@@ -5,6 +5,7 @@
 mod admin;
 mod bandeja;
 mod cofre;
+mod paleta;
 mod ponte;
 
 pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
@@ -18,9 +19,13 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![bandeja::ARG_BANDEJA])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _atalho, ev| {
+                .with_handler(|app, atalho, ev| {
                     if ev.state() == ShortcutState::Pressed {
-                        bandeja::alternar(app);
+                        if paleta::e_da_paleta(atalho) {
+                            paleta::abrir(app);
+                        } else {
+                            bandeja::alternar(app);
+                        }
                     }
                 })
                 .build(),
@@ -28,6 +33,7 @@ pub fn run() {
         .setup(|app| {
             ponte::validar_catalogo(&ponte::CATALOGO)?;
             bandeja::montar(app.handle())?;
+            paleta::registrar(app.handle());
             // A janela nasce escondida (tauri.conf); só fica na bandeja quando o Windows abriu o NordTool sozinho.
             if !std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
                 bandeja::mostrar(app.handle());

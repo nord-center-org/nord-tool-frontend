@@ -17,6 +17,12 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-paleta-de-comandos",
+    data: "2026-12-31",
+    titulo: "Paleta de comandos",
+    texto: "Aperte Ctrl+K (ou Alt+Espaço no NordTool para Windows) para abrir qualquer tela pelo nome, fazer uma conta ou converter unidades, como 2,5 m em cm.",
+  },
+  {
     id: "2026-12-31-chamar-computador",
     data: "2026-12-31",
     titulo: "Chame o computador pelo celular",
