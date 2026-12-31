@@ -95,7 +95,7 @@ fn copiar_tudo(de: &Path, para: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-fn nome_de(p: &Path) -> Result<String, String> {
+pub fn nome_de(p: &Path) -> Result<String, String> {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).ok_or_else(|| "item sem nome".into())
 }
 
@@ -154,6 +154,15 @@ pub fn desfazer_copia(caminho: &str, pastas: &[PathBuf]) -> Result<(), String> {
     lixeira(&conferir_item(caminho, pastas)?)
 }
 
+/// O caminho sem o prefixo \\?\ que o canonicalize põe no Windows (o SHFileOperation e o tar.exe não o aceitam).
+pub fn caminho_simples(p: &Path) -> String {
+    let texto = p.to_string_lossy();
+    match texto.strip_prefix(r"\\?\UNC\") {
+        Some(resto) => format!(r"\\{resto}"),
+        None => texto.strip_prefix(r"\\?\").unwrap_or(&texto).to_string(),
+    }
+}
+
 /// Manda para a Lixeira do Windows. Se o item não couber nela (ou for de rede), o próprio Windows avisa antes de apagar.
 #[cfg(windows)]
 pub fn lixeira(item: &Path) -> Result<(), String> {
@@ -161,12 +170,7 @@ pub fn lixeira(item: &Path) -> Result<(), String> {
     use windows_sys::Win32::UI::Shell::{
         SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW,
     };
-    // O SHFileOperation não aceita o prefixo \\?\ que o canonicalize põe.
-    let texto = item.to_string_lossy();
-    let simples = match texto.strip_prefix(r"\\?\UNC\") {
-        Some(resto) => format!(r"\\{resto}"),
-        None => texto.strip_prefix(r"\\?\").unwrap_or(&texto).to_string(),
-    };
+    let simples = caminho_simples(item);
     let de: Vec<u16> = std::ffi::OsStr::new(&simples).encode_wide().chain([0, 0]).collect();
     // SAFETY: estrutura zerada é válida (ponteiros nulos); `de` termina em zero duplo e vive até o fim da chamada.
     let mut op: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() };
@@ -186,7 +190,7 @@ pub fn lixeira(_item: &Path) -> Result<(), String> {
     Err("a lixeira só funciona no Windows".into())
 }
 
-fn texto(p: &Path) -> String {
+pub fn texto(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
@@ -196,24 +200,25 @@ pub fn exigir_escrita_segura() -> Result<(), String> {
 }
 
 /// Confere a permissão, roda a ação fora da linha principal e grava no registro da ponte.
-async fn agir<T: Send + 'static>(
+pub async fn agir<T: Send + 'static>(
     app: &AppHandle,
+    modulo: &'static str,
     permissao: &'static str,
     acao: impl FnOnce(&[PathBuf]) -> Result<T, String> + Send + 'static,
     registro: impl FnOnce(T) -> (String, Option<Desfazer>),
 ) -> Result<Entrada, String> {
     exigir_escrita_segura()?;
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, permissao)?;
+    ponte::exigir(&ponte::CATALOGO, &pasta, modulo, permissao)?;
     let feito = tauri::async_runtime::spawn_blocking(move || acao(&arquivos::pastas_da_pessoa())).await.map_err(|e| e.to_string())??;
     let (resumo, desfazer) = registro(feito);
-    ponte::registrar(&pasta, MODULO, permissao, resumo, desfazer)
+    ponte::registrar(&pasta, modulo, permissao, resumo, desfazer)
 }
 
 /// Copia um item para a pasta do outro painel (permissão `arq.escrever`); desfazer manda a cópia para a lixeira.
 #[tauri::command]
 pub async fn explorador_copiar(app: AppHandle, caminho: String, destino: String) -> Result<Entrada, String> {
-    agir(&app, "arq.escrever", move |p| copiar(&caminho, &destino, p), |alvo| {
+    agir(&app, MODULO, "arq.escrever", move |p| copiar(&caminho, &destino, p), |alvo| {
         (format!("Copiou {} no explorador", nome_de(&alvo).unwrap_or_default()), Some(Desfazer::Copia { caminho: texto(&alvo) }))
     })
     .await
@@ -222,7 +227,7 @@ pub async fn explorador_copiar(app: AppHandle, caminho: String, destino: String)
 /// Move um item para a pasta do outro painel (permissão `arq.escrever`); desfazer volta o item.
 #[tauri::command]
 pub async fn explorador_mover(app: AppHandle, caminho: String, destino: String) -> Result<Entrada, String> {
-    agir(&app, "arq.escrever", move |p| mover(&caminho, &destino, p), |(de, para)| {
+    agir(&app, MODULO, "arq.escrever", move |p| mover(&caminho, &destino, p), |(de, para)| {
         (format!("Moveu {} no explorador", nome_de(&para).unwrap_or_default()), Some(Desfazer::Mover { de: texto(&de), para: texto(&para) }))
     })
     .await
@@ -231,7 +236,7 @@ pub async fn explorador_mover(app: AppHandle, caminho: String, destino: String) 
 /// Renomeia um item (permissão `arq.escrever`); desfazer volta o nome antigo.
 #[tauri::command]
 pub async fn explorador_renomear(app: AppHandle, caminho: String, nome: String) -> Result<Entrada, String> {
-    agir(&app, "arq.escrever", move |p| renomear(&caminho, &nome, p), |(de, para)| {
+    agir(&app, MODULO, "arq.escrever", move |p| renomear(&caminho, &nome, p), |(de, para)| {
         let resumo = format!("Renomeou {} para {}", nome_de(&de).unwrap_or_default(), nome_de(&para).unwrap_or_default());
         (resumo, Some(Desfazer::Mover { de: texto(&de), para: texto(&para) }))
     })
@@ -241,7 +246,7 @@ pub async fn explorador_renomear(app: AppHandle, caminho: String, nome: String) 
 /// Manda um item para a Lixeira do Windows (permissão `arq.lixeira`); volta pela própria Lixeira.
 #[tauri::command]
 pub async fn explorador_lixeira(app: AppHandle, caminho: String) -> Result<Entrada, String> {
-    agir(&app, "arq.lixeira", move |p| { let item = conferir_item(&caminho, p)?; lixeira(&item).map(|_| item) }, |item| {
+    agir(&app, MODULO, "arq.lixeira", move |p| { let item = conferir_item(&caminho, p)?; lixeira(&item).map(|_| item) }, |item| {
         (format!("Mandou {} para a lixeira", nome_de(&item).unwrap_or_default()), None)
     })
     .await

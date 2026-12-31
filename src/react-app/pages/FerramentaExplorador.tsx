@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as TecladoReact } from "react";
-import { ArrowUp, ChevronRight, Columns2, Copy, Download, Eye, File, Folder, FolderInput, FolderOpen, Loader2, PencilLine, Plus, RefreshCw, Trash2, Undo2, X } from "lucide-react";
+import { ArchiveRestore, ArrowUp, ChevronRight, Columns2, Copy, Download, Eye, File, Folder, FolderInput, FolderOpen, Loader2, PencilLine, Plus, RefreshCw, Trash2, Undo2, X } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
 import {
   EXPLORADOR_ESCRITA_DISPONIVEL, AVISO_EXPLORADOR_LEITURA, chavePastaExplorador, pastaDaSolicitacao,
-  abaAtiva, abrirAba, fecharAba, filtrarItens, lerAcao, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
-  type AcaoExplorador, type ItemExplorador, type Painel, type ResultadoPastaExplorador, type PreviaExplorador, type RaizExplorador,
+  abaAtiva, abrirAba, ehCompactado, fecharAba, filtrarItens, lerAcao, lerConteudo, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
+  type AcaoExplorador, type ConteudoCompactado, type ItemExplorador, type Painel, type ResultadoPastaExplorador, type PreviaExplorador, type RaizExplorador,
 } from "@/react-app/utils/explorador";
 
 let proximoId = 1;
@@ -18,20 +18,29 @@ const dataCurta = (ms: number) =>
 /** Pré-visualização do arquivo selecionado (E019, parte 2): imagem, texto ou só o nome, o tamanho e a data. */
 function PreviaArquivo({ item }: { item: ItemExplorador }) {
   const [previa, setPrevia] = useState<PreviaExplorador | null>(null);
+  const [conteudo, setConteudo] = useState<ConteudoCompactado | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const compactado = EXPLORADOR_ESCRITA_DISPONIVEL && ehCompactado(item.nome);
   useEffect(() => {
     const exe = invocadorExe();
     if (!exe) return;
     let vivo = true;
-    exe("explorador_previa", { caminho: item.caminho })
-      .then(v => { if (vivo) { setPrevia(lerPrevia(v)); setErro(null); } })
+    exe(compactado ? "compactados_listar" : "explorador_previa", { caminho: item.caminho })
+      .then(v => { if (vivo) { if (compactado) setConteudo(lerConteudo(v)); else setPrevia(lerPrevia(v)); setErro(null); } })
       .catch(e => { if (vivo) { setPrevia(null); setErro(typeof e === "string" ? e : "Não deu para ler o arquivo."); } });
     return () => { vivo = false; };
-  }, [item.caminho]);
+  }, [item.caminho, compactado]);
   return (
     <div className="h-56 shrink-0 overflow-auto border-t border-slate-100 bg-slate-50 p-3" aria-label={`Pré-visualização de ${item.nome}`}>
       <p className="mb-2 truncate text-xs text-slate-500"><span className="font-bold text-slate-700">{item.nome}</span> · {tamanhoLegivel(item.tamanho)} · {dataCurta(item.modificado)}</p>
       {erro && <p role="alert" className="text-xs text-red-700">{erro}</p>}
+      {conteudo && (
+        <ul aria-label={`Conteúdo de ${item.nome}`} className="space-y-0.5 font-mono text-[11px] text-slate-700">
+          {conteudo.nomes.length === 0 && <li className="font-sans text-slate-500">Arquivo compactado vazio.</li>}
+          {conteudo.nomes.map((n, k) => <li key={k} className="truncate">{n}</li>)}
+          {conteudo.cortado && <li className="font-sans text-slate-400">Mostrando os primeiros 2.000 nomes.</li>}
+        </ul>
+      )}
       {previa?.tipo === "imagem" && <img src={`data:${previa.mime};base64,${previa.dados}`} alt={item.nome} className="mx-auto max-h-40 object-contain" />}
       {previa?.tipo === "texto" && (
         <pre className="whitespace-pre-wrap break-words font-mono text-[11px] text-slate-700">{previa.dados}{previa.cortado ? "\n…" : ""}</pre>
@@ -147,6 +156,10 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
         <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-3 py-1.5">
           <button type="button" disabled={!destino} onClick={() => copiarOuMover("explorador_copiar")} title="Copiar para o outro painel (F5)" className={botaoAcao}><Copy className="h-3.5 w-3.5" />Copiar</button>
           <button type="button" disabled={!destino} onClick={() => copiarOuMover("explorador_mover")} title="Mover para o outro painel (F6)" className={botaoAcao}><FolderInput className="h-3.5 w-3.5" />Mover</button>
+          {!item.pasta && ehCompactado(item.nome) && (
+            <button type="button" onClick={() => void agir("compactados_extrair", { caminho: item.caminho })} title="Extrair numa pasta nova ao lado"
+              className={botaoAcao}><ArchiveRestore className="h-3.5 w-3.5" />Extrair</button>
+          )}
           <button type="button" onClick={() => setNomeNovo(item.nome)} title="Renomear (F2)" className={botaoAcao}><PencilLine className="h-3.5 w-3.5" />Renomear</button>
           <button type="button" onClick={() => void agir("explorador_lixeira", { caminho: item.caminho })} title="Mandar para a Lixeira do Windows (Delete)" className={botaoAcao}><Trash2 className="h-3.5 w-3.5" />Lixeira</button>
         </div>

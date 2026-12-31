@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  MAX_ABAS, EXPLORADOR_ESCRITA_DISPONIVEL, chavePastaExplorador, pastaDaSolicitacao, abaAtiva, abrirAba, fecharAba, filtrarItens, lerAcao, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
+  MAX_ABAS, EXPLORADOR_ESCRITA_DISPONIVEL, chavePastaExplorador, pastaDaSolicitacao, abaAtiva, abrirAba, fecharAba, ehCompactado, filtrarItens, lerAcao, lerConteudo, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
 } from './explorador.ts';
 
 test('contenção: escrita indisponível e resposta antiga nunca alimenta a aba ativa', () => {
@@ -74,4 +74,13 @@ test('ação do registro: desfazível só quando o Exe mandou como desfazer', ()
   assert.equal(lerAcao({ id: 8, resumo: 'Mandou x para a lixeira', desfazer: null })?.desfazivel, false);
   assert.equal(lerAcao({ id: '8', resumo: 'x' }), null);
   assert.equal(lerAcao(undefined), null);
+});
+
+test('compactados: extensões que o Exe abre e conteúdo que veio dele', () => {
+  assert.equal(ehCompactado('Projeto.ZIP'), true);
+  assert.equal(ehCompactado('obra.tar.gz'), true);
+  assert.equal(ehCompactado('.zip'), false);
+  assert.equal(ehCompactado('planta.dwg'), false);
+  assert.deepEqual(lerConteudo({ nomes: ['a.txt', 3, 'b/'], cortado: true }), { nomes: ['a.txt', 'b/'], cortado: true });
+  assert.equal(lerConteudo({ nomes: 'a' }), null);
 });
