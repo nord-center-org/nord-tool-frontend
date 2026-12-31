@@ -91,3 +91,8 @@ commands.allow = ["explorador_raizes"]
 identifier = "allow-explorador-listar"
 description = "Lista o conteúdo de uma pasta da pessoa no explorador de arquivos."
 commands.allow = ["explorador_listar"]
+
+[[permission]]
+identifier = "allow-explorador-previa"
+description = "Lê a pré-visualização de uma imagem ou de um texto no explorador de arquivos."
+commands.allow = ["explorador_previa"]

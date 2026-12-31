@@ -7,6 +7,8 @@ import { normalizarBusca } from "./navegacao.ts";
 export interface RaizExplorador { nome: string; caminho: string }
 export interface ItemExplorador { nome: string; caminho: string; pasta: boolean; tamanho: number; modificado: number }
 export interface PastaExplorador { caminho: string; trilha: RaizExplorador[]; itens: ItemExplorador[]; cortada: boolean }
+/** Pré-visualização (parte 2): imagem em base64, texto, imagem grande demais ou nenhum (tipos que não são lidos). */
+export interface PreviaExplorador { tipo: "imagem" | "texto" | "grande" | "nenhum"; mime: string; dados: string; cortado: boolean }
 
 /** Uma aba: a pasta aberta nela. */
 export interface Aba { id: number; caminho: string }
@@ -91,4 +93,15 @@ export function nomeDaPasta(caminho: string): string {
 export function filtrarItens(itens: ItemExplorador[], texto: string): ItemExplorador[] {
   const t = normalizarBusca(texto.trim());
   return t ? itens.filter(i => normalizarBusca(i.nome).includes(t)) : itens;
+}
+
+const TIPOS_PREVIA = ["imagem", "texto", "grande", "nenhum"];
+const MIMES_IMAGEM = ["image/png", "image/jpeg", "image/gif", "image/bmp", "image/webp", "image/x-icon"];
+
+/** A pré-visualização que veio do Exe; imagem só com um tipo de imagem conhecido e base64 válido, para virar data URL. */
+export function lerPrevia(v: unknown): PreviaExplorador | null {
+  const p = v as PreviaExplorador | null;
+  if (!p || typeof p !== "object" || !TIPOS_PREVIA.includes(p.tipo) || typeof p.dados !== "string" || typeof p.mime !== "string") return null;
+  if (p.tipo === "imagem" && (!MIMES_IMAGEM.includes(p.mime) || !/^[A-Za-z0-9+/]*={0,2}$/.test(p.dados))) return null;
+  return { tipo: p.tipo, mime: p.mime, dados: p.dados, cortado: p.cortado === true };
 }

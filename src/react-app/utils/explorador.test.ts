@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  MAX_ABAS, abaAtiva, abrirAba, fecharAba, filtrarItens, lerPasta, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
+  MAX_ABAS, abaAtiva, abrirAba, fecharAba, filtrarItens, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
 } from './explorador.ts';
 
 test('abas: abre ao lado da ativa, navega só na ativa e fecha mantendo uma', () => {
@@ -46,4 +46,13 @@ test('filtro sem acento', () => {
   const itens = [{ nome: 'Medição.xlsx', caminho: 'a', pasta: false, tamanho: 0, modificado: 0 }, { nome: 'Fotos', caminho: 'b', pasta: true, tamanho: 0, modificado: 0 }];
   assert.deepEqual(filtrarItens(itens, 'medicao').map(i => i.nome), ['Medição.xlsx']);
   assert.equal(filtrarItens(itens, '  ').length, 2);
+});
+
+test('pré-visualização: só imagem de tipo conhecido e base64 válido', () => {
+  assert.deepEqual(lerPrevia({ tipo: 'imagem', mime: 'image/png', dados: 'iVBORw==', cortado: false }), { tipo: 'imagem', mime: 'image/png', dados: 'iVBORw==', cortado: false });
+  assert.equal(lerPrevia({ tipo: 'imagem', mime: 'image/svg+xml', dados: 'PHN2Zy8+', cortado: false }), null);
+  assert.equal(lerPrevia({ tipo: 'imagem', mime: 'image/png', dados: '"><script>', cortado: false }), null);
+  assert.equal(lerPrevia({ tipo: 'texto', mime: 'text/plain', dados: 'olá', cortado: true })?.cortado, true);
+  assert.equal(lerPrevia({ tipo: 'html', mime: '', dados: '', cortado: false }), null);
+  assert.equal(lerPrevia(null), null);
 });

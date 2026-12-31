@@ -67,7 +67,8 @@ pub fn run() {
             arquivos::arquivos_buscar,
             arquivos::arquivos_abrir,
             explorador::explorador_raizes,
-            explorador::explorador_listar
+            explorador::explorador_listar,
+            explorador::explorador_previa
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

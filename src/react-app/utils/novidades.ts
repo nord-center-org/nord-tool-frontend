@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-explorador-previa",
+    data: "2026-12-31",
+    titulo: "Pré-visualização no explorador de arquivos",
+    texto: "No explorador de arquivos do NordTool para Windows, um clique num arquivo mostra embaixo a imagem ou o começo do texto, com o tamanho e a data. O botão Pré-visualização liga e desliga.",
+    onde: { rotulo: "Ferramentas → Explorador de arquivos", caminho: "/ferramentas/explorador" },
+  },
+  {
     id: "2026-12-31-explorador-de-arquivos",
     data: "2026-12-31",
     titulo: "Explorador de arquivos no Windows",

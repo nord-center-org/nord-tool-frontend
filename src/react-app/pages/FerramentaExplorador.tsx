@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as TecladoReact } from "react";
-import { ArrowUp, ChevronRight, Columns2, Download, File, Folder, FolderOpen, Loader2, Plus, RefreshCw, X } from "lucide-react";
+import { ArrowUp, ChevronRight, Columns2, Download, Eye, File, Folder, FolderOpen, Loader2, Plus, RefreshCw, X } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
 import {
-  abaAtiva, abrirAba, fecharAba, filtrarItens, lerPasta, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
-  type ItemExplorador, type Painel, type PastaExplorador, type RaizExplorador,
+  abaAtiva, abrirAba, fecharAba, filtrarItens, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
+  type ItemExplorador, type Painel, type PastaExplorador, type PreviaExplorador, type RaizExplorador,
 } from "@/react-app/utils/explorador";
 
 let proximoId = 1;
@@ -14,9 +14,36 @@ const novoId = () => proximoId++; // ids das abas, só nesta sessão da tela
 const dataCurta = (ms: number) =>
   ms ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(ms)) : "";
 
+/** Pré-visualização do arquivo selecionado (E019, parte 2): imagem, texto ou só o nome, o tamanho e a data. */
+function PreviaArquivo({ item }: { item: ItemExplorador }) {
+  const [previa, setPrevia] = useState<PreviaExplorador | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    const exe = invocadorExe();
+    if (!exe) return;
+    let vivo = true;
+    exe("explorador_previa", { caminho: item.caminho })
+      .then(v => { if (vivo) { setPrevia(lerPrevia(v)); setErro(null); } })
+      .catch(e => { if (vivo) { setPrevia(null); setErro(typeof e === "string" ? e : "Não deu para ler o arquivo."); } });
+    return () => { vivo = false; };
+  }, [item.caminho]);
+  return (
+    <div className="h-56 shrink-0 overflow-auto border-t border-slate-100 bg-slate-50 p-3" aria-label={`Pré-visualização de ${item.nome}`}>
+      <p className="mb-2 truncate text-xs text-slate-500"><span className="font-bold text-slate-700">{item.nome}</span> · {tamanhoLegivel(item.tamanho)} · {dataCurta(item.modificado)}</p>
+      {erro && <p role="alert" className="text-xs text-red-700">{erro}</p>}
+      {previa?.tipo === "imagem" && <img src={`data:${previa.mime};base64,${previa.dados}`} alt={item.nome} className="mx-auto max-h-40 object-contain" />}
+      {previa?.tipo === "texto" && (
+        <pre className="whitespace-pre-wrap break-words font-mono text-[11px] text-slate-700">{previa.dados}{previa.cortado ? "\n…" : ""}</pre>
+      )}
+      {previa?.tipo === "grande" && <p className="text-xs text-slate-500">Imagem grande demais para pré-visualizar (mais de 8 MB).</p>}
+      {previa?.tipo === "nenhum" && <p className="text-xs text-slate-500">Sem pré-visualização para este tipo de arquivo. Duplo clique abre.</p>}
+    </div>
+  );
+}
+
 /** Um painel do explorador: abas, caminho clicável, filtro e a lista da pasta da aba ativa. */
-function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex" }: {
-  painel: Painel; mudar: (p: Painel) => void; raizes: RaizExplorador[]; foco: boolean; aoFocar: () => void; classe?: string;
+function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex", comPrevia }: {
+  painel: Painel; mudar: (p: Painel) => void; raizes: RaizExplorador[]; foco: boolean; aoFocar: () => void; classe?: string; comPrevia: boolean;
 }) {
   const [pasta, setPasta] = useState<PastaExplorador | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -112,19 +139,24 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
         ))}
       </ul>
       {pasta?.cortada && <p className="border-t border-slate-100 px-3 py-1.5 text-[11px] text-slate-400">Mostrando os primeiros 5.000 itens.</p>}
+      {comPrevia && (() => {
+        const item = itens.find(i => i.caminho === selecionado && !i.pasta);
+        return item ? <PreviaArquivo key={item.caminho} item={item} /> : null;
+      })()}
     </div>
   );
 }
 
 /**
- * Explorador de arquivos (SPEC-40 E019, parte 1): abas e painel duplo sobre as pastas da pessoa, no NordTool para
- * Windows. Duplo clique ou Enter abre; Ctrl+Enter mostra o arquivo na pasta; Ctrl+T e Ctrl+W abrem e fecham abas.
+ * Explorador de arquivos (SPEC-40 E019): abas e painel duplo sobre as pastas da pessoa, no NordTool para Windows, com
+ * pré-visualização de imagens e textos do arquivo selecionado (parte 2). Duplo clique ou Enter abre; Ctrl+Enter mostra o arquivo na pasta; Ctrl+T e Ctrl+W abrem e fecham abas.
  */
 export default function FerramentaExplorador() {
   const [raizes, setRaizes] = useState<RaizExplorador[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [paineis, setPaineis] = useState<Painel[]>([]);
   const [duplo, setDuplo] = useState(true);
+  const [comPrevia, setComPrevia] = useState(true);
   const [foco, setFoco] = useState(0);
   const iniciado = useRef(false);
   const exe = invocadorExe();
@@ -159,10 +191,16 @@ export default function FerramentaExplorador() {
     <div className="flex h-[calc(100vh-6rem)] flex-col gap-3 py-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 text-lg font-bold text-slate-800"><FolderOpen className="h-5 w-5 text-blue-600" />Explorador de arquivos</h1>
+        <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setComPrevia(v => !v)} aria-pressed={comPrevia} title="Pré-visualização do arquivo selecionado"
+          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${comPrevia ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600"}`}>
+          <Eye className="h-4 w-4" />Pré-visualização
+        </button>
         <button type="button" onClick={() => setDuplo(d => !d)} aria-pressed={duplo} title="Painel duplo"
           className={`hidden items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold md:inline-flex ${duplo ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600"}`}>
           <Columns2 className="h-4 w-4" />Painel duplo
         </button>
+        </div>
       </div>
       {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
       {!raizes && !erro && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</p>}
@@ -171,7 +209,7 @@ export default function FerramentaExplorador() {
         <div className="flex min-h-0 flex-1 gap-3">
           {paineis.slice(0, duplo ? 2 : 1).map((p, n) => (
             <PainelExplorador key={n} painel={p} mudar={mudarPainel(n)} raizes={raizes} foco={foco === n} aoFocar={() => setFoco(n)}
-              classe={n === 1 ? "hidden md:flex" : "flex"} />
+              classe={n === 1 ? "hidden md:flex" : "flex"} comPrevia={comPrevia} />
           ))}
         </div>
       )}
