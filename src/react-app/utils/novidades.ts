@@ -23,6 +23,12 @@ export const NOVIDADES: Novidade[] = [
     texto: "No fim do menu, ao lado da Lugia, o botão de download oferece o Exe para Windows (versão de testes) e o Apk para o celular Android. Ele substitui o antigo “Baixar app Android”.",
   },
   {
+    id: "2026-12-31-paleta-busca-arquivos",
+    data: "2026-12-31",
+    titulo: "Ache arquivos pela paleta no Windows",
+    texto: "No NordTool para Windows, a paleta (Alt+Espaço) também acha arquivos pelo nome, sem precisar de acento, na Área de Trabalho, Documentos, Downloads, Imagens, Vídeos, Músicas e OneDrive. Enter abre documentos, desenhos, imagens, áudio e vídeo, e Ctrl+Enter mostra o arquivo na pasta. Programas e outros tipos só aparecem na pasta, por segurança.",
+  },
+  {
     id: "2026-12-31-paleta-de-comandos",
     data: "2026-12-31",
     titulo: "Paleta de comandos",

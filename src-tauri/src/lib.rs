@@ -3,6 +3,7 @@
 //! Toda função nova passa pela ponte segura da E007 (`ponte.rs`): permissão por módulo, registro e desfazer.
 
 mod admin;
+mod arquivos;
 mod bandeja;
 mod cofre;
 mod paleta;
@@ -61,7 +62,9 @@ pub fn run() {
             bandeja::ponte_desfazer,
             bandeja::companheiro_mostrar,
             paleta::paleta_programas,
-            paleta::paleta_abrir
+            paleta::paleta_abrir,
+            arquivos::arquivos_buscar,
+            arquivos::arquivos_abrir
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

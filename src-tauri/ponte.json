@@ -3,7 +3,8 @@
     "auxiliar": { "etapa": "E008", "nome": "Ações de administrador", "permissoes": ["admin"] },
     "exe": { "etapa": "E006", "nome": "Bandeja, início com o Windows e atalho", "permissoes": ["atalho", "sistema.alterar"] },
     "companheiro": { "etapa": "E013", "nome": "Comandos do app Android", "permissoes": ["nuvem"] },
-    "paleta": { "etapa": "E016", "nome": "Paleta de comandos (Alt+Espaço)", "permissoes": ["atalho", "sistema.ler", "processos"] }
+    "paleta": { "etapa": "E016", "nome": "Paleta de comandos (Alt+Espaço)", "permissoes": ["atalho", "sistema.ler", "processos"] },
+    "arquivos": { "etapa": "E017", "nome": "Busca de arquivos na paleta", "permissoes": ["arq.ler", "processos"] }
   },
   "motores": []
 }
