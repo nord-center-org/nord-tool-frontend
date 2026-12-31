@@ -1,6 +1,7 @@
 {
   "modulos": {
-    "exe": { "etapa": "E006", "nome": "Bandeja, início com o Windows e atalho", "permissoes": ["atalho", "sistema.alterar"] }
+    "exe": { "etapa": "E006", "nome": "Bandeja, início com o Windows e atalho", "permissoes": ["atalho", "sistema.alterar"] },
+    "companheiro": { "etapa": "E013", "nome": "Comandos do app Android", "permissoes": ["nuvem"] }
   },
   "motores": []
 }

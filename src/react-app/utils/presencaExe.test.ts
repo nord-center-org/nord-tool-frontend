@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CHAVE_APARELHO, CHAVE_NOME, INTERVALO_MS, NOME_PADRAO, gravarNomeDoComputador, idDoAparelho, iniciarPresenca,
+  CHAVE_APARELHO, CHAVE_NOME, INTERVALO_MS, NOME_PADRAO, executarComandos, gravarNomeDoComputador, idDoAparelho, iniciarPresenca,
   montarPresenca, nomeDoComputador, versaoDoExe, type Presenca,
 } from './presencaExe.ts';
 
@@ -72,4 +72,24 @@ test('manda já, a cada minuto, aguenta falha de rede e para quando pedido', asy
   tique!();
   await new Promise(r => setTimeout(r, 0));
   assert.equal(enviados.length, 2);
+});
+
+test('comandos da resposta: só os da lista, sem repetir, seguindo se um falhar', async () => {
+  const chamados: string[] = [];
+  const invocar = async (c: string) => { chamados.push(c); return null; };
+  assert.deepEqual(await executarComandos(invocar, { cdComandos: ['MOSTRAR_NORDTOOL', 'DESLIGAR', 'MOSTRAR_NORDTOOL', 3] }), ['MOSTRAR_NORDTOOL']);
+  assert.deepEqual(chamados, ['companheiro_mostrar']);
+  assert.deepEqual(await executarComandos(invocar, null), []);
+  assert.deepEqual(await executarComandos(invocar, { cdComandos: 'MOSTRAR_NORDTOOL' }), []);
+  assert.deepEqual(await executarComandos(async () => { throw new Error('desligada'); }, { cdComandos: ['MOSTRAR_NORDTOOL'] }), []);
+});
+
+test('o sinal roda os comandos que voltam na resposta', async () => {
+  const chamados: string[] = [];
+  const invocar = async (c: string) => { chamados.push(c); return c === 'plugin:app|version' ? '0.1.0' : null; };
+  const relogio = { setInterval: (() => 1) as unknown as typeof setInterval, clearInterval: (() => undefined) as unknown as typeof clearInterval };
+  const parar = iniciarPresenca(invocar, memoria({ [CHAVE_APARELHO]: 'aparelho-fixo-1' }), async () => ({ cdComandos: ['MOSTRAR_NORDTOOL'] }), relogio);
+  await new Promise(r => setTimeout(r, 0));
+  assert.ok(chamados.includes('companheiro_mostrar'));
+  parar();
 });

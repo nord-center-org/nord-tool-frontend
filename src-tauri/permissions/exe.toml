@@ -41,3 +41,10 @@ commands.allow = ["ponte_desfazer"]
 identifier = "allow-ponte-motores"
 description = "Lista os motores da lista fechada e se cada um confere com o hash."
 commands.allow = ["ponte_motores"]
+
+# App Android companheiro (SPEC-40 E013): comandos pedidos pelo celular, recebidos no sinal de presença.
+
+[[permission]]
+identifier = "allow-companheiro-mostrar"
+description = "Traz o NordTool para a frente quando o celular pede."
+commands.allow = ["companheiro_mostrar"]

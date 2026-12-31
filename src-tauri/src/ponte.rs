@@ -240,6 +240,16 @@ mod testes {
     }
 
     #[test]
+    fn companheiro_do_celular_so_usa_nuvem() {
+        let p = pasta("companheiro");
+        assert!(exigir(&CATALOGO, &p, "companheiro", "nuvem").is_ok());
+        assert!(exigir(&CATALOGO, &p, "companheiro", "janelas").unwrap_err().contains("não está registrada"));
+        definir(&CATALOGO, &p, "companheiro", "nuvem", false).unwrap();
+        assert!(exigir(&CATALOGO, &p, "companheiro", "nuvem").unwrap_err().contains("desligou"));
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
     fn motor_so_passa_com_o_hash_certo_e_dentro_da_pasta() {
         let p = pasta("motor");
         fs::create_dir_all(p.join("eco")).unwrap();

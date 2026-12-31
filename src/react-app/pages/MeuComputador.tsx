@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Loader2, Monitor, Pencil, RefreshCw } from "lucide-react";
+import { AlertTriangle, Loader2, Monitor, MonitorUp, Pencil, RefreshCw } from "lucide-react";
 
 import { computadorService } from "@/react-app/services/ComputadorService";
 import { noExe } from "@/react-app/utils/appExe";
-import { gravarNomeDoComputador, nomeDoComputador } from "@/react-app/utils/presencaExe";
-import { descreverUltimoSinal, estadoDoComputador, temVersaoMinima, type ListaComputadores } from "@/react-app/utils/meuComputador";
+import { CHAVE_APARELHO, gravarNomeDoComputador, nomeDoComputador } from "@/react-app/utils/presencaExe";
+import { descreverUltimoSinal, estadoDoComputador, podeChamar, temVersaoMinima, type ListaComputadores } from "@/react-app/utils/meuComputador";
 
 function armazenamentoLocal(): Storage | undefined {
   try { return localStorage; } catch { return undefined; }
@@ -48,6 +48,19 @@ export default function MeuComputadorPage() {
   const [lista, setLista] = useState<ListaComputadores | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [chamado, setChamado] = useState<string | null>(null);
+  const esteAparelho = noExe() ? armazenamentoLocal()?.getItem(CHAVE_APARELHO) ?? null : null;
+
+  const chamar = async (cdAparelho: string) => {
+    setErro(null); setChamado(null);
+    try {
+      await computadorService.chamar(cdAparelho);
+      setChamado(cdAparelho);
+      await carregar();
+    } catch (e) {
+      setErro(e instanceof Error && e.message ? e.message : "Não deu para chamar o computador.");
+    }
+  };
 
   const carregar = useCallback(async () => {
     setCarregando(true); setErro(null);
@@ -100,9 +113,20 @@ export default function MeuComputadorPage() {
                     <p className="truncate font-bold text-slate-800">{c.nmAparelho}</p>
                     <p className="text-xs text-slate-500">Versão {c.cdVersao} · último sinal {descreverUltimoSinal(c.dhUltimaPresenca)}</p>
                   </div>
-                  <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${tons[estado.tom]}`}>
-                    {estado.tom === "alerta" && <AlertTriangle className="h-3 w-3" />}{estado.texto}
-                  </span>
+                  <div className="flex shrink-0 flex-col items-end gap-2">
+                    <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${tons[estado.tom]}`}>
+                      {estado.tom === "alerta" && <AlertTriangle className="h-3 w-3" />}{estado.texto}
+                    </span>
+                    {podeChamar(c, esteAparelho) && (
+                      <button type="button" onClick={() => void chamar(c.cdAparelho)} title="O NordTool aparece na tela desse computador em até um minuto"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline">
+                        <MonitorUp className="h-3 w-3" />Trazer para a frente
+                      </button>
+                    )}
+                    {(c.cdComandos ?? []).includes("MOSTRAR_NORDTOOL") && (
+                      <span role="status" className="text-[11px] text-slate-500">{chamado === c.cdAparelho ? "Pedido enviado" : "Pedido esperando"}: aparece em até um minuto</span>
+                    )}
+                  </div>
                 </li>
               );
             })}

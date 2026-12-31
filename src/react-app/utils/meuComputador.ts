@@ -9,6 +9,8 @@ export interface Computador {
   dhUltimaPresenca: string;
   inOnline: boolean;
   inAbaixoDaMinima: boolean;
+  /** Comandos pedidos que o Exe ainda não buscou (SPEC-40 E013). */
+  cdComandos?: string[];
 }
 
 export interface ListaComputadores {
@@ -39,4 +41,9 @@ export function estadoDoComputador(c: Computador): { texto: string; tom: "alerta
   if (c.inAbaixoDaMinima) return { texto: "Precisa atualizar o NordTool", tom: "alerta" };
   if (c.inOnline) return { texto: "Online", tom: "ok" };
   return { texto: "Offline", tom: "neutro" };
+}
+
+/** O botão "Trazer para a frente" só aparece para outro computador online, sem o mesmo pedido esperando. */
+export function podeChamar(c: Computador, idDesteAparelho: string | null): boolean {
+  return c.inOnline && c.cdAparelho !== idDesteAparelho && !(c.cdComandos ?? []).includes("MOSTRAR_NORDTOOL");
 }
