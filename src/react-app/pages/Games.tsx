@@ -19,6 +19,8 @@ import { PlayerSnesNaSala, SalasDisponiveisSnes, SalasNativas } from "@/react-ap
 import { comNomesAtuais, lerJogosRecentes, registrarJogoRecente, type JogoRecente } from "@/react-app/utils/games/jogosRecentes";
 import { useSessaoSnes } from "@/react-app/components/games/rede/useSessaoSnes";
 import SalaPainel from "@/react-app/components/games/central/SalaPainel";
+import SalaAmigos from "@/react-app/components/games/central/SalaAmigos";
+import {salaAceitaParaConvite} from "@/react-app/utils/games/convite";
 import ModoTela from "@/react-app/components/games/central/ModoTela";
 import FundoGamer from "@/react-app/components/games/central/FundoGamer";
 import AvatarCorpo from "@/react-app/components/games/central/AvatarCorpo";
@@ -235,10 +237,18 @@ export default function GamesPage() {
   // Multiplayer: sala aberta nesta tela e os celulares como controle.
   const [ondeJogar, setOndeJogar] = useState<"tela" | "celulares">("tela");
   const [modoTela, setModoTela] = useState(false);
-  const [sala, setSala] = useState<{ codigo: string; jogo: string; estado: EstadoConexao; aceita: boolean; jogadores: JogadorSala[] } | null>(null);
+  const [salaBruta, setSala] = useState<{ dono: string; codigo: string; jogo: string; estado: EstadoConexao; aceita: boolean; jogadores: JogadorSala[] } | null>(null);
+  // Nunca renderizar uma sala de outro titular, mesmo antes do efeito de limpeza.
+  const sala=salaBruta?.dono===dono?salaBruta:null;
+  const sessaoSala=useRef(dono);
+  const donoAtualSala=useRef(dono);donoAtualSala.current=dono;
+  const tentativaSala=useRef<AbortController|null>(null);
   const [erroSala, setErroSala] = useState<string | null>(null);
   const abrindoSala = useRef<AbortController | null>(null);
   const [pedidoOnline, setPedidoOnline] = useState<PedidoOnline | null>(null);
+  const [amigosJogo,setAmigosJogo]=useState<Jogo|null>(null);
+  const inicioAmigos=useRef(false);
+  const donoAmigos=useRef("");
   const [euJogo, setEuJogo] = useState(true);
   const [painelControles, setPainelControles] = useState(false);
   // Controles de videogame conectados nesta tela e quais entram como jogadores próprios (o 1º livre joga com você).
@@ -295,20 +305,22 @@ export default function GamesPage() {
   const paraVaga = (vaga: number, d: unknown) => clienteSala.current?.enviar({ t: "para", vaga, d });
 
   const abrirSala = async (jogo = jogoAtual) => {
-    if (abrindoSala.current) return;
+    if (!dono || sessaoSala.current!==dono || donoAtualSala.current!==dono || abrindoSala.current) return;
     const tentativa = new AbortController();
+    tentativaSala.current=tentativa;remotas.limpar();
     abrindoSala.current = tentativa;
     setErroSala(null);
     try {
       const ingresso = await salasService.criar(jogo, tentativa.signal);
-      if (tentativa.signal.aborted) return;
+      if (tentativa.signal.aborted || donoAtualSala.current!==dono || tentativaSala.current!==tentativa) return;
       if (!ingresso) throw new Error("Não deu para abrir a sala");
       clienteSala.current?.fechar();
       transmissor.current?.fechar();
       conectadosEspelho.current.clear();
       transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg));
-      setSala({ codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
+      setSala({ dono, codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
       clienteSala.current = new ClienteSala(ingresso, m => {
+        if(donoAtualSala.current!==dono||tentativaSala.current!==tentativa)return;
         if (m.t === "entrada") remotas.receber(Number(m.vaga), m.d);
         else if (m.t === "sinal") void transmissor.current?.receberSinal(Number(m.vaga), m.d);
         else if (m.t === "sala" || m.t === "jogadores") {
@@ -317,22 +329,24 @@ export default function GamesPage() {
           // Conexão direta com cada celular que entrou (ou voltou); fecha a de quem saiu.
           const agora = new Set(lista.filter(j => j.vaga > 0 && j.conectado).map(j => j.vaga));
           agora.forEach(v => { if (!conectadosEspelho.current.has(v)) void transmissor.current?.conectar(v); });
-          conectadosEspelho.current.forEach(v => { if (!agora.has(v)) transmissor.current?.desconectar(v); });
+          conectadosEspelho.current.forEach(v => { if (!agora.has(v)) {transmissor.current?.desconectar(v);remotas.soltar(v);} });
           conectadosEspelho.current = agora;
           setSala(atual => atual && { ...atual, aceita: atual.aceita || (m.t === "sala" && m.anfitriao === true), jogadores: lista });
         }
       }, (estado, motivo) => {
+        if(donoAtualSala.current!==dono||tentativaSala.current!==tentativa)return;
         setSala(atual => atual && { ...atual, estado });
         if (estado === "fechada") setErroSala(motivo ?? "A sala foi fechada");
       });
     } catch (e) {
-      if (!tentativa.signal.aborted) setErroSala((e as Error).message || "Não deu para abrir a sala");
+      if (!tentativa.signal.aborted && donoAtualSala.current===dono && tentativaSala.current===tentativa) setErroSala((e as Error).message || "Não deu para abrir a sala");
     } finally {
       if (abrindoSala.current === tentativa) abrindoSala.current = null;
     }
   };
 
   const fecharSala = useCallback(() => {
+    tentativaSala.current=null;remotas.limpar();
     abrindoSala.current?.abort();
     abrindoSala.current = null;
     transmissor.current?.fechar();
@@ -341,7 +355,7 @@ export default function GamesPage() {
     clienteSala.current?.fechar({ t: "fechar" });
     clienteSala.current = null;
     setSala(null);
-  }, []);
+  }, [remotas]);
 
   useEffect(() => () => {
     abrindoSala.current?.abort();
@@ -349,6 +363,23 @@ export default function GamesPage() {
     clienteSala.current?.fechar({ t: "fechar" });
   }, []);
 
+  useEffect(()=>{
+    if(sessaoSala.current===dono)return;
+    sessaoSala.current=dono;fecharSala();setPedidoOnline(null);setAmigosJogo(null);setOndeJogar("tela");setErroSala(null);setModoTela(false);setPartida(null);setCopa(null);setPodio(null);setCopaMista(null);setSerieFormula(null);
+  },[dono,fecharSala]);
+  // Fechar ou trocar de conta/rota cancela a sala pendente, inclusive antes do aceite.
+  useEffect(()=>{
+    if(!amigosJogo)return;
+    if(donoAmigos.current!==dono||aba!=="inicio"||menuId){
+      setAmigosJogo(null);fecharSala();setOndeJogar("tela");setErroSala(null);
+    }
+  },[amigosJogo,dono,aba,menuId,fecharSala]);
+  const prontaAmigos=!!amigosJogo&&salaAceitaParaConvite(amigosJogo.id,sala,erroSala);
+  useEffect(()=>{
+    if(!amigosJogo||prontaAmigos||erroSala)return;
+    const t=window.setTimeout(()=>{fecharSala();setErroSala("A sala não respondeu. Tente novamente.");},10_000);
+    return()=>window.clearTimeout(t);
+  },[amigosJogo,prontaAmigos,erroSala,fecharSala]);
   // Modo Tela: esta tela vira o servidor; por padrão ninguém joga nela (todos pelos celulares).
   const entrarModoTela = (jogo = jogoAtual) => {
     som.destravar();
@@ -474,6 +505,22 @@ export default function GamesPage() {
     if(sala?.jogo!==jogo.id||sala.estado!=="conectado")void abrirSala(jogo.id);
   };
 
+  const abrirAmigos=(jogo:Jogo)=>{
+    if(!dono||sessaoSala.current!==dono||!jogo.disponivel||!ehJogavel(jogo.id)||abrindoSala.current)return;
+    som.destravar();
+    inicioAmigos.current=false;donoAmigos.current=dono;
+    if(sala?.jogo!==jogo.id&&sala)fecharSala();
+    setJogoAtual(jogo.id);setEuJogo(true);setOndeJogar("celulares");setErroSala(null);
+    setPedidoOnline(null);setAmigosJogo(jogo);
+    if(sala?.jogo!==jogo.id||sala.estado!=="conectado"||!sala.aceita)void abrirSala(jogo.id);
+  };
+  const fecharAmigos=()=>{setAmigosJogo(null);fecharSala();setOndeJogar("tela");setErroSala(null);};
+  const iniciarAmigos=()=>{
+    if(inicioAmigos.current||donoAmigos.current!==dono||!amigosJogo||jogoAtual!==amigosJogo.id||!salaAceitaParaConvite(amigosJogo.id,sala,erroSala)||!humanos)return;
+    inicioAmigos.current=true;setAmigosJogo(null);
+    // Partida rápida não apaga checkpoint da campanha.
+    jogarModo(jogoAtual==="bombas"&&cfg.modo==="campanha"?configPadrao(jogoAtual).modo:cfg.modo);
+  };
   const jogarModo = (modoPedido: string, etapaCampanha = 0) => {
     if (ondeJogar === "celulares" && (!sala || sala.estado !== "conectado" || humanos === 0)) {
       setErroSala("Conecte pelo menos um celular antes de começar.");
@@ -922,7 +969,7 @@ export default function GamesPage() {
         </nav>
 
         {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
-          <LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} onJogarAgora={jogarAgoraDestaque} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
+          <><LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} onJogarAgora={jogarAgoraDestaque} onAmigos={abrirAmigos} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />{amigosJogo&&donoAmigos.current===dono&&<SalaAmigos key={amigosJogo.id} jogo={amigosJogo} sala={sala} erro={erroSala} humanos={humanos} euJogo={euJogo} onEuJogo={setEuJogo} onFechar={fecharAmigos} onTentar={()=>{if(donoAmigos.current!==dono)return;fecharSala();void abrirSala(amigosJogo.id);}} onComecar={iniciarAmigos} opcoes={<ConfigPartida jogo={amigosJogo.id} cfg={cfg} mudar={setCfg} humanos={humanos}/>}/>}</>
         ) : (
           <section aria-labelledby="games-biblioteca" className="space-y-4">
             <BibliotecaImportada sessaoSnes={sessaoSnes} key={dono + ":" + podeEmular} dono={dono} podeEmular={podeEmular} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}

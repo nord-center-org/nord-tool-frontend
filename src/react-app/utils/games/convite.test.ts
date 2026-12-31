@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compartilharConvite, linkWhatsApp, montarConvite } from "./convite.ts";
+import { compartilharConvite, linkWhatsApp, montarConvite, salaAceitaParaConvite } from "./convite.ts";
 
 const c = montarConvite("https://nord.exemplo", "AB2C", "Four Colors");
 
@@ -24,4 +24,10 @@ test("compartilhar, cancelar, copiar ou sem suporte", async () => {
   assert.equal(await compartilharConvite(c, { share: async () => { throw new Error("negado"); }, clipboard: { writeText: async t => { copiado = t; } } }), "copiado");
   assert.ok(copiado.endsWith(c.url));
   assert.equal(await compartilharConvite(c, {}), "sem-suporte");
+});
+
+test("convite exige sala do mesmo jogo e aceite do anfitrião antes de divulgar o código",()=>{
+  const sala={jogo:"bombas",estado:"conectado",aceita:true};
+  assert.equal(salaAceitaParaConvite("bombas",sala),true);
+  for(const [jogo,s,erro] of [["cartas",sala,null],["bombas",null,null],["bombas",{...sala,aceita:false},null],["bombas",{...sala,estado:"reconectando"},null],["bombas",{...sala,estado:"fechada"},null],["bombas",sala,"falha"]] as const) assert.equal(salaAceitaParaConvite(jogo,s,erro),false);
 });

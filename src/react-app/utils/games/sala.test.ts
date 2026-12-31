@@ -130,3 +130,16 @@ test("somente acoes e identificadores validos sao aceitos no domino", () => {
   assert.equal(lerEntrada({ domino: { peca: "7-1", ponta: "esquerda" } }).domino, undefined);
   assert.equal(lerEntrada({ domino: { peca: "0-1", ponta: "meio" } }).domino, undefined);
 });
+
+test("nova sala não herda analógico, botões trincados ou comando de dominó das vagas antigas",()=>{
+  const r=new EntradasRemotas();
+  for(let i=1;i<8;i++){
+    r.receber(i,{x:"direita",a:true,b:true,p:true,eixoX:0.8,eixoY:0.1});
+    r.receber(i,{x:null,a:false,b:false,p:false});
+    r.receber(i,{domino:"comprar"});
+  }
+  r.limpar();
+  for(let i=1;i<8;i++) assert.deepEqual(r.ler(i),{x:null,a:false,b:false,p:false});
+  r.receber(1,{x:"esquerda",a:true,b:false,p:false});
+  assert.deepEqual(r.ler(1),{x:"esquerda",a:true,b:false,p:false});
+});

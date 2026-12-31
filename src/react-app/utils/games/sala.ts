@@ -84,6 +84,14 @@ export class EntradasRemotas {
     return lida;
   }
 
+  /** Uma nova sala/conta nunca herda entradas, trincos ou comandos privados da anterior. */
+  limpar() {
+    this.comandosDomino.clear();
+    this.atual.clear();
+    this.apertados.clear();
+    this.direcaoTocada.clear();
+    this.vetorTocado.clear();
+  }
   /** Quem caiu solta tudo (não fica andando sozinho). */
   soltar(vaga: number) {
     this.comandosDomino.delete(vaga);

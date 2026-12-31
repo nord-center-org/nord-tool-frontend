@@ -40,3 +40,8 @@ export async function compartilharConvite(c: Convite, nav: NavegadorConvite | un
   }
   return "sem-suporte";
 }
+
+/** Convite e início só após o servidor confirmar a vaga do anfitrião, no jogo certo. */
+export function salaAceitaParaConvite<T extends {jogo:string;estado:string;aceita:boolean}>(jogo:string,sala:T|null,erro:string|null=null):sala is T {
+  return Boolean(jogo&&sala&&sala.jogo===jogo&&sala.estado==="conectado"&&sala.aceita&&!erro);
+}

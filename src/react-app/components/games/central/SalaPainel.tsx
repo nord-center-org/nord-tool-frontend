@@ -7,7 +7,7 @@ import QrCode from "./QrCode";
 
 /** Sala aberta (no painel do jogo): QR Code, código e quem já entrou pelo celular. */
 export default function SalaPainel({ codigo, estado, jogadores, euJogo, onEuJogo, onFechar }: {
-  codigo: string; estado: EstadoConexao; jogadores: JogadorSala[]; euJogo: boolean; onEuJogo: (v: boolean) => void; onFechar: () => void;
+  codigo: string; estado: EstadoConexao; jogadores: JogadorSala[]; euJogo: boolean; onEuJogo: (v: boolean) => void; onFechar?: () => void;
 }) {
   const link = linkDoControle(window.location.origin, codigo);
   const celulares = jogadores.filter(j => j.vaga > 0);
@@ -18,7 +18,7 @@ export default function SalaPainel({ codigo, estado, jogadores, euJogo, onEuJogo
           <h3 className="flex items-center gap-1.5 text-sm font-black uppercase tracking-widest text-cyan-200"><Smartphone className="h-4 w-4" />Sala aberta</h3>
           <p className="text-xs text-white/60">Cada um lê o QR Code (ou abre Games → Controle e digita o código). Até {MAX_JOGADORES_SALA} jogadores.</p>
         </div>
-        <button type="button" onClick={onFechar} className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-white/70 hover:bg-white/10"><X className="h-4 w-4" />Fechar sala</button>
+        {onFechar&&<button type="button" onClick={onFechar} className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-white/70 hover:bg-white/10"><X className="h-4 w-4" />Fechar sala</button>}
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <div className="rounded-2xl bg-white p-1 shadow-[0_0_30px_rgba(34,211,238,.35)]"><QrCode texto={link} tamanho={140} rotulo={`QR Code da sala ${codigo}`} /></div>
@@ -41,7 +41,7 @@ export default function SalaPainel({ codigo, estado, jogadores, euJogo, onEuJogo
       </ul>
       <label className="flex items-center gap-2 text-xs font-bold text-white/80">
         <input type="checkbox" checked={euJogo} onChange={e => onEuJogo(e.target.checked)} className="h-4 w-4 accent-cyan-400" />
-        Eu também jogo nesta tela (teclado)
+        Eu também jogo nesta tela
       </label>
     </div>
   );
