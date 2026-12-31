@@ -105,6 +105,12 @@ jobs:
       - name: Exceções de vulnerabilidade
         run: node scripts/vulnerabilidades.mjs excecoes
 
+      # SPEC-40 E009: só licença compatível com produto comercial. GPL e AGPL reprovam sempre (rodam como motor
+      # separado, E011); LGPL, MPL e sem licença declarada só passam com motivo em licencas-excecoes.json.
+      # --cargo inclui os crates do src-tauri quando a pasta existe.
+      - name: Licenças das dependências
+        run: node scripts/licencas.mjs conferir --cargo
+
       # Bloqueia: dependência de produção com aviso high ou critical sem exceção válida em
       # vulnerabilidades-excecoes.json. O npm audit sai com erro quando acha qualquer aviso; quem decide é o script.
       - name: npm audit

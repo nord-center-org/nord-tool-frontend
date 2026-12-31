@@ -48,7 +48,7 @@
   },
   "scripts": {
     "prebuild": "node scripts/corrigir-fortune-sheet.mjs",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/licencas.mjs gerar public/creditos.json && tsc -b && vite build",
     "predev": "node scripts/corrigir-fortune-sheet.mjs",
     "dev": "vite",
     "lint": "eslint .",
