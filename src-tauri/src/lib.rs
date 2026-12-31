@@ -19,7 +19,11 @@ use tauri_plugin_global_shortcut::ShortcutState;
 pub fn run() {
     tauri::Builder::default()
         // Primeiro plugin: abrir o exe de novo só traz a janela que já está aberta.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _pasta| bandeja::mostrar(app)))
+        // Com `--compactado` (menu de contexto do Windows, E020), também abre o arquivo no explorador.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _pasta| {
+            bandeja::mostrar(app);
+            compactados::pedido(app, &args);
+        }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![bandeja::ARG_BANDEJA])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -42,6 +46,7 @@ pub fn run() {
             if !std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
                 bandeja::mostrar(app.handle());
             }
+            compactados::pedido(app.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
         .on_window_event(|janela, ev| {
@@ -76,7 +81,10 @@ pub fn run() {
             explorador_acoes::explorador_renomear,
             explorador_acoes::explorador_lixeira,
             compactados::compactados_listar,
-            compactados::compactados_extrair
+            compactados::compactados_extrair,
+            compactados::compactados_pendente,
+            compactados::compactados_menu_ligado,
+            compactados::compactados_menu
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

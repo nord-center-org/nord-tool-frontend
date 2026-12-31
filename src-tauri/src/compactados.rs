@@ -1,19 +1,23 @@
 //! Arquivos compactados (SPEC-40 E020), parte 1: ver o conteúdo e extrair ZIP, 7z, RAR e TAR pelo explorador, com o
 //! `tar.exe` que já vem no Windows (libarchive; o Windows 11 atual abre também 7z e RAR). Nada é baixado nem instalado.
 //! A extração vai para uma pasta nova ao lado do arquivo, nunca por cima de nada, e pode ser desfeita pelo registro.
+//! Parte 2: "Abrir com o NordTool" no menu de contexto do Windows (só na conta da pessoa, HKCU), que abre o arquivo no
+//! explorador do NordTool; nada é extraído sem a pessoa apertar Extrair.
 
 use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    sync::Mutex,
 };
 
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::{
     explorador_acoes::{agir, caminho_simples, destino_livre, nome_de, texto},
-    ponte::{Desfazer, Entrada},
+    bandeja,
+    ponte::{self, Desfazer, Entrada},
 };
 
 pub const MODULO: &str = "compactados";
@@ -102,7 +106,6 @@ pub fn extrair(caminho: &str, pastas: &[PathBuf]) -> Result<PathBuf, String> {
 /// Mostra o que tem dentro do arquivo compactado (permissão `arq.ler`).
 #[tauri::command]
 pub async fn compactados_listar(app: AppHandle, caminho: String) -> Result<Conteudo, String> {
-    use tauri::Manager;
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
     crate::ponte::exigir(&crate::ponte::CATALOGO, &pasta, MODULO, "arq.ler")?;
     tauri::async_runtime::spawn_blocking(move || listar(&caminho, &crate::arquivos::pastas_da_pessoa())).await.map_err(|e| e.to_string())?
@@ -115,6 +118,132 @@ pub async fn compactados_extrair(app: AppHandle, caminho: String) -> Result<Entr
         (format!("Extraiu para a pasta {}", nome_de(&alvo).unwrap_or_default()), Some(Desfazer::Copia { caminho: texto(&alvo) }))
     })
     .await
+}
+
+/// Argumento que o menu de contexto passa ao exe, seguido do caminho do arquivo.
+pub const ARG_COMPACTADO: &str = "--compactado";
+const EVENTO: &str = "window.dispatchEvent(new Event('nordtool:compactado'))";
+const VERBO: &str = "NordTool.Abrir";
+static PENDENTE: Mutex<Option<String>> = Mutex::new(None);
+
+/// O caminho que veio depois de `--compactado`, se veio e é de um compactado.
+pub fn caminho_pedido(args: &[String]) -> Option<String> {
+    let i = args.iter().position(|a| a == ARG_COMPACTADO)?;
+    args.get(i + 1).filter(|c| e_compactado(Path::new(c.as_str()))).cloned()
+}
+
+/// Na abertura e quando o exe é aberto de novo: guarda o arquivo pedido e avisa a tela, que o abre no explorador.
+pub fn pedido(app: &AppHandle, args: &[String]) {
+    if let Some(c) = caminho_pedido(args) {
+        *PENDENTE.lock().unwrap_or_else(|e| e.into_inner()) = Some(c);
+        bandeja::mostrar(app);
+        if let Some(j) = app.get_webview_window(bandeja::JANELA) {
+            let _ = j.eval(EVENTO);
+        }
+    }
+}
+
+/// O arquivo que o menu de contexto pediu, uma vez só (a tela pergunta ao abrir e quando recebe o aviso).
+#[tauri::command]
+pub fn compactados_pendente() -> Option<String> {
+    PENDENTE.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
+/// As chaves do menu de contexto, uma por extensão, na parte da conta da pessoa (sem administrador).
+pub fn chaves() -> Vec<String> {
+    EXTENSOES.iter().map(|e| format!(r"Software\Classes\SystemFileAssociations\.{e}\shell\{VERBO}")).collect()
+}
+
+#[cfg(windows)]
+mod registro {
+    use std::{ffi::OsStr, os::windows::ffi::OsStrExt, ptr::null};
+    use windows_sys::Win32::{
+        System::Registry::{RegDeleteTreeW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ, RRF_RT_ANY},
+        UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST},
+    };
+
+    fn largo(s: &str) -> Vec<u16> {
+        OsStr::new(s).encode_wide().chain(Some(0)).collect()
+    }
+
+    /// Grava um texto; `nome` vazio é o valor padrão da chave. A chave é criada se não existir.
+    pub fn gravar(chave: &str, nome: &str, valor: &str) -> Result<(), String> {
+        let (c, v) = (largo(chave), largo(valor));
+        let n = (!nome.is_empty()).then(|| largo(nome));
+        let pn = n.as_ref().map_or(null(), |x| x.as_ptr());
+        // SAFETY: vetores terminados em zero que vivem até o fim da chamada; tamanho em bytes com o zero final.
+        let r = unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, c.as_ptr(), pn, REG_SZ, v.as_ptr().cast(), (v.len() * 2) as u32) };
+        if r == 0 { Ok(()) } else { Err("o Windows não deixou gravar o menu de contexto".into()) }
+    }
+
+    pub fn apagar(chave: &str) -> Result<(), String> {
+        let c = largo(chave);
+        // SAFETY: vetor terminado em zero que vive até o fim da chamada.
+        let r = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, c.as_ptr()) };
+        // 2 = a chave não existia, o que já é o que se quer.
+        if r == 0 || r == 2 { Ok(()) } else { Err("o Windows não deixou tirar o menu de contexto".into()) }
+    }
+
+    pub fn existe(chave: &str) -> bool {
+        let c = largo(chave);
+        let (t, d, b) = (std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
+        // SAFETY: só consulta; ponteiros de saída nulos são aceitos pela função.
+        unsafe { RegGetValueW(HKEY_CURRENT_USER, c.as_ptr(), null(), RRF_RT_ANY, t, d, b) == 0 }
+    }
+
+    /// Avisa o Explorer para ler o menu de novo.
+    pub fn avisar() {
+        // SAFETY: sem ponteiros de dados.
+        unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED as _, SHCNF_IDLIST, null(), null()) };
+    }
+}
+
+#[cfg(windows)]
+pub fn menu_ligado() -> bool {
+    chaves().first().is_some_and(|c| registro::existe(c))
+}
+
+/// Liga ou desliga "Abrir com o NordTool" no menu de contexto dos compactados.
+#[cfg(windows)]
+pub fn definir_menu(ligar: bool) -> Result<(), String> {
+    let exe = caminho_simples(&std::env::current_exe().map_err(|e| e.to_string())?);
+    for c in chaves() {
+        if ligar {
+            registro::gravar(&c, "", "Abrir com o NordTool")?;
+            registro::gravar(&c, "Icon", &format!("\"{exe}\",0"))?;
+            registro::gravar(&format!(r"{c}\command"), "", &format!("\"{exe}\" {ARG_COMPACTADO} \"%1\""))?;
+        } else {
+            registro::apagar(&c)?;
+        }
+    }
+    registro::avisar();
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn menu_ligado() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn definir_menu(_ligar: bool) -> Result<(), String> {
+    Err("o menu de contexto só existe no Windows".into())
+}
+
+#[tauri::command]
+pub fn compactados_menu_ligado() -> bool {
+    menu_ligado()
+}
+
+/// Liga ou desliga o menu de contexto (permissão `sistema.alterar`); desfazer volta como estava.
+#[tauri::command]
+pub fn compactados_menu(app: AppHandle, ligar: bool) -> Result<Entrada, String> {
+    let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "sistema.alterar")?;
+    let anterior = menu_ligado();
+    definir_menu(ligar)?;
+    let resumo = if ligar { "Pôs \"Abrir com o NordTool\" no menu de contexto dos compactados" } else { "Tirou \"Abrir com o NordTool\" do menu de contexto" };
+    ponte::registrar(&pasta, MODULO, "sistema.alterar", resumo.into(), Some(Desfazer::Menu { anterior }))
 }
 
 #[cfg(test)]
@@ -135,6 +264,17 @@ mod testes {
         assert_eq!(nome_da_pasta(Path::new("v1.2.7z")), "v1.2");
         assert_eq!(nome_da_pasta(Path::new(".zip")), ".zip");
         assert!(e_compactado(Path::new("a.RAR")) && !e_compactado(Path::new("a.dwg")));
+    }
+
+    #[test]
+    fn pedido_do_menu_de_contexto() {
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(caminho_pedido(&a(&["nordtool.exe", "--compactado", r"C:\Obras\Projeto.zip"])), Some(r"C:\Obras\Projeto.zip".into()));
+        assert_eq!(caminho_pedido(&a(&["nordtool.exe", "--compactado", r"C:\virus.exe"])), None);
+        assert_eq!(caminho_pedido(&a(&["nordtool.exe", "--compactado"])), None);
+        assert_eq!(caminho_pedido(&a(&["nordtool.exe"])), None);
+        assert_eq!(chaves()[0], r"Software\Classes\SystemFileAssociations\.zip\shell\NordTool.Abrir");
+        assert_eq!(chaves().len(), EXTENSOES.len());
     }
 
     #[test]
