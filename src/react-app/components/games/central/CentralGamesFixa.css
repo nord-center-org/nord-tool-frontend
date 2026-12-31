@@ -1,7 +1,9 @@
 /* Limitado à central de entrada (Início/Biblioteca/Salas), nunca aos jogos, emuladores ou modo TV. */
-[data-tutorial-tela]:has(>.ng-central-fixa){min-height:0;overflow:hidden}
+[data-tutorial-tela]:has(>.ng-central-fixa){flex:1 1 0;height:auto;min-height:0;overflow:hidden}
 [data-tutorial-tela]:has(>.ng-central-fixa)>.ng-central-fixa + [aria-hidden=true]{display:none}
 main>div:has([data-tutorial-tela]>.ng-central-fixa){overflow:hidden;min-height:0}
+main>div>div:has(>[data-tutorial-tela]>.ng-central-fixa){display:flex;flex-direction:column;min-height:0;overflow:hidden}
+main>div>div:has(>[data-tutorial-tela]>.ng-central-fixa)>section[aria-labelledby="aviso-reinstalar-app"]{flex:none;max-height:clamp(42px,14dvh,125px);overflow:auto;overscroll-behavior:contain;margin-bottom:4px}
 .ng-central-fixa{height:100%;min-height:0;min-width:0;overflow:hidden;overscroll-behavior:none}
 .ng-central-moldura{display:grid;height:100%;min-height:0;min-width:0;grid-template-rows:auto auto minmax(0,1fr);gap:clamp(8px,1.2dvh,16px);padding:clamp(6px,1.5vw,20px);overflow:hidden}
 .ng-central-cabeca{min-width:0;gap:8px}
@@ -13,7 +15,7 @@ main>div:has([data-tutorial-tela]>.ng-central-fixa){overflow:hidden;min-height:0
 .ng-bib-fixa{container-type:inline-size;container-name:ng-biblioteca;overflow:visible}
 .ng-bib-cabeca{flex:none;gap:6px;position:relative;z-index:25}
 .ng-bib-avisos{flex:none;max-height:min(20dvh,140px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.ng-bib-avisos:has(>section){min-height:0}
+.ng-bib-avisos:empty{display:none}
 .ng-bib-avisos>p{margin:2px 0}
 .ng-bib-corpo{min-height:0;min-width:0;flex:1 1 0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px;overflow:hidden}
 .ng-bib-lateral{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;gap:3px;padding:8px}
@@ -24,7 +26,7 @@ main>div:has([data-tutorial-tela]>.ng-central-fixa){overflow:hidden;min-height:0
 .ng-bib-lista-aberta{display:flex}
 .ng-bib-lista-scroll{min-height:0;max-height:clamp(45px,22dvh,230px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#657688 #0e1324}
 .ng-bib-grade-scroll{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#657688 #0e1324;padding:5px 4px 10px;scroll-padding-block:8px}
-.ng-bib-grade-scroll:focus-visible{outline:2px solid #67e8f9;outline-offset:-2px}
+.ng-central-conteudo:focus-visible,.ng-bib-lista-scroll:focus-visible,.ng-bib-grade-scroll:focus-visible{outline:2px solid #67e8f9;outline-offset:-2px}
 .ng-bib-grade-scroll>ul{align-content:start;grid-auto-rows:max-content}
 @container ng-biblioteca (min-width:760px){
  .ng-bib-corpo{grid-template-columns:minmax(10rem,16rem) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:12px}
@@ -82,3 +84,5 @@ main>div:has([data-tutorial-tela]>.ng-central-fixa){overflow:hidden;min-height:0
  .ng-bib-lista{display:flex;flex:1}
  .ng-bib-lista-scroll{max-height:none;flex:1}
 }
+
+@media(max-width:767px),(pointer:coarse) and (max-height:550px){.ng-central-conteudo:not(.ng-central-biblioteca),.ng-bib-grade-scroll{padding-bottom:72px;scroll-padding-bottom:72px}}

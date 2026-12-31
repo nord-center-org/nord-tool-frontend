@@ -1217,7 +1217,7 @@ export default function GamesPage() {
           )}
         </header>
 
-        <nav aria-label="Seções do Nord Games" className="ng-central-nav flex flex-wrap gap-1.5 border-b border-white/10 pb-2">
+        <nav aria-label="Seções do Nord Games" className="ng-central-nav flex gap-1.5 border-b border-white/10 pb-2">
           {([{ id: "inicio", titulo: "Início", Icone: Home }, { id: "biblioteca", titulo: "Biblioteca", Icone: LibraryBig }, { id: "salas", titulo: "Salas disponíveis", Icone: Users }] as const).map(({ id, titulo, Icone }) => {
             const atual = aba === id;
             return (
@@ -1230,7 +1230,9 @@ export default function GamesPage() {
           })}
         </nav>
 
-        <div className={"ng-central-conteudo"+(aba==="biblioteca"?" ng-central-biblioteca":"")}>
+        <div className={`ng-central-conteudo ${aba === "biblioteca" ? "ng-central-biblioteca" : ""}`}
+          role={aba === "biblioteca" ? undefined : "region"} aria-label={aba === "inicio" ? "Destaques e jogos recentes" : aba === "salas" ? "Lista de salas" : undefined}
+          tabIndex={aba === "biblioteca" ? undefined : 0}>
         {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
           <LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
         ) : (
