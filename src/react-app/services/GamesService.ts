@@ -1,3 +1,4 @@
+import type { ContratoSala } from "@/react-app/utils/games/contratoSala";
 import type { EstadoInicialSalaSnes, SaveSnes } from "../components/games/rede/estadoInicialSnes";
 import { apiFetch } from "./apiClient";
 import { cabecalhoDispositivoSnes } from "./dispositivoSnes";
@@ -29,7 +30,7 @@ export const gamesService = {
   copas: async () => (await apiFetch<GameCopa[]>("/games/copas")) ?? [],
 };
 
-export interface GameSala { codigo: string; jogo: string; vaga: number; anfitriao: boolean; bilhete: string; espectador?: boolean }
+export interface GameSala { codigo: string; jogo: string; vaga: number; anfitriao: boolean; bilhete: string; espectador?: boolean; contrato?:ContratoSala }
 
 export interface ReplaySnes { geracao: number; quadros: unknown[]; disponivel: boolean; ate: number }
 
