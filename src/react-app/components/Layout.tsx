@@ -21,12 +21,13 @@ import { alternarGrupo, grupoDaRota, lerGruposAbertos, rotaFavorita, salvarGrupo
 import { alternarFavorito, itensFavoritos, lerFavoritosLocais, limparFavoritos, salvarFavoritosLocais } from "@/react-app/utils/menuFavoritos";
 import { GRUPOS_NAVEGACAO, buscarNoMenu, gruposPermitidos, type ItemNavegacao } from "@/react-app/utils/navegacao";
 import PaletaComandos from "@/react-app/components/PaletaComandos";
-import { ENDERECO_APK, abertoComoApp, mostrarBotaoAppAndroid, mostrarGuiaIphone } from "@/react-app/utils/appAndroid";
+import { abertoComoApp, mostrarGuiaIphone } from "@/react-app/utils/appAndroid";
+import BotaoDownloadApps from "@/react-app/components/appAndroid/BotaoDownloadApps";
 import AvisoReinstalarApp from "@/react-app/components/appAndroid/AvisoReinstalarApp";
 import InstalarIphone from "@/react-app/components/appAndroid/InstalarIphone";
 import { menuFavoritoService } from "@/react-app/services/MenuFavoritoService";
 import { idGrupoMenu, jaViuTutorial, marcarTutorialVisto, tutorialDaTela, tutorialGeral, type PassoTutorial, type Tutorial as DadosTutorial } from "@/react-app/utils/tutorial";
-import { Settings, Menu, ChevronLeft, ChevronDown, HelpCircle, Sparkles, BrickWall, Smartphone, Search } from "lucide-react";
+import { Settings, Menu, ChevronLeft, ChevronDown, HelpCircle, Sparkles, BrickWall, Search } from "lucide-react";
 
 const ID_MENU_LATERAL = "menu-lateral-nordtool";
 
@@ -302,21 +303,6 @@ export default function Layout() {
             })}
           </nav>
 
-          {/* Baixar o app Android (escondido dentro do próprio app e no iPhone/iPad). */}
-          {mostrarBotaoAppAndroid(typeof navigator === "undefined" ? undefined : navigator.userAgent) && (
-            <div className="px-4 pt-3 border-t border-slate-100 bg-white">
-              <a
-                href={ENDERECO_APK}
-                download="nordtool.apk"
-                title="Instalar o NordTool no celular Android"
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-all duration-200 hover:bg-slate-50 hover:text-slate-900"
-              >
-                <Smartphone className="w-4 h-4" aria-hidden="true" />
-                <span>Baixar app Android</span>
-              </a>
-            </div>
-          )}
-
           {/* No iPhone/iPad, o guia para pôr o NordTool na Tela de Início (some quando já está aberto pelo ícone). */}
           {typeof navigator !== "undefined" && mostrarGuiaIphone(navigator.userAgent, navigator.maxTouchPoints ?? 0, abertoComoApp()) && (
             <div className="px-4 pt-3 border-t border-slate-100 bg-white">
@@ -324,7 +310,7 @@ export default function Layout() {
             </div>
           )}
 
-          {/* No rodapé Configurações (conta, senha e sair ficam lá dentro) e o atalho para o chat da Lugia. */}
+          {/* No rodapé Configurações (conta, senha e sair ficam lá dentro), o download do Exe e do Apk e o atalho para o chat da Lugia. */}
           <div className="p-4 border-t border-slate-100 bg-white flex items-center gap-2">
             <NavLink
               to="/configuracoes"
@@ -340,6 +326,7 @@ export default function Layout() {
               <Settings className="w-4 h-4" />
               <span>Configurações</span>
             </NavLink>
+            <BotaoDownloadApps />
             <NavLink
               to="/lugia"
               onClick={() => setSidebarOpen(false)}

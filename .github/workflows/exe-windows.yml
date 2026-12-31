@@ -87,3 +87,30 @@ jobs:
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 14
+
+  # SPEC-40 E005, canal de desenvolvimento: o instalador do develop vai para a pré-release fixa `exe-develop`, sempre
+  # com o mesmo nome, e o botão de download do menu aponta para ele. Só no develop; PR nunca publica.
+  publicar-develop:
+    name: Publicar o Exe do develop
+    needs: exe
+    if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Publicar na pré-release exe-develop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n nordtool-windows -D instalador
+          arquivo=$(ls instalador/*.exe | head -1)
+          cp "$arquivo" NordTool-develop-setup.exe
+          if ! gh release view exe-develop >/dev/null 2>&1; then
+            gh release create exe-develop --prerelease --target "$GITHUB_SHA" --title "NordTool para Windows (develop)" \
+              --notes "Instalador do canal de desenvolvimento, refeito a cada mudança do Exe no develop. Ainda sem assinatura de código (SPEC-40 P3)."
+          fi
+          gh release upload exe-develop NordTool-develop-setup.exe --clobber
+          echo "Publicado: $(gh release view exe-develop --json url -q .url)"
