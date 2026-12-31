@@ -149,7 +149,7 @@ fn erro_ao_mover(e: io::Error) -> String {
 }
 
 /// Move para o primeiro nome livre; quem decide se está livre é o próprio Windows, na hora de mover.
-fn mover_para_livre(de: &Path, pasta: &Path, nome: &str, e_pasta: bool) -> Result<PathBuf, String> {
+pub fn mover_para_livre(de: &Path, pasta: &Path, nome: &str, e_pasta: bool) -> Result<PathBuf, String> {
     for c in candidatos(nome, e_pasta) {
         let alvo = pasta.join(c);
         match mover_sem_sobrescrever(de, &alvo) {
