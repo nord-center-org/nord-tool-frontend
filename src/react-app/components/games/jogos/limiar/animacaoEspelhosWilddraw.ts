@@ -1,0 +1,9 @@
+import {Box3,MathUtils,Mesh,MeshStandardMaterial,type Group} from "three";import type {MovimentoMob} from "./tiposAnimacaoMobWilddraw.ts";
+export const TEMPOS_ESPELHOS={Caminhada:1.78,Ataque:2.2,Morte:2.2} as const;
+export function controlarEspelhos(g:Group){const p=(n:string)=>g.getObjectByName("picos:espelhos:"+n)!,c=p("corpo"),nuc=p("nucleo"),ls=Array.from({length:3},(_,i)=>({b:p("braco:"+i),p:p("painel:"+i)}));if(!c||!(nuc instanceof Mesh)||!ls.every(o=>o.b&&o.p))return;const b=new Box3(),base=c.position.clone(),n0=nuc.scale.clone(),luzes:MeshStandardMaterial[]=[];c.traverse(o=>{if(o instanceof Mesh&&o.material instanceof MeshStandardMaterial&&o.material.emissiveIntensity>0){o.material=o.material.clone();luzes.push(o.material);}});const ints=luzes.map(o=>o.emissiveIntensity);
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_ESPELHOS.Caminhada,m=mov==="Voo"||mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.14,1.86):0,arm=a?MathUtils.smoothstep(t,0,.76)*(1-MathUtils.smoothstep(t,.95,1.75)):0,raio=a?MathUtils.smoothstep(t,.76,.97)*(1-MathUtils.smoothstep(t,1.16,2.2)):0;
+ c.position.copy(base);c.position.y+=m?.075*Math.sin(f):.07*arm;c.rotation.set(.08*raio,0,(m?.15*Math.sin(f):0)+.2*q);nuc.scale.copy(n0).multiplyScalar(1+.28*arm+.16*raio-.20*q);
+ ls.forEach(({b,p},i)=>{const ang=2*Math.PI*i/3+.4;b.rotation.z=(m?.115*Math.sin(f+i*2.1):.12*arm)-.25*q*Math.cos(ang);b.rotation.x=.22*raio+.58*q*Math.sin(ang);p.rotation.y=-.62*Math.cos(ang)*arm+.21*Math.cos(ang)*raio+.47*q;p.rotation.x=.62*Math.sin(ang)*arm-.27*Math.sin(ang)*raio+1.05*q;});
+ luzes.forEach((o,i)=>o.emissiveIntensity=(ints[i]+1.8*arm+3.3*raio)*(1-q));if(d){c.rotation.x+=1.45*q;c.position.y+=MathUtils.smoothstep(t,.14,1.86)*(.025-b.setFromObject(g,true).min.y);}
+ };
+}

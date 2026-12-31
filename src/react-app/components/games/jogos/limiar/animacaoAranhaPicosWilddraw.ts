@@ -1,0 +1,8 @@
+import {Box3,MathUtils,Mesh,MeshStandardMaterial,type Group} from "three";import type {MovimentoMob} from "./tiposAnimacaoMobWilddraw.ts";
+export const TEMPOS_ARANHA_PICOS={Caminhada:1.12,Ataque:1.75,Morte:2.0} as const;
+export function controlarAranhaPicos(g:Group){const p=(n:string)=>g.getObjectByName("picos:aranha:"+n)!,c=p("corpo"),h=p("cabeca"),ls=[-1,1].flatMap(s=>[0,1,2].map(i=>({s,i,perna:p("perna:"+s+":"+i),j:p("joelho:"+s+":"+i)})));if(!c||!h||!ls.every(o=>o.perna&&o.j))return;const b=new Box3(),base=c.position.clone(),piso=b.setFromObject(g,true).min.y,luzes:MeshStandardMaterial[]=[];h.traverse(o=>{if(o instanceof Mesh&&o.material instanceof MeshStandardMaterial&&o.material.emissiveIntensity>0){o.material=o.material.clone();luzes.push(o.material);}});const ints=luzes.map(o=>o.emissiveIntensity);
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_ARANHA_PICOS.Caminhada,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.18,1.67):0,arm=a?MathUtils.smoothstep(t,0,.62)*(1-MathUtils.smoothstep(t,.62,.82)):0,bat=a?MathUtils.smoothstep(t,.62,.82)*(1-MathUtils.smoothstep(t,1.04,1.75)):0;
+ c.position.copy(base);c.position.z+=.24*bat;c.rotation.set(-.12*arm+.14*bat,0,2.85*q+(m?.03*Math.sin(f):0));h.rotation.x=-.14*arm+.27*bat+.17*q;
+ ls.forEach(({s,i,perna,j})=>{const fase=f+((i+(s>0?1:0))%2)*Math.PI,passo=m?Math.sin(fase):0,flex=m?Math.max(0,Math.sin(fase-.4)):0;perna.rotation.y=s*(.28*passo+(i===0?.35*arm-.3*bat:0)+.25*q);perna.rotation.z=s*(.20*flex+(i===0?.44*arm-.2*bat:0)+.38*q);j.rotation.z=s*(-.28*flex-(i===0?.48*arm:0)-.86*q);j.rotation.x=.23*flex+(i===0?.24*bat:0)+.30*q;});luzes.forEach((o,i)=>o.emissiveIntensity=ints[i]*(1-q));c.position.y+=piso-b.setFromObject(g,true).min.y;
+ };
+}
