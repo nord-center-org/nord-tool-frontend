@@ -1,3 +1,5 @@
+import { filtrarSalas, versaoDiretorio, type FiltroDiretorio } from "@/react-app/utils/games/diretorioSalas";
+import { JOGAVEIS } from "@/react-app/utils/games/registroJogos";
 import { Link } from "react-router";
 import { linkDoControle } from "@/react-app/utils/games/sala";
 import { useEffect, useState } from "react";
@@ -30,6 +32,7 @@ export function PlayerSnesNaSala({ sessao }: { sessao: SessaoSnes }) {
 function useLista<T>(ativo: boolean, buscar: (signal: AbortSignal) => Promise<T[] | null | undefined>, intervaloMs: number) {
   const [dados, setDados] = useState<T[] | null>(null);
   const [falha, setFalha] = useState(false);
+  const [tempoLista,setTempoLista]=useState<number|null>(null);
   useEffect(() => {
     if (!ativo) return;
     const cancelar = new AbortController();
@@ -38,9 +41,9 @@ function useLista<T>(ativo: boolean, buscar: (signal: AbortSignal) => Promise<T[
       if (carregando) return;
       carregando = true;
       try {
-        const lista = await buscar(cancelar.signal);
+        const inicio=performance.now();const lista = await buscar(cancelar.signal);
         if (!Array.isArray(lista)) throw new Error("Lista inválida");
-        if (!cancelar.signal.aborted) { setDados(lista); setFalha(false); }
+        if (!cancelar.signal.aborted) { setDados(lista); setFalha(false);setTempoLista(Math.round(performance.now()-inicio)); }
       } catch { if (!cancelar.signal.aborted) setFalha(true); }
       finally { carregando = false; }
     }
@@ -48,19 +51,20 @@ function useLista<T>(ativo: boolean, buscar: (signal: AbortSignal) => Promise<T[
     const intervalo = window.setInterval(() => void atualizar(), intervaloMs);
     return () => { cancelar.abort(); window.clearInterval(intervalo); };
   }, [ativo, buscar, intervaloMs]);
-  return { dados, falha };
+  return { dados, falha, tempoLista };
 }
 
 function AcaoSala({ sala, ocupado, entrar }: { sala: SalaSnesPublica; ocupado: boolean; entrar: () => void }) {
   const capacidade = sala.maxJogadores ?? TOTAL_SNES;
   const cheia = sala.jogadores >= capacidade;
   const foraDaJanela = sala.emPartida && sala.podeSincronizar === false;
+  const incompativel=versaoDiretorio(sala)==="incompativel";
   return <>
     <p className="text-sm font-bold">Partida de {sala.anfitriaoNome || "Jogador"}</p>
     {sala.nomesJogadores?.length ? <p className="text-xs text-cyan-100">{sala.nomesJogadores.join(" · ")}</p> : null}
     <p className="text-xs text-slate-300">{sala.jogadores}/{capacidade} jogadores · {sala.emPartida ? "Em andamento" : !sala.anfitriaoConectado ? "Aguardando um anfitrião" : cheia ? "Sala cheia" : "Aguardando jogadores"}</p>
-    <button type="button" className={botaoSala} disabled={ocupado || foraDaJanela || cheia && !sala.emPartida} onClick={entrar}>
-      {foraDaJanela ? "Entrada indisponível" : sala.emPartida && cheia ? "Assistir" : "Ingressar"}
+    <button type="button" className={botaoSala} disabled={ocupado || incompativel || foraDaJanela || cheia && !sala.emPartida} onClick={entrar}>
+      {incompativel?"Versão incompatível":foraDaJanela ? "Entrada indisponível" : sala.emPartida && cheia ? "Assistir" : "Ingressar"}
     </button>
   </>;
 }
@@ -87,22 +91,32 @@ export default function SalaSnesOnline({ jogo, ocupado, sessao }: {
 }
 
 export function SalasNativas({ catalogo, jogo, mostrarVazio = false }: { catalogo: readonly { id: string; nome: string }[]; jogo?: string; mostrarVazio?: boolean }) {
-  const { dados, falha } = useLista(true, salasService.listarNativas, 5000);
-  const salas = dados?.filter(s => (!jogo || s.jogo === jogo) && catalogo.some(j => j.id === s.jogo));
-  if (jogo && !mostrarVazio && !salas?.length) return null;
+  const { dados, falha, tempoLista } = useLista(true, salasService.listarNativas, 5000);
+  const [f,setF]=useState<FiltroDiretorio>({busca:'',modo:'',versao:'',estado:''});
+  const base=dados?.filter(s=>(!jogo||s.jogo===jogo)&&catalogo.some(j=>j.id===s.jogo)&&s.anfitriaoConectado);
+  const salas=base&&filtrarSalas(base,catalogo,jogo,f),modos=[...new Set(base?.map(s=>s.modo).filter((m):m is string=>typeof m==='string'&&m.length>0)??[])];
+  if (jogo && !mostrarVazio && !base?.length) return null;
+  const campo='min-w-0 rounded-lg border border-white/15 bg-slate-900 p-2 text-sm text-white';
   return <section className="space-y-3" aria-label="Salas dos jogos Nord">
     {!jogo && <h2 className="text-xl font-black">Jogos Nord</h2>}
-    {falha ? <p role="status">Não foi possível listar as salas dos jogos Nord.</p> :
-      !salas ? <p role="status">Buscando salas.</p> : !salas.length ? <p role="status">Nenhuma sala dos jogos Nord aberta agora.</p> :
-      <ul className="grid gap-2 sm:grid-cols-2">{salas.map(s => <li key={s.codigo} className="space-y-2 rounded-xl border border-white/15 p-3">
+    <p className="text-xs text-white/70" aria-live="polite">{falha||tempoLista===null?'Tempo de resposta indisponível':`Resposta do servidor: ${tempoLista} ms`} · latência até a sala medida após entrar.</p>
+    {!!base?.length&&<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label="Filtros de sala">
+      <input className={campo} aria-label="Buscar jogo ou jogador" placeholder="Buscar jogo ou jogador" value={f.busca} onChange={e=>setF(p=>({...p,busca:e.target.value}))}/>
+      <select className={campo} aria-label="Modo de jogo" value={f.modo} onChange={e=>setF(p=>({...p,modo:e.target.value}))}><option value="">Todos os modos</option>{f.modo&&!modos.includes(f.modo)&&<option value={f.modo}>{f.modo} (indisponível)</option>}{modos.map(m=><option key={m} value={m}>{m}</option>)}</select>
+      <select className={campo} aria-label="Versão da sala" value={f.versao} onChange={e=>setF(p=>({...p,versao:e.target.value}))}><option value="">Todas as versões</option><option value="v1">v1</option><option value="legado">Legado</option><option value="incompativel">Incompatível</option></select>
+      <select className={campo} aria-label="Ocupação da sala" value={f.estado} onChange={e=>setF(p=>({...p,estado:e.target.value}))}><option value="">Todas as salas</option><option value="livre">Vagas livres no lobby</option><option value="jogando">Em andamento</option></select>
+    </div>}
+    {!!base?.length&&Object.values(f).some(Boolean)&&<button type="button" className="rounded-lg bg-white/10 px-3 py-2 text-sm" onClick={()=>setF({busca:"",modo:"",versao:"",estado:""})}>Limpar filtros</button>}
+    {falha ? <p role="status">Não foi possível listar as salas dos jogos Nord.</p> : !salas ? <p role="status">Buscando salas.</p> : !salas.length ? <p role="status">{base?.length?'Nenhuma sala corresponde aos filtros.':'Nenhuma sala dos jogos Nord aberta agora.'}</p> :
+      <ul className="grid gap-2 sm:grid-cols-2">{salas.map(s => {const versao=versaoDiretorio(s),modo=s.modo&&(Object.hasOwn(JOGAVEIS,s.jogo)?JOGAVEIS[s.jogo].modos.find(m=>m.valor===s.modo)?.rotulo:null);return <li key={s.codigo} className="space-y-2 rounded-xl border border-white/15 p-3">
         <p className="font-bold">{catalogo.find(j => j.id === s.jogo)?.nome} · {s.anfitriaoNome || "Jogador"}</p>
-        <p className="text-xs text-white/70">{s.jogadores}/{s.maxJogadores ?? 8} · {s.emPartida ? "Partida em andamento" : "Aguardando jogadores"}</p>
-        {s.jogadores >= (s.maxJogadores ?? 8) ? <p className="text-sm">Sala cheia</p> :
-          <Link className={botaoSala} to={linkDoControle("", s.codigo)}>Ingressar</Link>}
-      </li>)}</ul>}
+        <p className="text-xs text-white/70">{s.jogadores}/{s.maxJogadores ?? 8} · {s.emPartida ? "Partida em andamento" : "Aguardando jogadores"} · {s.espectadores??0} assistindo</p>
+        <p className="text-xs text-cyan-100">{modo||s.modo||'Modo não informado'} · {versao==='legado'?'Protocolo legado':versao==='v1'?'Protocolo v1':'Versão incompatível'}</p>
+        {!!s.nomesJogadores?.length&&<p className="text-xs text-white/70">{s.nomesJogadores.join(' · ')}</p>}
+        {versao==='incompativel'?<p className="text-sm">Atualize o NordGames</p>:s.jogadores >= (s.maxJogadores ?? 8) ? <p className="text-sm">Sala cheia</p> : <Link className={botaoSala} to={linkDoControle("", s.codigo)}>Ingressar</Link>}
+      </li>;})}</ul>}
   </section>;
 }
-
 export function SalasDisponiveisSnes({ sessao }: { sessao: SessaoSnes }) {
   const { dados: salas, falha } = useLista(SNES_ONLINE_HABILITADO, salasService.listarSnes, 5000);
   const { dados: jogos, falha: erroCatalogo } = useLista(SNES_ONLINE_HABILITADO, bibliotecaConta.listar, 15000);

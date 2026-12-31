@@ -471,7 +471,7 @@ export default function GamesPage() {
       if (v.controle !== undefined) transmissor.current?.partida(v.controle, { jogo, modo, cenario, vagas: vagasEspelho, eu: i, vitoriasParaVencer: vitorias, numero, soControle: modoTela && jogo !== "arkanoid" });
     });
     // Sozinho: cada tentativa é uma partida; Times só com número par.
-    clienteSala.current?.enviar({ t: "fase", emPartida: true });
+    clienteSala.current?.enviar({ t: "fase", emPartida: true, modo });
     registrarNativo(jogo);
     setPartida({ jogo, vagas: daPartida, modo, cenario, vitorias, dificuldade: serie?.dificuldade ?? cfg.dificuldade, inicio: Date.now(), numero, etapaCampanha });
   };
