@@ -1,0 +1,33 @@
+/** Arco modular original NordGames. Meshopt local pinado, sem modelo de exemplo. */
+import * as T from "three";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { createHash } from "node:crypto";
+import { mkdirSync,writeFileSync,readFileSync } from "node:fs";
+import { resolve,join } from "node:path";
+import { pathToFileURL } from "node:url";
+const [tool,out,ktxPath]=process.argv.slice(2);if(!tool||!out||!ktxPath)throw Error("Uso: node gerar-arco.mjs <meshoptimizer/js> <saida> <textura.ktx2>");
+const {MeshoptEncoder}=await import(pathToFileURL(resolve(tool,"meshopt_encoder.js")));const {MeshoptSimplifier}=await import(pathToFileURL(resolve(tool,"meshopt_simplifier.js")));await Promise.all([MeshoptEncoder.ready,MeshoptSimplifier.ready]);
+const pad4=n=>(n+3)&~3;
+const ktx=readFileSync(ktxPath);
+function arco(lod){
+ const grupos=[[],[]],bevel=lod===0?3:lod===1?1:0;
+ function add(g,x,y,z,m=0){if(g.index){const n=g.toNonIndexed();g.dispose();g=n;}g.deleteAttribute("uv");g.translate(x,y,z);grupos[m].push(g);}
+ function bloco(x,y,w,h,d,m=0){add(new T.BoxGeometry(w,h,d),x,y,0,m);}
+ for(const lado of [-1,1]){bloco(lado*1.15,.11,.72,.22,.82,1);bloco(lado*1.15,.29,.60,.14,.70,0);for(let k=0;k<4;k++)bloco(lado*1.15,.50+k*.42,.48-(k%2)*.025,.40,.61,0);bloco(lado*1.15,2.10,.62,.15,.74,1);}
+ const outer=1.43,inner=.90,steps=12;
+ for(let k=0;k<steps;k++){const a=k*Math.PI/steps+.012,b=(k+1)*Math.PI/steps-.012;const sh=new T.Shape();sh.moveTo(inner*Math.cos(a),inner*Math.sin(a));for(let i=0;i<=4;i++){const f=a+(b-a)*i/4;sh.lineTo(outer*Math.cos(f),outer*Math.sin(f));}for(let i=4;i>=0;i--){const f=a+(b-a)*i/4;sh.lineTo(inner*Math.cos(f),inner*Math.sin(f));}sh.closePath();const g=new T.ExtrudeGeometry(sh,{depth:.56,steps:1,bevelEnabled:bevel>0,bevelSegments:bevel,bevelThickness:.025,bevelSize:.025,curveSegments:2});add(g,0,2.17,-.28,k===5||k===6?1:0);}
+ const materiais=[];
+ for(const lista of grupos){const gg=mergeGeometries(lista),g=mergeVertices(gg,1e-5);gg.dispose();lista.forEach(x=>x.dispose());const pos=g.attributes.position.array,nor=g.attributes.normal.array;const idx=new Uint32Array(g.index.array);let opt=idx,error=0;
+   if(lod>0&&idx.length>90){const target=Math.max(3,Math.floor(idx.length*(lod===1?.7:.45)/3)*3);[opt,error]=MeshoptSimplifier.simplifyWithAttributes(idx,pos,3,nor,3,[.4,.4,.4],null,target,.035,["LockBorder"]);}
+   // Compactar pontas nao referenciadas, mantendo normal de quina por atribuição.
+   const map=new Map(),pp=[],nn=[],uv=[],ii=new Uint32Array(opt.length);for(let i=0;i<opt.length;i++){let n=map.get(opt[i]);if(n===undefined){n=map.size;map.set(opt[i],n);pp.push(...pos.subarray(opt[i]*3,opt[i]*3+3));nn.push(...nor.subarray(opt[i]*3,opt[i]*3+3));const j=opt[i]*3;uv.push(pos[j]*.65+pos[j+2]*.22,pos[j+1]*.65);}ii[i]=n;}
+   materiais.push({pos:Float32Array.from(pp),nor:Float32Array.from(nn),uv:Float32Array.from(uv),idx:ii,error});g.dispose();}
+ return materiais;
+}
+function escrever(nome,lod){const dados=arco(lod),blobs=[],views=[],accessors=[],meshes=[],materials=[{name:"Basalto cincelado",pbrMetallicRoughness:{baseColorFactor:[.80,.82,.84,1],baseColorTexture:{index:0},metallicFactor:0,roughnessFactor:.88}},{name:"Moldura calcaria",pbrMetallicRoughness:{baseColorFactor:[.86,.78,.64,1],baseColorTexture:{index:0},metallicFactor:0,roughnessFactor:.76}}];let compOffset=0,rawOffset=0;
+ function view(a,count,stride,mode,target){const src=new Uint8Array(a.buffer,a.byteOffset,a.byteLength),bin=MeshoptEncoder.encodeGltfBuffer(src,count,stride,mode,0);const v={buffer:1,byteOffset:rawOffset,byteLength:src.byteLength,target,extensions:{EXT_meshopt_compression:{buffer:0,byteOffset:compOffset,byteLength:bin.byteLength,byteStride:stride,count,mode,filter:"NONE"}}};if(mode==="ATTRIBUTES")v.byteStride=stride;views.push(v);rawOffset+=pad4(src.byteLength);const b=Buffer.alloc(pad4(bin.byteLength));Buffer.from(bin).copy(b);blobs.push(b);compOffset+=b.length;return views.length-1;}
+ function accessor(v,a,count,type,componentType,bounds=false){const x={bufferView:v,byteOffset:0,count,type,componentType};if(bounds){x.min=[Infinity,Infinity,Infinity];x.max=[-Infinity,-Infinity,-Infinity];for(let i=0;i<a.length;i++){x.min[i%3]=Math.min(x.min[i%3],a[i]);x.max[i%3]=Math.max(x.max[i%3],a[i]);}}accessors.push(x);return accessors.length-1;}
+ let tri=0,vertices=0;dados.forEach(({pos,nor,uv,idx},i)=>{tri+=idx.length/3;vertices+=pos.length/3;const p=accessor(view(pos,pos.length/3,12,"ATTRIBUTES",34962),pos,pos.length/3,"VEC3",5126,true),n=accessor(view(nor,nor.length/3,12,"ATTRIBUTES",34962),nor,nor.length/3,"VEC3",5126),u=accessor(view(uv,uv.length/2,8,"ATTRIBUTES",34962),uv,uv.length/2,"VEC2",5126),indices=accessor(view(idx,idx.length,4,"TRIANGLES",34963),idx,idx.length,"SCALAR",5125);meshes.push({name:`Arco_${i}`,primitives:[{attributes:{POSITION:p,NORMAL:n,TEXCOORD_0:u},indices,material:i,mode:4}]});});
+ const imagem=views.length;views.push({buffer:0,byteOffset:compOffset,byteLength:ktx.length});const tb=Buffer.alloc(pad4(ktx.length));ktx.copy(tb);blobs.push(tb);compOffset+=tb.length;
+ const gltf={asset:{version:"2.0",generator:"NordGames original + meshoptimizer 67a14bf"},extensionsUsed:["EXT_meshopt_compression","KHR_texture_basisu"],extensionsRequired:["EXT_meshopt_compression","KHR_texture_basisu"],scene:0,scenes:[{nodes:[0,1]}],nodes:[{mesh:0,name:"Arco pedra"},{mesh:1,name:"Arco moldura"}],meshes,materials,textures:[{sampler:0,extensions:{KHR_texture_basisu:{source:0}}}],samplers:[{wrapS:10497,wrapT:10497,magFilter:9729,minFilter:9987}],images:[{bufferView:imagem,mimeType:"image/ktx2"}],accessors,bufferViews:views,buffers:[{byteLength:compOffset},{byteLength:rawOffset,extensions:{EXT_meshopt_compression:{fallback:true}}}]};const j=Buffer.from(JSON.stringify(gltf)),json=Buffer.alloc(pad4(j.length),0x20);j.copy(json);const bin=Buffer.concat(blobs),header=Buffer.alloc(12),jh=Buffer.alloc(8),bh=Buffer.alloc(8);header.writeUInt32LE(0x46546c67,0);header.writeUInt32LE(2,4);header.writeUInt32LE(12+8+json.length+8+bin.length,8);jh.writeUInt32LE(json.length,0);jh.writeUInt32LE(0x4e4f534a,4);bh.writeUInt32LE(bin.length,0);bh.writeUInt32LE(0x004e4942,4);const glb=Buffer.concat([header,jh,json,bh,bin]);writeFileSync(join(out,nome+'.glb'),glb);return {nome,lod,tri,vertices,bytes:glb.length,decoded:rawOffset,sha256:createHash("sha256").update(glb).digest("hex"),erros:dados.map(d=>d.error)};}
+mkdirSync(out,{recursive:true});const manifest=[escrever("arco-alta",0),escrever("arco-media",1),escrever("arco-baixa",2)];writeFileSync(join(out,"arco-manifesto.json"),JSON.stringify(manifest,null,2)+"\n");console.log(JSON.stringify(manifest));

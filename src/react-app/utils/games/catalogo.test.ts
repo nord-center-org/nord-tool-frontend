@@ -67,6 +67,13 @@ test("filtros da Central: busca sem acento, jogadores, 2D/3D, favoritos e dispon
 test("ativos dos jogos gerados por código, salvo atlas autoral pinado do Wilddraw", () => {
   const atlas = fileURLToPath(new URL("../../components/games/jogos/limiar/kitInicialWilddraw.webp", import.meta.url));
   assert.equal(createHash("sha256").update(readFileSync(atlas)).digest("hex"), "c6d3785ebb503989c4641bea2b5f2c109d7272cf630fcf94db5073c202a8d3a3");
+  // Modelos procedurais autorais E017, gerados pelo script nordgames-modelos, hashes fixos (RN-01).
+  const modelos = new Map(Object.entries({
+    "arco-alta.glb":"43c49e1b43da2333373d60fd1532824f60b1cbf161c6f643d34a09771ec24969",
+    "arco-media.glb":"453aa9fe6cb4345114457b86c5c505de644c7af8fa934c3f7efb01408a7036b2",
+    "arco-baixa.glb":"58733714b832ed4b6c3298ed44dc374d8ea11fdeaa2a8f33347506ee2e9b91ce",
+  }).map(([nome,hash])=>[fileURLToPath(new URL("../../components/games/render/modelos/"+nome,import.meta.url)),hash]));
+  for(const [p,hash] of modelos) assert.equal(createHash("sha256").update(readFileSync(p)).digest("hex"),hash);
   const raizes = [fileURLToPath(new URL("../../components/games", import.meta.url)), fileURLToPath(new URL(".", import.meta.url))];
   const proibido = /\.(png|jpe?g|gif|webp|svg|bmp|ico|mp3|wav|ogg|m4a|aac|flac|mp4|webm|glb|gltf|obj|fbx|ttf|woff2?)$/i;
   const achados: string[] = [];
@@ -74,7 +81,7 @@ test("ativos dos jogos gerados por código, salvo atlas autoral pinado do Wilddr
     for (const nome of readdirSync(dir)) {
       const p = join(dir, nome);
       if (statSync(p).isDirectory()) andar(p);
-      else if (proibido.test(nome) && p !== atlas) achados.push(p);
+      else if (proibido.test(nome) && p !== atlas && !modelos.has(p)) achados.push(p);
     }
   };
   raizes.forEach(andar);

@@ -1,0 +1,41 @@
+[
+  {
+    "nome": "arco-alta",
+    "lod": 0,
+    "tri": 2040,
+    "vertices": 4668,
+    "bytes": 114624,
+    "decoded": 173856,
+    "sha256": "43c49e1b43da2333373d60fd1532824f60b1cbf161c6f643d34a09771ec24969",
+    "erros": [
+      0,
+      0
+    ]
+  },
+  {
+    "nome": "arco-media",
+    "lod": 1,
+    "tri": 1080,
+    "vertices": 2236,
+    "bytes": 67044,
+    "decoded": 84512,
+    "sha256": "453aa9fe6cb4345114457b86c5c505de644c7af8fa934c3f7efb01408a7036b2",
+    "erros": [
+      0,
+      0
+    ]
+  },
+  {
+    "nome": "arco-baixa",
+    "lod": 2,
+    "tri": 600,
+    "vertices": 1056,
+    "bytes": 42084,
+    "decoded": 40992,
+    "sha256": "58733714b832ed4b6c3298ed44dc374d8ea11fdeaa2a8f33347506ee2e9b91ce",
+    "erros": [
+      0,
+      0
+    ]
+  }
+]
