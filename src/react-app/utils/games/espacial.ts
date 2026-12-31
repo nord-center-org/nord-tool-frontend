@@ -227,7 +227,8 @@ export function passoEspacial(e: EstadoEspacial, entradas: Entrada[]) {
       if (e.modo === "coleta" && n.cristais > 0) { n.cristais--; novoCristal(e, n); }
     }
     for (const r of e.rochas) {
-      if (t.vida <= 0 || distW(t, r) > r.r) continue;
+      // Uma rocha destruida neste tick ja foi pontuada; fragmentos vivos continuam colidiveis.
+      if (t.vida <= 0 || r.r <= 0 || distW(t, r) > r.r) continue;
       t.vida = 0;
       const dono = e.naves[t.dono];
       dono.pontos += r.r > 0.8 ? 20 : r.r > 0.45 ? 50 : 100;
