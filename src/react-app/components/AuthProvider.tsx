@@ -5,6 +5,9 @@ import { EVENTO_SESSAO_ENCERRADA } from "@/react-app/services/apiClient";
 import { AuthContext, type AuthContexto } from "@/react-app/hooks/useAuth";
 import { gravarSessao, lerSessao, msAteRenovar, podeAcessar, sessaoValida, type Sessao } from "@/react-app/utils/sessao";
 import { registrarNoApp, sairDoAparelho, sessaoDoApp, temAparelho } from "@/react-app/services/sessaoApp";
+import { computadorService } from "@/react-app/services/ComputadorService";
+import { invocadorExe } from "@/react-app/utils/appExe";
+import { iniciarPresenca } from "@/react-app/utils/presencaExe";
 
 function armazenamento(): Storage | undefined {
   try {
@@ -107,6 +110,16 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     EVENTOS_ATIVIDADE.forEach(e => window.addEventListener(e, marcar, { passive: true }));
     return () => EVENTOS_ATIVIDADE.forEach(e => window.removeEventListener(e, marcar));
   }, []);
+
+  // No Exe, com alguém logado: sinal de presença a cada minuto para o painel Meu computador (SPEC-40 E013).
+  const idLogado = sessao?.usuario.id ?? null;
+  useEffect(() => {
+    const exe = idLogado === null ? null : invocadorExe();
+    if (!exe) return;
+    let guardado: Storage | undefined;
+    try { guardado = localStorage; } catch { guardado = undefined; }
+    return iniciarPresenca(exe, guardado, p => computadorService.registrarPresenca(p));
+  }, [idLogado]);
 
   useEffect(() => {
     if (!sessao) return;

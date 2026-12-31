@@ -4,7 +4,7 @@ import { invocadorExe } from "@/react-app/utils/appExe";
 import { atalhoDoTeclado, buscarPreferencias, definirAtalho, definirInicio, motivoDoErro, mostrarAtalho, type PreferenciasExe } from "@/react-app/utils/preferenciasExe";
 
 /** Configurações → NordTool para Windows (SPEC-40 E006). Só aparece dentro do exe. */
-export default function ExeConfig() {
+export default function ExeConfig({ aoMudar }: { aoMudar?: () => void }) {
   const [invocar] = useState(() => invocadorExe());
   const [prefs, setPrefs] = useState<PreferenciasExe | null>(null);
   const [gravando, setGravando] = useState(false);
@@ -20,6 +20,7 @@ export default function ExeConfig() {
     try {
       const ligado = await definirInicio(invocar, !prefs.inicio);
       setPrefs({ ...prefs, inicio: ligado });
+      aoMudar?.();
       setAviso(ligado ? "O NordTool vai abrir na bandeja quando o Windows iniciar." : "O NordTool não abre mais sozinho com o Windows.");
     } catch (e) {
       setAviso(`Não mudou: ${motivoDoErro(e)}.`);
@@ -31,6 +32,7 @@ export default function ExeConfig() {
     try {
       const salvo = await definirAtalho(invocar, atalho);
       setPrefs({ ...prefs, atalho: salvo });
+      aoMudar?.();
       setAviso(salvo ? `Atalho salvo: ${mostrarAtalho(salvo)}.` : "Atalho desligado.");
     } catch (e) {
       setAviso(`O atalho não mudou: ${motivoDoErro(e)}.`);

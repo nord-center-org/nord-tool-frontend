@@ -14,3 +14,30 @@ commands.allow = ["exe_inicio"]
 identifier = "allow-exe-atalho"
 description = "Troca ou desliga o atalho global que mostra e esconde o NordTool."
 commands.allow = ["exe_atalho"]
+
+# Ponte segura (SPEC-40 E007): as permissões de cada módulo e o registro com desfazer.
+
+[[permission]]
+identifier = "allow-ponte-permissoes"
+description = "Lista as permissões de cada módulo do exe e se estão ligadas."
+commands.allow = ["ponte_permissoes"]
+
+[[permission]]
+identifier = "allow-ponte-definir"
+description = "Liga ou desliga uma permissão registrada de um módulo do exe."
+commands.allow = ["ponte_definir"]
+
+[[permission]]
+identifier = "allow-ponte-registro"
+description = "Lê o registro das ações do exe."
+commands.allow = ["ponte_registro"]
+
+[[permission]]
+identifier = "allow-ponte-desfazer"
+description = "Desfaz uma ação do registro que tem como ser desfeita."
+commands.allow = ["ponte_desfazer"]
+
+[[permission]]
+identifier = "allow-ponte-motores"
+description = "Lista os motores da lista fechada e se cada um confere com o hash."
+commands.allow = ["ponte_motores"]

@@ -16,9 +16,13 @@ use tauri::{
 use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
+use crate::ponte::{self, Desfazer};
+
 pub const ARG_BANDEJA: &str = "--bandeja";
 pub const ATALHO_PADRAO: &str = "Ctrl+Alt+N";
 const JANELA: &str = "principal";
+/// O módulo desta etapa na ponte (`ponte.json`).
+const MODULO: &str = "exe";
 const ARQUIVO: &str = "preferencias.json";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -139,7 +143,12 @@ pub fn montar(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, ev| match ev.id().as_ref() {
             "abrir" => mostrar(app),
             "inicio" => {
-                let _ = definir_inicio(app, !inicio_ligado(app));
+                // Recusado pela ponte (permissão desligada): o item volta a mostrar o estado real.
+                if mudar_inicio(app, !inicio_ligado(app)).is_err() {
+                    if let Some(e) = app.try_state::<Estado>() {
+                        let _ = e.inicio.set_checked(inicio_ligado(app));
+                    }
+                }
             }
             "sair" => app.exit(0),
             _ => {}
@@ -156,7 +165,8 @@ pub fn montar(app: &AppHandle) -> tauri::Result<()> {
 
     // Atalho salvo que deixou de valer (ou que outro programa pegou) não impede o NordTool de abrir.
     if let Ok(p) = pasta(app) {
-        if let Some(a) = ler_preferencias(&p).atalho.and_then(|t| validar_atalho(&t).ok()) {
+        let liberado = ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho").is_ok();
+        if let Some(a) = ler_preferencias(&p).atalho.filter(|_| liberado).and_then(|t| validar_atalho(&t).ok()) {
             let _ = trocar_atalho(app, Some(a));
         }
     }
@@ -177,19 +187,121 @@ pub fn exe_preferencias(app: AppHandle) -> Result<PreferenciasExe, String> {
 
 #[tauri::command]
 pub fn exe_inicio(app: AppHandle, ligado: bool) -> Result<bool, String> {
-    definir_inicio(&app, ligado)
+    mudar_inicio(&app, ligado)
 }
 
-/// `atalho` None desliga. Grava só depois de registrar.
-#[tauri::command]
-pub fn exe_atalho(app: AppHandle, atalho: Option<String>) -> Result<Option<String>, String> {
+/// Pela ponte (E007): confere a permissão `sistema.alterar` e registra com o jeito de desfazer.
+fn mudar_inicio(app: &AppHandle, ligado: bool) -> Result<bool, String> {
+    let p = pasta(app)?;
+    ponte::exigir(&ponte::CATALOGO, &p, MODULO, "sistema.alterar")?;
+    let anterior = inicio_ligado(app);
+    let agora = definir_inicio(app, ligado)?;
+    if agora != anterior {
+        let resumo = if agora { "Ligou o início com o Windows" } else { "Desligou o início com o Windows" };
+        ponte::registrar(&p, MODULO, "sistema.alterar", resumo.into(), Some(Desfazer::Inicio { anterior }))?;
+    }
+    Ok(agora)
+}
+
+/// Troca e grava o atalho, sem registro (usado também pelo desfazer). Grava só depois de registrar no Windows.
+fn aplicar_atalho(app: &AppHandle, atalho: Option<String>) -> Result<Option<String>, String> {
     let novo = atalho.as_deref().map(validar_atalho).transpose()?;
-    trocar_atalho(&app, novo)?;
-    let p = pasta(&app)?;
+    trocar_atalho(app, novo)?;
+    let p = pasta(app)?;
     let mut prefs = ler_preferencias(&p);
     prefs.atalho = atalho;
     gravar_preferencias(&p, &prefs)?;
     Ok(prefs.atalho)
+}
+
+/// `atalho` None desliga. Pela ponte: permissão `atalho` e registro com o atalho anterior.
+#[tauri::command]
+pub fn exe_atalho(app: AppHandle, atalho: Option<String>) -> Result<Option<String>, String> {
+    let p = pasta(&app)?;
+    ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho")?;
+    let anterior = ler_preferencias(&p).atalho;
+    let salvo = aplicar_atalho(&app, atalho)?;
+    if salvo != anterior {
+        let resumo = match &salvo {
+            Some(a) => format!("Trocou o atalho para {a}"),
+            None => "Desligou o atalho".into(),
+        };
+        ponte::registrar(&p, MODULO, "atalho", resumo, Some(Desfazer::Atalho { anterior }))?;
+    }
+    Ok(salvo)
+}
+
+#[derive(Serialize)]
+pub struct PermissaoExe {
+    modulo: String,
+    nome: String,
+    etapa: String,
+    permissao: String,
+    ligada: bool,
+}
+
+#[tauri::command]
+pub fn ponte_permissoes(app: AppHandle) -> Result<Vec<PermissaoExe>, String> {
+    let desligadas = ponte::desligadas(&pasta(&app)?);
+    let mut v = Vec::new();
+    for (id, m) in &ponte::CATALOGO.modulos {
+        for p in &m.permissoes {
+            let ligada = !desligadas.contains(&format!("{id}:{p}"));
+            v.push(PermissaoExe { modulo: id.clone(), nome: m.nome.clone(), etapa: m.etapa.clone(), permissao: p.clone(), ligada });
+        }
+    }
+    Ok(v)
+}
+
+/// Desligar o atalho pela ponte também o tira do Windows na hora; religar volta o atalho salvo.
+#[tauri::command]
+pub fn ponte_definir(app: AppHandle, modulo: String, permissao: String, ligada: bool) -> Result<(), String> {
+    let p = pasta(&app)?;
+    ponte::definir(&ponte::CATALOGO, &p, &modulo, &permissao, ligada)?;
+    if modulo == MODULO && permissao == "atalho" {
+        let salvo = ler_preferencias(&p).atalho.and_then(|t| validar_atalho(&t).ok());
+        let _ = trocar_atalho(&app, if ligada { salvo } else { None });
+    }
+    let resumo = format!("{} a permissão {permissao}", if ligada { "Ligou" } else { "Desligou" });
+    ponte::registrar(&p, &modulo, &permissao, resumo, None).map(|_| ())
+}
+
+#[derive(Serialize)]
+pub struct MotorExe {
+    id: String,
+    versao: String,
+    /// None: conferido pelo hash; Some: o motivo de não rodar.
+    problema: Option<String>,
+}
+
+/// Os motores da lista fechada e se cada um está instalado e confere com o hash (pasta `motores` dos dados do NordTool).
+#[tauri::command]
+pub fn ponte_motores(app: AppHandle) -> Result<Vec<MotorExe>, String> {
+    let pasta = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("motores");
+    Ok(ponte::CATALOGO
+        .motores
+        .iter()
+        .map(|m| MotorExe { id: m.id.clone(), versao: m.versao.clone(), problema: ponte::conferir_motor(m, &pasta).err() })
+        .collect())
+}
+
+#[tauri::command]
+pub fn ponte_registro(app: AppHandle) -> Result<Vec<ponte::Entrada>, String> {
+    Ok(ponte::ler_registro(&pasta(&app)?))
+}
+
+/// Desfaz uma ação do registro. A permissão da ação continua valendo: desligada, o desfazer também é recusado.
+#[tauri::command]
+pub fn ponte_desfazer(app: AppHandle, id: u64) -> Result<(), String> {
+    let p = pasta(&app)?;
+    let e = ponte::para_desfazer(&p, id)?;
+    ponte::exigir(&ponte::CATALOGO, &p, &e.modulo, &e.permissao)?;
+    match e.desfazer {
+        Some(Desfazer::Atalho { anterior }) => aplicar_atalho(&app, anterior).map(|_| ())?,
+        Some(Desfazer::Inicio { anterior }) => definir_inicio(&app, anterior).map(|_| ())?,
+        None => return Err("essa ação não tem como ser desfeita".into()),
+    }
+    ponte::marcar_desfeita(&p, id)
 }
 
 #[cfg(test)]
