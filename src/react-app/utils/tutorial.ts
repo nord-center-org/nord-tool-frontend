@@ -174,9 +174,9 @@ export function tutorialGeral({ nome, grupos, variasObras }: OpcoesTourGeral): T
 
   passos.push(
     {
-      titulo: "App no celular",
-      texto: "Em “Baixar app Android” você baixa o NordTool para instalar no celular: abra o arquivo baixado e permita instalar (o Android pede isso para apps de fora da loja). No app você entra uma vez e não desconecta mais; ele fica ativo em segundo plano, mostra os avisos nas notificações e, quando sai versão nova, se atualiza sozinho (você só confirma). Os downloads vão para a pasta Downloads. No iPhone, “Instalar no iPhone” mostra como pôr o NordTool na Tela de Início pelo Safari: ele abre em tela cheia, recebe os avisos e já vem sempre atualizado.",
-      alvo: { css: 'a[href="/app/nordtool.apk"]' },
+      titulo: "Apps no celular e no Windows",
+      texto: "No botão de download, ao lado da Lugia no fim do menu, você baixa o NordTool: o Apk para o celular Android ou o Exe para o Windows. No celular, abra o arquivo baixado e permita instalar (o Android pede isso para apps de fora da loja). No app você entra uma vez e não desconecta mais; ele fica ativo em segundo plano, mostra os avisos nas notificações e, quando sai versão nova, se atualiza sozinho (você só confirma). Os downloads vão para a pasta Downloads. No iPhone, “Instalar no iPhone” mostra como pôr o NordTool na Tela de Início pelo Safari: ele abre em tela cheia, recebe os avisos e já vem sempre atualizado.",
+      alvo: { css: 'button[aria-label="Baixar o NordTool (Exe e Apk)"]' },
       menu: "abrir",
     },
     {

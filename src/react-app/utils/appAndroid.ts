@@ -1,6 +1,31 @@
 /** Endereço do APK do app Android, servido pelo próprio frontend (public/app). */
 export const ENDERECO_APK = "/app/nordtool.apk";
 
+/**
+ * Instalador do Exe do canal de desenvolvimento (SPEC-40 E005): o job "Exe Windows" publica o instalador do develop
+ * na pré-release fixa `exe-develop` do repositório público, sempre com o mesmo nome de arquivo.
+ */
+export const ENDERECO_EXE = "https://github.com/nord-center-org/nord-tool-frontend/releases/download/exe-develop/NordTool-develop-setup.exe";
+
+export type OpcaoDownload = { tipo: "exe" | "apk"; titulo: string; detalhe: string; endereco: string };
+
+/**
+ * O que o botão de download oferece: o Exe para Windows (menos dentro do próprio Exe, no celular e no iPhone/iPad) e o
+ * Apk para Android (menos dentro do próprio app e no iPhone/iPad). Lista vazia esconde o botão.
+ */
+export function opcoesDeDownload(agente: string | undefined, dentroDoExe: boolean): OpcaoDownload[] {
+  const texto = agente ?? "";
+  const celular = /Android|iPhone|iPad|iPod|Mobile/i.test(texto);
+  const opcoes: OpcaoDownload[] = [];
+  if (!dentroDoExe && !celular && !texto.includes(MARCA_APP_ANDROID)) {
+    opcoes.push({ tipo: "exe", titulo: "Exe para Windows", detalhe: "Versão de testes (develop)", endereco: ENDERECO_EXE });
+  }
+  if (!dentroDoExe && mostrarBotaoAppAndroid(texto)) {
+    opcoes.push({ tipo: "apk", titulo: "Apk para Android", detalhe: "Instale no celular", endereco: ENDERECO_APK });
+  }
+  return opcoes;
+}
+
 /** Marca que o app Android acrescenta ao user agent da WebView. */
 export const MARCA_APP_ANDROID = "NordToolAndroid";
 

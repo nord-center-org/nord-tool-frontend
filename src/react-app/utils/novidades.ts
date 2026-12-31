@@ -17,6 +17,12 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-botao-download-exe-apk",
+    data: "2026-12-31",
+    titulo: "Baixe o NordTool para Windows ou Android",
+    texto: "No fim do menu, ao lado da Lugia, o botão de download oferece o Exe para Windows (versão de testes) e o Apk para o celular Android. Ele substitui o antigo “Baixar app Android”.",
+  },
+  {
     id: "2026-12-31-paleta-de-comandos",
     data: "2026-12-31",
     titulo: "Paleta de comandos",

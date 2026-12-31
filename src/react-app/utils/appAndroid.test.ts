@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ENDERECO_APK, abertoComoApp, apiAbsoluta, ehAparelhoApple, mostrarBotaoAppAndroid, mostrarGuiaIphone, pedirSessaoAoApp, ponteAndroid, type PonteAndroid } from "./appAndroid.ts";
+import { ENDERECO_APK, ENDERECO_EXE, abertoComoApp, opcoesDeDownload, apiAbsoluta, ehAparelhoApple, mostrarBotaoAppAndroid, mostrarGuiaIphone, pedirSessaoAoApp, ponteAndroid, type PonteAndroid } from "./appAndroid.ts";
 
 test("mostra o botão no Android e no computador", () => {
   assert.equal(mostrarBotaoAppAndroid("Mozilla/5.0 (Linux; Android 14; SM-S911B) Chrome/130 Mobile"), true);
@@ -131,4 +131,15 @@ test("pede para reinstalar só o app anterior à chave nova, e só quando a vers
   assert.equal(precisaReinstalar(app(15), 15), false, "antes de publicar o 16.0 não há o que reinstalar");
   assert.equal(precisaReinstalar(app(15), null), false, "sem saber a versão publicada, não avisa");
   assert.equal(precisaReinstalar(null, 16), false, "fora do app");
+});
+
+test("botão de download: Exe e Apk no computador, só Apk no Android, nada no iPhone e dentro dos apps", () => {
+  const pc = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130";
+  assert.deepEqual(opcoesDeDownload(pc, false).map(o => o.tipo), ["exe", "apk"]);
+  assert.deepEqual(opcoesDeDownload("Mozilla/5.0 (Linux; Android 14; SM-S911B) Chrome/130 Mobile", false).map(o => o.tipo), ["apk"]);
+  assert.deepEqual(opcoesDeDownload("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", false), []);
+  assert.deepEqual(opcoesDeDownload("Mozilla/5.0 (Linux; Android 14; wv) Chrome/130 NordToolAndroid/1.0", false), []);
+  assert.deepEqual(opcoesDeDownload(pc, true), []);
+  assert.equal(opcoesDeDownload(pc, false)[0].endereco, ENDERECO_EXE);
+  assert.ok(ENDERECO_EXE.startsWith("https://github.com/nord-center-org/nord-tool-frontend/releases/download/exe-develop/"));
 });
