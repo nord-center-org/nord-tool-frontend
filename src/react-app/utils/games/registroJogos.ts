@@ -166,7 +166,7 @@ export const JOGAVEIS: Record<string, DefJogo> = {
       { valor: "gp", rotulo: "Grande Prêmio (3 voltas)", rotuloSolo: "Contra o relógio", regraSolo: "complete 3 voltas antes do tempo da pista." },
       { valor: "baloes", rotulo: "Arena de Balões", rotuloSolo: "Arena de Balões", regraSolo: "estoure os 10 balões-alvo em 90 segundos." },
     ],
-    cenarios: [{ valor: "verde", rotulo: "Circuito Verde" }, { valor: "deserto", rotulo: "Cânion do Deserto" }, { valor: "neon", rotulo: "Cidade Neon" }],
+    cenarios: [{ valor: "aleatoria", rotulo: "Aleatória" }, { valor: "verde", rotulo: "Circuito do Lago" }, { valor: "deserto", rotulo: "Cânion do Deserto" }, { valor: "neon", rotulo: "Cidade Neon" }, { valor: "praia", rotulo: "Praia Tropical" }, { valor: "neve", rotulo: "Pico Nevado" }, { valor: "vulcao", rotulo: "Vulcão" }, { valor: "doces", rotulo: "Vale dos Doces" }, { valor: "espaco", rotulo: "Anel Orbital" }],
     rotuloCenario: "Pista",
     botoes: { a: "Drift", b: "Item" },
   },
@@ -380,6 +380,6 @@ export function rotuloDoModo(id: string, modo: string, total: number): string {
 export const MODOS_COPA_RAPIDA: Readonly<Partial<Record<string, string>>> = {
   bombas: "sobrevivencia", hexagonos: "queda", encaixe: "versus", cartas: "rapido",
   coroa: "coroa", truco: "rapido", domino: "rapido", batata: "copa", arkanoid: "copa",
-  micro: "copa", parkour: "copa", futebol: "copa", fighter: "copa", kart: "baloes",
+  micro: "copa", parkour: "copa", futebol: "copa", fighter: "copa", kart: "gp",
   ritmo: "duelo", espacial: "corrida", tanques: "matamata", caos: "corrida",
 };
