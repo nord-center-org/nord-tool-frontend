@@ -52,6 +52,8 @@
     "predev": "node scripts/corrigir-fortune-sheet.mjs",
     "dev": "vite",
     "lint": "eslint .",
-    "test": "node scripts/testar-suite.mjs"
+    "test": "node scripts/testar-suite.mjs",
+    "exe:dev": "npx --yes @tauri-apps/cli@2.13.1 dev",
+    "exe:build": "npx --yes @tauri-apps/cli@2.13.1 build"
   }
 }
