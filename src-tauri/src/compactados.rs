@@ -110,7 +110,7 @@ pub fn compactar(caminho: &str, formato: &str, pastas: &[PathBuf]) -> Result<Pat
     let (fmt, ext) = conferir_formato(formato)?;
     let item = conferir_item(caminho, pastas)?;
     let pai = item.parent().ok_or("item sem pasta")?;
-    tar_seguro::compactar(&item, pai, &format!("{}.{ext}", nome_de(&item)?), fmt, ext, &PADRAO)
+    tar_seguro::compactar(&item, pai, &format!("{}.{ext}", nome_de(&item)?), fmt, &PADRAO)
 }
 
 /// Testa o arquivo lendo tudo, com teto de bytes e de tempo, sem gravar nada; devolve quantos itens tem.

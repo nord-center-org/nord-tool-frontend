@@ -17,7 +17,7 @@ use tauri::{AppHandle, Manager};
 use crate::{
     arquivos,
     explorador::{conferir_pasta, MODULO},
-    ponte::{self, Desfazer, Entrada, Marca},
+    ponte::{self, Desfazer, Entrada, Id, Marca},
 };
 
 /// Um arquivo ou uma pasta de dentro das raízes; nunca a própria raiz nem um atalho simbólico.
@@ -63,50 +63,185 @@ pub fn candidatos(nome: &str, e_pasta: bool) -> impl Iterator<Item = String> + '
 
 const MAX_TENTATIVAS: u32 = 10_000;
 
-/// Um caminho livre na pasta, só consultado (sem reservar). Para gravar, use `reservar`.
+/// Um caminho livre na pasta, só consultado (sem reservar). Para gravar, use `reservar_temporaria` e `publicar`.
 pub fn destino_livre(pasta: &Path, nome: &str, e_pasta: bool) -> PathBuf {
     candidatos(nome, e_pasta).map(|c| pasta.join(c)).find(|c| !existe(c)).unwrap_or_else(|| pasta.join(nome))
 }
 
-/// Reserva um nome livre criando, de forma atômica, a pasta (`create_dir`) ou um arquivo vazio (`create_new`). Se
-/// outro processo criou o mesmo nome no meio, tenta o próximo; o que voltar foi criado por esta chamada.
-pub fn reservar(pasta: &Path, nome: &str, e_pasta: bool) -> Result<PathBuf, String> {
+/// Abre o item sem seguir atalhos, com acesso para ler atributos e, se pedido, para renomear ou apagar.
+#[cfg(windows)]
+fn abrir_item(p: &Path, para_mexer: bool) -> io::Result<fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{DELETE, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES};
+    let acesso = if para_mexer { FILE_READ_ATTRIBUTES | DELETE } else { FILE_READ_ATTRIBUTES };
+    fs::OpenOptions::new().access_mode(acesso).custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).open(p)
+}
+
+/// Volume e número do objeto pelo handle aberto: a identidade de verdade do arquivo ou pasta no NTFS.
+#[cfg(windows)]
+fn id_do_handle(f: &fs::File) -> io::Result<Id> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION};
+    // SAFETY: estrutura de saída zerada; o handle vive até o fim da chamada.
+    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    if unsafe { GetFileInformationByHandle(f.as_raw_handle() as _, &mut info) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(Id { volume: u64::from(info.dwVolumeSerialNumber), indice: (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow) })
+}
+
+/// A identidade do objeto no disco (volume e número do arquivo no Windows; dispositivo e inode nos outros).
+pub fn id_de(p: &Path) -> Option<Id> {
+    #[cfg(windows)]
+    return abrir_item(p, false).and_then(|f| id_do_handle(&f)).ok();
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let m = fs::symlink_metadata(p).ok()?;
+        Some(Id { volume: m.dev(), indice: m.ino() })
+    }
+}
+
+/// Renomeia `de` para `para` sem sobrescrever e só se `de` ainda for o objeto `esperado`. No Windows, confere e
+/// renomeia pelo mesmo handle (SetFileInformationByHandle), então não há brecha entre conferir e mexer.
+#[cfg(windows)]
+fn mover_conferido(de: &Path, para: &Path, esperado: Option<Id>) -> io::Result<()> {
+    use std::os::windows::{ffi::OsStrExt, io::AsRawHandle};
+    use windows_sys::Win32::Storage::FileSystem::{FileRenameInfo, SetFileInformationByHandle, FILE_RENAME_INFO};
+    let f = abrir_item(de, true)?;
+    if esperado.is_some_and(|e| id_do_handle(&f).ok() != Some(e)) {
+        return Err(io::Error::other("outro item ocupa este caminho"));
+    }
+    let nome: Vec<u16> = para.as_os_str().encode_wide().collect();
+    let cabeca = std::mem::offset_of!(FILE_RENAME_INFO, FileName);
+    let tamanho = cabeca + (nome.len() + 1) * 2;
+    let mut buf = vec![0u64; tamanho.div_ceil(8)];
+    let info = buf.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+    // SAFETY: `buf` zerado tem espaço alinhado para a estrutura e o nome com o zero final; zerado, ReplaceIfExists
+    // fica falso e RootDirectory nulo.
+    unsafe {
+        (*info).FileNameLength = (nome.len() * 2) as u32;
+        std::ptr::copy_nonoverlapping(nome.as_ptr(), std::ptr::addr_of_mut!((*info).FileName).cast::<u16>(), nome.len());
+    }
+    // SAFETY: handle aberto com acesso DELETE; o buffer vive até o fim da chamada.
+    if unsafe { SetFileInformationByHandle(f.as_raw_handle() as _, FileRenameInfo, buf.as_ptr().cast(), tamanho as u32) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn mover_conferido(de: &Path, para: &Path, esperado: Option<Id>) -> io::Result<()> {
+    if esperado.is_some_and(|e| id_de(de) != Some(e)) {
+        return Err(io::Error::other("outro item ocupa este caminho"));
+    }
+    if existe(para) {
+        return Err(ErrorKind::AlreadyExists.into());
+    }
+    fs::rename(de, para)
+}
+
+fn erro_ao_mover(e: io::Error) -> String {
+    match e.kind() {
+        ErrorKind::AlreadyExists => "já existe um item com esse nome".into(),
+        ErrorKind::Other if e.to_string().contains("outro item") => "o item mudou de lugar ou foi trocado, então o NordTool não vai mexer nele".into(),
+        _ => "não deu para mover: em outro disco, copie e mande o original para a lixeira".into(),
+    }
+}
+
+/// Move para o primeiro nome livre; quem decide se está livre é o próprio Windows, na hora de mover.
+pub fn mover_para_livre(de: &Path, pasta: &Path, nome: &str, e_pasta: bool, esperado: Option<Id>) -> Result<PathBuf, String> {
     for c in candidatos(nome, e_pasta) {
         let alvo = pasta.join(c);
-        let r = if e_pasta { fs::create_dir(&alvo) } else { fs::OpenOptions::new().write(true).create_new(true).open(&alvo).map(|_| ()) };
-        match r {
+        match mover_conferido(de, &alvo, esperado) {
             Ok(()) => return Ok(alvo),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
-            Err(_) => return Err("o Windows não deixou criar o item no destino".into()),
+            Err(e) => return Err(erro_ao_mover(e)),
         }
     }
     Err("não achei um nome livre no destino".into())
 }
 
-/// Apaga o que `reservar` criou (e só isso), quando a operação falha no meio.
-pub fn soltar_reserva(alvo: &Path) {
-    let _ = if fs::symlink_metadata(alvo).is_ok_and(|m| m.is_dir()) { fs::remove_dir_all(alvo) } else { fs::remove_file(alvo) };
+/// Uma pasta ou um arquivo temporário criado por esta operação (nome oculto e único), com a identidade de quando
+/// nasceu. Um arquivo vem com o handle aberto, para gravar nele mesmo e não num substituto.
+pub struct Reserva {
+    pub caminho: PathBuf,
+    pub id: Id,
+    pub arquivo: Option<fs::File>,
 }
 
-/// A identidade do item agora: numa pasta, quantos itens, quantos bytes e a mudança mais nova da árvore inteira.
-pub fn marca_de(p: &Path) -> Option<Marca> {
-    fn somar(p: &Path, m: &mut Marca) -> io::Result<()> {
-        let meta = fs::symlink_metadata(p)?;
-        m.itens += 1;
-        let quando = meta.modified()?.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
-        m.modificado = m.modificado.max(quando);
-        if meta.is_dir() {
-            for e in fs::read_dir(p)? {
-                somar(&e?.path(), m)?;
+static SEQUENCIA: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Cria, de forma atômica (`create_dir` ou `create_new`), um temporário oculto e único em `pasta`.
+pub fn reservar_temporaria(pasta: &Path, e_pasta: bool) -> Result<Reserva, String> {
+    let agora = std::time::SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    for _ in 0..100 {
+        let n = SEQUENCIA.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let caminho = pasta.join(format!(".nordtool-temp-{:x}-{agora:x}-{n}", std::process::id()));
+        let criado = if e_pasta { fs::create_dir(&caminho).map(|_| None) } else { fs::OpenOptions::new().write(true).create_new(true).open(&caminho).map(Some) };
+        match criado {
+            Ok(arquivo) => {
+                let id = arquivo.as_ref().map_or_else(|| id_de(&caminho), id_do_arquivo).ok_or("o Windows não deixou conferir o temporário")?;
+                return Ok(Reserva { caminho, id, arquivo });
             }
-        } else {
-            m.bytes += meta.len();
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            Err(_) => return Err("o Windows não deixou criar o item no destino".into()),
+        }
+    }
+    Err("não deu para criar um temporário no destino".into())
+}
+
+fn id_do_arquivo(f: &fs::File) -> Option<Id> {
+    #[cfg(windows)]
+    return id_do_handle(f).ok();
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let m = f.metadata().ok()?;
+        Some(Id { volume: m.dev(), indice: m.ino() })
+    }
+}
+
+/// Publica o temporário com o primeiro nome livre a partir de `nome`, sem sobrescrever e só se ainda for ele.
+pub fn publicar(mut r: Reserva, pasta: &Path, nome: &str, e_pasta: bool) -> Result<PathBuf, String> {
+    r.arquivo = None; // fecha o handle de gravação antes de renomear
+    let feito = mover_para_livre(&r.caminho, pasta, nome, e_pasta, Some(r.id));
+    if feito.is_err() {
+        soltar(&r);
+    }
+    feito
+}
+
+/// Apaga o temporário, e só se ainda for o objeto que esta operação criou; um substituto fica como está.
+pub fn soltar(r: &Reserva) {
+    if id_de(&r.caminho) != Some(r.id) {
+        return;
+    }
+    let _ = if fs::symlink_metadata(&r.caminho).is_ok_and(|m| m.is_dir()) { fs::remove_dir_all(&r.caminho) } else { fs::remove_file(&r.caminho) };
+}
+
+/// A identidade do item agora: o objeto raiz e um resumo (sha256) de cada item da árvore, com caminho relativo,
+/// objeto, tamanho e data. Trocar qualquer item, mesmo por um igual de mesmo tamanho e data, muda a marca.
+pub fn marca_de(p: &Path) -> Option<Marca> {
+    use sha2::{Digest, Sha256};
+    fn somar(raiz: &Path, p: &Path, h: &mut Sha256) -> io::Result<()> {
+        let meta = fs::symlink_metadata(p)?;
+        let id = id_de(p).ok_or_else(|| io::Error::other("sem identidade"))?;
+        let quando = meta.modified()?.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+        let rel = p.strip_prefix(raiz).unwrap_or(p).to_string_lossy();
+        h.update(format!("{rel}\0{}\0{}\0{}\0{quando}\0{}\n", id.volume, id.indice, meta.len(), meta.is_dir()).as_bytes());
+        if meta.is_dir() {
+            let mut filhos: Vec<PathBuf> = fs::read_dir(p)?.map(|e| e.map(|e| e.path())).collect::<io::Result<_>>()?;
+            filhos.sort();
+            for f in filhos {
+                somar(raiz, &f, h)?;
+            }
         }
         Ok(())
     }
-    let mut m = Marca { pasta: fs::symlink_metadata(p).ok()?.is_dir(), itens: 0, bytes: 0, modificado: 0 };
-    somar(p, &mut m).ok()?;
-    Some(m)
+    let mut h = Sha256::new();
+    somar(p, p, &mut h).ok()?;
+    Some(Marca { id: id_de(p)?, arvore: h.finalize().iter().map(|b| format!("{b:02x}")).collect() })
 }
 
 /// Recusa o desfazer se a ação é de antes da marca ou se o item não é mais o mesmo.
@@ -118,62 +253,33 @@ fn conferir_marca(item: &Path, marca: Option<&Marca>) -> Result<(), String> {
     }
 }
 
-/// Renomeia ou move no mesmo disco e falha se o destino já existir (o `fs::rename` do Windows sobrescreveria).
-#[cfg(windows)]
-fn mover_sem_sobrescrever(de: &Path, para: &Path) -> io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
-    let largo = |p: &Path| p.as_os_str().encode_wide().chain(Some(0)).collect::<Vec<u16>>();
-    let (a, b) = (largo(de), largo(para));
-    // SAFETY: os dois vetores terminam em zero e vivem até o fim da chamada; flags 0 = não sobrescrever nem copiar entre discos.
-    if unsafe { MoveFileExW(a.as_ptr(), b.as_ptr(), 0) } == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(())
-}
-
-#[cfg(not(windows))]
-fn mover_sem_sobrescrever(de: &Path, para: &Path) -> io::Result<()> {
-    if existe(para) {
-        return Err(ErrorKind::AlreadyExists.into());
-    }
-    fs::rename(de, para)
-}
-
-fn erro_ao_mover(e: io::Error) -> String {
-    if e.kind() == ErrorKind::AlreadyExists {
-        "já existe um item com esse nome".into()
-    } else {
-        "não deu para mover: em outro disco, copie e mande o original para a lixeira".into()
-    }
-}
-
-/// Move para o primeiro nome livre; quem decide se está livre é o próprio Windows, na hora de mover.
-pub fn mover_para_livre(de: &Path, pasta: &Path, nome: &str, e_pasta: bool) -> Result<PathBuf, String> {
-    for c in candidatos(nome, e_pasta) {
-        let alvo = pasta.join(c);
-        match mover_sem_sobrescrever(de, &alvo) {
-            Ok(()) => return Ok(alvo),
-            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(erro_ao_mover(e)),
+/// Copia para dentro do temporário: um arquivo é gravado pelo handle da reserva; numa pasta, cada subpasta nasce
+/// com `create_dir` e cada arquivo com `create_new` dentro da pasta nova. Atalhos simbólicos ficam de fora.
+fn copiar_para(de: &Path, para: &Path, reserva: Option<&mut fs::File>, raiz_criada: bool) -> io::Result<()> {
+    let meta = fs::symlink_metadata(de)?;
+    if !meta.is_dir() {
+        let mut origem = fs::File::open(de)?;
+        let mut novo;
+        let destino = match reserva {
+            Some(f) => f,
+            None => {
+                novo = fs::OpenOptions::new().write(true).create_new(true).open(para)?;
+                &mut novo
+            }
+        };
+        io::copy(&mut origem, destino)?;
+        if let Ok(quando) = meta.modified() {
+            let _ = destino.set_modified(quando);
         }
+        return Ok(());
     }
-    Err("não achei um nome livre no destino".into())
-}
-
-/// Copia para dentro do que foi reservado: um arquivo vai por cima do arquivo vazio que a reserva criou; numa pasta,
-/// cada subpasta nasce com `create_dir` dentro da pasta nova (que é desta operação). Atalhos simbólicos ficam de fora.
-fn copiar_para(de: &Path, para: &Path, criada: bool) -> io::Result<()> {
-    if !fs::symlink_metadata(de)?.is_dir() {
-        return fs::copy(de, para).map(|_| ());
-    }
-    if !criada {
+    if !raiz_criada {
         fs::create_dir(para)?;
     }
     for e in fs::read_dir(de)? {
         let e = e?;
         if !e.file_type()?.is_symlink() {
-            copiar_para(&e.path(), &para.join(e.file_name()), false)?;
+            copiar_para(&e.path(), &para.join(e.file_name()), None, false)?;
         }
     }
     Ok(())
@@ -190,12 +296,14 @@ pub fn copiar(caminho: &str, destino: &str, pastas: &[PathBuf]) -> Result<PathBu
     if pasta.starts_with(&origem) {
         return Err("não dá para copiar uma pasta para dentro dela mesma".into());
     }
-    let alvo = reservar(&pasta, &nome_de(&origem)?, origem.is_dir())?;
-    if copiar_para(&origem, &alvo, true).is_err() {
-        soltar_reserva(&alvo);
+    let e_pasta = fs::symlink_metadata(&origem).map_err(|_| "o item não existe mais".to_string())?.is_dir();
+    let mut r = reservar_temporaria(&pasta, e_pasta)?;
+    let temp = r.caminho.clone();
+    if copiar_para(&origem, &temp, r.arquivo.as_mut(), true).is_err() {
+        soltar(&r);
         return Err("o Windows não deixou copiar".into());
     }
-    Ok(alvo)
+    publicar(r, &pasta, &nome_de(&origem)?, e_pasta)
 }
 
 /// Move o item para a pasta de destino, com nome livre; devolve (de onde saiu, onde ficou).
@@ -208,7 +316,7 @@ pub fn mover(caminho: &str, destino: &str, pastas: &[PathBuf]) -> Result<(PathBu
     if origem.parent() == Some(pasta.as_path()) {
         return Err("o item já está nessa pasta".into());
     }
-    let alvo = mover_para_livre(&origem, &pasta, &nome_de(&origem)?, origem.is_dir())?;
+    let alvo = mover_para_livre(&origem, &pasta, &nome_de(&origem)?, origem.is_dir(), id_de(&origem))?;
     Ok((origem, alvo))
 }
 
@@ -219,25 +327,35 @@ pub fn renomear(caminho: &str, novo: &str, pastas: &[PathBuf]) -> Result<(PathBu
     if alvo == origem {
         return Err("o nome é o mesmo".into());
     }
-    mover_sem_sobrescrever(&origem, &alvo).map_err(erro_ao_mover)?;
+    mover_conferido(&origem, &alvo, id_de(&origem)).map_err(erro_ao_mover)?;
     Ok((origem, alvo))
 }
 
-/// Desfaz um mover ou renomear: volta `para` ao lugar `de`, se é o mesmo item, `de` continua livre e dentro das
-/// pastas da pessoa.
+/// Só a identidade do objeto, para mover e renomear: o conteúdo pode ter mudado, mas é o mesmo item que volta.
+pub fn marca_raiz(p: &Path) -> Option<Marca> {
+    Some(Marca { id: id_de(p)?, arvore: String::new() })
+}
+
+/// Desfaz um mover ou renomear: volta `para` ao lugar `de` só se ainda for o mesmo objeto (conferido e movido
+/// pelo mesmo handle), `de` continua livre e dentro das pastas da pessoa.
 pub fn desfazer_mover(de: &str, para: &str, marca: Option<&Marca>, pastas: &[PathBuf]) -> Result<(), String> {
+    let m = marca.ok_or("esta ação é de antes da conferência de segurança; desfaça pelo Windows se precisar")?;
     let atual = conferir_item(para, pastas)?;
-    conferir_marca(&atual, marca)?;
     let antigo = PathBuf::from(de);
     let pai = antigo.parent().ok_or("caminho antigo sem pasta")?;
     conferir_pasta(&pai.to_string_lossy(), pastas)?;
-    mover_sem_sobrescrever(&atual, &antigo).map_err(erro_ao_mover)
+    mover_conferido(&atual, &antigo, Some(m.id)).map_err(erro_ao_mover)
 }
 
-/// Desfaz uma cópia mandando a cópia para a lixeira (nada é apagado de vez), só se a cópia não mudou.
+/// Desfaz uma cópia mandando-a para a lixeira (nada é apagado de vez), só se a árvore inteira for a mesma. Confere
+/// de novo o objeto logo antes de chamar a lixeira; o nome fica o mesmo, para a pessoa restaurar pela Lixeira do
+/// Windows com o nome que conhece.
 pub fn desfazer_copia(caminho: &str, marca: Option<&Marca>, pastas: &[PathBuf]) -> Result<(), String> {
     let item = conferir_item(caminho, pastas)?;
     conferir_marca(&item, marca)?;
+    if id_de(&item) != marca.map(|m| m.id) {
+        return Err("o item mudou depois da ação, então o NordTool não vai mexer nele".into());
+    }
     lixeira(&item)
 }
 
@@ -315,7 +433,7 @@ pub async fn explorador_copiar(app: AppHandle, caminho: String, destino: String)
 #[tauri::command]
 pub async fn explorador_mover(app: AppHandle, caminho: String, destino: String) -> Result<Entrada, String> {
     agir(&app, MODULO, "arq.escrever", move |p| mover(&caminho, &destino, p), |(de, para)| {
-        (format!("Moveu {} no explorador", nome_de(&para).unwrap_or_default()), Some(Desfazer::Mover { marca: marca_de(&para), de: texto(&de), para: texto(&para) }))
+        (format!("Moveu {} no explorador", nome_de(&para).unwrap_or_default()), Some(Desfazer::Mover { marca: marca_raiz(&para), de: texto(&de), para: texto(&para) }))
     })
     .await
 }
@@ -325,7 +443,7 @@ pub async fn explorador_mover(app: AppHandle, caminho: String, destino: String) 
 pub async fn explorador_renomear(app: AppHandle, caminho: String, nome: String) -> Result<Entrada, String> {
     agir(&app, MODULO, "arq.escrever", move |p| renomear(&caminho, &nome, p), |(de, para)| {
         let resumo = format!("Renomeou {} para {}", nome_de(&de).unwrap_or_default(), nome_de(&para).unwrap_or_default());
-        (resumo, Some(Desfazer::Mover { marca: marca_de(&para), de: texto(&de), para: texto(&para) }))
+        (resumo, Some(Desfazer::Mover { marca: marca_raiz(&para), de: texto(&de), para: texto(&para) }))
     })
     .await
 }
@@ -384,7 +502,7 @@ mod testes {
         let (de, para) = renomear(&s(&planta), "Planta A.dwg", &pastas).unwrap();
         assert!(!de.exists() && para.is_file());
         assert!(renomear(&s(&para), "planta (2).dwg", &pastas).is_err(), "não sobrescreve");
-        let marca = marca_de(&para);
+        let marca = marca_raiz(&para);
         assert!(desfazer_mover(&s(&de), &s(&para), None, &pastas).is_err(), "sem marca não desfaz");
         desfazer_mover(&s(&de), &s(&para), marca.as_ref(), &pastas).unwrap();
         assert!(planta.is_file());
@@ -392,30 +510,58 @@ mod testes {
         let (de, para) = mover(&s(&planta), &s(&r.join("Destino")), &pastas).unwrap();
         assert_eq!(para, r.join("Destino").join("planta.dwg"));
         assert!(mover(&s(&para), &s(&r.join("Destino")), &pastas).is_err(), "já está nessa pasta");
-        let marca = marca_de(&para);
-        fs::write(&para, b"outro arquivo no mesmo caminho").unwrap();
-        assert!(desfazer_mover(&s(&de), &s(&para), marca.as_ref(), &pastas).is_err(), "item mudou: não desfaz");
+        let marca = marca_raiz(&para);
+        fs::rename(&para, r.join("guardado.dwg")).unwrap();
+        fs::write(&para, b"x").unwrap();
+        assert!(desfazer_mover(&s(&de), &s(&para), marca.as_ref(), &pastas).unwrap_err().contains("trocado"), "outro objeto: não desfaz");
         assert!(para.is_file() && !planta.exists());
-        desfazer_mover(&s(&de), &s(&para), marca_de(&para).as_ref(), &pastas).unwrap();
+        desfazer_mover(&s(&de), &s(&para), marca_raiz(&para).as_ref(), &pastas).unwrap();
         assert!(planta.is_file() && !para.exists());
         let _ = fs::remove_dir_all(&r);
     }
 
     #[test]
-    fn reserva_cria_o_nome_e_pula_o_que_ja_existe() {
+    fn temporario_publica_sem_sobrescrever_e_nao_mexe_em_substituto() {
         let r = raiz("reserva");
         let obras = r.join("Obras");
         fs::write(obras.join("planta (2).dwg"), b"de outra pessoa").unwrap();
-        let a = reservar(&obras, "planta.dwg", false).unwrap();
-        assert_eq!(a, obras.join("planta (3).dwg"));
-        assert_eq!(fs::read(&a).unwrap().len(), 0, "criado vazio por esta chamada");
+        let t = reservar_temporaria(&obras, false).unwrap();
+        assert!(nome_de(&t.caminho).unwrap().starts_with(".nordtool-temp-"), "oculto na listagem");
+        let publicado = publicar(t, &obras, "planta.dwg", false).unwrap();
+        assert_eq!(publicado, obras.join("planta (3).dwg"));
         assert_eq!(fs::read(obras.join("planta (2).dwg")).unwrap(), b"de outra pessoa", "o que existia fica igual");
-        let p = reservar(&obras, "Next", true).unwrap();
-        assert_eq!(p, obras.join("Next (2)"));
-        assert!(p.is_dir() && obras.join("Next").is_dir());
-        soltar_reserva(&p);
-        soltar_reserva(&a);
-        assert!(!p.exists() && !a.exists() && obras.join("Next").is_dir() && obras.join("planta (2).dwg").is_file());
+
+        // Corrida: depois da reserva, outro processo troca o temporário por um arquivo dele no mesmo caminho.
+        let t = reservar_temporaria(&obras, false).unwrap();
+        fs::rename(&t.caminho, obras.join("guardado")).unwrap(); // o original continua vivo, sem reaproveitar o número
+        fs::write(&t.caminho, b"substituto").unwrap();
+        soltar(&t);
+        assert_eq!(fs::read(&t.caminho).unwrap(), b"substituto", "a limpeza não apaga o substituto");
+        let caminho = t.caminho.clone();
+        assert!(publicar(t, &obras, "outra.dwg", false).is_err(), "não publica o substituto");
+        assert!(caminho.is_file() && !obras.join("outra.dwg").exists());
+
+        let p = reservar_temporaria(&obras, true).unwrap();
+        let pasta = publicar(p, &obras, "Next", true).unwrap();
+        assert_eq!(pasta, obras.join("Next (2)"));
+        let _ = fs::remove_dir_all(&r);
+    }
+
+    #[test]
+    fn marca_pega_troca_por_item_igual_de_mesmo_tamanho_e_data() {
+        let r = raiz("marca");
+        let obras = r.join("Obras");
+        let planta = obras.join("planta.dwg");
+        let quando = fs::metadata(&planta).unwrap().modified().unwrap();
+        let antes = marca_de(&obras).unwrap();
+        assert_eq!(antes, marca_de(&obras).unwrap(), "estável sem mudança");
+        fs::rename(&planta, r.join("guardado.dwg")).unwrap();
+        fs::write(&planta, b"x").unwrap();
+        fs::File::options().write(true).open(&planta).unwrap().set_modified(quando).unwrap();
+        assert_ne!(marca_de(&obras).unwrap(), antes, "mesmo nome, tamanho e data, outro objeto");
+        assert!(conferir_marca(&obras, Some(&antes)).unwrap_err().contains("mudou"));
+        assert!(desfazer_copia(&s(&obras), Some(&antes), &[r.clone()]).unwrap_err().contains("mudou"));
+        assert!(obras.join("Next").is_dir() && planta.is_file(), "a recusa não mexeu em nada");
         let _ = fs::remove_dir_all(&r);
     }
 
@@ -439,20 +585,6 @@ mod testes {
     }
 
     #[test]
-    fn marca_muda_quando_a_arvore_muda() {
-        let r = raiz("marca");
-        let obras = r.join("Obras");
-        let antes = marca_de(&obras).unwrap();
-        assert!(antes.pasta && antes.itens == 3 && antes.bytes == 1);
-        fs::write(obras.join("Next").join("novo.txt"), b"abc").unwrap();
-        let depois = marca_de(&obras).unwrap();
-        assert_ne!(antes, depois);
-        assert_eq!((depois.itens, depois.bytes), (4, 4));
-        assert!(conferir_marca(&obras, Some(&antes)).is_err() && conferir_marca(&obras, Some(&depois)).is_ok());
-        let _ = fs::remove_dir_all(&r);
-    }
-
-    #[test]
     fn nao_mexe_na_raiz_nem_fora_dela() {
         let r = raiz("limites");
         let pastas = [r.join("Obras")];
@@ -460,7 +592,7 @@ mod testes {
         assert!(conferir_item(&s(&r.join("Destino")), &pastas).is_err(), "fora");
         assert!(mover(&s(&r.join("Obras").join("planta.dwg")), &s(&r.join("Destino")), &pastas).is_err());
         let planta = r.join("Obras").join("planta.dwg");
-        assert!(desfazer_mover(&s(&r.join("Destino").join("x.dwg")), &s(&planta), marca_de(&planta).as_ref(), &pastas).is_err());
+        assert!(desfazer_mover(&s(&r.join("Destino").join("x.dwg")), &s(&planta), marca_raiz(&planta).as_ref(), &pastas).is_err());
         let _ = fs::remove_dir_all(&r);
     }
 }

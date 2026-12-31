@@ -17,7 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::explorador_acoes::{caminho_simples, mover_para_livre, reservar, soltar_reserva};
+use crate::explorador_acoes::{caminho_simples, publicar, reservar_temporaria, soltar};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limites {
@@ -207,29 +207,30 @@ pub fn extrair(arquivo: &Path, pai: &Path, nome: &str, lim: &Limites) -> Result<
     }
     conferir_nomes(&nomes)?;
     let lim = teto_de_bytes(pai, lim)?;
-    let temp = reservar(pai, ".nordtool-extraindo", true)?;
-    let feito = rodar(&["-xkf", &arq, "-C", &caminho_simples(&temp)], &lim, false, Some(&temp), "o Windows não conseguiu extrair: arquivo com senha, estragado, com itens repetidos ou formato que esta versão do Windows não abre")
-        .and_then(|_| conferir_arvore(&temp, &lim))
-        .and_then(|_| mover_para_livre(&temp, pai, nome, true));
-    if feito.is_err() {
-        soltar_reserva(&temp);
+    let temp = reservar_temporaria(pai, true)?;
+    let feito = rodar(&["-xkf", &arq, "-C", &caminho_simples(&temp.caminho)], &lim, false, Some(&temp.caminho), "o Windows não conseguiu extrair: arquivo com senha, estragado, com itens repetidos ou formato que esta versão do Windows não abre")
+        .and_then(|_| conferir_arvore(&temp.caminho, &lim));
+    if let Err(e) = feito {
+        soltar(&temp);
+        return Err(e);
     }
-    feito
+    publicar(temp, pai, nome, true)
 }
 
 /// Compacta `item` (de dentro de `pai`) num arquivo temporário próprio e publica como `nome_final`, sem sobrescrever.
-pub fn compactar(item: &Path, pai: &Path, nome_final: &str, formato: &str, ext: &str, lim: &Limites) -> Result<PathBuf, String> {
+pub fn compactar(item: &Path, pai: &Path, nome_final: &str, formato: &str, lim: &Limites) -> Result<PathBuf, String> {
     let entrada = item.file_name().ok_or("item sem nome")?.to_string_lossy().into_owned();
     // O tar lê "@nome" como outro arquivo e "-nome" como opção, então esses vão com "./".
     let entrada = if entrada.starts_with(['-', '@']) { format!("./{entrada}") } else { entrada };
     let lim = teto_de_bytes(pai, lim)?;
-    let temp = reservar(pai, &format!(".nordtool-compactando.{ext}"), false)?;
-    let feito = rodar(&["--format", formato, "-cf", &caminho_simples(&temp), "-C", &caminho_simples(pai), &entrada], &lim, false, Some(&temp), "o Windows não conseguiu compactar: algum arquivo pode estar aberto em outro programa")
-        .and_then(|_| mover_para_livre(&temp, pai, nome_final, false));
-    if feito.is_err() {
-        soltar_reserva(&temp);
+    let mut temp = reservar_temporaria(pai, false)?;
+    temp.arquivo = None; // o tar grava pelo caminho no mesmo objeto (sem trocar o arquivo), conferido ao publicar
+    let feito = rodar(&["--format", formato, "-cf", &caminho_simples(&temp.caminho), "-C", &caminho_simples(pai), &entrada], &lim, false, Some(&temp.caminho), "o Windows não conseguiu compactar: algum arquivo pode estar aberto em outro programa");
+    if let Err(e) = feito {
+        soltar(&temp);
+        return Err(e);
     }
-    feito
+    publicar(temp, pai, nome_final, false)
 }
 
 /// Lê o arquivo inteiro sem gravar nada (o tar confere as somas de cada item), com teto de bytes e de tempo.
@@ -341,11 +342,11 @@ mod testes {
         fs::create_dir_all(p.join("Obra")).unwrap();
         fs::write(p.join("Obra").join("planta.txt"), "x".repeat(5000)).unwrap();
         fs::write(p.join("Obra.tar"), b"de outra pessoa").unwrap();
-        let alvo = compactar(&p.join("Obra"), &p, "Obra.tar", "ustar", "tar", &PADRAO).unwrap();
+        let alvo = compactar(&p.join("Obra"), &p, "Obra.tar", "ustar", &PADRAO).unwrap();
         assert_eq!(alvo, p.join("Obra (2).tar"));
         assert_eq!(fs::read(p.join("Obra.tar")).unwrap(), b"de outra pessoa");
         assert!(testar(&alvo, &PADRAO).is_ok());
-        assert!(compactar(&p.join("Obra"), &p, "Obra.tar", "ustar", "tar", &Limites { bytes: 100, ..PADRAO }).is_err());
+        assert!(compactar(&p.join("Obra"), &p, "Obra.tar", "ustar", &Limites { bytes: 100, ..PADRAO }).is_err());
         assert_eq!(so(&p), ["Obra", "Obra (2).tar", "Obra.tar"], "o temporário da que falhou foi apagado");
         let _ = fs::remove_dir_all(&p);
     }
