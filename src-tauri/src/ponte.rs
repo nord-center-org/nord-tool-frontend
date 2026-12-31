@@ -154,15 +154,20 @@ pub enum Desfazer {
     Menu { anterior: bool },
 }
 
+/// O objeto no disco: volume e número do arquivo no Windows (dispositivo e inode nos outros sistemas).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Id {
+    pub volume: u64,
+    pub indice: u64,
+}
+
 /// Identidade de um item no momento da ação (E019): sem ela, ou se ela mudou, o desfazer recusa, para não mexer
-/// num item diferente que passou a ocupar o mesmo caminho. Numa pasta, soma a árvore inteira.
+/// num item diferente que passou a ocupar o mesmo caminho. `arvore` é o sha256 de cada item (caminho, objeto,
+/// tamanho e data) numa cópia; vazio em mover e renomear, onde vale só o objeto.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Marca {
-    pub pasta: bool,
-    pub itens: u64,
-    pub bytes: u64,
-    /// Maior data de mudança, em nanossegundos desde 1970.
-    pub modificado: u64,
+    pub id: Id,
+    pub arvore: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
