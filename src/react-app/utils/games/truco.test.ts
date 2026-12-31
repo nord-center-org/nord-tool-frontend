@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   aplicarAcaoTruco, criarBaralhoTruco, criarEstadoTruco, forcaCartaTruco,
-  proximaManilha, timeDoJogador, type CartaTruco,
+  proximaManilha, proximaMaoTruco, timeDoJogador, type CartaTruco,
 } from "./truco.ts";
 
 test("o baralho tem 40 cartas únicas", () => {
@@ -77,4 +77,20 @@ test("aposta aceita vira o novo valor mínimo da mão", () => {
   const aceitou = aplicarAcaoTruco(pediu, { tipo: "aceitar", jogador: pediu.proximo });
   assert.equal(aceitou.pendente, false);
   assert.equal(aceitou.valorAceito, 3);
+});
+
+test("terceira vaza aceita cartas dos jogadores restantes e a partida chega ao alvo", () => {
+  for (const variante of ["paulista", "mineiro"] as const) {
+    for (const semente of [1, 42, 999]) for (const jogadores of [2, 4, 6] as const) {
+      let e = criarEstadoTruco({ semente, variante, jogadores, alvo: 6 });
+      for (let t = 0; t < 4000 && e.vencedor === null; t++) {
+        if (e.encerrada) { e = proximaMaoTruco(e, t * 31 + 7); continue; }
+        const n = aplicarAcaoTruco(e, e.pendente ? { tipo: "aceitar", jogador: e.proximo } : { tipo: "jogar", jogador: e.proximo, indice: 0 });
+        assert.notEqual(n, e, `jogada recusada (${variante}, semente ${semente}, ${jogadores} jogadores, vaza ${e.vazas.length})`);
+        assert.ok(n.vazas.length <= 3);
+        e = n;
+      }
+      assert.notEqual(e.vencedor, null);
+    }
+  }
 });
