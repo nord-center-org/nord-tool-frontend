@@ -1,10 +1,15 @@
 //! Explorador de arquivos (SPEC-40 E019), parte 3: copiar, mover, renomear e mandar para a lixeira, sempre dentro das
 //! pastas da pessoa, sem sobrescrever nada e com cada ação no registro da ponte (E007). Copiar, mover e renomear
 //! podem ser desfeitos pelo registro; o que vai para a lixeira volta pela Lixeira do Windows.
+//! Correção de segurança (revisão do Bento no #566): o destino é reservado de forma atômica (`create_dir` ou
+//! `create_new`, nunca "ver se existe e depois gravar"), uma falha limpa só o que esta operação criou e o desfazer
+//! confere a identidade do item (`Marca`) antes de mexer.
 
 use std::{
     fs,
+    io::{self, ErrorKind},
     path::{Path, PathBuf},
+    time::UNIX_EPOCH,
 };
 
 use tauri::{AppHandle, Manager};
@@ -12,7 +17,7 @@ use tauri::{AppHandle, Manager};
 use crate::{
     arquivos,
     explorador::{conferir_pasta, MODULO},
-    ponte::{self, Desfazer, Entrada},
+    ponte::{self, Desfazer, Entrada, Marca},
 };
 
 /// Um arquivo ou uma pasta de dentro das raízes; nunca a própria raiz nem um atalho simbólico.
@@ -46,50 +51,129 @@ fn existe(p: &Path) -> bool {
     fs::symlink_metadata(p).is_ok()
 }
 
-/// Um caminho livre na pasta: "Planta.dwg", senão "Planta (2).dwg", "Planta (3).dwg"; pasta ganha o número no fim.
-pub fn destino_livre(pasta: &Path, nome: &str, e_pasta: bool) -> PathBuf {
-    let alvo = pasta.join(nome);
-    if !existe(&alvo) {
-        return alvo;
-    }
+/// Os nomes a tentar, em ordem: "Planta.dwg", "Planta (2).dwg", "Planta (3).dwg"...; pasta ganha o número no fim.
+pub fn candidatos(nome: &str, e_pasta: bool) -> impl Iterator<Item = String> + '_ {
     let p = Path::new(nome);
     let (base, ext) = match (p.file_stem(), p.extension()) {
         (Some(b), Some(e)) if !e_pasta => (b.to_string_lossy().into_owned(), format!(".{}", e.to_string_lossy())),
         _ => (nome.to_string(), String::new()),
     };
-    (2..).map(|i| pasta.join(format!("{base} ({i}){ext}"))).find(|c| !existe(c)).expect("sempre há um nome livre")
+    std::iter::once(nome.to_string()).chain((2..MAX_TENTATIVAS).map(move |i| format!("{base} ({i}){ext}")))
+}
+
+const MAX_TENTATIVAS: u32 = 10_000;
+
+/// Um caminho livre na pasta, só consultado (sem reservar). Para gravar, use `reservar`.
+pub fn destino_livre(pasta: &Path, nome: &str, e_pasta: bool) -> PathBuf {
+    candidatos(nome, e_pasta).map(|c| pasta.join(c)).find(|c| !existe(c)).unwrap_or_else(|| pasta.join(nome))
+}
+
+/// Reserva um nome livre criando, de forma atômica, a pasta (`create_dir`) ou um arquivo vazio (`create_new`). Se
+/// outro processo criou o mesmo nome no meio, tenta o próximo; o que voltar foi criado por esta chamada.
+pub fn reservar(pasta: &Path, nome: &str, e_pasta: bool) -> Result<PathBuf, String> {
+    for c in candidatos(nome, e_pasta) {
+        let alvo = pasta.join(c);
+        let r = if e_pasta { fs::create_dir(&alvo) } else { fs::OpenOptions::new().write(true).create_new(true).open(&alvo).map(|_| ()) };
+        match r {
+            Ok(()) => return Ok(alvo),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            Err(_) => return Err("o Windows não deixou criar o item no destino".into()),
+        }
+    }
+    Err("não achei um nome livre no destino".into())
+}
+
+/// Apaga o que `reservar` criou (e só isso), quando a operação falha no meio.
+pub fn soltar_reserva(alvo: &Path) {
+    let _ = if fs::symlink_metadata(alvo).is_ok_and(|m| m.is_dir()) { fs::remove_dir_all(alvo) } else { fs::remove_file(alvo) };
+}
+
+/// A identidade do item agora: numa pasta, quantos itens, quantos bytes e a mudança mais nova da árvore inteira.
+pub fn marca_de(p: &Path) -> Option<Marca> {
+    fn somar(p: &Path, m: &mut Marca) -> io::Result<()> {
+        let meta = fs::symlink_metadata(p)?;
+        m.itens += 1;
+        let quando = meta.modified()?.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
+        m.modificado = m.modificado.max(quando);
+        if meta.is_dir() {
+            for e in fs::read_dir(p)? {
+                somar(&e?.path(), m)?;
+            }
+        } else {
+            m.bytes += meta.len();
+        }
+        Ok(())
+    }
+    let mut m = Marca { pasta: fs::symlink_metadata(p).ok()?.is_dir(), itens: 0, bytes: 0, modificado: 0 };
+    somar(p, &mut m).ok()?;
+    Some(m)
+}
+
+/// Recusa o desfazer se a ação é de antes da marca ou se o item não é mais o mesmo.
+fn conferir_marca(item: &Path, marca: Option<&Marca>) -> Result<(), String> {
+    match marca {
+        None => Err("esta ação é de antes da conferência de segurança; desfaça pelo Windows se precisar".into()),
+        Some(m) if marca_de(item).as_ref() != Some(m) => Err("o item mudou depois da ação, então o NordTool não vai mexer nele".into()),
+        Some(_) => Ok(()),
+    }
 }
 
 /// Renomeia ou move no mesmo disco e falha se o destino já existir (o `fs::rename` do Windows sobrescreveria).
 #[cfg(windows)]
-fn mover_sem_sobrescrever(de: &Path, para: &Path) -> Result<(), String> {
+fn mover_sem_sobrescrever(de: &Path, para: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
     let largo = |p: &Path| p.as_os_str().encode_wide().chain(Some(0)).collect::<Vec<u16>>();
     let (a, b) = (largo(de), largo(para));
     // SAFETY: os dois vetores terminam em zero e vivem até o fim da chamada; flags 0 = não sobrescrever nem copiar entre discos.
     if unsafe { MoveFileExW(a.as_ptr(), b.as_ptr(), 0) } == 0 {
-        return Err("não deu para mover: já existe um item com esse nome ou é outro disco (aí, copie e mande o original para a lixeira)".into());
+        return Err(io::Error::last_os_error());
     }
     Ok(())
 }
 
 #[cfg(not(windows))]
-fn mover_sem_sobrescrever(de: &Path, para: &Path) -> Result<(), String> {
+fn mover_sem_sobrescrever(de: &Path, para: &Path) -> io::Result<()> {
     if existe(para) {
-        return Err("já existe um item com esse nome".into());
+        return Err(ErrorKind::AlreadyExists.into());
     }
-    fs::rename(de, para).map_err(|_| "não deu para mover".to_string())
+    fs::rename(de, para)
 }
 
-fn copiar_tudo(de: &Path, para: &Path) -> std::io::Result<()> {
-    if !de.is_dir() {
+fn erro_ao_mover(e: io::Error) -> String {
+    if e.kind() == ErrorKind::AlreadyExists {
+        "já existe um item com esse nome".into()
+    } else {
+        "não deu para mover: em outro disco, copie e mande o original para a lixeira".into()
+    }
+}
+
+/// Move para o primeiro nome livre; quem decide se está livre é o próprio Windows, na hora de mover.
+fn mover_para_livre(de: &Path, pasta: &Path, nome: &str, e_pasta: bool) -> Result<PathBuf, String> {
+    for c in candidatos(nome, e_pasta) {
+        let alvo = pasta.join(c);
+        match mover_sem_sobrescrever(de, &alvo) {
+            Ok(()) => return Ok(alvo),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(erro_ao_mover(e)),
+        }
+    }
+    Err("não achei um nome livre no destino".into())
+}
+
+/// Copia para dentro do que foi reservado: um arquivo vai por cima do arquivo vazio que a reserva criou; numa pasta,
+/// cada subpasta nasce com `create_dir` dentro da pasta nova (que é desta operação). Atalhos simbólicos ficam de fora.
+fn copiar_para(de: &Path, para: &Path, criada: bool) -> io::Result<()> {
+    if !fs::symlink_metadata(de)?.is_dir() {
         return fs::copy(de, para).map(|_| ());
     }
-    fs::create_dir(para)?;
-    for e in fs::read_dir(de)?.flatten() {
+    if !criada {
+        fs::create_dir(para)?;
+    }
+    for e in fs::read_dir(de)? {
+        let e = e?;
         if !e.file_type()?.is_symlink() {
-            copiar_tudo(&e.path(), &para.join(e.file_name()))?;
+            copiar_para(&e.path(), &para.join(e.file_name()), false)?;
         }
     }
     Ok(())
@@ -106,11 +190,11 @@ pub fn copiar(caminho: &str, destino: &str, pastas: &[PathBuf]) -> Result<PathBu
     if pasta.starts_with(&origem) {
         return Err("não dá para copiar uma pasta para dentro dela mesma".into());
     }
-    let alvo = destino_livre(&pasta, &nome_de(&origem)?, origem.is_dir());
-    copiar_tudo(&origem, &alvo).map_err(|_| {
-        let _ = if alvo.is_dir() { fs::remove_dir_all(&alvo) } else { fs::remove_file(&alvo) };
-        "o Windows não deixou copiar".to_string()
-    })?;
+    let alvo = reservar(&pasta, &nome_de(&origem)?, origem.is_dir())?;
+    if copiar_para(&origem, &alvo, true).is_err() {
+        soltar_reserva(&alvo);
+        return Err("o Windows não deixou copiar".into());
+    }
     Ok(alvo)
 }
 
@@ -124,8 +208,7 @@ pub fn mover(caminho: &str, destino: &str, pastas: &[PathBuf]) -> Result<(PathBu
     if origem.parent() == Some(pasta.as_path()) {
         return Err("o item já está nessa pasta".into());
     }
-    let alvo = destino_livre(&pasta, &nome_de(&origem)?, origem.is_dir());
-    mover_sem_sobrescrever(&origem, &alvo)?;
+    let alvo = mover_para_livre(&origem, &pasta, &nome_de(&origem)?, origem.is_dir())?;
     Ok((origem, alvo))
 }
 
@@ -136,22 +219,26 @@ pub fn renomear(caminho: &str, novo: &str, pastas: &[PathBuf]) -> Result<(PathBu
     if alvo == origem {
         return Err("o nome é o mesmo".into());
     }
-    mover_sem_sobrescrever(&origem, &alvo)?;
+    mover_sem_sobrescrever(&origem, &alvo).map_err(erro_ao_mover)?;
     Ok((origem, alvo))
 }
 
-/// Desfaz um mover ou renomear: volta `para` ao lugar `de`, se `de` continua livre e dentro das pastas da pessoa.
-pub fn desfazer_mover(de: &str, para: &str, pastas: &[PathBuf]) -> Result<(), String> {
+/// Desfaz um mover ou renomear: volta `para` ao lugar `de`, se é o mesmo item, `de` continua livre e dentro das
+/// pastas da pessoa.
+pub fn desfazer_mover(de: &str, para: &str, marca: Option<&Marca>, pastas: &[PathBuf]) -> Result<(), String> {
     let atual = conferir_item(para, pastas)?;
+    conferir_marca(&atual, marca)?;
     let antigo = PathBuf::from(de);
     let pai = antigo.parent().ok_or("caminho antigo sem pasta")?;
     conferir_pasta(&pai.to_string_lossy(), pastas)?;
-    mover_sem_sobrescrever(&atual, &antigo)
+    mover_sem_sobrescrever(&atual, &antigo).map_err(erro_ao_mover)
 }
 
-/// Desfaz uma cópia mandando a cópia para a lixeira (nada é apagado de vez).
-pub fn desfazer_copia(caminho: &str, pastas: &[PathBuf]) -> Result<(), String> {
-    lixeira(&conferir_item(caminho, pastas)?)
+/// Desfaz uma cópia mandando a cópia para a lixeira (nada é apagado de vez), só se a cópia não mudou.
+pub fn desfazer_copia(caminho: &str, marca: Option<&Marca>, pastas: &[PathBuf]) -> Result<(), String> {
+    let item = conferir_item(caminho, pastas)?;
+    conferir_marca(&item, marca)?;
+    lixeira(&item)
 }
 
 /// O caminho sem o prefixo \\?\ que o canonicalize põe no Windows (o SHFileOperation e o tar.exe não o aceitam).
@@ -219,7 +306,7 @@ pub async fn agir<T: Send + 'static>(
 #[tauri::command]
 pub async fn explorador_copiar(app: AppHandle, caminho: String, destino: String) -> Result<Entrada, String> {
     agir(&app, MODULO, "arq.escrever", move |p| copiar(&caminho, &destino, p), |alvo| {
-        (format!("Copiou {} no explorador", nome_de(&alvo).unwrap_or_default()), Some(Desfazer::Copia { caminho: texto(&alvo) }))
+        (format!("Copiou {} no explorador", nome_de(&alvo).unwrap_or_default()), Some(Desfazer::Copia { marca: marca_de(&alvo), caminho: texto(&alvo) }))
     })
     .await
 }
@@ -228,7 +315,7 @@ pub async fn explorador_copiar(app: AppHandle, caminho: String, destino: String)
 #[tauri::command]
 pub async fn explorador_mover(app: AppHandle, caminho: String, destino: String) -> Result<Entrada, String> {
     agir(&app, MODULO, "arq.escrever", move |p| mover(&caminho, &destino, p), |(de, para)| {
-        (format!("Moveu {} no explorador", nome_de(&para).unwrap_or_default()), Some(Desfazer::Mover { de: texto(&de), para: texto(&para) }))
+        (format!("Moveu {} no explorador", nome_de(&para).unwrap_or_default()), Some(Desfazer::Mover { marca: marca_de(&para), de: texto(&de), para: texto(&para) }))
     })
     .await
 }
@@ -238,7 +325,7 @@ pub async fn explorador_mover(app: AppHandle, caminho: String, destino: String) 
 pub async fn explorador_renomear(app: AppHandle, caminho: String, nome: String) -> Result<Entrada, String> {
     agir(&app, MODULO, "arq.escrever", move |p| renomear(&caminho, &nome, p), |(de, para)| {
         let resumo = format!("Renomeou {} para {}", nome_de(&de).unwrap_or_default(), nome_de(&para).unwrap_or_default());
-        (resumo, Some(Desfazer::Mover { de: texto(&de), para: texto(&para) }))
+        (resumo, Some(Desfazer::Mover { marca: marca_de(&para), de: texto(&de), para: texto(&para) }))
     })
     .await
 }
@@ -297,14 +384,71 @@ mod testes {
         let (de, para) = renomear(&s(&planta), "Planta A.dwg", &pastas).unwrap();
         assert!(!de.exists() && para.is_file());
         assert!(renomear(&s(&para), "planta (2).dwg", &pastas).is_err(), "não sobrescreve");
-        desfazer_mover(&s(&de), &s(&para), &pastas).unwrap();
+        let marca = marca_de(&para);
+        assert!(desfazer_mover(&s(&de), &s(&para), None, &pastas).is_err(), "sem marca não desfaz");
+        desfazer_mover(&s(&de), &s(&para), marca.as_ref(), &pastas).unwrap();
         assert!(planta.is_file());
 
         let (de, para) = mover(&s(&planta), &s(&r.join("Destino")), &pastas).unwrap();
         assert_eq!(para, r.join("Destino").join("planta.dwg"));
         assert!(mover(&s(&para), &s(&r.join("Destino")), &pastas).is_err(), "já está nessa pasta");
-        desfazer_mover(&s(&de), &s(&para), &pastas).unwrap();
+        let marca = marca_de(&para);
+        fs::write(&para, b"outro arquivo no mesmo caminho").unwrap();
+        assert!(desfazer_mover(&s(&de), &s(&para), marca.as_ref(), &pastas).is_err(), "item mudou: não desfaz");
+        assert!(para.is_file() && !planta.exists());
+        desfazer_mover(&s(&de), &s(&para), marca_de(&para).as_ref(), &pastas).unwrap();
         assert!(planta.is_file() && !para.exists());
+        let _ = fs::remove_dir_all(&r);
+    }
+
+    #[test]
+    fn reserva_cria_o_nome_e_pula_o_que_ja_existe() {
+        let r = raiz("reserva");
+        let obras = r.join("Obras");
+        fs::write(obras.join("planta (2).dwg"), b"de outra pessoa").unwrap();
+        let a = reservar(&obras, "planta.dwg", false).unwrap();
+        assert_eq!(a, obras.join("planta (3).dwg"));
+        assert_eq!(fs::read(&a).unwrap().len(), 0, "criado vazio por esta chamada");
+        assert_eq!(fs::read(obras.join("planta (2).dwg")).unwrap(), b"de outra pessoa", "o que existia fica igual");
+        let p = reservar(&obras, "Next", true).unwrap();
+        assert_eq!(p, obras.join("Next (2)"));
+        assert!(p.is_dir() && obras.join("Next").is_dir());
+        soltar_reserva(&p);
+        soltar_reserva(&a);
+        assert!(!p.exists() && !a.exists() && obras.join("Next").is_dir() && obras.join("planta (2).dwg").is_file());
+        let _ = fs::remove_dir_all(&r);
+    }
+
+    #[test]
+    fn copias_ao_mesmo_tempo_nunca_caem_no_mesmo_nome() {
+        let r = raiz("corrida");
+        fs::write(r.join("Obras").join("planta.dwg"), vec![7u8; 200_000]).unwrap();
+        let pastas = std::sync::Arc::new([r.clone()]);
+        let fios: Vec<_> = (0..8)
+            .map(|_| {
+                let (pastas, origem, destino) = (pastas.clone(), s(&r.join("Obras").join("planta.dwg")), s(&r.join("Destino")));
+                std::thread::spawn(move || copiar(&origem, &destino, &pastas[..]).unwrap())
+            })
+            .collect();
+        let mut feitos: Vec<PathBuf> = fios.into_iter().map(|f| f.join().unwrap()).collect();
+        feitos.sort();
+        feitos.dedup();
+        assert_eq!(feitos.len(), 8, "cada cópia ganhou o seu nome");
+        assert!(feitos.iter().all(|f| fs::read(f).unwrap() == vec![7u8; 200_000]), "nenhuma cópia por cima de outra");
+        let _ = fs::remove_dir_all(&r);
+    }
+
+    #[test]
+    fn marca_muda_quando_a_arvore_muda() {
+        let r = raiz("marca");
+        let obras = r.join("Obras");
+        let antes = marca_de(&obras).unwrap();
+        assert!(antes.pasta && antes.itens == 3 && antes.bytes == 1);
+        fs::write(obras.join("Next").join("novo.txt"), b"abc").unwrap();
+        let depois = marca_de(&obras).unwrap();
+        assert_ne!(antes, depois);
+        assert_eq!((depois.itens, depois.bytes), (4, 4));
+        assert!(conferir_marca(&obras, Some(&antes)).is_err() && conferir_marca(&obras, Some(&depois)).is_ok());
         let _ = fs::remove_dir_all(&r);
     }
 
@@ -315,7 +459,8 @@ mod testes {
         assert!(conferir_item(&s(&r.join("Obras")), &pastas).is_err(), "raiz");
         assert!(conferir_item(&s(&r.join("Destino")), &pastas).is_err(), "fora");
         assert!(mover(&s(&r.join("Obras").join("planta.dwg")), &s(&r.join("Destino")), &pastas).is_err());
-        assert!(desfazer_mover(&s(&r.join("Destino").join("x.dwg")), &s(&r.join("Obras").join("planta.dwg")), &pastas).is_err());
+        let planta = r.join("Obras").join("planta.dwg");
+        assert!(desfazer_mover(&s(&r.join("Destino").join("x.dwg")), &s(&planta), marca_de(&planta).as_ref(), &pastas).is_err());
         let _ = fs::remove_dir_all(&r);
     }
 }

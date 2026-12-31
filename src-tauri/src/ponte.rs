@@ -146,12 +146,23 @@ pub fn conferir_motor(motor: &Motor, pasta_motores: &Path) -> Result<PathBuf, St
 pub enum Desfazer {
     Atalho { anterior: Option<String> },
     Inicio { anterior: bool },
-    /// E019: volta `para` ao lugar `de` (mover e renomear no explorador).
-    Mover { de: String, para: String },
-    /// E019: manda para a lixeira a cópia feita pelo explorador.
-    Copia { caminho: String },
+    /// E019: volta `para` ao lugar `de` (mover e renomear no explorador). `marca` confere que é o mesmo item.
+    Mover { de: String, para: String, #[serde(default)] marca: Option<Marca> },
+    /// E019: manda para a lixeira a cópia feita pelo explorador. `marca` confere que a cópia não mudou.
+    Copia { caminho: String, #[serde(default)] marca: Option<Marca> },
     /// E020: volta o menu de contexto dos compactados como estava (`anterior` = ligado antes).
     Menu { anterior: bool },
+}
+
+/// Identidade de um item no momento da ação (E019): sem ela, ou se ela mudou, o desfazer recusa, para não mexer
+/// num item diferente que passou a ocupar o mesmo caminho. Numa pasta, soma a árvore inteira.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Marca {
+    pub pasta: bool,
+    pub itens: u64,
+    pub bytes: u64,
+    /// Maior data de mudança, em nanossegundos desde 1970.
+    pub modificado: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
