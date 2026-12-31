@@ -1,7 +1,7 @@
 // Identifica mídia distribuída pelo Vite e seus consumidores, independentemente
 // do manifesto de procedência. Inclui assets de dependências comuns, imports
 // estáticos e pontos de entrada opcionais de cada jogo; não segue rotas alheias.
-const EXT = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico|ktx2?|dds|mp3|wav|ogg|oga|opus|m4a|aac|flac|aiff|mp4|webm|mov|glb|gltf|obj|fbx|stl|ttf|otf|woff2?|eot)(?:\.(?:gz|br|zst))?$/i;
+const EXT = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico|ktx2?|dds|hdr|exr|tga|tiff?|mp3|wav|ogg|oga|opus|m4a|aac|flac|aiff|mid|midi|mp4|webm|mov|glb|gltf|obj|fbx|stl|ttf|otf|woff2?|eot)(?:\.(?:gz|br|zst))?$/i;
 export const eMidia = p => typeof p === "string" && EXT.test(p);
 const JOGOS = "src/react-app/components/games/jogos/";
 const PAGINA = "src/react-app/pages/Games.tsx";
@@ -40,6 +40,7 @@ export function consumidoresDoBuild(manifest, ids) {
     // shell estático pode ela própria importar mídia sob demanda no jogo.
     const opcionais = new Set();
     for (const k of mapa.get(id)) visitar(k, id, opcionais, true);
+    for (const k of manifest[PAGINA]?.dynamicImports ?? []) if (!k.startsWith(JOGOS)) visitar(k, id, opcionais, true);
   }
   return { erros: [...new Set(erros)], arquivos: [...arquivos].map(([path, jogos]) => ({ path, consumidores: [...jogos].sort() })).sort((a,b) => a.path.localeCompare(b.path)) };
 }

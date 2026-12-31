@@ -1,0 +1,45 @@
+import { eMidia } from "./ativos-games-build.mjs";
+const RAIZ = "games-player/";
+const EMULACAO = /^(?:snes|ps2)\//;
+const ROM = /\.(?:rom|sfc|smc|nes|iso|chd|cue|bin|bios|zip|7z|rar)$/i;
+// "paths" vem da enumeração independente do build público, não dos registros.
+// "referencias" vem dos HTML/CSS/chunks alcançáveis e dos scripts públicos do jogo.
+export function consumidoresPublicos({ paths, referencias, ids }) {
+  const validos = new Set(ids), erros = [], mapa = new Map(), publicos = new Set(paths);
+  function incluir(path, consumidores) {
+    if (!publicos.has(path)) { erros.push(`mídia pública referenciada ausente: ${path}`); return; }
+    if (!mapa.has(path)) mapa.set(path, new Set());
+    for (const id of consumidores) {
+      if (!validos.has(id)) erros.push(`${path}: consumidor desconhecido: ${id}`);
+      else mapa.get(path).add(id);
+    }
+  }
+  for (const path of paths) {
+    if (!path.startsWith(RAIZ)) continue;
+    const rel = path.slice(RAIZ.length);
+    if (ROM.test(rel)) { erros.push(`arquivo de mídia/ROM/arquivo binário não permitido no player: ${path}`); continue; }
+    if (!eMidia(rel)) continue;
+    if (EMULACAO.test(rel)) { erros.push(`${path}: mídia de emulação exige classificação e origem próprias`); continue; }
+    // Capas seguem os IDs estáveis. O SVG histórico de 1945 pertence a run.
+    const capa = /^capas\/([^/]+)\./.exec(rel)?.[1];
+    const idPasta = rel.split("/")[0];
+    const id = capa === "1945-esquadrao" ? "run" : capa ?? (idPasta === "wilddraw" ? "limiar" : validos.has(idPasta) ? idPasta : null);
+    if (id && !validos.has(id)) { erros.push(`${path}: capa sem ID conhecido`); continue; }
+    incluir(path,id ? [id] : ids); // Compartilhado/sem pasta de jogo: atribuição conservadora a todos.
+  }
+  for (const ref of referencias) {
+    const { path, consumidores } = ref;
+    if (eMidia(path)) incluir(path, consumidores);
+  }
+  return { erros: [...new Set(erros)], arquivos: [...mapa].map(([path,jogos])=>({path:`public/${path}`,consumidores:[...jogos].sort()})).sort((a,b)=>a.path.localeCompare(b.path)) };
+}
+// Busca nomes exatos, inclusive em strings/CSS/HTML. Um caminho com prefixo
+// variável fora de games-player precisa de evidência/revisão adicional.
+export function referenciasPublicas(texto, paths, consumidores) {
+  const achados = new Set();
+  for (const path of paths.filter(eMidia)) if (texto.includes(`/${path}`)) achados.add(path);
+  for (const match of texto.matchAll(/(?:["'`(=])\/?(games-player\/[a-z0-9_./%-]+)(?=["'`)?#\s])/gi)) {
+    if (eMidia(match[1])) achados.add(match[1]);
+  }
+  return [...achados].map(path=>({path,consumidores}));
+}
