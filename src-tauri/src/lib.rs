@@ -1,9 +1,10 @@
 //! Casca do NordTool para Windows (SPEC-40 E001). A tela é o mesmo build do Web, embutido no exe;
 //! o lado nativo expõe o cofre do Windows (E001) e a bandeja, o início com o Windows e o atalho global (E006).
-//! As outras funções entram pela ponte segura da E007.
+//! Toda função nova passa pela ponte segura da E007 (`ponte.rs`): permissão por módulo, registro e desfazer.
 
 mod bandeja;
 mod cofre;
+mod ponte;
 
 use tauri::WindowEvent;
 use tauri_plugin_global_shortcut::ShortcutState;
@@ -23,6 +24,7 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            ponte::validar_catalogo(&ponte::CATALOGO)?;
             bandeja::montar(app.handle())?;
             // A janela nasce escondida (tauri.conf); só fica na bandeja quando o Windows abriu o NordTool sozinho.
             if !std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
@@ -42,7 +44,12 @@ pub fn run() {
             cofre::cofre_apagar,
             bandeja::exe_preferencias,
             bandeja::exe_inicio,
-            bandeja::exe_atalho
+            bandeja::exe_atalho,
+            bandeja::ponte_permissoes,
+            bandeja::ponte_definir,
+            bandeja::ponte_registro,
+            bandeja::ponte_motores,
+            bandeja::ponte_desfazer
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");
