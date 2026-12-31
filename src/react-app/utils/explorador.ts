@@ -1,0 +1,94 @@
+/**
+ * Regras puras do explorador de arquivos do Exe (SPEC-40 E019): o que o Exe devolve (src-tauri/src/explorador.rs),
+ * as abas de cada painel e o tamanho legível. A tela fica em pages/FerramentaExplorador.tsx.
+ */
+
+export interface RaizExplorador { nome: string; caminho: string }
+export interface ItemExplorador { nome: string; caminho: string; pasta: boolean; tamanho: number; modificado: number }
+export interface PastaExplorador { caminho: string; trilha: RaizExplorador[]; itens: ItemExplorador[]; cortada: boolean }
+
+/** Uma aba: a pasta aberta nela. */
+export interface Aba { id: number; caminho: string }
+/** Um painel: as abas e qual está aberta. */
+export interface Painel { abas: Aba[]; ativa: number }
+
+export const MAX_ABAS = 8;
+
+const ehRaiz = (x: unknown): x is RaizExplorador =>
+  !!x && typeof x === "object" && typeof (x as RaizExplorador).nome === "string" && typeof (x as RaizExplorador).caminho === "string";
+
+const ehItem = (x: unknown): x is ItemExplorador => {
+  const i = x as ItemExplorador;
+  return ehRaiz(x) && typeof i.pasta === "boolean" && Number.isFinite(i.tamanho) && Number.isFinite(i.modificado);
+};
+
+/** As raízes que vieram do Exe; vazio fora do Exe ou com a permissão desligada. */
+export function lerRaizes(v: unknown): RaizExplorador[] {
+  return Array.isArray(v) ? v.filter(ehRaiz) : [];
+}
+
+/** A pasta que veio do Exe, ou null se a resposta não tem o formato esperado. */
+export function lerPasta(v: unknown): PastaExplorador | null {
+  const p = v as PastaExplorador | null;
+  if (!p || typeof p !== "object" || typeof p.caminho !== "string" || !Array.isArray(p.itens) || !Array.isArray(p.trilha)) return null;
+  return { caminho: p.caminho, trilha: p.trilha.filter(ehRaiz), itens: p.itens.filter(ehItem), cortada: p.cortada === true };
+}
+
+/** Painel novo com uma aba na pasta dada. */
+export function painelNovo(caminho: string, id: number): Painel {
+  return { abas: [{ id, caminho }], ativa: id };
+}
+
+/** Abre uma aba nova na pasta, ao lado da ativa, até 8 abas por painel (a mais antiga, que não seja a ativa, sai). */
+export function abrirAba(p: Painel, caminho: string, id: number): Painel {
+  let abas = [...p.abas];
+  const pos = abas.findIndex(a => a.id === p.ativa);
+  abas.splice(pos + 1, 0, { id, caminho });
+  if (abas.length > MAX_ABAS) {
+    const sai = abas.find(a => a.id !== p.ativa && a.id !== id);
+    abas = abas.filter(a => a !== sai);
+  }
+  return { abas, ativa: id };
+}
+
+/** Fecha a aba; a vizinha da direita (ou da esquerda) fica ativa. A última aba nunca fecha. */
+export function fecharAba(p: Painel, id: number): Painel {
+  if (p.abas.length <= 1) return p;
+  const pos = p.abas.findIndex(a => a.id === id);
+  if (pos < 0) return p;
+  const abas = p.abas.filter(a => a.id !== id);
+  const ativa = p.ativa === id ? abas[Math.min(pos, abas.length - 1)].id : p.ativa;
+  return { abas, ativa };
+}
+
+/** Troca a pasta da aba ativa. */
+export function navegar(p: Painel, caminho: string): Painel {
+  return { ...p, abas: p.abas.map(a => (a.id === p.ativa ? { ...a, caminho } : a)) };
+}
+
+export function abaAtiva(p: Painel): Aba {
+  return p.abas.find(a => a.id === p.ativa) ?? p.abas[0];
+}
+
+/** "1,5 MB", "820 KB", "12 bytes". */
+export function tamanhoLegivel(bytes: number): string {
+  if (bytes < 1024) return `${bytes} ${bytes === 1 ? "byte" : "bytes"}`;
+  const unidades = ["KB", "MB", "GB", "TB"];
+  let v = bytes / 1024;
+  let u = 0;
+  while (v >= 1024 && u < unidades.length - 1) { v /= 1024; u++; }
+  return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v)} ${unidades[u]}`;
+}
+
+/** O nome que a aba mostra: o último pedaço do caminho. */
+export function nomeDaPasta(caminho: string): string {
+  const partes = caminho.replace(/^\\\\\?\\/, "").split(/[\\/]/).filter(Boolean);
+  return partes[partes.length - 1] ?? caminho;
+}
+
+/** Filtra os itens da pasta pelo texto digitado, sem acento e sem diferença de maiúsculas. */
+export function filtrarItens(itens: ItemExplorador[], texto: string): ItemExplorador[] {
+  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const t = norm(texto.trim());
+  return t ? itens.filter(i => norm(i.nome).includes(t)) : itens;
+}

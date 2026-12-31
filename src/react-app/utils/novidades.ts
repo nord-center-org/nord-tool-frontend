@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-explorador-de-arquivos",
+    data: "2026-12-31",
+    titulo: "Explorador de arquivos no Windows",
+    texto: "No NordTool para Windows, Ferramentas → Explorador de arquivos mostra as pastas do computador em abas e em dois painéis lado a lado, com filtro pelo nome. Duplo clique abre o arquivo e Ctrl+Enter mostra ele na pasta.",
+    onde: { rotulo: "Ferramentas → Explorador de arquivos", caminho: "/ferramentas/explorador" },
+  },
+  {
     id: "2026-12-31-paleta-favoritos",
     data: "2026-12-31",
     titulo: "Paleta com favoritos e o que você mais usa",

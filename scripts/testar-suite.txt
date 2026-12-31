@@ -282,3 +282,4 @@ src/react-app/utils/meuComputador.test.ts
 src/react-app/utils/presencaExe.test.ts
 src/react-app/utils/paleta.test.ts
 src/react-app/utils/paletaPreferencias.test.ts
+src/react-app/utils/explorador.test.ts

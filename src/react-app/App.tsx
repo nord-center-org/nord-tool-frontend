@@ -71,6 +71,7 @@ const FerramentaEditorImagem = lazy(() => import("@/react-app/pages/FerramentaEd
 const FerramentaEditorVideo = lazy(() => import("@/react-app/pages/FerramentaEditorVideo"));
 const FerramentaEditorAudio = lazy(() => import("@/react-app/pages/FerramentaEditorAudio"));
 const FerramentaDesign = lazy(() => import("@/react-app/pages/FerramentaDesign"));
+const FerramentaExplorador = lazy(() => import("@/react-app/pages/FerramentaExplorador"));
 
 /** Telas públicas (cadastro, senha, e-mail): aviso simples enquanto o pedaço chega, em vez de tela em branco. */
 function CarregandoPublica() {
@@ -175,6 +176,7 @@ export default function App() {
             <Route path="ferramentas/editor-video" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorVideo /></Suspense>} />
             <Route path="ferramentas/editor-audio" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorAudio /></Suspense>} />
             <Route path="ferramentas/design" element={<Suspense fallback={<CarregandoTela />}><FerramentaDesign /></Suspense>} />
+            <Route path="ferramentas/explorador" element={<Suspense fallback={<CarregandoTela />}><FerramentaExplorador /></Suspense>} />
             <Route path="organizacional/controle-chaves" element={<Suspense fallback={<CarregandoTela />}><ControleChavesPage /></Suspense>} />
             <Route path="treinamentos" element={<Suspense fallback={<CarregandoTela />}><Treinamentos /></Suspense>} />
             <Route path="organizacional/fvs" element={<Suspense fallback={<CarregandoTela />}><Fvs /></Suspense>} />

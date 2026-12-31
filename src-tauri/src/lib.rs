@@ -6,6 +6,7 @@ mod admin;
 mod arquivos;
 mod bandeja;
 mod cofre;
+mod explorador;
 mod paleta;
 mod ponte;
 
@@ -64,7 +65,9 @@ pub fn run() {
             paleta::paleta_programas,
             paleta::paleta_abrir,
             arquivos::arquivos_buscar,
-            arquivos::arquivos_abrir
+            arquivos::arquivos_abrir,
+            explorador::explorador_raizes,
+            explorador::explorador_listar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as TecladoReact } from "react";
+import { ArrowUp, ChevronRight, Columns2, Download, File, Folder, FolderOpen, Loader2, Plus, RefreshCw, X } from "lucide-react";
+
+import { invocadorExe } from "@/react-app/utils/appExe";
+import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
+import {
+  abaAtiva, abrirAba, fecharAba, filtrarItens, lerPasta, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
+  type ItemExplorador, type Painel, type PastaExplorador, type RaizExplorador,
+} from "@/react-app/utils/explorador";
+
+let proximoId = 1;
+const novoId = () => proximoId++;
+
+const dataCurta = (ms: number) =>
+  ms ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(ms)) : "";
+
+/** Um painel do explorador: abas, caminho clicável, filtro e a lista da pasta da aba ativa. */
+function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex" }: {
+  painel: Painel; mudar: (p: Painel) => void; raizes: RaizExplorador[]; foco: boolean; aoFocar: () => void; classe?: string;
+}) {
+  const [pasta, setPasta] = useState<PastaExplorador | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  const [filtro, setFiltro] = useState("");
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [versao, setVersao] = useState(0);
+  const caminho = abaAtiva(painel).caminho;
+
+  useEffect(() => {
+    const exe = invocadorExe();
+    if (!exe) return;
+    let vivo = true;
+    setCarregando(true);
+    exe("explorador_listar", { caminho })
+      .then(v => { if (vivo) { setPasta(lerPasta(v)); setErro(null); } })
+      .catch(e => { if (vivo) { setPasta(null); setErro(typeof e === "string" ? e : "Não deu para abrir esta pasta."); } })
+      .finally(() => { if (vivo) setCarregando(false); });
+    return () => { vivo = false; };
+  }, [caminho, versao]);
+
+  const abrirItem = async (item: ItemExplorador, naPasta = false) => {
+    if (item.pasta && !naPasta) { mudar(navegar(painel, item.caminho)); setFiltro(""); return; }
+    try {
+      await invocadorExe()?.("arquivos_abrir", { caminho: item.caminho, naPasta });
+    } catch (e) {
+      setErro(typeof e === "string" ? e : "Não deu para abrir o arquivo.");
+    }
+  };
+
+  const itens = filtrarItens(pasta?.itens ?? [], filtro);
+  const pai = pasta && pasta.trilha.length > 1 ? pasta.trilha[pasta.trilha.length - 2] : null;
+
+  const tecla = (e: TecladoReact<HTMLDivElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "t") { e.preventDefault(); mudar(abrirAba(painel, caminho, novoId())); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "w") { e.preventDefault(); mudar(fecharAba(painel, painel.ativa)); }
+    else if (e.key === "Backspace" && pai && (e.target as HTMLElement).tagName !== "INPUT") { e.preventDefault(); mudar(navegar(painel, pai.caminho)); }
+  };
+
+  return (
+    <div onKeyDown={tecla} onMouseDown={aoFocar} onFocus={aoFocar}
+      className={`${classe} min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-white ${foco ? "border-blue-300" : "border-slate-200"}`}>
+      <div role="tablist" aria-label="Abas" className="flex items-center gap-1 overflow-x-auto border-b border-slate-100 bg-slate-50 px-2 pt-2">
+        {painel.abas.map(a => (
+          <div key={a.id} className={`flex items-center rounded-t-lg text-xs ${a.id === painel.ativa ? "bg-white font-bold text-slate-800" : "text-slate-500"}`}>
+            <button type="button" role="tab" aria-selected={a.id === painel.ativa} onClick={() => mudar({ ...painel, ativa: a.id })}
+              className="flex max-w-40 items-center gap-1.5 truncate px-3 py-1.5"><Folder className="h-3.5 w-3.5 shrink-0" />{nomeDaPasta(a.caminho)}</button>
+            {painel.abas.length > 1 && (
+              <button type="button" onClick={() => mudar(fecharAba(painel, a.id))} aria-label={`Fechar a aba ${nomeDaPasta(a.caminho)}`}
+                className="mr-1 rounded p-0.5 text-slate-400 hover:bg-slate-100"><X className="h-3 w-3" /></button>
+            )}
+          </div>
+        ))}
+        <button type="button" onClick={() => mudar(abrirAba(painel, caminho, novoId()))} aria-label="Nova aba (Ctrl+T)" title="Nova aba (Ctrl+T)"
+          className="rounded p-1 text-slate-400 hover:bg-slate-100"><Plus className="h-3.5 w-3.5" /></button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2">
+        <select aria-label="Pasta raiz" value={pasta?.trilha[0]?.caminho ?? ""} onChange={e => mudar(navegar(painel, e.target.value))}
+          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700">
+          {raizes.map(r => <option key={r.caminho} value={r.caminho}>{r.nome}</option>)}
+        </select>
+        <button type="button" disabled={!pai} onClick={() => pai && mudar(navegar(painel, pai.caminho))} aria-label="Pasta de cima"
+          className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
+        <nav aria-label="Caminho" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto text-xs text-slate-600">
+          {pasta?.trilha.map((t, n) => (
+            <span key={t.caminho} className="flex shrink-0 items-center">
+              {n > 0 && <ChevronRight className="h-3 w-3 text-slate-300" />}
+              <button type="button" onClick={() => mudar(navegar(painel, t.caminho))} className="rounded px-1 hover:bg-slate-100">{t.nome}</button>
+            </span>
+          ))}
+        </nav>
+        <input value={filtro} onChange={e => setFiltro(e.target.value)} placeholder="Filtrar" aria-label="Filtrar nesta pasta"
+          className="w-28 rounded-lg border border-slate-200 px-2 py-1 text-xs outline-none focus:border-blue-300" />
+        <button type="button" onClick={() => setVersao(v => v + 1)} aria-label="Atualizar" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
+          <RefreshCw className={`h-4 w-4 ${carregando ? "animate-spin" : ""}`} />
+        </button>
+      </div>
+      {erro && <p role="alert" className="mx-3 mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{erro}</p>}
+      <ul role="listbox" aria-label="Arquivos e pastas" className="min-h-0 flex-1 overflow-y-auto py-1 text-sm">
+        {pasta && itens.length === 0 && <li className="px-4 py-3 text-xs text-slate-400">{filtro ? "Nada com esse nome aqui." : "Pasta vazia."}</li>}
+        {itens.map(i => (
+          <li key={i.caminho} role="option" aria-selected={selecionado === i.caminho}>
+            <button type="button" onClick={() => setSelecionado(i.caminho)} onDoubleClick={() => void abrirItem(i)}
+              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void abrirItem(i, e.ctrlKey || e.metaKey); } }}
+              className={`grid w-full grid-cols-[1fr_auto_auto] items-center gap-3 px-3 py-1.5 text-left ${selecionado === i.caminho ? "bg-blue-50 text-blue-800" : "text-slate-700 hover:bg-slate-50"}`}>
+              <span className="flex min-w-0 items-center gap-2 truncate">
+                {i.pasta ? <Folder className="h-4 w-4 shrink-0 text-amber-500" /> : <File className="h-4 w-4 shrink-0 text-slate-400" />}{i.nome}
+              </span>
+              <span className="text-xs text-slate-400">{i.pasta ? "" : tamanhoLegivel(i.tamanho)}</span>
+              <span className="hidden text-xs text-slate-400 sm:inline">{dataCurta(i.modificado)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {pasta?.cortada && <p className="border-t border-slate-100 px-3 py-1.5 text-[11px] text-slate-400">Mostrando os primeiros 5.000 itens.</p>}
+    </div>
+  );
+}
+
+/**
+ * Explorador de arquivos (SPEC-40 E019, parte 1): abas e painel duplo sobre as pastas da pessoa, no NordTool para
+ * Windows. Duplo clique ou Enter abre; Ctrl+Enter mostra o arquivo na pasta; Ctrl+T e Ctrl+W abrem e fecham abas.
+ */
+export default function FerramentaExplorador() {
+  const [raizes, setRaizes] = useState<RaizExplorador[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [paineis, setPaineis] = useState<Painel[]>([]);
+  const [duplo, setDuplo] = useState(true);
+  const [foco, setFoco] = useState(0);
+  const iniciado = useRef(false);
+  const exe = invocadorExe();
+
+  useEffect(() => {
+    if (!exe || iniciado.current) return;
+    iniciado.current = true;
+    exe("explorador_raizes")
+      .then(v => {
+        const r = lerRaizes(v);
+        setRaizes(r);
+        if (r.length > 0) setPaineis([painelNovo(r[0].caminho, novoId()), painelNovo((r[2] ?? r[0]).caminho, novoId())]);
+      })
+      .catch(e => setErro(typeof e === "string" ? e : "Não deu para abrir o explorador."));
+  }, [exe]);
+
+  const mudarPainel = useCallback((n: number) => (p: Painel) => setPaineis(ps => ps.map((x, i) => (i === n ? p : x))), []);
+
+  if (!exe) {
+    return (
+      <div className="mx-auto max-w-lg py-8">
+        <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="flex items-center gap-3">
+            <div className="rounded-2xl bg-blue-50 p-3 text-blue-600"><FolderOpen className="h-6 w-6" /></div>
+            <h1 className="text-xl font-bold text-slate-800">Explorador de arquivos</h1>
+          </div>
+          <p className="text-sm text-slate-600">O explorador abre as pastas do computador, por isso só funciona no NordTool para Windows.</p>
+          <a href={ENDERECO_EXE} className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-sm font-bold text-white hover:bg-slate-700">
+            <Download className="h-4 w-4" />Baixar o Exe para Windows
+          </a>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-[calc(100vh-6rem)] flex-col gap-3 py-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="flex items-center gap-2 text-lg font-bold text-slate-800"><FolderOpen className="h-5 w-5 text-blue-600" />Explorador de arquivos</h1>
+        <button type="button" onClick={() => setDuplo(d => !d)} aria-pressed={duplo} title="Painel duplo"
+          className={`hidden items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold md:inline-flex ${duplo ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600"}`}>
+          <Columns2 className="h-4 w-4" />Painel duplo
+        </button>
+      </div>
+      {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+      {!raizes && !erro && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</p>}
+      {raizes && raizes.length === 0 && <p className="text-sm text-slate-500">Nenhuma das pastas da pessoa existe neste computador.</p>}
+      {raizes && paineis.length > 0 && (
+        <div className="flex min-h-0 flex-1 gap-3">
+          {paineis.slice(0, duplo ? 2 : 1).map((p, n) => (
+            <PainelExplorador key={n} painel={p} mudar={mudarPainel(n)} raizes={raizes} foco={foco === n} aoFocar={() => setFoco(n)}
+              classe={n === 1 ? "hidden md:flex" : "flex"} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
