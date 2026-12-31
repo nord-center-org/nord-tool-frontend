@@ -21,15 +21,15 @@ test("33 jogos, ids únicos, 1 a 8 jogadores", () => {
 test("os 31 jogos públicos usam exclusivamente os nomes escolhidos, sem sufixo Nord-Edition", () => {
   const aprovados = {
     fighter: "Stray Bullet", fps: "Pixel Shot", ritmo: "Fire Pick", batata: "Hot Potato",
-    bombas: "Bombardeio", caos: "Fast and Furious", cartas: "Four Colors", chefao: "Great Colossus",
+    bombas: "Bombardeio", caos: "Redline", cartas: "Four Colors", chefao: "Great Colossus",
     coroa: "Usurper", mineracao: "Dinamite Rush", espacial: "Space Run", cozinha: "Chaotic Kitchen",
-    defesa: "Tower Defense", encaixe: "Tetris", masmorra: "Dungeon Knight", futebol: "Street Soccer",
+    defesa: "Tower Defense", encaixe: "Gridlock", masmorra: "Dungeon Knight", futebol: "Street Soccer",
     naval: "Naval war", horda: "Last Horde", tycoon: "New Business", kart: "Nord Kart",
     domino: "Dominó", micro: "Nord Grand Prix", run: "1945", parkour: "Parkour", pescaria: "Deep fishing",
-    arkanoid: "Arkanoid", hexagonos: "Splef Paf", tanques: "Tank war", torres: "Worms", limiar: "Wilddraw", truco: "Truco",
+    arkanoid: "Quebra-Tijolos", hexagonos: "Splef Paf", tanques: "Tank war", torres: "Trench: Artillery Tactics", limiar: "Wilddraw", truco: "Truco",
   };
   assert.deepEqual(Object.fromEntries(JOGOS_DA_VITRINE.map(j => [j.id, j.nome])), aprovados);
-  const proibidos = /krunker|gta|overcooked|uno\b|bomberman|mario|tetris|fall guys|battleship/i;
+  const proibidos = /krunker|gta|overcooked|uno\b|bomberman|mario|tetris|fall guys|battleship|fast and furious|worms|arkanoid|arka-nord|apex run|blockline/i;
   for (const j of JOGOS) {
     assert.ok(!proibidos.test(j.resumo), j.id);
     if (!(j.id in aprovados)) assert.ok(!proibidos.test(j.nome), j.nome);
@@ -43,6 +43,7 @@ test("SPEC-37: os nomes antigos do lote liberado não voltam ao catálogo, à bu
     tycoon: ["Banco imobiliário", "New Business"], fps: ["Krunker", "Pixel Shot"], horda: ["Call of zombie", "Last Horde"],
     kart: ["Nord Kart Deluxe", "Nord Kart"], mineracao: ["Dynamike Rush", "Dinamite Rush"], chefao: ["Big Boss", "Great Colossus"],
     run: ["1945", "1945"], bombas: ["Bomberman", "Bombardeio"], hexagonos: ["Splef", "Splef Paf"],
+    caos: ["Fast and Furious", "Redline"], encaixe: ["Tetris", "Gridlock"], torres: ["Worms", "Trench: Artillery Tactics"], arkanoid: ["Arkanoid", "Quebra-Tijolos"],
   };
   const { NOVIDADES } = await import("../novidades.ts");
   const textos = [...JOGOS.flatMap(j => [j.nome, j.resumo, ...j.regras, ...j.controles, ...j.modos]), ...NOVIDADES.flatMap(n => [n.titulo, n.texto])];

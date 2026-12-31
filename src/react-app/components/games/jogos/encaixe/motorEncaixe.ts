@@ -49,7 +49,7 @@ function miniPeca(pintar: PintarPeca, tipo: TipoPeca, cx: number, cy: number, t:
  */
 export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoEncaixe, tema: TemaEncaixe, ganchos: GanchosMotor, segundos?: number): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Tabuleiros do Tetris");
+  canvas.setAttribute("aria-label", "Tabuleiros do Gridlock");
   canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;

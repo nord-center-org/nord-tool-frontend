@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { nomeJogo } from "./catalogo.ts";
 import { LIMITE_JOGOS_RECENTES, comNomesAtuais, lerJogosRecentes, registrarJogoRecente, type JogoRecente } from "./jogosRecentes.ts";
 
 function fixture() {
@@ -52,4 +53,16 @@ test("recente nativo antigo mostra o nome atual pelo ID, sem mudar a chave guard
     [privado.chave, "Disco privado"],
   ]);
   assert.match(s.dados.get("nord-games-recentes-v1:123") ?? "", /Nome antigo/);
+});
+
+test("nomes P4 resolvem antigos recentes sem alterar IDs, saves nem jogos importados", () => {
+  const s = fixture();
+  const antigos = [["caos", "Fast and Furious", "Redline"], ["encaixe", "Tetris", "Gridlock"], ["torres", "Worms", "Trench: Artillery Tactics"], ["arkanoid", "Arkanoid", "Quebra-Tijolos"]] as const;
+  registrarJogoRecente(s, "123", { ...privado, nome: "Tetris importado" });
+  for (const [id, antigo] of antigos) registrarJogoRecente(s, "123", { chave: "nativo-" + id, tipo: "nord", nome: antigo });
+  const antes = s.dados.get("nord-games-recentes-v1:123");
+  const atuais = comNomesAtuais(lerJogosRecentes(s, "123"), nomeJogo);
+  for (const [id, , nome] of antigos) assert.equal(atuais.find(j => j.chave === "nativo-" + id)?.nome, nome);
+  assert.equal(atuais.find(j => j.chave === privado.chave)?.nome, "Tetris importado");
+  assert.equal(s.dados.get("nord-games-recentes-v1:123"), antes);
 });

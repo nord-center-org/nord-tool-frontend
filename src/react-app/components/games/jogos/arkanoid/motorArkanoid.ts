@@ -11,7 +11,7 @@ export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mo
   const eu=vagas.findIndex(v=>!v.bot&&v.controle===undefined&&v.gamepad===undefined);
   const local=privada>=0?privada:telaPrincipal?-1:Math.max(0,eu);
   const canvas=document.createElement("canvas");
-  canvas.setAttribute("aria-label","Arena Arkanoid");
+  canvas.setAttribute("aria-label","Arena Quebra-Tijolos");
   canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx=canvas.getContext("2d")!;
