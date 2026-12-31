@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SETORES, VOLTAS, novaPartidaEspacial, passoEspacial, pontosEspacial } from "./espacial.ts";
+import { SETORES, VOLTAS, novaPartidaEspacial, passoEspacial, pontosEspacial, entradaEspacial } from "./espacial.ts";
 
 const P = { direcao: null, a: false, b: false } as const;
 
@@ -102,4 +102,32 @@ test("coleta simultanea concede um cristal e corrida preserva a ordem dos aneis"
   passoEspacial(corrida,[P]);
   assert.equal(n.anel,2);
   assert.equal(n.pontos,50);
+});
+
+
+test("Space Run: legacy directions and diagonal analog split steering and thrust",()=>{
+ assert.deepEqual(entradaEspacial({direcao:"esquerda",a:true,b:false}),{giro:-1,empuxo:1,freio:0,atira:false});
+ assert.deepEqual(entradaEspacial({direcao:"cima",a:false,b:false,eixoX:.4,eixoY:-.7}),{giro:.4,empuxo:.7,freio:0,atira:false});
+ assert.deepEqual(entradaEspacial({direcao:"direita",a:false,b:true,eixoX:4,eixoY:.5}),{giro:1,empuxo:0,freio:.5,atira:true});
+ assert.deepEqual(entradaEspacial({direcao:null,a:false,b:false,eixoX:NaN,eixoY:Infinity}),{giro:0,empuxo:0,freio:0,atira:false});
+});
+
+test("Space Run: axes influence only the assigned nave in eight-player simulation",()=>{
+ const jogadores=Array.from({length:8},()=>({bot:null}));
+ const base=novaPartidaEspacial({modo:"corrida",setor:"nebulosa",semente:93,jogadores});
+ const e=novaPartidaEspacial({modo:"corrida",setor:"nebulosa",semente:93,jogadores});
+ for(const estado of [base,e]){estado.naves[5].x=28;estado.naves[5].y=15;} // no other nave in range of the shot
+ const entradas=jogadores.map(()=>({...P} as import("./bombas.ts").Entrada));
+ entradas[5]={direcao:"cima",a:false,b:true,eixoX:.5,eixoY:-.6};
+ passoEspacial(base,[]);passoEspacial(e,entradas);
+ for(let i=0;i<8;i++)if(i!==5)assert.deepEqual(e.naves[i],base.naves[i]);
+ assert.ok(Math.abs(e.naves[5].ang-base.naves[5].ang-.0375)<1e-10);
+ assert.ok(Math.hypot(e.naves[5].vx,e.naves[5].vy)>Math.hypot(base.naves[5].vx,base.naves[5].vy));
+ assert.deepEqual(e.tiros.map(t=>t.dono),[5]);
+});
+
+test("Space Run: analog brake is proportional and neutral restores coasting",()=>{
+ const criar=()=>{const e=novaPartidaEspacial({modo:"corrida",setor:"nebulosa",semente:93,jogadores:[{bot:null}]});e.naves[0].vx=.15;return e};
+ const x=criar(),y=criar(),z=criar();passoEspacial(x,[P]);passoEspacial(y,[{...P,eixoY:.5,eixoX:0}]);passoEspacial(z,[{direcao:"baixo",a:false,b:false}]);
+ assert.ok(x.naves[0].vx>y.naves[0].vx&&y.naves[0].vx>z.naves[0].vx);
 });
