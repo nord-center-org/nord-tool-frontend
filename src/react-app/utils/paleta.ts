@@ -1,0 +1,153 @@
+/**
+ * Regras puras da paleta de comandos (SPEC-40 E016): telas do NordTool, calculadora e conversões de unidade.
+ * A paleta abre com Ctrl+K no Web e no Apk, e com Alt+Espaço no Exe (src-tauri/src/paleta.rs).
+ */
+import { buscarNoMenu, normalizarBusca, type GrupoNavegacao } from "./navegacao.ts";
+
+export type ResultadoPaleta =
+  | { tipo: "tela"; titulo: string; grupo: string; path: string }
+  | { tipo: "conta"; titulo: string; valor: string }
+  | { tipo: "conversao"; titulo: string; valor: string };
+
+export const MAX_TELAS = 8;
+
+const numero = (n: number) =>
+  new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 }).format(Math.abs(n) < 1e-12 ? 0 : n);
+
+/**
+ * Calculadora sem eval: + - * / ^, parênteses, % como "por cento" e vírgula ou ponto como decimal.
+ * Devolve null quando o texto não é uma conta (precisa ter ao menos um operador) ou quando a conta não fecha.
+ */
+export function calcular(texto: string): number | null {
+  const entrada = texto.replace(/\s+/g, "").replace(/×/g, "*").replace(/÷/g, "/");
+  if (!entrada || !/^[\d.,+\-*/^%()]+$/.test(entrada) || !/[+\-*/^%]/.test(entrada.replace(/^-/, ""))) return null;
+  let i = 0;
+  const ver = () => entrada[i];
+
+  function primario(): number {
+    if (ver() === "(") {
+      i++;
+      const v = soma();
+      if (ver() !== ")") throw new Error("parêntese aberto");
+      i++;
+      return v;
+    }
+    if (ver() === "-") { i++; return -primario(); }
+    if (ver() === "+") { i++; return primario(); }
+    const m = /^\d+(?:[.,]\d+)?/.exec(entrada.slice(i));
+    if (!m) throw new Error("número esperado");
+    i += m[0].length;
+    let v = Number(m[0].replace(",", "."));
+    if (ver() === "%") { i++; v /= 100; }
+    return v;
+  }
+  function potencia(): number {
+    const base = primario();
+    if (ver() === "^") { i++; return base ** potencia(); }
+    return base;
+  }
+  function produto(): number {
+    let v = potencia();
+    while (ver() === "*" || ver() === "/") {
+      const op = entrada[i++];
+      const d = potencia();
+      if (op === "/" && d === 0) throw new Error("divisão por zero");
+      v = op === "*" ? v * d : v / d;
+    }
+    return v;
+  }
+  function soma(): number {
+    let v = produto();
+    while (ver() === "+" || ver() === "-") {
+      const op = entrada[i++];
+      const d = produto();
+      v = op === "+" ? v + d : v - d;
+    }
+    return v;
+  }
+
+  try {
+    const v = soma();
+    return i === entrada.length && Number.isFinite(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+type Unidade = { dimensao: string; fator: number; nome: string };
+
+/** Fator para a unidade base de cada dimensão (m, m², m³, kg). Temperatura é à parte. */
+const UNIDADES: Record<string, Unidade> = {
+  mm: { dimensao: "comprimento", fator: 0.001, nome: "mm" },
+  cm: { dimensao: "comprimento", fator: 0.01, nome: "cm" },
+  m: { dimensao: "comprimento", fator: 1, nome: "m" },
+  km: { dimensao: "comprimento", fator: 1000, nome: "km" },
+  pol: { dimensao: "comprimento", fator: 0.0254, nome: "pol" },
+  in: { dimensao: "comprimento", fator: 0.0254, nome: "pol" },
+  pe: { dimensao: "comprimento", fator: 0.3048, nome: "pés" },
+  pes: { dimensao: "comprimento", fator: 0.3048, nome: "pés" },
+  ft: { dimensao: "comprimento", fator: 0.3048, nome: "pés" },
+  cm2: { dimensao: "área", fator: 1e-4, nome: "cm²" },
+  m2: { dimensao: "área", fator: 1, nome: "m²" },
+  ha: { dimensao: "área", fator: 1e4, nome: "ha" },
+  km2: { dimensao: "área", fator: 1e6, nome: "km²" },
+  ml: { dimensao: "volume", fator: 1e-6, nome: "mL" },
+  l: { dimensao: "volume", fator: 1e-3, nome: "L" },
+  m3: { dimensao: "volume", fator: 1, nome: "m³" },
+  g: { dimensao: "massa", fator: 1e-3, nome: "g" },
+  kg: { dimensao: "massa", fator: 1, nome: "kg" },
+  t: { dimensao: "massa", fator: 1000, nome: "t" },
+};
+
+const TEMPERATURA: Record<string, string> = { c: "°C", f: "°F", k: "K" };
+
+function chaveDaUnidade(u: string): string {
+  return normalizarBusca(u).replace("²", "2").replace("³", "3").replace(/^°/, "").replace(/\.$/, "");
+}
+
+function paraCelsius(v: number, u: string): number {
+  return u === "c" ? v : u === "f" ? (v - 32) * 5 / 9 : v - 273.15;
+}
+
+function deCelsius(v: number, u: string): number {
+  return u === "c" ? v : u === "f" ? v * 9 / 5 + 32 : v + 273.15;
+}
+
+/** "2,5 m em cm", "10 ha para m2", "30 c em f": o valor convertido, ou null quando o texto não é uma conversão. */
+export function converter(texto: string): { valor: number; de: string; para: string } | null {
+  const m = /^\s*(-?\d+(?:[.,]\d+)?)\s*([a-zA-Z°][a-zA-Z0-9°²³.]*)\s+(?:em|para|pra|to|->|=)\s+([a-zA-Z°][a-zA-Z0-9°²³.]*)\s*$/i.exec(texto);
+  if (!m) return null;
+  const valor = Number(m[1].replace(",", "."));
+  const de = chaveDaUnidade(m[2]);
+  const para = chaveDaUnidade(m[3]);
+  if (TEMPERATURA[de] && TEMPERATURA[para]) {
+    return { valor: deCelsius(paraCelsius(valor, de), para), de: TEMPERATURA[de], para: TEMPERATURA[para] };
+  }
+  const a = UNIDADES[de];
+  const b = UNIDADES[para];
+  if (!a || !b || a.dimensao !== b.dimensao) return null;
+  return { valor: (valor * a.fator) / b.fator, de: a.nome, para: b.nome };
+}
+
+/** Os resultados da paleta para o que a pessoa digitou: conta e conversão primeiro, depois as telas que ela pode abrir. */
+export function resultadosDaPaleta(termo: string, grupos: GrupoNavegacao[]): ResultadoPaleta[] {
+  const saida: ResultadoPaleta[] = [];
+  const conta = calcular(termo);
+  if (conta !== null) saida.push({ tipo: "conta", titulo: `${termo.trim()} =`, valor: numero(conta) });
+  const conv = converter(termo);
+  if (conv) saida.push({ tipo: "conversao", titulo: `${termo.trim()} =`, valor: `${numero(conv.valor)} ${conv.para}` });
+  if (!termo.trim() || (conta === null && !conv)) {
+    for (const g of buscarNoMenu(grupos, termo)) {
+      for (const i of g.items) {
+        if (saida.length >= MAX_TELAS) return saida;
+        saida.push({ tipo: "tela", titulo: i.label, grupo: g.title, path: i.path });
+      }
+    }
+  }
+  return saida;
+}
+
+/** Ctrl+K ou Cmd+K abre a paleta no Web e no Apk com teclado. */
+export function eAtalhoDaPaleta(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">): boolean {
+  return (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k";
+}

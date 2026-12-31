@@ -20,6 +20,7 @@ import { EVENTO_DAVI, criarContadorToques } from "@/react-app/utils/segredo";
 import { alternarGrupo, grupoDaRota, lerGruposAbertos, rotaFavorita, salvarGruposAbertos } from "@/react-app/utils/menuLateral";
 import { alternarFavorito, itensFavoritos, lerFavoritosLocais, limparFavoritos, salvarFavoritosLocais } from "@/react-app/utils/menuFavoritos";
 import { GRUPOS_NAVEGACAO, buscarNoMenu, gruposPermitidos, type ItemNavegacao } from "@/react-app/utils/navegacao";
+import PaletaComandos from "@/react-app/components/PaletaComandos";
 import { ENDERECO_APK, abertoComoApp, mostrarBotaoAppAndroid, mostrarGuiaIphone } from "@/react-app/utils/appAndroid";
 import AvisoReinstalarApp from "@/react-app/components/appAndroid/AvisoReinstalarApp";
 import InstalarIphone from "@/react-app/components/appAndroid/InstalarIphone";
@@ -404,6 +405,7 @@ export default function Layout() {
       </main>
       <GatinhoSecreto />
       <BotaoSac />
+      <PaletaComandos grupos={gruposVisiveis} />
       {tutorial && <Tutorial key={location.pathname} tutorial={tutorial} raiz={raizDoTutorial} onPasso={prepararPasso} onFechar={fecharTutorial} />}
     </div>
     </NovidadesSacProvider>
