@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-meu-computador",
+    data: "2026-12-31",
+    titulo: "Meu computador",
+    texto: "Uma tela nova mostra em quais computadores o NordTool para Windows está aberto, com a versão de cada um e o aviso quando precisa atualizar. Ela funciona no site e no app.",
+    onde: { rotulo: "Configurações → Meu computador", caminho: "/conta/computadores" },
+  },
+  {
     id: "2026-12-30-logo-nova",
     data: "2026-12-30",
     titulo: "Logo nova do NordTool",
