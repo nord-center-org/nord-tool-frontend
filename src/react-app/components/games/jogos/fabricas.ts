@@ -106,7 +106,7 @@ export async function fabricaDoMotor(jogo: string): Promise<FabricaMotor | null>
     }
     case "micro": {
       const m = await import("./micro/MotorMicro");
-      return (c, v, modo, pista, g) => m.criarMotorMicro(c, v, modo as "voltas" | "copa", pista as "oficina" | "cafe" | "brinquedo", g);
+      return (c, v, modo, pista, g) => m.criarMotorMicro(c, v, modo as "voltas" | "copa", pista as import("@/react-app/utils/games/microCorrida").PistaMicro, g);
     }
     case "arkanoid": {
       const m = await import("./arkanoid/motorArkanoid");
