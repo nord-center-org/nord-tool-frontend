@@ -79,3 +79,15 @@ commands.allow = ["arquivos_buscar"]
 identifier = "allow-arquivos-abrir"
 description = "Abre um arquivo achado na paleta, ou mostra o arquivo na pasta."
 commands.allow = ["arquivos_abrir"]
+
+# Explorador de arquivos (SPEC-40 E019): raízes e conteúdo das pastas da pessoa.
+
+[[permission]]
+identifier = "allow-explorador-raizes"
+description = "Lista as pastas raiz do explorador de arquivos."
+commands.allow = ["explorador_raizes"]
+
+[[permission]]
+identifier = "allow-explorador-listar"
+description = "Lista o conteúdo de uma pasta da pessoa no explorador de arquivos."
+commands.allow = ["explorador_listar"]
