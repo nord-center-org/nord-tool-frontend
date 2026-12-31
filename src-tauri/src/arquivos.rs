@@ -23,8 +23,13 @@ const PROFUNDIDADE: usize = 8;
 const VALIDADE: Duration = Duration::from_secs(5 * 60);
 pub const MAX_ACHADOS: usize = 6;
 const PASTAS_IGNORADAS: [&str; 6] = ["node_modules", "appdata", "$recycle.bin", "target", "__pycache__", "venv"];
-/// Arquivos que rodam código: a paleta só mostra na pasta, nunca abre direto.
-const EXECUTAVEIS: [&str; 13] = ["exe", "msi", "bat", "cmd", "com", "scr", "ps1", "vbs", "js", "jse", "wsf", "lnk", "reg"];
+/// Lista positiva do que a paleta abre direto: documentos, desenhos, imagens, áudio e vídeo sem macro nem script.
+/// Qualquer outro tipo (programa, script, atalho, página, arquivo com macro ou desconhecido) só é mostrado na pasta.
+const ABRE_DIRETO: [&str; 42] = [
+    "pdf", "txt", "md", "csv", "rtf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp",
+    "dwg", "dxf", "dwf", "ifc", "rvt", "skp", "kmz", "png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff",
+    "heic", "mp4", "mov", "avi", "mkv", "wmv", "webm", "mp3", "wav", "m4a", "flac", "ogg", "aac",
+];
 
 /// Um arquivo achado: o nome, a pasta em que está (para a pessoa saber qual é) e o caminho completo.
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -164,8 +169,9 @@ pub fn conferir_arquivo(caminho: &str, pastas: &[PathBuf]) -> Result<PathBuf, St
     Ok(real)
 }
 
-pub fn e_executavel(caminho: &Path) -> bool {
-    caminho.extension().and_then(|e| e.to_str()).is_some_and(|e| EXECUTAVEIS.contains(&e.to_lowercase().as_str()))
+/// Só abre direto o que está na lista positiva; sem extensão ou com extensão fora dela, mostra na pasta.
+pub fn abre_direto(caminho: &Path) -> bool {
+    caminho.extension().and_then(|e| e.to_str()).is_some_and(|e| ABRE_DIRETO.contains(&e.to_lowercase().as_str()))
 }
 
 #[cfg(windows)]
@@ -197,15 +203,16 @@ pub async fn arquivos_buscar(app: AppHandle, consulta: String) -> Result<Vec<Arq
     tauri::async_runtime::spawn_blocking(move || buscar(&consulta, &pastas_da_pessoa())).await.map_err(|e| e.to_string())
 }
 
-/// Abre o arquivo no programa padrão, ou mostra na pasta (permissão `processos`), e registra. Um arquivo que roda
-/// código (.exe, .bat e parecidos) só é mostrado na pasta.
+/// Abre o arquivo no programa padrão, ou mostra na pasta (permissão `processos`), e registra. Só abre direto os tipos
+/// da lista positiva `ABRE_DIRETO`; programa, script, atalho, página, arquivo com macro ou tipo desconhecido só é
+/// mostrado na pasta.
 #[tauri::command]
 pub fn arquivos_abrir(app: AppHandle, caminho: String, na_pasta: bool) -> Result<(), String> {
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
     ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "processos")?;
     let real = conferir_arquivo(&caminho, &pastas_da_pessoa())?;
     let texto = real.to_string_lossy().trim_start_matches(r"\\?\").to_string();
-    let mostrar = na_pasta || e_executavel(&real);
+    let mostrar = na_pasta || !abre_direto(&real);
     if mostrar {
         shell("explorer.exe", Some(&format!("/select,\"{texto}\"")))?;
     } else {
@@ -258,7 +265,7 @@ mod testes {
     }
 
     #[test]
-    fn so_aceita_arquivo_de_dentro_das_pastas_e_nao_abre_executavel() {
+    fn so_aceita_arquivo_de_dentro_das_pastas() {
         let p = pasta_teste("conferir");
         let fora = pasta_teste("fora");
         fs::write(p.join("planilha.xlsx"), b"").unwrap();
@@ -268,9 +275,20 @@ mod testes {
         assert!(conferir_arquivo(&fora.join("outro.pdf").to_string_lossy(), &pastas).unwrap_err().contains("fora"));
         assert!(conferir_arquivo(&p.join("Obra Next").to_string_lossy(), &pastas).unwrap_err().contains("só arquivos"));
         assert!(conferir_arquivo(&p.join("..").join("nada.pdf").to_string_lossy(), &pastas).is_err());
-        assert!(e_executavel(Path::new("C:/x/instalar.EXE")) && e_executavel(Path::new("a.bat")));
-        assert!(!e_executavel(Path::new("C:/x/planta.dwg")));
         let _ = fs::remove_dir_all(&p);
         let _ = fs::remove_dir_all(&fora);
+    }
+
+    #[test]
+    fn so_abre_direto_tipos_da_lista_positiva() {
+        for ok in ["C:/x/planta.DWG", "medição.xlsx", "foto.JPG", "relatorio.pdf", "video.Mp4"] {
+            assert!(abre_direto(Path::new(ok)), "{ok} deveria abrir direto");
+        }
+        for nao in [
+            "instalar.EXE", "a.bat", "b.cmd", "c.ps1", "d.vbs", "e.js", "f.hta", "g.cpl", "h.url", "i.lnk", "j.scr",
+            "k.msi", "l.reg", "m.html", "n.svg", "o.xlsm", "p.docm", "q.jar", "r.appref-ms", "t.zip", "sem-extensao", "s.desconhecido",
+        ] {
+            assert!(!abre_direto(Path::new(nao)), "{nao} deveria só ser mostrado na pasta");
+        }
     }
 }
