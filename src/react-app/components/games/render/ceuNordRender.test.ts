@@ -48,3 +48,20 @@ test("aplicar põe céu, sol com sombra, hemisfério e neblina; trocar não dupl
   assert.equal(cena.children.length, 4); solto.destruir();
   assert.equal(cena.children.length, 0); assert.equal(cena.fog, null);
 });
+
+test("trocar preset descarta shadow map e mapPass, e handle antigo não destrói o novo céu",()=>{
+  const cena=new T.Scene(), a=aplicarLuzECeu(cena,"meioDia");
+  const map=new T.WebGLRenderTarget(8,8), pass=new T.WebGLRenderTarget(8,8);
+  a.sol.shadow.map=map; a.sol.shadow.mapPass=pass;
+  let descartados=0;map.addEventListener("dispose",()=>descartados++);pass.addEventListener("dispose",()=>descartados++);
+  const b=aplicarLuzECeu(cena,"noite");assert.equal(descartados,2);
+  const fog=cena.fog;a.destruir();assert.equal(descartados,2);assert.equal(cena.fog,fog);assert.equal(cena.children.length,4);
+  b.destruir();b.destruir();assert.equal(cena.children.length,0);assert.equal(cena.fog,null);
+});
+
+test("noite mantém iluminação suficiente para ler volumes sem virar dia",()=>{
+  const l=PRESETS_LUZ.noite;const luz=new T.Color(l.ceuLuz);const luminancia=luz.r*.2126+luz.g*.7152+luz.b*.0722;
+  assert.ok(l.ambiente*luminancia>.18,"preenchimento noturno legível");
+  assert.ok(l.sol.intensidade<PRESETS_LUZ.meioDia.sol.intensidade);
+  const cena=new T.Scene(),n=aplicarLuzECeu(cena,"noite");assert.match(n.ceu.material.fragmentShader,/nordNoite/);n.destruir();
+});
