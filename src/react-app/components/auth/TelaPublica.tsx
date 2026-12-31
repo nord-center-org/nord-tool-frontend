@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import Mascote, { type Humor } from "@/react-app/components/auth/Mascote";
 import { cenarioDoDia } from "@/react-app/components/home/cenariosCanteiro";
 import CanteiroAbertura from "@/react-app/components/home/CanteiroAbertura";
-import CenaObra from "@/react-app/components/home/CenaObra";
 import { dataComemorativa } from "@/react-app/utils/avatar";
 import { hojeSaoPaulo } from "@/react-app/utils/caixinha";
 import { horaSaoPaulo, periodoDoDia } from "@/react-app/utils/cena";
@@ -45,7 +44,7 @@ export default function TelaPublica({ subtitulo, children, humor = "normal", tre
   const tema = dataComemorativa(hojeSaoPaulo(agora));
   return (
     <div className={`nt-publica-hero relative min-h-screen w-full overflow-hidden font-sans ${semAvatar ? "nt-publica-sem-avatar" : ""} ${emTransicao ? "nt-publica-em-transicao" : ""}`}>
-      <CanteiroAbertura cenario={cenarioDoDia(agora)} periodo={periodo} tema={tema} publico semAtores={semAvatar} piso={semAvatar ? piso : undefined} fallback={<CenaObra periodo={periodo} tema={tema} semAtores={semAvatar} />} />
+      <CanteiroAbertura cenario={cenarioDoDia(agora)} periodo={periodo} tema={tema} publico semAtores={semAvatar} piso={semAvatar ? piso : undefined} />
       {emTransicao && <canvas ref={montagem} className="nt-montagem-login" aria-hidden="true" />}
       {semAvatar && (
         <div className="nt-login-recorte-piso" ref={piso} aria-hidden="true">

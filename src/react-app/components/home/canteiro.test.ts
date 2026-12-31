@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CENAS, duracaoCena, estadoNoTempo } from "../../utils/desfile.ts";
 import { CENARIOS_CANTEIRO, cenarioDoDia } from "./cenariosCanteiro.ts";
@@ -35,5 +36,14 @@ test("pedestres e veículos atravessam o centro do portão e estacionam para den
     assert.ok(portal && Math.abs(portal.x+6.7)<.25);
     assert.ok(curva.every((p,i)=>i===0 || p.z<=curva[i-1].z));
     const fim=posicaoEntrada(0,pedestre); assert.ok(Math.abs(fim.x+6.7)<.001 && Math.abs(fim.z-2.33)<.001 && Math.abs(fim.rotacao-Math.PI/2)<.001);
+  }
+});
+
+
+test("login e Inicio nao retomam a obra 2D legada quando o WebGL falha", () => {
+  for (const arquivo of ["../auth/TelaPublica.tsx", "../../pages/Home.tsx"]) {
+    const codigo = readFileSync(new URL(arquivo, import.meta.url), "utf8");
+    assert.ok(codigo.includes("CanteiroAbertura"));
+    assert.doesNotMatch(codigo, /CenaObra|fallback=\{<CenaObra/);
   }
 });
