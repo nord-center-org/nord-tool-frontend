@@ -5,7 +5,9 @@ type No = { conectados: unknown[]; connect(d: unknown): unknown; gain?: { value:
 const ganhos: No[] = [];
 const fontes: { parado: number; onended: null | (() => void) }[] = [];
 function no(): No { return { conectados: [], connect(d: unknown) { this.conectados.push(d); return d; } }; }
+let tick:(()=>void)|undefined;
 class AudioContextFalso {
+  static atual:AudioContextFalso; constructor(){AudioContextFalso.atual=this;}
   currentTime = 0; sampleRate = 8; state = "running"; destination = no();
   createGain() { const g = no() as No; g.gain = { value: 1, setTargetAtTime(v: number) { this.value = v; }, setValueAtTime(v: number) { this.value = v; }, exponentialRampToValueAtTime() {} } as No["gain"]; ganhos.push(g); return g; }
   createDynamicsCompressor() { return no(); }
@@ -15,7 +17,7 @@ class AudioContextFalso {
   createBufferSource() { const f = Object.assign(no(), { buffer: null, parado: 0, onended: null as null | (() => void), start() {}, stop() { this.parado++; } }); fontes.push(f); return f; }
   resume() { return Promise.resolve(); }
 }
-(globalThis as unknown as { window: unknown }).window = { AudioContext: AudioContextFalso };
+(globalThis as unknown as { window: unknown }).window = { AudioContext: AudioContextFalso, setInterval:(f:()=>void)=>{tick=f;return 1;},clearInterval:()=>{tick=undefined;} };
 const { som } = await import("./sintetizador.ts");
 
 test("os sons passam pelos barramentos e o estado muda só a mistura", () => {
@@ -57,4 +59,12 @@ test("volume não finito mantém o anterior e o mudo para tudo que já foi agend
   assert.equal(som.tocando, 0, "no mudo nada novo é agendado");
   som.definirMudo(false);
   assert.ok(ganhos[0].gain!.value > 0);
+});
+
+test("musica original ignora BPM invalido, pula atraso de aba e para apenas fontes musicais",()=>{
+  som.definirMudo(false);som.destravar();som.definirEstado("jogando");
+  som.clique();const clique=fontes.at(-1)!;const antes=fontes.length;
+  som.tocarMusica(NaN,[]);assert.ok(tick);tick?.();assert.ok(fontes.length>antes);
+  const inicial=fontes.length;AudioContextFalso.atual.currentTime=3600;som.acelerarMusica(-100);tick?.();assert.ok(fontes.length-inicial<=8,"sem milhares de notas acumuladas");
+  const musica=fontes.slice(antes);som.pararMusica();assert.equal(tick,undefined);assert.ok(musica.every(f=>f.parado>=2));assert.equal(clique.parado,1,"SFX nao cancelado");
 });

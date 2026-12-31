@@ -414,6 +414,7 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       return {
         tempo: Math.floor(e.passo / 60),
         alerta: e.jogadores.some(j => j.estado === "caido"),
+        chefe: e.zumbis.some(z=>z.tipo==="chefe"&&z.hp>0),
         jogadores: e.jogadores.map(j => ({
           vivo: j.estado === "vivo",
           texto: j.estado === "caido" ? "caído!" : j.estado === "fora" ? "fora" : `❤${Math.ceil(j.hp)} · $${j.dinheiro} · ${j.abates}☠`,
