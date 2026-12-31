@@ -1,0 +1,84 @@
+/* Limitado à central de entrada (Início/Biblioteca/Salas), nunca aos jogos, emuladores ou modo TV. */
+[data-tutorial-tela]:has(>.ng-central-fixa){min-height:0;overflow:hidden}
+[data-tutorial-tela]:has(>.ng-central-fixa)>.ng-central-fixa + [aria-hidden=true]{display:none}
+main>div:has([data-tutorial-tela]>.ng-central-fixa){overflow:hidden;min-height:0}
+.ng-central-fixa{height:100%;min-height:0;min-width:0;overflow:hidden;overscroll-behavior:none}
+.ng-central-moldura{display:grid;height:100%;min-height:0;min-width:0;grid-template-rows:auto auto minmax(0,1fr);gap:clamp(8px,1.2dvh,16px);padding:clamp(6px,1.5vw,20px);overflow:hidden}
+.ng-central-cabeca{min-width:0;gap:8px}
+.ng-central-nav{min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
+.ng-central-nav>a{flex:none;white-space:nowrap}
+.ng-central-conteudo{min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#657688 #0e1324;padding:3px 4px 7px}
+.ng-central-biblioteca{display:flex;overflow:hidden;padding:2px 1px 4px}
+.ng-bib-secao,.ng-bib-fixa{flex:1;display:flex;flex-direction:column;height:100%;min-height:0;min-width:0;gap:9px;overflow:hidden}
+.ng-bib-fixa{container-type:inline-size;container-name:ng-biblioteca;overflow:visible}
+.ng-bib-cabeca{flex:none;gap:6px;position:relative;z-index:25}
+.ng-bib-avisos{flex:none;max-height:min(20dvh,140px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.ng-bib-avisos:empty{display:none}
+.ng-bib-avisos>p{margin:2px 0}
+.ng-bib-corpo{min-height:0;min-width:0;flex:1 1 0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px;overflow:hidden}
+.ng-bib-lateral{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;gap:3px;padding:8px}
+.ng-bib-lateral>div:first-child{flex:none}
+.ng-bib-lista-wrap{min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.ng-bib-lista-wrap>button{display:flex;min-height:32px;margin-top:2px;padding:4px 7px;flex:none}
+.ng-bib-lista{display:none;min-height:0;flex-direction:column;overflow:hidden}
+.ng-bib-lista-aberta{display:flex}
+.ng-bib-lista-scroll{min-height:0;max-height:clamp(45px,22dvh,230px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#657688 #0e1324}
+.ng-bib-grade-scroll{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#657688 #0e1324;padding:5px 4px 10px;scroll-padding-block:8px}
+.ng-central-conteudo:focus-visible,.ng-bib-lista-scroll:focus-visible,.ng-bib-grade-scroll:focus-visible{outline:2px solid #67e8f9;outline-offset:-2px}
+.ng-bib-grade-scroll>ul{align-content:start;grid-auto-rows:max-content}
+@container ng-biblioteca (min-width:760px){
+ .ng-bib-corpo{grid-template-columns:minmax(10rem,16rem) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:12px}
+ .ng-bib-lista-wrap{flex:1}
+ .ng-bib-lista-wrap>button{display:none}
+ .ng-bib-lista{display:flex;flex:1}
+ .ng-bib-lista-scroll{max-height:none;flex:1}
+}
+@media(max-width:650px){
+ .ng-central-moldura{gap:7px;padding:5px}
+ .ng-central-cabeca{flex-wrap:nowrap}
+ .ng-central-cabeca>div:first-child{gap:6px}
+ .ng-central-cabeca h1{font-size:clamp(20px,5.5vw,26px)}
+ .ng-central-cabeca>div:first-child>span{height:36px;width:36px;border-radius:10px}
+ .ng-central-cabeca>div:first-child>span>svg{width:23px;height:23px}
+ .ng-central-cabeca p{font-size:10px;line-height:1.2}
+ .ng-central-cabeca>span:last-child{padding-inline:4px;gap:3px}
+ .ng-central-cabeca>span:last-child>span{font-size:11px}
+ .ng-central-nav>a{min-height:38px;padding-inline:7px;gap:4px;font-size:12px}
+ .ng-central-nav>a svg{width:16px;height:16px}
+ .ng-bib-secao,.ng-bib-fixa{gap:5px}
+ .ng-bib-cabeca h2{font-size:16px}
+ .ng-bib-cabeca p{font-size:12px}
+ .ng-bib-cabeca :is(button,summary){font-size:12px;min-height:36px;padding:5px 7px}
+ .ng-bib-lateral{padding:5px}
+ .ng-bib-grade-scroll{padding:4px 2px 9px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ .ng-central-moldura{padding:3px;gap:3px}
+ .ng-central-cabeca{flex-wrap:nowrap;gap:5px}
+ .ng-central-cabeca h1{font-size:21px}
+ .ng-central-cabeca p{display:none}
+ .ng-central-cabeca>div:first-child>span{width:30px;height:30px;border-radius:9px}
+ .ng-central-cabeca>div:first-child>span>svg{width:20px;height:20px}
+ .ng-central-cabeca>span:last-child{max-height:32px;overflow:hidden}
+ .ng-central-nav{padding-bottom:3px}
+ .ng-central-nav>a{min-height:30px;padding-inline:8px;font-size:12px;gap:4px}
+ .ng-central-nav>a svg{width:15px;height:15px}
+ .ng-bib-secao,.ng-bib-fixa{gap:3px}
+ .ng-bib-cabeca h2{font-size:15px}
+ .ng-bib-cabeca p{font-size:11px}
+ .ng-bib-cabeca :is(summary,button){min-height:30px;padding:3px 8px;font-size:12px}
+ .ng-bib-corpo{gap:4px}
+ .ng-bib-lateral{padding:4px}
+ .ng-bib-lateral input{padding-block:5px}
+ .ng-bib-lateral>div:first-child>button{height:30px;width:30px}
+ .ng-bib-lista-wrap>button{min-height:25px;padding:2px 5px;margin:0}
+ .ng-bib-lista-scroll{max-height:22dvh}
+ .ng-bib-avisos{max-height:14dvh}
+}
+@media(orientation:landscape) and (max-height:550px) and (min-width:670px){
+ .ng-bib-corpo{grid-template-columns:minmax(130px,25%) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ .ng-bib-lista-wrap{flex:1}
+ .ng-bib-lista-wrap>button{display:none}
+ .ng-bib-lista{display:flex;flex:1}
+ .ng-bib-lista-scroll{max-height:none;flex:1}
+}

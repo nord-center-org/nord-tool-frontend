@@ -1,3 +1,4 @@
+import "@/react-app/components/games/central/CentralGamesFixa.css";
 import { armazenamentoJogos, lerPreferenciasJogos, salvarPreferenciasJogos } from "@/react-app/utils/games/preferenciasJogos";
 import { sortearSerieFormula } from "@/react-app/utils/games/microSerie";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -908,10 +909,10 @@ export default function GamesPage() {
   const classeFiltro = (ativo: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold focus-visible:outline-cyan-300 ${ativo ? "bg-cyan-300 text-slate-950" : "bg-white/5 text-white/80 ring-1 ring-white/10 hover:bg-white/10"}`;
 
   return (
-    <div className="relative isolate min-h-screen overflow-clip text-white">
+    <div className="ng-central-fixa relative isolate text-white">
       <FundoGamer />
-      <div className="relative space-y-6 p-3 sm:p-6">
-        <header className="flex flex-wrap items-center gap-4">
+      <div className="ng-central-moldura relative">
+        <header className="ng-central-cabeca flex flex-wrap items-center gap-4">
           <div className="mr-auto flex min-w-0 items-center gap-3">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fuchsia-500 via-pink-500 to-cyan-400 shadow-[0_0_30px_rgba(217,70,239,.6)]"><Gamepad2 className="h-7 w-7" /></span>
             <div className="min-w-0">
@@ -928,7 +929,7 @@ export default function GamesPage() {
           )}
         </header>
 
-        <nav aria-label="Seções do Nord Games" className="flex flex-wrap gap-1.5 border-b border-white/10 pb-2">
+        <nav aria-label="Seções do Nord Games" className="ng-central-nav flex gap-1.5 border-b border-white/10 pb-2">
           {([{ id: "inicio", titulo: "Início", Icone: Home }, { id: "biblioteca", titulo: "Biblioteca", Icone: LibraryBig }, { id: "salas", titulo: "Salas disponíveis", Icone: Users }] as const).map(({ id, titulo, Icone }) => {
             const atual = aba === id;
             return (
@@ -941,10 +942,13 @@ export default function GamesPage() {
           })}
         </nav>
 
+        <div className={`ng-central-conteudo ${aba === "biblioteca" ? "ng-central-biblioteca" : ""}`}
+          role={aba === "biblioteca" ? undefined : "region"} aria-label={aba === "inicio" ? "Destaques e jogos recentes" : aba === "salas" ? "Lista de salas" : undefined}
+          tabIndex={aba === "biblioteca" ? undefined : 0}>
         {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
           <LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} controles={Math.min(7, padsJogando.length)} iniciar={iniciarCopaMista} />} />
         ) : (
-          <section aria-labelledby="games-biblioteca" className="space-y-4">
+          <section aria-labelledby="games-biblioteca" className="ng-bib-secao">
             <BibliotecaImportada sessaoSnes={sessaoSnes} key={dono + ":" + podeEmular} dono={dono} podeEmular={podeEmular} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}
               onFecharFicha={() => setFichaImportada(null)} onJogarImportado={registrarRecente} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")}
               filtros={filtros} jogosNativos={lista} abrirNativo={id => { const jogo = lista.find(j => j.id === id); if (jogo) abrirFicha(jogo); }} buscar={busca => setFiltros(atuais => ({ ...atuais, busca }))} limpar={() => setFiltros(FILTROS_CENTRAL)} filtrosVisuais={
@@ -1006,6 +1010,7 @@ export default function GamesPage() {
               )} />
           </section>
         )}
+        </div>
       </div>
 
       {aberto && <FichaJogo key={aberto.id} nome={aberto.nome}
