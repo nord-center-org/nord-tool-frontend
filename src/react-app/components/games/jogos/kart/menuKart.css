@@ -1,7 +1,6 @@
 /* Menu próprio do Nord Kart (25/12): abertura com semáforo, grid de largada, vitrine 3D do kart e faixa de pistas.
    Paleta da capa: anoitecer azul-arroxeado, carenagem teal, faixas laranja, zebra vermelha e branca.
-   Sem bloco de prefers-reduced-motion de propósito: o Windows desta TV vem com "reduzir movimento" ligado e o
-   Nicolas pediu o menu animado. A abertura dura menos de 2 s e não pisca. */
+   Respeita a preferência de movimento reduzido sem alterar o fluxo normal. */
 .mk{--mk-teal:#2dd4bf;--mk-laranja:#f97316;--mk-creme:#ffe398;--mk-atraso:1.75s;position:fixed;inset:0;z-index:80;isolation:isolate;overflow:hidden auto;color:#fff;background:#120d22;font-family:system-ui,sans-serif}
 .mk-fundo{position:absolute;inset:0;z-index:-2;background:
   radial-gradient(ellipse 60% 50% at 78% 38%,#f9731633,transparent 70%),
@@ -87,3 +86,12 @@
 @keyframes mk-varre{0%,55%{translate:-110% 0}100%{translate:110% 0}}
 @keyframes mk-trilho{to{translate:-50% 0}}
 @keyframes mk-nome-kart{from{opacity:0;translate:0 8px;scale:1.2}to{opacity:1;translate:0 0;scale:1}}
+
+.mk-vitrine__cena img{display:none;width:100%;height:100%;object-fit:contain}
+.mk-vitrine__cena[data-fallback=true] img{display:block}
+@media(prefers-reduced-motion:reduce){
+  .mk-intro,.mk-velocidade{display:none}
+  .mk-selo,.mk-titulo h1 span,.mk-xadrez,.mk-chamada,.mk-posicao,.mk-rodape,.mk-vitrine,.mk-ficha strong,.mk-pistas,.mk-pistas__trilho{animation:none;opacity:1;translate:none;rotate:none;scale:1}
+  .mk-posicao[data-current=true]::after{animation:none;display:none}
+  .mk-barra b,.mk-posicao{transition:none}
+}
