@@ -190,8 +190,8 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   redimensionar();
   const ro = new ResizeObserver(redimensionar); ro.observe(caixa);
   return {
-    slot: criarSlotNativo("micro", [modo, pista, melhorias], vagas, () => ({ estado, anterior, posicoes }), novo => { estado = novo.estado; anterior = novo.anterior; posicoes = novo.posicoes;  }),
-    iniciarRodada() { estado = montar(); anterior = estado; posicoes = classificacaoMicro(estado); },
+    slot: criarSlotNativo("micro", [modo, pista, melhorias], vagas, () => ({ estado, anterior, posicoes }), novo => { estado = novo.estado; anterior = novo.anterior; posicoes = novo.posicoes; visual?.reiniciarMovimento(); }),
+    iniciarRodada() { estado = montar(); anterior = estado; posicoes = classificacaoMicro(estado); visual?.reiniciarMovimento(); },
     passo(entradas: Entrada[]) {
       atualizar(passoMicro(estado, estado.carros.map((_, i) => {
         const e = entradas[i]; return entradaMicro(e?.direcao ?? null, e?.eixoX, e?.eixoY, e?.a ?? false, e?.b ?? false);
@@ -211,7 +211,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       };
     },
     redimensionar,
-    desenhar(alpha: number, _dt: number, fase: FasePartida, vencedor: number | null) {
+    desenhar(alpha: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const a = Math.max(0, Math.min(1, alpha));
       ctx.clearRect(0, 0, w, h);
       const poses = visual && estado.carros.map(c => {
@@ -220,9 +220,15 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
           angulo: p.angulo + diferencaAngularMicro(c.angulo, p.angulo) * a,
           turbo: c.impulsionando, fora: !c.asfalto && c.acelerando, impacto: c.impacto };
       });
-      if (visual && poses && visual.desenhar(poses)) {
+      if (visual && poses && visual.desenhar(poses, fase === "jogando" && dt > 0)) {
         if (canvas.dataset.visual !== "3d") canvas.dataset.visual = "3d";
-        rotular(poses.map(({ x, y }, id) => ({ id, ...visual.telaPara(x, y), deslocamento: Math.max(11, escala * .021) })));
+        // Só quando um prop esconde o modelo: marca direcional da vaga por cima da cena.
+        for(const {id,x,y,angulo} of visual.sinalizarOcultos()) {
+          ctx.save();ctx.translate(x,y);ctx.rotate(angulo);
+          ctx.lineWidth=2;ctx.strokeStyle=id===eu?"#fef3c7":"#f8fafc";ctx.fillStyle=CORES[id%CORES.length];
+          ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-6,-5);ctx.lineTo(-3,0);ctx.lineTo(-6,5);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+        }
+        rotular(poses.map(({ x, y }, id) => ({ id, ...visual.telaPara(x, y), deslocamento: Math.max(11, Math.min(28, visual.escalaTela() * .024)) })));
       } else {
         if (canvas.dataset.visual !== "2d") canvas.dataset.visual = "2d";
         ctx.drawImage(fundo, 0, 0, w, h);
@@ -252,6 +258,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
         || !e.carros.every((c, i) => c && c.id === i && [c.x, c.y, c.vx, c.vy, c.angulo, c.turbo, c.voltas, c.checkpoint].every(Number.isFinite)
           && c.x >= 0 && c.x <= 1 && c.y >= 0 && c.y <= 1 && c.turbo >= 0 && c.turbo <= 100)) return;
       if (typeof d.eu === "number" && Number.isInteger(d.eu) && d.eu >= 0 && d.eu < vagas.length) eu = d.eu;
+      if (e.passo < estado.passo || e.passo - estado.passo > 60) visual?.reiniciarMovimento();
       atualizar(e);
     },
     destruir() { ro.disconnect(); visual?.destruir(); canvas.remove(); },
