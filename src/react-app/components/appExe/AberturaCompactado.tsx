@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
 
+import { EXPLORADOR_ESCRITA_DISPONIVEL } from "@/react-app/utils/explorador";
 import { invocadorExe } from "@/react-app/utils/appExe";
 
 const EVENTO_EXE = "nordtool:compactado";
@@ -12,6 +13,7 @@ const EVENTO_EXE = "nordtool:compactado";
 export default function AberturaCompactado() {
   const navegar = useNavigate();
   useEffect(() => {
+    if (!EXPLORADOR_ESCRITA_DISPONIVEL) return;
     const exe = invocadorExe();
     if (!exe) return;
     const pegar = () => {

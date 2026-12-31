@@ -106,6 +106,8 @@ pub fn extrair(caminho: &str, pastas: &[PathBuf]) -> Result<PathBuf, String> {
 /// Mostra o que tem dentro do arquivo compactado (permissão `arq.ler`).
 #[tauri::command]
 pub async fn compactados_listar(app: AppHandle, caminho: String) -> Result<Conteudo, String> {
+    // Também pausa a listagem: a saída do extrator ainda não tem limite de memória.
+    crate::explorador_acoes::exigir_escrita_segura()?;
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
     crate::ponte::exigir(&crate::ponte::CATALOGO, &pasta, MODULO, "arq.ler")?;
     tauri::async_runtime::spawn_blocking(move || listar(&caminho, &crate::arquivos::pastas_da_pessoa())).await.map_err(|e| e.to_string())?
@@ -134,6 +136,7 @@ pub fn caminho_pedido(args: &[String]) -> Option<String> {
 
 /// Na abertura e quando o exe é aberto de novo: guarda o arquivo pedido e avisa a tela, que o abre no explorador.
 pub fn pedido(app: &AppHandle, args: &[String]) {
+    if crate::explorador_acoes::exigir_escrita_segura().is_err() { return; }
     if let Some(c) = caminho_pedido(args) {
         *PENDENTE.lock().unwrap_or_else(|e| e.into_inner()) = Some(c);
         bandeja::mostrar(app);
@@ -206,6 +209,7 @@ pub fn menu_ligado() -> bool {
 /// Liga ou desliga "Abrir com o NordTool" no menu de contexto dos compactados.
 #[cfg(windows)]
 pub fn definir_menu(ligar: bool) -> Result<(), String> {
+    crate::explorador_acoes::exigir_escrita_segura()?;
     let exe = caminho_simples(&std::env::current_exe().map_err(|e| e.to_string())?);
     for c in chaves() {
         if ligar {
@@ -238,6 +242,7 @@ pub fn compactados_menu_ligado() -> bool {
 /// Liga ou desliga o menu de contexto (permissão `sistema.alterar`); desfazer volta como estava.
 #[tauri::command]
 pub fn compactados_menu(app: AppHandle, ligar: bool) -> Result<Entrada, String> {
+    crate::explorador_acoes::exigir_escrita_segura()?;
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
     ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "sistema.alterar")?;
     let anterior = menu_ligado();

@@ -5,8 +5,9 @@ import { ArchiveRestore, ArrowUp, ChevronRight, Columns2, Copy, Download, Eye, F
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
 import {
+  EXPLORADOR_ESCRITA_DISPONIVEL, AVISO_EXPLORADOR_LEITURA, chavePastaExplorador, pastaDaSolicitacao,
   abaAtiva, abrirAba, ehCompactado, fecharAba, filtrarItens, lerAcao, lerConteudo, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, pastaDoArquivo, tamanhoLegivel,
-  type AcaoExplorador, type ConteudoCompactado, type ItemExplorador, type Painel, type PastaExplorador, type PreviaExplorador, type RaizExplorador,
+  type AcaoExplorador, type ConteudoCompactado, type ItemExplorador, type Painel, type ResultadoPastaExplorador, type PreviaExplorador, type RaizExplorador,
 } from "@/react-app/utils/explorador";
 
 let proximoId = 1;
@@ -20,7 +21,7 @@ function PreviaArquivo({ item }: { item: ItemExplorador }) {
   const [previa, setPrevia] = useState<PreviaExplorador | null>(null);
   const [conteudo, setConteudo] = useState<ConteudoCompactado | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const compactado = ehCompactado(item.nome);
+  const compactado = EXPLORADOR_ESCRITA_DISPONIVEL && ehCompactado(item.nome);
   useEffect(() => {
     const exe = invocadorExe();
     if (!exe) return;
@@ -59,28 +60,34 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
   painel: Painel; mudar: (p: Painel) => void; raizes: RaizExplorador[]; foco: boolean; aoFocar: () => void; classe?: string; comPrevia: boolean;
   destino: string | null; recarga: number; agir: Agir; nomeInicial?: string;
 }) {
-  const [pasta, setPasta] = useState<PastaExplorador | null>(null);
+  const [resultado, setResultado] = useState<ResultadoPastaExplorador | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [filtro, setFiltro] = useState("");
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
   const [nomeNovo, setNomeNovo] = useState<string | null>(null); // não nulo enquanto renomeia o selecionado
-  const caminho = abaAtiva(painel).caminho;
+  const aba = abaAtiva(painel);
+  const caminho = aba.caminho;
+  const chave = chavePastaExplorador(aba, versao, recarga);
+  const pasta = pastaDaSolicitacao(resultado, chave);
 
   useEffect(() => {
     const exe = invocadorExe();
     if (!exe) return;
     let vivo = true;
     setCarregando(true);
+    setSelecionado(null);
+    setErro(null);
     exe("explorador_listar", { caminho })
-      .then(v => { if (vivo) { setPasta(lerPasta(v)); setErro(null); } })
-      .catch(e => { if (vivo) { setPasta(null); setErro(typeof e === "string" ? e : "Não deu para abrir esta pasta."); } })
+      .then(v => { if (vivo) { setResultado({ chave, pasta: lerPasta(v) }); setErro(null); } })
+      .catch(e => { if (vivo) { setResultado({ chave, pasta: null }); setErro(typeof e === "string" ? e : "Não deu para abrir esta pasta."); } })
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [caminho, versao, recarga]);
+  }, [caminho, chave]);
 
   const abrirItem = async (item: ItemExplorador, naPasta = false) => {
+    if (!pasta?.itens.some(i => i.caminho === item.caminho)) return;
     if (item.pasta && !naPasta) { mudar(navegar(painel, item.caminho)); setFiltro(""); return; }
     try {
       await invocadorExe()?.("arquivos_abrir", { caminho: item.caminho, naPasta });
@@ -109,9 +116,9 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "w") { e.preventDefault(); mudar(fecharAba(painel, painel.ativa)); }
     if ((e.target as HTMLElement).tagName === "INPUT") return;
     if (e.key === "Backspace" && pai) { e.preventDefault(); mudar(navegar(painel, pai.caminho)); }
-    else if (e.key === "F2" && item) { e.preventDefault(); setNomeNovo(item.nome); }
-    else if (e.key === "F5" || e.key === "F6") { e.preventDefault(); copiarOuMover(e.key === "F5" ? "explorador_copiar" : "explorador_mover"); }
-    else if (e.key === "Delete" && item) { e.preventDefault(); void agir("explorador_lixeira", { caminho: item.caminho }); }
+    else if (EXPLORADOR_ESCRITA_DISPONIVEL && e.key === "F2" && item) { e.preventDefault(); setNomeNovo(item.nome); }
+    else if (EXPLORADOR_ESCRITA_DISPONIVEL && (e.key === "F5" || e.key === "F6")) { e.preventDefault(); copiarOuMover(e.key === "F5" ? "explorador_copiar" : "explorador_mover"); }
+    else if (EXPLORADOR_ESCRITA_DISPONIVEL && e.key === "Delete" && item) { e.preventDefault(); void agir("explorador_lixeira", { caminho: item.caminho }); }
   };
 
   return (
@@ -152,7 +159,7 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
           <RefreshCw className={`h-4 w-4 ${carregando ? "animate-spin" : ""}`} />
         </button>
       </div>
-      {item && (
+      {EXPLORADOR_ESCRITA_DISPONIVEL && item && (
         <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-3 py-1.5">
           <button type="button" disabled={!destino} onClick={() => copiarOuMover("explorador_copiar")} title="Copiar para o outro painel (F5)" className={botaoAcao}><Copy className="h-3.5 w-3.5" />Copiar</button>
           <button type="button" disabled={!destino} onClick={() => copiarOuMover("explorador_mover")} title="Mover para o outro painel (F6)" className={botaoAcao}><FolderInput className="h-3.5 w-3.5" />Mover</button>
@@ -209,7 +216,7 @@ export default function FerramentaExplorador() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [menuWindows, setMenuWindows] = useState(false);
   const [params] = useSearchParams();
-  const pedido = pastaDoArquivo(params.get("arquivo") ?? "");
+  const pedido = EXPLORADOR_ESCRITA_DISPONIVEL ? pastaDoArquivo(params.get("arquivo") ?? "") : null;
   const iniciado = useRef(false);
   const exe = invocadorExe();
 
@@ -225,6 +232,7 @@ export default function FerramentaExplorador() {
 
   /** Copiar, mover, renomear ou lixeira (parte 3): o Exe confere e registra; a tela só guarda o que dá para desfazer. */
   const agir = useCallback<Agir>(async (comando, args) => {
+    if (!EXPLORADOR_ESCRITA_DISPONIVEL) { setAviso(AVISO_EXPLORADOR_LEITURA); return false; }
     try {
       const a = lerAcao(await exe?.(comando, args));
       if (a) {
@@ -240,6 +248,7 @@ export default function FerramentaExplorador() {
   }, [exe]);
 
   const desfazer = async () => {
+    if (!EXPLORADOR_ESCRITA_DISPONIVEL) return;
     const [a, ...resto] = feitas;
     if (!a) return;
     try {
@@ -254,7 +263,7 @@ export default function FerramentaExplorador() {
   };
 
   useEffect(() => {
-    exe?.("compactados_menu_ligado").then(v => setMenuWindows(v === true)).catch(() => undefined);
+    if (EXPLORADOR_ESCRITA_DISPONIVEL) exe?.("compactados_menu_ligado").then(v => setMenuWindows(v === true)).catch(() => undefined);
   }, [exe]);
 
   // Pedido do menu de contexto: o primeiro painel abre na pasta do arquivo.
@@ -289,15 +298,15 @@ export default function FerramentaExplorador() {
       <div className="flex items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 text-lg font-bold text-slate-800"><FolderOpen className="h-5 w-5 text-blue-600" />Explorador de arquivos</h1>
         <div className="flex items-center gap-2">
-        <button type="button" disabled={!feitas.length} onClick={() => void desfazer()} title="Desfazer a última ação (Ctrl+Z)"
+        <button type="button" disabled={!EXPLORADOR_ESCRITA_DISPONIVEL || !feitas.length} onClick={() => void desfazer()} title="Desfazer a última ação (Ctrl+Z)"
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 disabled:opacity-30">
           <Undo2 className="h-4 w-4" />Desfazer
         </button>
-        <button type="button" onClick={() => void alternarMenu()} aria-pressed={menuWindows}
+        {EXPLORADOR_ESCRITA_DISPONIVEL && <button type="button" onClick={() => void alternarMenu()} aria-pressed={menuWindows}
           title="Abrir com o NordTool no menu de contexto dos ZIP, 7z, RAR e TAR (no Windows 11, em Mostrar mais opções)"
           className={`hidden items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold lg:inline-flex ${menuWindows ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600"}`}>
           <MousePointerClick className="h-4 w-4" />Menu do Windows
-        </button>
+        </button>}
         <button type="button" onClick={() => setComPrevia(v => !v)} aria-pressed={comPrevia} title="Pré-visualização do arquivo selecionado"
           className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${comPrevia ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600"}`}>
           <Eye className="h-4 w-4" />Pré-visualização
@@ -308,6 +317,7 @@ export default function FerramentaExplorador() {
         </button>
         </div>
       </div>
+      {!EXPLORADOR_ESCRITA_DISPONIVEL && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">{AVISO_EXPLORADOR_LEITURA}</p>}
       {aviso && <p role="status" className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">{aviso}</p>}
       {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
       {!raizes && !erro && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</p>}

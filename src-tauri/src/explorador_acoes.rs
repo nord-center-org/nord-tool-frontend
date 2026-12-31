@@ -194,6 +194,11 @@ pub fn texto(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
+/// Contenção temporária: recusa antes de qualquer operação de arquivo até a validação de segurança.
+pub fn exigir_escrita_segura() -> Result<(), String> {
+    Err("explorador temporariamente em modo somente leitura".into())
+}
+
 /// Confere a permissão, roda a ação fora da linha principal e grava no registro da ponte.
 pub async fn agir<T: Send + 'static>(
     app: &AppHandle,
@@ -202,6 +207,7 @@ pub async fn agir<T: Send + 'static>(
     acao: impl FnOnce(&[PathBuf]) -> Result<T, String> + Send + 'static,
     registro: impl FnOnce(T) -> (String, Option<Desfazer>),
 ) -> Result<Entrada, String> {
+    exigir_escrita_segura()?;
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
     ponte::exigir(&ponte::CATALOGO, &pasta, modulo, permissao)?;
     let feito = tauri::async_runtime::spawn_blocking(move || acao(&arquivos::pastas_da_pessoa())).await.map_err(|e| e.to_string())??;
@@ -261,6 +267,11 @@ mod testes {
 
     fn s(p: &Path) -> String {
         p.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn escrita_temporariamente_bloqueada() {
+        assert!(exigir_escrita_segura().is_err());
     }
 
     #[test]
