@@ -57,3 +57,49 @@ test("coleta: cristais contam e a partida acaba em 90 s", () => {
   assert.equal(e.terminado, true);
   assert.ok(e.naves.some(n => n.cristais > 3));
 });
+
+test("lasers simultaneos nao pontuam duas vezes a rocha destruida", () => {
+  const e = novaPartidaEspacial({ modo: "asteroides", setor: "nebulosa", semente: 93, jogadores: [{ bot: null }, { bot: null }] });
+  e.rochas = [{ id: 99, x: 6, y: 5, vx: 0, vy: 0, r: .4 }];
+  e.naves.forEach((n,i) => { n.x = 1; n.y = 1+i*2; n.vx = n.vy = 0; });
+  e.tiros = [0,1].map(dono => ({ x: 5.5, y: 5, vx: .5, vy: 0, vida: 10, dono }));
+  passoEspacial(e, [P,P]);
+  assert.deepEqual(e.naves.map(n=>n.pontos),[100,0]);
+  assert.deepEqual(e.eventos.filter(ev=>ev.tipo==="rocha").map(ev=>ev.r),[.4]);
+  assert.equal(e.tiros.length,1,"segundo laser continua, sem encontrar a rocha removida");
+  assert.equal(e.tiros[0].dono,1);
+});
+
+test("laser seguinte pode quebrar fragmento vivo no mesmo tick", () => {
+  const e = novaPartidaEspacial({ modo: "asteroides", setor: "nebulosa", semente: 93, jogadores: [{ bot: null }, { bot: null }] });
+  e.rochas = [{ id: 99, x: 6, y: 5, vx: 0, vy: 0, r: 1.1 }];
+  e.naves.forEach((n,i) => { n.x = 1; n.y = 1+i*2; n.vx = n.vy = 0; });
+  e.tiros = [0,1].map(dono => ({ x: 5.5, y: 5, vx: .5, vy: 0, vida: 10, dono }));
+  passoEspacial(e,[P,P]);
+  assert.deepEqual(e.naves.map(n=>n.pontos),[20,50]);
+  const impactos=e.eventos.filter(ev=>ev.tipo==="rocha");
+  assert.equal(impactos.length,2);
+  assert.equal(impactos[0].r,1.1);
+  assert.equal(impactos[1].r,1.1*.55);
+  assert.equal(e.rochas.filter(r=>r.r===1.1*.55).length,1);
+  assert.equal(e.rochas.filter(r=>r.r===1.1*.55*.55).length,2);
+});
+
+test("coleta simultanea concede um cristal e corrida preserva a ordem dos aneis", () => {
+  const coleta=novaPartidaEspacial({modo:"coleta",setor:"nebulosa",semente:93,jogadores:[{bot:null},{bot:null}]});
+  coleta.cristais=[{id:99,x:2,y:2}];
+  coleta.naves.forEach(n=>{n.x=2;n.y=2;n.vx=n.vy=0;});
+  passoEspacial(coleta,[P,P]);
+  assert.deepEqual(coleta.naves.map(n=>n.cristais),[1,0]);
+  assert.deepEqual(coleta.naves.map(n=>n.pontos),[20,0]);
+  assert.equal(coleta.eventos.filter(ev=>ev.tipo==="cristal").length,1);
+  const corrida=novaPartidaEspacial({modo:"corrida",setor:"nebulosa",semente:93,jogadores:[{bot:null}]});
+  const n=corrida.naves[0];
+  [n.x,n.y]=SETORES.nebulosa.aneis[2]; n.vx=n.vy=0;
+  passoEspacial(corrida,[P]);
+  assert.equal(n.anel,1);
+  [n.x,n.y]=SETORES.nebulosa.aneis[1]; n.vx=n.vy=0;
+  passoEspacial(corrida,[P]);
+  assert.equal(n.anel,2);
+  assert.equal(n.pontos,50);
+});
