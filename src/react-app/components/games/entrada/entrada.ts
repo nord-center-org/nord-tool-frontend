@@ -21,6 +21,17 @@ export function gamepadsConectados(): { indice: number; nome: string }[] {
   }
 }
 
+/** Identificação única do P1 para o lobby e a partida. */
+export function gamepadDoP1(excluidos: readonly number[] = []): number | null {
+    try {
+      const pads = Array.from(navigator.getGamepads?.() ?? []).filter((p): p is Gamepad =>
+        !!p?.connected && !excluidos.includes(p.index) && (p.buttons.length > 0 || p.axes.length > 0));
+      let escolha = "";
+      try { escolha = localStorage.getItem(CHAVE_GAMEPAD_NORD) ?? ""; } catch { /* modo privado */ }
+      return (adaptadorCarregado()?.selecionarGamepad(pads, escolha).pad ?? pads.find(p => p.mapping === "standard") ?? pads[0])?.index ?? null;
+    } catch { return null; }
+}
+
 /** Lê um gamepad pelo índice (null se não estiver conectado). */
 export function lerGamepad(indice: number, cfg: ConfigControles = carregarConfig()): LeituraGamepad | null {
   try {
@@ -102,13 +113,7 @@ export class Controles {
   private indiceDoGamepad(): number | null {
     if (this.gamepad === null) return null;
     if (typeof this.gamepad === "number") return this.gamepad;
-    try {
-      const pads = Array.from(navigator.getGamepads?.() ?? []).filter((p): p is Gamepad =>
-        !!p?.connected && !this.gamepadsDeOutros.includes(p.index) && (p.buttons.length > 0 || p.axes.length > 0));
-      let escolha = "";
-      try { escolha = localStorage.getItem(CHAVE_GAMEPAD_NORD) ?? ""; } catch { /* modo privado */ }
-      return (adaptadorCarregado()?.selecionarGamepad(pads, escolha).pad ?? pads.find(p => p.mapping === "standard") ?? pads[0])?.index ?? null;
-    } catch { return null; }
+    return gamepadDoP1(this.gamepadsDeOutros);
   }
 
   /** A última direção apertada vence (permite trocar de direção sem soltar a anterior). */
@@ -186,7 +191,7 @@ export function vibrar(ms: number | number[]) {
 
 let cache: ConfigControles | null = null;
 aoMudarConfig(c => { cache = c; });
-function carregarConfigCache(): ConfigControles {
+export function carregarConfigCache(): ConfigControles {
   if (!cache) cache = carregarConfig();
   return cache;
 }
