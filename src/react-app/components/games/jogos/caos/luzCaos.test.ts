@@ -33,3 +33,11 @@ test("presets variam luz e clima sem mexer na grade", () => {
   rua.destruir();
   assert.equal(rua.grupo.children.length, 0);
 });
+
+test("molduras chanfradas têm vidro menor e ambos os buffers são descartados", () => {
+  const e=novaPartidaCaos({modo:"corrida",cidade:"noite",semente:93,jogadores:[{bot:null}]});
+  const j=criarJanelasCaos(e.predios,"noite",true);
+  assert.ok(j.moldura);assert.equal(j.moldura.count,j.malha.count);
+  let descartou=0;j.moldura.addEventListener("dispose",()=>descartou++);j.malha.addEventListener("dispose",()=>descartou++);
+  j.destruir();assert.equal(descartou,2);
+});

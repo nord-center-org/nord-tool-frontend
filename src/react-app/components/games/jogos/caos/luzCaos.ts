@@ -7,25 +7,27 @@ export const LUZ_CAOS = {
   noite: { ceu: "#132138", nevoa: "#182940", chao: "#263242", asfalto: "#19232f", ambiente: 1.25, sol: 0.85, corSol: "#a8c6ff", molhado: true, cor: "noturno" },
 } as const;
 
-type Janela = { x: number; y: number; z: number; largura: number; altura: number; ang: number; cor: string };
+export const chanfroPredioCaos = (forma:number) => forma===0?.045:forma===1?.085:.025;
+type Janela = { x: number; y: number; z: number; largura: number; altura: number; ang: number; nx: number; nz: number; cor: string };
 
 /** Janelas autorais de luz: estáveis por coordenada, sem consumir RNG da partida. */
-export function janelasCaos(predios: readonly Predio[], cidade: CidadeCaos): Janela[] {
+export function janelasCaos(predios: readonly Predio[], cidade: CidadeCaos, chanfrado = false): Janela[] {
   const paleta = cidade === "noite" ? ["#ffe2a6", "#74c7ed", "#f4a5d3", "#8cacc7"] : ["#b3c7cf", "#91a5b5", "#d7dce1"];
   const todas: Janela[] = [];
   for (const [i, p] of predios.entries()) {
     const rows = Math.min(8, Math.max(1, Math.floor((p.altura - 1.5) / 3.2)));
     for (let face = 0; face < 4; face++) {
-      const emX = face < 2, largura = emX ? p.x1 - p.x0 : p.z1 - p.z0;
+      const emX = face < 2, total = emX ? p.x1 - p.x0 : p.z1 - p.z0;
+      const borda = chanfrado ? total * chanfroPredioCaos(i % 3) : 0, largura = total - 2 * borda;
       const colunas = Math.max(1, Math.floor(largura / 2.3));
       for (let row = 0; row < rows; row++) for (let col = 0; col < colunas; col++) {
         const h = ((i + 1) * 97 + face * 37 + row * 53 + col * 19) % 101;
         if (cidade === "noite" ? h > 68 : h > 87) continue;
         const t = (col + 0.5) / colunas, y = 2 + row * 3.2;
-        todas.push({ x: emX ? p.x0 + largura * t : face === 2 ? p.x0 - 0.012 : p.x1 + 0.012,
-          y, z: emX ? face === 0 ? p.z0 - 0.012 : p.z1 + 0.012 : p.z0 + largura * t,
+        todas.push({ x: emX ? p.x0 + borda + largura * t : face === 2 ? p.x0 - 0.012 : p.x1 + 0.012,
+          y, z: emX ? face === 0 ? p.z0 - 0.012 : p.z1 + 0.012 : p.z0 + borda + largura * t,
           largura: Math.min(1.12, largura / colunas * 0.55), altura: 1.25, ang: emX ? 0 : Math.PI / 2,
-          cor: paleta[h % paleta.length] });
+          nx: face===2?-1:face===3?1:0, nz: face===0?-1:face===1?1:0, cor: paleta[h % paleta.length] });
       }
     }
   }
@@ -78,16 +80,25 @@ export function criarIluminacaoRuas(cidade: CidadeCaos) {
 }
 
 /** Um draw call, sem geometria de colisão extra. */
-export function criarJanelasCaos(predios: readonly Predio[], cidade: CidadeCaos) {
-  const janelas = janelasCaos(predios, cidade);
+export function criarJanelasCaos(predios: readonly Predio[], cidade: CidadeCaos, chanfrado = false) {
+  const janelas = janelasCaos(predios, cidade, chanfrado);
   const geo = new T.PlaneGeometry(1, 1), mat = new T.MeshBasicMaterial({ color: "#ffffff", side: T.DoubleSide });
   const malha = new T.InstancedMesh(geo, mat, janelas.length);
+  // Moldura escura atrás do painel, mantendo toda a peça na largura suportada.
+  const matMoldura = chanfrado ? new T.MeshStandardMaterial({ color: "#26323b", roughness: .55, side: T.DoubleSide }) : null;
+  const moldura = matMoldura ? new T.InstancedMesh(geo, matMoldura, janelas.length) : null;
   const o = new T.Object3D();
   for (const [i, j] of janelas.entries()) {
     o.position.set(j.x, j.y, j.z); o.rotation.set(0, j.ang, 0); o.scale.set(j.largura, j.altura, 1); o.updateMatrix();
+    if(moldura){
+      // Painel menor que a moldura; um ligeiro deslocamento evita z-fighting.
+      moldura.setMatrixAt(i,o.matrix);
+      o.position.x+=j.nx*.006; o.position.z+=j.nz*.006;
+      o.scale.set(j.largura*.83,j.altura*.84,1);o.updateMatrix();
+    }
     malha.setMatrixAt(i, o.matrix); malha.setColorAt(i, new T.Color(j.cor).multiplyScalar(cidade === "noite" ? 1.25 : .75));
   }
-  return { malha, destruir() { malha.dispose(); geo.dispose(); mat.dispose(); } };
+  return { malha, moldura, destruir() { malha.dispose(); moldura?.dispose(); geo.dispose(); mat.dispose(); matMoldura?.dispose(); } };
 }
 
 // A iluminação tem tamanho finito mesmo nas seis dezenas de cruzamentos.
