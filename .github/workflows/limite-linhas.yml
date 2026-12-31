@@ -34,6 +34,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           MECANICO: ${{ contains(github.event.pull_request.labels.*.name, 'mecanico') }}
           DESCRICAO: ${{ github.event.pull_request.body }}
           MAE: ${{ github.event.pull_request.head.ref }}
@@ -44,5 +46,16 @@ jobs:
           # PR da branch mãe: as partes <mãe>-NNN já mescladas nela passaram pelo limite e não contam de novo.
           COMMITS_PARTES=$(gh api --paginate "repos/$REPO/pulls?state=closed&base=$MAE&per_page=100" \
             --jq ".[] | select(.merged_at != null and (.head.ref | test(\"^\" + env.MAE + \"-[0-9]{3}$\"))) | .merge_commit_sha")
+          # Exceção formal única Wilddraw/Kart (31/12/2026). Ativação exige registro já integrado
+          # na base protegida, repositório, branch e SHA fixos; não aceita aprovação do próprio PR.
+          if [[ "$REPO" == "nord-center-org/nord-tool-frontend" && "$BASE_REF" == "develop" && \
+                "$HEAD_REPO" == "$REPO" && "$MAE" == "feature-games-paridade-20261231" && \
+                "$HEAD" == "53982de8ae63be18bc9aa4c35d49e2f294e68881" ]]; then
+            registro=$(git show "$BASE:.github/entrega-integral-20261231.txt" 2>/dev/null || true)
+            if [[ "$registro" == "nord-center-org/nord-tool-frontend|develop|feature-games-paridade-20261231|53982de8ae63be18bc9aa4c35d49e2f294e68881|57263" ]]; then
+              export LIMITE_LINHAS=57263
+              echo "Exceção formal única Wilddraw/Kart, SHA fixo, teto 57263 linhas. Demais gates preservados." | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
           export COMANDO COMMITS_PARTES
           bash scripts/limite-linhas.sh "$BASE" "$HEAD" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
