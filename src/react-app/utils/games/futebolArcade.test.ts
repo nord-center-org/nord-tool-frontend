@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {FUT_TEMPO,criarEstadoFut,passoFut,pensarBotFut} from "./futebolArcade.ts";
+import test from "node:test";import assert from "node:assert/strict";import {FUT_TPS,FUT_TEMPO,criarEstadoFut,passoFut,pensarBotFut} from "./futebolArcade.ts";
 test("cria dois times em campo responsivo",()=>{const e=criarEstadoFut({jogadores:4,modo:"partida",campo:"society"});assert.equal(e.jogadores.length,4);assert.equal(e.jogadores[0].time,0);assert.equal(e.jogadores[1].time,1);});
 test("jogador se aproxima da bola e a recolhe",()=>{let e=criarEstadoFut({jogadores:2,modo:"partida",campo:"gramado"});e.jogadores[0].x=.49;e.jogadores[0].y=.5;e=passoFut(e,[{x:0,y:0,chute:false,carrinho:false}]);assert.equal(e.bola.dono,0);});
 test("após 120 segundos, empate na Copa ativa gol de ouro",()=>{let e=criarEstadoFut({jogadores:2,modo:"copa",campo:"praia"});e.restante=1;e=passoFut(e,[]);assert.equal(e.golDeOuro,true);assert.equal(e.terminou,false);assert.equal(FUT_TEMPO,7200);});
@@ -28,4 +28,43 @@ test("CPU fácil e difícil mantêm velocidades distintas; nenhuma mudança na e
   const n=passoFut(e,ins);
   assert.ok(n.jogadores[1].x>e.jogadores[1].x);
   assert.deepEqual(passoFut(e,ins),n);
+});
+
+test("Copa encerra o gol de ouro em 60 segundos, sem criar gol fictício", () => {
+  for (const x of [.42, .58]) {
+    let e = criarEstadoFut({jogadores:2,modo:"copa",campo:"gramado"});
+    e.restante = 1;
+    e.bola.x = x;
+    e = passoFut(e, []);
+    assert.equal(e.golDeOuro, true);
+    for (let t=0;t<60*FUT_TPS-1;t++) e=passoFut(e,[]);
+    assert.equal(e.terminou,false);
+    e=passoFut(e,[]);
+    assert.equal(e.terminou,true);
+    assert.equal(e.vencedor,x>.5?0:1);
+    assert.deepEqual(e.gols,[0,0]);
+    assert.equal(passoFut(e,[]),e);
+  }
+});
+
+test("partida comum empatada não recebe prorrogação da Copa", () => {
+  const e=criarEstadoFut({jogadores:2,modo:"partida",campo:"society"});
+  e.restante=1;
+  const fim=passoFut(e,[]);
+  assert.equal(fim.terminou,true);
+  assert.equal(fim.golDeOuro,false);
+  assert.equal(fim.vencedor,null);
+});
+
+test("fadiga do goleiro é própria do gol de ouro da Copa", () => {
+  const e=criarEstadoFut({jogadores:2,modo:"copa",campo:"gramado"});
+  e.golDeOuro=true;
+  e.goleiros=[.5,.5];
+  e.bola={x:.99,y:.55,vx:.02,vy:0,dono:null};
+  const cedo=passoFut(e,[]);
+  assert.equal(cedo.terminou,false);
+  assert.deepEqual(cedo.gols,[0,0]);
+  const tarde=passoFut({...e,ouro:40*FUT_TPS},[]);
+  assert.equal(tarde.terminou,true);
+  assert.equal(tarde.gols[0],1);
 });
