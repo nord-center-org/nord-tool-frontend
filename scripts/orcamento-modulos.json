@@ -1,0 +1,47 @@
+{
+  "_leia": "Orçamento de peso (JS e CSS gzip, kB) da SPEC-40 E004, conferido por scripts/peso-modulos.mjs no CI. baseKb: a casca da app antes de qualquer tela. moduloKb: o limite padrão do que cada página acrescenta à base. excecoes: módulo que já passava do padrão em 2026-12-31, com o peso daquele dia mais uns 5%; baixar o número quando o módulo emagrecer, nunca subir sem motivo no PR.",
+  "baseKb": 330,
+  "moduloKb": 200,
+  "excecoes": {
+    "CentralEquipe": {
+      "kb": 545,
+      "motivo": "peso de 2026-12-31 mais folga de 5%"
+    },
+    "Escadinha": {
+      "kb": 520,
+      "motivo": "peso de 2026-12-31 mais folga de 5%"
+    },
+    "MeuAvatarEstudio": {
+      "kb": 480,
+      "motivo": "peso de 2026-12-31 mais folga de 5%"
+    },
+    "BlocoNotas": {
+      "kb": 440,
+      "motivo": "peso de 2026-12-31 mais folga de 5%"
+    },
+    "Caixinha": {
+      "kb": 400,
+      "motivo": "peso de 2026-12-31 mais folga de 5%"
+    },
+    "Entrega": {
+      "kb": 395,
+      "motivo": "peso de 2026-12-31 mais folga de 5%"
+    },
+    "Academico": {
+      "kb": 260,
+      "motivo": "peso de 2026-12-31 mais folga de 5%"
+    },
+    "RelatorioFotografico": {
+      "kb": 220,
+      "motivo": "peso de 2026-12-31 mais folga de 5%"
+    },
+    "Placas": {
+      "kb": 220,
+      "motivo": "peso de 2026-12-31 mais folga de 5%"
+    },
+    "DiarioObra": {
+      "kb": 215,
+      "motivo": "peso de 2026-12-31 mais folga de 5%"
+    }
+  }
+}

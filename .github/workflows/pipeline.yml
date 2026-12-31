@@ -65,6 +65,11 @@ jobs:
       - name: Peso dos games
         run: node scripts/orcamento-games.mjs dist
 
+      # SPEC-40 E004: peso da base da app e de cada módulo (página sob demanda) contra scripts/orcamento-modulos.json,
+      # no resumo do job. Só avisa por enquanto, como o peso dos games.
+      - name: Peso dos módulos
+        run: node scripts/peso-modulos.mjs dist
+
       - name: Testes
         run: npm test
 
