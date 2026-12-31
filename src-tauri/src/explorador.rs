@@ -1,4 +1,5 @@
-//! Explorador de arquivos com abas e painel duplo (SPEC-40 E019), parte 1: listar as pastas da pessoa.
+//! Explorador de arquivos com abas e painel duplo (SPEC-40 E019): listar as pastas da pessoa (parte 1) e a
+//! pré-visualização de imagens e textos (parte 2).
 //!
 //! O explorador anda só dentro das pastas da pessoa (Área de Trabalho, Documentos, Downloads, Imagens, Vídeos,
 //! Músicas e OneDrive, as mesmas da busca da E017). Ler é a permissão `arq.ler` do módulo `explorador`; abrir um
@@ -6,6 +7,7 @@
 
 use std::{
     fs,
+    io::Read,
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
 };
@@ -127,6 +129,65 @@ pub async fn explorador_listar(app: AppHandle, caminho: String) -> Result<Pasta,
     tauri::async_runtime::spawn_blocking(move || listar(&caminho, &arquivos::pastas_da_pessoa())).await.map_err(|e| e.to_string())?
 }
 
+/// Pré-visualização (E019, parte 2): imagem até 8 MB, vai em base64 com o tipo; texto até 64 KB, vai como texto.
+/// Outros tipos (PDF, Office, desenhos, programas, SVG e páginas) não são lidos: a tela mostra só nome, tamanho e data.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Previa {
+    pub tipo: String,
+    pub mime: String,
+    pub dados: String,
+    pub cortado: bool,
+}
+
+pub const MAX_IMAGEM: u64 = 8 * 1024 * 1024;
+pub const MAX_TEXTO: usize = 64 * 1024;
+const IMAGENS: [(&str, &str); 7] =
+    [("png", "image/png"), ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("gif", "image/gif"), ("bmp", "image/bmp"), ("webp", "image/webp"), ("ico", "image/x-icon")];
+const TEXTOS: [&str; 9] = ["txt", "md", "csv", "log", "json", "xml", "ini", "cfg", "yaml"];
+
+/// Base64 padrão (RFC 4648), sem dependência nova.
+pub fn base64(bytes: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut saida = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for bloco in bytes.chunks(3) {
+        let n = (u32::from(bloco[0]) << 16) | (u32::from(*bloco.get(1).unwrap_or(&0)) << 8) | u32::from(*bloco.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            saida.push(if i <= bloco.len() { T[((n >> (18 - 6 * i)) & 63) as usize] as char } else { '=' });
+        }
+    }
+    saida
+}
+
+/// Lê a pré-visualização de um arquivo de dentro das raízes; tipo "nenhum" quando não é imagem nem texto.
+pub fn previa(caminho: &str, pastas: &[PathBuf]) -> Result<Previa, String> {
+    let real = arquivos::conferir_arquivo(caminho, pastas)?;
+    let ext = real.extension().and_then(|e| e.to_str()).map(str::to_lowercase).unwrap_or_default();
+    let nada = |tipo: &str| Previa { tipo: tipo.into(), mime: String::new(), dados: String::new(), cortado: false };
+    if let Some((_, mime)) = IMAGENS.iter().find(|(e, _)| *e == ext) {
+        if fs::metadata(&real).map(|m| m.len()).unwrap_or(u64::MAX) > MAX_IMAGEM {
+            return Ok(nada("grande"));
+        }
+        let bytes = fs::read(&real).map_err(|_| "o Windows não deixou ler o arquivo".to_string())?;
+        return Ok(Previa { tipo: "imagem".into(), mime: (*mime).into(), dados: base64(&bytes), cortado: false });
+    }
+    if TEXTOS.contains(&ext.as_str()) {
+        let mut bytes = Vec::new();
+        fs::File::open(&real).and_then(|f| f.take(MAX_TEXTO as u64 + 1).read_to_end(&mut bytes)).map_err(|_| "o Windows não deixou ler o arquivo".to_string())?;
+        let cortado = bytes.len() > MAX_TEXTO;
+        bytes.truncate(MAX_TEXTO);
+        return Ok(Previa { tipo: "texto".into(), mime: "text/plain".into(), dados: String::from_utf8_lossy(&bytes).into_owned(), cortado });
+    }
+    Ok(nada("nenhum"))
+}
+
+/// A pré-visualização do arquivo selecionado (permissão `arq.ler`), fora da linha principal.
+#[tauri::command]
+pub async fn explorador_previa(app: AppHandle, caminho: String) -> Result<Previa, String> {
+    let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "arq.ler")?;
+    tauri::async_runtime::spawn_blocking(move || previa(&caminho, &arquivos::pastas_da_pessoa())).await.map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -174,5 +235,31 @@ mod testes {
         assert!(listar(&p.join("nada").to_string_lossy(), &pastas).unwrap_err().contains("não existe"));
         let _ = fs::remove_dir_all(&p);
         let _ = fs::remove_dir_all(&fora);
+    }
+
+    #[test]
+    fn base64_igual_ao_padrao() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn previa_de_imagem_texto_e_o_resto() {
+        let p = pasta_teste("previa");
+        fs::write(p.join("foto.PNG"), [137u8, 80, 78, 71]).unwrap();
+        fs::write(p.join("nota.txt"), "olá".repeat(30_000)).unwrap();
+        fs::write(p.join("planta.dwg"), b"x").unwrap();
+        fs::write(p.join("desenho.svg"), b"<svg/>").unwrap();
+        let pastas = [p.clone()];
+        let img = previa(&p.join("foto.PNG").to_string_lossy(), &pastas).unwrap();
+        assert_eq!((img.tipo.as_str(), img.mime.as_str(), img.dados.as_str()), ("imagem", "image/png", "iVBORw=="));
+        let txt = previa(&p.join("nota.txt").to_string_lossy(), &pastas).unwrap();
+        assert!(txt.tipo == "texto" && txt.cortado && txt.dados.starts_with("olá"));
+        assert_eq!(previa(&p.join("planta.dwg").to_string_lossy(), &pastas).unwrap().tipo, "nenhum");
+        assert_eq!(previa(&p.join("desenho.svg").to_string_lossy(), &pastas).unwrap().tipo, "nenhum", "SVG pode ter script");
+        assert!(previa(&p.join("Obras").to_string_lossy(), &pastas).is_err(), "pasta não tem prévia");
+        let _ = fs::remove_dir_all(&p);
     }
 }
