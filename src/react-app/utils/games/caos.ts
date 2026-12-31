@@ -179,7 +179,17 @@ function colidirCenario(e: EstadoCaos, c: Carro): number {
     const px = Math.max(p.x0, Math.min(c.x, p.x1)), pz = Math.max(p.z0, Math.min(c.z, p.z1));
     const d = Math.hypot(c.x - px, c.z - pz);
     if (d >= RAIO_CARRO) continue;
-    if (d < 1e-6) { c.x = p.x0 - RAIO_CARRO; continue; }
+    if (d < 1e-6) {
+      // Já dentro da caixa: sair pela face mais próxima, não atravessar o prédio.
+      const faces = [c.x - p.x0, p.x1 - c.x, c.z - p.z0, p.z1 - c.z];
+      const face = faces.indexOf(Math.min(...faces));
+      if (face === 0) c.x = p.x0 - RAIO_CARRO;
+      else if (face === 1) c.x = p.x1 + RAIO_CARRO;
+      else if (face === 2) c.z = p.z0 - RAIO_CARRO;
+      else c.z = p.z1 + RAIO_CARRO;
+      batida = Math.max(batida, Math.abs(c.vel));
+      continue;
+    }
     c.x = px + ((c.x - px) / d) * RAIO_CARRO; c.z = pz + ((c.z - pz) / d) * RAIO_CARRO;
     batida = Math.max(batida, Math.abs(c.vel));
   }
@@ -264,12 +274,14 @@ function guiar(e: EstadoCaos, c: Carro, alvo: { x: number; z: number }, direto =
   c.travado = Math.abs(c.vel) < 0.04 ? c.travado + 1 : 0;
   if (c.travado > 60) { c.reAte = e.passo + 35; c.travado = 0; }
   if (e.passo < c.reAte) return { direcao: "baixo", a: false, b: false };
-  const curvaFechada = Math.abs(dif) > 0.6;
-  const perto = dist(c, p) < 9;
+  // Calibrar apenas navegação de corrida/entrega; a perseguição e o Derby preservam seu ritmo.
+  const rotaRapida = c.papel === "jogador" && (e.modo === "corrida" || e.modo === "entregas");
+  const curvaFechada = Math.abs(dif) > (rotaRapida ? 1.05 : 0.6);
+  const perto = dist(c, p) < (rotaRapida ? 5 : 9);
   return {
-    direcao: (curvaFechada || (perto && Math.abs(dif) > 0.3)) && c.vel > VEL_MAX * 0.45 ? "baixo" : dif > 0.08 ? "direita" : dif < -0.08 ? "esquerda" : null,
+    direcao: (curvaFechada || (perto && Math.abs(dif) > (rotaRapida ? 0.6 : 0.3))) && c.vel > VEL_MAX * (rotaRapida ? 0.62 : 0.45) ? "baixo" : dif > 0.08 ? "direita" : dif < -0.08 ? "esquerda" : null,
     a: !curvaFechada && Math.abs(dif) < 0.2 && nivel !== "facil" && c.nitro > 0.5 && dist(c, p) > 25,
-    b: Math.abs(dif) > 0.6 && c.vel > VEL_MAX * 0.5,
+    b: Math.abs(dif) > (rotaRapida ? 0.35 : 0.6) && c.vel > VEL_MAX * (rotaRapida ? 0.4 : 0.5),
   };
 }
 
@@ -323,12 +335,14 @@ export function passoCaos(e: EstadoCaos, entradas: Entrada[]) {
 
 function colisoesEntreCarros(e: EstadoCaos) {
   const todos = [...e.carros, ...e.cidadaos].filter(c => !c.fora);
+  const separados = new Set<Carro>();
   for (let i = 0; i < todos.length; i++) for (let j = i + 1; j < todos.length; j++) {
     const a = todos[i], b = todos[j];
     const d = dist(a, b);
     if (d <= 0 || d >= RAIO_CARRO * 2) continue;
     const nx = (b.x - a.x) / d, nz = (b.z - a.z) / d, sobra = RAIO_CARRO * 2 - d;
     a.x -= nx * sobra / 2; a.z -= nz * sobra / 2; b.x += nx * sobra / 2; b.z += nz * sobra / 2;
+    separados.add(a); separados.add(b);
     const va = Math.abs(a.vel), vb = Math.abs(b.vel), forca = va + vb;
     if (forca > VEL_MAX * 0.5 && e.passo % 4 === 0) e.eventos.push({ tipo: "batida", x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, forca });
     if (e.modo === "derby") {
@@ -339,6 +353,9 @@ function colisoesEntreCarros(e: EstadoCaos) {
     const media = (a.vel + b.vel) / 2;
     a.vel = media * 0.6; b.vel = media * 0.6;
   }
+  // Deslocamento por outro carro também respeita paredes, cidade e arena.
+  // Não repetir eventos de impacto ou dano: o contato já foi contabilizado.
+  for (const c of separados) colidirCenario(e, c);
 }
 
 function regrasFuga(e: EstadoCaos) {

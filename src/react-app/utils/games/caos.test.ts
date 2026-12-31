@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { POSTOS, RUA, centro, cruzamento, novaPartidaCaos, passoCaos, pontosCaos, type EstadoCaos } from "./caos.ts";
+import { POSTOS, RUA, RAIO_DERBY, TAMANHO, centro, cruzamento, novaPartidaCaos, passoCaos, pontosCaos, type EstadoCaos } from "./caos.ts";
 
 const P = { direcao: null, a: false, b: false } as const;
 const parado = (e: EstadoCaos) => e.carros.map(() => P);
@@ -69,5 +69,56 @@ test("bots nos quatro modos, de 1 a 8: a partida acaba e pontua", () => {
     assert.equal(pontosCaos(e).length, n);
     if (modo === "corrida" && n > 1) assert.ok(e.carros.some(c => c.posto === POSTOS), `corrida ${n}: alguém chegou`);
     if (modo === "entregas") assert.ok(e.carros.some(c => c.entregas > 0), `entregas ${n}`);
+  }
+});
+
+test("contato de oito carros não empurra ninguém através do prédio, cidade ou arena", () => {
+  for (const cidade of ["centro", "porto", "noite"] as const) {
+    for (const lado of ["esq", "dir", "top", "base", "borda", "arena"] as const) {
+      const e = novaPartidaCaos({ modo: lado === "arena" ? "derby" : "corrida", cidade, semente: 93, jogadores: Array.from({ length: 8 }, () => ({ bot: null })) });
+      const p = e.predios[0];
+      for (const c of e.carros) {
+        const d = 1 + c.id * 0.1, x = (p.x0 + p.x1) / 2, z = (p.z0 + p.z1) / 2;
+        [c.x, c.z] = lado === "esq" ? [p.x0 - d, z] : lado === "dir" ? [p.x1 + d, z] :
+          lado === "top" ? [x, p.z0 - d] : lado === "base" ? [x, p.z1 + d] :
+          lado === "borda" ? [-RUA / 2 + c.id * 0.1, 0] : [centro.x + RAIO_DERBY - c.id * 0.1, centro.z];
+        c.ang = lado === "top" || lado === "base" ? 0 : Math.PI / 2;
+        c.vel = 0;
+      }
+      for (let i = 0; i < 20; i++) {
+        passoCaos(e, parado(e));
+        for (const c of e.carros) {
+          assert.equal(dentroDePredio(e, c.x, c.z), false, cidade + " " + lado + " " + c.id);
+          assert.ok(c.x >= -RUA / 2 && c.x <= TAMANHO + RUA / 2 && c.z >= -RUA / 2 && c.z <= TAMANHO + RUA / 2);
+          if (lado === "arena") assert.ok(Math.hypot(c.x - centro.x, c.z - centro.z) <= RAIO_DERBY + 1e-6);
+          for (const p of e.predios) {
+            const dx = c.x - Math.max(p.x0, Math.min(c.x, p.x1)), dz = c.z - Math.max(p.z0, Math.min(c.z, p.z1));
+            assert.ok(Math.hypot(dx, dz) >= 1 - 1e-6, "raio do carro fora do prédio");
+          }
+        }
+      }
+    }
+  }
+});
+test("bots completam objetivos solos sem mudar a meta ou o número de postos e entregas", () => {
+  for (const modo of ["corrida", "entregas"] as const) {
+    const resultados = (["facil", "medio", "dificil"] as const).map(bot => {
+      let vitorias = 0, passos = 0;
+      for (const semente of [100, 107, 115, 122, 129]) {
+        const e = novaPartidaCaos({ modo, cidade: "centro", semente, jogadores: [{ bot }] });
+        const meta = e.meta;
+        for (let i = 0; i < 18000 && !e.terminado; i++) passoCaos(e, parado(e));
+        assert.ok(e.terminado);
+        assert.equal(e.meta, meta);
+        if (e.vencedor === 0) {
+          assert.ok(modo === "corrida" ? e.carros[0].posto === POSTOS && e.carros[0].tempo! <= meta : e.carros[0].entregas === 6);
+          vitorias++;
+        }
+        passos += e.passo;
+      }
+      return { vitorias, passos };
+    });
+    assert.ok(resultados.reduce((n, r) => n + r.vitorias, 0) >= 10, modo);
+    assert.ok(resultados[2].passos < resultados[0].passos, "difícil é mais eficiente que fácil");
   }
 });
