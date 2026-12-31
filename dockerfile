@@ -9,12 +9,10 @@ FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809
 
 WORKDIR /app
 
-# Só o lockfile decide as versões; npm ci falha se package.json e lockfile divergirem.
-COPY package.json package-lock.json ./
-RUN npm ci
-
-# Copia do projeto
+# Copia do projeto antes de npm ci: dependências file: do lockfile (ex.: vendor/effekseer) precisam existir no build.
+# .dockerignore mantém node_modules, dist e .git fora da imagem; a instalação segue o lockfile.
 COPY . .
+RUN npm ci
 
 # URL da API, obrigatória no build (vite.config.ts). No Railway, a variável do serviço chega aqui como build arg.
 ARG VITE_API_BASE_URL
