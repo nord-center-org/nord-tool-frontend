@@ -13,7 +13,7 @@ const versaoBuild = import.meta.env.VITE_BUILD_REVISION?.trim()
   || "";
 instalarTelemetria(import.meta.env.VITE_ERROS_DSN, versaoBuild);
 
-// No app Android, se o celular fechou o app, a sessão volta pelo aparelho antes da primeira tela (sem passar pelo login).
+// No app Android e no Exe, se o app foi fechado, a sessão volta pelo aparelho antes da primeira tela (sem passar pelo login).
 void prepararSessaoDoApp().finally(() => {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

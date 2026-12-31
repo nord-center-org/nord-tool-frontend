@@ -4,8 +4,7 @@ import { notificacaoService } from "@/react-app/services/NotificacaoService";
 import { EVENTO_SESSAO_ENCERRADA } from "@/react-app/services/apiClient";
 import { AuthContext, type AuthContexto } from "@/react-app/hooks/useAuth";
 import { gravarSessao, lerSessao, msAteRenovar, podeAcessar, sessaoValida, type Sessao } from "@/react-app/utils/sessao";
-import { ponteAndroid } from "@/react-app/utils/appAndroid";
-import { registrarNoApp, sessaoDoApp } from "@/react-app/services/sessaoApp";
+import { registrarNoApp, sairDoAparelho, sessaoDoApp, temAparelho } from "@/react-app/services/sessaoApp";
 
 function armazenamento(): Storage | undefined {
   try {
@@ -42,7 +41,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const sair = useCallback(() => {
     // Sair de propósito desliga as notificações deste aparelho (a sessão que só expirou continua recebendo).
     void notificacaoService.esquecerEsteAparelho();
-    try { ponteAndroid()?.sair(); } catch { /* app sem ponte */ }
+    sairDoAparelho();
     setSessaoEncerrada(false);
     aplicar(null);
   }, [aplicar]);
@@ -112,7 +111,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!sessao) return;
     const agora = Date.now();
-    const noApp = ponteAndroid() !== null;
+    const noApp = temAparelho();
     const expirar = setTimeout(() => { void continuarOuEncerrar(); }, Math.max(0, Date.parse(sessao.expiraEm) - agora));
     // No app renova sempre (mesmo parado), e pelo aparelho quando a sessão chega ao limite.
     const espera = msAteRenovar(sessao, agora) ?? (noApp ? Math.max(5_000, Date.parse(sessao.expiraEm) - agora - 120_000) : null);
