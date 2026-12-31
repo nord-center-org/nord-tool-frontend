@@ -1,3 +1,4 @@
+import { HubDispositivos, RoteadorDispositivos } from "./hubDispositivos";
 import { NordInput, type Leitura } from "@/react-app/utils/games/nordInput";
 import { adaptadorCarregado, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
 import { DIRECOES, type Direcao, type Entrada } from "@/react-app/utils/games/bombas";
@@ -9,14 +10,14 @@ import { aoMudarConfig, carregarConfig, lerPad, mapaDeTeclas, type AcaoControle,
  */
 export interface EstadoControle { direcao: Direcao | null; a: boolean; b: boolean; pausa: boolean; eixoX?: number; eixoY?: number }
 
+const hubSessao=new HubDispositivos();let roteadorAtivo:RoteadorDispositivos|null=null;
 const vazio = (): EstadoControle => ({ direcao: null, a: false, b: false, pausa: false });
 
 /** Gamepads conectados agora (índice e nome), na ordem do navegador. */
-export function gamepadsConectados(): { indice: number; nome: string }[] {
+export function gamepadsConectados(): { indice: number; nome: string; token:string; pendente:boolean; ocupado:boolean; automatico:boolean; aguardandoRetorno:boolean }[] {
   try {
-    return Array.from(navigator.getGamepads?.() ?? [])
-      .filter((p): p is Gamepad => !!p && p.connected && (p.buttons.length > 0 || p.axes.length > 0))
-      .map(p => ({ indice: p.index, nome: p.id.replace(/\s*\(.*\)\s*$/, "").slice(0, 40) || `Controle ${p.index + 1}` }));
+    const pads=Array.from(navigator.getGamepads?.()??[]).map(p=>p?.connected&&(p.buttons.length||p.axes.length)?p:null);hubSessao.atualizar(pads);
+    return hubSessao.conectados().map(p=>({indice:p.index,nome:p.id.replace(/\s*\(.*\)\s*$/," ").slice(0,40).trim()||`Controle ${p.index+1}`,token:p.token,pendente:p.pendente,ocupado:!!roteadorAtivo?.tokenOcupado(p.token),automatico:!!roteadorAtivo?.tokenAutomatico(p.token),aguardandoRetorno:!!roteadorAtivo?.aguardandoRetorno()}));
   } catch {
     return [];
   }
@@ -31,7 +32,7 @@ export function lerGamepad(indice: number, cfg: ConfigControles = carregarConfig
     if (!a) return lerPad(p, cfg);
     const perfil = a.perfilGamepad(p);
     const [x, y] = a.eixosDoPad(p, perfil);
-    return lerPad({ buttons: p.buttons, axes: [x,y] }, { ...cfg, zonaMorta: perfil.zona });
+    return lerPad({ buttons: p.buttons, axes: [x,y] }, { ...cfg, zonaMorta: Math.max(cfg.zonaMorta,perfil.zona) });
   } catch {
     return null;
   }
@@ -62,6 +63,11 @@ export class Controles {
   gamepad: number | "auto" | null = "auto";
   /** Gamepads que já são de outros jogadores (não usar no "auto"). */
   gamepadsDeOutros: number[] = [];
+  readonly roteadorDispositivos=new RoteadorDispositivos(hubSessao);
+  private pedidosDispositivos:{vaga:number;indice:number;token?:string}[]=[];
+  atualizarVagasDispositivos(pedidos:{vaga:number;indice:number;token?:string}[]){this.pedidosDispositivos=pedidos;roteadorAtivo=this.roteadorDispositivos;this.atualizarDispositivos();}
+  private atualizarDispositivos(){try{const pads=Array.from(navigator.getGamepads?.()??[]).map(p=>p?.connected&&(p.buttons.length||p.axes.length)?p:null);this.roteadorDispositivos.atualizar(pads,this.pedidosDispositivos);this.gamepadsDeOutros=this.roteadorDispositivos.ocupados();}catch{this.roteadorDispositivos.atualizar([],this.pedidosDispositivos);this.gamepadsDeOutros=[];}}
+  vibrarVaga(vaga:number,local:number,ms:number|number[]){if(!this.cfg.vibrar)return;if(vaga===local)vibrar(ms);const indice=vaga===local?this.indiceDoGamepad():this.roteadorDispositivos.indice(vaga);if(indice===null)return;try{const pad=navigator.getGamepads?.()[indice],duracao=Math.min(400,Math.max(0,Array.isArray(ms)?ms.reduce((a,b)=>a+b,0):ms));if(pad?.connected&&duracao>0)void pad.vibrationActuator?.playEffect("dual-rumble",{duration:duracao,startDelay:0,strongMagnitude:.6,weakMagnitude:.35}).catch(()=>{});}catch{/* controle sem atuador */}}
 
   private aoApertar = (e: KeyboardEvent) => {
     const acao = this.teclas.get(e.code);
@@ -101,9 +107,11 @@ export class Controles {
     window.removeEventListener("blur", this.aoSair);
     this.pararDeOuvir?.();
     this.pararDeOuvir = null;
+    if(roteadorAtivo===this.roteadorDispositivos)roteadorAtivo=null;
   }
 
   private indiceDoGamepad(): number | null {
+    this.atualizarDispositivos();
     if (this.gamepad === null) return null;
     if (typeof this.gamepad === "number") return this.gamepad;
     try {
@@ -111,7 +119,7 @@ export class Controles {
         !!p?.connected && !this.gamepadsDeOutros.includes(p.index) && (p.buttons.length > 0 || p.axes.length > 0));
       let escolha = "";
       try { escolha = localStorage.getItem(CHAVE_GAMEPAD_NORD) ?? ""; } catch { /* modo privado */ }
-      return (adaptadorCarregado()?.selecionarGamepad(pads, escolha).pad ?? pads.find(p => p.mapping === "standard") ?? pads[0])?.index ?? null;
+      return this.roteadorDispositivos.escolherAutomatico(escolha,indices=>{const livres=pads.filter(p=>indices.includes(p.index));return (adaptadorCarregado()?.selecionarGamepad(livres,escolha).pad??livres.find(p=>p.mapping==="standard")??livres[0])?.index??null;});
     } catch { return null; }
   }
 
@@ -159,9 +167,9 @@ export class Controles {
  */
 export class LeitorGamepad {
   private antes: LeituraGamepad | null = null;
-  constructor(readonly indice: number) {}
-  ler(): EstadoControle {
-    const p = lerGamepad(this.indice);
+  constructor(readonly indice: number|null) {}
+  ler(indice=this.indice): EstadoControle {
+    const p = indice===null?null:lerGamepad(indice);
     const pausa = !!p?.pausa && !this.antes?.pausa;
     this.antes = p;
     const d = p?.direcao ? DIRECOES[p.direcao] : [0, 0];
@@ -196,7 +204,7 @@ function carregarConfigCache(): ConfigControles {
 }
 
 /** O mínimo de uma vaga para saber de onde vem a entrada dela. */
-export interface OrigemVaga { bot: unknown; controle?: number; gamepad?: number }
+export interface OrigemVaga { bot: unknown; controle?: number; gamepad?: number; gamepadToken?:string }
 interface RemotasLeitura { ler(vaga: number): { x: Direcao | null; a: boolean; b: boolean; p: boolean; eixoX?: number; eixoY?: number; domino?: Entrada["domino"] } }
 
 /**
@@ -208,12 +216,13 @@ export class LeitorDaPartida {
   private nordInput = new NordInput();
   constructor(private vagas: OrigemVaga[], private controles: Controles, private local: number) {
     vagas.forEach((v, i) => { if (v.gamepad !== undefined && !v.bot) this.pads.set(i, new LeitorGamepad(v.gamepad)); });
-    controles.gamepadsDeOutros = vagas.filter(v => v.gamepad !== undefined).map(v => v.gamepad!);
+    controles.atualizarVagasDispositivos(vagas.flatMap((v,i)=>v.gamepad!==undefined&&!v.bot?[{vaga:i,indice:v.gamepad,token:v.gamepadToken}]:[]));
   }
 
   ler(remotas?: RemotasLeitura): { entradas: Entrada[]; pausa: boolean; inicios: number[] } {
-    this.controles.gamepadsDeOutros = this.vagas.filter(v => v.gamepad !== undefined).map(v => v.gamepad!);
-    const agora=performance.now(), fontes=this.controles.lerFontes(agora);
+    this.controles.atualizarVagasDispositivos(this.vagas.flatMap((v,i)=>v.gamepad!==undefined&&!v.bot?[{vaga:i,indice:v.gamepad,token:v.gamepadToken}]:[]));
+    if(this.local<0)this.controles.roteadorDispositivos.liberarAutomatico();
+    const agora=performance.now(), fontes=this.local>=0?this.controles.lerFontes(agora):[];
     let pausa=false; const inicios:number[]=[];
     const entradas=this.vagas.map((v,i)=>{
       if(v.bot)return {direcao:null,a:false,b:false};
@@ -226,7 +235,7 @@ export class LeitorDaPartida {
         this.nordInput.receber(i,{meio:"celular",em:agora,direcao:r?.x??null,a:!!r?.a,b:!!r?.b,pausa:!!r?.p,eixoX:r?.eixoX,eixoY:r?.eixoY,normalizada:true});
       }else if(v.gamepad!==undefined){
         if(this.pads.get(i)?.indice!==v.gamepad)this.pads.set(i,new LeitorGamepad(v.gamepad));
-        this.nordInput.receber(i,{...this.pads.get(i)!.ler(),meio:"controle",em:agora,normalizada:true});
+        this.nordInput.receber(i,{...this.pads.get(i)!.ler(this.controles.roteadorDispositivos.indice(i)),meio:"controle",em:agora,normalizada:true});
       }else if(i===this.local){for(const l of fontes)this.nordInput.receber(i,l);}
       const {direcao,a,b,pausa:p,eixoX,eixoY}=this.nordInput.ler(i,agora);
       pausa ||= p;if(p)inicios.push(i);

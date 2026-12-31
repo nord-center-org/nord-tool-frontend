@@ -153,6 +153,8 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
           <TesteGamepad />
           <div className="flex flex-wrap items-center gap-4">
             <Chave rotulo="Trocar A e B" valor={cfg.gamepadTrocarAB} aoMudar={v => mudar({ gamepadTrocarAB: v })} />
+              <label className="grid gap-1 text-xs">Zona morta mínima: {Math.round(cfg.zonaMorta*100)}%<input type="range" min="0.2" max="0.8" step="0.05" value={cfg.zonaMorta} onChange={e=>mudar({zonaMorta:Number(e.target.value)})} className="accent-cyan-300"/></label>
+              <Opcoes rotulo="Curva do analógico" valor={cfg.curvaGamepad} opcoes={[{v:"linear",r:"Linear"},{v:"suave",r:"Suave"},{v:"forte",r:"Forte"}]} aoMudar={v=>mudar({curvaGamepad:v})}/>
           </div>
         </Secao>}
   </>;

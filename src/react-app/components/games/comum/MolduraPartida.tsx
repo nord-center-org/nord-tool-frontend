@@ -11,13 +11,14 @@ import type { EntradasRemotas, MaoPrivada } from "@/react-app/utils/games/sala";
 import type { MetaEspelho } from "@/react-app/utils/games/espelho";
 import { iniciarLaco } from "../motor2d/laco";
 import { som } from "../audio/sintetizador";
-import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../entrada/entrada";
+import { Controles, LeitorDaPartida, mostrarControleNaTela } from "../entrada/entrada";
 import PainelControles from "../entrada/PainelControles";
+import PainelVagasGamepad from "../entrada/PainelVagasGamepad";
 import ControleVirtual from "../entrada/ControleVirtual";
 import { CORES_JOGADORES } from "../central/sprites";
 
 /** Uma vaga da partida: bot, quem está na tela (teclado/toque) ou um celular da sala ({@code controle} = vaga na sala). */
-export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
+export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; gamepadToken?:string; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
 
 export type FasePartida = "contagem" | "jogando" | "fimRodada" | "fimPartida";
 
@@ -219,8 +220,8 @@ export default function MolduraPartida({
     if (!el) return;
     retomadaDeSlot.current=false;
     const m = criarRef.current(el, {
-      morte: i => { if (i === local) vibrar([60, 40, 120]); onMorteRef.current?.(i); },
-      vibrarLocal: (i, p) => { if (i === local) vibrar(p); },
+      morte: i => { controles.vibrarVaga(i,local,[60,40,120]); onMorteRef.current?.(i); },
+      vibrarLocal: (i, p) => { controles.vibrarVaga(i,local,p); },
       privado: (i, d) => onPrivadoRef.current?.(i, d),
       entradaAtiva: () => faseRef.current === "jogando" && !pausadoRef.current && !guiaAbertoRef.current && !suspensoPorAjustes(),
     });
@@ -527,7 +528,7 @@ export default function MolduraPartida({
               <option value={100}>Preencher área disponível</option><option value={85}>85%</option><option value={65}>65%</option>
             </select></label>}
             {(abaAjustes==="controles"||abaAjustes==="toque")&&<>
-              {abaAjustes==="controles"&&<p className="text-xs text-white/70">{ajudaTeclado}</p>}
+              {abaAjustes==="controles"&&<><p className="text-xs text-white/70">{ajudaTeclado}</p><PainelVagasGamepad roteador={controles.roteadorDispositivos} nomes={vagas.map(v=>v.nome)} local={local}/></>}
               <PainelControles embutido abaEmbutida={abaAjustes} onFechar={()=>ajustes.current?.close()}/>
             </>}
             {abaAjustes==="slots"&&<PainelSlots key={conta+"|"+adaptador?.id+"|"+configSlot} conta={conta} jogo={adaptador?.id} config={configSlot} bloqueio={bloqueioSlot} capturar={capturar} restaurar={restaurar}/>}
