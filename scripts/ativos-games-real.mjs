@@ -11,17 +11,19 @@ function lerSeguro(raiz,rel) {
   if (!dentro(r,realpathSync(p)) || !lstatSync(p).isFile()) throw new Error(`arquivo inválido ou fora da raiz: ${rel}`);
   return readFileSync(p);
 }
-function listar(raiz) {
+function listar(raiz,erros) {
   if(!existsSync(raiz)) return [];
-  return readdirSync(raiz,{recursive:true,withFileTypes:true}).filter(d=>d.isFile()).map(d=>norm(path.relative(raiz,path.join(d.parentPath,d.name))));
+  const itens=readdirSync(raiz,{recursive:true,withFileTypes:true});
+  for(const d of itens)if(d.isSymbolicLink())erros.push(`symlink não elegível: ${norm(path.relative(raiz,path.join(d.parentPath,d.name)))}`);
+  return itens.filter(d=>d.isFile()).map(d=>norm(path.relative(raiz,path.join(d.parentPath,d.name))));
 }
 const medir = (path,conteudo,consumidores)=>({path,bytes:conteudo.length,sha256:createHash("sha256").update(conteudo).digest("hex"),consumidores});
 export function inventariarMidias({ repo, dist, ids, manifest }) {
   const erros=[],midias=[];
   if (!existsSync(path.join(repo,"public")) || !existsSync(dist)) return {erros:["raiz public ou dist ausente"],midias,fontes:[]};
   const build=consumidoresDoBuild(manifest,ids);erros.push(...build.erros);
-  const publicos=listar(path.join(repo,"public"));
-  const distPlayer=listar(path.join(dist,"games-player")).map(p=>`games-player/${p}`);
+  const publicos=listar(path.join(repo,"public"),erros);
+  const distPlayer=listar(path.join(dist,"games-player"),erros).map(p=>`games-player/${p}`);
   const paths=[...new Set([...publicos,...distPlayer])];
   const refs=[], textos=new Map(), fila=[];
   const enfileirar=(p,consumidores)=>{
@@ -59,7 +61,7 @@ export function inventariarMidias({ repo, dist, ids, manifest }) {
   // Fontes não distribuídas ficam no inventário separado; não fingir que são
   // bytes de download. O teste de catálogo vigente ainda as recusa por padrão.
   const roots=["src/react-app/components/games","src/react-app/utils/games"];
-  const fontes=roots.flatMap(r=>listar(path.join(repo,r)).filter(eMidia).map(p=>`${r}/${p}`)).map(p=>{
+  const fontes=roots.flatMap(r=>listar(path.join(repo,r),erros).filter(eMidia).map(p=>`${r}/${p}`)).map(p=>{
     try {return medir(p,lerSeguro(repo,p),[]);}catch(e){erros.push(`${p}: ${e.message}`);return null;}
   }).filter(Boolean);
   return { erros:[...new Set(erros)],midias,fontes };

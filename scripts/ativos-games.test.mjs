@@ -43,6 +43,7 @@ test("ativos: delta usa bytes de novos/mudados, sem crédito por remoção", () 
   assert.equal(validar([next], [registro(next)], [registro(old)]).delta, 2000000);
   const newer = midia(next.path, 2000001, c); assert.match(validar([newer], [registro(newer)], [registro(old)]).erros.join(), /delta.*2000000/);
   assert.equal(validar([next], [registro(next)], [registro(next)]).delta, 0);
+  assert.equal(validar([next], [registro(next)], [{...next,situacao:"pendente"}]).delta,0);
   const moved = midia("public/games-player/moved.webp", old.bytes, old.sha256);
   assert.equal(validar([moved], [registro(moved)], [registro(old)]).delta, 0);
   assert.equal(validar([moved], [registro(moved)], [{ ...registro(old), direitos:"" }]).delta, old.bytes);

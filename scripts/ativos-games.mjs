@@ -28,8 +28,9 @@ export function validarManifestoMidias({ midias, registros, base, ids }) {
   }
   const jogos = new Set(ids), porJogo = Object.fromEntries(ids.map(id => [id,0]));
   const observados = indexar(midias, "mídia", erros), previstos = indexar(registros, "manifesto", erros), anteriores = indexar(base, "base", erros);
-  // Só bytes de um registro previamente comprovado podem ser reutilizados sem
-  // novo delta. Remoções não subtraem nada; renomear material pendente não o libera.
+  // Caminho e bytes idênticos à base observada não entram no delta. Para mover ou reutilizar
+  // em outro path, só um registro previamente comprovado evita novo
+  // delta. Remoções não subtraem nada; renomear material pendente não o libera.
   const hashesBase = new Set([...anteriores.values()].filter(r => registroComprovado(r, jogos)).map(r => `${r.sha256}:${r.bytes}`));
   let delta = 0;
   for (const [path, m] of observados) {
@@ -47,7 +48,9 @@ export function validarManifestoMidias({ midias, registros, base, ids }) {
     if (!bytesValidos(m.bytes) || !SHA.test(m.sha256)) { erros.push(`${path}: bytes/hash inválidos`); continue; }
     if (!listaValida(m.consumidores, jogos)) erros.push(`${path}: consumidores desconhecidos ou ausentes`);
     else for (const id of m.consumidores) porJogo[id] += m.bytes;
-    if (!hashesBase.has(`${m.sha256}:${m.bytes}`)) delta += m.bytes;
+    const anterior=anteriores.get(path);
+    const intacto=anterior?.sha256===m.sha256&&anterior?.bytes===m.bytes;
+    if (!intacto&&!hashesBase.has(`${m.sha256}:${m.bytes}`)) delta += m.bytes;
   }
   for (const path of previstos.keys()) if (!observados.has(path)) erros.push(`${path}: registro sem arquivo`);
   for (const [id, bytes] of Object.entries(porJogo)) if (bytes > LIMITE_JOGO) erros.push(`${id}: ${bytes} bytes excedem ${LIMITE_JOGO}`);
