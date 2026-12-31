@@ -26,6 +26,12 @@ test("o App Android só aparece (e só é achado) dentro do app", () => {
   assert.equal(buscarOpcoes("apk", false, true)[0].id, "app-android");
 });
 
+test("o NordTool para Windows só aparece (e só é achado) dentro do exe", () => {
+  assert.ok(!opcoesVisiveis(true, true).some(o => o.id === "exe-windows"));
+  assert.deepEqual(buscarOpcoes("bandeja", false), []);
+  assert.equal(buscarOpcoes("atalho bandeja", false, false, true)[0].id, "exe-windows");
+});
+
 test("a galeria de animações está visível e é pesquisável sem perfil de administrador", () => {
   assert.ok(categoriasVisiveis(false).some(c => c.id === "canteiro"));
   assert.equal(buscarOpcoes("animações", false)[0]?.id, "canteiro");
