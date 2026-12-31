@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AuthContext } from "@/react-app/hooks/useAuth";
+import { usePerfilArena } from "@/react-app/components/games/entrada/usePerfilArena";
+import AjustesAcessibilidade from "@/react-app/components/games/entrada/AjustesAcessibilidade";
+import AjustesMixagemJogo from "@/react-app/components/games/audio/AjustesMixagemJogo";
+import { aplicarVolumesDaConta } from "@/react-app/components/games/audio/volumesConta";
+import "@/react-app/components/games/entrada/perfilArena.css";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Gamepad2, LogOut, Monitor, MonitorOff, Pause, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
 import TelaEspelho from "@/react-app/components/games/rede/TelaEspelho";
@@ -51,7 +57,14 @@ export default function GamesControlePage() {
   const [verJogo, setVerJogo] = useState(() => { try { return localStorage.getItem("nord-games-ver-jogo") !== "0"; } catch { return true; } });
   const [partidaEsp, setPartidaEsp] = useState<PartidaEspelho | null>(null);
   const [caminho, setCaminho] = useState<"direto" | "sala">("sala");
-  const [mudo, setMudo] = useState(som.mudo);
+  const conta=useContext(AuthContext)?.usuario?.id;
+  const {perfil,mudar}=usePerfilArena(conta),mudo=perfil.mudo;
+  const perfilRef=useRef(perfil);perfilRef.current=perfil;
+  useEffect(()=>{aplicarVolumesDaConta(conta);},[conta]);
+  useEffect(()=>{som.definirMudo(mudo);som.definirVolume(perfil.volume/100);},[mudo,perfil.volume]);
+  const ajustesVideo=<AjustesAcessibilidade perfil={perfil} mudar={mudar}/>;
+  const ajustesAudio=<section className="space-y-3"><AjustesMixagemJogo key={conta??"anonimo"} conta={conta}/><label className="block">Volume · {perfil.volume}%<input aria-label="Volume geral" type="range" min="0" max="100" value={perfil.volume} onChange={e=>mudar({volume:Number(e.target.value)})}/></label><label><input type="checkbox" checked={mudo} onChange={e=>mudar({mudo:e.target.checked})}/>Silenciar</label></section>;
+  const dadosAcessibilidade={"data-nord-acessibilidade":true,"data-texto":perfil.textoGrande?"grande":undefined,"data-contraste":perfil.altoContraste?"alto":undefined,"data-movimento":perfil.reduzirMovimento?"reduzido":undefined,"data-flash":perfil.reduzirFlash?"reduzido":undefined};
   const receptor = useRef<ReceptorEspelho | null>(null);
   const ouvintes = useRef(new Set<(q: QuadroEspelho) => void>());
   const assinar = useCallback((f: (q: QuadroEspelho) => void) => { ouvintes.current.add(f); return () => { ouvintes.current.delete(f); }; }, []);
@@ -85,7 +98,7 @@ export default function GamesControlePage() {
         void _k;
         setMao(resto);
       } else if (a.k === "vibrar") {
-        vibrar(a.ms);
+        vibrar(a.ms,perfilRef.current.vibracao);
         if (a.texto) {
           setAviso(a.texto);
           window.setTimeout(() => setAviso(null), 2500);
@@ -181,7 +194,7 @@ export default function GamesControlePage() {
     setVerJogo(v);
     try { localStorage.setItem("nord-games-ver-jogo", v ? "1" : "0"); } catch { /* sem armazenamento */ }
   };
-  const mudarSom = () => { som.definirMudo(!mudo); setMudo(!mudo); };
+  const mudarSom = () => mudar({mudo:!mudo});
 
   if (!conexao || (conexao === "fechada" && !cliente.current)) {
     return (
@@ -203,13 +216,13 @@ export default function GamesControlePage() {
             {entrando ? "Entrando…" : "Entrar na sala"}
           </button>
         </form>
-        {painel && <PainelControles soToque onFechar={() => setPainel(false)} />}
+        {painel && <PainelControles soToque semVibracao ajustesVideo={ajustesVideo} ajustesAudio={ajustesAudio} onFechar={() => setPainel(false)} />}
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-denso style={{ touchAction: "none" }} onPointerDown={() => som.destravar()} onTouchStart={() => som.destravar()}>
+    <div {...dadosAcessibilidade} className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-denso style={{ touchAction: "none", "--ng-opacidade":perfil.opacidade/100 } as CSSProperties} onPointerDown={() => som.destravar()} onTouchStart={() => som.destravar()}>
       {!vistaCheia && <header className="flex items-center gap-3 px-4 py-3" style={{ boxShadow: `inset 0 -3px 0 ${cor}` }}>
         {eu && <AvatarCorpo config={lerAvatar(eu.avatar, eu.idUsuario)} altura={48} acao={resultado?.venceu ? "vitoria" : "parado"} />}
         <div className="min-w-0 flex-1">
@@ -236,7 +249,7 @@ export default function GamesControlePage() {
       <main className={`flex min-h-0 flex-1 flex-col items-center justify-center text-center ${vistaCheia ? "" : "gap-3 px-4"}`}>
         {conexao !== "fechada" && !resultado && verJogo && partidaEsp && fase !== "lobby" ? (
           <div className="flex h-full w-full flex-col">
-            <TelaEspelho key={partidaEsp.numero} partida={partidaEsp} assinar={assinar} jogarDomino={jogarDomino} telaCheia />
+            <TelaEspelho key={partidaEsp.numero} partida={partidaEsp} assinar={assinar} jogarDomino={jogarDomino} perfil={perfil} telaCheia />
           </div>
         ) : conexao === "fechada" ? (
           <>
@@ -267,7 +280,7 @@ export default function GamesControlePage() {
       </main>
 
       {conexao !== "fechada" && !(partidaEsp?.jogo === "domino" && verJogo && fase !== "lobby") && (
-        <div className={vistaCheia ? "pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-10" : undefined}>
+        <div className={vistaCheia ? "ng-overlay pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-10" : undefined}>
           {!vistaCheia && <p className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-white/50" aria-label="O que o controle está mandando">
             Mandando:
             {(["cima", "baixo", "esquerda", "direita"] as const).map(d => (
@@ -276,10 +289,10 @@ export default function GamesControlePage() {
             <span className={`rounded px-1.5 ${sinal.a ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>A</span>
             <span className={`rounded px-1.5 ${sinal.b ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>B</span>
           </p>}
-          <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
+          <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} vibracao={perfil.vibracao} />
         </div>
       )}
-      {painel && <PainelControles soToque onFechar={() => setPainel(false)} acoesGerais={vistaCheia ? <section className="space-y-3">
+      {painel && <PainelControles soToque semVibracao ajustesVideo={ajustesVideo} ajustesAudio={ajustesAudio} onFechar={() => setPainel(false)} acoesGerais={vistaCheia ? <section className="space-y-3">
         <p role="status">{conexao === "reconectando" ? "Reconectando…" : caminho === "direto" ? "Conexão direta pelo Wi-Fi" : "Jogo pela internet"} · sala {cliente.current?.ingresso.codigo}</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="min-h-11 rounded-lg bg-white/10 px-3" onClick={() => { mudarVista(); setPainel(false); }}>Ver só o controle</button>

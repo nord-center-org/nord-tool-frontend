@@ -1,0 +1,10 @@
+/* E035: opção local, apenas elementos da interface; nunca amplia/corta o canvas. */
+[data-nord-acessibilidade] .ng-touch-shell .ng-touch-dpad,[data-nord-acessibilidade] .ng-touch-shell .ng-pad-buttons{opacity:var(--ng-opacidade,.66)}
+[data-nord-acessibilidade][data-movimento=reduzido] *,[data-nord-acessibilidade][data-flash=reduzido] .animate-pulse{animation-duration:0.001s!important;animation-iteration-count:1!important;transition-duration:0.001s!important}
+@media(prefers-reduced-motion:reduce){[data-nord-acessibilidade] *{animation-duration:0.001s!important;animation-iteration-count:1!important;transition-duration:0.001s!important}}
+[data-nord-acessibilidade][data-texto=grande] :is(header,dialog,[role=dialog],[aria-label=Jogadores]) :is(p,label,button,span,select){font-size:max(1rem,1em)!important;line-height:1.25!important}
+[data-nord-acessibilidade][data-contraste=alto] [aria-label=Jogadores] li{border:2px solid white!important;background:#050505!important}
+[data-nord-acessibilidade][data-contraste=alto] [aria-label=Jogadores] li:not(:first-child){border-style:dashed!important}
+[data-nord-acessibilidade][data-contraste=alto] :is(dialog,[role=dialog],header){background:#050505!important;color:white!important}
+.ng-identidade-acessivel{display:none}
+[data-nord-acessibilidade][data-contraste=alto] .ng-identidade-acessivel{display:inline;font-weight:900}

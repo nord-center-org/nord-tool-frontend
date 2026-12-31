@@ -8,7 +8,7 @@ export default function HudVagasNord({vagas,placar,vitorias,mostrarVitorias,sobr
  return <ul className={`grid shrink-0 grid-cols-4 gap-1 sm:grid-cols-8 ${sobreposto?"w-full px-0":"px-2 pb-1 sm:gap-1.5 sm:px-3"}`} aria-label="Jogadores">
  {vagas.map((v,i)=>{const j=placar?.[i],nome=v.nome||`Jogador ${i+1}`,origem=v.bot?"Bot":v.controle!==undefined?"Celular":v.gamepad!==undefined?"Controle":"Local";return <li key={i} className={`flex min-w-0 flex-col rounded-lg border px-1 py-1 text-white sm:flex-row sm:items-center sm:gap-1 ${j&&!j.vivo?"opacity-40":""}`} style={{borderColor:CORES_JOGADORES[i],background:sobreposto?"rgba(5,12,24,.78)":`${CORES_JOGADORES[i]}20`}} aria-label={`${nome}, ${origem}${j?.texto?", "+j.texto:""}`}>
   {!sobreposto&&v.avatar&&<span className="hidden shrink-0 sm:inline-flex [@media(max-height:480px)]:hidden"><Avatar config={v.avatar} tamanho={24} semFundo className="[image-rendering:pixelated]"/></span>}
-  <div className="min-w-0 leading-tight"><p className="break-words text-[11px] font-black sm:text-xs [@media(max-height:480px)]:text-[10px]">{nome}</p><p className="break-words text-[10px] tabular-nums text-white/85">{j?.texto??""}{mostrarVitorias?` · ${vitorias[i]??0}✓`:""}</p></div>
+  <div className="min-w-0 leading-tight"><p className="break-words text-[11px] font-black sm:text-xs [@media(max-height:480px)]:text-[10px]"><span className="ng-identidade-acessivel" aria-hidden="true">{i+1} · </span>{nome}</p><p className="break-words text-[10px] tabular-nums text-white/85">{j?.texto??""}{mostrarVitorias?` · ${vitorias[i]??0}✓`:""}</p></div>
  </li>})}
  </ul>;
 }

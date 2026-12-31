@@ -17,7 +17,7 @@ const SETAS: { d: Direcao; s: string }[] = [
  * navegador não confundir o arrasto com rolar a página (o que cancelava o toque em alguns celulares). Cada dedo é
  * acompanhado pelo seu identificador: dá para segurar a direção e apertar os botões ao mesmo tempo.
  */
-export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB = "Ação" }: { controles: Controles; rotuloA?: string; rotuloB?: string }) {
+export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB = "Ação", vibracao }: { controles: Controles; rotuloA?: string; rotuloB?: string; vibracao?:boolean }) {
   const cfg = useConfigControles();
   const area = useRef<HTMLDivElement>(null);
   const base = useRef<HTMLSpanElement>(null);
@@ -57,7 +57,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       if (!origem && dist > limite) { dx *= limite / dist; dy *= limite / dist; }
       if (pino.current) pino.current.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
       if (vetor.eixoX !== controles.virtual.eixoX || vetor.eixoY !== controles.virtual.eixoY) {
-        if (d && d !== controles.virtual.direcao) { vibrar(8); controles.tocarDirecao(d); }
+        if (d && d !== controles.virtual.direcao) { vibrar(8,vibracao); controles.tocarDirecao(d); }
         if (d) controles.tocarVetor(vetor.eixoX, vetor.eixoY);
         controles.virtual.direcao = d;
         Object.assign(controles.virtual, vetor);
@@ -120,7 +120,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       el.removeEventListener("lostpointercapture", pUp);
       soltar();
     };
-  }, [controles, cfg.estilo, cfg.tamanho, cfg.canhoto, dinamico]);
+  }, [controles, cfg.estilo, cfg.tamanho, cfg.canhoto, dinamico, vibracao]);
 
   // Botões A e B: o mesmo cuidado (toque nativo e mouse).
   useEffect(() => {
@@ -128,7 +128,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
     const limpar: (() => void)[] = [];
     for (const [el, k] of pares) {
       if (!el) continue;
-      const apertar = (e: Event) => { e.preventDefault(); controles.virtual[k] = true; controles.tocar(k); vibrar(15); el.dataset.apertado = "1"; };
+      const apertar = (e: Event) => { e.preventDefault(); controles.virtual[k] = true; controles.tocar(k); vibrar(15,vibracao); el.dataset.apertado = "1"; };
       const largar = () => { controles.virtual[k] = false; delete el.dataset.apertado; };
       const keyDown = (e: KeyboardEvent) => {
         if (e.code !== "Space" && e.code !== "Enter") return;
@@ -170,7 +170,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       });
     }
     return () => limpar.forEach(f => f());
-  }, [controles, cfg.tamanho, cfg.canhoto]);
+  }, [controles, cfg.tamanho, cfg.canhoto, vibracao]);
 
   const botao = (ref: React.RefObject<HTMLButtonElement | null>, rotulo: string, letra: "A" | "B") => (
     <button ref={ref} type="button" aria-label={rotulo} data-face={letra} className="ng-pad-face">

@@ -64,8 +64,8 @@ function TesteGamepad() {
  * Preferências de controle deste aparelho: controle na tela, teclas do teclado e o controle de videogame.
  * {@code soToque} esconde a parte do teclado (no celular que é controle).
  */
-export default function PainelControles({ onFechar, soToque = false, acoesGerais, embutido = false, abaEmbutida }: {
-  onFechar: () => void; soToque?: boolean; acoesGerais?: ReactNode; embutido?: boolean; abaEmbutida?: "toque"|"controles"
+export default function PainelControles({ onFechar, soToque = false, acoesGerais, embutido = false, semVibracao=false, ajustesVideo, ajustesAudio, abaEmbutida }: {
+  onFechar: () => void; soToque?: boolean; acoesGerais?: ReactNode; embutido?: boolean; semVibracao?:boolean; ajustesVideo?:ReactNode; ajustesAudio?:ReactNode; abaEmbutida?: "toque"|"controles"
 }) {
   const [aba,setAba]=useState<AbaEmulador>(acoesGerais?"sistema":soToque?"toque":"controles");
   const selecionada=abaEmbutida??aba;
@@ -96,15 +96,15 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
 
   const conteudo=<>
     {selecionada==="sistema" && <section className="space-y-3"><p className="text-sm text-slate-400">Preferências gerais do Nord Games neste aparelho.</p>{acoesGerais}</section>}
-    {selecionada==="video" && <label className="grid gap-2 text-sm">Escala dos jogos Nord Games
+    {selecionada==="video" && (ajustesVideo??<label className="grid gap-2 text-sm">Escala dos jogos Nord Games
       <select className="rounded-xl border border-white/10 bg-slate-900 p-3" value={tamanho} onChange={e=>{const v=Number(e.target.value);setTamanho(v);salvar("tamanho",v);}}>
         <option value={100}>Preencher tela</option><option value={85}>85%</option><option value={65}>65%</option>
       </select>
-    </label>}
-    {selecionada==="audio" && <section className="space-y-3">
+    </label>)}
+    {selecionada==="audio" && (ajustesAudio??<section className="space-y-3">
       <label className="block text-sm">Volume · {volume}%<input type="range" className="block w-full accent-cyan-300" min="0" max="100" value={volume} onChange={e=>{const v=Number(e.target.value);setVolume(v);salvar("volume",v);som.definirVolume(v/100);}} /></label>
       <Chave rotulo="Silenciar" valor={mudo} aoMudar={v=>{setMudo(v);salvar("mudo",v);som.definirMudo(v);}} />
-    </section>}
+    </section>)}
     {selecionada==="slots" && <p className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">Abra um jogo e escolha <strong>Saves</strong> na engrenagem para ver os slots disponíveis.</p>}
     {selecionada==="toque" &&
         <Secao icone={<Smartphone className="h-4 w-4" />} titulo="Controle na tela (toque)">
@@ -121,7 +121,7 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
             opcoes={[{ v: "p", r: "Pequeno" }, { v: "m", r: "Médio" }, { v: "g", r: "Grande" }]} />
           <div className="flex flex-wrap gap-4 pt-1">
             <Chave rotulo="Canhoto (direcional à direita)" valor={cfg.canhoto} aoMudar={v => mudar({ canhoto: v })} />
-            <Chave rotulo="Vibrar" valor={cfg.vibrar} aoMudar={v => mudar({ vibrar: v })} />
+            {!semVibracao&&<Chave rotulo="Vibrar" valor={cfg.vibrar} aoMudar={v => mudar({ vibrar: v })} />}
           </div>
         </Secao>}
 
@@ -157,7 +157,7 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
         </Secao>}
   </>;
   if(embutido)return conteudo;
-  const abas: readonly AbaEmulador[]=acoesGerais?["sistema","video","audio","controles","toque","slots"]:["controles","toque"];
+  const abas: readonly AbaEmulador[]=acoesGerais||ajustesVideo||ajustesAudio?["sistema","video","audio","controles","toque","slots"]:["controles","toque"];
   return <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={e=>{if(e.target===e.currentTarget)onFechar();}}>
     <div ref={caixa} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Configurações do emulador" data-sem-atalho
       onKeyDown={e=>{if(e.key==="Escape"&&!ouvindo)onFechar();}}

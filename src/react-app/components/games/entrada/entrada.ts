@@ -175,9 +175,9 @@ export const mostrarControleNaTela = (cfg: ConfigControles = carregarConfig()) =
   cfg.naTela === "sempre" || (cfg.naTela === "auto" && telaDeToque());
 
 /** Vibração curta quando o aparelho permite (e a preferência deixa). */
-export function vibrar(ms: number | number[]) {
+export function vibrar(ms: number | number[], permitir=carregarConfigCache().vibrar) {
   try {
-    if (!carregarConfigCache().vibrar) return;
+    if (!permitir) return;
     navigator.vibrate?.(ms);
   } catch {
     // sem vibração
