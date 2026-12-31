@@ -194,9 +194,23 @@ function mover(c: CarroMicro, q: EntradaMicro, pista: PistaMicro, up?: Melhorias
 
 function contato(a: CarroMicro, b: CarroMicro) {
   const distancia = Math.hypot(b.x - a.x, b.y - a.y);
-  if (distancia <= .00001 || distancia >= .033) return;
-  const f = (.033 - distancia) * .5 / distancia, dx = (b.x - a.x) * f, dy = (b.y - a.y) * f;
-  a.x -= dx; a.y -= dy; b.x += dx; b.y += dy;
+  if (distancia >= .033) return;
+  // Coincidências exatas (inclusive após reconexão) não podem deixar dois carros fundidos.
+  // Usa a mesma normal em todos os replays; a resposta usual continua inalterada.
+  if (distancia > .00001) {
+    const f = (.033 - distancia) * .5 / distancia, dx = (b.x - a.x) * f, dy = (b.y - a.y) * f;
+    a.x = limitar(a.x - dx, .035, .965); a.y = limitar(a.y - dy, .035, .965);
+    b.x = limitar(b.x + dx, .035, .965); b.y = limitar(b.y + dy, .035, .965);
+  } else {
+    // Separar sobre o próprio raio mantém o ângulo e não fabrica uma passagem pelo gate.
+    const f = (.033 - distancia) * .5, fallback = (a.id * 3 + b.id * 5) * TAU / 8;
+    for (const [c, sinal] of [[a, -1], [b, 1]] as const) {
+      const x = c.x - .5, y = c.y - .5, r = Math.hypot(x, y);
+      const theta = r > .00001 ? Math.atan2(y, x) : fallback;
+      c.x = limitar(c.x + sinal * Math.cos(theta) * f, .035, .965);
+      c.y = limitar(c.y + sinal * Math.sin(theta) * f, .035, .965);
+    }
+  }
   if (a.impacto || b.impacto) return;
   a.vx *= .88; a.vy *= .88; b.vx *= .88; b.vy *= .88;
   a.impacto = b.impacto = 10;
