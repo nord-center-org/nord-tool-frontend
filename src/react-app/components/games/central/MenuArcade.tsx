@@ -89,7 +89,7 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
     let anterior: number | null = null;
     const timer = window.setInterval(() => {
       const controle = Array.from(navigator.getGamepads?.() ?? []).find(p => p?.connected && p.mapping === "standard");
-      if (!controle || !document.hasFocus()) { anterior = null; return; }
+      if (!controle || !document.hasFocus() || document.querySelector("dialog[open]")) { anterior = null; return; }
       const tecla = controle.buttons[12]?.pressed || (controle.axes[1] ?? 0) < -0.6 ? 1
         : controle.buttons[13]?.pressed || (controle.axes[1] ?? 0) > 0.6 ? 2
         : controle.buttons[0]?.pressed || controle.buttons[9]?.pressed ? 3 : 0;

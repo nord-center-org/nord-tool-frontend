@@ -10,6 +10,8 @@ import PainelControles from "@/react-app/components/games/entrada/PainelControle
 import Avatar from "@/react-app/components/avatar/Avatar";
 import AvatarCorpo from "@/react-app/components/games/central/AvatarCorpo";
 import ControleVirtual from "@/react-app/components/games/entrada/ControleVirtual";
+import TutorialCurtoAcesso from "@/react-app/components/games/central/TutorialCurto";
+import {filtrarEntradaTutorial} from "@/react-app/utils/games/tutorialCurto";
 import { Controles, vibrar } from "@/react-app/components/games/entrada/entrada";
 import { ClienteSala, type EstadoConexao, type MensagemSala } from "@/react-app/components/games/rede/ClienteSala";
 import { CORES_JOGADORES } from "@/react-app/components/games/central/sprites";
@@ -135,9 +137,13 @@ export default function GamesControlePage() {
     let anterior: EntradaControle = CONTROLE_SOLTO;
     let ultimoEnvio = 0;
     let quadro = 0;
+    let bloqueadoTutorial=false;
     const ler = () => {
+      const tutorialAberto=!!document.querySelector("dialog[data-tutorial-curto][open]");
+      if(tutorialAberto&&!bloqueadoTutorial)controles.limparEntrada();
       const c = controles.ler();
-      const agora: EntradaControle = { x: c.direcao, eixoX: c.eixoX, eixoY: c.eixoY, a: c.a, b: c.b, p: c.pausa };
+      const filtrado=filtrarEntradaTutorial({x:c.direcao,eixoX:c.eixoX,eixoY:c.eixoY,a:c.a,b:c.b,p:c.pausa},tutorialAberto,bloqueadoTutorial);
+      bloqueadoTutorial=filtrado.bloqueado;const agora=filtrado.entrada;
       const instante = performance.now();
       if (!mesmaEntrada(agora, anterior) || instante - ultimoEnvio > REENVIO_MS) {
         cliente.current?.enviar({ t: "entrada", d: agora });
@@ -226,6 +232,7 @@ export default function GamesControlePage() {
         <button type="button" onClick={mudarSom} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
+        {(fase==="lobby"||fase==="fimRodada"||fase==="fimPartida")&&conexao==="conectado"&&<TutorialCurtoAcesso key={jogoAtual} jogo={jogoAtual} compacto/>}
         <BotaoConfigGames onClick={() => setPainel(true)} />
         <button type="button" onClick={() => { controles.tocar("pausa"); }} aria-label="Pausar" className="rounded-xl bg-white/10 p-2"><Pause className="h-5 w-5" /></button>
         <button type="button" onClick={sair} aria-label="Sair da sala" className="rounded-xl bg-white/10 p-2"><LogOut className="h-5 w-5" /></button>
