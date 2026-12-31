@@ -6,6 +6,7 @@ mod admin;
 mod arquivos;
 mod bandeja;
 mod cofre;
+mod compactados;
 mod explorador;
 mod explorador_acoes;
 mod paleta;
@@ -73,7 +74,9 @@ pub fn run() {
             explorador_acoes::explorador_copiar,
             explorador_acoes::explorador_mover,
             explorador_acoes::explorador_renomear,
-            explorador_acoes::explorador_lixeira
+            explorador_acoes::explorador_lixeira,
+            compactados::compactados_listar,
+            compactados::compactados_extrair
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

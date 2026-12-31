@@ -665,6 +665,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     titulo: "Explorador de arquivos",
     passos: [
       { titulo: "Abas e dois painéis", texto: "Escolha a pasta de cada painel em cima e navegue com duplo clique. O + (ou Ctrl+T) abre uma aba nova e Ctrl+W fecha a aba. O botão Painel duplo mostra ou esconde o segundo painel. Funciona só no NordTool para Windows." },
+      { titulo: "Arquivos compactados", texto: "Um clique num ZIP, 7z, RAR ou TAR mostra embaixo o que tem dentro, e Extrair cria uma pasta nova ao lado com o conteúdo. Usa o extrator do próprio Windows, e Ctrl+Z desfaz mandando a pasta extraída para a lixeira." },
       { titulo: "Copiar, mover, renomear e lixeira", texto: "Com um item selecionado: F5 copia e F6 move para a pasta do outro painel, F2 renomeia e Delete manda para a Lixeira do Windows. Nada é sobrescrito: com nome repetido entra um número. Ctrl+Z ou o botão Desfazer voltam a última cópia, mudança ou troca de nome." },
       { titulo: "Pré-visualização", texto: "Com Pré-visualização ligada, um clique num arquivo mostra embaixo a imagem ou o começo do texto, com o tamanho e a data. Outros tipos mostram só o nome, o tamanho e a data." },
       { titulo: "Abrir arquivos", texto: "Duplo clique ou Enter abre documentos, desenhos, imagens, áudio e vídeo. Ctrl+Enter mostra o arquivo na pasta do Windows; programas e outros tipos só aparecem na pasta, por segurança." },
