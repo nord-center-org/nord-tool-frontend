@@ -1,0 +1,16 @@
+# Comandos do cofre do Windows (SPEC-40 E001). Ver embalagem-e-permissoes.md: permissão `cofre`.
+
+[[permission]]
+identifier = "allow-cofre-ler"
+description = "Lê o token do aparelho do NordTool no cofre do Windows."
+commands.allow = ["cofre_ler"]
+
+[[permission]]
+identifier = "allow-cofre-gravar"
+description = "Grava o token do aparelho do NordTool no cofre do Windows."
+commands.allow = ["cofre_gravar"]
+
+[[permission]]
+identifier = "allow-cofre-apagar"
+description = "Apaga o token do aparelho do NordTool do cofre do Windows."
+commands.allow = ["cofre_apagar"]
