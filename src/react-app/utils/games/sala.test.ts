@@ -130,3 +130,13 @@ test("somente acoes e identificadores validos sao aceitos no domino", () => {
   assert.equal(lerEntrada({ domino: { peca: "7-1", ponta: "esquerda" } }).domino, undefined);
   assert.equal(lerEntrada({ domino: { peca: "0-1", ponta: "meio" } }).domino, undefined);
 });
+
+test("controle remoto sem heartbeat solta a vaga sem afetar as outras",()=>{
+ const r=new EntradasRemotas();r.receber(1,{x:"direita",a:true},0);r.receber(2,{x:"cima",b:true},1000);
+ assert.equal(r.ler(1,1200).a,true);assert.deepEqual(r.ler(1,1201),CONTROLE_SOLTO);assert.equal(r.ler(2,1201).b,true);
+ r.receber(1,{x:"esquerda"},1250);assert.equal(r.ler(1,1251).x,"esquerda");r.soltar(1);assert.deepEqual(r.ler(1,1260),CONTROLE_SOLTO);
+});
+test("comando domino novo apos silencio nao reativa input antigo nem se perde",()=>{
+ const r=new EntradasRemotas();r.receber(3,{x:"direita",a:true},0);r.receber(3,{domino:"passar"},1300);
+ assert.deepEqual(r.ler(3,1301),{...CONTROLE_SOLTO,domino:"passar"});assert.deepEqual(r.ler(3,1302),CONTROLE_SOLTO);
+});
