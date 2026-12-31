@@ -7,6 +7,8 @@ import { criarMaterialNord, type MaterialNord, type MaterialNordHandle } from ".
 import { FAMILIA_MICRO, geometriaMonopostoMicro, geometriaBoxMicro, geometriaCopaMicro, geometriaMarcoMicro, locaisDecorMicro, uvFaixaMicro, geometriaPainelBoxMicro, geometriaRodaMicro, POS_RODAS_MICRO } from "./modelosMicro";
 import { INCLINACAO_MICRO, pontosCircuitoMicro, orientacaoMicro, enquadramentoMicro, suavizarEnquadramentoMicro } from "./cameraMicro";
 import { atualizarMovimentoMicro, type MovimentoMicro } from "./movimentoMicro";
+import { criarEfeitosMicro } from "./efeitosMicro";
+import type { EventoEfeitoMicro } from "./efeitosMicroRegras";
 import { MICRO_LARGADA, MICRO_MEIA_PISTA, PISTAS_MICRO, alturaVisualMicro, desvioPistaMicro, pontoPistaMicro, trechoMicro, type PistaMicro } from "@/react-app/utils/games/microCorrida";
 
 const TAU = Math.PI * 2;
@@ -337,6 +339,9 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
     camera.updateProjectionMatrix();
   }
   let pos: PosNordRender | null = null, armazenamento: Storage | null = null;
+  let efeitos = previa ? null : criarEfeitosMicro(renderer,scene,pista);
+  // No perfil médio o framebuffer direto preserva depth do Effekseer nativo. Alta/Ultra usam Points dentro do pós.
+  const nivelPos = (n:NivelQualidade):NivelQualidade => n === "media" ? "baixa" : n;
   // A vitrine roda propositalmente a 30 FPS; nunca usar essa cadência para medir o aparelho.
   if (!previa) try { armazenamento = window.localStorage; } catch { /* modo privado: qualidade só nesta partida */ }
   const ajustarPerfil = (nivel: NivelQualidade) => {
@@ -344,18 +349,19 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
     // Sombra de contato barata permanece na baixa; nos outros níveis só um reforço discreto.
     sombra.opacity = PERFIS[nivel].sombras ? .12 : .30;
     tela.dataset.qualidade = nivel;
-    try { pos?.definirNivel(nivel); } catch { pos?.destruir(); pos = null; }
+    efeitos?.perfil(nivel);
+    try { pos?.definirNivel(nivelPos(nivel)); } catch { pos?.destruir(); pos = null; }
   };
   const qualidade = previa ? null : new ControleQualidade(armazenamento,
     chaveAparelho(navigator.userAgent, screen.width, screen.height, window.devicePixelRatio || 1), ajustarPerfil);
   const nivel = qualidade?.nivel ?? "baixa";
   ajustarPerfil(nivel);
-  if (!previa) try { pos = criarPosNordRender(nord, scene, camera, nivel, {
+  if (!previa) try { pos = criarPosNordRender(nord, scene, camera, nivelPos(nivel), {
     cor: luz.cor, bloom: { forca: .17, raio: .2, limiar: 1.1 }, vinheta: { forca: .10, suavidade: .4 },
   }); } catch { pos = null; }
   const reiniciarMedicao = () => { ultimoQuadro = 0; };
-  const perder = () => { tela.hidden = true; reiniciarMedicao(); };
-  const voltar = () => { reiniciarMedicao(); if (!morto) renovarMapas(); };
+  const perder = () => { tela.hidden = true; reiniciarMedicao(); efeitos?.destruir(); efeitos=null; };
+  const voltar = () => { reiniciarMedicao(); if (!morto) { renovarMapas(); if(!previa){efeitos=criarEfeitosMicro(renderer,scene,pista);efeitos.perfil(qualidade?.nivel??"baixa");} } };
   tela.addEventListener("webglcontextlost", perder);
   tela.addEventListener("webglcontextrestored", voltar);
   document.addEventListener("visibilitychange", reiniciarMedicao);
@@ -388,7 +394,8 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
       orientar(orientacaoMicro(limitesCircuito,w,h)); meiaAltura = 0; enquadrar([],0);
       ajustarBuffer();
     },
-    reiniciarMovimento() { movimentos.fill(undefined); meiaAltura = 0; ocultos=[]; },
+    reiniciarMovimento() { movimentos.fill(undefined); meiaAltura = 0; ocultos=[]; efeitos?.limpar(); },
+    eventos(eventos: readonly EventoEfeitoMicro[]) { efeitos?.emitir(eventos); },
     sinalizarOcultos() { return ocultos; },
     escalaTela() { return h/(2*Math.max(.20,meiaAltura)); },
     desenhar(poses: Pose[], ativo = true) {
@@ -411,14 +418,16 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
           pneus.setMatrixAt(i*4+j,matrizRoda); aros.setMatrixAt(i*4+j,matrizRoda);
         });
         model.corpo.emissive.setHex(p.impacto > 5 ? 0x8e2215 : 0x000000);
-        model.fogo.visible = p.turbo; model.rastro.visible = p.fora && !p.turbo;
+        model.fogo.visible = previa && p.turbo; model.rastro.visible = previa && p.fora && !p.turbo;
       });
       pneus.instanceMatrix.needsUpdate=true; aros.instanceMatrix.needsUpdate=true;
       qualidade?.registrar(dtMs, animar); ajustarBuffer(animar ? dtMs || undefined : undefined);
+      efeitos?.passo(animar?dt:0);
       // O pós já faz fallback direto recuperando o framebuffer; não tente renderizar novamente se falhar.
       const desenhou = pos ? pos.desenhar() : nord.desenhar(scene, camera);
       tela.hidden = !desenhou;
-      if(desenhou)detectarOcultos(poses);
+      if(desenhou){efeitos?.desenhar(camera);detectarOcultos(poses);}
+      if(efeitos)tela.dataset.efeitos=JSON.stringify(efeitos.diagnostico);
       return desenhou;
     },
     telaPara(x: number, y: number) {
@@ -431,7 +440,7 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
       tela.removeEventListener("webglcontextlost", perder);
       tela.removeEventListener("webglcontextrestored", voltar);
       document.removeEventListener("visibilitychange", reiniciarMedicao);
-      pos?.destruir(); sol.shadow.dispose();
+      pos?.destruir(); efeitos?.destruir(); sol.shadow.dispose();
       instancias.forEach(m => m.dispose()); instancias.clear();
       geometrias.forEach(g => g.dispose()); materiais.forEach(m => m.dispose());
       banco.forEach(e => e.handle.destruir()); banco.clear();

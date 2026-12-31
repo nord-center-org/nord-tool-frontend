@@ -32,7 +32,8 @@ const carregarBinario:CarregarEfeitoNord=async(nome,url,signal)=>{
 };
 const COTAS = [0, 2, 5, 10] as const;
 const seguro = (n: NivelQualidade): NivelQualidade => n === 1 || n === 2 || n === 3 ? n : 0;
-export function criarEffekseerNord(renderer: WebGLRenderer, fontes: FontesNord, carregar: CarregarEffekseerNord, carregarEfeito:CarregarEfeitoNord=carregarBinario) {
+export function criarEffekseerNord(renderer: WebGLRenderer, fontes: FontesNord, carregar: CarregarEffekseerNord, carregarEfeito:CarregarEfeitoNord=carregarBinario, escala=1) {
+  const escalaSegura=Number.isFinite(escala)&&escala>0&&escala<=10?escala:1;
   let runtime: RuntimeEffekseerNord | undefined, contexto: ContextoEffekseerNord | undefined;
   let estado: "inativo" | "carregando" | "pronto" | "falha" | "destruido" = "inativo";
   let nivel: NivelQualidade = 0, geracao=0;
@@ -72,7 +73,7 @@ export function criarEffekseerNord(renderer: WebGLRenderer, fontes: FontesNord, 
       try{
         c.init(renderer.getContext(),{instanceMaxCount:1000,squareMaxCount:1200});c.setRestorationOfStatesFlag(true);
         for(const item of binarios){if(!item)continue;let ok=false;
-          const e=c.loadEffect(item.b,1,()=>{ok=true;},()=>{ok=false;});carregados.set(item.nome,e);
+          const e=c.loadEffect(item.b,escalaSegura,()=>{ok=true;},()=>{ok=false;});carregados.set(item.nome,e);
           // Sete binarios autorais sem recursos externos: callback de load sincronico.
           if(ok)prontos.add(item.nome);
         }

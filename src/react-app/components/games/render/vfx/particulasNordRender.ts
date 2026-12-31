@@ -3,10 +3,10 @@ import { FLOATS_POR_PARTICULA, LIMITE_POR_NIVEL, PRESETS, SistemaParticulas, typ
 import { criarEffekseerNord, type CarregarEffekseerNord, type CarregarEfeitoNord, type EfeitoNord, type FontesNord } from "./effekseerNord.ts";
 const seguro = (n: NivelQualidade): NivelQualidade => n === 1 || n === 2 || n === 3 ? n : 0;
 /** Adaptador visual: exatamente um caminho por evento. O jogo nao consulta o resultado para simular dano. */
-export function criarParticulasNordRender(renderer: T.WebGLRenderer, cena: T.Scene, fontes: FontesNord, carregar: CarregarEffekseerNord, inicial: NivelQualidade = 0, semente = 1, carregarEfeito?:CarregarEfeitoNord, opcoes:{nativo?:boolean;opacidadeMax?:number}={}) {
+export function criarParticulasNordRender(renderer: T.WebGLRenderer, cena: T.Scene, fontes: FontesNord, carregar: CarregarEffekseerNord, inicial: NivelQualidade = 0, semente = 1, carregarEfeito?:CarregarEfeitoNord, opcoes:{nativo?:boolean;opacidadeMax?:number;escalaNativa?:number}={}) {
   let nivel = seguro(inicial), morto = false,nativo=opcoes.nativo!==false;
   const opacidade=Number.isFinite(opcoes.opacidadeMax)?Math.max(0,Math.min(1,opcoes.opacidadeMax!)):1;
-  let cpu = new SistemaParticulas(nivel, semente);const efk = criarEffekseerNord(renderer, fontes, carregar, carregarEfeito);
+  let cpu = new SistemaParticulas(nivel, semente);const efk = criarEffekseerNord(renderer, fontes, carregar, carregarEfeito,opcoes.escalaNativa);
   const max = LIMITE_POR_NIVEL[3];
   const dados = new Float32Array(max * FLOATS_POR_PARTICULA), posicoes = new Float32Array(max * 3), cores = new Float32Array(max * 3), tamanhos = new Float32Array(max), opacidades = new Float32Array(max);
   const geo = new T.BufferGeometry();

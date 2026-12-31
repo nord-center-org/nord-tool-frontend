@@ -6,12 +6,12 @@ import { criarParticulasNordRender } from "./vfx/particulasNordRender.ts";
 const carregarBinario=async(nome:string)=>new TextEncoder().encode(nome).buffer;
 const fontes=Object.fromEntries(EFEITOS_NORD.map(n=>[n,n])) as FontesNord;
 function bancada(){
- let perd=false,draws=0,reset=0,stop=0,releases=0,releaseContext=0,load=0;
+ let perd=false,draws=0,reset=0,stop=0,releases=0,releaseContext=0,load=0;const escalas:number[]=[];
  const h={exists:true,stop(){stop++;}};
- const c:ContextoEffekseerNord={init(){},setRestorationOfStatesFlag(){},loadEffect(buffer,_escala,ok,erro){assert.ok(buffer instanceof ArrayBuffer);const nome=new TextDecoder().decode(buffer);load++;if(nome==="fumaca")erro();else ok();return {nome};},releaseEffect(){releases++;},play(){return {...h};},update(){},setProjectionMatrix(){},setCameraMatrix(){},draw(){draws++;}};
+ const c:ContextoEffekseerNord={init(){},setRestorationOfStatesFlag(){},loadEffect(buffer,escala,ok,erro){escalas.push(escala);assert.ok(buffer instanceof ArrayBuffer);const nome=new TextDecoder().decode(buffer);load++;if(nome==="fumaca")erro();else ok();return {nome};},releaseEffect(){releases++;},play(){return {...h};},update(){},setProjectionMatrix(){},setCameraMatrix(){},draw(){draws++;}};
  const r:RuntimeEffekseerNord={createContext:()=>c,releaseContext(){releaseContext++;}};
  const renderer={getContext:()=>({isContextLost:()=>perd}),resetState(){reset++;},getDrawingBufferSize:(v:T.Vector2)=>v.set(640,360)} as unknown as T.WebGLRenderer;
- return {renderer,r,perder(){perd=true;},get contagem(){return {draws,reset,stop,releases,releaseContext,load};}};
+ return {renderer,r,perder(){perd=true;},get contagem(){return {draws,reset,stop,releases,releaseContext,load};},get escalas(){return [...escalas];}};
 }
 test("aquecimento unico e sete efeitos; indisponivel nao duplica, cotas e descarte",async()=>{
  const b=bancada();let loads=0;const v=criarEffekseerNord(b.renderer,fontes,async()=>{loads++;return b.r;},carregarBinario);
@@ -63,4 +63,9 @@ test("fallback personalizado, opacidade limitada e reset não duplicam efeito",a
  assert.equal(v.particulasFallback,0);assert.equal(v.desenhar(new T.Camera()),true);
  v.definirNativo(false);assert.equal(v.ativos,0);assert.equal(v.desenhar(new T.Camera()),false);
  v.destruir();assert.equal(cena.children.length,0);
+});
+
+test("escala nativa normalizada sem mudar escala de outros jogos",async()=>{
+ const b=bancada();const v=criarEffekseerNord(b.renderer,fontes,async()=>b.r,carregarBinario,.025);await v.preparar(1);assert.deepEqual(b.escalas,Array(7).fill(.025));v.destruir();
+ const d=bancada();const w=criarEffekseerNord(d.renderer,fontes,async()=>d.r,carregarBinario,NaN);await w.preparar(1);assert.deepEqual(d.escalas,Array(7).fill(1));w.destruir();
 });
