@@ -1,3 +1,5 @@
+import { pintarLuzMesa } from "./luzMesaCartas";
+import { chaveAparelho, lerEscolha, nivelPorQuadros, type NivelQualidade } from "../../render/qualidadeNordRender";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import "./toqueUno.css";
 import type { Entrada } from "@/react-app/utils/games/bombas";
@@ -103,7 +105,14 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   const ctx = canvas.getContext("2d")!;
   const fundoMesa = document.createElement("canvas");
   fundoMesa.width = 0;
-  const tema = MESAS_CARTAS[mesa] ?? MESAS_CARTAS.feltro;
+  const tema = Object.hasOwn(MESAS_CARTAS, mesa) ? MESAS_CARTAS[mesa] : MESAS_CARTAS.feltro;
+  const escolha = (() => { try { return lerEscolha(window.localStorage, chaveAparelho(navigator.userAgent, screen.width, screen.height, window.devicePixelRatio)); } catch { return null; } })();
+  let perfilLuz: NivelQualidade = escolha && !escolha.pendente ? escolha.nivel : "media";
+  let medirLuz = !escolha || escolha.pendente === true, msLuz = 0;
+  const quadrosLuz: number[] = [];
+  let descartarQuadroLuz = false;
+  const aoVisibilidade = () => { descartarQuadroLuz = true; };
+  if(medirLuz)document.addEventListener("visibilitychange", aoVisibilidade);
   const privada = vagas.findIndex(v => v.privada);
   const local = privada >= 0 ? privada : vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined);
   let folhas: HTMLCanvasElement[] = [];
@@ -408,13 +417,16 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       giro += dt * e.sentido * 0.8;
       const c = centro();
 
+      if (medirLuz && !document.hidden && descartarQuadroLuz) descartarQuadroLuz=false;
+      else if (medirLuz && dt > 0 && !document.hidden && Number.isFinite(dt)) {
+        msLuz += Math.min(1000, dt * 1000); if(quadrosLuz.length<1000) quadrosLuz.push(dt * 1000);
+        if(msLuz>=3000){medirLuz=false;document.removeEventListener("visibilitychange", aoVisibilidade);const novo=nivelPorQuadros(quadrosLuz);quadrosLuz.length=0;if(novo!==perfilLuz){perfilLuz=novo;fundoMesa.width=0;}}
+      }
       if (!fundoMesa.width || fundoMesa.width !== canvas.width || fundoMesa.height !== canvas.height) {
         fundoMesa.width = canvas.width; fundoMesa.height = canvas.height;
         const f = fundoMesa.getContext("2d")!;
         f.setTransform(fundoMesa.width / w, 0, 0, fundoMesa.height / h, 0, 0);
-        const feltro = f.createRadialGradient(w * .38, h * .32, 0, w * .5, h * .5, Math.hypot(w, h) * .57);
-        feltro.addColorStop(0, tema.centro); feltro.addColorStop(1, tema.borda);
-        f.fillStyle = feltro; f.fillRect(0, 0, w, h);
+        pintarLuzMesa(f, w, h, mesa, tema, perfilLuz);
         f.save();
         // Fine, deterministic felt texture baked once, not on every frame.
         for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) {
@@ -665,6 +677,6 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       e.eventos = eventos.map(x => desserializar(x)) as EstadoCartas["eventos"];
       tratarEventos(e, antes);
     },
-    destruir() { fundoMesa.width = fundoMesa.height = 0; canvas.remove(); painelToque?.remove(); },
+    destruir() { document.removeEventListener("visibilitychange", aoVisibilidade); fundoMesa.width = fundoMesa.height = 0; canvas.remove(); painelToque?.remove(); },
   };
 }
