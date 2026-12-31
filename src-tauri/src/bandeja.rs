@@ -16,7 +16,10 @@ use tauri::{
 use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
-use crate::ponte::{self, Desfazer};
+use crate::{
+    arquivos, explorador_acoes,
+    ponte::{self, Desfazer},
+};
 
 pub const ARG_BANDEJA: &str = "--bandeja";
 pub const ATALHO_PADRAO: &str = "Ctrl+Alt+N";
@@ -300,6 +303,8 @@ pub fn ponte_desfazer(app: AppHandle, id: u64) -> Result<(), String> {
     match e.desfazer {
         Some(Desfazer::Atalho { anterior }) => aplicar_atalho(&app, anterior).map(|_| ())?,
         Some(Desfazer::Inicio { anterior }) => definir_inicio(&app, anterior).map(|_| ())?,
+        Some(Desfazer::Mover { de, para }) => explorador_acoes::desfazer_mover(&de, &para, &arquivos::pastas_da_pessoa())?,
+        Some(Desfazer::Copia { caminho }) => explorador_acoes::desfazer_copia(&caminho, &arquivos::pastas_da_pessoa())?,
         None => return Err("essa ação não tem como ser desfeita".into()),
     }
     ponte::marcar_desfeita(&p, id)

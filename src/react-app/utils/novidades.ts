@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-explorador-acoes",
+    data: "2026-12-31",
+    titulo: "Copiar, mover, renomear e lixeira no explorador",
+    texto: "No explorador de arquivos do NordTool para Windows: F5 copia e F6 move para o outro painel, F2 renomeia e Delete manda para a Lixeira do Windows. Ctrl+Z desfaz a última cópia, mudança ou troca de nome.",
+    onde: { rotulo: "Ferramentas → Explorador de arquivos", caminho: "/ferramentas/explorador" },
+  },
+  {
     id: "2026-12-31-explorador-previa",
     data: "2026-12-31",
     titulo: "Pré-visualização no explorador de arquivos",

@@ -146,6 +146,10 @@ pub fn conferir_motor(motor: &Motor, pasta_motores: &Path) -> Result<PathBuf, St
 pub enum Desfazer {
     Atalho { anterior: Option<String> },
     Inicio { anterior: bool },
+    /// E019: volta `para` ao lugar `de` (mover e renomear no explorador).
+    Mover { de: String, para: String },
+    /// E019: manda para a lixeira a cópia feita pelo explorador.
+    Copia { caminho: String },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
