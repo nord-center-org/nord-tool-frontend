@@ -8,7 +8,8 @@ import {
   buscaArquivosNoExe, eAtalhoDaPaleta, lerArquivos, lerProgramas, resultadosDaPaleta, type ArquivoDoWindows, type ProgramaDoWindows, type ResultadoPaleta,
 } from "@/react-app/utils/paleta";
 import {
-  CLASSES_COR, CORES, alternarFavorito, eFavorito, guardavel, lerPreferencias, ordenarResultados, registrarUso, salvarPreferencias,
+  CLASSES_COR, CORES, alternarFavorito, chaveDoItem, eFavorito, guardavel, lerPreferencias, ordenarResultados, prioridadeDoItem, registrarUso,
+  salvarPreferencias,
   type PreferenciasPaleta,
 } from "@/react-app/utils/paletaPreferencias";
 
@@ -33,10 +34,12 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
   const [agora, setAgora] = useState(0);
   const campo = useRef<HTMLInputElement>(null);
 
-  const resultados = useMemo(
-    () => ordenarResultados(resultadosDaPaleta(termo, grupos, programas, arquivos), prefs, termo, agora),
-    [termo, grupos, programas, arquivos, prefs, agora],
+  const telasPermitidas = useMemo(() => new Set(grupos.flatMap(g => g.items.map(i => i.path))), [grupos]);
+  const calcularResultados = (p: PreferenciasPaleta) => ordenarResultados(
+    resultadosDaPaleta(termo, grupos, programas, arquivos, r => prioridadeDoItem(p, r, agora)), p, termo, agora, telasPermitidas,
   );
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- calcularResultados só lê o que está nas dependências.
+  const resultados = useMemo(() => calcularResultados(prefs), [termo, grupos, programas, arquivos, prefs, agora, telasPermitidas]);
 
   const guardar = (p: PreferenciasPaleta) => {
     setPrefs(p);
@@ -114,11 +117,27 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
     }
   };
 
+  // Marca ou desmarca o favorito e mantém selecionado o mesmo item, mesmo que ele mude de lugar na lista.
+  const favoritar = (r: ResultadoPaleta) => {
+    if (!guardavel(r)) return;
+    const novo = alternarFavorito(prefs, r);
+    guardar(novo);
+    const chave = chaveDoItem(r);
+    const posicao = calcularResultados(novo).findIndex(x => guardavel(x) && chaveDoItem(x) === chave);
+    if (posicao >= 0) setAtivo(posicao);
+  };
+
+  // Depois de trocar a cor ou a densidade, o foco volta para a busca, para digitar, usar as setas e o Esc.
+  const ajustar = (p: PreferenciasPaleta) => {
+    guardar(p);
+    campo.current?.focus();
+  };
+
   const tecla = (e: TecladoReact<HTMLInputElement>) => {
     if (e.key === "Escape") { e.preventDefault(); setAberta(false); }
     else if (e.key === "ArrowDown") { e.preventDefault(); setAtivo(a => Math.min(a + 1, resultados.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAtivo(a => Math.max(a - 1, 0)); }
-    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && resultados[ativo]) { e.preventDefault(); guardar(alternarFavorito(prefs, resultados[ativo])); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && resultados[ativo]) { e.preventDefault(); favoritar(resultados[ativo]); }
     else if (e.key === "Enter" && resultados[ativo]) { e.preventDefault(); void escolher(resultados[ativo], e.ctrlKey || e.metaKey); }
   };
 
@@ -131,6 +150,7 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
   return (
     <div className="fixed inset-0 z-[80] flex items-start justify-center bg-slate-900/40 px-4 pt-[15vh]" onMouseDown={() => setAberta(false)}>
       <div role="dialog" aria-modal="true" aria-label="Paleta de comandos" onMouseDown={e => e.stopPropagation()}
+        onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); setAberta(false); } }}
         className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <label className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
           <Search className="h-4 w-4 text-slate-400" />
@@ -152,7 +172,7 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
                 )}
               </button>
               {guardavel(r) && (
-                <button type="button" onClick={() => guardar(alternarFavorito(prefs, r))}
+                <button type="button" onClick={() => { favoritar(r); campo.current?.focus(); }}
                   aria-label={eFavorito(prefs, r) ? `Tirar ${r.titulo} dos favoritos` : `Marcar ${r.titulo} como favorito`}
                   className="mr-2 rounded-lg p-1.5 text-slate-300 hover:text-amber-500">
                   <Star className={`h-4 w-4 ${eFavorito(prefs, r) ? "fill-amber-400 text-amber-500" : ""}`} />
@@ -167,11 +187,11 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
           </p>
           <div className="flex items-center gap-1" role="group" aria-label="Cor da paleta">
             {CORES.map(c => (
-              <button key={c} type="button" onClick={() => guardar({ ...prefs, cor: c })} aria-label={`Cor ${c}`} aria-pressed={prefs.cor === c}
+              <button key={c} type="button" onClick={() => ajustar({ ...prefs, cor: c })} aria-label={`Cor ${c}`} aria-pressed={prefs.cor === c}
                 className={`h-3.5 w-3.5 rounded-full ${CLASSES_COR[c].ponto} ${prefs.cor === c ? "ring-2 ring-slate-400 ring-offset-1" : "opacity-60"}`} />
             ))}
           </div>
-          <button type="button" onClick={() => guardar({ ...prefs, densidade: prefs.densidade === "compacta" ? "normal" : "compacta" })}
+          <button type="button" onClick={() => ajustar({ ...prefs, densidade: prefs.densidade === "compacta" ? "normal" : "compacta" })}
             aria-label="Linhas compactas" aria-pressed={prefs.densidade === "compacta"} title="Linhas compactas"
             className={`rounded-lg p-1 ${prefs.densidade === "compacta" ? "text-slate-700" : "text-slate-300"} hover:text-slate-600`}>
             <Rows3 className="h-4 w-4" />

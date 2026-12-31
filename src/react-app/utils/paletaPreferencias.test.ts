@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 
 import {
   CHAVE_PALETA, MAX_FAVORITOS, MAX_USOS, PADRAO, alternarFavorito, eFavorito, lerPreferencias, ordenarResultados, pesoDoUso,
-  registrarUso, salvarPreferencias, type ItemGuardavel,
+  prioridadeDoItem, registrarUso, salvarPreferencias, type ItemGuardavel,
 } from './paletaPreferencias.ts';
 import type { ResultadoPaleta } from './paleta.ts';
 
 const DIA = 24 * 60 * 60 * 1000;
 const tela = (path: string, titulo = path): ItemGuardavel => ({ tipo: 'tela', titulo, grupo: 'Obra', path });
 const prog = (caminho: string): ItemGuardavel => ({ tipo: 'programa', titulo: caminho, caminho });
+const TODAS = new Set(['/obras', '/medicoes', '/financeiro']);
 
 test('o mais usado sobe, mas conta e conversão continuam no topo', () => {
   const agora = 100 * DIA;
@@ -17,7 +18,7 @@ test('o mais usado sobe, mas conta e conversão continuam no topo', () => {
   for (let i = 0; i < 3; i++) p = registrarUso(p, tela('/medicoes'), agora);
   const conta: ResultadoPaleta = { tipo: 'conta', titulo: '2+2 =', valor: '4' };
   const lista = [conta, tela('/obras'), tela('/medicoes'), prog('C:/a.lnk')];
-  assert.deepEqual(ordenarResultados(lista, p, 'm', agora).map(r => r.titulo), ['2+2 =', '/medicoes', '/obras', 'C:/a.lnk']);
+  assert.deepEqual(ordenarResultados(lista, p, 'm', agora, TODAS).map(r => r.titulo), ['2+2 =', '/medicoes', '/obras', 'C:/a.lnk']);
 });
 
 test('o uso antigo vale menos que o recente', () => {
@@ -29,8 +30,8 @@ test('o uso antigo vale menos que o recente', () => {
 test('favoritos vêm antes de tudo e aparecem com a busca vazia', () => {
   const p = alternarFavorito(PADRAO, prog('C:/autocad.lnk'));
   assert.equal(eFavorito(p, prog('C:/autocad.lnk')), true);
-  assert.deepEqual(ordenarResultados([tela('/obras')], p, '', 0).map(r => r.titulo), ['C:/autocad.lnk', '/obras']);
-  assert.deepEqual(ordenarResultados([tela('/obras')], p, 'obr', 0).map(r => r.titulo), ['/obras'], 'na busca só entra se achado');
+  assert.deepEqual(ordenarResultados([tela('/obras')], p, '', 0, TODAS).map(r => r.titulo), ['C:/autocad.lnk', '/obras']);
+  assert.deepEqual(ordenarResultados([tela('/obras')], p, 'obr', 0, TODAS).map(r => r.titulo), ['/obras'], 'na busca só entra se achado');
   assert.equal(eFavorito(alternarFavorito(p, prog('C:/autocad.lnk')), prog('C:/autocad.lnk')), false, 'desliga');
 });
 
@@ -61,4 +62,19 @@ test('lê e salva no armazenamento, descartando o que estiver estranho', () => {
   guardado.set(CHAVE_PALETA, '{quebrado');
   assert.deepEqual(lerPreferencias(storage), PADRAO);
   assert.deepEqual(lerPreferencias(undefined), PADRAO);
+});
+
+test('um uso novo não devolve o peso cheio de usos antigos', () => {
+  let p = PADRAO;
+  for (let i = 0; i < 100; i++) p = registrarUso(p, tela('/obras'), 0);
+  p = registrarUso(p, tela('/obras'), 280 * DIA);
+  assert.ok(pesoDoUso(p.usos['tela:/obras'], 280 * DIA) < 1.01, 'só o uso de agora conta quase inteiro');
+  p = registrarUso(p, tela('/medicoes'), 280 * DIA);
+  p = registrarUso(p, tela('/medicoes'), 280 * DIA);
+  assert.ok(prioridadeDoItem(p, tela('/medicoes'), 280 * DIA) > prioridadeDoItem(p, tela('/obras'), 280 * DIA));
+});
+
+test('tela favorita sem permissão não volta com a busca vazia', () => {
+  const p = alternarFavorito(alternarFavorito(PADRAO, tela('/financeiro')), tela('/admin'));
+  assert.deepEqual(ordenarResultados([], p, '', 0, TODAS).map(r => r.titulo), ['/financeiro']);
 });

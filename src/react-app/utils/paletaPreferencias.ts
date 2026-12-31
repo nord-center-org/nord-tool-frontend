@@ -10,6 +10,7 @@ export type DensidadePaleta = "normal" | "compacta";
 /** Um resultado que pode ser favorito e contar uso: tela, programa ou arquivo (conta e conversão não). */
 export type ItemGuardavel = Extract<ResultadoPaleta, { tipo: "tela" | "programa" | "arquivo" }>;
 
+/** n é a pontuação já descontada até `ultimo` (cada uso vale 1 no dia em que acontece). */
 export interface Uso { n: number; ultimo: number }
 
 export interface PreferenciasPaleta {
@@ -71,12 +72,14 @@ export function salvarPreferencias(storage: Pick<Storage, "setItem"> | undefined
   }
 }
 
-/** Conta um uso; guarda os 200 mais recentes para a lista não crescer sem fim. */
+/**
+ * Conta um uso: a pontuação antiga é descontada até agora e só então ganha 1, para um uso novo não devolver o peso
+ * cheio de usos de meses atrás. Guarda os 200 mais recentes para a lista não crescer sem fim.
+ */
 export function registrarUso(p: PreferenciasPaleta, r: ResultadoPaleta, agora: number): PreferenciasPaleta {
   if (!guardavel(r)) return p;
   const chave = chaveDoItem(r);
-  const atual = p.usos[chave];
-  const usos = { ...p.usos, [chave]: { n: (atual?.n ?? 0) + 1, ultimo: agora } };
+  const usos = { ...p.usos, [chave]: { n: pesoDoUso(p.usos[chave], agora) + 1, ultimo: agora } };
   const chaves = Object.keys(usos);
   if (chaves.length > MAX_USOS) {
     chaves.sort((a, b) => usos[a].ultimo - usos[b].ultimo).slice(0, chaves.length - MAX_USOS).forEach(k => delete usos[k]);
@@ -94,26 +97,34 @@ export function alternarFavorito(p: PreferenciasPaleta, r: ResultadoPaleta): Pre
   return { ...p, favoritos };
 }
 
-/** Peso do uso: cada uso vale menos com o tempo (metade a cada 14 dias), para o que se usa agora subir. */
+/** Peso do uso agora: a pontuação perde metade a cada 14 dias, para o que se usa agora subir. */
 export function pesoDoUso(u: Uso | undefined, agora: number): number {
   if (!u) return 0;
   const dias = Math.max(0, (agora - u.ultimo) / DIA);
   return u.n * 0.5 ** (dias / 14);
 }
 
+/** Prioridade de um resultado: favorito antes de tudo, depois o peso do uso; conta e conversão valem 0. */
+export function prioridadeDoItem(p: PreferenciasPaleta, r: ResultadoPaleta, agora: number): number {
+  return guardavel(r) ? (eFavorito(p, r) ? 1e6 : 0) + pesoDoUso(p.usos[chaveDoItem(r)], agora) : 0;
+}
+
 /**
  * Reordena o que a paleta achou: conta e conversão continuam no topo; depois vêm os favoritos e o mais usado,
  * e o resto mantém a ordem da busca. Com a busca vazia, os favoritos entram antes das telas.
  */
-export function ordenarResultados(resultados: ResultadoPaleta[], p: PreferenciasPaleta, termo: string, agora: number): ResultadoPaleta[] {
+export function ordenarResultados(
+  resultados: ResultadoPaleta[], p: PreferenciasPaleta, termo: string, agora: number, telasPermitidas: ReadonlySet<string>,
+): ResultadoPaleta[] {
   const fixos = resultados.filter(r => !guardavel(r));
   let itens = resultados.filter(guardavel);
   if (!termo.trim() && p.favoritos.length > 0) {
     const ja = new Set(itens.map(chaveDoItem));
-    itens = [...p.favoritos.filter(f => !ja.has(chaveDoItem(f))), ...itens];
+    // Tela favorita só volta se a conta aberta ainda pode abrir a tela (a preferência é do aparelho, não da conta).
+    const validos = p.favoritos.filter(f => !ja.has(chaveDoItem(f)) && (f.tipo !== "tela" || telasPermitidas.has(f.path)));
+    itens = [...validos, ...itens];
   }
-  const nota = (r: ItemGuardavel) => (eFavorito(p, r) ? 1e6 : 0) + pesoDoUso(p.usos[chaveDoItem(r)], agora);
-  const ordenados = itens.map((r, i) => ({ r, i, n: nota(r) })).sort((a, b) => b.n - a.n || a.i - b.i).map(x => x.r);
+  const ordenados = itens.map((r, i) => ({ r, i, n: prioridadeDoItem(p, r, agora) })).sort((a, b) => b.n - a.n || a.i - b.i).map(x => x.r);
   return [...fixos, ...ordenados];
 }
 

@@ -166,26 +166,31 @@ export function converter(texto: string): { valor: number; de: string; para: str
  * e, no Exe, os programas do menu Iniciar e os arquivos achados pelo nome (E017), só com algo digitado, para a lista
  * não encher a paleta vazia. A ordem dos arquivos é a do Exe, que já põe primeiro o nome que começa com o termo.
  */
-export function resultadosDaPaleta(termo: string, grupos: GrupoNavegacao[], programas: ProgramaDoWindows[] = [], arquivos: ArquivoDoWindows[] = []): ResultadoPaleta[] {
+export function resultadosDaPaleta(
+  termo: string, grupos: GrupoNavegacao[], programas: ProgramaDoWindows[] = [], arquivos: ArquivoDoWindows[] = [],
+  prioridade: (r: ResultadoPaleta) => number = () => 0,
+): ResultadoPaleta[] {
   const saida: ResultadoPaleta[] = [];
   const conta = calcular(termo);
   if (conta !== null) saida.push({ tipo: "conta", titulo: `${termo.trim()} =`, valor: numero(conta) });
   const conv = converter(termo);
   if (conv) saida.push({ tipo: "conversao", titulo: `${termo.trim()} =`, valor: `${numero(conv.valor)} ${conv.para}` });
+  // A prioridade (uso e favoritos, E018) ordena cada tipo antes do limite, para o mais usado não ficar de fora.
+  const primeiros = <T extends ResultadoPaleta>(itens: T[], max: number): T[] =>
+    itens.map((r, i) => ({ r, i, p: prioridade(r) })).sort((a, b) => b.p - a.p || a.i - b.i).slice(0, max).map(x => x.r);
   if (!termo.trim() || (conta === null && !conv)) {
-    let telas = 0;
+    const telas: ResultadoPaleta[] = [];
     for (const g of buscarNoMenu(grupos, termo)) {
-      for (const i of g.items) {
-        if (telas >= MAX_TELAS) break;
-        saida.push({ tipo: "tela", titulo: i.label, grupo: g.title, path: i.path });
-        telas++;
-      }
+      for (const i of g.items) telas.push({ tipo: "tela", titulo: i.label, grupo: g.title, path: i.path });
     }
+    saida.push(...primeiros(telas, MAX_TELAS));
     const palavras = normalizarBusca(termo).split(/\s+/).filter(Boolean);
     if (palavras.length > 0) {
-      const achados = programas.filter(p => palavras.every(w => normalizarBusca(p.nome).includes(w))).slice(0, MAX_PROGRAMAS);
-      for (const p of achados) saida.push({ tipo: "programa", titulo: p.nome, caminho: p.caminho });
-      for (const a of arquivos.slice(0, MAX_ARQUIVOS)) saida.push({ tipo: "arquivo", titulo: a.nome, pasta: a.pasta, caminho: a.caminho });
+      const achados: ResultadoPaleta[] = programas.filter(p => palavras.every(w => normalizarBusca(p.nome).includes(w)))
+        .map(p => ({ tipo: "programa", titulo: p.nome, caminho: p.caminho }));
+      saida.push(...primeiros(achados, MAX_PROGRAMAS));
+      const docs: ResultadoPaleta[] = arquivos.map(a => ({ tipo: "arquivo", titulo: a.nome, pasta: a.pasta, caminho: a.caminho }));
+      saida.push(...primeiros(docs, MAX_ARQUIVOS));
     }
   }
   return saida;
