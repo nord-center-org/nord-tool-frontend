@@ -1,6 +1,10 @@
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
 import { criarHudCaos } from "./hudCaos";
+import { AREA_LUZ_CAOS, LUZ_CAOS, criarIluminacaoRuas, criarJanelasCaos } from "./luzCaos";
+import { criarNordRender } from "../../render/nordRender";
+import { ControleQualidade, PERFIS, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { criarPosNordRender, type PosNordRender } from "../../render/posNordRender";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
   ENTREGAS_SOLO, PASSO_QUADRA, POSTOS, QUADRAS, RAIO_DERBY, RUA, TAMANHO, centro, novaPartidaCaos, passoCaos, pontosCaos,
@@ -21,51 +25,57 @@ const ALTURA_FOLHA = 48 * 7;
 
 /** Motor do Fast and Furious (three.js): cidade em grade com prédios, praças, carros, viaturas, encomendas e postos. */
 export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCaos, cidade: CidadeCaos, ganchos: GanchosMotor): MotorJogo {
-  const tema = CIDADES_CAOS[cidade];
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const tema = CIDADES_CAOS[cidade], luz = LUZ_CAOS[cidade];
+  const criado = criarNordRender({ sombras: true, exposicao: 1.08, antialias: true });
+  if (!criado) throw new Error("WebGL indisponível para Caos");
+  const nord = criado;
+  const renderer = nord.renderer;
   renderer.domElement.setAttribute("aria-label", "Cidade do Fast and Furious");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);
   const cena = new THREE.Scene();
-  cena.background = new THREE.Color(tema.ceu);
-  cena.fog = new THREE.Fog(tema.ceu, 80, 260);
+  cena.background = new THREE.Color(luz.ceu);
+  cena.fog = new THREE.Fog(luz.nevoa, 60, 230);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 600);
-  cena.add(new THREE.HemisphereLight(tema.noite ? 0x6366f1 : 0xffffff, 0x334155, tema.noite ? 0.7 : 1.15));
-  const sol = new THREE.DirectionalLight(0xffffff, tema.noite ? 0.4 : 1.2);
-  sol.position.set(60, 120, 40);
+  cena.add(new THREE.HemisphereLight(tema.noite ? 0xcbdcff : 0xffffff, 0x526176, luz.ambiente));
+  const sol = new THREE.DirectionalLight(luz.corSol, luz.sol);
+  sol.position.set(TAMANHO / 2 + 45, 120, TAMANHO / 2 + 35);
+  sol.target.position.set(TAMANHO / 2, 0, TAMANHO / 2); cena.add(sol.target);
+  nord.sombrear(sol, AREA_LUZ_CAOS, 1024);
   cena.add(sol);
   const descartaveis: { dispose(): void }[] = [];
   const guardar = <T extends { dispose(): void }>(x: T) => { descartaveis.push(x); return x; };
 
   // Chão (calçadas), ruas e prédios/praças são montados por rodada (a cidade é sorteada).
-  const chao = new THREE.Mesh(guardar(new THREE.PlaneGeometry(TAMANHO + 80, TAMANHO + 80)), guardar(new THREE.MeshStandardMaterial({ color: tema.chao, roughness: 1 })));
+  const chao = new THREE.Mesh(guardar(new THREE.PlaneGeometry(TAMANHO + 80, TAMANHO + 80)), guardar(new THREE.MeshStandardMaterial({ color: luz.chao, roughness: 1 })));
   chao.rotation.x = -Math.PI / 2; chao.position.set(TAMANHO / 2, -0.01, TAMANHO / 2);
-  cena.add(chao);
-  const matRua = guardar(new THREE.MeshStandardMaterial({ color: tema.asfalto, roughness: 0.95 }));
+  chao.receiveShadow = true; cena.add(chao);
+  const matRua = guardar(new THREE.MeshStandardMaterial({ color: luz.asfalto, roughness: luz.molhado ? .3 : .85, metalness: luz.molhado ? .15 : 0 }));
   for (let k = 0; k <= QUADRAS; k++) {
     for (const vertical of [true, false]) {
       const r = new THREE.Mesh(guardar(new THREE.PlaneGeometry(vertical ? RUA : TAMANHO + RUA, vertical ? TAMANHO + RUA : RUA)), matRua);
       r.rotation.x = -Math.PI / 2;
       r.position.set(vertical ? k * PASSO_QUADRA : TAMANHO / 2, 0.01, vertical ? TAMANHO / 2 : k * PASSO_QUADRA);
-      cena.add(r);
+      r.receiveShadow = true; cena.add(r);
     }
   }
+  const iluminacao = criarIluminacaoRuas(cidade); cena.add(iluminacao.grupo);
+  let janelas: ReturnType<typeof criarJanelasCaos> | null = null;
   const grupoCidade = new THREE.Group();
   cena.add(grupoCidade);
   const geoCaixa = guardar(new THREE.BoxGeometry(1, 1, 1));
-  const matsPredio = tema.predios.map(c => guardar(new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, emissive: tema.noite ? "#fde68a" : "#000000", emissiveIntensity: tema.noite ? 0.08 : 0 })));
+  const matsPredio = tema.predios.map(c => guardar(new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, emissive: tema.noite ? "#172c44" : "#000000", emissiveIntensity: tema.noite ? 0.12 : 0 })));
   const matPraca = guardar(new THREE.MeshStandardMaterial({ color: "#4d7c0f", roughness: 1 }));
   const matArvore = guardar(new THREE.MeshStandardMaterial({ color: "#166534" }));
   const geoArvore = guardar(new THREE.ConeGeometry(1.2, 3.5, 7));
   function montarCidade(e: EstadoCaos) {
-    grupoCidade.clear();
+    janelas?.destruir(); grupoCidade.clear();
+    janelas = criarJanelasCaos(e.predios, cidade); grupoCidade.add(janelas.malha);
     e.predios.forEach((p, k) => {
       const m = new THREE.Mesh(geoCaixa, matsPredio[k % matsPredio.length]);
       m.scale.set(p.x1 - p.x0, p.altura, p.z1 - p.z0);
       m.position.set((p.x0 + p.x1) / 2, p.altura / 2, (p.z0 + p.z1) / 2);
-      grupoCidade.add(m);
+      m.castShadow = true; m.receiveShadow = true; grupoCidade.add(m);
     });
     e.pracas.forEach((praca, k) => {
       if (!praca) return;
@@ -73,7 +83,7 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
       const m = new THREE.Mesh(geoCaixa, matPraca);
       m.scale.set(PASSO_QUADRA - RUA, 0.1, PASSO_QUADRA - RUA);
       m.position.set(i * PASSO_QUADRA + PASSO_QUADRA / 2, 0.03, j * PASSO_QUADRA + PASSO_QUADRA / 2);
-      grupoCidade.add(m);
+      m.castShadow = true; m.receiveShadow = true; grupoCidade.add(m);
       if (modo !== "derby") for (const [dx, dz] of [[-4, -4], [4, 4], [4, -4]]) { const a = new THREE.Mesh(geoArvore, matArvore); a.position.set(m.position.x + dx, 1.75, m.position.z + dz); grupoCidade.add(a); }
     });
     if (modo === "derby") {
@@ -93,6 +103,7 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     const g = new THREE.Group();
     const corpo = new THREE.Mesh(geoCorpo, mat); corpo.position.y = 0.55;
     const cabine = new THREE.Mesh(geoCabine, matVidro); cabine.position.set(-0.2, 1.15, 0);
+    corpo.castShadow = cabine.castShadow = true; corpo.receiveShadow = cabine.receiveShadow = true;
     g.add(corpo, cabine);
     cena.add(g);
     return g;
@@ -157,11 +168,30 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     }
   }
 
-  function redimensionar() {
+  let pos: PosNordRender | null = null, ultimoQuadro = 0;
+  const reiniciarMedicao = () => { ultimoQuadro = 0; };
+  document.addEventListener("visibilitychange", reiniciarMedicao);
+  let armazenamento: Storage | null = null;
+  try { armazenamento = window.localStorage; } catch { /* ambiente privado */ }
+  const ajustarPerfil = (nivel: NivelQualidade) => {
+    nord.definirPerfil(PERFIS[nivel], cena);
+    iluminacao.definirBrilho(nivel !== "baixa");
+    try { pos?.definirNivel(nivel); } catch { pos?.destruir(); pos = null; }
+  };
+  const qualidade = new ControleQualidade(armazenamento,
+    chaveAparelho(navigator.userAgent, screen.width, screen.height, window.devicePixelRatio || 1), ajustarPerfil);
+  ajustarPerfil(qualidade.nivel);
+  try { pos = criarPosNordRender(nord, cena, camera, qualidade.nivel, { cor: luz.cor, bloom: { forca: .23, raio: .22, limiar: 1.05 }, vinheta: { forca: .12, suavidade: .35 } }); }
+  catch { pos = null; }
+  function atualizarTamanho(dtMs?: number) {
     const w = Math.max(1, caixa.clientWidth - 8), h = Math.max(1, caixa.clientHeight - 8);
-    renderer.setSize(w, h);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    if (nord.ajustar(w, h, dtMs)) {
+      renderer.domElement.style.width = w + "px"; renderer.domElement.style.height = h + "px";
+      camera.aspect = w / h; camera.updateProjectionMatrix(); pos?.redimensionar(w, h);
+    }
+  }
+  function redimensionar() {
+    atualizarTamanho();
   }
   redimensionar();
   const guardarAnteriores = (e: EstadoCaos) => e.carros.forEach((c, i) => Object.assign(jogadores[i], { x: c.x, z: c.z, ang: c.ang }));
@@ -253,7 +283,10 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
         (f.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.8 - f.t);
         if (f.t > 0.8) { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); fumacas.splice(k, 1); }
       }
-      renderer.render(cena, camera);
+      const agora = performance.now(), dtMs = ultimoQuadro && !document.hidden ? Math.max(0, agora - ultimoQuadro) : 0;
+      ultimoQuadro = document.hidden ? 0 : agora;
+      qualidade.registrar(dtMs, !document.hidden); atualizarTamanho(dtMs || undefined);
+      if (!pos?.desenhar()) nord.desenhar(cena, camera);
       hud?.desenhar(e, fase === "jogando" || fase === "contagem");
     },
     placar() {
@@ -289,8 +322,8 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     destruir() {
       fumacas.forEach(f => (f.m.material as THREE.Material).dispose());
       descartaveis.forEach(d => d.dispose());
-      renderer.dispose();
-      renderer.domElement.remove();
+      document.removeEventListener("visibilitychange", reiniciarMedicao);
+      pos?.destruir(); janelas?.destruir(); iluminacao.destruir(); sol.shadow.dispose(); nord.destruir();
       hud?.destruir();
     },
   };
