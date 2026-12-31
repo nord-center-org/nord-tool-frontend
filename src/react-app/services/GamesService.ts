@@ -20,7 +20,7 @@ export interface NovaPartida {
 
 export const gamesService = {
   registrarPartida: (p: NovaPartida) => apiFetch<GameRegistro>("/games/partidas", { method: "POST", body: JSON.stringify(p) }),
-  resumo: (jogo: string) => apiFetch<GameResumo>(`/games/resumo?jogo=${encodeURIComponent(jogo)}`),
+  resumo: (jogo: string, signal?:AbortSignal) => apiFetch<GameResumo>(`/games/resumo?jogo=${encodeURIComponent(jogo)}`,{signal,cache:"no-store"}),
   conquistas: async () => (await apiFetch<GameConquista[]>("/games/conquistas")) ?? [],
   favoritos: async () => (await apiFetch<string[]>("/games/favoritos")) ?? [],
   salvarFavoritos: (jogos: string[]) => apiFetch<string[]>("/games/favoritos", { method: "PUT", body: JSON.stringify({ jogos }) }),
