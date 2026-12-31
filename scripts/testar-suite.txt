@@ -272,3 +272,4 @@ src/react-app/components/games/jogos/kart/kartNatalEspelho.test.ts
 src/react-app/utils/games/entradaRede.test.ts
 src/react-app/utils/games/contratoSala.test.ts
 src/react-app/utils/games/diretorioSalas.test.ts
+src/react-app/utils/games/espectador.test.ts

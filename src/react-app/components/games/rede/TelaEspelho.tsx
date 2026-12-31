@@ -38,8 +38,8 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
       morte: (i: number) => { if (i === eu) vibrar([60, 40, 120]); },
       vibrarLocal: (i: number, p: number | number[]) => { if (i === eu) vibrar(p); },
       privado: () => undefined,
-      jogarDomino,
-      entradaAtiva: () => metaAtual?.fase === "jogando" && !metaAtual.pausado,
+      jogarDomino:eu>=0?jogarDomino:undefined,
+      entradaAtiva: () => eu>=0&&metaAtual?.fase === "jogando" && !metaAtual.pausado,
     };
     const desassinar = assinar(q => {
       // Quadro velho (chegou fora de ordem) é descartado; um número bem menor indica que a tela recomeçou a contagem.

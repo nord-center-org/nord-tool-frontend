@@ -22,7 +22,7 @@ export function urlDoSocket(apiBase: string, origemDaPagina: string, bilhete: st
 }
 
 /** Link que o QR Code abre no celular. */
-export const linkDoControle = (origem: string, codigo: string) => `${origem}/gestao/games/controle?sala=${codigo}`;
+export const linkDoControle = (origem: string, codigo: string, assistir=false) => `${origem}/gestao/games/controle?sala=${codigo}${assistir?"&assistir=true":""}`;
 
 /** Entrada que o celular manda (só quando muda). */
 export type ComandoDomino = { peca: string; ponta: "esquerda" | "direita" } | "comprar" | "passar";

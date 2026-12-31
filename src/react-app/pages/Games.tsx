@@ -1,3 +1,4 @@
+import {destinosEspectadores,permiteEspelhoEspectador,type DestinoEspectador} from "@/react-app/utils/games/espectador";
 import { armazenamentoJogos, lerPreferenciasJogos, salvarPreferenciasJogos } from "@/react-app/utils/games/preferenciasJogos";
 import { sortearSerieFormula } from "@/react-app/utils/games/microSerie";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -249,7 +250,7 @@ export default function GamesPage() {
   // Multiplayer: sala aberta nesta tela e os celulares como controle.
   const [ondeJogar, setOndeJogar] = useState<"tela" | "celulares">("tela");
   const [modoTela, setModoTela] = useState(false);
-  const [sala, setSala] = useState<{ codigo: string; jogo: string; estado: EstadoConexao; aceita: boolean; jogadores: JogadorSala[] } | null>(null);
+  const [sala, setSala] = useState<{ codigo: string; jogo: string; estado: EstadoConexao; aceita: boolean; jogadores: JogadorSala[]; espectadoresVagas?:DestinoEspectador[] } | null>(null);
   const [erroSala, setErroSala] = useState<string | null>(null);
   const abrindoSala = useRef<AbortController | null>(null);
   const [pedidoOnline, setPedidoOnline] = useState<PedidoOnline | null>(null);
@@ -276,6 +277,7 @@ export default function GamesPage() {
   const remotas = useMemo(() => new EntradasRemotas(), []);
   const recebedorEntrada=useMemo(()=>new RecebedorEntradaRede(remotas),[remotas]);
   const identidadesRede=useRef(new Map<number,number>());
+  const espelhosPublicos=useRef(new Set<string>());
   const vagasDaCopa = useRef<VagaBombas[]>([]);
   const vagasDaArenaBombas = useRef<VagaBombas[]>([]);
 
@@ -343,7 +345,7 @@ export default function GamesPage() {
       clienteSala.current?.fechar();
       transmissor.current?.fechar();
       conectadosEspelho.current.clear();
-      recebedorEntrada.limpar();identidadesRede.current.clear();
+      recebedorEntrada.limpar();identidadesRede.current.clear();espelhosPublicos.current.clear();
       transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg),(vaga,d)=>{recebedorEntrada.receber(vaga,d,"direto");});
       setSala({ codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
       clienteSala.current = new ClienteSala(ingresso, m => {
@@ -360,7 +362,7 @@ export default function GamesPage() {
           agora.forEach(v => { if (!conectadosEspelho.current.has(v)) void transmissor.current?.conectar(v); });
           conectadosEspelho.current.forEach(v => { if (!agora.has(v)) transmissor.current?.desconectar(v); });
           conectadosEspelho.current = agora;
-          setSala(atual => atual && { ...atual, aceita: atual.aceita || (m.t === "sala" && m.anfitriao === true), jogadores: lista });
+          setSala(atual => atual && { ...atual, aceita: atual.aceita || (m.t === "sala" && m.anfitriao === true), jogadores: lista, espectadoresVagas:m.t==="sala"?[]:destinosEspectadores(m.espectadoresVagas) });
         }
       }, (estado, motivo) => {
         setSala(atual => atual && { ...atual, estado });
@@ -378,7 +380,7 @@ export default function GamesPage() {
     abrindoSala.current = null;
     transmissor.current?.fechar();
     transmissor.current = null;
-    conectadosEspelho.current.clear();recebedorEntrada.limpar();identidadesRede.current.clear();
+    conectadosEspelho.current.clear();recebedorEntrada.limpar();identidadesRede.current.clear();espelhosPublicos.current.clear();
     clienteSala.current?.fechar({ t: "fechar" });
     clienteSala.current = null;
     setSala(null);
@@ -678,6 +680,17 @@ export default function GamesPage() {
       onFase: (f: FaseBombas) => paraTodos({ k: "fase", fase: f }),
       onQuadros: sala ? (q: { n: number; eventos: unknown[]; meta: MetaEspelho; quadro: (i: number) => unknown }) => {
         partida.vagas.forEach((v, i) => { if (v.controle !== undefined) transmissor.current?.quadro(v.controle, { n: q.n, s: q.quadro(i), ev: q.eventos, m: q.meta }); });
+        if(permiteEspelhoEspectador(partida.jogo)){
+          const destinos=sala.espectadoresVagas??[],ativos=new Set(destinos.map(v=>`${partida.inicio}:${partida.numero}:${partida.jogo}:${v.vaga}:${v.ordem}:${v.conexao}`));
+          for(const chave of espelhosPublicos.current)if(!ativos.has(chave))espelhosPublicos.current.delete(chave);
+          const publico=destinos.length&&(q.n%6===0||q.meta.fase!=="jogando")?q.quadro(-1):undefined;
+          for(const v of destinos){const chave=`${partida.inicio}:${partida.numero}:${partida.jogo}:${v.vaga}:${v.ordem}:${v.conexao}`;
+            if(!espelhosPublicos.current.has(chave)){
+              transmissor.current?.partida(v.vaga,{jogo:partida.jogo,modo:partida.modo,cenario:partida.cenario,vagas:partida.vagas.map(o=>({nome:o.nome,bot:o.bot,avatar:o.avatar})),eu:-1,vitoriasParaVencer:partida.vitorias,numero:partida.numero,soControle:false});espelhosPublicos.current.add(chave);
+            }
+            if(publico!==undefined)transmissor.current?.quadro(v.vaga,{n:q.n,s:publico,ev:q.eventos,m:q.meta},6);
+          }
+        }
       } : undefined,
       onPrivado: (i: number, d: MaoPrivada) => { const v = partida.vagas[i]; if (v?.controle !== undefined) paraVaga(v.controle, { k: "mao", ...d }); },
       onMorte: (i: number) => { const v = partida.vagas[i]; if (v?.controle !== undefined) paraVaga(v.controle, { k: "vibrar", ms: 300, texto: "Você caiu!" }); },

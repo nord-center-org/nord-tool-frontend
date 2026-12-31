@@ -63,6 +63,7 @@ export class ClienteSala {
         this.encerrado = true;window.clearInterval(this.ping);window.clearTimeout(this.espera);window.clearTimeout(this.saudacao);
         this.aoEstado("fechada", typeof m.motivo === "string" ? m.motivo : undefined);
       }
+      if(m.t==="vaga"&&Number.isSafeInteger(m.vaga)&&Number(m.vaga)>=0&&Number(m.vaga)<8&&m.espectador===false&&this.ingresso.espectador){this.ingresso={...this.ingresso,vaga:Number(m.vaga),espectador:false};}
       this.aoMensagem(m);
     };
     ws.onclose = ev => {
@@ -87,7 +88,7 @@ export class ClienteSala {
     this.espera = window.setTimeout(async () => {
       this.tentativas++;
       try {
-        const novo = await salasService.entrar(this.ingresso.codigo);
+        const novo = await salasService.entrar(this.ingresso.codigo,this.ingresso.espectador===true);
         if (!novo) throw new Error("sem ingresso");
         this.ingresso = novo;
         if (!this.encerrado) this.abrir();
