@@ -1,19 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TecladoReact } from "react";
 import { useNavigate } from "react-router";
-import { AppWindow, ArrowRight, Calculator, Copy, FileText, Ruler, Search } from "lucide-react";
+import { AppWindow, ArrowRight, Calculator, Copy, FileText, Ruler, Rows3, Search, Star } from "lucide-react";
 
 import type { GrupoNavegacao } from "@/react-app/utils/navegacao";
 import { invocadorExe } from "@/react-app/utils/appExe";
 import {
   buscaArquivosNoExe, eAtalhoDaPaleta, lerArquivos, lerProgramas, resultadosDaPaleta, type ArquivoDoWindows, type ProgramaDoWindows, type ResultadoPaleta,
 } from "@/react-app/utils/paleta";
+import {
+  CLASSES_COR, CORES, alternarFavorito, chaveDoItem, eFavorito, guardavel, lerPreferencias, ordenarResultados, prioridadeDoItem, registrarUso,
+  salvarPreferencias,
+  type PreferenciasPaleta,
+} from "@/react-app/utils/paletaPreferencias";
 
 const EVENTO_EXE = "nordtool:paleta";
 
 /**
  * Paleta de comandos (SPEC-40 E016): Ctrl+K no Web e no Apk, Alt+Espaço no Exe. Abre uma tela do NordTool, faz
  * contas e converte unidades; Enter numa conta ou conversão copia o resultado. No Exe, também acha programas (E016)
- * e arquivos pelo nome (E017): Enter abre o arquivo, Ctrl+Enter mostra na pasta.
+ * e arquivos pelo nome (E017): Enter abre o arquivo, Ctrl+Enter mostra na pasta. O que mais se usa sobe, a estrela
+ * (ou Ctrl+D) marca favorito, e a cor e o tamanho das linhas ficam guardados neste aparelho (E018).
  */
 export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] }) {
   const navegar = useNavigate();
@@ -24,9 +30,21 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
   const [programas, setProgramas] = useState<ProgramaDoWindows[]>([]);
   const [arquivos, setArquivos] = useState<ArquivoDoWindows[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [prefs, setPrefs] = useState<PreferenciasPaleta>(() => lerPreferencias(typeof localStorage === "undefined" ? undefined : localStorage));
+  const [agora, setAgora] = useState(0);
   const campo = useRef<HTMLInputElement>(null);
 
-  const resultados = useMemo(() => resultadosDaPaleta(termo, grupos, programas, arquivos), [termo, grupos, programas, arquivos]);
+  const telasPermitidas = useMemo(() => new Set(grupos.flatMap(g => g.items.map(i => i.path))), [grupos]);
+  const calcularResultados = (p: PreferenciasPaleta) => ordenarResultados(
+    resultadosDaPaleta(termo, grupos, programas, arquivos, r => prioridadeDoItem(p, r, agora)), p, termo, agora, telasPermitidas,
+  );
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- calcularResultados só lê o que está nas dependências.
+  const resultados = useMemo(() => calcularResultados(prefs), [termo, grupos, programas, arquivos, prefs, agora, telasPermitidas]);
+
+  const guardar = (p: PreferenciasPaleta) => {
+    setPrefs(p);
+    salvarPreferencias(typeof localStorage === "undefined" ? undefined : localStorage, p);
+  };
 
   // No Exe, os programas do menu Iniciar vêm a cada abertura (a lista muda quando algo é instalado).
   useEffect(() => {
@@ -49,7 +67,7 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
   }, [aberta, termo]);
 
   useEffect(() => {
-    const abrir = () => { setTermo(""); setAtivo(0); setCopiado(null); setAviso(null); setAberta(true); };
+    const abrir = () => { setTermo(""); setAtivo(0); setCopiado(null); setAviso(null); setAgora(Date.now()); setAberta(true); };
     const teclado = (e: KeyboardEvent) => {
       if (eAtalhoDaPaleta(e)) { e.preventDefault(); abrir(); }
     };
@@ -63,6 +81,7 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
   if (!aberta) return null;
 
   const escolher = async (r: ResultadoPaleta, naPasta = false) => {
+    if (guardavel(r)) guardar(registrarUso(prefs, r, Date.now()));
     if (r.tipo === "tela") {
       setAberta(false);
       void navegar(r.path);
@@ -98,10 +117,27 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
     }
   };
 
+  // Marca ou desmarca o favorito e mantém selecionado o mesmo item, mesmo que ele mude de lugar na lista.
+  const favoritar = (r: ResultadoPaleta) => {
+    if (!guardavel(r)) return;
+    const novo = alternarFavorito(prefs, r);
+    guardar(novo);
+    const chave = chaveDoItem(r);
+    const posicao = calcularResultados(novo).findIndex(x => guardavel(x) && chaveDoItem(x) === chave);
+    if (posicao >= 0) setAtivo(posicao);
+  };
+
+  // Depois de trocar a cor ou a densidade, o foco volta para a busca, para digitar, usar as setas e o Esc.
+  const ajustar = (p: PreferenciasPaleta) => {
+    guardar(p);
+    campo.current?.focus();
+  };
+
   const tecla = (e: TecladoReact<HTMLInputElement>) => {
     if (e.key === "Escape") { e.preventDefault(); setAberta(false); }
     else if (e.key === "ArrowDown") { e.preventDefault(); setAtivo(a => Math.min(a + 1, resultados.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAtivo(a => Math.max(a - 1, 0)); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && resultados[ativo]) { e.preventDefault(); favoritar(resultados[ativo]); }
     else if (e.key === "Enter" && resultados[ativo]) { e.preventDefault(); void escolher(resultados[ativo], e.ctrlKey || e.metaKey); }
   };
 
@@ -114,6 +150,7 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
   return (
     <div className="fixed inset-0 z-[80] flex items-start justify-center bg-slate-900/40 px-4 pt-[15vh]" onMouseDown={() => setAberta(false)}>
       <div role="dialog" aria-modal="true" aria-label="Paleta de comandos" onMouseDown={e => e.stopPropagation()}
+        onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); setAberta(false); } }}
         className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <label className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
           <Search className="h-4 w-4 text-slate-400" />
@@ -124,21 +161,42 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
         <ul role="listbox" aria-label="Resultados" className="max-h-80 overflow-y-auto py-2">
           {resultados.length === 0 && <li className="px-4 py-3 text-sm text-slate-500">Nada encontrado.</li>}
           {resultados.map((r, n) => (
-            <li key={`${r.tipo}-${r.titulo}-${n}`} role="option" aria-selected={n === ativo}>
-              <button type="button" onMouseEnter={() => setAtivo(n)} onClick={() => void escolher(r)}
-                className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm ${n === ativo ? "bg-blue-50 text-blue-800" : "text-slate-700"}`}>
+            <li key={`${r.tipo}-${r.titulo}-${n}`} role="option" aria-selected={n === ativo} onMouseEnter={() => setAtivo(n)}
+              className={`flex items-center ${n === ativo ? CLASSES_COR[prefs.cor].ativo : "text-slate-700"}`}>
+              <button type="button" onClick={() => void escolher(r)}
+                className={`flex min-w-0 flex-1 items-center gap-3 px-4 ${prefs.densidade === "compacta" ? "py-1.5" : "py-2.5"} text-left text-sm`}>
                 <span className="text-slate-400">{icone(r)}</span>
                 <span className="min-w-0 flex-1 truncate">{r.titulo}{r.tipo === "tela" && <span className="ml-2 text-xs text-slate-400">{r.grupo}</span>}{r.tipo === "programa" && <span className="ml-2 text-xs text-slate-400">Programa do Windows</span>}{r.tipo === "arquivo" && <span className="ml-2 text-xs text-slate-400">{r.pasta || "Arquivo"}</span>}</span>
                 {(r.tipo === "conta" || r.tipo === "conversao") && (
                   <span className="inline-flex items-center gap-1 font-bold">{r.valor}<Copy className="h-3 w-3 opacity-60" /></span>
                 )}
               </button>
+              {guardavel(r) && (
+                <button type="button" onClick={() => { favoritar(r); campo.current?.focus(); }}
+                  aria-label={eFavorito(prefs, r) ? `Tirar ${r.titulo} dos favoritos` : `Marcar ${r.titulo} como favorito`}
+                  className="mr-2 rounded-lg p-1.5 text-slate-300 hover:text-amber-500">
+                  <Star className={`h-4 w-4 ${eFavorito(prefs, r) ? "fill-amber-400 text-amber-500" : ""}`} />
+                </button>
+              )}
             </li>
           ))}
         </ul>
-        <p className="border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400" role="status">
-          {aviso ?? (copiado ? `Copiado: ${copiado}` : "Enter abre a tela, o programa ou o arquivo, ou copia o resultado · Ctrl+Enter mostra o arquivo na pasta · Esc fecha")}
-        </p>
+        <div className="flex items-center gap-3 border-t border-slate-100 px-4 py-2">
+          <p className="min-w-0 flex-1 text-[11px] text-slate-400" role="status">
+            {aviso ?? (copiado ? `Copiado: ${copiado}` : "Enter abre ou copia · Ctrl+Enter mostra o arquivo na pasta · Ctrl+D marca favorito · Esc fecha")}
+          </p>
+          <div className="flex items-center gap-1" role="group" aria-label="Cor da paleta">
+            {CORES.map(c => (
+              <button key={c} type="button" onClick={() => ajustar({ ...prefs, cor: c })} aria-label={`Cor ${c}`} aria-pressed={prefs.cor === c}
+                className={`h-3.5 w-3.5 rounded-full ${CLASSES_COR[c].ponto} ${prefs.cor === c ? "ring-2 ring-slate-400 ring-offset-1" : "opacity-60"}`} />
+            ))}
+          </div>
+          <button type="button" onClick={() => ajustar({ ...prefs, densidade: prefs.densidade === "compacta" ? "normal" : "compacta" })}
+            aria-label="Linhas compactas" aria-pressed={prefs.densidade === "compacta"} title="Linhas compactas"
+            className={`rounded-lg p-1 ${prefs.densidade === "compacta" ? "text-slate-700" : "text-slate-300"} hover:text-slate-600`}>
+            <Rows3 className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </div>
   );

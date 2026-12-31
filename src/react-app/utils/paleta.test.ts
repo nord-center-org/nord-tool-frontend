@@ -102,3 +102,11 @@ test('lerArquivos aceita só a lista que o Exe devolve', () => {
   assert.deepEqual(lerArquivos(null), []);
   assert.deepEqual(lerArquivos([{ nome: 'a.pdf', pasta: 'Docs', caminho: 'C:/a.pdf' }, { nome: 'b.pdf' }, 3]), [{ nome: 'a.pdf', pasta: 'Docs', caminho: 'C:/a.pdf' }]);
 });
+
+test('a prioridade (uso e favoritos) escolhe o que entra antes do limite', () => {
+  const muitos = Array.from({ length: 20 }, (_, n) => ({ nome: `Programa ${n}`, caminho: `C:/${n}.lnk` }));
+  const prioridade = (r: { tipo: string; caminho?: string }) => (r.tipo === 'programa' && r.caminho === 'C:/17.lnk' ? 5 : 0);
+  const achados = resultadosDaPaleta('programa', grupos, muitos, [], prioridade as never).filter(r => r.tipo === 'programa');
+  assert.equal(achados.length, MAX_PROGRAMAS);
+  assert.equal(achados[0].titulo, 'Programa 17', 'o mais usado entra mesmo fora dos primeiros 5');
+});

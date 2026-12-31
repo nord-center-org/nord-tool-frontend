@@ -17,6 +17,12 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-paleta-favoritos",
+    data: "2026-12-31",
+    titulo: "Paleta com favoritos e o que você mais usa",
+    texto: "Na paleta (Ctrl+K, ou Alt+Espaço no Windows), o que você mais abre sobe na lista, e a estrela (ou Ctrl+D) marca um favorito, que aparece assim que a paleta abre. No rodapé dá para trocar a cor e deixar as linhas compactas.",
+  },
+  {
     id: "2026-12-31-botao-download-exe-apk",
     data: "2026-12-31",
     titulo: "Baixe o NordTool para Windows ou Android",
