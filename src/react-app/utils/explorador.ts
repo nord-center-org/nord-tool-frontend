@@ -132,3 +132,11 @@ export function lerConteudo(v: unknown): ConteudoCompactado | null {
   if (!c || typeof c !== "object" || !Array.isArray(c.nomes)) return null;
   return { nomes: c.nomes.filter((n): n is string => typeof n === "string"), cortado: c.cortado === true };
 }
+
+/** A pasta e o nome de um caminho que veio do Windows (com \\ ou /), para abrir o explorador com o arquivo selecionado. */
+export function pastaDoArquivo(caminho: string): { pasta: string; nome: string } | null {
+  const corte = Math.max(caminho.lastIndexOf("\\"), caminho.lastIndexOf("/"));
+  if (corte <= 0 || corte === caminho.length - 1) return null;
+  const pasta = caminho.slice(0, corte);
+  return { pasta: /^[A-Za-z]:$/.test(pasta) ? `${pasta}\\` : pasta, nome: caminho.slice(corte + 1) };
+}

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  MAX_ABAS, abaAtiva, abrirAba, fecharAba, ehCompactado, filtrarItens, lerAcao, lerConteudo, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
+  MAX_ABAS, abaAtiva, abrirAba, fecharAba, ehCompactado, filtrarItens, lerAcao, lerConteudo, lerPasta, lerPrevia, pastaDoArquivo, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
 } from './explorador.ts';
 
 test('abas: abre ao lado da ativa, navega só na ativa e fecha mantendo uma', () => {
@@ -71,4 +71,11 @@ test('compactados: extensões que o Exe abre e conteúdo que veio dele', () => {
   assert.equal(ehCompactado('planta.dwg'), false);
   assert.deepEqual(lerConteudo({ nomes: ['a.txt', 3, 'b/'], cortado: true }), { nomes: ['a.txt', 'b/'], cortado: true });
   assert.equal(lerConteudo({ nomes: 'a' }), null);
+});
+
+test('arquivo pedido pelo menu de contexto: pasta e nome', () => {
+  assert.deepEqual(pastaDoArquivo('C:\\Users\\nick\\Documents\\Projeto.zip'), { pasta: 'C:\\Users\\nick\\Documents', nome: 'Projeto.zip' });
+  assert.deepEqual(pastaDoArquivo('C:\\Projeto.zip'), { pasta: 'C:\\', nome: 'Projeto.zip' });
+  assert.equal(pastaDoArquivo('Projeto.zip'), null);
+  assert.equal(pastaDoArquivo('C:\\pasta\\'), null);
 });
