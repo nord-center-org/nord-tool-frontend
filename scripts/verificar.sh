@@ -10,6 +10,7 @@
 # Limite de linhas                             scripts/limite-linhas.sh <base>
 # Pipeline / Análise de Vulnerabilidades       node scripts/vulnerabilidades.mjs excecoes
 #   (só as exceções; o npm audit precisa de rede e o Trivy da imagem Docker, e os dois reprovam no CI)
+# Pipeline / Análise de Vulnerabilidades       node scripts/licencas.mjs conferir (com --cargo se houver cargo)
 #
 # O npm ci reinstala node_modules a partir do package-lock.json, como no CI.
 # Precisa de: git, o Node do .node-version e gitleaks 8.19+. Falta de ferramenta reprova, como no CI.
@@ -50,6 +51,8 @@ etapa "Lint, Build & Testes" lint_build_testes
 etapa "Secret Scanning (Gitleaks)" gitleaks_novos
 etapa "Limite de linhas" bash scripts/limite-linhas.sh "$base"
 etapa "Exceções de vulnerabilidade" node scripts/vulnerabilidades.mjs excecoes
+if command -v cargo >/dev/null; then etapa "Licenças" node scripts/licencas.mjs conferir --cargo
+else etapa "Licenças" node scripts/licencas.mjs conferir; fi
 
 echo
 if [ "${#falhas[@]}" -eq 0 ]; then
