@@ -113,6 +113,15 @@ test("todos os jogos da vitrine têm capa local presente no bundle", () => {
   }
 });
 
+test("Wilddraw usa a capa nova e o selo Recomp sem mudar os nomes", () => {
+  assert.equal(CAPAS_JOGOS.limiar, "/games-player/capas/wilddraw-portal.jpg");
+  assert.equal(JOGOS.find(j => j.id === "limiar")?.recomp, true);
+  assert.equal(nomeJogo("limiar"), "Wilddraw");
+  const selo = readFileSync(new URL("../../../../public/games-player/recomp-gold.jpg", import.meta.url));
+  assert.equal(selo.readUInt16BE(0), 0xffd8);
+  assert.equal(selo.readUInt16BE(selo.length - 2), 0xffd9);
+});
+
 test("nome oficial é o mesmo no catálogo e no título da partida", () => {
   for (const jogo of JOGOS_DA_VITRINE) assert.equal(nomeJogo(jogo.id), jogo.nome);
   assert.equal(nomeJogo("inexistente"), "Jogo");
