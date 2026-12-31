@@ -106,6 +106,13 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Gestão Individual → Marketing → Gerar peça", caminho: "/gestao/marketing?aba=gerar" },
   },
   {
+    id: "2026-12-28-kart-natal",
+    data: "2026-12-28",
+    titulo: "Nord Kart: corrida de Natal",
+    texto: "Escolha entre oito pistas e cinco karts, encare loopings e rampas, use novos itens e corra com seus amigos em tela dividida.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-27-financeiro-recorrentes",
     data: "2026-12-27",
     titulo: "Financeiro acha o que se repete",

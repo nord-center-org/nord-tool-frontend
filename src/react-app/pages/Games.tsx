@@ -408,7 +408,7 @@ export default function GamesPage() {
     rodadaIniciada.current = numero;
     registrarNativo(jogo);
     setRegistro(null);
-    setPartida({ jogo, vagas: elenco, modo, cenario: configPadrao(jogo).cenario, vitorias: 1, dificuldade, inicio: Date.now(), numero });
+    setPartida({ jogo, vagas: elenco, modo, cenario: jogo === "kart" ? "aleatoria:copa" : configPadrao(jogo).cenario, vitorias: 1, dificuldade, inicio: Date.now(), numero });
   };
 
   const iniciarCopaMista = (opcoes: OpcoesCopaMista, repetir = false) => {

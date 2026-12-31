@@ -1,5 +1,5 @@
 import { Flag, Gauge, Settings2, UsersRound, ArrowLeftToLine, Radio, CirclePower, Layers3, Plane } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import "./formulaCockpit.css";
 import "./unoMesa.css";
@@ -8,6 +8,9 @@ import "./aviacaoArcade.css";
 import "./temaArcade.css";
 import { CAPAS_JOGOS } from "@/react-app/utils/games/capasJogos";
 import { temaDaEntrada } from "@/react-app/utils/games/temasEntrada";
+
+/** O Nord Kart tem menu próprio (vitrine 3D do kart, grid de largada); carrega só quando o jogo é aberto. */
+const MenuKart = lazy(() => import("../jogos/kart/MenuKart"));
 
 const comandosVoo = { online: "DECOLAR", opcoes: "AJUSTAR", salas: "RÁDIO", voltar: "SAÍDA" } as const;
 
@@ -71,6 +74,7 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
   const bombas = tema === "bombas";
   const aviacao = tema === "aviacao";
   const identidade = jogoId && !tema ? temaDaEntrada(jogoId) : undefined;
+  const kart = jogoId === "kart" && !tema;
   const opcoesMenu = formula ? historia ? itensFormulaComHistoria : itensFormula : bombas && historia ? itensBombas : itens;
   const [tela, setTela] = useState<Tela>("titulo");
   const [indice, setIndice] = useState(0);
@@ -79,6 +83,7 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
   const atual = useRef(0);
 
   useEffect(() => {
+    if (kart && identidade) return;
     if (tela !== "titulo") { painel.current?.focus({ preventScroll: true }); return; }
     botoes.current[atual.current]?.focus({ preventScroll: true });
     let anterior: number | null = null;
@@ -95,7 +100,7 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
       anterior = tecla;
     }, 70);
     return () => window.clearInterval(timer);
-  }, [tela, opcoesMenu.length]);
+  }, [tela, opcoesMenu.length, kart, identidade]);
 
   const abrirTela = (id: Tela | "online" | "voltar") => {
     if (id === "voltar") voltar();
@@ -109,6 +114,12 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
     e.preventDefault();
     botoes.current[(atual.current + (e.key === "ArrowUp" ? -1 : 1) + opcoesMenu.length) % opcoesMenu.length]?.focus();
   };
+
+  if (kart && identidade) return (
+    <Suspense fallback={<section className="fixed inset-0 z-[80] bg-[#120d22]" aria-label={`Menu de ${nome}`} />}>
+      <MenuKart nome={nome} chamada={identidade.chamada} opcoes={opcoes} online={online} salas={salas} voltar={voltar} abrirOnline={abrirOnline} cancelarOnline={cancelarOnline} />
+    </Suspense>
+  );
 
   if (identidade) return (
     <section className="nord-tema fixed inset-0 z-[80] isolate overflow-y-auto" data-composicao={identidade.composicao}
