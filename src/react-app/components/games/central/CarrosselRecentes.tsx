@@ -105,6 +105,7 @@ export default function CarrosselRecentes({ dono, recentes, onAbrir }: {
         <button type="button" aria-label="Próximos jogos recentes" aria-controls="faixa-jogos-recentes" onClick={() => navegar(1)} disabled={!limites.depois} className={seta}><ArrowRight className="size-4" aria-hidden /></button>
       </div>}
     </div>
+    {recentes.length>0&&<button type="button" onClick={()=>onAbrir(recentes[0])} className="mt-2 flex min-h-11 max-w-full items-center gap-2 rounded-xl bg-cyan-300 px-3 text-sm font-black text-slate-950 focus-visible:ring-2 focus-visible:ring-white"><Gamepad2 className="size-4 shrink-0" aria-hidden/><span className="min-w-0 truncate">Continuar: {recentes[0].nome}</span></button>}
     {recentes.length === 0 ? <p className="mt-1 text-sm text-white/65">Seus últimos jogos aparecem aqui.</p> :
       <ul id="faixa-jogos-recentes" role="list" aria-label="Carrossel de jogos recentes" ref={faixa} tabIndex={0} onKeyDown={peloTeclado}
         className="relative mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain rounded-lg px-0.5 pb-2 pt-0.5 focus-visible:outline-2 focus-visible:outline-cyan-300">

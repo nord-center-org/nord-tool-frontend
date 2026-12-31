@@ -22,8 +22,8 @@ export const gamesService = {
   registrarPartida: (p: NovaPartida) => apiFetch<GameRegistro>("/games/partidas", { method: "POST", body: JSON.stringify(p) }),
   resumo: (jogo: string) => apiFetch<GameResumo>(`/games/resumo?jogo=${encodeURIComponent(jogo)}`),
   conquistas: async () => (await apiFetch<GameConquista[]>("/games/conquistas")) ?? [],
-  favoritos: async () => (await apiFetch<string[]>("/games/favoritos")) ?? [],
-  salvarFavoritos: (jogos: string[]) => apiFetch<string[]>("/games/favoritos", { method: "PUT", body: JSON.stringify({ jogos }) }),
+  favoritos: (signal?: AbortSignal) => apiFetch<string[]>("/games/favoritos", { signal }),
+  salvarFavoritos: (jogos: string[], signal?: AbortSignal) => apiFetch<string[]>("/games/favoritos", { method: "PUT", body: JSON.stringify({ jogos }), signal }),
   registrarCopa: (nrRodadas: number, nrColocacao: number, resultado: unknown) =>
     apiFetch<GameCopa>("/games/copas", { method: "POST", body: JSON.stringify({ nrRodadas, nrColocacao, txResultado: JSON.stringify(resultado) }) }),
   copas: async () => (await apiFetch<GameCopa[]>("/games/copas")) ?? [],

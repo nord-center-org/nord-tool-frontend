@@ -9,7 +9,7 @@ import ArteConsole from "./ArteConsole";
 import SalaSnesOnline from "../rede/SalaSnesOnline";
 import type { JogoRecente } from "@/react-app/utils/games/jogosRecentes";
 import type { SessaoSnes } from "../rede/useSessaoSnes";
-import type { FiltrosCentral, Jogo } from "@/react-app/utils/games/catalogo";
+import { permiteConexaoImportada, type FiltrosCentral, type Jogo } from "@/react-app/utils/games/catalogo";
 
 import EmulacaoNaoLiberada from "./EmulacaoNaoLiberada";
 
@@ -47,7 +47,7 @@ function CapaDoCatalogo({ id, revisao }: { id: string; revisao: number }) {
   return arquivo ? <ImagemDaCapa arquivo={arquivo} /> : <ArteConsole tipo="snes" />;
 }
 
-export default function BibliotecaImportada({ dono, podeEmular, podePublicar, filtros, filtrosVisuais, jogosNativos, abrirNativo, buscar, renderNativo, limpar, sessaoSnes, fichaInicial, onFecharFicha, onJogarImportado }: { fichaInicial?: string | null; onFecharFicha?: () => void; onJogarImportado?: (jogo: JogoRecente) => void; sessaoSnes: SessaoSnes; dono: string; podeEmular: boolean; podePublicar: boolean; filtros: FiltrosCentral; filtrosVisuais: ReactNode; jogosNativos: Jogo[]; abrirNativo: (id: string) => void; buscar: (texto: string) => void; renderNativo: (jogo: Jogo) => ReactNode; limpar: () => void }) {
+export default function BibliotecaImportada({ dono, podeEmular, podePublicar, filtros, recentesChaves, filtrosVisuais, jogosNativos, abrirNativo, buscar, renderNativo, limpar, sessaoSnes, fichaInicial, onFecharFicha, onJogarImportado }: { fichaInicial?: string | null; onFecharFicha?: () => void; onJogarImportado?: (jogo: JogoRecente) => void; sessaoSnes: SessaoSnes; dono: string; podeEmular: boolean; podePublicar: boolean; filtros: FiltrosCentral; recentesChaves: ReadonlySet<string>; filtrosVisuais: ReactNode; jogosNativos: Jogo[]; abrirNativo: (id: string) => void; buscar: (texto: string) => void; renderNativo: (jogo: Jogo) => ReactNode; limpar: () => void }) {
   const [jogos, setJogos] = useState<JogoLocal[]>([]);
   const [sincronizados, setSincronizados] = useState<JogoConta[]>([]);
   const [isos, setIsos] = useState<IsoCatalogo[] | null>(null);
@@ -208,20 +208,21 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
 
   const normalizar = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
   const busca = normalizar(filtros.busca);
-  const corresponde = (nome: string, tipo: "snes" | "ps2") => (!filtros.plataforma || filtros.plataforma === tipo) && !filtros.soFavoritos && !filtros.categoria && !filtros.dimensao &&
+  const corresponde = (nome: string, tipo: "snes" | "ps2", chave:string, compartilhado:boolean) => permiteConexaoImportada(tipo,compartilhado,filtros.conexao) && (!filtros.soRecentes || recentesChaves.has(chave)) && (!filtros.plataforma || filtros.plataforma === tipo) && !filtros.soFavoritos && !filtros.categoria && !filtros.dimensao &&
     filtros.jogadores === null && normalizar(nome + (tipo === "ps2" ? " PS2 PlayStation 2" : " SNES Super Nintendo")).includes(busca);
   const comuns: JogoDaNuvem[] = [
     ...sincronizados.map(jogo => ({ ...jogo, tipo: "snes" as const })),
     ...(isos ?? []).map(jogo => ({ ...jogo, tipo: "ps2" as const })),
   ];
-  const visiveisCompartilhados = comuns.filter(jogo => corresponde(jogo.nome, jogo.tipo));
+  const visiveisCompartilhados = comuns.filter(jogo => corresponde(jogo.nome, jogo.tipo,"catalogo-"+jogo.id,true));
   const idsCompartilhados = new Set(comuns.map(jogo => jogo.id));
-  const visiveisLocais = jogos.filter(jogo => (!jogo.idConta || !idsCompartilhados.has(jogo.idConta)) && corresponde(jogo.titulo ?? jogo.nome, jogo.tipo));
+  const visiveisLocais = jogos.filter(jogo => (!jogo.idConta || !idsCompartilhados.has(jogo.idConta)) && corresponde(jogo.titulo ?? jogo.nome, jogo.tipo,"local-"+jogo.id,false));
   const nomes = [
     ...jogosNativos.map(jogo => ({ chave: "nativo-"+jogo.id, nome: jogo.nome, origem: "nativo" as const, plataforma: 0, jogo })),
     ...visiveisCompartilhados.map(jogo => ({ chave: "catalogo-"+jogo.id, nome: tituloDe(jogo.nome), origem: "catalogo" as const, plataforma: jogo.tipo === "snes" ? 1 : 2, jogo })),
     ...visiveisLocais.map(jogo => ({ chave: "local-"+jogo.id, nome: jogo.titulo ?? tituloDe(jogo.nome), origem: "local" as const, plataforma: jogo.tipo === "snes" ? 1 : 2, jogo })),
   ].filter(item => !origem || item.origem === origem).sort((a, b) => {
+    if(filtros.soRecentes){const chaves=[...recentesChaves];return chaves.indexOf(a.chave)-chaves.indexOf(b.chave);}
     if (ordem === "plataforma" && a.plataforma !== b.plataforma) return a.plataforma - b.plataforma;
     const nome = a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base", numeric: true });
     return (ordem === "za" ? -nome : nome) || a.chave.localeCompare(b.chave);

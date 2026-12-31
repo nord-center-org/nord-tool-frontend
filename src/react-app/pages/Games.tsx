@@ -1,3 +1,4 @@
+import { useFavoritosGames } from "@/react-app/hooks/useFavoritosGames";
 import { armazenamentoJogos, lerPreferenciasJogos, salvarPreferenciasJogos } from "@/react-app/utils/games/preferenciasJogos";
 import { sortearSerieFormula } from "@/react-app/utils/games/microSerie";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -142,20 +143,6 @@ function ProximoGrandePremio({ nome, avancar }: { nome: string; avancar: () => v
 }
 
 const JOGOS_COPA = JOGOS_DA_VITRINE.filter(j => j.disponivel && !!MODOS_COPA_RAPIDA[j.id]);
-const CHAVE_FAVORITOS = "@NordTool:games:favoritos";
-
-function lerFavoritos(): Set<string> {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(CHAVE_FAVORITOS) ?? "[]") as string[]);
-  } catch {
-    return new Set();
-  }
-}
-
-function guardarFavoritos(f: Set<string>) {
-  try { localStorage.setItem(CHAVE_FAVORITOS, JSON.stringify([...f])); } catch { /* sem armazenamento */ }
-}
-
 type PedidoOnline = { jogo: string; tipo: "normal" | "rapido" | "campanha"; fase?: number };
 
 interface Partida { jogo: string; vagas: VagaBombas[]; modo: string; cenario: string; vitorias: number; dificuldade: Dificuldade; inicio: number; numero: number; etapaCampanha?: number }
@@ -213,7 +200,7 @@ export default function GamesPage() {
   const [filtrosSalvos, setFiltros] = useState<FiltrosCentral>(FILTROS_CENTRAL);
   const filtros = useMemo<FiltrosCentral>(() => !podeEmular && (filtrosSalvos.plataforma === "ps2" || filtrosSalvos.plataforma === "snes")
     ? { ...filtrosSalvos, plataforma: "" } : filtrosSalvos, [filtrosSalvos, podeEmular]);
-  const [favoritos, setFavoritos] = useState<Set<string>>(lerFavoritos);
+  const {favoritos,alternarFavorito}=useFavoritosGames(dono);
   const [aberto, setAberto] = useState<Jogo | null>(null);
   const [meuAvatar, setMeuAvatar] = useState<{ dsConfig: string | null; idUsuario: number } | null>(null);
   const [partida, setPartida] = useState<Partida | null>(null);
@@ -244,7 +231,7 @@ export default function GamesPage() {
   const [copa, setCopa] = useState<Copa | null>(null);
   const [podio, setPodio] = useState<{ copa: Copa; salvo: "salvando" | "salvo" | "erro" | "fora" } | null>(null);
   const [registro, setRegistro] = useState<Registro | null>(null);
-  const favoritosDaConta = useRef(false);
+
   // Multiplayer: sala aberta nesta tela e os celulares como controle.
   const [ondeJogar, setOndeJogar] = useState<"tela" | "celulares">("tela");
   const [modoTela, setModoTela] = useState(false);
@@ -282,30 +269,9 @@ export default function GamesPage() {
     });
   }, [usuario]);
 
-  // Favoritos na conta (qualquer aparelho); o navegador guarda uma cópia para abrir rápido e sem rede.
-  useEffect(() => {
-    gamesService.favoritos().then(daConta => {
-      favoritosDaConta.current = true;
-      const locais = lerFavoritos();
-      if (daConta.length === 0 && locais.size > 0) {
-        gamesService.salvarFavoritos([...locais]).catch(() => undefined);
-        return;
-      }
-      const f = new Set(daConta);
-      setFavoritos(f);
-      guardarFavoritos(f);
-    }).catch(() => undefined);
-  }, []);
+  const recentesChaves=useMemo(()=>new Set(recentes.map(j=>j.chave)),[recentes]);
+  const lista = useMemo(() => filtrarJogos(JOGOS_DA_VITRINE, filtros, favoritos, recentesChaves), [filtros, favoritos,recentesChaves]);
 
-  const lista = useMemo(() => filtrarJogos(JOGOS_DA_VITRINE, filtros, favoritos), [filtros, favoritos]);
-
-  const alternarFavorito = (id: string) => {
-    const novo = new Set(favoritos);
-    if (novo.has(id)) novo.delete(id); else novo.add(id);
-    setFavoritos(novo);
-    guardarFavoritos(novo);
-    if (favoritosDaConta.current) gamesService.salvarFavoritos([...novo]).catch(() => undefined);
-  };
 
   const comSala = (ondeJogar === "celulares" || modoTela) && !!sala;
   const euNaArena = (ondeJogar === "celulares" || modoTela) ? euJogo : true;
@@ -478,7 +444,7 @@ export default function GamesPage() {
   const abrirRecente = (recente: JogoRecente) => {
     if (recente.tipo === "nord") {
       const jogo = JOGOS_DA_VITRINE.find(item => "nativo-" + item.id === recente.chave);
-      if (jogo) abrirFicha(jogo);
+      if (jogo?.disponivel&&ehJogavel(jogo.id)) abrirMenuDoJogo(jogo); else if(jogo)abrirFicha(jogo);
       return;
     }
     if (!podeEmular) return;
@@ -947,7 +913,7 @@ export default function GamesPage() {
           <section aria-labelledby="games-biblioteca" className="space-y-4">
             <BibliotecaImportada sessaoSnes={sessaoSnes} key={dono + ":" + podeEmular} dono={dono} podeEmular={podeEmular} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}
               onFecharFicha={() => setFichaImportada(null)} onJogarImportado={registrarRecente} podePublicar={podeAcessar(usuario?.permissoes, "GAMES", "ADMIN")}
-              filtros={filtros} jogosNativos={lista} abrirNativo={id => { const jogo = lista.find(j => j.id === id); if (jogo) abrirFicha(jogo); }} buscar={busca => setFiltros(atuais => ({ ...atuais, busca }))} limpar={() => setFiltros(FILTROS_CENTRAL)} filtrosVisuais={
+              filtros={filtros} recentesChaves={recentesChaves} jogosNativos={lista} abrirNativo={id => { const jogo = lista.find(j => j.id === id); if (jogo) abrirFicha(jogo); }} buscar={busca => setFiltros(atuais => ({ ...atuais, busca }))} limpar={() => setFiltros(FILTROS_CENTRAL)} filtrosVisuais={
                 <section data-tutorial="games-filtros" aria-label="Opções de filtro" className="space-y-3 border-t border-white/10 pt-3">
                   <div className="grid grid-cols-2 gap-2">
                     <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-300">Plataforma
@@ -980,9 +946,16 @@ export default function GamesPage() {
                       </select>
                     </label>
                   </div>
+                  <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-300">Conexão
+                    <select className={campoFiltro} value={filtros.conexao} onChange={e=>{const conexao=e.currentTarget.value;if(conexao===""||conexao==="local"||conexao==="online")setFiltros(f=>({...f,conexao}));}}>
+                      <option value="">Todas</option><option value="local">Local / offline após carregar</option><option value="online">Com sala online</option>
+                    </select>
+                  </label>
+                  <p className="text-xs text-slate-400">Jogos locais não precisam de sala; o acesso inicial e downloads podem exigir internet.</p>
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" aria-pressed={filtros.soDisponiveis} onClick={() => setFiltros(f => ({ ...f, soDisponiveis: !f.soDisponiveis }))} className={classeFiltro(filtros.soDisponiveis)}>Só disponíveis</button>
                     <button type="button" aria-pressed={filtros.soFavoritos} disabled={filtros.plataforma === "snes" || filtros.plataforma === "ps2"} onClick={() => setFiltros(f => ({ ...f, soFavoritos: !f.soFavoritos }))} className={classeFiltro(filtros.soFavoritos) + " disabled:opacity-40"}><Heart size={13} aria-hidden />Só favoritos</button>
+                    <button type="button" aria-pressed={filtros.soRecentes} onClick={()=>setFiltros(f=>({...f,soRecentes:!f.soRecentes}))} className={classeFiltro(filtros.soRecentes)}>Recentes</button>
                     {(filtros.categoria || filtros.dimensao || filtros.jogadores !== null || filtros.soFavoritos) && <p className="text-xs text-slate-400">Esses filtros usam dados dos jogos Nord Games.</p>}
                   </div>
                 </section>
