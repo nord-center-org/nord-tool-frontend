@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buscarOpcoes, categoriasVisiveis } from "./buscaConfiguracoes.ts";
+import { buscarOpcoes, categoriasVisiveis, opcoesVisiveis } from "./buscaConfiguracoes.ts";
 
 test("busca acha a opção pelo nome ou por palavra-chave, sem acento", () => {
   assert.deepEqual(buscarOpcoes("pix", true).map(o => o.id), ["pix"]);
@@ -20,7 +20,7 @@ test("quem não é administrador não vê nem acha as opções de administrador"
 });
 
 test("o App Android só aparece (e só é achado) dentro do app", () => {
-  assert.ok(!categoriasVisiveis(true, false).some(c => c.id === "sobre"));
+  assert.ok(!opcoesVisiveis(true, false).some(o => o.id === "app-android"));
   assert.deepEqual(buscarOpcoes("apk", false, false), []);
   assert.ok(categoriasVisiveis(false, true).some(c => c.id === "sobre"));
   assert.equal(buscarOpcoes("apk", false, true)[0].id, "app-android");
@@ -31,4 +31,10 @@ test("a galeria de animações está visível e é pesquisável sem perfil de ad
   assert.equal(buscarOpcoes("animações", false)[0]?.id, "canteiro");
   assert.equal(buscarOpcoes("prévia noite", false, true)[0]?.id, "canteiro");
   assert.equal(buscarOpcoes("tela cheia", false)[0]?.id, "canteiro");
+});
+
+test("créditos e licenças aparecem para todos, dentro e fora do app", () => {
+  assert.ok(categoriasVisiveis(false, false).some(c => c.id === "sobre"));
+  assert.equal(buscarOpcoes("licencas", false, false)[0].id, "creditos");
+  assert.equal(buscarOpcoes("open source", false, true)[0].id, "creditos");
 });

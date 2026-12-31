@@ -3,3 +3,5 @@ node_modules/
 .wrangler/
 .dev.vars
 worker-configuration.d.ts
+# Créditos gerados no build (scripts/licencas.mjs, SPEC-40 E009)
+public/creditos.json

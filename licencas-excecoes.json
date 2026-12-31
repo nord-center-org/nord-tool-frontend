@@ -1,0 +1,41 @@
+{
+  "_leia": "Licenças a revisar que já foram conferidas (SPEC-40 E009). Cada item tem pacote (nome exato ou prefixo terminado em *) e motivo: o que foi conferido e por que pode ficar. Licença proibida (GPL, AGPL, SSPL) não entra aqui: o CI (node scripts/licencas.mjs conferir) reprova sempre.",
+  "excecoes": [
+    {
+      "pacote": "@img/sharp-*",
+      "motivo": "Binários nativos opcionais do sharp (libvips, LGPL-3.0), puxados pelo @huggingface/transformers só no Node. O build do site usa o transformers.web, que não importa o sharp, e nada deles entra no navegador nem no exe."
+    },
+    {
+      "pacote": "jstat",
+      "motivo": "MIT, conferida no LICENSE e no campo licenses do package.json (formato antigo, que o lockfile não lê)."
+    },
+    {
+      "pacote": "webgl-constants",
+      "motivo": "MIT, conferida no LICENSE do pacote; o package.json não declara o campo license."
+    },
+    {
+      "pacote": "duck",
+      "motivo": "BSD-2-Clause, conferida no LICENSE do pacote; o package.json só diz BSD."
+    },
+    {
+      "pacote": "cssparser",
+      "motivo": "MPL-2.0, copyleft só por arquivo: vem do Tauri (tauri-utils), sem alteração nossa. O exe pode ser comercial; mudar um arquivo dele obrigaria publicar só esse arquivo."
+    },
+    {
+      "pacote": "cssparser-macros",
+      "motivo": "MPL-2.0, mesmo caso do cssparser: dependência do Tauri, sem alteração nossa."
+    },
+    {
+      "pacote": "selectors",
+      "motivo": "MPL-2.0, mesmo caso do cssparser: dependência do Tauri, sem alteração nossa."
+    },
+    {
+      "pacote": "dtoa-short",
+      "motivo": "MPL-2.0, mesmo caso do cssparser: dependência do Tauri, sem alteração nossa."
+    },
+    {
+      "pacote": "option-ext",
+      "motivo": "MPL-2.0, dependência do dirs-sys usada pelo Tauri, sem alteração nossa."
+    }
+  ]
+}

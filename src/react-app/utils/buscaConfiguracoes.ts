@@ -36,6 +36,7 @@ export const OPCOES_CONFIG: OpcaoConfig[] = [
   { id: "pix", titulo: "Pix de contribuição", categoria: "integracoes", palavras: "pix doacao doar contribuir contribuicao qr code chave banco pagamento", soAdmin: true },
   { id: "administracao", titulo: "Obras, equipe e acessos", categoria: "administracao", palavras: "administracao obras fases equipe cargos acessos permissoes usuarios", soAdmin: true },
   { id: "app-android", titulo: "App Android", categoria: "sobre", palavras: "aplicativo apk android celular baixar atualizar versao sobre", soApp: true },
+  { id: "creditos", titulo: "Créditos e licenças", categoria: "sobre", palavras: "creditos licencas bibliotecas codigo aberto open source dependencias terceiros sobre" },
 ];
 
 export const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
