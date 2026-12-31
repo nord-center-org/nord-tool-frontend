@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as T from "three";
+import { criarRuido as criarRuidoFast } from "../ruido.ts";
 import { alturaEm, apoiarEsfera, caixasSeTocam, caminho, criarRuido, gerarTerreno, gradeAndavel, inclinacaoEm, normalEm, raioNoTerreno, type Terreno } from "./terreno.ts";
 
 const OPCOES = { semente: 7, tamanho: 32, celula: 1, altura: 6, escala: 0.08 };
@@ -93,4 +95,31 @@ test("parede fina na divisa entre duas células bloqueia a passagem", () => {
   const encostada = { min: { x: 3, y: 0, z: 0 }, max: { x: 4, y: 2, z: 10 } };
   assert.equal(gradeAndavel(t, 35, [encostada])[3 * 10 + 4], 1);
   assert.equal(gradeAndavel(t, 35, [encostada], 0.3)[3 * 10 + 4], 0);
+});
+
+test("terreno usa FastNoiseLite determinístico fixado, sem mudar contrato de coordenadas",()=>{
+  const r=criarRuido(42),ref=criarRuidoFast(42,1);
+  for(let i=0;i<100;i++){const x=i*.137,z=i*.217;assert.ok(Math.abs(r(x,z)-ref(x,z))<1e-10);}
+});
+test("opções inválidas são recusadas antes de alocar terreno",()=>{
+  for(const opts of [{tamanho:0},{tamanho:1e9},{tamanho:3.2},{celula:0},{altura:Infinity},{escala:NaN},{oitavas:0},{oitavas:1e6},{semente:NaN}])assert.throws(()=>gerarTerreno({...OPCOES,...opts}),RangeError);
+});
+test("trocar aparência do chão e decoração visual não altera colisão e navegação numéricas",()=>{
+  const t=gerarTerreno(OPCOES);const chao=new T.Mesh(new T.PlaneGeometry(32,32,32,32),new T.MeshStandardMaterial({color:0x608050}));
+  const pos={x:12.25,y:-10,z:8.75},antes=apoiarEsfera(t,pos,.45),raio=raioNoTerreno(t,{x:pos.x,y:30,z:pos.z},{x:0,y:-1,z:0},60),grade=gradeAndavel(t,35);
+  chao.material.color.setHex(0x305080); chao.material.roughness=.18;chao.material.wireframe=true;
+  const prop=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial());prop.position.set(pos.x,0,pos.z);chao.add(prop);
+  assert.deepEqual(apoiarEsfera(t,pos,.45),antes);assert.equal(raioNoTerreno(t,{x:pos.x,y:30,z:pos.z},{x:0,y:-1,z:0},60),raio);assert.deepEqual(gradeAndavel(t,35),grade);
+  prop.geometry.dispose();prop.material.dispose();chao.geometry.dispose();chao.material.dispose();
+});
+test("celula submilimetrica e malha externa degenerada sao recusadas",()=>{
+  assert.throws(()=>gerarTerreno({...OPCOES,celula:Number.MIN_VALUE}),RangeError);
+  assert.throws(()=>gerarTerreno({...OPCOES,celula:.000999}),RangeError);
+  const t=gerarTerreno({...OPCOES,celula:.001});assert.ok(Object.values(normalEm(t,.01,.01)).every(Number.isFinite));
+  assert.equal(raioNoTerreno({...t,celula:Number.MIN_VALUE},{x:0,y:100,z:0},{x:1,y:0,z:0},1),null);
+});
+test("raycast recusa alcance fora do orcamento de amostras sem travar",()=>{
+  const t=plano(8,()=>0);
+  assert.equal(raioNoTerreno(t,{x:0,y:10,z:0},{x:1,y:0,z:0},Number.MAX_VALUE),null);
+  assert.ok(Math.abs(raioNoTerreno(t,{x:0,y:10,z:0},{x:0,y:-1,z:0},64)!-10)<1e-5);
 });
