@@ -23,10 +23,10 @@ const PROFUNDIDADE: usize = 8;
 const VALIDADE: Duration = Duration::from_secs(5 * 60);
 pub const MAX_ACHADOS: usize = 6;
 const PASTAS_IGNORADAS: [&str; 6] = ["node_modules", "appdata", "$recycle.bin", "target", "__pycache__", "venv"];
-/// Lista positiva do que a paleta abre direto: documentos, desenhos, imagens, áudio e vídeo sem macro nem script.
-/// Qualquer outro tipo (programa, script, atalho, página, arquivo com macro ou desconhecido) só é mostrado na pasta.
-const ABRE_DIRETO: [&str; 42] = [
-    "pdf", "txt", "md", "csv", "rtf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp",
+/// Lista positiva por extensão; não inspeciona o conteúdo e preserva as proteções do aplicativo padrão.
+/// Formatos legados ou que admitem macros/scripts, programas, atalhos e desconhecidos só são mostrados na pasta.
+const ABRE_DIRETO: [&str; 36] = [
+    "pdf", "txt", "md", "csv", "rtf", "docx", "xlsx", "pptx",
     "dwg", "dxf", "dwf", "ifc", "rvt", "skp", "kmz", "png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff",
     "heic", "mp4", "mov", "avi", "mkv", "wmv", "webm", "mp3", "wav", "m4a", "flac", "ogg", "aac",
 ];
@@ -204,8 +204,8 @@ pub async fn arquivos_buscar(app: AppHandle, consulta: String) -> Result<Vec<Arq
 }
 
 /// Abre o arquivo no programa padrão, ou mostra na pasta (permissão `processos`), e registra. Só abre direto os tipos
-/// da lista positiva `ABRE_DIRETO`; programa, script, atalho, página, arquivo com macro ou tipo desconhecido só é
-/// mostrado na pasta.
+/// da lista positiva `ABRE_DIRETO`, por extensão; formatos ativos, legados e desconhecidos só são mostrados na pasta.
+/// O conteúdo não é analisado, portanto as proteções do aplicativo padrão continuam necessárias.
 #[tauri::command]
 pub fn arquivos_abrir(app: AppHandle, caminho: String, na_pasta: bool) -> Result<(), String> {
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
@@ -287,6 +287,7 @@ mod testes {
         for nao in [
             "instalar.EXE", "a.bat", "b.cmd", "c.ps1", "d.vbs", "e.js", "f.hta", "g.cpl", "h.url", "i.lnk", "j.scr",
             "k.msi", "l.reg", "m.html", "n.svg", "o.xlsm", "p.docm", "q.jar", "r.appref-ms", "t.zip", "sem-extensao", "s.desconhecido",
+            "legado.DOC", "planilha.XLS", "slides.PPT", "texto.odt", "tabela.ods", "slides.odp",
         ] {
             assert!(!abre_direto(Path::new(nao)), "{nao} deveria só ser mostrado na pasta");
         }
