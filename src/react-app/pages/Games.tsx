@@ -3,13 +3,15 @@ import { armazenamentoJogos, lerPreferenciasJogos, salvarPreferenciasJogos } fro
 import { sortearSerieFormula } from "@/react-app/utils/games/microSerie";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Gamepad2, Heart, Home, LibraryBig, Lock, Medal, Monitor, Smartphone, Users } from "lucide-react";
+import { Gamepad2, Heart, Home, Keyboard, LibraryBig, Lock, Medal, Monitor, Smartphone, Users } from "lucide-react";
 import BotaoConfigGames from "@/react-app/components/games/entrada/BotaoConfigGames";
 import PainelControles from "@/react-app/components/games/entrada/PainelControles";
 import { gamepadsConectados, gamepadDoP1 } from "@/react-app/components/games/entrada/entrada";
 import LauncherGames from "@/react-app/components/games/central/LauncherGames";
 import EmulacaoNaoLiberada from "@/react-app/components/games/central/EmulacaoNaoLiberada";
 import BibliotecaImportada from "@/react-app/components/games/central/BibliotecaImportada";
+import ControlesConectados from "@/react-app/components/games/central/ControlesConectados";
+import NavegacaoGamepadCentral from "@/react-app/components/games/entrada/NavegacaoGamepadCentral";
 import CapaJogo from "@/react-app/components/games/central/CapaJogo";
 import { CORES_JOGADORES, avatarDaVaga } from "@/react-app/components/games/central/sprites";
 import FichaJogo from "@/react-app/components/games/central/FichaJogo";
@@ -265,7 +267,7 @@ export default function GamesPage() {
   useEffect(() => {
     const atualizar = () => {
       const agora = gamepadsConectados();
-      setPads(p => (p.map(x => x.indice).join() === agora.map(x => x.indice).join() ? p : agora));
+      setPads(p => (p.map(x => `${x.indice}:${x.nome}`).join() === agora.map(x => `${x.indice}:${x.nome}`).join() ? p : agora));
       setPadsJogando(j => j.filter(i => agora.some(x => x.indice === i)));
     };
     window.addEventListener("gamepadconnected", atualizar);
@@ -947,6 +949,7 @@ export default function GamesPage() {
 
   return (
     <div className="ng-central-fixa relative isolate text-white">
+      <NavegacaoGamepadCentral outros={padsJogando} onVoltar={() => { if (aba !== "inicio") navegar(abaUrl("inicio")); }} />
       <FundoGamer />
       <div className="ng-central-moldura relative">
         <header className="ng-central-cabeca flex flex-wrap items-center gap-4">
@@ -977,6 +980,11 @@ export default function GamesPage() {
               </Link>
             );
           })}
+          <ControlesConectados itens={[
+            { chave: "p1", nome: usuario?.nome ?? "Você", tipo: pads.find(p => p.indice === gamepadDoP1(padsJogando))?.nome ?? "Teclado / toque", Icone: pads.some(p => p.indice === gamepadDoP1(padsJogando)) ? Gamepad2 : Keyboard },
+            ...pads.filter(p => p.indice !== gamepadDoP1(padsJogando)).map(p => ({ chave: `pad-${p.indice}`, nome: `Controle ${p.indice + 1}`, tipo: p.nome + (padsJogando.includes(p.indice) ? " · jogando" : " · disponível"), Icone: Gamepad2 })),
+            ...(sala?.jogadores ?? []).filter(j => j.vaga > 0 && j.conectado).map(j => ({ chave: `celular-${j.vaga}`, nome: j.nome, tipo: "Celular", Icone: Smartphone })),
+          ]} />
         </nav>
 
         <div className={`ng-central-conteudo ${aba === "biblioteca" ? "ng-central-biblioteca" : ""}`}
