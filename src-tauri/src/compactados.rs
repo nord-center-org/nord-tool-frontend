@@ -1,6 +1,7 @@
 //! Arquivos compactados (SPEC-40 E020), parte 1: ver o conteúdo e extrair ZIP, 7z, RAR e TAR pelo explorador, com o
 //! `tar.exe` que já vem no Windows (libarchive; o Windows 11 atual abre também 7z e RAR). Nada é baixado nem instalado.
 //! A extração vai para uma pasta nova ao lado do arquivo, nunca por cima de nada, e pode ser desfeita pelo registro.
+//! E021, parte 1: compactar em ZIP ou 7z (sem senha) e testar o arquivo, com o mesmo tar.
 //! Parte 2: "Abrir com o NordTool" no menu de contexto do Windows (só na conta da pessoa, HKCU), que abre o arquivo no
 //! explorador do NordTool; nada é extraído sem a pessoa apertar Extrair.
 
@@ -15,7 +16,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::{
-    explorador_acoes::{agir, caminho_simples, destino_livre, nome_de, texto},
+    explorador_acoes::{agir, caminho_simples, conferir_item, destino_livre, nome_de, texto},
     bandeja,
     ponte::{self, Desfazer, Entrada},
 };
@@ -118,6 +119,70 @@ pub async fn compactados_extrair(app: AppHandle, caminho: String) -> Result<Entr
         (format!("Extraiu para a pasta {}", nome_de(&alvo).unwrap_or_default()), Some(Desfazer::Copia { caminho: texto(&alvo) }))
     })
     .await
+}
+
+/// Roda o tar descartando a saída (compactar e testar), com a mensagem de erro de cada uso.
+fn rodar_sem_saida(args: &[&str], erro: &str) -> Result<(), String> {
+    match tar().args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status() {
+        Ok(s) if s.success() => Ok(()),
+        Ok(_) => Err(erro.into()),
+        Err(_) => Err("o extrator do Windows (tar.exe) não foi encontrado neste computador".into()),
+    }
+}
+
+/// Formatos que o tar do Windows escreve (E021, parte 1): o nome do formato para o tar e a extensão do arquivo.
+pub fn conferir_formato(formato: &str) -> Result<(&'static str, &'static str), String> {
+    match formato {
+        "zip" => Ok(("zip", "zip")),
+        "7z" => Ok(("7zip", "7z")),
+        _ => Err("formato inválido: use zip ou 7z".into()),
+    }
+}
+
+/// Como o item entra no comando: o tar lê "@nome" como outro arquivo e "-nome" como opção, então esses vão com "./".
+pub fn entrada_do_tar(nome: &str) -> String {
+    if nome.starts_with(['-', '@']) { format!("./{nome}") } else { nome.to_string() }
+}
+
+/// Compacta um arquivo ou pasta num ZIP ou 7z novo ao lado dele, sem senha; se falhar no meio, apaga o arquivo novo.
+pub fn compactar(caminho: &str, formato: &str, pastas: &[PathBuf]) -> Result<PathBuf, String> {
+    let (fmt, ext) = conferir_formato(formato)?;
+    let item = conferir_item(caminho, pastas)?;
+    let pai = item.parent().ok_or("item sem pasta")?;
+    let nome = nome_de(&item)?;
+    let alvo = destino_livre(pai, &format!("{nome}.{ext}"), false);
+    let args = ["--format", fmt, "-cf", &caminho_simples(&alvo), "-C", &caminho_simples(pai), &entrada_do_tar(&nome)];
+    if let Err(e) = rodar_sem_saida(&args, "o Windows não conseguiu compactar: algum arquivo pode estar aberto em outro programa") {
+        let _ = fs::remove_file(&alvo);
+        return Err(e);
+    }
+    Ok(alvo)
+}
+
+/// Testa o arquivo lendo tudo (o tar confere as somas de cada item) sem gravar nada; devolve quantos itens tem.
+pub fn testar(caminho: &str, pastas: &[PathBuf]) -> Result<usize, String> {
+    let conteudo = listar(caminho, pastas)?;
+    let real = conferir_compactado(caminho, pastas)?;
+    rodar_sem_saida(&["-xOf", &caminho_simples(&real)], "o arquivo está com defeito: algum item não pôde ser lido")?;
+    Ok(conteudo.nomes.len())
+}
+
+/// Compacta em ZIP ou 7z (permissão `arq.escrever`); desfazer manda o arquivo novo para a lixeira.
+#[tauri::command]
+pub async fn compactados_compactar(app: AppHandle, caminho: String, formato: String) -> Result<Entrada, String> {
+    agir(&app, MODULO, "arq.escrever", move |p| compactar(&caminho, &formato, p), |alvo| {
+        (format!("Compactou em {}", nome_de(&alvo).unwrap_or_default()), Some(Desfazer::Copia { caminho: texto(&alvo) }))
+    })
+    .await
+}
+
+/// Testa um arquivo compactado (permissão `arq.ler`) e diz se está íntegro.
+#[tauri::command]
+pub async fn compactados_testar(app: AppHandle, caminho: String) -> Result<String, String> {
+    let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "arq.ler")?;
+    let n = tauri::async_runtime::spawn_blocking(move || testar(&caminho, &crate::arquivos::pastas_da_pessoa())).await.map_err(|e| e.to_string())??;
+    Ok(if n >= MAX_NOMES { format!("O arquivo está íntegro (mais de {MAX_NOMES} itens).") } else { format!("O arquivo está íntegro ({n} itens).") })
 }
 
 /// Argumento que o menu de contexto passa ao exe, seguido do caminho do arquivo.
@@ -264,6 +329,39 @@ mod testes {
         assert_eq!(nome_da_pasta(Path::new("v1.2.7z")), "v1.2");
         assert_eq!(nome_da_pasta(Path::new(".zip")), ".zip");
         assert!(e_compactado(Path::new("a.RAR")) && !e_compactado(Path::new("a.dwg")));
+    }
+
+    #[test]
+    fn formatos_e_nomes_que_o_tar_entenderia_errado() {
+        assert_eq!(conferir_formato("zip"), Ok(("zip", "zip")));
+        assert_eq!(conferir_formato("7z"), Ok(("7zip", "7z")));
+        assert!(conferir_formato("rar").is_err(), "RAR não se cria");
+        assert_eq!(entrada_do_tar("Obra"), "Obra");
+        assert_eq!(entrada_do_tar("@lista"), "./@lista");
+        assert_eq!(entrada_do_tar("-rf"), "./-rf");
+    }
+
+    #[test]
+    #[cfg(windows)]
+    #[ignore = "usa o tar do Windows; roda no job do exe"]
+    fn compacta_em_zip_e_7z_e_testa() {
+        let raiz = std::env::temp_dir().join(format!("nordtool-compactar-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&raiz);
+        fs::create_dir_all(raiz.join("Obra").join("Next")).unwrap();
+        fs::write(raiz.join("Obra").join("Next").join("planta.txt"), "x".repeat(5000)).unwrap();
+        let raiz = fs::canonicalize(&raiz).unwrap();
+        let pastas = [raiz.clone()];
+        let obra = raiz.join("Obra").to_string_lossy().into_owned();
+        for formato in ["zip", "7z"] {
+            let alvo = compactar(&obra, formato, &pastas).unwrap();
+            assert_eq!(alvo, raiz.join(format!("Obra.{formato}")));
+            assert!(testar(&alvo.to_string_lossy(), &pastas).unwrap() >= 2);
+        }
+        assert_eq!(compactar(&obra, "zip", &pastas).unwrap(), raiz.join("Obra (2).zip"), "não sobrescreve");
+        let ruim = raiz.join("ruim.zip");
+        fs::write(&ruim, "PK não é zip").unwrap();
+        assert!(testar(&ruim.to_string_lossy(), &pastas).is_err());
+        let _ = fs::remove_dir_all(&raiz);
     }
 
     #[test]

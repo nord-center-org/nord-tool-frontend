@@ -84,7 +84,9 @@ pub fn run() {
             compactados::compactados_extrair,
             compactados::compactados_pendente,
             compactados::compactados_menu_ligado,
-            compactados::compactados_menu
+            compactados::compactados_menu,
+            compactados::compactados_compactar,
+            compactados::compactados_testar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

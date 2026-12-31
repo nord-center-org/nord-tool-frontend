@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as TecladoReact } from "react";
 import { useSearchParams } from "react-router";
-import { ArchiveRestore, ArrowUp, ChevronRight, Columns2, Copy, Download, Eye, File, Folder, FolderInput, FolderOpen, Loader2, MousePointerClick, PencilLine, Plus, RefreshCw, Trash2, Undo2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUp, BadgeCheck, ChevronRight, Columns2, Copy, Download, Eye, File, Folder, FolderInput, FolderOpen, Loader2, MousePointerClick, PencilLine, Plus, RefreshCw, Trash2, Undo2, X } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
@@ -55,9 +55,9 @@ function PreviaArquivo({ item }: { item: ItemExplorador }) {
 type Agir = (comando: string, args: Record<string, unknown>) => Promise<boolean>;
 const botaoAcao = "inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-30";
 
-function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex", comPrevia, destino, recarga, agir, nomeInicial }: {
+function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex", comPrevia, destino, recarga, agir, nomeInicial, avisar }: {
   painel: Painel; mudar: (p: Painel) => void; raizes: RaizExplorador[]; foco: boolean; aoFocar: () => void; classe?: string; comPrevia: boolean;
-  destino: string | null; recarga: number; agir: Agir; nomeInicial?: string;
+  destino: string | null; recarga: number; agir: Agir; nomeInicial?: string; avisar: (texto: string) => void;
 }) {
   const [pasta, setPasta] = useState<PastaExplorador | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -99,6 +99,14 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
   const pai = pasta && pasta.trilha.length > 1 ? pasta.trilha[pasta.trilha.length - 2] : null;
   const item = itens.find(i => i.caminho === selecionado) ?? null;
   const copiarOuMover = (comando: "explorador_copiar" | "explorador_mover") => item && destino && void agir(comando, { caminho: item.caminho, destino });
+  const testar = async (caminho: string) => {
+    try {
+      const r = await invocadorExe()?.("compactados_testar", { caminho });
+      avisar(typeof r === "string" ? r : "Teste feito.");
+    } catch (e) {
+      avisar(typeof e === "string" ? e : "Não deu para testar o arquivo.");
+    }
+  };
   const renomear = async () => {
     if (item && nomeNovo !== null && nomeNovo.trim() && nomeNovo.trim() !== item.nome && !(await agir("explorador_renomear", { caminho: item.caminho, nome: nomeNovo }))) return;
     setNomeNovo(null);
@@ -160,6 +168,14 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
             <button type="button" onClick={() => void agir("compactados_extrair", { caminho: item.caminho })} title="Extrair numa pasta nova ao lado"
               className={botaoAcao}><ArchiveRestore className="h-3.5 w-3.5" />Extrair</button>
           )}
+          {!item.pasta && ehCompactado(item.nome) && (
+            <button type="button" onClick={() => void testar(item.caminho)} title="Ler o arquivo inteiro e conferir se está íntegro"
+              className={botaoAcao}><BadgeCheck className="h-3.5 w-3.5" />Testar</button>
+          )}
+          {(["zip", "7z"] as const).map(f => (
+            <button key={f} type="button" onClick={() => void agir("compactados_compactar", { caminho: item.caminho, formato: f })}
+              title={`Compactar num ${f.toUpperCase()} novo ao lado`} className={botaoAcao}><Archive className="h-3.5 w-3.5" />{f.toUpperCase()}</button>
+          ))}
           <button type="button" onClick={() => setNomeNovo(item.nome)} title="Renomear (F2)" className={botaoAcao}><PencilLine className="h-3.5 w-3.5" />Renomear</button>
           <button type="button" onClick={() => void agir("explorador_lixeira", { caminho: item.caminho })} title="Mandar para a Lixeira do Windows (Delete)" className={botaoAcao}><Trash2 className="h-3.5 w-3.5" />Lixeira</button>
         </div>
@@ -317,7 +333,7 @@ export default function FerramentaExplorador() {
           {paineis.slice(0, duplo ? 2 : 1).map((p, n) => (
             <PainelExplorador key={n} painel={p} mudar={mudarPainel(n)} raizes={raizes} foco={foco === n} aoFocar={() => setFoco(n)}
               classe={n === 1 ? "hidden md:flex" : "flex"} comPrevia={comPrevia} recarga={recarga} agir={agir}
-              destino={duplo && paineis[1 - n] ? abaAtiva(paineis[1 - n]).caminho : null} nomeInicial={n === 0 ? pedido?.nome : undefined} />
+              destino={duplo && paineis[1 - n] ? abaAtiva(paineis[1 - n]).caminho : null} nomeInicial={n === 0 ? pedido?.nome : undefined} avisar={setAviso} />
           ))}
         </div>
       )}

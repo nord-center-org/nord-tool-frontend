@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-explorador-compactar",
+    data: "2026-12-31",
+    titulo: "Compactar em ZIP e 7z no explorador",
+    texto: "No explorador de arquivos do NordTool para Windows, os botões ZIP e 7z compactam o item selecionado num arquivo novo ao lado, e Testar confere se um compactado está íntegro.",
+    onde: { rotulo: "Ferramentas → Explorador de arquivos", caminho: "/ferramentas/explorador" },
+  },
+  {
     id: "2026-12-31-compactados-menu-windows",
     data: "2026-12-31",
     titulo: "Abrir com o NordTool no menu do Windows",
