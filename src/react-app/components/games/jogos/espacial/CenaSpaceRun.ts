@@ -1,4 +1,5 @@
 import * as T from "three";
+import { gerarMapas, fbm, type Textura } from "@/react-app/utils/games/mundo/materiais";
 import { H, SETORES, W, type EstadoEspacial, type Planeta, type Setor } from "@/react-app/utils/games/espacial";
 import { CORES_JOGADORES, spriteDoAvatar } from "../../central/sprites";
 import type { VagaJogo } from "../../comum/MolduraPartida";
@@ -39,23 +40,50 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
   const qualidade=new ControleQualidade(armazenamento,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
 
   const esfera=new T.SphereGeometry(1,18,12),esferaPlaneta=new T.SphereGeometry(1,44,28);
-  const cubo=new T.BoxGeometry(1,1,1),joia=new T.OctahedronGeometry(1),rochaGeo=new T.IcosahedronGeometry(1,1);
-  const cascoForma=new T.Shape();
-  cascoForma.moveTo(-.61,.14);cascoForma.lineTo(-.51,.29);cascoForma.lineTo(.05,.31);
-  cascoForma.lineTo(.63,.14);cascoForma.lineTo(.81,0);cascoForma.lineTo(.63,-.14);
-  cascoForma.lineTo(.05,-.31);cascoForma.lineTo(-.51,-.29);cascoForma.lineTo(-.61,-.14);cascoForma.closePath();
-  const cascoGeo=new T.ExtrudeGeometry(cascoForma,{depth:.11,bevelEnabled:true,bevelThickness:.058,bevelSize:.047,bevelSegments:2,steps:1});
+  const joia=new T.OctahedronGeometry(1);
+  // Sections of a forged fuselage, with a tapered nose and continuous curved hull.
+  // A lathe profile uses its y axis as the longitudinal axis; rotate it into x.
+  const cascoGeo=new T.LatheGeometry([
+    new T.Vector2(0,-.64),new T.Vector2(.19,-.59),new T.Vector2(.29,-.48),
+    new T.Vector2(.31,-.14),new T.Vector2(.27,.28),new T.Vector2(.14,.57),
+    new T.Vector2(.025,.79),new T.Vector2(0,.81),
+  ],28);
+  cascoGeo.rotateZ(-Math.PI/2);cascoGeo.scale(1,1,.57);cascoGeo.computeVertexNormals();
+  // Three shared silhouettes, stable for the rock ID and contained in its physical radius.
+  const rochasGeo=Array.from({length:3},(_,i)=>{
+    const g=new T.IcosahedronGeometry(1,2),p=g.attributes.position;
+    for(let j=0;j<p.count;j++){
+      const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+      const f=.78+.11*Math.sin(x*8+y*4+i*2)+.07*Math.cos(z*9-y*6+i*4);
+      p.setXYZ(j,x*f,y*f,z*f);
+    }
+    p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();return g;
+  });
   const asaForma=new T.Shape();
   asaForma.moveTo(-.45,0);asaForma.lineTo(.26,0);asaForma.lineTo(-.30,.60);
   asaForma.lineTo(-.59,.55);asaForma.lineTo(-.46,.24);asaForma.closePath();
   const asaGeo=new T.ExtrudeGeometry(asaForma,{depth:.047,bevelEnabled:true,bevelThickness:.028,bevelSize:.024,bevelSegments:1,steps:1});
   const cilindro=new T.CylinderGeometry(1,1,1,14),cone=new T.ConeGeometry(1,1,16);
   const aro=new T.TorusGeometry(1,.062,9,52),disco=new T.CircleGeometry(1,46),plano=new T.PlaneGeometry(1,1);
-  const geos:T.BufferGeometry[]=[esfera,esferaPlaneta,cubo,joia,rochaGeo,cascoGeo,asaGeo,cilindro,cone,aro,disco,plano];
+  const geos:T.BufferGeometry[]=[esfera,esferaPlaneta,joia,...rochasGeo,cascoGeo,asaGeo,cilindro,cone,aro,disco,plano];
   const mats=new Set<T.Material>(), textures:T.Texture[]=[];
   const material=(cor:string,metal=0,em=0)=>{
     const m=new T.MeshStandardMaterial({color:cor,metalness:metal,roughness:metal?.42:.75,emissive:cor,emissiveIntensity:em});mats.add(m);return m;
   };
+  // Use the shared material library once per scene. Maps are bounded, mipmapped
+  // and shared across all players and rocks; normals/roughness are linear data.
+  function texturaDados(t:Textura,cor=false){
+    const tx=new T.DataTexture(new Uint8Array(t.rgba),t.lado,t.lado,T.RGBAFormat);
+    tx.colorSpace=cor?T.SRGBColorSpace:T.NoColorSpace;tx.wrapS=tx.wrapT=T.RepeatWrapping;
+    tx.magFilter=T.LinearFilter;tx.minFilter=T.LinearMipmapLinearFilter;tx.generateMipmaps=true;
+    tx.needsUpdate=true;textures.push(tx);return tx;
+  }
+  const metalMapas=gerarMapas("metal",1,tema.semente,.65),pedraMapas=gerarMapas("pedra",1,tema.semente+103,1.4);
+  const metalNormal=texturaDados(metalMapas.normal),metalRug=texturaDados(metalMapas.rugosidade);
+  const pedraNormal=texturaDados(pedraMapas.normal),pedraRug=texturaDados(pedraMapas.rugosidade),pedraCor=texturaDados(pedraMapas.cor,true);
+  function acabamentoMetal(m:T.MeshStandardMaterial){
+    m.normalMap=metalNormal;m.normalScale.set(.36,.36);m.roughnessMap=metalRug;m.roughness=1;return m;
+  }
   function forma(g:T.BufferGeometry,m:T.Material,grupo:T.Object3D,x:number,y:number,z:number,sx:number,sy:number,sz:number){
     const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);grupo.add(o);return o;
   }
@@ -92,20 +120,27 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
   const estrelasVivas=Array.from({length:14},(_,i)=>forma(joia,material(i%3===0?"#fff0bf":tema.estrelas,0,.56),cena,(i*6.51+2.4)%W,-((i*3.77+1.5)%H),-30,.075,.11,.045));
 
   function mapaPlaneta(p:Planeta,i:number){
-    const t=document.createElement("canvas");t.width=192;t.height=96;
+    const t=document.createElement("canvas");t.width=256;t.height=128;
     const ctx=t.getContext("2d")!,pixels=ctx.createImageData(t.width,t.height);
     const cor=new T.Color(p.cor).getHex(T.SRGBColorSpace);
     const rgb=[cor>>16&255,cor>>8&255,cor&255];
     for(let y=0;y<t.height;y++)for(let x=0;x<t.width;x++){
-      const tx=x/t.width*Math.PI*2,ty=y/t.height;
-      const v=Math.sin(tx*3+i*.73)*.039+Math.sin(tx*6+ty*9)*.021;
-      const b=.78+.16*Math.sin((ty+v)*52)+.11*Math.sin(ty*144+v*23)+.065*Math.cos(tx*9+y*.092);
+      const u=x/t.width,ty=y/t.height,tx=u*Math.PI*2;
+      const seed=tema.semente+i*53;
+      const turbulencia=fbm(u,ty,4,3,seed);
+      const v=Math.sin(tx*3+i*.73)*.039+Math.sin(tx*6+ty*9)*.021+(turbulencia-.5)*.12;
+      const gas=setor==="nebulosa"||(setor==="aneis"&&i===0);
+      const faixas=.79+.19*Math.sin((ty+v)*52)+.07*Math.sin(ty*144+v*23);
+      const continente=fbm(u,ty,5,4,seed+19),nuvens=fbm(u,ty,9,3,seed+73);
+      const solo=continente>.53, gelo=ty<.10||ty>.90;
+      const b=gas?faixas+(turbulencia-.5)*.20:(solo?.91:.48)+(continente-.5)*.39;
+      const brilho=gas?Math.max(0,nuvens-.61)*.17:Math.max(0,nuvens-.57)*.4+(gelo?.25:0);
       const z=(x+y*t.width)*4;
-      for(let k=0;k<3;k++)pixels.data[z+k]=Math.max(4,Math.min(255,rgb[k]*b+((y*53+x*131)%13)*1.16));
+      for(let k=0;k<3;k++)pixels.data[z+k]=Math.max(4,Math.min(255,rgb[k]*b+brilho*255));
       pixels.data[z+3]=255;
     }
     ctx.putImageData(pixels,0,0);
-    const tx=new T.CanvasTexture(t);tx.colorSpace=T.SRGBColorSpace;textures.push(tx);return tx;
+    const tx=new T.CanvasTexture(t);tx.colorSpace=T.SRGBColorSpace;tx.wrapS=T.RepeatWrapping;textures.push(tx);return tx;
   }
   const planetas=setorDados.planetas.map((p,i)=>{
     const m=material("#ffffff",.08,.025);m.map=mapaPlaneta(p,i);m.emissive.set(p.cor);
@@ -134,10 +169,11 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
     return {globo,halo,aneis,r:p.r};
   });
 
-  const metal=material("#839dbd",.66),tampa=material("#293e61",.42),branco=material("#d4e4ff",.28,.24);
+  const metal=acabamentoMetal(material("#839dbd",.66)),tampa=acabamentoMetal(material("#293e61",.42)),branco=material("#d4e4ff",.28,.24);
   const vidro=material("#4db4d7",.39,.21),ciano=material("#64ddfa",.13,.78);
   const dourado=material("#ffc85b",.36,.47),apagado=material("#8d7957",.42,.17);
-  const rochaMat=material("#7f7485",.25), minério=material("#bd94b2",.36,.12);
+  const rochaMat=material("#b4a8b8",.10), minério=material("#bd94b2",.36,.12);
+  rochaMat.map=pedraCor;rochaMat.normalMap=pedraNormal;rochaMat.normalScale.set(.72,.72);rochaMat.roughnessMap=pedraRug;rochaMat.roughness=1;
   const pulsoMat=material("#ff648b",.14,.92);
   const anelPlano=new T.Group(), obstaculos=new T.Group(), navesPlano=new T.Group();
   cena.add(anelPlano,obstaculos,navesPlano);
@@ -164,7 +200,7 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
 
   const naves=vagas.map(({avatar},i)=>{
     const g=new T.Group();navesPlano.add(g);
-    const cor=CORES_JOGADORES[i%8], pintura=material(cor,.52,.06), motor=material(cor,.16,.66);
+    const cor=CORES_JOGADORES[i%8], pintura=acabamentoMetal(material(cor,.52,.06)), motor=material(cor,.16,.66);
     for(const sinal of [-1,1]){
       const a=forma(asaGeo,metal,g,-.12,0,.02,.97,sinal,.68);
       a.rotation.y=.062;
@@ -172,11 +208,14 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
       forma(esfera,pintura,g,-.27,sinal*.45,.144,.255,.072,.108);
       forma(joia,branco,g,-.571,sinal*.443,.155,.077,.067,.05);
     }
-    forma(cascoGeo,pintura,g,0,0,.055,.94,.94,1);
+    forma(cascoGeo,pintura,g,0,0,.13,.94,.94,1);
     forma(esfera,tampa,g,.125,0,.21,.408,.161,.125);
     forma(esfera,vidro,g,.20,0,.25,.281,.133,.098);
     forma(esfera,branco,g,.68,0,.15,.10,.052,.05);
-    for(const sinal of [-1,1])forma(cubo,branco,g,-.265,sinal*.236,.198,.186,.037,.025);
+    for(const sinal of [-1,1]){
+      const respirador=forma(asaGeo,tampa,g,-.31,sinal*.18,.183,.33,sinal*.19,.32);respirador.rotation.z=sinal*.12;
+      forma(esfera,branco,g,-.20,sinal*.23,.232,.092,.027,.022);
+    }
     const foto=new T.CanvasTexture(spriteDoAvatar(avatar,"space-piloto-"+JSON.stringify(avatar)));
     textures.push(foto);foto.magFilter=T.NearestFilter;foto.minFilter=T.NearestFilter;foto.colorSpace=T.SRGBColorSpace;
     const decal=new T.MeshBasicMaterial({map:foto,transparent:true,depthWrite:false,toneMapped:false});mats.add(decal);
@@ -271,12 +310,11 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
         let a=rochas.get(r.id);
         if(!a){
           a=new T.Group();obstaculos.add(a);rochas.set(r.id,a);
-          forma(rochaGeo,rochaMat,a,0,0,0,.94,.88,.83).rotation.set(.37,.68,r.id);
-          forma(rochaGeo,rochaMat,a,-.38,.22,.11,.65,.54,.43);
-          forma(rochaGeo,rochaMat,a,.41,-.23,.12,.50,.58,.51);
-          for(let j=0;j<4;j++){
-            const a2=r.id/(j+2)+j*1.79;
-            forma(joia,minério,a,Math.cos(a2)*.60,Math.sin(a2)*.57,.66,.115,.095,.075);
+          forma(rochasGeo[r.id%rochasGeo.length],rochaMat,a,0,0,0,1,.94,.94).rotation.set(.37,.68,r.id);
+          for(let j=0;j<3;j++){
+            const a2=r.id/(j+2)+j*2.09,dist=.39+.07*Math.sin(r.id+j);
+            const veio=forma(joia,minério,a,Math.cos(a2)*dist,Math.sin(a2)*dist,.43,.13,.095,.15);
+            veio.rotation.z=a2+.4;
           }
         }
         a.position.set(r.x,-r.y,0);a.scale.setScalar(r.r);
