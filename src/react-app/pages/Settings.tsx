@@ -26,6 +26,7 @@ import NotificacoesConfig from "../components/notificacoes/NotificacoesConfig";
 import AppAndroidConfig from "../components/appAndroid/AppAndroidConfig";
 import { infoDoApp } from "../utils/appAndroid";
 import ExeConfig from "../components/appExe/ExeConfig";
+import PonteConfig from "../components/appExe/PonteConfig";
 import { noExe as abertoNoExe } from "../utils/appExe";
 import PixConfig from "../components/configuracoes/PixConfig";
 import BuscaConfiguracoes from "../components/configuracoes/BuscaConfiguracoes";
@@ -62,6 +63,9 @@ export default function SettingsPage() {
   const [acessosAberto, setAcessosAberto] = useState(false);
   const [noApp] = useState(() => !!infoDoApp(typeof navigator === "undefined" ? undefined : navigator.userAgent));
   const [noExe] = useState(() => abertoNoExe());
+  // Mudar o atalho recarrega o registro, e desfazer pelo registro recarrega o atalho (SPEC-40 E007).
+  const [versaoExe, setVersaoExe] = useState(0);
+  const [versaoPonte, setVersaoPonte] = useState(0);
   const categorias = categoriasVisiveis(ehAdmin, noApp, noExe);
   const [categoriaAtiva, setCategoriaAtiva] = useState<CategoriaConfig>("conta");
   const [destacado, setDestacado] = useState<string | null>(null);
@@ -650,7 +654,10 @@ export default function SettingsPage() {
             )}
             {noExe && (
               <Item id="exe-windows" destacado={destacado}>
-                <ExeConfig />
+                <div className="space-y-4">
+                  <ExeConfig key={`exe-${versaoExe}`} aoMudar={() => setVersaoPonte(v => v + 1)} />
+                  <PonteConfig key={`ponte-${versaoPonte}`} aoMudar={() => setVersaoExe(v => v + 1)} />
+                </div>
               </Item>
             )}
             <Item id="creditos" destacado={destacado}>
