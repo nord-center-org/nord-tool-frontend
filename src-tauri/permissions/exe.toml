@@ -67,3 +67,15 @@ commands.allow = ["paleta_programas"]
 identifier = "allow-paleta-abrir"
 description = "Abre um programa do menu Iniciar escolhido na paleta."
 commands.allow = ["paleta_abrir"]
+
+# Busca de arquivos na paleta (SPEC-40 E017): nomes das pastas da pessoa, abrir ou mostrar na pasta.
+
+[[permission]]
+identifier = "allow-arquivos-buscar"
+description = "Procura arquivos pelo nome nas pastas da pessoa para a paleta de comandos."
+commands.allow = ["arquivos_buscar"]
+
+[[permission]]
+identifier = "allow-arquivos-abrir"
+description = "Abre um arquivo achado na paleta, ou mostra o arquivo na pasta."
+commands.allow = ["arquivos_abrir"]

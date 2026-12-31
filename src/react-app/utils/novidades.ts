@@ -17,6 +17,12 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-paleta-busca-arquivos",
+    data: "2026-12-31",
+    titulo: "Ache arquivos pela paleta no Windows",
+    texto: "No NordTool para Windows, a paleta (Alt+Espaço) também acha arquivos pelo nome, sem precisar de acento, na Área de Trabalho, Documentos, Downloads, Imagens, Vídeos, Músicas e OneDrive. Enter abre o arquivo e Ctrl+Enter mostra ele na pasta.",
+  },
+  {
     id: "2026-12-31-paleta-de-comandos",
     data: "2026-12-31",
     titulo: "Paleta de comandos",

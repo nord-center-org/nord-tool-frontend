@@ -7,11 +7,15 @@ import { buscarNoMenu, normalizarBusca, type GrupoNavegacao } from "./navegacao.
 export type ResultadoPaleta =
   | { tipo: "tela"; titulo: string; grupo: string; path: string }
   | { tipo: "programa"; titulo: string; caminho: string }
+  | { tipo: "arquivo"; titulo: string; pasta: string; caminho: string }
   | { tipo: "conta"; titulo: string; valor: string }
   | { tipo: "conversao"; titulo: string; valor: string };
 
 export const MAX_TELAS = 8;
 export const MAX_PROGRAMAS = 5;
+export const MAX_ARQUIVOS = 6;
+/** Letras mínimas para a busca de arquivos do Exe (E017): menos que isso acharia quase tudo. */
+export const MIN_BUSCA_ARQUIVOS = 2;
 
 /** Um programa do menu Iniciar, como o Exe devolve (src-tauri/src/paleta.rs). */
 export interface ProgramaDoWindows { nome: string; caminho: string }
@@ -21,6 +25,22 @@ export function lerProgramas(v: unknown): ProgramaDoWindows[] {
   return Array.isArray(v)
     ? v.filter((x): x is ProgramaDoWindows => !!x && typeof x === "object" && typeof (x as ProgramaDoWindows).nome === "string" && typeof (x as ProgramaDoWindows).caminho === "string")
     : [];
+}
+
+/** Um arquivo das pastas da pessoa, como o Exe devolve (src-tauri/src/arquivos.rs). */
+export interface ArquivoDoWindows { nome: string; pasta: string; caminho: string }
+
+/** O que veio da busca do Exe, se for uma lista de arquivos; vazio fora do Exe ou com a permissão desligada. */
+export function lerArquivos(v: unknown): ArquivoDoWindows[] {
+  return Array.isArray(v)
+    ? v.filter((x): x is ArquivoDoWindows => !!x && typeof x === "object" && ["nome", "pasta", "caminho"].every(k => typeof (x as Record<string, unknown>)[k] === "string"))
+    : [];
+}
+
+/** Só vale perguntar ao Exe quando há letras bastantes e o texto não é uma conta nem uma conversão. */
+export function buscaArquivosNoExe(termo: string): boolean {
+  const t = termo.trim();
+  return t.replace(/\s+/g, "").length >= MIN_BUSCA_ARQUIVOS && calcular(t) === null && converter(t) === null;
 }
 
 const numero = (n: number) =>
@@ -143,9 +163,10 @@ export function converter(texto: string): { valor: number; de: string; para: str
 
 /**
  * Os resultados da paleta para o que a pessoa digitou: conta e conversão primeiro, depois as telas que ela pode abrir
- * e, no Exe, os programas do menu Iniciar (só com algo digitado, para a lista não encher a paleta vazia).
+ * e, no Exe, os programas do menu Iniciar e os arquivos achados pelo nome (E017), só com algo digitado, para a lista
+ * não encher a paleta vazia. A ordem dos arquivos é a do Exe, que já põe primeiro o nome que começa com o termo.
  */
-export function resultadosDaPaleta(termo: string, grupos: GrupoNavegacao[], programas: ProgramaDoWindows[] = []): ResultadoPaleta[] {
+export function resultadosDaPaleta(termo: string, grupos: GrupoNavegacao[], programas: ProgramaDoWindows[] = [], arquivos: ArquivoDoWindows[] = []): ResultadoPaleta[] {
   const saida: ResultadoPaleta[] = [];
   const conta = calcular(termo);
   if (conta !== null) saida.push({ tipo: "conta", titulo: `${termo.trim()} =`, valor: numero(conta) });
@@ -164,6 +185,7 @@ export function resultadosDaPaleta(termo: string, grupos: GrupoNavegacao[], prog
     if (palavras.length > 0) {
       const achados = programas.filter(p => palavras.every(w => normalizarBusca(p.nome).includes(w))).slice(0, MAX_PROGRAMAS);
       for (const p of achados) saida.push({ tipo: "programa", titulo: p.nome, caminho: p.caminho });
+      for (const a of arquivos.slice(0, MAX_ARQUIVOS)) saida.push({ tipo: "arquivo", titulo: a.nome, pasta: a.pasta, caminho: a.caminho });
     }
   }
   return saida;
