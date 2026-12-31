@@ -49,7 +49,8 @@ pub fn run() {
             bandeja::ponte_definir,
             bandeja::ponte_registro,
             bandeja::ponte_motores,
-            bandeja::ponte_desfazer
+            bandeja::ponte_desfazer,
+            bandeja::companheiro_mostrar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");
