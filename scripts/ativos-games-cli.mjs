@@ -22,7 +22,9 @@ try {
   const base=JSON.parse(execFileSync("git",["show",`${sha}:${MANIFESTO}`],{cwd:repo,encoding:"utf8"}));
   const atual=JSON.parse(readFileSync(path.join(repo,MANIFESTO),"utf8"));
   const v=validarManifestoMidias({midias:r.midias,registros:atual.registros,base:base.registros,ids});
-  const erros=[...r.erros,...v.erros];console.log(JSON.stringify({...v,erros,fontesNaoDistribuidas:r.fontes},null,2));
+  const erros=[...r.erros,...v.erros];
+  if(atual.versao!==1||base.versao!==1)erros.push("versão de manifesto inválida");
+  if(atual.diagnostico!==false)erros.push("manifesto de diagnóstico: não é autorização de mídia");console.log(JSON.stringify({...v,erros,fontesNaoDistribuidas:r.fontes},null,2));
   if(erros.length)process.exitCode=1;
  }
 } catch(e){console.error(`Ativos Games: ${e.message}`);process.exitCode=1;}
