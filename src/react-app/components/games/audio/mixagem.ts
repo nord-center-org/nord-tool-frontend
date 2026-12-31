@@ -20,6 +20,12 @@ export const MIX_POR_ESTADO: Readonly<Record<EstadoMix, Readonly<Record<Barramen
   chefe: { musica: 1.15, efeitos: 1, interface: 1 },
 };
 
+/** Estado visual real da partida; pausa de configuracao local nao pausa a sala online. */
+export function estadoMixPartida(fase: "contagem"|"jogando"|"fimRodada"|"fimPartida", pausa: boolean, chefe=false):EstadoMix {
+  return fase==="fimRodada"||fase==="fimPartida"?"fim":pausa?"pausa":fase==="contagem"?"menu":chefe?"chefe":"jogando";
+}
+/** Pausa atenua uma trilha existente, mas nunca inicia outra enquanto suspenso/mudo. */
+export function deveIniciarTrilha(estado:EstadoMix,mudo:boolean,bpm:number,ativa:boolean){return !mudo&&!ativa&&Number.isFinite(bpm)&&bpm>0&&(estado==="jogando"||estado==="chefe");}
 export type Volumes = Record<Barramento, number>;
 export const VOLUMES_PADRAO: Readonly<Volumes> = { musica: 1, efeitos: 1, interface: 1 };
 
@@ -27,7 +33,7 @@ const limitar = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v))
 
 /** Ganho final de um barramento: volume da pessoa × mistura do estado, sem passar de 1,2. Pura, para testar. */
 export function ganhoDoBarramento(barramento: Barramento, estado: EstadoMix, volumes: Volumes = VOLUMES_PADRAO): number {
-  return Math.min(1.2, limitar(volumes[barramento]) * MIX_POR_ESTADO[estado][barramento]);
+  return Math.min(1.2, limitar(volumes[barramento]) * (Object.hasOwn(MIX_POR_ESTADO, estado) ? MIX_POR_ESTADO[estado] : MIX_POR_ESTADO.jogando)[barramento]);
 }
 
 export interface Armazenamento { getItem(chave: string): string | null; setItem(chave: string, valor: string): void }
@@ -60,5 +66,5 @@ export const PADROES_TRILHA: readonly (readonly number[])[] = [
 
 /** Padrão da volta {@code volta} (cada volta tem 16 tempos). Sem variar, sempre o primeiro. */
 export function padraoDaVolta(volta: number, variar: boolean): readonly number[] {
-  return variar ? PADROES_TRILHA[Math.floor(Math.max(0, volta) / 4) % PADROES_TRILHA.length] : PADROES_TRILHA[0];
+  return variar ? PADROES_TRILHA[Math.floor((Number.isFinite(volta) ? Math.max(0, volta) : 0) / 4) % PADROES_TRILHA.length] : PADROES_TRILHA[0];
 }

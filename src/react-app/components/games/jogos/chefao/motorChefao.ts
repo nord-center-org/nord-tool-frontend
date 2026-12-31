@@ -262,6 +262,7 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       return {
         tempo: Math.max(0, Math.ceil((TEMPO - e.passo) / 60)),
         alerta: e.herois.filter(h => !h.caido).length === 1 && e.herois.length > 1,
+        chefe: e.chefe.vida > 0,
         jogadores: e.herois.map(h => ({
           vivo: !h.caido,
           texto: h.caido ? (h.voltaEm ? "caído · volta logo" : "caído · levante!") : `${"♥".repeat(h.coracoes)} · ${h.pontos} pts${e.herois.length === 1 ? ` · ${h.vidas} vidas` : ""}`,

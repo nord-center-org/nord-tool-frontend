@@ -19,11 +19,12 @@ class Sintetizador {
   private estado: EstadoMix = "jogando";
   /** Sons já agendados e ainda tocando: o mudo para todos na hora. */
   private ativos = new Set<AudioScheduledSourceNode>();
+  private fontesMusica = new Set<AudioScheduledSourceNode>();
   mudo = false;
   private volume = 1;
 
   private iniciar(): AudioContext | null {
-    if (this.mudo) return null;
+    if (this.mudo || typeof window === "undefined") return null;
     if (!this.ctx) {
       const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!C) return null;
@@ -94,13 +95,15 @@ class Sintetizador {
   }
 
   /** Guarda o som agendado até ele terminar, para o mudo conseguir parar. */
-  private agendar(fonte: AudioScheduledSourceNode) {
+  private agendar(fonte: AudioScheduledSourceNode, barramento: Barramento) {
     this.ativos.add(fonte);
-    fonte.onended = () => { this.ativos.delete(fonte); };
+    if (barramento === "musica") this.fontesMusica.add(fonte);
+    fonte.onended = () => { this.ativos.delete(fonte); this.fontesMusica.delete(fonte); };
   }
 
   /** Quantos sons estão agendados ou tocando agora. */
   get tocando(): number { return this.ativos.size; }
+  get musicaAtiva(): boolean { return this.musica !== null; }
 
   private tom(freq: number, dur: number, onda: Onda = "square", vol = 0.3, ate?: number, atraso = 0, barramento: Barramento = "efeitos") {
     const c = this.iniciar();
@@ -117,7 +120,7 @@ class Sintetizador {
     o.connect(g).connect(destino);
     o.start(t);
     o.stop(t + dur + 0.02);
-    this.agendar(o);
+    this.agendar(o, barramento);
   }
 
   private chiado(dur: number, vol = 0.4, filtro = 1200, tipo: BiquadFilterType = "lowpass", ateFiltro?: number, atraso = 0, barramento: Barramento = "efeitos") {
@@ -137,7 +140,7 @@ class Sintetizador {
     s.connect(f).connect(g).connect(destino);
     s.start(t, Math.random() * 0.5);
     s.stop(t + dur + 0.02);
-    this.agendar(s);
+    this.agendar(s, barramento);
   }
 
   // ---- efeitos
@@ -170,30 +173,34 @@ class Sintetizador {
   }
 
   // ---- trilha: baixo + caixa + chimbal num loop de 16 tempos, com o BPM ajustável (acelera no fim da partida).
-  tocarMusica(bpm = 132, escala = [0, 3, 5, 7, 10], variar = false) {
+  tocarMusica(bpm = 132, escala = [0, 3, 5, 7, 10], variar = true) {
     this.pararMusica();
     const c = this.iniciar();
     if (!c) return;
     let passo = 0;
-    let atual = bpm;
+    let atual = Number.isFinite(bpm) && bpm > 0 ? Math.max(45, Math.min(220, bpm)) : 132;
+    const graus = escala.length && escala.every(n => Number.isFinite(n) && n >= -24 && n <= 24) ? [...escala] : [0, 3, 5, 7, 10];
     let proximo = c.currentTime + 0.05;
     const raiz = 55;
     const timer = window.setInterval(() => {
       if (!this.ctx) return;
-      while (proximo < this.ctx.currentTime + 0.12) {
-        const tempo = proximo - this.ctx.currentTime;
+      const agora = this.ctx.currentTime, intervalo = 60 / atual / 4;
+      // Ao voltar de uma aba suspensa, pule a fila velha em vez de tocar tudo junto.
+      if (proximo < agora - 0.12) { passo += Math.floor((agora - proximo) / intervalo); proximo = agora + 0.03; }
+      for (let agendados = 0; agendados < 8 && proximo < agora + 0.12; agendados++) {
+        const tempo = Math.max(0, proximo - agora);
         const padrao = padraoDaVolta(Math.floor(passo / 16), variar);
-        const nota = raiz * 2 ** (escala[padrao[passo % 16] % escala.length] / 12);
+        const nota = raiz * 2 ** (graus[padrao[passo % 16] % graus.length] / 12);
         if (passo % 2 === 0) this.tom(nota, 0.16, "triangle", 0.22, undefined, tempo, "musica");
         if (passo % 4 === 2) this.chiado(0.09, 0.18, 1800, "bandpass", undefined, tempo, "musica");
         if (passo % 4 === 0) this.tom(120, 0.1, "sine", 0.35, 45, tempo, "musica");
         this.chiado(0.025, 0.06, 8000, "highpass", undefined, tempo, "musica");
         if (passo % 8 === 6) this.tom(nota * 4, 0.1, "square", 0.05, undefined, tempo, "musica");
-        proximo += 60 / atual / 4;
+        proximo += intervalo;
         passo++;
       }
     }, 25);
-    this.musica = { parar: () => window.clearInterval(timer), bpm, definirBpm: b => { atual = b; } };
+    this.musica = { parar: () => window.clearInterval(timer), bpm, definirBpm: b => { if (Number.isFinite(b) && b > 0) atual = Math.max(45, Math.min(220, b)); } };
   }
 
   acelerarMusica(bpm: number) {
@@ -203,6 +210,8 @@ class Sintetizador {
   pararMusica() {
     this.musica?.parar();
     this.musica = null;
+    for (const f of this.fontesMusica) { try { f.stop(); } catch { /* ja terminou */ } this.ativos.delete(f); }
+    this.fontesMusica.clear();
   }
 }
 

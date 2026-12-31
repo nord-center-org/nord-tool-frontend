@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BARRAMENTOS, CHAVE_VOLUMES, MIX_POR_ESTADO, PADROES_TRILHA, ganhoDoBarramento, lerVolumes, padraoDaVolta, salvarVolumes, type Armazenamento } from "./mixagem.ts";
+import { deveIniciarTrilha, estadoMixPartida, BARRAMENTOS, CHAVE_VOLUMES, MIX_POR_ESTADO, PADROES_TRILHA, ganhoDoBarramento, lerVolumes, padraoDaVolta, salvarVolumes, type Armazenamento } from "./mixagem.ts";
 
 const memoria = (): Armazenamento & { dados: Map<string, string> } => { const dados = new Map<string, string>(); return { dados, getItem: k => dados.get(k) ?? null, setItem: (k, v) => { dados.set(k, v); } }; };
 
@@ -34,4 +34,13 @@ test("trilha: sem variar repete o padrão de sempre; variando troca a cada 4 vol
   assert.equal(padraoDaVolta(16, true), PADROES_TRILHA[0]);
   for (const p of PADROES_TRILHA) { assert.equal(p.length, 16); assert.ok(p.every(g => Number.isInteger(g) && g >= 0 && g <= 4)); }
   assert.equal(new Set(PADROES_TRILHA.map(p => p.join())).size, PADROES_TRILHA.length);
+});
+
+test("mistura segue contagem, pausa local, combate, chefe real e fim",()=>{
+  assert.equal(estadoMixPartida("contagem",false),"menu");assert.equal(estadoMixPartida("jogando",false),"jogando");assert.equal(estadoMixPartida("jogando",false,true),"chefe");assert.equal(estadoMixPartida("jogando",true,true),"pausa");assert.equal(estadoMixPartida("fimPartida",true,true),"fim");
+});
+test("retomar trilha respeita mudo, pausa e guia; sem reiniciar trilha ativa",()=>{
+ assert.equal(deveIniciarTrilha("jogando",false,128,false),true);assert.equal(deveIniciarTrilha("chefe",false,128,false),true);
+ for(const estado of ["menu","pausa","fim"] as const)assert.equal(deveIniciarTrilha(estado,false,128,false),false);
+ assert.equal(deveIniciarTrilha("jogando",true,128,false),false);assert.equal(deveIniciarTrilha("jogando",false,0,false),false);assert.equal(deveIniciarTrilha("chefe",false,128,true),false);
 });

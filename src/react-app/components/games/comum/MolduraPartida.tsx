@@ -13,6 +13,9 @@ import type { EntradasRemotas, MaoPrivada } from "@/react-app/utils/games/sala";
 import type { MetaEspelho } from "@/react-app/utils/games/espelho";
 import { iniciarLaco } from "../motor2d/laco";
 import { som } from "../audio/sintetizador";
+import AjustesMixagemJogo from "../audio/AjustesMixagemJogo";
+import { aplicarVolumesDaConta } from "../audio/volumesConta";
+import { deveIniciarTrilha, estadoMixPartida } from "../audio/mixagem";
 import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../entrada/entrada";
 import PainelControles from "../entrada/PainelControles";
 import ControleVirtual from "../entrada/ControleVirtual";
@@ -29,7 +32,7 @@ export interface ResultadoPartida { vencedor: number | null; vitorias: number[];
 export interface FimRodada { definitiva?: boolean; vencedores?: number[]; vencedor: number | null; time?: number | null; pontos?: number[]; classificacao?: string[] }
 
 /** Estado resumido para o placar (atualizado algumas vezes por segundo). */
-export interface InfoPlacar { tempo: number; alerta?: boolean; jogadores: { vivo: boolean; texto?: string }[] }
+export interface InfoPlacar { tempo: number; alerta?: boolean; chefe?: boolean; jogadores: { vivo: boolean; texto?: string }[] }
 
 /**
  * O motor de um jogo: regras + desenho. A moldura cuida de rodadas, contagem, pausa, som, placar, controles e fim.
@@ -144,6 +147,8 @@ export default function MolduraPartida({
   useFocoGamepadNord(ajustes,focoOverlay,pausado||fase==="fimRodada"||fase==="fimPartida");
   const [abaAjustes,setAbaAjustes]=useState<AbaEmulador>("sistema");
   const conta=useContext(AuthContext)?.usuario?.id;
+  useEffect(()=>{aplicarVolumesDaConta(conta);},[conta]);
+  const [ajustesAbertos,setAjustesAbertos]=useState(false);
   const redeProtegida=slotsBloqueados??!!remotas;
   const retomadaDeSlot=useRef(false);
   const slotsMotivoRef=useRef(slotsMotivo);
@@ -151,7 +156,7 @@ export default function MolduraPartida({
   const redeProtegidaRef=useRef(redeProtegida);
   redeProtegidaRef.current=redeProtegida;
   const suspensoPorAjustes=useCallback(()=>!redeProtegidaRef.current&&!!ajustes.current?.open,[]);
-  const abrirAjustes=()=>{setAbaAjustes("sistema");ajustes.current?.showModal();};
+  const abrirAjustes=()=>{setAbaAjustes("sistema");ajustes.current?.showModal();setAjustesAbertos(true);};
   const [tamanho, setTamanho] = useState(() => {
     try {
       const valor = Number(localStorage.getItem("@NordGames:arena:tamanho") ?? "100");
@@ -190,17 +195,19 @@ export default function MolduraPartida({
   const [guiaAberto, setGuiaAberto] = useState(guiaInicial && !!guia);
   const guiaAbertoRef = useRef(guiaAberto);
   guiaAbertoRef.current = guiaAberto;
+  const estadoSom=estadoMixPartida(fase,pausado||guiaAberto||(ajustesAbertos&&!redeProtegida),placar?.chefe);
+  useEffect(()=>{som.definirEstado(estadoSom);if(deveIniciarTrilha(estadoSom,mudo,bpm,som.musicaAtiva))som.tocarMusica(bpm);},[estadoSom,mudo,bpm]);
 
   useEffect(() => {
     const dialogo = dialogoGuia.current;
-    if (guiaAberto) { dialogo?.showModal(); botaoGuia.current?.focus({ preventScroll: true }); som.pararMusica(); }
+    if (guiaAberto) { dialogo?.showModal(); botaoGuia.current?.focus({ preventScroll: true }); }
     else dialogo?.close();
   }, [guiaAberto]);
 
   const fecharGuia = () => {
     setGuiaAberto(false);
     onGuiaFechado?.();
-    if (faseRef.current === "jogando" && !pausadoRef.current && bpm > 0) som.tocarMusica(bpm);
+
   };
 
   const mudarFase = useCallback((f: FasePartida) => {
@@ -243,14 +250,14 @@ export default function MolduraPartida({
         if (pausadoRef.current || guiaAbertoRef.current || !motor.current?.prontoParaJogar?.()) return;
         window.clearInterval(checar);
         som.contagem(true);
-        if (bpm > 0) som.tocarMusica(bpm);
+
         mudarFase("jogando");
       }, 45);
       return () => window.clearInterval(checar);
     }
     if (contagem <= 0) {
       som.contagem(true);
-      if (bpm > 0) som.tocarMusica(bpm);
+
       mudarFase("jogando");
       return;
     }
@@ -259,7 +266,7 @@ export default function MolduraPartida({
     return () => clearTimeout(t);
   }, [fase, contagem, bpm, mudarFase, guiaAberto, contagemNoMotor]);
 
-  useEffect(() => () => som.pararMusica(), []);
+  useEffect(() => () => {som.pararMusica();som.definirEstado("menu");}, []);
 
   // Laço: lê os controles, avança o motor e desenha.
   useEffect(() => {
@@ -297,7 +304,7 @@ export default function MolduraPartida({
       if (pausa && !pausaAnterior && faseRef.current === "jogando" && !guiaAbertoRef.current) {
         pausadoRef.current = !pausadoRef.current;
         setPausado(pausadoRef.current);
-        if (pausadoRef.current) som.pararMusica(); else if (bpm > 0) som.tocarMusica(bpm);
+
       }
       pausaAnterior = pausa;
       passos++;
@@ -352,7 +359,7 @@ export default function MolduraPartida({
   const alternarPausa = () => {
     pausadoRef.current = !pausadoRef.current;
     setPausado(pausadoRef.current);
-    if (pausadoRef.current) som.pararMusica(); else if (bpm > 0) som.tocarMusica(bpm);
+
   };
   const tempo = placar ? `${Math.floor(placar.tempo / 60)}:${String(placar.tempo % 60).padStart(2, "0")}` : "--:--";
   const nomeVencedor = ultimo ? (ultimo.time !== null && ultimo.time !== undefined ? `Time ${ultimo.time === 0 ? "Ímpar (P1, P3…)" : "Par (P2, P4…)"}` : ultimo.vencedor !== null ? `P${ultimo.vencedor + 1} · ${vagas[ultimo.vencedor].nome}` : "Empate") : "";
@@ -393,7 +400,7 @@ export default function MolduraPartida({
         </div>
         <span className={`rounded-xl px-3 py-1.5 font-mono text-lg font-black tabular-nums ${placar?.alerta ? "animate-pulse bg-red-600" : "bg-white/10"}`} aria-label="Tempo restante">{tempo}</span>
         {guia && <button type="button" onClick={() => setGuiaAberto(true)} aria-label="Como jogar" className="rounded-xl bg-white/10 min-h-11 min-w-11 grid place-items-center p-2 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-cyan-300"><BookOpen className="h-5 w-5" /></button>}
-        <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); try { localStorage.setItem("@NordGames:arena:mudo", String(!mudo)); } catch { /* vale nesta visita */ } if (mudo && fase === "jogando" && bpm > 0) som.tocarMusica(bpm); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 min-h-11 min-w-11 grid place-items-center p-2 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-cyan-300">
+        <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); try { localStorage.setItem("@NordGames:arena:mudo", String(!mudo)); } catch { /* vale nesta visita */ } }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 min-h-11 min-w-11 grid place-items-center p-2 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-cyan-300">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
         <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog" title="Configurações do jogo"
@@ -480,7 +487,7 @@ export default function MolduraPartida({
       {controlesNaMesa?null:local>=0&&toque?<div className="ng-overlay pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-[9]">
         <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b}/>
       </div>:telaLimpa?null:local<0?<p className="px-4 py-2 text-center text-xs text-white/50">Todos jogam pelos celulares · Esc pausa</p>:<p className="px-4 py-2 text-center text-xs text-white/50">{ajudaTeclado}</p>}
-      <dialog ref={ajustes} data-sem-atalho aria-labelledby="tit-ajustes-arena" style={{ colorScheme: "dark" }} onClose={()=>setToque(mostrarControleNaTela())}
+      <dialog ref={ajustes} data-sem-atalho aria-labelledby="tit-ajustes-arena" style={{ colorScheme: "dark" }} onClose={()=>{setAjustesAbertos(false);setToque(mostrarControleNaTela());}}
         className="m-auto max-h-[90dvh] w-[min(94vw,670px)] overflow-hidden open:flex open:flex-col rounded-2xl border border-white/20 bg-slate-950 p-0 text-white backdrop:bg-slate-950/80">
         <div className="z-10 flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-slate-950 p-3">
           <div><p className="text-[10px] font-black uppercase tracking-[.25em] text-cyan-300">Nord Games</p><h2 id="tit-ajustes-arena" className="text-xl font-black">Configurações do emulador</h2></div>
@@ -503,6 +510,7 @@ export default function MolduraPartida({
               {!remotas&&onCoopLocal&&<button type="button" onClick={()=>{ajustes.current?.close();onCoopLocal();}} className="rounded-lg bg-white/15 px-3 py-2">Configurar celulares como controle</button>}
             </section>}
             {abaAjustes==="audio"&&<section className="space-y-3 rounded-xl bg-white/5 p-3">
+              <AjustesMixagemJogo key={conta??"anonimo"} conta={conta}/>
               <label className="block">Volume · {volume}%<input className="block w-full accent-cyan-300" type="range" min="0" max="100" step="5" value={volume} onChange={e=>mudarMedida("volume",Number(e.target.value))}/></label>
               <label className="flex gap-2"><input type="checkbox" checked={mudo} onChange={e=>{setMudo(e.target.checked);try{localStorage.setItem("@NordGames:arena:mudo",String(e.target.checked));}catch{/* só nesta sessão */}}}/>Silenciar</label>
             </section>}
