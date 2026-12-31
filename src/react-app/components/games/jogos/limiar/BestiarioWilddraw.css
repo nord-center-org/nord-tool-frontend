@@ -1,0 +1,97 @@
+.wd-best{margin-top:1.35rem;padding:clamp(.75rem,3vw,1.6rem);border:1px solid #817147;background:linear-gradient(145deg,#252b22,#171b17 75%);box-shadow:0 12px 35px #090b0866;color:#f1e4c4;border-radius:1.15rem;text-align:left}
+.wd-best-cabeca{display:flex;align-items:end;justify-content:space-between;gap:.8rem;margin-bottom:.9rem}
+.wd-best-cabeca p,.wd-best-head small{margin:0;color:#dbbf82;font-size:.77rem;letter-spacing:.12em;font-weight:700}
+.wd-best-cabeca h2,.wd-best-head h3{margin:.16rem 0 0;font-size:clamp(1.6rem,4vw,2.35rem);line-height:1.06}
+.wd-best-cabeca>span{white-space:nowrap;color:#dfd3b2}
+.wd-best-corpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,15rem);gap:1rem;align-items:start}
+.wd-best-ficha{--wd-acento:#e0bf73;min-width:0;overflow:hidden;border:1px solid #696342;border-radius:.9rem;background:#161d17;box-shadow:0 2px 14px #0c100a55}
+.wd-best-ficha[data-classe=suporte]{--wd-acento:#a7ded0}
+.wd-best-ficha[data-classe=elite],.wd-best-ficha[data-classe=chefe],.wd-best-ficha[data-classe=subchefe]{--wd-acento:#efb279}
+.wd-best-head{padding:1rem 1rem .2rem}.wd-best-head small{color:var(--wd-acento);text-transform:uppercase}.wd-best-head h3{font-size:clamp(1.33rem,3vw,1.95rem)}
+.wd-best-visual{position:relative;display:grid;place-items:center;height:clamp(16rem,45vw,25rem);background:radial-gradient(ellipse at 51% 47%,#5059429c 0,#303a28a6 35%,#171e1900 72%);color:#dfd5b7}
+.wd-best-palco{position:absolute;inset:0 0 2.7rem;overflow:hidden;cursor:grab;touch-action:pan-y}
+.wd-best-palco:active{cursor:grabbing}.wd-best-palco canvas{display:block;width:100%;height:100%}
+.wd-best-sem3d{position:relative;padding:1rem;pointer-events:none}
+.wd-best-controles{position:absolute;bottom:.16rem;left:0;right:0;display:flex;justify-content:center;gap:.35rem}
+.wd-best button{color:#f0e3c2;background:#282f22;border:1px solid #6b6545;border-radius:.5rem;cursor:pointer;min-height:2.65rem}
+.wd-best button:focus-visible{outline:2px solid var(--wd-acento,#edcd7e);outline-offset:2px}
+.wd-best-controles button,.wd-best-paginacao button{min-width:2.65rem;font-size:1.15rem}
+.wd-best-controles .wd-best-reset{font-size:.9rem;padding:0 .5rem}
+.wd-best-detalhe{min-height:5rem;padding:.85rem 1rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem;border-top:1px solid #55583c}
+.wd-best-detalhe p{margin:0;color:#e0d5b9;line-height:1.42;font-size:.97rem}
+.wd-best-detalhe strong{color:var(--wd-acento);font-size:1.07rem}
+.wd-best-paginacao{display:flex;gap:.28rem}
+.wd-best-lista{display:grid;gap:.42rem}
+.wd-best-grupo{display:grid;gap:.25rem}.wd-best-grupo h3{margin:.12rem 0;color:#c9ac70;font-size:.83rem;letter-spacing:.06em}
+.wd-best-grupo button{text-align:left;padding:.36rem .66rem;font-size:.93rem;line-height:1.2}
+.wd-best-grupo button:hover,.wd-best-controles button:hover,.wd-best-paginacao button:hover{background:#3e4933}
+.wd-best-grupo button[aria-pressed=true]{border-color:#d8ba75;background:#464631;color:#ffe8a9;box-shadow:inset 3px 0 #d4b672}
+@media(max-width:710px){
+ .wd-best-corpo{grid-template-columns:minmax(0,1fr)}
+ .wd-best-lista{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));align-items:start}
+ .wd-best-detalhe{padding-inline:.7rem}
+}
+
+
+.wd-best-escolher{display:none}
+@media(max-width:710px){
+ .wd-best-lista{display:none}
+ .wd-best-escolher{display:grid;gap:.25rem;margin-bottom:.65rem;font-size:.92rem;color:#e6d5ae}
+ .wd-best-escolher select{min-height:2.75rem;width:100%;padding:0 .7rem;color:#fae8bd;background:#272e22;border:1px solid #7c704b;border-radius:.5rem;font:inherit}
+}
+
+.wd-best-bioma{display:grid;gap:.2rem;max-width:48%;min-width:0}
+.wd-best-bioma label,.wd-best-bioma span{font-size:.79rem;color:#dfd3b2}
+.wd-best-bioma select{width:100%;min-height:2.65rem;padding:.1rem .5rem;color:#fae8bd;background:#272e22;border:1px solid #7c704b;border-radius:.5rem;font:inherit}
+.wd-best-cabeca p{text-transform:uppercase}
+
+/* Vitrine de cartas no estilo da Coleção, com apenas um visor WebGL. */
+.wd-cat{margin-top:1.35rem;padding-top:1.1rem;border-top:1px solid #6b6545}
+.wd-cat-header{display:flex;flex-wrap:wrap;gap:.8rem;align-items:end;justify-content:space-between}
+.wd-cat-header h3{margin:0;display:flex;align-items:center;gap:.5rem;font-size:clamp(1.25rem,3vw,1.75rem)}
+.wd-cat-header h3 svg{width:1.2em;height:1.2em;color:#e0bf73}
+.wd-cat-header p{margin:.33rem 0 0;color:#d8caae;font-size:.93rem}
+.wd-cat-filtros{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem}
+.wd-cat-filtros label{font-size:.86rem;color:#e5d6b0}
+.wd-cat-filtros select{min-height:2.65rem;max-width:100%;padding:.12rem .5rem;color:#fae8bd;background:#272e22;border:1px solid #7c704b;border-radius:.5rem;font:inherit}
+.wd-cat-total{color:#e5d6b0;font-size:.86rem;font-variant-numeric:tabular-nums}
+.wd-cat-grade{margin-top:.8rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,8.6rem),1fr));gap:.52rem}
+.wd-cat .wd-cat-carta{--wd-selo:#d8bd7f;position:relative;min-width:0;display:grid;grid-template-rows:auto 1fr auto;align-items:center;justify-items:center;gap:.33rem;min-height:9rem;padding:.56rem .34rem .52rem;background:radial-gradient(ellipse at top,#3e4430,#21271d);border-color:#6b6545;text-align:center}
+.wd-cat .wd-cat-carta:hover,.wd-cat .wd-cat-carta[aria-pressed=true]{border-color:var(--wd-selo);background:radial-gradient(ellipse at top,#53513a,#292b1b)}
+.wd-cat .wd-cat-carta[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--wd-selo)}
+.wd-cat .wd-cat-carta[data-tipo=forte]{--wd-selo:#d1a883}
+.wd-cat .wd-cat-carta[data-tipo=distancia],.wd-cat .wd-cat-carta[data-tipo=suporte]{--wd-selo:#a7ded0}
+.wd-cat .wd-cat-carta[data-tipo=elite]{--wd-selo:#d6bbe9}
+.wd-cat .wd-cat-carta[data-tipo=subchefe],.wd-cat .wd-cat-carta[data-tipo=chefe]{--wd-selo:#f4b787}
+.wd-cat-selo{position:absolute;top:.45rem;left:.45rem;display:grid;place-items:center;width:1.45rem;height:1.45rem;color:var(--wd-selo);border:1px solid currentColor;border-radius:48%;background:#191f18}
+.wd-cat-selo svg{width:.81rem;height:.81rem}
+.wd-cat-carta strong{font:inherit;font-size:.98rem;font-weight:700;line-height:1.18;overflow-wrap:anywhere}
+.wd-cat-carta small{color:var(--wd-selo);font-size:.78rem}
+.wd-cat-retrato{display:grid;place-items:center;width:100%;aspect-ratio:4/3;background:radial-gradient(ellipse at 50% 56%,#b5ad7a29,#171d1510 66%);overflow:hidden}
+.wd-cat-retrato img{display:block;width:100%;height:100%;object-fit:contain}
+.wd-cat-numero{position:absolute;top:.45rem;right:.45rem;display:grid;place-items:center;min-width:1.45rem;height:1.45rem;padding-inline:.17rem;border:1px solid #89784f;border-radius:.31rem;background:#1d2419;color:#e7cc90;font-size:.74rem;font-variant-numeric:tabular-nums}
+.wd-best-ficha[tabindex="-1"]{scroll-margin-top:1rem}
+.wd-best-ficha[tabindex="-1"]:focus-visible{outline:2px solid #e0bf73;outline-offset:2px}
+@media(max-width:480px){
+ .wd-cat-filtros{width:100%}
+ .wd-cat-total{margin:0}
+ .wd-cat-grade{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.wd-best-visual-animado .wd-best-palco{bottom:4.8rem}
+.wd-best-visual-animado .wd-best-controles{bottom:2.35rem}
+.wd-best-visual-animado .wd-best-animacoes{bottom:.16rem;flex-wrap:wrap;gap:.3rem}
+.wd-best-animacoes button{min-width:2.55rem;min-height:1.9rem;padding:0 .45rem;font-size:.78rem}
+
+/* Visor amplo, com catálogo de largura fluida e controles acessíveis. */
+.aq-em-mostruario .wd-best{width:100%;min-width:0;margin:0 0 8px;padding:clamp(8px,1.4vw,20px)}
+.aq-em-mostruario .wd-best-corpo{grid-template-columns:minmax(0,1fr) minmax(12rem,clamp(12rem,24vw,22rem))}
+.aq-em-mostruario .wd-best-visual{height:clamp(17rem,57dvh,50rem)}
+.aq-em-mostruario .wd-cat-grade{grid-template-columns:repeat(auto-fill,minmax(min(100%,9rem),1fr))}
+@media(max-width:710px){
+ .aq-em-mostruario .wd-best-corpo{grid-template-columns:minmax(0,1fr)}
+ .aq-em-mostruario .wd-best-visual{height:clamp(17rem,52dvh,36rem)}
+ .aq-em-mostruario .wd-cat-grade{grid-template-columns:repeat(auto-fill,minmax(min(100%,8rem),1fr))}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .aq-em-mostruario .wd-best-visual{height:clamp(15rem,66dvh,26rem)}
+}

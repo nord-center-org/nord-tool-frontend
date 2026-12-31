@@ -29,6 +29,8 @@ export const DIRECOES: Record<Direcao, [number, number]> = { cima: [0, -1], baix
 const LISTA_DIRECOES = Object.keys(DIRECOES) as Direcao[];
 
 export interface Entrada {
+  /** Sinal do host de que a vaga remota perdeu conexão. */
+  desconectado?: true;
   domino?: import("./sala").ComandoDomino;
   direcao: Direcao | null;
   /** Dois eixos opcionais: preservam diagonais sem quebrar os jogos de quatro direções. */

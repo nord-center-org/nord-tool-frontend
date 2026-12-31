@@ -1,6 +1,7 @@
 import { adaptadorCarregado, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
+import {AlternadorFonteEntrada,type FonteEntrada} from "@/react-app/utils/games/fonteEntrada";
 import { DIRECOES, type Direcao, type Entrada } from "@/react-app/utils/games/bombas";
-import { aoMudarConfig, carregarConfig, lerPad, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
+import { aoMudarConfig, carregarConfig, chaveConfigControles, lerPad, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
 
 /**
  * Entrada unificada dos jogos: teclado (teclas remapeáveis nas preferências), o controle virtual de toque e o controle
@@ -60,6 +61,14 @@ export class Controles {
   private pararDeOuvir: (() => void) | null = null;
   /** Último estado do gamepad (para o toque rápido nos botões dele também contar). */
   private padAntes: LeituraGamepad | null = null;
+  private indicePadAntes:number|null=null;
+  private fonteRastreador=new AlternadorFonteEntrada(telaDeToque()?"toque":"teclado");
+  get fonteEntrada():FonteEntrada{return this.fonteRastreador.fonte;}
+  aoMudarFonte(f:(fonte:FonteEntrada)=>void){return this.fonteRastreador.observar(f);}
+  usarToque(){this.fonteRastreador.toque();}
+  private aoToqueGlobal=()=>this.usarToque();
+  private aoPonteiroGlobal=(e:PointerEvent)=>{if(e.pointerType==="touch")this.usarToque();};
+  private aoDesconectar=(e:GamepadEvent)=>this.fonteRastreador.desconectar(e.gamepad.index);
   /** Estado do controle virtual (toque), somado ao teclado. */
   virtual: EstadoControle = vazio();
   /**
@@ -75,6 +84,7 @@ export class Controles {
     if (!acao) return;
     if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [data-sem-atalho]")) return;
     e.preventDefault();
+    this.fonteRastreador.teclado();
     if ((acao === "a" || acao === "b" || acao === "pausa") && !e.repeat) this.tocados.add(acao);
     else if (!e.repeat && acao !== "a" && acao !== "b" && acao !== "pausa") this.direcaoTocada = acao;
     if (!this.apertadas.has(e.code)) this.apertadas.set(e.code, ++this.ordem);
@@ -99,6 +109,9 @@ export class Controles {
     window.addEventListener("keydown", this.aoApertar);
     window.addEventListener("keyup", this.aoSoltar);
     window.addEventListener("blur", this.aoSair);
+    window.addEventListener("touchstart",this.aoToqueGlobal,{passive:true,capture:true});
+    window.addEventListener("pointerdown",this.aoPonteiroGlobal,true);
+    window.addEventListener("gamepaddisconnected",this.aoDesconectar);
     this.pararDeOuvir = aoMudarConfig(c => { this.cfg = c; this.teclas = mapaDeTeclas(c); this.apertadas.clear(); });
   }
 
@@ -106,6 +119,9 @@ export class Controles {
     window.removeEventListener("keydown", this.aoApertar);
     window.removeEventListener("keyup", this.aoSoltar);
     window.removeEventListener("blur", this.aoSair);
+    window.removeEventListener("touchstart",this.aoToqueGlobal,true);
+    window.removeEventListener("pointerdown",this.aoPonteiroGlobal,true);
+    window.removeEventListener("gamepaddisconnected",this.aoDesconectar);
     this.pararDeOuvir?.();
     this.pararDeOuvir = null;
   }
@@ -137,8 +153,9 @@ export class Controles {
     const indice = this.indiceDoGamepad();
     const pad = indice === null ? null : lerGamepad(indice, this.cfg);
     // Pausa do gamepad conta só na borda (apertou agora), para não pausar e despausar sem parar.
-    const pausaPad = !!pad?.pausa && !this.padAntes?.pausa;
-    this.padAntes = pad;
+    const pausaPad = !!pad?.pausa && (!this.padAntes?.pausa||this.indicePadAntes!==indice);
+    this.fonteRastreador.pad(indice,pad,!!(this.virtual.direcao||this.virtual.a||this.virtual.b||this.virtual.pausa));
+    this.padAntes = pad;this.indicePadAntes=indice;
     const direcao = this.virtual.direcao ?? s.direcao ?? pad?.direcao ?? null;
     const v = this.virtual.direcao ? { eixoX: this.virtual.eixoX ?? DIRECOES[this.virtual.direcao][0], eixoY: this.virtual.eixoY ?? DIRECOES[this.virtual.direcao][1] }
       : maisRecente < 0 && this.vetorTocado ? this.vetorTocado
@@ -189,16 +206,17 @@ export function vibrar(ms: number | number[]) {
   }
 }
 
-let cache: ConfigControles | null = null;
-aoMudarConfig(c => { cache = c; });
+let cache: {chave:string;config:ConfigControles} | null = null;
+aoMudarConfig(c => { cache = {chave:chaveConfigControles(),config:c}; });
 export function carregarConfigCache(): ConfigControles {
-  if (!cache) cache = carregarConfig();
-  return cache;
+  const chave=chaveConfigControles();
+  if (!cache || cache.chave!==chave) cache = {chave,config:carregarConfig()};
+  return cache.config;
 }
 
 /** O mínimo de uma vaga para saber de onde vem a entrada dela. */
 export interface OrigemVaga { bot: unknown; controle?: number; gamepad?: number }
-interface RemotasLeitura { ler(vaga: number): { x: Direcao | null; a: boolean; b: boolean; p: boolean; eixoX?: number; eixoY?: number; domino?: Entrada["domino"] } }
+interface RemotasLeitura { vagaDesconectada?(vaga: number): boolean; ler(vaga: number): { x: Direcao | null; a: boolean; b: boolean; p: boolean; eixoX?: number; eixoY?: number; domino?: Entrada["domino"] } }
 
 /**
  * Lê a entrada de todas as vagas num passo: quem joga na tela (teclado, toque e o 1º gamepad livre), quem tem um
@@ -223,7 +241,7 @@ export class LeitorDaPartida {
         if (!r) return { direcao: null, a: false, b: false };
         pausa ||= r.p;
         if (r.p) inicios.push(i);
-        return { direcao: r.x, a: r.a, b: r.b, eixoX: r.eixoX, eixoY: r.eixoY, ...(r.domino ? { domino: r.domino } : {}) };
+        return { direcao: r.x, a: r.a, b: r.b, eixoX: r.eixoX, eixoY: r.eixoY, ...(r.domino ? { domino: r.domino } : {}), ...(remotas?.vagaDesconectada?.(v.controle) ? { desconectado: true as const } : {}) };
       }
       if (v.gamepad !== undefined && !this.pads.has(i)) this.pads.set(i, new LeitorGamepad(v.gamepad));
       const pad = this.pads.get(i);

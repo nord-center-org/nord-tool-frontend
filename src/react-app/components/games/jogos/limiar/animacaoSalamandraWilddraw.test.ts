@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as T from "three";
+import { animacoesMob,controlarAnimacaoMob } from "./animacoesMobWilddraw.ts";
+import { montarMobGeada } from "./modeloBestiarioGeada.ts";
+
+test("Salamandra: rastejo diagonal, pele continua na cauda, chicote e repouso",()=>{
+  const g=montarMobGeada("salamandra-geada"),tocar=controlarAnimacaoMob(g,"geada");
+  const dur=animacoesMob(g.name,"geada");
+  assert.ok(tocar&&dur);
+  const parte=(id:string)=>{const p=g.getObjectByName("salamandra:"+id);assert.ok(p);return p;};
+  const pele=parte("pele");
+  assert.ok(pele instanceof T.SkinnedMesh);
+  const xyz=pele.geometry.getAttribute("position"),pesos=pele.geometry.getAttribute("skinWeight");
+  for(let i=0;i<xyz.count;i++)assert.ok(Math.abs(pesos.getX(i)+pesos.getY(i)-1)<1e-6);
+  const amostra=()=>{g.updateMatrixWorld(true);return pele.getVertexPosition(xyz.count-1,new T.Vector3());};
+  const neutra=amostra(),chao=new T.Box3().setFromObject(g,true).min.y;
+  assert.ok(neutra.distanceTo(new T.Vector3().fromBufferAttribute(xyz,xyz.count-1))<.001);
+  const ad=parte("pata:frente:1"),ae=parte("pata:frente:-1"),td=parte("pata:tras:1");
+  tocar("Caminhada",dur.Caminhada/4);
+  assert.ok(ae.position.y>ad.position.y+.06 && Math.abs(ae.position.y-td.position.y)<.001);
+  tocar("Caminhada",dur.Caminhada*3/4);
+  assert.ok(ad.position.y>ae.position.y+.06);
+  const cauda=parte("cauda-ponta"),boca=parte("mandibula");
+  tocar("Ataque",.31);assert.ok(cauda.rotation.y<-.48);
+  tocar("Ataque",.51);assert.ok(cauda.rotation.y>.56 && boca.rotation.x>.45 && amostra().distanceTo(neutra)>.19);
+  tocar("Ataque",dur.Ataque);assert.ok(amostra().distanceTo(neutra)<.001);
+  tocar("Morte",dur.Morte);
+  const ultimo=amostra(),raiz=parte("raiz");
+  assert.ok(raiz.rotation.z>1.25 && Math.abs(new T.Box3().setFromObject(g,true).min.y-chao)<.002);
+  tocar("Morte",dur.Morte+2);assert.ok(amostra().distanceTo(ultimo)<.001);
+  tocar(undefined);assert.ok(amostra().distanceTo(neutra)<.001);
+});

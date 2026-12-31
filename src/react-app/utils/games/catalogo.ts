@@ -1,3 +1,4 @@
+import { NOMES_ARQUEIROS, NOME_WILDDRAW } from "./nomesArqueiros.ts";
 import { NOME_BOMBAS } from "./nomeBombas.ts";
 /**
  * Catálogo da Central de Jogos: os 21 títulos, com categoria, jogadores, 2D/3D, regras, controles e modos.
@@ -38,10 +39,10 @@ const naVitrine = (jogo: Jogo) => !OCULTOS_NA_VITRINE.has(jogo.id);
 
 export const JOGOS: Jogo[] = [
   {
-    id: "limiar", nome: "Wilddraw", resumo: "RECOMP de fantasia: sobreviva atirando em movimento e combine habilidades a cada avanço.",
+    id: "limiar", nome: NOME_WILDDRAW, resumo: "Sobreviva atirando em movimento e combine habilidades a cada avanço.",
     categoria: "Aventura", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 10, disponivel: true,
-    modos: ["Expedição", "Surto", "Selo", "Arena"],
-    regras: ["Dispare automaticamente enquanto se move. Reforce suas habilidades, avance sem limite fixo na campanha e encare um guardião a cada cinco capítulos.", "A Fonte, o Vigia, a Roda e o Guia do Ônus oferecem decisões diferentes a cada partida.", "Mantenha-se perto de um aliado caído para levantá-lo. Na Arena PvE, vence quem somar mais pontos."],
+    modos: Object.values(NOMES_ARQUEIROS),
+    regras: ["Dispare automaticamente enquanto se move. Reforce suas habilidades, avance sem limite fixo na campanha e encare um guardião a cada cinco capítulos.", "A Fonte, o Vigia, a Roda e o Guia do Ônus oferecem decisões diferentes a cada partida.", "Mantenha-se perto de um aliado caído para levantá-lo. No Páreo PvE, vence quem somar mais pontos."],
     controles: ["WASD/setas/analógico/toque: mover", "Z/Espaço (A no controle): confirmar carta", "X (B no controle): alternar carta ou esquivar, até 2 cargas", "Esc: pausa"],
     cores: ["#152b31", "#87dea9", "#ffd68a"], motivo: "estrelas", recomp: true,
   },

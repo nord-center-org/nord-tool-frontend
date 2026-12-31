@@ -1,0 +1,90 @@
+
+/* Arena-native illustrated cards. A row of three is preserved on portrait phones. */
+.wilddraw-evolucao[hidden]{display:none}
+.wilddraw-evolucao:not([hidden]){
+ box-sizing:border-box;position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
+ width:min(45rem,calc(100% - 1rem));max-height:calc(100% - 1rem);z-index:15;overflow:auto;overscroll-behavior:contain;
+ padding:clamp(.5rem,1.8vw,1.1rem);background:linear-gradient(155deg,#332719f5,#161820fb 70%);
+ border:1px solid #c5a36d;border-radius:18px;color:#fff0d6;box-shadow:0 16px 40px #04060cbb,0 0 0 100vmax #090f1b88,inset 0 0 0 3px #2a241b;
+ font:500 1rem/1.2 var(--wilddraw-fonte,Georgia);animation:wd-oferta-entrada .25s ease-out both;
+}
+.wilddraw-evolucao .wilddraw-evolucao-titulo{
+ text-align:center;letter-spacing:.01em;line-height:1.08;font-size:clamp(.93rem,4.1vw,1.45rem);font-weight:800;margin:.2rem auto .7rem;
+}
+.wilddraw-evolucao-titulo small{display:block;font-size:clamp(.66rem,2.5vw,.88rem);letter-spacing:.035em;color:#dac9ad;font-weight:500;margin-top:.35rem}
+.wilddraw-evolucao .wilddraw-evolucao-opcoes{display:grid;grid-template-columns:repeat(var(--opcoes,3),minmax(0,1fr));gap:clamp(.25rem,1.3vw,.65rem)}
+.wilddraw-evolucao .wilddraw-evolucao-carta{
+ position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:.4rem;text-align:center;min-width:0;min-height:0;
+ font:inherit;color:#fff0d6;border:1px solid #98794c;border-radius:12px;
+ background:linear-gradient(150deg,#544330,#29251f 60%,#201e20);padding:clamp(.3rem,1.25vw,.65rem);overflow-wrap:anywhere;
+ box-shadow:inset 0 0 0 2px #090e1744;cursor:pointer;transition:background .18s,border-color .18s,box-shadow .18s,transform .18s;
+}
+.wilddraw-evolucao .wilddraw-evolucao-carta[aria-pressed=true],.wilddraw-evolucao .wilddraw-evolucao-carta:focus-visible{
+ border-color:var(--raridade-carta);background:linear-gradient(160deg,#67513a,#302a29 65%);
+ box-shadow:inset 0 0 0 2px var(--raridade-carta),0 3px 14px #151218;
+}
+@media(hover:hover){.wilddraw-evolucao .wilddraw-evolucao-carta:hover:not(:disabled){border-color:var(--raridade-carta);transform:translateY(-2px)}}
+.wilddraw-evolucao .wilddraw-evolucao-carta:disabled{cursor:default;opacity:1}
+.wilddraw-evolucao .wilddraw-evolucao-identidade{display:flex;flex-direction:column;align-items:center;gap:.3rem;min-width:0}
+.wilddraw-evolucao .wilddraw-evolucao-identidade svg.wilddraw-poder-arte{
+ width:min(100%,7.2rem);height:auto;aspect-ratio:1;max-height:7.2rem;margin:0 auto;
+ padding:0;border:none;background:none;border-radius:12px;display:block;
+}
+.wilddraw-evolucao .wilddraw-evolucao-nome{
+ min-height:2.2em;display:grid;place-items:center;font-size:clamp(.88rem,3.65vw,1.28rem);font-weight:800;line-height:1.1;
+ color:var(--raridade-carta);text-wrap:balance;
+}
+.wilddraw-evolucao .wilddraw-evolucao-raridade{
+ font-size:clamp(.59rem,2.3vw,.76rem);letter-spacing:.075em;text-transform:uppercase;color:var(--raridade-carta);
+ border-top:1px solid #a688553b;border-bottom:1px solid #a688553b;padding:.2rem .1rem;width:100%;
+}
+.wilddraw-evolucao .wilddraw-evolucao-regra{font-size:clamp(.78rem,3.2vw,1.04rem);line-height:1.22;color:#fbecd0;hyphens:auto;overflow-wrap:anywhere}
+.wilddraw-evolucao .wilddraw-evolucao-escolher{
+ margin-top:auto;font-size:clamp(.62rem,2.5vw,.86rem);letter-spacing:.04em;
+ padding:.33rem .15rem;border-radius:6px;font-weight:800;background:#151714;color:#ead3a6;border:1px solid #8b704c;
+}
+.wilddraw-evolucao-carta[aria-pressed=true] .wilddraw-evolucao-escolher{background:#d8b46e;color:#211910;border-color:#f6d999}
+.wilddraw-poder-aura{transform-box:view-box;transform-origin:center;animation:wd-aura-giro 16s linear infinite}
+.wilddraw-poder-centelhas{animation:wd-centelha 2.6s ease-in-out infinite alternate}
+.wilddraw-poder-silhueta{transform-box:view-box;transform-origin:center;animation:wd-poder-pulso var(--poder-tempo,4s) ease-in-out infinite}
+.wilddraw-poder-cenario{transform-box:view-box;transform-origin:center;animation:wd-cenario 6s ease-in-out infinite}
+.wilddraw-poder-arte[data-escola=astro] .wilddraw-poder-cenario{animation:wd-aura-giro 22s linear infinite}
+.wilddraw-poder-arte[data-escola=familiar] .wilddraw-poder-silhueta{animation-name:wd-poder-voo}
+.wilddraw-poder-arte[data-escola=vento] .wilddraw-poder-silhueta{animation-name:wd-poder-vento}
+.wilddraw-poder-arte[data-escola=elixir] .wilddraw-poder-centelhas{animation-name:wd-poder-bolhas}
+.wilddraw-poder-arte[data-escola=pulso] .wilddraw-poder-aura{animation:wd-poder-pulso 2.2s ease-in-out infinite}
+.wilddraw-poder-arte[data-escola=metal] .wilddraw-poder-silhueta{animation-name:wd-poder-forja}
+.wilddraw-poder-arte[data-escola=guarda] .wilddraw-poder-aura{animation:wd-poder-guarda 3s ease-in-out infinite}
+.wilddraw-poder-arte[data-escola=natureza] .wilddraw-poder-cenario{animation-name:wd-poder-raiz}
+@keyframes wd-oferta-entrada{from{opacity:0;transform:translate(-50%,-47%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes wd-aura-giro{to{transform:rotate(360deg)}}
+@keyframes wd-centelha{0%,15%{opacity:.3}65%{opacity:1}100%{opacity:.65}}
+@keyframes wd-cenario{0%,100%{opacity:.62}50%{opacity:1}}
+@keyframes wd-poder-pulso{0%,100%{transform:scale(.97);opacity:.9}50%{transform:scale(1.025);opacity:1}}
+@keyframes wd-poder-voo{0%,100%{transform:translateY(1.5px) rotate(-2deg)}50%{transform:translateY(-2.5px) rotate(2deg)}}
+@keyframes wd-poder-vento{0%,100%{transform:translateX(-1.5px) rotate(-2deg)}45%{transform:translateX(2px) rotate(2deg)}}
+@keyframes wd-poder-bolhas{0%{transform:translateY(3px);opacity:.2}70%{opacity:1}100%{transform:translateY(-3px);opacity:.15}}
+@keyframes wd-poder-forja{0%,100%{opacity:.93;transform:scale(.99)}22%{opacity:1;transform:scale(1.045)}40%{transform:scale(1)}}
+@keyframes wd-poder-guarda{0%,100%{transform:scale(.99);opacity:.72}50%{transform:scale(1.06);opacity:1}}
+@keyframes wd-poder-raiz{0%,100%{transform:scaleY(.96);opacity:.75}50%{transform:scaleY(1.025);opacity:1}}
+@media(max-width:350px){.wilddraw-evolucao .wilddraw-evolucao-regra{font-size:.75rem}.wilddraw-evolucao .wilddraw-evolucao-nome{font-size:.8rem}}
+@media(max-height:500px) and (orientation:landscape){
+ .wilddraw-evolucao:not([hidden]){width:min(37rem,calc(100% - .8rem));padding:.38rem .55rem;max-height:calc(100% - 1rem)}
+ .wilddraw-evolucao .wilddraw-evolucao-titulo{font-size:1.03rem;margin:.05rem 0 .3rem}
+ .wilddraw-evolucao .wilddraw-evolucao-identidade svg.wilddraw-poder-arte{width:clamp(43px,16dvh,77px);max-height:77px}
+ .wilddraw-evolucao .wilddraw-evolucao-nome{min-height:1em;font-size:.92rem}
+ .wilddraw-evolucao .wilddraw-evolucao-regra{font-size:.81rem}.wilddraw-evolucao .wilddraw-evolucao-carta{gap:.22rem;padding:.3rem}
+ .wilddraw-evolucao .wilddraw-evolucao-raridade{padding:.08rem}.wilddraw-evolucao .wilddraw-evolucao-escolher{padding:.2rem}
+}
+@media(max-width:540px) and (orientation:portrait){
+ .wilddraw-evolucao[data-espelho=true]:not([hidden]){inset:43% auto auto 50%;max-height:65%;width:calc(100% - .8rem)}
+}
+@media(max-height:420px) and (orientation:landscape){
+ .wilddraw-evolucao[data-espelho=true]:not([hidden]){width:min(32rem,calc(100% - 13rem));max-height:80%;padding:.3rem}
+}
+
+.wilddraw-arte-colecao{display:inline-flex;width:2.5rem;height:2.5rem;flex:none}
+.wilddraw-arte-colecao svg.wilddraw-poder-arte{width:100%;height:100%;display:block;flex:none}
+.wilddraw-arte-colecao :is(.wilddraw-poder-aura,.wilddraw-poder-centelhas,.wilddraw-poder-silhueta,.wilddraw-poder-cenario){animation-play-state:paused}
+.aq-card:hover .wilddraw-arte-colecao :is(.wilddraw-poder-aura,.wilddraw-poder-centelhas,.wilddraw-poder-silhueta,.wilddraw-poder-cenario),
+.aq-card:focus-visible .wilddraw-arte-colecao :is(.wilddraw-poder-aura,.wilddraw-poder-centelhas,.wilddraw-poder-silhueta,.wilddraw-poder-cenario){animation-play-state:running}

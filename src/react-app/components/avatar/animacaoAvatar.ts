@@ -22,7 +22,7 @@ export const ANIMACOES_AVATAR: { chave: AnimacaoAvatar; rotulo: string }[] = [
 
 type V3 = [number, number, number];
 /** Rotação de cada osso em radianos, em torno de x, y e z do mundo (aplicadas nessa ordem). */
-export type PoseAvatar = { ossos: Record<string, V3>; altura?: number };
+export type PoseAvatar = { ossos: Record<string, V3>; altura?: number; aterramento?: boolean };
 
 const suave = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const misturar = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -261,10 +261,13 @@ export function ligarAnimacaoAvatar(raiz: T.Object3D, acelerado = false) {
       g[b] = pais[b] < 0 ? local : comporTransformacoes(g[pais[b]], local);
     }
     // Pés no chão: o ponto mais baixo entre tornozelos e pontas dos pés volta à altura de repouso.
-    let desce = Infinity;
-    for (let k = 0; k < 2; k++) {
-      const pai = g[pais[pes[k]]], tornozelo = aplicar(pai, junta(pes[k])), ponta = aplicar(g[pes[k]], pontaPe[k]);
-      desce = Math.min(desce, tornozelo[1] - junta(pes[k])[1], ponta[1] - pontaPe[k][1]);
+    let desce = 0;
+    if (pose.aterramento !== false) {
+      desce = Infinity;
+      for (let k = 0; k < 2; k++) {
+        const pai = g[pais[pes[k]]], tornozelo = aplicar(pai, junta(pes[k])), ponta = aplicar(g[pes[k]], pontaPe[k]);
+        desce = Math.min(desce, tornozelo[1] - junta(pes[k])[1], ponta[1] - pontaPe[k][1]);
+      }
     }
     const dy = -desce + (pose.altura ?? 0);
     // Objetos novos: a identidade é compartilhada entre ossos e não pode acumular o ajuste de um quadro para o outro.

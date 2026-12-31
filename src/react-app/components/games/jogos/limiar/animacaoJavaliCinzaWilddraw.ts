@@ -1,0 +1,10 @@
+import {Box3,MathUtils,Mesh,MeshStandardMaterial,type Group} from "three";import type {MovimentoMob} from "./tiposAnimacaoMobWilddraw.ts";
+export const TEMPOS_JAVALI_CINZA={Caminhada:1.18,Ataque:1.83,Morte:2.05} as const;
+export function controlarJavaliCinza(g:Group){const p=(n:string)=>g.getObjectByName("cinza:javali:"+n)!,c=p("corpo"),h=p("cabeca"),ls=[-1,1].flatMap(s=>[-.63,.206].map(z=>({s,z,b:p("coxa:"+s+":"+z),j:p("joelho:"+s+":"+z),pe:p("pe:"+s+":"+z)}))),ears=[p("orelha:-1"),p("orelha:1")],cerdas=Array.from({length:11},(_,i)=>p("cerda:"+i));if(!c||!h||!ears.every(Boolean)||!cerdas.every(Boolean)||!ls.every(o=>o.b&&o.j&&o.pe))return;
+ const b=new Box3(),base=c.position.clone(),piso=b.setFromObject(g,true).min.y,luzes:MeshStandardMaterial[]=[];h.traverse(o=>{if(o instanceof Mesh&&o.material instanceof MeshStandardMaterial&&o.material.emissiveIntensity>0){o.material=o.material.clone();luzes.push(o.material);}});const ints=luzes.map(o=>o.emissiveIntensity);
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_JAVALI_CINZA.Caminhada,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.24,1.76):0,k=d?MathUtils.smoothstep(t,0,.60):0,arm=a?MathUtils.smoothstep(t,0,.59)*(1-MathUtils.smoothstep(t,.59,.83)):0,bote=a?MathUtils.smoothstep(t,.59,.83)*(1-MathUtils.smoothstep(t,1.04,1.83)):0;
+ c.position.copy(base);c.position.z+=-.06*arm+.43*bote;c.rotation.set(.15*arm-.13*bote,0,1.56*q+(m?.04*Math.sin(f):0));h.rotation.x=.39*arm-.28*bote+.24*q;ears.forEach((o,i)=>o.rotation.z=(i?1:-1)*(.2*arm+.31*q+(m?.07*Math.sin(f+i):0)));
+ cerdas.forEach((o,i)=>o.rotation.x=(m?.09*Math.sin(f-i*.48):0)-.45*arm*MathUtils.smoothstep(t,i*.035,.30+i*.035)+.15*bote+.34*q);
+ ls.forEach(({s,z,b,j,pe})=>{const fase=f+(s*z>0?Math.PI:0),passo=m?Math.sin(fase):0,flex=m?Math.max(0,Math.sin(fase-.3)):0,raspa=a&&s===1&&z>0?arm*Math.sin(t*19):0;b.rotation.x=.40*passo+.27*raspa-.38*k-.26*bote;j.rotation.x=-.65*flex-.48*k-.31*raspa;pe.rotation.x=-b.rotation.x-j.rotation.x;});luzes.forEach((o,i)=>o.emissiveIntensity=ints[i]*(1-q));c.position.y+=piso-b.setFromObject(g,true).min.y;
+ };
+}

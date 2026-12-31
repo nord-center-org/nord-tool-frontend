@@ -22,7 +22,16 @@ export function urlDoSocket(apiBase: string, origemDaPagina: string, bilhete: st
 }
 
 /** Link que o QR Code abre no celular. */
-export const linkDoControle = (origem: string, codigo: string) => `${origem}/gestao/games/controle?sala=${codigo}`;
+export const conviteSalaValido = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{22}$/.test(v);
+export const lerConviteSala = (fragmento: string): string | undefined => {
+  const m = /^#convite=([A-Za-z0-9_-]{22})$/.exec(fragmento);
+  return m?.[1];
+};
+/** O segredo fica no fragmento; não sai no GET da página nem no Referer. */
+export const linkDoControle = (origem: string, codigo: string, convite?: string) => {
+  if (convite !== undefined && !conviteSalaValido(convite)) throw new TypeError("Convite inválido");
+  return origem + "/gestao/games/controle?sala=" + encodeURIComponent(codigo) + (convite ? "#convite=" + convite : "");
+};
 
 /** Entrada que o celular manda (só quando muda). */
 export type ComandoDomino = { peca: string; ponta: "esquerda" | "direita" } | "comprar" | "passar";
@@ -51,6 +60,9 @@ export function lerEntrada(d: unknown): EntradaControle {
  * uma vez no passo seguinte (o "trinco"), do mesmo jeito do teclado e do controle na tela.
  */
 export class EntradasRemotas {
+  // Metadado local do host, nunca aceito do payload da rede.
+  private desconectados = new Set<number>();
+  private vigenciaWilddraw=new Map<number,number>();
   private comandosDomino = new Map<number, ComandoDomino>();
   private atual = new Map<number, EntradaControle>();
   private apertados = new Map<number, Set<"a" | "b" | "p">>();
@@ -58,8 +70,13 @@ export class EntradasRemotas {
   private vetorTocado = new Map<number, { eixoX: number; eixoY: number }>();
   private direcaoTocada = new Map<number, Direcao>();
 
-  receber(vaga: number, d: unknown) {
+  receber(vaga: number, d: unknown, wilddrawValidado=false, agora=performance.now()) {
     const nova = lerEntrada(d);
+    if(this.desconectados.has(vaga)){
+      if(!d || typeof d !== "object" || typeof (d as EntradaControle).a !== "boolean" || typeof (d as EntradaControle).b !== "boolean" || typeof (d as EntradaControle).p !== "boolean") return;
+      this.desconectados.delete(vaga);
+    }
+    if(wilddrawValidado)this.vigenciaWilddraw.set(vaga,agora);
     const antes = this.atual.get(vaga) ?? CONTROLE_SOLTO;
     const trinco = this.apertados.get(vaga) ?? new Set<"a" | "b" | "p">();
     (["a", "b", "p"] as const).forEach(k => { if (nova[k] && !antes[k]) trinco.add(k); });
@@ -71,7 +88,8 @@ export class EntradasRemotas {
   }
 
   /** O estado da vaga neste passo; limpa o trinco. */
-  ler(vaga: number): EntradaControle {
+  ler(vaga: number, agora=performance.now()): EntradaControle {
+    const ult=this.vigenciaWilddraw.get(vaga);if(ult!==undefined&&agora-ult>1600)this.soltar(vaga);
     const e = this.atual.get(vaga) ?? CONTROLE_SOLTO;
     const t = this.apertados.get(vaga);
     const vetor = e.x && e.eixoX !== undefined ? { eixoX: e.eixoX, eixoY: e.eixoY } : this.vetorTocado.get(vaga);
@@ -84,8 +102,12 @@ export class EntradasRemotas {
     return lida;
   }
 
+  /** Estado local de ligação, separado do contrato de entrada de todos os jogos. */
+  vagaDesconectada(vaga: number): boolean { return this.desconectados.has(vaga); }
+
   /** Quem caiu solta tudo (não fica andando sozinho). */
   soltar(vaga: number) {
+    this.desconectados.add(vaga);this.vigenciaWilddraw.delete(vaga);
     this.comandosDomino.delete(vaga);
     this.atual.delete(vaga);
     this.apertados.delete(vaga);
