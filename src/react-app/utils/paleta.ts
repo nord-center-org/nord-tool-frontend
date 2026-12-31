@@ -6,10 +6,22 @@ import { buscarNoMenu, normalizarBusca, type GrupoNavegacao } from "./navegacao.
 
 export type ResultadoPaleta =
   | { tipo: "tela"; titulo: string; grupo: string; path: string }
+  | { tipo: "programa"; titulo: string; caminho: string }
   | { tipo: "conta"; titulo: string; valor: string }
   | { tipo: "conversao"; titulo: string; valor: string };
 
 export const MAX_TELAS = 8;
+export const MAX_PROGRAMAS = 5;
+
+/** Um programa do menu Iniciar, como o Exe devolve (src-tauri/src/paleta.rs). */
+export interface ProgramaDoWindows { nome: string; caminho: string }
+
+/** O que veio do Exe, se for uma lista de programas; vazio fora do Exe ou com a permissão desligada. */
+export function lerProgramas(v: unknown): ProgramaDoWindows[] {
+  return Array.isArray(v)
+    ? v.filter((x): x is ProgramaDoWindows => !!x && typeof x === "object" && typeof (x as ProgramaDoWindows).nome === "string" && typeof (x as ProgramaDoWindows).caminho === "string")
+    : [];
+}
 
 const numero = (n: number) =>
   new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 }).format(Math.abs(n) < 1e-12 ? 0 : n);
@@ -129,19 +141,29 @@ export function converter(texto: string): { valor: number; de: string; para: str
   return { valor: (valor * a.fator) / b.fator, de: a.nome, para: b.nome };
 }
 
-/** Os resultados da paleta para o que a pessoa digitou: conta e conversão primeiro, depois as telas que ela pode abrir. */
-export function resultadosDaPaleta(termo: string, grupos: GrupoNavegacao[]): ResultadoPaleta[] {
+/**
+ * Os resultados da paleta para o que a pessoa digitou: conta e conversão primeiro, depois as telas que ela pode abrir
+ * e, no Exe, os programas do menu Iniciar (só com algo digitado, para a lista não encher a paleta vazia).
+ */
+export function resultadosDaPaleta(termo: string, grupos: GrupoNavegacao[], programas: ProgramaDoWindows[] = []): ResultadoPaleta[] {
   const saida: ResultadoPaleta[] = [];
   const conta = calcular(termo);
   if (conta !== null) saida.push({ tipo: "conta", titulo: `${termo.trim()} =`, valor: numero(conta) });
   const conv = converter(termo);
   if (conv) saida.push({ tipo: "conversao", titulo: `${termo.trim()} =`, valor: `${numero(conv.valor)} ${conv.para}` });
   if (!termo.trim() || (conta === null && !conv)) {
+    let telas = 0;
     for (const g of buscarNoMenu(grupos, termo)) {
       for (const i of g.items) {
-        if (saida.length >= MAX_TELAS) return saida;
+        if (telas >= MAX_TELAS) break;
         saida.push({ tipo: "tela", titulo: i.label, grupo: g.title, path: i.path });
+        telas++;
       }
+    }
+    const palavras = normalizarBusca(termo).split(/\s+/).filter(Boolean);
+    if (palavras.length > 0) {
+      const achados = programas.filter(p => palavras.every(w => normalizarBusca(p.nome).includes(w))).slice(0, MAX_PROGRAMAS);
+      for (const p of achados) saida.push({ tipo: "programa", titulo: p.nome, caminho: p.caminho });
     }
   }
   return saida;

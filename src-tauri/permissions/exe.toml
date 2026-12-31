@@ -55,3 +55,15 @@ commands.allow = ["admin_executar"]
 identifier = "allow-companheiro-mostrar"
 description = "Traz o NordTool para a frente quando o celular pede."
 commands.allow = ["companheiro_mostrar"]
+
+# Paleta de comandos (SPEC-40 E016): os programas do menu Iniciar.
+
+[[permission]]
+identifier = "allow-paleta-programas"
+description = "Lista os programas do menu Iniciar para a paleta de comandos."
+commands.allow = ["paleta_programas"]
+
+[[permission]]
+identifier = "allow-paleta-abrir"
+description = "Abre um programa do menu Iniciar escolhido na paleta."
+commands.allow = ["paleta_abrir"]
