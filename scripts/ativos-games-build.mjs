@@ -7,13 +7,16 @@ const JOGOS = "src/react-app/components/games/jogos/";
 const PAGINA = "src/react-app/pages/Games.tsx";
 const jogoDaPasta = pasta => pasta === "runGun" ? "run" : pasta;
 export function consumidoresDoBuild(manifest, ids) {
-  const erros = [], arquivos = new Map(), validos = new Set(ids);
+  const erros = [], arquivos = new Map(), textos = new Map(), validos = new Set(ids);
   const app = manifest["index.html"]?.isEntry ? "index.html" : Object.keys(manifest).find(k => manifest[k]?.isEntry);
   function visitar(chave, consumidor, vistos, incluirDinamicos) {
     if (vistos.has(chave)) return;
     vistos.add(chave);
     const no = manifest[chave];
     if (!no) { erros.push(`dependência ausente: ${chave}`); return; }
+    for (const arq of [no.file, ...(no.css ?? [])].filter(x=>typeof x === "string" && /\.(?:js|mjs|css|html)$/.test(x))) {
+      if (!textos.has(arq)) textos.set(arq, new Set()); textos.get(arq).add(consumidor);
+    }
     for (const arq of [no.file, ...(no.assets ?? [])].filter(eMidia)) {
       if (!arquivos.has(arq)) arquivos.set(arq, new Set());
       arquivos.get(arq).add(consumidor);
@@ -42,5 +45,6 @@ export function consumidoresDoBuild(manifest, ids) {
     for (const k of mapa.get(id)) visitar(k, id, opcionais, true);
     for (const k of manifest[PAGINA]?.dynamicImports ?? []) if (!k.startsWith(JOGOS)) visitar(k, id, opcionais, true);
   }
-  return { erros: [...new Set(erros)], arquivos: [...arquivos].map(([path, jogos]) => ({ path, consumidores: [...jogos].sort() })).sort((a,b) => a.path.localeCompare(b.path)) };
+  const ordenar = mapa => [...mapa].map(([path, jogos]) => ({ path, consumidores: [...jogos].sort() })).sort((a,b) => a.path.localeCompare(b.path));
+  return { erros: [...new Set(erros)], arquivos: ordenar(arquivos), textos: ordenar(textos) };
 }

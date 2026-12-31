@@ -43,3 +43,10 @@ export function referenciasPublicas(texto, paths, consumidores) {
   }
   return [...achados].map(path=>({path,consumidores}));
 }
+
+// O gate não aceita arquivos de mídia escondidos em data URIs no bundle:
+// extraia a mídia para arquivo com origem/hash/bytes/cache/fallback próprios.
+// Prefixos sem payload usados para geração procedural em runtime são permitidos.
+export function midiasInline(texto) {
+  return [...texto.matchAll(/data:(?:(?:image|audio|video|font|model)\/[a-z0-9.+-]+|application\/(?:font-woff2?|x-font-ttf|octet-stream))(?:;[^,\s"'`]+)*,[^\s"'`)]{1,}/gi)].filter(m => !/^\$\{[a-z_$][\w$]*\}$/i.test(m[0].slice(m[0].indexOf(",")+1))).map(m => ({ indice: m.index, mime: m[0].slice(0,m[0].indexOf(",")), bytes: Buffer.byteLength(m[0]) }));
+}

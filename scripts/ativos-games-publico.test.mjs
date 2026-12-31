@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import { consumidoresPublicos, referenciasPublicas } from "./ativos-games-publico.mjs";
+import { consumidoresPublicos, referenciasPublicas, midiasInline } from "./ativos-games-publico.mjs";
 const ids=["kart","limiar","run"];
 test("público: todos arquivos do player entram, inclusive não referenciados",()=>{
   const paths=["games-player/capas/kart.jpg","games-player/capas/1945-esquadrao.svg","games-player/wilddraw/kit.glb.gz","games-player/nord-edition.jpg","games-player/snes/runtime/engine.wasm","assets/team/alheio.webp"];
@@ -13,4 +13,13 @@ test("público: mídia compartilhada fora da raiz, referência ausente e ROM fal
 });
 test("público: consumidor compartilhado soma todos usos, sem duplicação",()=>{
   const path="texturas/grid.png";const r=consumidoresPublicos({paths:[path],referencias:[{path,consumidores:["kart"]},{path,consumidores:["kart","limiar"]}],ids});assert.deepEqual(r.arquivos,[{path:`public/${path}`,consumidores:["kart","limiar"]}]);
+});
+
+test("público: mídia inline embutida é detectada, prefixo procedural vazio não",()=>{
+  const r=midiasInline(`url("data:image/png;base64,AAAA") 'data:font/woff2;base64,AAA=' 'data:image/png;base64,'`);
+  assert.equal(r.length,2);assert.equal(r[0].mime,"data:image/png;base64");assert.ok(r[0].bytes>4);
+});
+test("público: template que codifica SVG em runtime não é arquivo inline",()=>{
+  assert.equal(midiasInline('`data:image/svg+xml;charset=utf-8,${e}`').length,0);
+  assert.equal(midiasInline('`data:image/svg+xml,%3Csvg${e}`').length,1);
 });
