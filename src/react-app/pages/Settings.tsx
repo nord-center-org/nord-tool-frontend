@@ -4,7 +4,7 @@ import { listarStatusVistoria } from "@/react-app/services/EndpointsDominioServi
 import { CHAVE_PRE_CARREGAMENTO, lerPreCarregamento, type PreCarregamento } from "@/react-app/utils/preCarregamentoApartamentos";
 import {
   Settings as SettingsIcon, Save, ChevronDown, ChevronUp,
-  Loader2, Building2, Clock, Filter, Database, LayoutDashboard, FolderCog, Wrench, ShieldCheck, Network, KeyRound, LogOut, Mail, Monitor, Smile, UserRound } from "lucide-react";
+  Loader2, Building2, Clock, Filter, Database, LayoutDashboard, FolderCog, Wrench, ShieldCheck, Network, KeyRound, LogOut, Mail, Monitor, ScrollText, Smile, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import { ControleChavesService, type ObraControleChaves } from "../services/ControleChavesService";
 import { OpcoesColaboradorService, type Empresa, type Cargo, type Permissao } from "../services/OpcoesColaboradorService";
@@ -642,13 +642,24 @@ export default function SettingsPage() {
               </Grupo>
             </>
           )}
-          {noApp && (
-            <Grupo categoria="sobre" ativo={categoriaVisivel === "sobre"}>
+          <Grupo categoria="sobre" ativo={categoriaVisivel === "sobre"}>
+            {noApp && (
               <Item id="app-android" destacado={destacado}>
                 <AppAndroidConfig />
               </Item>
-            </Grupo>
-          )}
+            )}
+            <Item id="creditos" destacado={destacado}>
+              <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 p-5 shadow-sm" aria-labelledby="config-creditos">
+                <div className="min-w-0">
+                  <h3 id="config-creditos" className="text-lg font-bold text-slate-800">Créditos e licenças</h3>
+                  <p className="text-sm text-slate-500">As bibliotecas de código aberto que o NordTool usa, com a versão e a licença de cada uma.</p>
+                </div>
+                <Link to="/creditos" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                  <ScrollText className="h-4 w-4" /> Ver créditos
+                </Link>
+              </section>
+            </Item>
+          </Grupo>
         </div>
       </div>
       {acessosAberto && <AcessosModal onFechar={() => setAcessosAberto(false)} />}

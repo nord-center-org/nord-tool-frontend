@@ -16,6 +16,7 @@ import ErrorBoundary from "@/react-app/components/ErrorBoundary";
 /** Telas carregadas só quando abertas: o arquivo principal fica com o login, o início e o layout (etapa 307 do NordGames). */
 const EntregaPage = lazy(() => import("@/react-app/pages/Entrega"));
 const SettingsPage = lazy(() => import("@/react-app/pages/Settings"));
+const CreditosPage = lazy(() => import("@/react-app/pages/Creditos"));
 const CronogramaPage = lazy(() => import("@/react-app/pages/Cronograma_semanal"));
 const ControleChavesPage = lazy(() => import("@/react-app/pages/Controle_de_chaves"));
 const DaviJobPage = lazy(() => import("@/react-app/pages/DaviJob"));
@@ -143,6 +144,7 @@ export default function App() {
             <Route path="database" element={<Navigate to="/entrega?vista=tabela" replace />} />
             <Route path="dashboard" element={<Navigate to="/entrega" replace />} />
             <Route path="configuracoes" element={<Suspense fallback={<CarregandoTela />}><SettingsPage /></Suspense>} />
+            <Route path="creditos" element={<Suspense fallback={<CarregandoTela />}><CreditosPage /></Suspense>} />
             <Route path="conta/senha" element={<Suspense fallback={<CarregandoTela />}><AlterarSenhaPage /></Suspense>} />
             <Route path="conta/email" element={<Suspense fallback={<CarregandoTela />}><AlterarEmailPage /></Suspense>} />
             <Route path="conta/dados" element={<Suspense fallback={<CarregandoTela />}><MeusDadosPage /></Suspense>} />
