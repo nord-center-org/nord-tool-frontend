@@ -99,6 +99,7 @@ export function descartarCompositor(c: { passes: readonly { dispose(): void }[];
 export function criarPosNordRender(nord: NordRender, cena: T.Scene, camera: T.Camera, nivel: NivelQualidade, opcoes: OpcoesPos = {}): PosNordRender {
   let composer: EffectComposer | null = null, passos: Passo[] = [], largura = 1, altura = 1;
   let atual: NivelQualidade | undefined, morto = false;
+  const corLimpa = new T.Color(), viewport = new T.Vector4(), scissor = new T.Vector4();
   function descartar() { const anterior = composer; composer = null; if (anterior) descartarCompositor(anterior); }
   function montar(n: NivelQualidade) {
     if (morto || atual === n) return;
@@ -127,7 +128,26 @@ export function criarPosNordRender(nord: NordRender, cena: T.Scene, camera: T.Ca
       if (morto) return false;
       if (!composer) return nord.desenhar(cena, camera);
       if (nord.contextoPerdido()) return false;
-      try { composer.render(); return true; } catch { descartar(); passos = []; return nord.desenhar(cena, camera); }
+      const gl = nord.renderer;
+      // Os passes do Three nao usam finally quando um draw falha. Capture antes
+      // de trocar de framebuffer; jamais descarte o alvo ainda vinculado.
+      const alvo = gl.getRenderTarget(), face = gl.getActiveCubeFace(), mip = gl.getActiveMipmapLevel();
+      const autoClear = gl.autoClear, alpha = gl.getClearAlpha(), recorte = gl.getScissorTest();
+      const material = cena.overrideMaterial;
+      gl.getClearColor(corLimpa); gl.getViewport(viewport); gl.getScissor(scissor);
+      try { composer.render(); cena.overrideMaterial = material; return true; }
+      catch {
+        cena.overrideMaterial = material; gl.autoClear = autoClear;
+        let recuperado = false;
+        try {
+          gl.setRenderTarget(null);
+          gl.setClearColor(corLimpa, alpha); gl.setViewport(viewport); gl.setScissor(scissor); gl.setScissorTest(recorte);
+          gl.setRenderTarget(alvo, face, mip);
+          recuperado = true;
+        } catch { /* contexto perdido: nao anunciar quadro desenhado */ }
+        descartar(); passos = [];
+        return recuperado && !nord.contextoPerdido() && nord.desenhar(cena, camera);
+      }
     },
     redimensionar(w, h) {
       if (morto || !Number.isFinite(w) || !Number.isFinite(h)) return;
