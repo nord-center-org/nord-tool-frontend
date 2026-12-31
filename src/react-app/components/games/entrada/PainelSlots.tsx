@@ -17,6 +17,12 @@ export default function PainelSlots({conta,jogo,config,bloqueio,capturar,restaur
   const [pendente,setPendente]=useState<{slot:number;acao:"salvar"|"carregar"}|null>(null);
   const [ocupado,setOcupado]=useState(false);
   const [aviso,setAviso]=useState("");
+  const [offline,setOffline]=useState(()=>typeof navigator!=="undefined"&&!navigator.onLine);
+  useEffect(()=>{
+    const atualizar=()=>setOffline(!navigator.onLine);
+    window.addEventListener("online",atualizar);window.addEventListener("offline",atualizar);atualizar();
+    return ()=>{window.removeEventListener("online",atualizar);window.removeEventListener("offline",atualizar);};
+  },[]);
   useEffect(()=>{
     if(!conta||!jogo)return;
     let ativo=true;
@@ -49,6 +55,7 @@ export default function PainelSlots({conta,jogo,config,bloqueio,capturar,restaur
   };
   return <section className="space-y-2" aria-label="Slots da partida">
     <p className="text-xs text-slate-400">Por jogo e por conta, neste navegador. Partidas retomadas não entram no ranking. Limpar os dados do site remove estes saves.</p>
+    {offline&&<p role="status" className="rounded-lg bg-amber-300/10 p-2 text-xs text-amber-100">Sem conexão. Os saves locais continuam disponíveis neste navegador; não são sincronizados com outros aparelhos.</p>}
     {bloqueio&&<p role="status" className="rounded-lg bg-amber-300/10 p-2 text-xs text-amber-100">{bloqueio}</p>}
     <ol className="grid gap-2" aria-describedby={id}>
       {Array.from({length:QUANTIDADE_SLOTS},(_,i)=>i+1).map(i=>{
