@@ -29,7 +29,7 @@ export const PRESETS_LUZ: Readonly<Record<PresetLuz, Luz>> = {
   amanhecer: { nuvens: 0.3, elevacao: 6, azimute: 100, turbidez: 6, rayleigh: 2.6, mie: 0.006, mieG: 0.86, sol: { cor: "#ffd2a1", intensidade: 1.7 }, ceuLuz: "#ffd9c4", chaoLuz: "#3d3a4a", ambiente: 0.55, neblina: { cor: "#e7c3b4", densidade: 0.012 }, exposicao: 0.95, cor: "quente" },
   meioDia: { nuvens: 0.25, elevacao: 62, azimute: 160, turbidez: 2.5, rayleigh: 1.2, mie: 0.004, mieG: 0.8, sol: { cor: "#fff6e6", intensidade: 2.6 }, ceuLuz: "#cfe6ff", chaoLuz: "#5a5240", ambiente: 0.7, neblina: { cor: "#c9def0", densidade: 0.006 }, exposicao: 1, cor: "neutro" },
   entardecer: { nuvens: 0.35, elevacao: 3, azimute: 250, turbidez: 9, rayleigh: 3, mie: 0.009, mieG: 0.9, sol: { cor: "#ff9a5c", intensidade: 1.5 }, ceuLuz: "#ffb48a", chaoLuz: "#2f2638", ambiente: 0.5, neblina: { cor: "#d69a83", densidade: 0.014 }, exposicao: 0.9, cor: "quente" },
-  noite: { nuvens: 0.15, elevacao: -6, azimute: 200, turbidez: 1.5, rayleigh: 0.4, mie: 0.002, mieG: 0.7, sol: { cor: "#9fb7ff", intensidade: 0.55 }, ceuLuz: "#3a4a7a", chaoLuz: "#0d1018", ambiente: 0.35, neblina: { cor: "#141a2c", densidade: 0.02 }, exposicao: 0.8, cor: "noturno" },
+  noite: { nuvens: 0.15, elevacao: -6, azimute: 200, turbidez: 1.5, rayleigh: 0.4, mie: 0.002, mieG: 0.7, sol: { cor: "#bfd1ff", intensidade: 1.2 }, ceuLuz: "#97acd8", chaoLuz: "#43536e", ambiente: 1.05, neblina: { cor: "#26364d", densidade: 0.012 }, exposicao: 0.98, cor: "noturno" },
   nublado: { nuvens: 0.85, elevacao: 35, azimute: 140, turbidez: 18, rayleigh: 0.6, mie: 0.006, mieG: 0.6, sol: { cor: "#e8eaee", intensidade: 1.2 }, ceuLuz: "#d5dbe2", chaoLuz: "#4a4b4c", ambiente: 0.9, neblina: { cor: "#b7bec6", densidade: 0.016 }, exposicao: 0.95, cor: "frio" },
 };
 
@@ -38,6 +38,41 @@ export function direcaoSol(elevacao: number, azimute: number, alvo = new T.Vecto
   return alvo.setFromSphericalCoords(1, T.MathUtils.degToRad(90 - elevacao), T.MathUtils.degToRad(azimute));
 }
 
+/** Noite autoral: horizonte frio, lua alinhada à luz e estrelas discretas.
+ * O shader solar físico fica quase preto abaixo do horizonte; preservamos
+ * a atmosfera noturna sem esconder o terreno nem depender de texturas. */
+const SHADER_NOITE = `
+  varying vec3 vWorldPosition;
+  uniform vec3 sunPosition;
+  void main() {
+    vec3 dir = normalize(vWorldPosition - cameraPosition);
+    float alto = max(dir.y, 0.0);
+    vec3 nordNoite = mix(vec3(0.024,0.045,0.085), vec3(0.004,0.011,0.032), pow(alto,0.65));
+    vec2 uv = vec2(atan(dir.z,dir.x)/6.2831853+0.5, asin(clamp(dir.y,-1.0,1.0))/3.1415927+0.5)*vec2(540.0,270.0);
+    vec2 celula = floor(uv), p = fract(uv)-0.5;
+    float semente = fract(sin(dot(celula,vec2(127.1,311.7)))*43758.5453);
+    float estrela = step(0.994,semente)*(1.0-smoothstep(0.025,0.18,length(p)))*smoothstep(0.08,0.30,alto);
+    float lua = dot(dir,normalize(sunPosition));
+    nordNoite += vec3(0.38,0.48,0.70)*estrela;
+    nordNoite += vec3(0.11,0.17,0.29)*pow(max(lua,0.0),96.0);
+    nordNoite += vec3(0.65,0.75,1.0)*smoothstep(0.99972,0.9999,lua);
+    gl_FragColor = vec4(nordNoite,1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+const descartados = new WeakSet<T.Object3D>();
+function removerLuz(cena: T.Scene, o: T.Object3D) {
+  cena.remove(o);
+  if (descartados.has(o)) return;
+  descartados.add(o);
+  if (o instanceof Sky) o.dispose();
+  if (o instanceof T.DirectionalLight) {
+    o.shadow.dispose();
+    o.shadow.map = null;
+    o.shadow.mapPass = null;
+  }
+}
 export interface LuzECeu { preset: PresetLuz; ceu: Sky; sol: T.DirectionalLight; hemisferio: T.HemisphereLight; destruir(): void }
 
 /**
@@ -46,7 +81,7 @@ export interface LuzECeu { preset: PresetLuz; ceu: Sky; sol: T.DirectionalLight;
  */
 export function aplicarLuzECeu(cena: T.Scene, preset: PresetLuz, nord?: NordRender, area = 20, distancia = 30): LuzECeu {
   const l = PRESETS_LUZ[preset];
-  cena.children.filter(o => o.userData.nordLuzECeu).forEach(o => { cena.remove(o); if (o instanceof Sky) o.dispose(); });
+  cena.children.filter(o => o.userData.nordLuzECeu).forEach(o => removerLuz(cena, o));
   const ceu = new Sky();
   ceu.scale.setScalar(4500);
   const u = ceu.material.uniforms;
@@ -57,16 +92,17 @@ export function aplicarLuzECeu(cena: T.Scene, preset: PresetLuz, nord?: NordRend
   const sol = new T.DirectionalLight(l.sol.cor, l.sol.intensidade);
   sol.position.copy(dir).multiplyScalar(distancia);
   if (sol.position.y < 4) sol.position.y = 4;
+  if (preset === "noite") { ceu.material.fragmentShader = SHADER_NOITE; u.sunPosition.value.copy(sol.position).normalize(); }
   nord?.sombrear(sol, area);
   const hemisferio = new T.HemisphereLight(l.ceuLuz, l.chaoLuz, l.ambiente);
   for (const o of [ceu, sol, sol.target, hemisferio]) { o.userData.nordLuzECeu = true; cena.add(o); }
-  cena.fog = new T.FogExp2(l.neblina.cor, l.neblina.densidade);
+  const fog = new T.FogExp2(l.neblina.cor, l.neblina.densidade); cena.fog = fog;
   if (nord) nord.renderer.toneMappingExposure = l.exposicao;
   return {
     preset, ceu, sol, hemisferio,
     destruir() {
-      for (const o of [ceu, sol, sol.target, hemisferio]) cena.remove(o);
-      ceu.dispose(); sol.shadow.map?.dispose(); cena.fog = null;
+      for (const o of [ceu, sol, sol.target, hemisferio]) removerLuz(cena, o);
+      if (cena.fog === fog) cena.fog = null;
     },
   };
 }
