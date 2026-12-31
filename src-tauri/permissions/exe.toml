@@ -48,3 +48,10 @@ commands.allow = ["ponte_motores"]
 identifier = "allow-admin-executar"
 description = "Pede ao Windows para rodar, como administrador, uma ação da lista fechada do auxiliar."
 commands.allow = ["admin_executar"]
+
+# App Android companheiro (SPEC-40 E013): comandos pedidos pelo celular, recebidos no sinal de presença.
+
+[[permission]]
+identifier = "allow-companheiro-mostrar"
+description = "Traz o NordTool para a frente quando o celular pede."
+commands.allow = ["companheiro_mostrar"]
