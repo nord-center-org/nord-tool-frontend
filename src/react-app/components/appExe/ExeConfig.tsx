@@ -1,7 +1,7 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { Keyboard, Monitor } from "lucide-react";
+import { Keyboard, LifeBuoy, Monitor } from "lucide-react";
 import { invocadorExe } from "@/react-app/utils/appExe";
-import { atalhoDoTeclado, buscarPreferencias, definirAtalho, definirInicio, motivoDoErro, mostrarAtalho, type PreferenciasExe } from "@/react-app/utils/preferenciasExe";
+import { atalhoDoTeclado, buscarPreferencias, criarPontoRestauracao, definirAtalho, definirInicio, motivoDoErro, mostrarAtalho, type PreferenciasExe } from "@/react-app/utils/preferenciasExe";
 
 /** Configurações → NordTool para Windows (SPEC-40 E006). Só aparece dentro do exe. */
 export default function ExeConfig({ aoMudar }: { aoMudar?: () => void }) {
@@ -39,6 +39,17 @@ export default function ExeConfig({ aoMudar }: { aoMudar?: () => void }) {
     }
   };
 
+  const pontoRestauracao = async () => {
+    setAviso("Confirme no Windows para criar o ponto de restauração…");
+    try {
+      await criarPontoRestauracao(invocar);
+      setAviso("Ponto de restauração criado. Ele aparece em \"Restauração do sistema\" no Windows.");
+      aoMudar?.();
+    } catch (e) {
+      setAviso(`O ponto de restauração não foi criado: ${motivoDoErro(e)}.`);
+    }
+  };
+
   const aoApertar = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (!gravando) return;
     e.preventDefault();
@@ -70,6 +81,11 @@ export default function ExeConfig({ aoMudar }: { aoMudar?: () => void }) {
         </button>
         {prefs.atalho && <button type="button" className={botao} onClick={() => salvarAtalho(null)}>Desligar atalho</button>}
         {prefs.atalho !== prefs.padrao && <button type="button" className={botao} onClick={() => salvarAtalho(prefs.padrao)}>Usar {mostrarAtalho(prefs.padrao)}</button>}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <LifeBuoy className="h-4 w-4 text-slate-500" />
+        <span className="text-sm text-slate-700">Ponto de restauração do Windows, para voltar o PC a como está agora.</span>
+        <button type="button" className={botao} onClick={pontoRestauracao}>Criar agora</button>
       </div>
       {aviso && <p role="status" className="text-sm text-slate-600">{aviso}</p>}
     </section>

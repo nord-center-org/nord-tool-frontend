@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atalhoDoTeclado, buscarPreferencias, definirAtalho, lerPreferencias, motivoDoErro, mostrarAtalho } from "./preferenciasExe.ts";
+import { atalhoDoTeclado, buscarPreferencias, criarPontoRestauracao, definirAtalho, lerPreferencias, motivoDoErro, mostrarAtalho } from "./preferenciasExe.ts";
 
 const tecla = (code: string, mods: Partial<Record<"ctrlKey" | "altKey" | "shiftKey" | "metaKey", boolean>> = {}) =>
   ({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...mods });
@@ -35,4 +35,10 @@ test("fala com os comandos do exe e repassa o motivo do erro", async () => {
   assert.equal(await buscarPreferencias(async () => { throw new Error("fora do exe"); }), null);
   assert.equal(motivoDoErro("esse atalho já é usado por outro programa"), "esse atalho já é usado por outro programa");
   assert.equal(motivoDoErro(undefined), "não deu para salvar agora");
+});
+
+test("pede o ponto de restauração ao auxiliar de administrador com a ação da lista", async () => {
+  let pedido: unknown;
+  await criarPontoRestauracao(async (c, a) => { pedido = [c, a]; return null; });
+  assert.deepEqual(pedido, ["admin_executar", { acao: { acao: "ponto-restauracao", descricao: "Feito pelo NordTool" } }]);
 });
