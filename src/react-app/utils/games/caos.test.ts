@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sementeDoRng } from "./rngEstado.ts";
 import { serializar } from "./espelho.ts";
+import { codificarEstadoNativo, decodificarEstadoNativo } from "../../components/games/comum/estadoSlotNativo.ts";
 import { POSTOS, RUA, RAIO_DERBY, TAMANHO, centro, cruzamento, entradaCaos, novaPartidaCaos, hudCaos, passoCaos, pontosCaos, type EstadoCaos } from "./caos.ts";
 
 const P = { direcao: null, a: false, b: false } as const;
@@ -207,4 +208,20 @@ test("quadro público de oito vagas em Fuga cabe no relay sem cortar eventos",()
   max=Math.max(max,Buffer.byteLength(JSON.stringify(quadro)));ev=[];
  }
  assert.ok(max>0&&max<46*1024,"maior quadro bytes "+max);
+});
+test("slot Caos retoma RNG, carros, objetivos e continuidade em quatro modos",()=>{
+  for(const modo of ["fuga","entregas","derby","corrida"] as const){
+    const e=novaPartidaCaos({modo,cidade:"porto",semente:48,jogadores:Array.from({length:8},(_,i)=>({bot:i===0?null:"dificil" as const}))});
+    const entradas=(t:number)=>e.carros.map((_,i)=>({...P,direcao:i===0?(t%120<60?"direita" as const:"baixo" as const):null,eixoX:i===0?1:0,eixoY:i===0&&t%120>=60?1:0,a:i===0&&t%91<40,b:i===0&&t%113<15}));
+    for(let i=0;i<240&&!e.terminado;i++)passoCaos(e,entradas(i));
+    const slot=codificarEstadoNativo(e),restaurado=decodificarEstadoNativo(slot) as EstadoCaos;
+    assert.equal(JSON.stringify(restaurado),JSON.stringify(e),modo);
+    assert.equal(sementeDoRng(restaurado.sorteio),sementeDoRng(e.sorteio));
+    for(let i=240;i<1020&&!e.terminado;i++){
+      const v=entradas(i);passoCaos(e,v);passoCaos(restaurado,v);
+      if(i%120===0)assert.equal(JSON.stringify(restaurado),JSON.stringify(e),modo+" tick "+i);
+    }
+    assert.equal(JSON.stringify(restaurado),JSON.stringify(e),modo);
+    assert.equal(sementeDoRng(restaurado.sorteio),sementeDoRng(e.sorteio));
+  }
 });
