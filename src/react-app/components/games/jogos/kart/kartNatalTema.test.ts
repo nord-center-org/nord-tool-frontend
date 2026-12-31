@@ -5,7 +5,7 @@ import { texturaAsfalto } from "./kartNatalTema.ts";
 
 test("o asfalto conserva as cores sRGB no Canvas sem dupla decodificacao", () => {
   const anterior = Object.getOwnPropertyDescriptor(globalThis, "document");
-  let pixels = new Uint8ClampedArray(0);
+  let pixels: Uint8ClampedArray = new Uint8ClampedArray(0);
   Object.defineProperty(globalThis, "document", { configurable:true, value: {
     createElement: () => ({ width:0, height:0, getContext: () => ({
       createImageData: (w:number,h:number) => ({ data:new Uint8ClampedArray(w*h*4) }),
