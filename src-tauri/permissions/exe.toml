@@ -104,5 +104,5 @@ commands.allow = ["explorador_copiar", "explorador_mover", "explorador_renomear"
 
 [[permission]]
 identifier = "allow-compactados"
-description = "Mostra o conteúdo e extrai arquivos ZIP, 7z, RAR e TAR das pastas da pessoa com o extrator do Windows."
-commands.allow = ["compactados_listar", "compactados_extrair", "compactados_pendente", "compactados_menu_ligado", "compactados_menu"]
+description = "Mostra o conteúdo, extrai, compacta e testa arquivos ZIP, 7z, RAR e TAR das pastas da pessoa com o extrator do Windows."
+commands.allow = ["compactados_listar", "compactados_extrair", "compactados_pendente", "compactados_menu_ligado", "compactados_menu", "compactados_compactar", "compactados_testar"]
