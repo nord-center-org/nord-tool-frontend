@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2026-12-31-chamar-computador",
+    data: "2026-12-31",
+    titulo: "Chame o computador pelo celular",
+    texto: "Em Meu computador, o botão Trazer para a frente faz o NordTool para Windows aparecer na tela daquele computador em até um minuto. Dá para desligar isso nas Configurações do NordTool para Windows.",
+    onde: { rotulo: "Configurações → Meu computador", caminho: "/conta/computadores" },
+  },
+  {
     id: "2026-12-31-meu-computador",
     data: "2026-12-31",
     titulo: "Meu computador",

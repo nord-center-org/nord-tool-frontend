@@ -66,6 +66,22 @@ export async function montarPresenca(invocar: Invocar, guardado: Guardado | unde
   };
 }
 
+/** Comandos que o celular ou o site podem pedir ao Exe (lista fechada, igual à do backend) e o comando nativo de cada um. */
+export const COMANDOS_EXE: Record<string, string> = { MOSTRAR_NORDTOOL: "companheiro_mostrar" };
+
+/** Roda os comandos que vieram na resposta do sinal; ignora o que não está na lista e segue se um falhar. */
+export async function executarComandos(invocar: Invocar, resposta: unknown): Promise<string[]> {
+  const pedidos = (resposta as { cdComandos?: unknown } | null)?.cdComandos;
+  if (!Array.isArray(pedidos)) return [];
+  const feitos: string[] = [];
+  for (const c of new Set(pedidos.filter((x): x is string => typeof x === "string"))) {
+    const nativo = COMANDOS_EXE[c];
+    if (!nativo) continue;
+    try { await invocar(nativo); feitos.push(c); } catch { /* permissão desligada nas Configurações ou falha: fica no registro do Exe */ }
+  }
+  return feitos;
+}
+
 /**
  * Manda o sinal agora e a cada minuto até a função devolvida ser chamada. Falha de rede só espera o próximo sinal;
  * `enviar` recebe a presença montada de novo a cada vez, para um nome trocado aparecer no sinal seguinte.
@@ -79,7 +95,9 @@ export function iniciarPresenca(
   let parado = false;
   const sinal = async () => {
     if (parado) return;
-    try { await enviar(await montarPresenca(invocar, guardado)); } catch { /* sem rede: tenta no próximo minuto */ }
+    try {
+      await executarComandos(invocar, await enviar(await montarPresenca(invocar, guardado)));
+    } catch { /* sem rede: tenta no próximo minuto */ }
   };
   void sinal();
   const id = relogio.setInterval(() => { void sinal(); }, INTERVALO_MS);

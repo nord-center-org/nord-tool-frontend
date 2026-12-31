@@ -23,6 +23,7 @@ pub const ATALHO_PADRAO: &str = "Ctrl+Alt+N";
 const JANELA: &str = "principal";
 /// O módulo desta etapa na ponte (`ponte.json`).
 const MODULO: &str = "exe";
+const MODULO_COMPANHEIRO: &str = "companheiro";
 const ARQUIVO: &str = "preferencias.json";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -302,6 +303,16 @@ pub fn ponte_desfazer(app: AppHandle, id: u64) -> Result<(), String> {
         None => return Err("essa ação não tem como ser desfeita".into()),
     }
     ponte::marcar_desfeita(&p, id)
+}
+
+/// Comando pedido pelo celular ou pelo site (SPEC-40 E013): traz o NordTool para a frente. Passa pela ponte da
+/// E007 (módulo `companheiro`, permissão `nuvem`), que a pessoa pode desligar nas Configurações, e entra no registro.
+#[tauri::command]
+pub fn companheiro_mostrar(app: AppHandle) -> Result<(), String> {
+    let p = pasta(&app)?;
+    ponte::exigir(&ponte::CATALOGO, &p, MODULO_COMPANHEIRO, "nuvem")?;
+    mostrar(&app);
+    ponte::registrar(&p, MODULO_COMPANHEIRO, "nuvem", "O celular trouxe o NordTool para a frente".into(), None).map(|_| ())
 }
 
 #[cfg(test)]

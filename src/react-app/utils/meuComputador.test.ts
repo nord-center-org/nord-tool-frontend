@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { descreverUltimoSinal, estadoDoComputador, temVersaoMinima, type Computador } from './meuComputador.ts';
+import { descreverUltimoSinal, estadoDoComputador, podeChamar, temVersaoMinima, type Computador } from './meuComputador.ts';
 
 const agora = new Date('2026-12-31T12:00:00Z');
 
@@ -30,4 +30,15 @@ test('estado: atualizar vem antes de online', () => {
   assert.deepEqual(estadoDoComputador(base), { texto: 'Online', tom: 'ok' });
   assert.deepEqual(estadoDoComputador({ ...base, inOnline: false }), { texto: 'Offline', tom: 'neutro' });
   assert.equal(estadoDoComputador({ ...base, inAbaixoDaMinima: true }).tom, 'alerta');
+});
+
+test('trazer para a frente: só outro computador online e sem pedido esperando', () => {
+  const c: Computador = {
+    cdAparelho: 'lugia', nmAparelho: 'Lugia', cdVersao: '0.1.0', cdPlataforma: 'exe',
+    dhUltimaPresenca: '2026-12-31T12:00:00Z', inOnline: true, inAbaixoDaMinima: false,
+  };
+  assert.equal(podeChamar(c, null), true);
+  assert.equal(podeChamar(c, 'lugia'), false);
+  assert.equal(podeChamar({ ...c, inOnline: false }, null), false);
+  assert.equal(podeChamar({ ...c, cdComandos: ['MOSTRAR_NORDTOOL'] }, null), false);
 });
