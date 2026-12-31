@@ -16,6 +16,7 @@ export function consumidoresPublicos({ paths, referencias, ids }) {
     }
   }
   for (const path of paths) {
+    if(path === "favicon.ico") { incluir(path,ids); continue; }
     if (!path.startsWith(RAIZ)) continue;
     const rel = path.slice(RAIZ.length);
     if (ROM.test(rel)) { erros.push(`arquivo de mídia/ROM/arquivo binário não permitido no player: ${path}`); continue; }
@@ -51,7 +52,7 @@ export function referenciasPublicas(texto, paths, consumidores) {
 export function midiasInline(texto) {
   return [...texto.matchAll(/data:(?:(?:image|audio|video|font|model)\/[a-z0-9.+-]+|application\/(?:font-woff2?|x-font-ttf|octet-stream))(?:;[^,\s"'`]+)*,[^\s"'`)]{1,}/gi)].filter(m => !/^\$\{[a-z_$][\w$]*\}$/i.test(m[0].slice(m[0].indexOf(",")+1))).map(m => ({ indice: m.index, mime: m[0].slice(0,m[0].indexOf(",")), bytes: Buffer.byteLength(m[0]) }));
 }
-const E_TEXTO = /\.(?:m?js|css|html)$/i;
+const E_TEXTO = /\.(?:m?js|css|html|webmanifest|json)$/i;
 export const eTextoPublico = p => typeof p === "string" && E_TEXTO.test(p);
 export function consumidorPastaPublica(p, ids) {
   const pasta=p.startsWith(RAIZ)?p.slice(RAIZ.length).split("/")[0]:null;

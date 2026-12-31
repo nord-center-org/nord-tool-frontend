@@ -33,3 +33,8 @@ test("inventário real cobre caminho relativo nu e url CSS sem aspas",t=>{
  }
  const r=inventariarMidias(f);assert.ok(r.midias.some(x=>x.path==="public/shared/texture.png"));assert.ok(r.midias.some(x=>x.path==="public/shared/tile.hdr"));assert.match(r.erros.join(),/missing.webp/);
 });
+test("inventário real acompanha ícones do webmanifest e favicon implícito",t=>{
+ const f=fixture(t);f.write(f.dist,"index.html",`<link rel="manifest" href="/manifest.webmanifest?v=8">`);
+ for(const root of [f.repo+"/public",f.dist]){f.write(root,"manifest.webmanifest",`{"icons":[{"src":"/icones/app.png"}]}`);f.write(root,"icones/app.png","icone");f.write(root,"favicon.ico","fav");}
+ const r=inventariarMidias(f);assert.ok(r.midias.some(x=>x.path==="public/icones/app.png"));assert.ok(r.midias.some(x=>x.path==="public/favicon.ico"));assert.deepEqual(r.erros,[]);
+});
