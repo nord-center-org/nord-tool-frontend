@@ -38,3 +38,29 @@ test("destruir durante downloads cancela antes de montar contexto nativo",async(
  const pronto=v.preparar(3);await new Promise(setImmediate);assert.equal(v.estado,"carregando");assert.ok(signal&&!signal.aborted);
  v.destruir();assert.ok(signal.aborted);resolve();await pronto;assert.equal(v.estado,"destruido");assert.equal(b.contagem.load,0);assert.equal(b.contagem.releaseContext,0);
 });
+test("desligar nativo durante download aborta geração antiga, reativação monta uma vez",async()=>{
+ const b=bancada();let signal:AbortSignal|undefined,resolve!:()=>void,primeira=true;
+ const pendente=new Promise<void>(r=>{resolve=r;});
+ const v=criarEffekseerNord(b.renderer,fontes,async()=>b.r,async(nome,_url,s)=>{
+   if(primeira){signal=s;await pendente;}return carregarBinario(nome);
+ });
+ const anterior=v.preparar(1);await new Promise(setImmediate);
+ assert.ok(signal&&!signal.aborted);v.mudarNivel(0);assert.ok(signal.aborted);assert.equal(v.estado,"inativo");
+ primeira=false;const atual=v.preparar(1);resolve();await Promise.all([anterior,atual]);
+ assert.equal(v.estado,"pronto");assert.equal(b.contagem.load,7);
+ v.mudarNivel(0);assert.equal(b.contagem.releaseContext,1);assert.equal(v.estado,"inativo");
+ await v.preparar(1);assert.equal(b.contagem.load,14);v.destruir();assert.equal(b.contagem.releaseContext,2);
+});
+
+test("fallback personalizado, opacidade limitada e reset não duplicam efeito",async()=>{
+ const b=bancada(),cena=new T.Scene(),v=criarParticulasNordRender(b.renderer,cena,fontes,async()=>b.r,1,8,carregarBinario,{nativo:false,opacidadeMax:.55});
+ await v.preparar();assert.equal(b.contagem.load,0);
+ assert.equal(v.disparar("faisca",[0,0,0]),"fallback");v.passo(1/60);
+ const pontos=cena.children[0] as T.Points;assert.ok(pontos.geometry.drawRange.count>0);
+ assert.ok(pontos.geometry.attributes.aOp.getX(0)<=.55);
+ v.limpar();assert.equal(v.particulasFallback,0);assert.equal(pontos.geometry.drawRange.count,0);
+ v.definirNativo(true);await v.preparar();assert.equal(v.disparar("faisca",[0,0,0]),"effekseer");
+ assert.equal(v.particulasFallback,0);assert.equal(v.desenhar(new T.Camera()),true);
+ v.definirNativo(false);assert.equal(v.ativos,0);assert.equal(v.desenhar(new T.Camera()),false);
+ v.destruir();assert.equal(cena.children.length,0);
+});

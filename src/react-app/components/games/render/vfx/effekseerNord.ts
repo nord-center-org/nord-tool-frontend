@@ -35,7 +35,7 @@ const seguro = (n: NivelQualidade): NivelQualidade => n === 1 || n === 2 || n ==
 export function criarEffekseerNord(renderer: WebGLRenderer, fontes: FontesNord, carregar: CarregarEffekseerNord, carregarEfeito:CarregarEfeitoNord=carregarBinario) {
   let runtime: RuntimeEffekseerNord | undefined, contexto: ContextoEffekseerNord | undefined;
   let estado: "inativo" | "carregando" | "pronto" | "falha" | "destruido" = "inativo";
-  let nivel: NivelQualidade = 0;
+  let nivel: NivelQualidade = 0, geracao=0;
   const carregados = new Map<EfeitoNord, object>(), prontos = new Set<EfeitoNord>(), handles = new Set<HandleNord>();
   let aquecimento: Promise<void> | undefined;
   let requisicoes:AbortController|undefined;
@@ -47,15 +47,17 @@ export function criarEffekseerNord(renderer: WebGLRenderer, fontes: FontesNord, 
   }
   function falhar() { if (estado === "destruido") return; estado = "falha"; liberar(); }
   function mudarNivel(valor: NivelQualidade) {
-    const n = seguro(valor); if (n < nivel) limpar(); nivel = n;
+    const n = seguro(valor); if(estado==="destruido")return;
+    if (n < nivel) limpar(); nivel = n;
+    if(n===0&&(estado==="carregando"||estado==="pronto")){geracao++;estado="inativo";aquecimento=undefined;liberar();}
   }
   function preparar(valor: NivelQualidade): Promise<void> {
     if (estado === "destruido") return Promise.resolve();
     mudarNivel(valor); if (!nivel || estado === "falha") return Promise.resolve();
     if (aquecimento) return aquecimento;
-    estado = "carregando";
+    estado = "carregando"; const id=++geracao;
     aquecimento = Promise.resolve().then(carregar).then(async r => {
-      if (estado !== "carregando") return;
+      if (estado !== "carregando"||id!==geracao||!nivel) return;
       // O runtime inicia XHR por conta propria se receber URL. Baixar antes de criar
       // contexto e entregar ArrayBuffer elimina callbacks nativos apos Terminate.
       const ctrl = requisicoes = new AbortController();
@@ -64,7 +66,7 @@ export function criarEffekseerNord(renderer: WebGLRenderer, fontes: FontesNord, 
         try{const b=await carregarEfeito(nome,fontes[nome],ctrl.signal);return !ctrl.signal.aborted&&b instanceof ArrayBuffer&&b.byteLength>0&&b.byteLength<=65536?{nome,b}:null;}catch{return null;}
       }));
       clearTimeout(timer); if(requisicoes===ctrl)requisicoes=undefined;
-      if(estado!=="carregando")return;
+      if(estado!=="carregando"||id!==geracao||!nivel)return;
       if(renderer.getContext().isContextLost()||!binarios.some(Boolean)){falhar();return;}
       runtime=r; const c=contexto=r.createContext();
       try{
@@ -76,7 +78,7 @@ export function criarEffekseerNord(renderer: WebGLRenderer, fontes: FontesNord, 
         }
       }finally{renderer.resetState();}
       if (estado === "carregando") { if (prontos.size) estado = "pronto"; else falhar(); }
-    }).catch(falhar);
+    }).catch(()=>{if(id===geracao)falhar();});
     return aquecimento;
   }
   function disparar(nome: EfeitoNord, origem: readonly [number, number, number]): boolean {
@@ -95,5 +97,5 @@ export function criarEffekseerNord(renderer: WebGLRenderer, fontes: FontesNord, 
     try { if (renderer.getContext().isContextLost()) { falhar(); return false; } contexto.setProjectionMatrix(camera.projectionMatrix.elements); contexto.setCameraMatrix(camera.matrixWorldInverse.elements); contexto.draw(); return true; }
     catch { falhar(); return false; } finally { renderer.resetState(); }
   }
-  return { preparar, mudarNivel, disparar, passo, desenhar, limpar, get estado() { return estado; }, get ativos() { return handles.size; }, get disponiveis() { return [...prontos]; }, destruir() { if (estado === "destruido") return; estado = "destruido"; liberar(); } };
+  return { preparar, mudarNivel, disparar, passo, desenhar, limpar, get estado() { return estado; }, get ativos() { return handles.size; }, get disponiveis() { return [...prontos]; }, destruir() { if (estado === "destruido") return; estado = "destruido"; geracao++; liberar(); } };
 }
