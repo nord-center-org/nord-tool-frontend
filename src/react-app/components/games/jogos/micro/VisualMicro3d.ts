@@ -1,16 +1,22 @@
 import * as T from "three";
+import { criarNordRender } from "../../render/nordRender";
+import { ControleQualidade, PERFIS, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { criarPosNordRender, type PosNordRender } from "../../render/posNordRender";
+import { LUZ_MICRO } from "./luzMicro";
 import { MICRO_LARGADA, MICRO_MEIA_PISTA, PISTAS_MICRO, alturaVisualMicro, desvioPistaMicro, pontoPistaMicro, trechoMicro, type PistaMicro } from "@/react-app/utils/games/microCorrida";
 
 const TAU = Math.PI * 2;
 const N = 192;
 type Pose = { x: number; y: number; angulo: number; turbo: boolean; fora: boolean; impacto: number };
 
-export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores: string[]) {
-  let renderer: T.WebGLRenderer;
-  try {
-    renderer = new T.WebGLRenderer({ alpha: false, antialias: true, powerPreference: "low-power" });
-  } catch { return null; }
-  const tela = renderer.domElement;
+export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores: string[], previa = false) {
+  const luz = LUZ_MICRO[pista];
+  const criado = criarNordRender({ sombras: !previa, dinamica: !previa, exposicao: luz.exposicao, antialias: true, powerPreference: "high-performance" });
+  if (!criado) return null;
+  const nord = criado;
+  const { tela, renderer } = nord;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  tela.dataset.clima = luz.clima;
   tela.className = "pointer-events-none absolute inset-0 rounded-xl";
   tela.setAttribute("aria-hidden", "true");
   caixa.prepend(tela);
@@ -21,16 +27,20 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
   // Sem perspectiva: o tamanho na tela não muda com a distância. A leve inclinação revela as laterais.
   camera.position.set(0, 2.8, .50);
   camera.lookAt(0, 0, 0);
-  const sol = new T.DirectionalLight(0xffedda, 2.35);
-  sol.position.set(-.9, 1.7, -1.0);
-  scene.add(sol, new T.HemisphereLight(0xc5e9ff, 0x63744c, 1.25));
-  renderer.toneMapping = T.NoToneMapping;
+  const sol = new T.DirectionalLight(luz.sol, luz.forca);
+  sol.position.set(...luz.posicao);
+  const fill = new T.DirectionalLight(luz.adicional, luz.preenchimento);
+  fill.position.set(-luz.posicao[0], .7, -luz.posicao[2]);
+  scene.add(sol, fill, new T.HemisphereLight(luz.ceu, luz.terra, luz.ambiente));
+  nord.sombrear(sol, 1.6);
+  // A pista usa unidades normalizadas: bias de metros do renderer comum seria grande demais.
+  sol.shadow.bias = -.00035; sol.shadow.normalBias = .0016; sol.shadow.radius = 3;
 
   const geometrias = new Set<T.BufferGeometry>();
   const materiais = new Set<T.Material>();
   const geom = <G extends T.BufferGeometry>(g: G) => { geometrias.add(g); return g; };
   const mat = (color: string | number, roughness = .8) => {
-    const m = new T.MeshStandardMaterial({ color, roughness, side: T.DoubleSide });
+    const m = new T.MeshStandardMaterial({ color, roughness, side: T.DoubleSide, shadowSide: T.FrontSide });
     materiais.add(m); return m;
   };
   const basico = (color: string | number, opacity = 1) => {
@@ -39,6 +49,8 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
   };
   function mesh(g: T.BufferGeometry, m: T.Material, grupo: T.Object3D, x: number, y: number, z: number) {
     const objeto = new T.Mesh(g, m);
+    objeto.receiveShadow = m instanceof T.MeshStandardMaterial;
+    objeto.castShadow = objeto.receiveShadow && ["BoxGeometry", "ConeGeometry", "CylinderGeometry"].includes(g.type);
     objeto.position.set(x, y, z); grupo.add(objeto); return objeto;
   }
   const caixaBase = geom(new T.BoxGeometry(1, 1, 1));
@@ -224,25 +236,50 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
     return { porta, modelo, fogo, rastro, corpo };
   });
 
-  let w = 1, h = 1, perdido = false;
-  const perder = (e: Event) => { e.preventDefault(); perdido = true; tela.hidden = true; };
-  const voltar = () => { perdido = false; tela.hidden = false; };
+  let w = 1, h = 1, ultimoQuadro = 0, morto = false;
+  let pos: PosNordRender | null = null, armazenamento: Storage | null = null;
+  // A vitrine roda propositalmente a 30 FPS; nunca usar essa cadência para medir o aparelho.
+  if (!previa) try { armazenamento = window.localStorage; } catch { /* modo privado: qualidade só nesta partida */ }
+  const ajustarPerfil = (nivel: NivelQualidade) => {
+    nord.definirPerfil(PERFIS[nivel], scene);
+    // Sombra de contato barata permanece na baixa; nos outros níveis só um reforço discreto.
+    sombra.opacity = PERFIS[nivel].sombras ? .12 : .30;
+    tela.dataset.qualidade = nivel;
+    try { pos?.definirNivel(nivel); } catch { pos?.destruir(); pos = null; }
+  };
+  const qualidade = previa ? null : new ControleQualidade(armazenamento,
+    chaveAparelho(navigator.userAgent, screen.width, screen.height, window.devicePixelRatio || 1), ajustarPerfil);
+  const nivel = qualidade?.nivel ?? "baixa";
+  ajustarPerfil(nivel);
+  if (!previa) try { pos = criarPosNordRender(nord, scene, camera, nivel, {
+    cor: luz.cor, bloom: { forca: .17, raio: .2, limiar: 1.1 }, vinheta: { forca: .10, suavidade: .4 },
+  }); } catch { pos = null; }
+  const reiniciarMedicao = () => { ultimoQuadro = 0; };
+  const perder = () => { tela.hidden = true; reiniciarMedicao(); };
+  const voltar = () => { reiniciarMedicao(); };
   tela.addEventListener("webglcontextlost", perder);
   tela.addEventListener("webglcontextrestored", voltar);
+  document.addEventListener("visibilitychange", reiniciarMedicao);
+  function ajustarBuffer(dtMs?: number) {
+    if (nord.ajustar(w, h, dtMs)) {
+      tela.style.width = `${w}px`; tela.style.height = `${h}px`;
+      try { pos?.redimensionar(w, h); } catch { pos?.destruir(); pos = null; }
+    }
+  }
   const proj = new T.Vector3();
   const alturaCarro = (x: number, y: number) =>
     Math.abs(desvioPistaMicro(pista, x, y)) <= b + .003 ? alturaVisualMicro(pista, Math.atan2(y - .5, x - .5)) : 0;
   return {
-    redimensionar(largura: number, altura: number, dpr: number) {
+    redimensionar(largura: number, altura: number) {
       w = largura; h = altura;
       const unidade = Math.min(w, h), escala = .53;
       camera.left = -escala * w / unidade; camera.right = escala * w / unidade;
       camera.top = escala * h / unidade; camera.bottom = -escala * h / unidade;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(dpr, 1.35)); renderer.setSize(w, h);
+      ajustarBuffer();
     },
     desenhar(poses: Pose[]) {
-      if (perdido || renderer.getContext().isContextLost()) return false;
+      if (morto || nord.contextoPerdido() || renderer.getContext().isContextLost()) { tela.hidden = true; return false; }
       poses.forEach((p, i) => {
         const model = carros[i]; if (!model) return;
         model.porta.position.set(p.x - .5, alturaCarro(p.x, p.y), p.y - .5);
@@ -250,18 +287,27 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
         model.corpo.emissive.setHex(p.impacto > 5 ? 0x8e2215 : 0x000000);
         model.fogo.visible = p.turbo; model.rastro.visible = p.fora && !p.turbo;
       });
-      renderer.render(scene, camera);
-      return true;
+      const agora = performance.now(), dtMs = ultimoQuadro && !document.hidden ? agora - ultimoQuadro : 0;
+      ultimoQuadro = document.hidden ? 0 : agora;
+      qualidade?.registrar(dtMs, !document.hidden); ajustarBuffer(dtMs || undefined);
+      // O pós já faz fallback direto recuperando o framebuffer; não tente renderizar novamente se falhar.
+      const desenhou = pos ? pos.desenhar() : nord.desenhar(scene, camera);
+      tela.hidden = !desenhou;
+      return desenhou;
     },
     telaPara(x: number, y: number) {
       proj.set(x - .5, .035 + alturaCarro(x, y), y - .5).project(camera);
       return { x: (proj.x + 1) * w / 2, y: (1 - proj.y) * h / 2 };
     },
     destruir() {
+      if (morto) return;
+      morto = true;
       tela.removeEventListener("webglcontextlost", perder);
       tela.removeEventListener("webglcontextrestored", voltar);
+      document.removeEventListener("visibilitychange", reiniciarMedicao);
+      pos?.destruir(); sol.shadow.dispose();
       geometrias.forEach(g => g.dispose()); materiais.forEach(m => m.dispose());
-      renderer.dispose(); tela.remove();
+      nord.destruir();
     },
   };
 }
