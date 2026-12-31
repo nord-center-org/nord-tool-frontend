@@ -65,9 +65,11 @@ export function forcaCartaTruco(c: CartaTruco, variante: VarianteTruco, manilha:
   return VALORES.indexOf(c.valor) + 1;
 }
 
+/** Sorteio de carta sem semente previsivel pelo horario da partida online. Rejeita modulo enviesado. */
+export function sortearIndiceTrucoSeguro(limite:number){if(!Number.isSafeInteger(limite)||limite<1||limite>40)throw RangeError("Limite de sorteio invalido");const faixa=2**32-((2**32)%limite),u=new Uint32Array(1);do{crypto.getRandomValues(u);}while(u[0]>=faixa);return u[0]%limite;}
 export function criarEstadoTruco(op: {
   semente: number; variante?: VarianteTruco; jogadores?: 2 | 4 | 6 | 8;
-  alvo?: number; placar?: [number, number]; dealer?: number; mao?: number;
+  alvo?: number; placar?: [number, number]; dealer?: number; mao?: number; sortearIndice?:(limite:number)=>number;
 }): EstadoTruco {
   const variante = op.variante ?? "paulista";
   const jogadores = op.jogadores ?? 4;
@@ -75,7 +77,8 @@ export function criarEstadoTruco(op: {
   const aleatorio = rng(op.semente);
   const baralho = criarBaralhoTruco();
   for (let i = baralho.length - 1; i > 0; i--) {
-    const j = Math.floor(aleatorio() * (i + 1));
+    const j=op.sortearIndice?op.sortearIndice(i+1):Math.floor(aleatorio()*(i+1));
+    if(!Number.isSafeInteger(j)||j<0||j>i)throw RangeError("Indice de embaralhamento invalido");
     [baralho[i], baralho[j]] = [baralho[j], baralho[i]];
   }
   const maos = Array.from({ length: jogadores }, () => [] as CartaTruco[]);
@@ -187,10 +190,18 @@ export function aplicarAcaoTruco(estado: EstadoTruco, acao: AcaoTruco): EstadoTr
   return e;
 }
 
-export function proximaMaoTruco(estado: EstadoTruco, semente: number): EstadoTruco {
+export function proximaMaoTruco(estado: EstadoTruco, semente: number, sortearIndice?:(limite:number)=>number): EstadoTruco {
   if (!estado.encerrada || estado.vencedor !== null) return estado;
   return criarEstadoTruco({
-    semente, variante: estado.variante, jogadores: estado.jogadores, alvo: estado.alvo,
+    semente,sortearIndice, variante: estado.variante, jogadores: estado.jogadores, alvo: estado.alvo,
     placar: [...estado.placar], dealer: (estado.dealer + 1) % estado.jogadores, mao: estado.mao + 1,
   });
+}
+
+/** Projeção por vaga: sem estado privado de outros jogadores, nem metadados futuros por espalhamento. */
+export function quadroTrucoPrivado(e:EstadoTruco,para:number):EstadoTruco&{contagem:number[]}{
+ return {variante:e.variante,jogadores:e.jogadores,alvo:e.alvo,placar:[...e.placar],mao:e.mao,dealer:e.dealer,vira:{...e.vira},manilha:e.manilha,
+  maos:e.maos.map((m,i)=>i===para?m.map(c=>({...c})):[]),contagem:e.maos.map(m=>m.length),proximo:e.proximo,
+  vazas:e.vazas.map(v=>({timeVencedor:v.timeVencedor,jogadas:v.jogadas.map(j=>({jogador:j.jogador,coberta:j.coberta,carta:j.coberta||!j.carta?null:{...j.carta}}))})),
+  valorAposta:e.valorAposta,valorAceito:e.valorAceito,pedidaPor:e.pedidaPor,pendente:e.pendente,encerrada:e.encerrada,vencedor:e.vencedor,ultimoEvento:e.ultimoEvento};
 }
