@@ -1,0 +1,5 @@
+# NordGames: sete efeitos autorais
+
+Effekseer 1.80.8, mesma distribuicao oficial MIT ja preservada no candidato Wilddraw; hashes em `vendor/effekseer/PROVENANCE.md`. Nao ha efeito, textura, musica ou modelo de amostra de terceiros. Cada projeto e binario foi criado usando o Core API do editor, por `Program.cs`; as formas, cores e trajetorias sao procedurais. Nenhum efeito interfere em hitbox, dano, RNG ou estado da partida.
+
+Reproduzir com SDK .NET 9 e editor oficial 1.80.8: `dotnet build NordGamesEffect.csproj -p:EffekseerEditorDir=<bin>` e `dotnet bin/Debug/net9.0/NordGamesEffect.dll <bin> <nome> <saida.efkproj>`; exportar no editor CLI `-cui -in <saida.efkproj> -o <saida.efkefc> -e <saida.efk>`. Nomes: poeira, faisca, fumaca, chuva, agua, explosao, confete. O arquivo .efkefc de exportacao nao e distribuido. Verificar hashes e render de cada efeito, qualidade baixa, falha de WASM e contexto perdido. Nunca usar os efeitos de amostra do editor.
