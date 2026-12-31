@@ -63,6 +63,12 @@ function verificarFim(e: EstadoKart) {
   if (e.modo === "gp") {
     const todosChegaram = e.karts.every(k => k.posicao !== null) || (humanos.length > 0 && humanos.every(k => k.posicao !== null));
     if (e.karts.length === 1) { if (e.karts[0].posicao !== null) return terminar(e, e.karts[0].tempo! <= e.meta ? 0 : null); if (e.passo > e.meta * 2) return terminar(e, null); return; }
+    // Em GP de demonstração/autônomo, os bots podem cruzar de verdade após o limite original.
+    // Mantém o encerramento humano e o prazo de 15s; somente estende a corrida de bots incompleta, uma vez.
+    if (!todosChegaram && humanos.length === 0 && e.fimEm !== null && e.passo >= e.fimEm) {
+      const primeiro = Math.min(...e.karts.flatMap(k => k.tempo === null ? [] : [k.tempo]));
+      if (Number.isFinite(primeiro)) e.fimEm = Math.max(e.fimEm, primeiro + 45 * 60);
+    }
     if (todosChegaram || (e.fimEm !== null && e.passo >= e.fimEm)) {
       const pos = classificacao(e);
       return terminar(e, pos.indexOf(1));
