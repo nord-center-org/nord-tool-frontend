@@ -1,6 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { chanfroPredioCaos } from "./luzCaos.ts";
+import { MovimentoCarroCaos } from "./animacaoCarroCaos.ts";
 
 export type TipoCarroCaos = "rua" | "policia" | "sucata";
 export type SecaoCaos = readonly [x: number, largura: number, baixo: number, ombro: number, topo: number, larguraTopo: number];
@@ -53,26 +54,50 @@ export function criarModelosCarroCaos(vidro:T.Material, metal:T.Material) {
   const malhas=Object.fromEntries((["rua","policia","sucata"] as const).map(tipo=>{
     const m=geometriaCarroCaos(tipo);guardar(m.corpo);guardar(m.cabine);return [tipo,m];
   })) as Record<TipoCarroCaos,ReturnType<typeof geometriaCarroCaos>>;
-  const pontos = [[-.76,.31,-.75],[-.76,.31,.75],[.76,.31,-.75],[.76,.31,.75]] as const;
-  const pneu=guardar(montarPares(new T.LatheGeometry([new T.Vector2(.22,-.105),new T.Vector2(.29,-.10),new T.Vector2(.325,-.07),new T.Vector2(.325,.07),new T.Vector2(.29,.10),new T.Vector2(.22,.105)],14).rotateX(Math.PI/2),pontos));
-  const aros=guardar(montarPares(new T.CylinderGeometry(.205,.205,.23,14).rotateX(Math.PI/2),pontos));
+  // Pneus e aros partilham uma só geometria por material; quatro matrizes por carro.
+  const pneu=guardar(new T.LatheGeometry([new T.Vector2(.22,-.105),new T.Vector2(.29,-.10),new T.Vector2(.325,-.07),new T.Vector2(.325,.07),new T.Vector2(.29,.10),new T.Vector2(.22,.105)],14).rotateX(Math.PI/2));
+  const pecas:T.BufferGeometry[]=[new T.CylinderGeometry(.075,.075,.23,12).rotateX(Math.PI/2)];
+  for(const lado of [-1,1])pecas.push(new T.TorusGeometry(.185,.024,5,14).translate(0,0,lado*.115));
+  for(let i=0;i<5;i++)pecas.push(new T.BoxGeometry(.13,.035,.23).translate(.117,0,0).rotateZ(i*Math.PI*2/5));
+  const aro=mergeGeometries(pecas,false);pecas.forEach(g=>g.dispose());
+  if(!aro)throw Error("aro Caos incompatível");const aros=guardar(aro);
   const farois=guardar(montarPares(new T.BoxGeometry(.035,.13,.25),[[1.214,.47,-.28],[1.214,.47,.28]]));
   const lanternas=guardar(montarPares(new T.BoxGeometry(.035,.10,.20),[[-1.225,.49,-.30],[-1.225,.49,.30]]));
   const borracha=guardar(new T.MeshStandardMaterial({color:"#121820",roughness:.89}));
   const luzFrente=guardar(new T.MeshBasicMaterial({color:"#f7edc7"}));
   const luzTras=guardar(new T.MeshBasicMaterial({color:"#e73340"}));
+  type Pose={pos:T.Vector3;rot:T.Quaternion};
+  const ativos=new Map<T.Group,{mov:MovimentoCarroCaos;pneus:T.InstancedMesh;aros:T.InstancedMesh;bases:Map<T.Object3D,Pose>}>();
+  const descartar=(g:T.Group)=>{const m=ativos.get(g);if(m){m.pneus.dispose();m.aros.dispose();ativos.delete(g);}};
+  function pose(g:T.Group,m:NonNullable<ReturnType<typeof ativos.get>>){
+    m.mov.matrizRodas(m.pneus,m.aros);
+    const rot=new T.Quaternion().setFromEuler(new T.Euler(m.mov.inclinacao,0,m.mov.arfagem)),pivo=new T.Vector3(0,.34,0);
+    for(const o of g.children){
+      if(o===m.pneus||o===m.aros)continue;
+      let base=m.bases.get(o);if(!base){base={pos:o.position.clone(),rot:o.quaternion.clone()};m.bases.set(o,base);}
+      o.position.copy(base.pos).sub(pivo).applyQuaternion(rot).add(pivo);o.position.y+=m.mov.altura;
+      o.quaternion.copy(rot).multiply(base.rot);
+    }
+  }
   return { criar(tipo:TipoCarroCaos,pintura:T.Material){
-    const g=new T.Group(),a=malhas[tipo];
+    const g=new T.Group(),a=malhas[tipo],pneus=new T.InstancedMesh(pneu,borracha,4),rodas=new T.InstancedMesh(aros,metal,4);
+    pneus.instanceMatrix.setUsage(T.DynamicDrawUsage);rodas.instanceMatrix.setUsage(T.DynamicDrawUsage);
     for(const [geo,mat] of [[a.corpo,pintura],[a.cabine,vidro],[pneu,borracha],[aros,metal],[farois,luzFrente],[lanternas,luzTras]] as const){
-      const m=new T.Mesh(geo,mat);m.castShadow=geo===a.corpo||geo===pneu;m.receiveShadow=true;
+      const m=geo===pneu?pneus:geo===aros?rodas:new T.Mesh(geo,mat);m.castShadow=geo===a.corpo||geo===pneu;m.receiveShadow=true;
       if(geo===farois)m.position.x=CARROCERIAS[tipo].at(-1)![0]-1.214+.006;
       if(geo===lanternas)m.position.x=CARROCERIAS[tipo][0][0]+1.225-.006;
       g.add(m);
     }
-    return g;
-  }, destruir(){recursos.forEach(r=>r.dispose());} };
+    // Bounding boxes abrangem a esterçagem e a rotação; quatro instâncias por carro.
+    pneus.boundingSphere=new T.Sphere(new T.Vector3(0,.31,0),1.6);
+    rodas.boundingSphere=pneus.boundingSphere.clone();
+    const m={mov:new MovimentoCarroCaos(),pneus,aros:rodas,bases:new Map<T.Object3D,Pose>()};
+    ativos.set(g,m);pose(g,m);return g;
+  }, animar(g:T.Group,ang:number,vel:number,dt:number,derrapa:boolean,ativo:boolean,menosMovimento=false){
+    const m=ativos.get(g);if(m){m.mov.atualizar(ang,vel,dt,derrapa,ativo,menosMovimento);pose(g,m);}
+  }, reiniciar(g:T.Group){const m=ativos.get(g);if(m){m.mov.reiniciar();pose(g,m);}},
+  descartar, destruir(){for(const g of ativos.keys())descartar(g);recursos.forEach(r=>r.dispose());} };
 }
-
 /** Prédio com quinas chanfradas, fachada inteira ainda coincide com as faces de colisão. */
 export function geometriaPredioCaos(forma: 0|1|2) {
   const ch = chanfroPredioCaos(forma), s=new T.Shape();

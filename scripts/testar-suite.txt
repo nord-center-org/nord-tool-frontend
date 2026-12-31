@@ -272,3 +272,4 @@ src/react-app/components/games/jogos/kart/kartNatalEspelho.test.ts
 src/react-app/components/games/jogos/caos/luzCaos.test.ts
 src/react-app/components/games/render/materialNordRender.test.ts
 src/react-app/components/games/jogos/caos/modelosCaos.test.ts
+src/react-app/components/games/jogos/caos/cameraCaos.test.ts
