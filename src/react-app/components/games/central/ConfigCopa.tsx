@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Shuffle, Trophy, X } from "lucide-react";
+import HistoricoCopasAcesso from "./HistoricoCopas";
 import { RODADAS_COPA, type RodadasCopa } from "@/react-app/utils/games/copa";
 import type { Jogo } from "@/react-app/utils/games/catalogo";
 import type { Dificuldade } from "@/react-app/utils/games/bombas";
@@ -25,7 +26,7 @@ export function ConfigCopa({ jogos, controles, iniciar }: { jogos: readonly Jogo
       <h2 id="titulo-copa-games" className="mt-1 text-2xl font-black text-white">Modo Copa</h2>
       <p className="mt-1 text-sm text-amber-50/80">Jogos sorteados, partidas rápidas e um ranking até o pódio.</p>
     </div>
-    <button type="button" onClick={() => modal.current?.showModal()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-300 px-4 font-black text-slate-950 hover:bg-amber-200"><Shuffle size={17} aria-hidden /> Configurar Copa</button>
+    <div className="flex flex-wrap gap-2"><button type="button" onClick={() => modal.current?.showModal()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-300 px-4 font-black text-slate-950 hover:bg-amber-200"><Shuffle size={17} aria-hidden /> Configurar Copa</button><HistoricoCopasAcesso/></div>
     <dialog ref={modal} aria-labelledby="config-copa-titulo" className="max-h-[90dvh] w-[min(34rem,calc(100%-1.5rem))] overflow-auto rounded-2xl border border-amber-300/25 bg-slate-900 p-4 text-white backdrop:bg-black/75 sm:p-6">
       <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (!ativos.length) return; modal.current?.close(); iniciar({ rodadas, jogos: ativos.map(j => j.id), bots: botsAtivos, dificuldade, automatico }); }}>
         <header className="flex justify-between gap-3"><div><h3 id="config-copa-titulo" className="text-xl font-black">Configurar Copa</h3><p className="text-sm text-slate-300">Uma vitória decide cada partida. A colocação vale pontos.</p></div><button type="button" aria-label="Fechar configuração da Copa" onClick={() => modal.current?.close()} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white/10"><X size={18} aria-hidden /></button></header>
