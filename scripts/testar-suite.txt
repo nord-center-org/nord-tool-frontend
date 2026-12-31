@@ -268,3 +268,4 @@ src/react-app/utils/games/kartNatalMovimento.test.ts
 src/react-app/components/games/jogos/kart/kartNatalTema.test.ts
 src/react-app/components/games/jogos/kart/kartNatalCenario.test.ts
 src/react-app/components/games/jogos/kart/kartNatalApoio.test.ts
+src/react-app/components/games/jogos/kart/kartNatalEspelho.test.ts

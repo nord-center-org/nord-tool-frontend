@@ -14,6 +14,7 @@ import { MODELOS_KART, criarFabricaKarts, type ModeloKart } from "./modelosKart"
 import { PISTAS_KART, DESCRICAO_PISTA, miniaturaPista, texturaCaixa, PISTA_ALEATORIA, PISTA_ALEATORIA_COPA, sortearPista, miniaturaAleatoria, COR_ITEM, ICONE_ITEM, NOME_ITEM, COR_DRIFT, saida, vaiVem } from "./kartNatalTema";
 import { criarCenarioKartNatal } from "./kartNatalCenario";
 import { criarCacheApoioKart, type ApoioKart } from "./kartNatalApoio";
+import { VERSAO_QUADRO_KART, quadroKartCompativel } from "./kartNatalEspelho";
 export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoKart, pistaPedida: string, ganchos: GanchosMotor): MotorJogo {
   const sorteada = pistaPedida === PISTA_ALEATORIA || pistaPedida === PISTA_ALEATORIA_COPA || !PISTAS_KART_IDS.includes(pistaPedida as PistaKart);
   const naCopa = pistaPedida === PISTA_ALEATORIA_COPA;
@@ -25,6 +26,11 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
   renderer.toneMappingExposure = 1.05;
   renderer.domElement.setAttribute("aria-label", "Pista do Nord Kart");
   caixa.appendChild(renderer.domElement);
+  const avisoVersao = document.createElement("div");
+  avisoVersao.setAttribute("role","status"); avisoVersao.setAttribute("aria-live","polite");
+  avisoVersao.style.cssText = "position:absolute;inset:0;z-index:20;background:#111d;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;color:#fff;font:700 15px system-ui";
+  avisoVersao.textContent = "Esta partida usa outra versão do Kart. Peça ao anfitrião para atualizar o NordTool e iniciar uma nova partida.";
+  caixa.appendChild(avisoVersao);
   const cena = new THREE.Scene();
   const descartaveis: { dispose(): void }[] = [];
   const guardar = <T extends { dispose(): void }>(x: T) => { descartaveis.push(x); return x; };
@@ -241,6 +247,7 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
       }),
     start(indice: number) { return tela.entrar(indice); },
     iniciarRodada() {
+      avisoVersao.style.display = "none";
       pendentes = [];
       faiscas.splice(0).forEach(f => { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); });
       explosoes.splice(0).forEach(x => { cena.remove(x.m); (x.m.material as THREE.Material).dispose(); });
@@ -459,11 +466,13 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
       };
     },
     redimensionar,
-    quadro() { return estado ? serializar({ ...estado, eventos: [], extra: tela.extra() }) : null; },
+    quadro() { return estado ? serializar({ ...estado, versaoKart: VERSAO_QUADRO_KART, eventos: [], extra: tela.extra() }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
     aplicar(s: unknown, eventos: unknown[]) {
-      const e = desserializar(s) as (EstadoKart & { extra?: ExtraTela }) | null;
-      if (!e || !Array.isArray(e.karts)) return;
+      const recebido = desserializar(s);
+      if (!quadroKartCompativel(recebido,modo,vagas.length)) { avisoVersao.style.display = "flex"; return; }
+      avisoVersao.style.display = "none";
+      const e = recebido as EstadoKart & { extra?: ExtraTela };
       guardarAnteriores(estado ?? e);
       estado = e;
       tela.aplicarExtra(e.extra);
@@ -473,7 +482,7 @@ export function criarMotorKart(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     destruir() {
       faiscas.forEach(f => (f.m.material as THREE.Material).dispose());
       explosoes.forEach(x => (x.m.material as THREE.Material).dispose());
-      clarao.remove();
+      avisoVersao.remove(); clarao.remove();
       cenario.destruir();
       descartaveis.forEach(d => d.dispose());
       renderer.dispose();
