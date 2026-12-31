@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as TecladoReact } from "react";
-import { ArrowUp, ChevronRight, Columns2, Download, Eye, File, Folder, FolderOpen, Loader2, Plus, RefreshCw, X } from "lucide-react";
+import { ArrowUp, ChevronRight, Columns2, Copy, Download, Eye, File, Folder, FolderInput, FolderOpen, Loader2, PencilLine, Plus, RefreshCw, Trash2, Undo2, X } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
 import {
-  abaAtiva, abrirAba, fecharAba, filtrarItens, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
-  type ItemExplorador, type Painel, type PastaExplorador, type PreviaExplorador, type RaizExplorador,
+  abaAtiva, abrirAba, fecharAba, filtrarItens, lerAcao, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
+  type AcaoExplorador, type ItemExplorador, type Painel, type PastaExplorador, type PreviaExplorador, type RaizExplorador,
 } from "@/react-app/utils/explorador";
 
 let proximoId = 1;
@@ -42,8 +42,12 @@ function PreviaArquivo({ item }: { item: ItemExplorador }) {
 }
 
 /** Um painel do explorador: abas, caminho clicável, filtro e a lista da pasta da aba ativa. */
-function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex", comPrevia }: {
+type Agir = (comando: string, args: Record<string, unknown>) => Promise<boolean>;
+const botaoAcao = "inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-30";
+
+function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex", comPrevia, destino, recarga, agir }: {
   painel: Painel; mudar: (p: Painel) => void; raizes: RaizExplorador[]; foco: boolean; aoFocar: () => void; classe?: string; comPrevia: boolean;
+  destino: string | null; recarga: number; agir: Agir;
 }) {
   const [pasta, setPasta] = useState<PastaExplorador | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -51,6 +55,7 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
   const [filtro, setFiltro] = useState("");
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
+  const [nomeNovo, setNomeNovo] = useState<string | null>(null); // não nulo enquanto renomeia o selecionado
   const caminho = abaAtiva(painel).caminho;
 
   useEffect(() => {
@@ -63,7 +68,7 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
       .catch(e => { if (vivo) { setPasta(null); setErro(typeof e === "string" ? e : "Não deu para abrir esta pasta."); } })
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [caminho, versao]);
+  }, [caminho, versao, recarga]);
 
   const abrirItem = async (item: ItemExplorador, naPasta = false) => {
     if (item.pasta && !naPasta) { mudar(navegar(painel, item.caminho)); setFiltro(""); return; }
@@ -76,11 +81,21 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
 
   const itens = filtrarItens(pasta?.itens ?? [], filtro);
   const pai = pasta && pasta.trilha.length > 1 ? pasta.trilha[pasta.trilha.length - 2] : null;
+  const item = itens.find(i => i.caminho === selecionado) ?? null;
+  const copiarOuMover = (comando: "explorador_copiar" | "explorador_mover") => item && destino && void agir(comando, { caminho: item.caminho, destino });
+  const renomear = async () => {
+    if (item && nomeNovo !== null && nomeNovo.trim() && nomeNovo.trim() !== item.nome && !(await agir("explorador_renomear", { caminho: item.caminho, nome: nomeNovo }))) return;
+    setNomeNovo(null);
+  };
 
   const tecla = (e: TecladoReact<HTMLDivElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "t") { e.preventDefault(); mudar(abrirAba(painel, caminho, novoId())); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "w") { e.preventDefault(); mudar(fecharAba(painel, painel.ativa)); }
-    else if (e.key === "Backspace" && pai && (e.target as HTMLElement).tagName !== "INPUT") { e.preventDefault(); mudar(navegar(painel, pai.caminho)); }
+    if ((e.target as HTMLElement).tagName === "INPUT") return;
+    if (e.key === "Backspace" && pai) { e.preventDefault(); mudar(navegar(painel, pai.caminho)); }
+    else if (e.key === "F2" && item) { e.preventDefault(); setNomeNovo(item.nome); }
+    else if (e.key === "F5" || e.key === "F6") { e.preventDefault(); copiarOuMover(e.key === "F5" ? "explorador_copiar" : "explorador_mover"); }
+    else if (e.key === "Delete" && item) { e.preventDefault(); void agir("explorador_lixeira", { caminho: item.caminho }); }
   };
 
   return (
@@ -121,12 +136,24 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
           <RefreshCw className={`h-4 w-4 ${carregando ? "animate-spin" : ""}`} />
         </button>
       </div>
+      {item && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-3 py-1.5">
+          <button type="button" disabled={!destino} onClick={() => copiarOuMover("explorador_copiar")} title="Copiar para o outro painel (F5)" className={botaoAcao}><Copy className="h-3.5 w-3.5" />Copiar</button>
+          <button type="button" disabled={!destino} onClick={() => copiarOuMover("explorador_mover")} title="Mover para o outro painel (F6)" className={botaoAcao}><FolderInput className="h-3.5 w-3.5" />Mover</button>
+          <button type="button" onClick={() => setNomeNovo(item.nome)} title="Renomear (F2)" className={botaoAcao}><PencilLine className="h-3.5 w-3.5" />Renomear</button>
+          <button type="button" onClick={() => void agir("explorador_lixeira", { caminho: item.caminho })} title="Mandar para a Lixeira do Windows (Delete)" className={botaoAcao}><Trash2 className="h-3.5 w-3.5" />Lixeira</button>
+        </div>
+      )}
       {erro && <p role="alert" className="mx-3 mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{erro}</p>}
       <ul role="listbox" aria-label="Arquivos e pastas" className="min-h-0 flex-1 overflow-y-auto py-1 text-sm">
         {pasta && itens.length === 0 && <li className="px-4 py-3 text-xs text-slate-400">{filtro ? "Nada com esse nome aqui." : "Pasta vazia."}</li>}
         {itens.map(i => (
           <li key={i.caminho} role="option" aria-selected={selecionado === i.caminho}>
-            <button type="button" onClick={() => setSelecionado(i.caminho)} onDoubleClick={() => void abrirItem(i)}
+            {nomeNovo !== null && selecionado === i.caminho ? (
+              <input autoFocus value={nomeNovo} onChange={e => setNomeNovo(e.target.value)} aria-label={`Novo nome de ${i.nome}`}
+                onKeyDown={e => { e.stopPropagation(); if (e.key === "Enter") void renomear(); else if (e.key === "Escape") setNomeNovo(null); }}
+                onBlur={() => setNomeNovo(null)} className="mx-2 my-0.5 w-[calc(100%-1rem)] rounded border border-blue-300 px-2 py-1 text-sm outline-none" />
+            ) : <button type="button" onClick={() => setSelecionado(i.caminho)} onDoubleClick={() => void abrirItem(i)}
               onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void abrirItem(i, e.ctrlKey || e.metaKey); } }}
               className={`grid w-full grid-cols-[1fr_auto_auto] items-center gap-3 px-3 py-1.5 text-left ${selecionado === i.caminho ? "bg-blue-50 text-blue-800" : "text-slate-700 hover:bg-slate-50"}`}>
               <span className="flex min-w-0 items-center gap-2 truncate">
@@ -134,14 +161,13 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
               </span>
               <span className="text-xs text-slate-400">{i.pasta ? "" : tamanhoLegivel(i.tamanho)}</span>
               <span className="hidden text-xs text-slate-400 sm:inline">{dataCurta(i.modificado)}</span>
-            </button>
+            </button>}
           </li>
         ))}
       </ul>
       {pasta?.cortada && <p className="border-t border-slate-100 px-3 py-1.5 text-[11px] text-slate-400">Mostrando os primeiros 5.000 itens.</p>}
       {comPrevia && (() => {
-        const item = itens.find(i => i.caminho === selecionado && !i.pasta);
-        return item ? <PreviaArquivo key={item.caminho} item={item} /> : null;
+        return item && !item.pasta ? <PreviaArquivo key={item.caminho} item={item} /> : null;
       })()}
     </div>
   );
@@ -149,7 +175,7 @@ function PainelExplorador({ painel, mudar, raizes, foco, aoFocar, classe = "flex
 
 /**
  * Explorador de arquivos (SPEC-40 E019): abas e painel duplo sobre as pastas da pessoa, no NordTool para Windows, com
- * pré-visualização de imagens e textos do arquivo selecionado (parte 2). Duplo clique ou Enter abre; Ctrl+Enter mostra o arquivo na pasta; Ctrl+T e Ctrl+W abrem e fecham abas.
+ * pré-visualização de imagens e textos do arquivo selecionado (parte 2) e copiar, mover, renomear e lixeira (parte 3). Duplo clique ou Enter abre; Ctrl+Enter mostra o arquivo na pasta; Ctrl+T e Ctrl+W abrem e fecham abas.
  */
 export default function FerramentaExplorador() {
   const [raizes, setRaizes] = useState<RaizExplorador[] | null>(null);
@@ -158,6 +184,9 @@ export default function FerramentaExplorador() {
   const [duplo, setDuplo] = useState(true);
   const [comPrevia, setComPrevia] = useState(true);
   const [foco, setFoco] = useState(0);
+  const [recarga, setRecarga] = useState(0);
+  const [feitas, setFeitas] = useState<AcaoExplorador[]>([]); // o que dá para desfazer nesta sessão, a mais nova primeiro
+  const [aviso, setAviso] = useState<string | null>(null);
   const iniciado = useRef(false);
   const exe = invocadorExe();
 
@@ -170,6 +199,35 @@ export default function FerramentaExplorador() {
       if (r.length > 0) setPaineis([painelNovo(r[0].caminho, novoId()), painelNovo((r[2] ?? r[0]).caminho, novoId())]);
     }).catch(e => setErro(typeof e === "string" ? e : "Não deu para abrir o explorador."));
   }, [exe]);
+
+  /** Copiar, mover, renomear ou lixeira (parte 3): o Exe confere e registra; a tela só guarda o que dá para desfazer. */
+  const agir = useCallback<Agir>(async (comando, args) => {
+    try {
+      const a = lerAcao(await exe?.(comando, args));
+      if (a) {
+        setAviso(`${a.resumo}. ${a.desfazivel ? "Ctrl+Z desfaz." : "Volta pela Lixeira do Windows."}`);
+        if (a.desfazivel) setFeitas(f => [a, ...f].slice(0, 20));
+      }
+      setRecarga(n => n + 1);
+      return true;
+    } catch (e) {
+      setAviso(typeof e === "string" ? e : "Não deu para fazer isso.");
+      return false;
+    }
+  }, [exe]);
+
+  const desfazer = async () => {
+    const [a, ...resto] = feitas;
+    if (!a) return;
+    try {
+      await exe?.("ponte_desfazer", { id: a.id });
+      setAviso(`Desfeito: ${a.resumo}.`);
+    } catch (e) {
+      setAviso(typeof e === "string" ? e : "Não deu para desfazer.");
+    }
+    setFeitas(resto);
+    setRecarga(n => n + 1);
+  };
 
   const mudarPainel = useCallback((n: number) => (p: Painel) => setPaineis(ps => ps.map((x, i) => (i === n ? p : x))), []);
 
@@ -188,10 +246,15 @@ export default function FerramentaExplorador() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-6rem)] flex-col gap-3 py-4">
+    <div className="flex h-[calc(100vh-6rem)] flex-col gap-3 py-4"
+      onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && (e.target as HTMLElement).tagName !== "INPUT") { e.preventDefault(); void desfazer(); } }}>
       <div className="flex items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 text-lg font-bold text-slate-800"><FolderOpen className="h-5 w-5 text-blue-600" />Explorador de arquivos</h1>
         <div className="flex items-center gap-2">
+        <button type="button" disabled={!feitas.length} onClick={() => void desfazer()} title="Desfazer a última ação (Ctrl+Z)"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 disabled:opacity-30">
+          <Undo2 className="h-4 w-4" />Desfazer
+        </button>
         <button type="button" onClick={() => setComPrevia(v => !v)} aria-pressed={comPrevia} title="Pré-visualização do arquivo selecionado"
           className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${comPrevia ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600"}`}>
           <Eye className="h-4 w-4" />Pré-visualização
@@ -202,6 +265,7 @@ export default function FerramentaExplorador() {
         </button>
         </div>
       </div>
+      {aviso && <p role="status" className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">{aviso}</p>}
       {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
       {!raizes && !erro && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</p>}
       {raizes && raizes.length === 0 && <p className="text-sm text-slate-500">Nenhuma das pastas da pessoa existe neste computador.</p>}
@@ -209,7 +273,8 @@ export default function FerramentaExplorador() {
         <div className="flex min-h-0 flex-1 gap-3">
           {paineis.slice(0, duplo ? 2 : 1).map((p, n) => (
             <PainelExplorador key={n} painel={p} mudar={mudarPainel(n)} raizes={raizes} foco={foco === n} aoFocar={() => setFoco(n)}
-              classe={n === 1 ? "hidden md:flex" : "flex"} comPrevia={comPrevia} />
+              classe={n === 1 ? "hidden md:flex" : "flex"} comPrevia={comPrevia} recarga={recarga} agir={agir}
+              destino={duplo && paineis[1 - n] ? abaAtiva(paineis[1 - n]).caminho : null} />
           ))}
         </div>
       )}

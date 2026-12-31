@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  MAX_ABAS, abaAtiva, abrirAba, fecharAba, filtrarItens, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
+  MAX_ABAS, abaAtiva, abrirAba, fecharAba, filtrarItens, lerAcao, lerPasta, lerPrevia, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
 } from './explorador.ts';
 
 test('abas: abre ao lado da ativa, navega só na ativa e fecha mantendo uma', () => {
@@ -55,4 +55,11 @@ test('pré-visualização: só imagem de tipo conhecido e base64 válido', () =>
   assert.equal(lerPrevia({ tipo: 'texto', mime: 'text/plain', dados: 'olá', cortado: true })?.cortado, true);
   assert.equal(lerPrevia({ tipo: 'html', mime: '', dados: '', cortado: false }), null);
   assert.equal(lerPrevia(null), null);
+});
+
+test('ação do registro: desfazível só quando o Exe mandou como desfazer', () => {
+  assert.deepEqual(lerAcao({ id: 7, resumo: 'Moveu planta.dwg no explorador', desfazer: { tipo: 'mover', de: 'a', para: 'b' } }), { id: 7, resumo: 'Moveu planta.dwg no explorador', desfazivel: true });
+  assert.equal(lerAcao({ id: 8, resumo: 'Mandou x para a lixeira', desfazer: null })?.desfazivel, false);
+  assert.equal(lerAcao({ id: '8', resumo: 'x' }), null);
+  assert.equal(lerAcao(undefined), null);
 });

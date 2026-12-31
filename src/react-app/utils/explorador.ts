@@ -105,3 +105,13 @@ export function lerPrevia(v: unknown): PreviaExplorador | null {
   if (p.tipo === "imagem" && (!MIMES_IMAGEM.includes(p.mime) || !/^[A-Za-z0-9+/]*={0,2}$/.test(p.dados))) return null;
   return { tipo: p.tipo, mime: p.mime, dados: p.dados, cortado: p.cortado === true };
 }
+
+/** Uma ação do explorador que entrou no registro da ponte (parte 3); `desfazivel` quando o registro sabe desfazer. */
+export interface AcaoExplorador { id: number; resumo: string; desfazivel: boolean }
+
+/** A entrada do registro que o Exe devolve depois de copiar, mover, renomear ou mandar para a lixeira. */
+export function lerAcao(v: unknown): AcaoExplorador | null {
+  const e = v as { id?: unknown; resumo?: unknown; desfazer?: unknown } | null;
+  if (!e || typeof e !== "object" || typeof e.id !== "number" || typeof e.resumo !== "string") return null;
+  return { id: e.id, resumo: e.resumo, desfazivel: e.desfazer != null };
+}
