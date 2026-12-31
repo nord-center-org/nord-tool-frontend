@@ -265,3 +265,4 @@ src/react-app/utils/games/kartNatalPistas.test.ts
 src/react-app/utils/games/kartNatalEstado.test.ts
 src/react-app/utils/games/kartNatalEquivalencia.test.ts
 src/react-app/utils/games/kartNatalMovimento.test.ts
+src/react-app/components/games/jogos/kart/kartNatalTema.test.ts
