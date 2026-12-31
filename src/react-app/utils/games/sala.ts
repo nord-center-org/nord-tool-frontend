@@ -73,6 +73,9 @@ export class EntradasRemotas {
     this.atual.set(vaga, nova);
   }
 
+  /** Bordas repetidas nos contadores do canal sem reenvio: uma perda de pacote não perde o toque. */
+  registrarApertos(vaga:number,pulsos:readonly ("a"|"b"|"p")[]){if(!pulsos.length)return;const t=this.apertados.get(vaga)??new Set<"a"|"b"|"p">();pulsos.forEach(p=>t.add(p));this.apertados.set(vaga,t);}
+  registrarDirecao(vaga:number,direcao:Direcao,eixoX?:number,eixoY?:number){this.direcaoTocada.set(vaga,direcao);if(eixoX!==undefined&&eixoY!==undefined)this.vetorTocado.set(vaga,{eixoX,eixoY});}
   /** O estado da vaga neste passo; limpa o trinco. */
   ler(vaga: number, agora=performance.now()): EntradaControle {
     // O celular reenvia a leitura a cada 400ms. Tres intervalos sem mensagem neutralizam a vaga.
