@@ -1,7 +1,9 @@
 /* Limitado à central de entrada (Início/Biblioteca/Salas), nunca aos jogos, emuladores ou modo TV. */
-[data-tutorial-tela]:has(>.ng-central-fixa){min-height:0;overflow:hidden}
+[data-tutorial-tela]:has(>.ng-central-fixa){flex:1 1 0;height:auto;min-height:0;overflow:hidden}
 [data-tutorial-tela]:has(>.ng-central-fixa)>.ng-central-fixa + [aria-hidden=true]{display:none}
 main>div:has([data-tutorial-tela]>.ng-central-fixa){overflow:hidden;min-height:0}
+main>div>div:has(>[data-tutorial-tela]>.ng-central-fixa){display:flex;flex-direction:column;min-height:0;overflow:hidden}
+main>div>div:has(>[data-tutorial-tela]>.ng-central-fixa)>section[aria-labelledby="aviso-reinstalar-app"]{flex:none;max-height:clamp(42px,14dvh,125px);overflow:auto;overscroll-behavior:contain;margin-bottom:4px}
 .ng-central-fixa{height:100%;min-height:0;min-width:0;overflow:hidden;overscroll-behavior:none}
 .ng-central-moldura{display:grid;height:100%;min-height:0;min-width:0;grid-template-rows:auto auto minmax(0,1fr);gap:clamp(8px,1.2dvh,16px);padding:clamp(6px,1.5vw,20px);overflow:hidden}
 .ng-central-cabeca{min-width:0;gap:8px}
@@ -82,3 +84,5 @@ main>div:has([data-tutorial-tela]>.ng-central-fixa){overflow:hidden;min-height:0
  .ng-bib-lista{display:flex;flex:1}
  .ng-bib-lista-scroll{max-height:none;flex:1}
 }
+
+@media(max-width:767px),(pointer:coarse) and (max-height:550px){.ng-central-conteudo:not(.ng-central-biblioteca),.ng-bib-grade-scroll{padding-bottom:72px;scroll-padding-bottom:72px}}
