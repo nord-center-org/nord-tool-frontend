@@ -19,7 +19,7 @@ set -euo pipefail
 
 NAO_CONTAM=(
   # lockfiles
-  'package-lock.json' 'npm-shrinkwrap.json' 'yarn.lock' 'pnpm-lock.yaml'
+  'package-lock.json' 'npm-shrinkwrap.json' 'yarn.lock' 'pnpm-lock.yaml' 'Cargo.lock'
   # gerados
   'dist/*' 'build/*' 'target/*' '*.min.js' '*.min.css'
   # testes
