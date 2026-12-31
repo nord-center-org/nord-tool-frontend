@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import * as THREE from "three";
 import { ArrowLeftToLine, Radio, Settings2, UsersRound } from "lucide-react";
 import { DESEMPENHO_KART, PISTAS_KART_IDS } from "@/react-app/utils/games/kart";
+import { CAPAS_JOGOS } from "@/react-app/utils/games/capasJogos";
 import { CORES_JOGADORES } from "../../central/sprites";
 import { MODELOS_KART, criarFabricaKarts } from "./modelosKart";
 import { DESCRICAO_PISTA, PISTAS_KART, miniaturaPista, texturaCaixa } from "./motorKart";
@@ -27,7 +28,10 @@ function Vitrine({ aoTrocar }: { aoTrocar: (indice: number) => void }) {
   useEffect(() => {
     const el = caixa.current;
     if (!el) return;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer: THREE.WebGLRenderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
+    catch { el.dataset.fallback = "true"; return; }
+    delete el.dataset.fallback;
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -95,8 +99,10 @@ function Vitrine({ aoTrocar }: { aoTrocar: (indice: number) => void }) {
       camera.lookAt(0, 1.0, 0);
       camera.updateProjectionMatrix();
     };
+    const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     tamanho();
-    const obs = new ResizeObserver(tamanho); obs.observe(el);
+    if (reduzido) renderer.render(cena, camera);
+    const obs = new ResizeObserver(() => { tamanho(); if (reduzido) renderer.render(cena, camera); }); obs.observe(el);
     let t = 0, ultimo = performance.now(), quadro = 0;
     const laco = (agora: number) => {
       const dt = Math.min(0.05, (agora - ultimo) / 1000); ultimo = agora; t += dt;
@@ -112,15 +118,15 @@ function Vitrine({ aoTrocar }: { aoTrocar: (indice: number) => void }) {
       }
       if (pulo > 0) { pulo = Math.max(0, pulo - dt); const p = pulo / 0.45; suporte.position.y = Math.sin(p * Math.PI) * 0.5; suporte.rotation.y += p * p * Math.PI * 2; } else suporte.position.y = 0;
       kart.chamas.forEach(c => { c.visible = pulo > 0 || Math.sin(t * 2) > 0.6; c.scale.y = 0.4 + Math.random() * 0.5; });
-      caixas.forEach((c, k) => { c.rotation.set(t * 0.8 + k, t * 1.2, 0.3); c.position.y += Math.sin(t * 2 + k) * 0.004; });
+      caixas.forEach((c, k) => { c.rotation.set(t * 0.8 + k, t * 1.2, 0.3); c.position.y = [1.7, 2.4, 1.1][k] + Math.sin(t * 2 + k) * 0.15; });
       baloes.forEach((b, k) => { b.position.y = 2.6 + (k % 2) * 0.5 + Math.sin(t * 1.5 + k) * 0.15; });
       renderer.render(cena, camera);
       quadro = requestAnimationFrame(laco);
     };
-    quadro = requestAnimationFrame(laco);
+    if (!reduzido) quadro = requestAnimationFrame(laco);
     return () => { cancelAnimationFrame(quadro); obs.disconnect(); descartar.forEach(d => d.dispose()); renderer.dispose(); renderer.domElement.remove(); };
   }, []);
-  return <div ref={caixa} className="mk-vitrine__cena" aria-hidden="true" />;
+  return <div ref={caixa} className="mk-vitrine__cena" aria-hidden="true"><img alt="" src={CAPAS_JOGOS.kart} /></div>;
 }
 
 /** Menu próprio do Nord Kart: grid de largada, vitrine 3D do kart, faixa de pistas e abertura com semáforo. */
@@ -133,22 +139,45 @@ export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnl
   const [modelo, setModelo] = useState(0);
   const botoes = useRef<Array<HTMLButtonElement | null>>([]);
   const painel = useRef<HTMLHeadingElement>(null);
+  const menu = useRef<HTMLElement>(null);
+  const acoes = useRef({ voltar, cancelarOnline, online });
+  acoes.current = { voltar, cancelarOnline, online };
   const atual = useRef(0);
   const [miniaturas] = useState(() => PISTAS_KART_IDS.map(id => ({ id, img: miniaturaPista(id) })));
 
   useEffect(() => {
-    if (tela !== "titulo") { painel.current?.focus({ preventScroll: true }); return; }
-    botoes.current[atual.current]?.focus({ preventScroll: true });
+    if (tela !== "titulo") painel.current?.focus({ preventScroll: true });
+    else botoes.current[atual.current]?.focus({ preventScroll: true });
     let anterior: number | null = null;
     const timer = window.setInterval(() => {
       const controle = Array.from(navigator.getGamepads?.() ?? []).find(p => p?.connected && p.mapping === "standard");
       if (!controle || !document.hasFocus()) { anterior = null; return; }
-      const tecla = controle.buttons[12]?.pressed || (controle.axes[1] ?? 0) < -0.6 ? 1
+      const tecla = controle.buttons[1]?.pressed ? 4
+        : controle.buttons[12]?.pressed || (controle.axes[1] ?? 0) < -0.6 ? 1
         : controle.buttons[13]?.pressed || (controle.axes[1] ?? 0) > 0.6 ? 2
-        : controle.buttons[0]?.pressed || controle.buttons[9]?.pressed ? 3 : 0;
+        : controle.buttons[0]?.pressed || controle.buttons[9]?.pressed ? 3
+        : controle.buttons[14]?.pressed || (controle.axes[0] ?? 0) < -0.6 ? 5
+        : controle.buttons[15]?.pressed || (controle.axes[0] ?? 0) > 0.6 ? 6 : 0;
       if (anterior !== null && tecla !== anterior && tecla) {
-        if (tecla === 3) botoes.current[atual.current]?.click();
-        else botoes.current[(atual.current + (tecla === 1 ? -1 : 1) + ITENS.length) % ITENS.length]?.focus();
+        if (tecla === 4) {
+          if (tela !== "titulo") { acoes.current.cancelarOnline(); setTela("titulo"); }
+          else if (acoes.current.online) acoes.current.cancelarOnline();
+          else acoes.current.voltar();
+        } else if (tela === "titulo" && !acoes.current.online) {
+          if (tecla === 3) botoes.current[atual.current]?.click();
+          else if (tecla <= 2) botoes.current[(atual.current + (tecla === 1 ? -1 : 1) + ITENS.length) % ITENS.length]?.focus();
+        } else {
+          const area = menu.current?.querySelector(tela === "titulo" ? ".mk-online" : ".mk-painel");
+          const itens = Array.from(area?.querySelectorAll<HTMLElement>("button:not(:disabled),select:not(:disabled),input:not(:disabled),a[href]") ?? []).filter(el => el.getClientRects().length);
+          const ativo = document.activeElement;
+          const i = itens.indexOf(ativo as HTMLElement);
+          if ((tecla === 1 || tecla === 2) && itens.length) itens[(i < 0 ? (tecla === 1 ? itens.length - 1 : 0) : (i + (tecla === 1 ? -1 : 1) + itens.length) % itens.length)].focus();
+          else if (tecla === 3 && i >= 0 && !(ativo instanceof HTMLSelectElement)) itens[i].click();
+          else if ((tecla === 5 || tecla === 6) && i >= 0 && ativo instanceof HTMLSelectElement) {
+            const n = ativo.options.length;
+            if (n) { ativo.selectedIndex = (ativo.selectedIndex + (tecla === 5 ? -1 : 1) + n) % n; ativo.dispatchEvent(new Event("change", { bubbles: true })); }
+          }
+        }
       }
       anterior = tecla;
     }, 70);
@@ -157,7 +186,7 @@ export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnl
 
   const abrir = (id: (typeof ITENS)[number]["id"]) => {
     if (id === "voltar") voltar();
-    else if (id === "online") abrirOnline();
+    else if (id === "online") { if (!online) abrirOnline(); }
     else { cancelarOnline(); setTela(id); }
   };
   const retornar = () => { cancelarOnline(); setTela("titulo"); };
@@ -165,8 +194,8 @@ export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnl
   const barra = (rotulo: string, v: number) => <div className="mk-barra"><span>{rotulo}</span><i><b style={{ width: `${Math.round(((v - 0.82) / 0.4) * 100)}%` }} /></i></div>;
 
   return (
-    <section className="mk" aria-label={`Menu de ${nome}`} onKeyDown={e => {
-      if (e.key === "Escape" && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); e.stopPropagation(); if (tela === "titulo") voltar(); else retornar(); return; }
+    <section ref={menu} className="mk" aria-label={`Menu de ${nome}`} onKeyDown={e => {
+      if (e.key === "Escape" && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); e.stopPropagation(); if (tela === "titulo" && !online) voltar(); else retornar(); return; }
       if (tela !== "titulo" || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
       e.preventDefault();
       botoes.current[(atual.current + (e.key === "ArrowUp" ? -1 : 1) + ITENS.length) % ITENS.length]?.focus();
@@ -196,7 +225,7 @@ export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnl
               <small aria-hidden="true">{dica}</small>
             </button>
           ))}
-          {online}
+          {online && <div className="mk-online">{online}</div>}
         </nav>
 
         <figure className="mk-vitrine">
