@@ -231,16 +231,18 @@ export function criarCenarioKartNatal(cena: THREE.Scene, modo: ModoKart, pistaIn
 
     // Faixas de turbo.
     for (const f of P.turbos) {
-      const tex = daPista(texturaFaixa(daPista));
+      const tex = texturaFaixa(daPista);
       tex.repeat.set(Math.max(1, Math.round(f.meia)), 1.5);
       faixas.push(tex);
-      const p = P.pontos[f.idx], t = P.tangentes[f.idx];
-      const m = new THREE.Mesh(daPista(new THREE.PlaneGeometry(1, 1)), daPista(new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95 })));
-      m.scale.set(f.meia * 2, 3.6, 1);
-      m.rotation.order = "YXZ";
-      m.rotation.set(-Math.PI / 2, -t - Math.PI / 2, 0);
-      m.position.set(p.x - Math.sin(t) * f.lado, P.alturas[f.idx] + 0.11, p.z + Math.cos(t) * f.lado);
-      add(m);
+      const v: number[] = [], uv: number[] = [], idx: number[] = [];
+      for (let k = 0; k <= 4; k++) {
+        const i = (f.idx - 2 + k + N) % N, a = ponto(i, f.lado + f.meia, 0.11), b = ponto(i, f.lado - f.meia, 0.11);
+        v.push(a.x, a.y, a.z, b.x, b.y, b.z); uv.push(1, k / 4, 0, k / 4);
+        if (k < 4 && !noFosso(i) && !noFosso((i + 1) % N)) idx.push(k*2, k*2+1, k*2+2, k*2+1, k*2+3, k*2+2);
+      }
+      const g = daPista(new THREE.BufferGeometry()); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      add(new THREE.Mesh(g, daPista(new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95, side: THREE.DoubleSide }))));
     }
 
     // Armadilhas: poças (lama, gelo, lava), obstáculos que atravessam a pista e gêiseres, com a cara de cada pista.
@@ -313,7 +315,7 @@ export function criarCenarioKartNatal(cena: THREE.Scene, modo: ModoKart, pistaIn
       const p = P.pontos[0], t = P.tangentes[0], nx = -Math.sin(t), nz = Math.cos(t);
       const matPortico = daPista(new THREE.MeshStandardMaterial({ color: "#e2e8f0", metalness: 0.5, roughness: 0.35 }));
       for (const s of [1, -1]) { const c = new THREE.Mesh(geoUm, matPortico); c.scale.set(0.6, 7, 0.6); c.position.set(p.x + nx * (meia + 1.6) * s, 3.5, p.z + nz * (meia + 1.6) * s); add(c); }
-      const xadrez = daPista(texturaXadrez(daPista));
+      const xadrez = texturaXadrez(daPista);
       const faixa = new THREE.Mesh(geoUm, daPista(new THREE.MeshStandardMaterial({ map: xadrez })));
       faixa.scale.set(0.4, 1.4, LARGURA_PISTA + 3.8); faixa.position.set(p.x, 6.6, p.z); faixa.rotation.y = -t;
       const linha = new THREE.Mesh(daPista(new THREE.PlaneGeometry(1, 1)), daPista(new THREE.MeshStandardMaterial({ map: xadrez })));
@@ -357,7 +359,7 @@ export function criarCenarioKartNatal(cena: THREE.Scene, modo: ModoKart, pistaIn
           lugares.push({ x, z, y: P.alturas[i], a: t, c: Math.floor(i / 2) % 3 });
         }
       }
-      const inst = new THREE.InstancedMesh(daPista(new THREE.BoxGeometry(2.1, 0.9, 0.35)), daPista(new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 })), Math.max(1, lugares.length));
+      const inst = daPista(new THREE.InstancedMesh(daPista(new THREE.BoxGeometry(2.1, 0.9, 0.35)), daPista(new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 })), Math.max(1, lugares.length)));
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), um = new THREE.Vector3(1, 1, 1), cc = new THREE.Color(), eixoY = new THREE.Vector3(0, 1, 0);
       inst.count = lugares.length;
       lugares.forEach((l, k) => {
@@ -368,7 +370,7 @@ export function criarCenarioKartNatal(cena: THREE.Scene, modo: ModoKart, pistaIn
       });
       add(inst);
       if (tema.noite && lugares.length) {
-        const luzes = new THREE.InstancedMesh(geoUm, daPista(new THREE.MeshBasicMaterial({ color: tema.barreira[0] })), lugares.length);
+        const luzes = daPista(new THREE.InstancedMesh(geoUm, daPista(new THREE.MeshBasicMaterial({ color: tema.barreira[0] })), lugares.length));
         lugares.forEach((l, k) => { q.setFromAxisAngle(eixoY, -l.a); m4.compose(new THREE.Vector3(l.x, l.y + 0.95, l.z), q, new THREE.Vector3(2, 0.06, 0.1)); luzes.setMatrixAt(k, m4); });
         add(luzes);
       }
