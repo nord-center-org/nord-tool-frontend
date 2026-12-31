@@ -31,6 +31,19 @@ const encaixa = (p: PecaDomino, n: number) => p.a === n || p.b === n;
 export function temJogadaDomino(mao: PecaDomino[], pontas: [number, number] | null): boolean {
   return mao.length > 0 && (!pontas || mao.some(p => encaixa(p, pontas[0]) || encaixa(p, pontas[1])));
 }
+/** Escolhe apenas peças que encaixam, preservando prioridade de bucha e pontos. */
+export function acaoBotDomino(estado: EstadoDomino): AcaoDomino | null {
+  if (estado.rodadaFechada || estado.partidaFechada) return null;
+  const jogador = estado.proximo, mao = estado.maos[jogador], pontas = estado.pontas;
+  const candidatos = mao.map((p, indice) => ({ p, indice }))
+    .filter(({ p }) => !pontas || encaixa(p, pontas[0]) || encaixa(p, pontas[1]))
+    .sort((a, b) => Number(b.p.a === b.p.b) - Number(a.p.a === a.p.b) || (b.p.a + b.p.b) - (a.p.a + a.p.b));
+  const escolha = candidatos[0];
+  if (!escolha) return { tipo: estado.monte.length ? "comprar" : "passar", jogador };
+  const ponta = !pontas || encaixa(escolha.p, pontas[0]) ? "esquerda" : "direita";
+  return { tipo: "jogar", jogador, indice: escolha.indice, ponta };
+}
+
 function quemComeca(maos: PecaDomino[][]): number {
   let jogador = 0, maiorBucha = -1;
   maos.forEach((mao, i) => mao.forEach(p => {

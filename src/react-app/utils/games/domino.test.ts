@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aplicarAcaoDomino, criarConjuntoDomino, criarEstadoDomino, proximaRodadaDomino, temJogadaDomino, timeDoDomino, type PecaDomino } from "./domino.ts";
+import { acaoBotDomino, aplicarAcaoDomino, criarConjuntoDomino, criarEstadoDomino, proximaRodadaDomino, temJogadaDomino, timeDoDomino, type PecaDomino } from "./domino.ts";
 
 test("conjunto duplo-seis tem 28 peças únicas", () => {
   const ps = criarConjuntoDomino();
@@ -70,4 +70,30 @@ test("próxima rodada preserva o placar", () => {
   e.rodadaFechada = true;
   const r = proximaRodadaDomino(e, 3);
   assert.deepEqual(r.placar, [4, 1]); assert.equal(r.rodadaFechada, false);
+});
+
+test("bot escolhe peça que cabe em vez da maior bucha incompatível", () => {
+  const e = criarEstadoDomino({ semente: 5, jogadores: 2 });
+  e.pontas = [2, 3];
+  e.maos[e.proximo] = [{ id: "6-6", a: 6, b: 6 }, { id: "3-4", a: 3, b: 4 }];
+  const acao = acaoBotDomino(e);
+  assert.deepEqual(acao, { tipo: "jogar", jogador: e.proximo, indice: 1, ponta: "direita" });
+  assert.notEqual(aplicarAcaoDomino(e, acao!), e);
+});
+
+test("bots completam partidas em todos os tamanhos de sala", () => {
+  for (const jogadores of [2, 4, 6, 8] as const) for (const semente of [1, 42, 999]) {
+    let e = criarEstadoDomino({ semente, jogadores, alvo: 50 });
+    for (let t = 0; t < 4000 && !e.partidaFechada; t++) {
+      if (e.rodadaFechada) { e = proximaRodadaDomino(e, 7 + t * 31); continue; }
+      const a = acaoBotDomino(e);
+      assert.ok(a);
+      const n = aplicarAcaoDomino(e, a);
+      assert.notEqual(n, e, `ação inválida: ${jogadores} vagas, seed ${semente}, passo ${t}`);
+      e = n;
+    }
+    assert.ok(e.partidaFechada);
+    assert.notEqual(e.vencedor, null);
+    assert.equal(acaoBotDomino(e), null);
+  }
 });

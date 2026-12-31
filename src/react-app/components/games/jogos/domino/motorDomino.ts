@@ -2,7 +2,7 @@ import "./dominoToque.css";
 import { criarCenaDomino } from "./CenaDomino";
 import { arranjarDomino, cadeiaDomino, desenharPontosDomino, type PecaVisual, type Retangulo } from "./TabuleiroDomino";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
-import { aplicarAcaoDomino, criarEstadoDomino, proximaRodadaDomino, temJogadaDomino, type EstadoDomino, type PontaDomino } from "@/react-app/utils/games/domino";
+import { acaoBotDomino, aplicarAcaoDomino, criarEstadoDomino, proximaRodadaDomino, temJogadaDomino, type EstadoDomino, type PontaDomino } from "@/react-app/utils/games/domino";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FimRodada, GanchosMotor, InfoPlacar, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
@@ -61,20 +61,15 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       if (privados.get(i) !== chave) { privados.set(i, chave); ganchos.privado(i, dados); }
     });
   }
-  function sortear(i: number) { const m = estado.maos[i]; return m.map((p, k) => ({ k, pontos: p.a + p.b, bucha: p.a === p.b ? 1 : 0 })).sort((a, b) => b.bucha - a.bucha || b.pontos - a.pontos)[0]?.k ?? 0; }
   function botStep(i: number) {
     const delay = vagas[i]?.bot === "dificil" ? 24 : vagas[i]?.bot === "facil" ? 72 : 45;
     if (!pensaEm[i]) pensaEm[i] = passo + delay;
     if (passo < pensaEm[i]) return;
     pensaEm[i] = 0;
-    const mao = estado.maos[i];
-    if (temJogadaDomino(mao, estado.pontas)) {
-      const idx = sortear(i), p = mao[idx];
-      const lado: PontaDomino = !estado.pontas || p.a === estado.pontas[0] || p.b === estado.pontas[0] ? "esquerda" : "direita";
-      estado = aplicarAcaoDomino(estado, { tipo: "jogar", jogador: i, indice: idx, ponta: lado });
-    } else if (estado.monte.length) estado = aplicarAcaoDomino(estado, { tipo: "comprar", jogador: i });
-    else estado = aplicarAcaoDomino(estado, { tipo: "passar", jogador: i });
+    const acao = acaoBotDomino(estado);
+    if (acao) estado = aplicarAcaoDomino(estado, acao);
   }
+
   function aplicarComando(i: number, acao: NonNullable<Entrada["domino"]>) {
     if (estado.proximo !== i || estado.rodadaFechada) return;
     if (typeof acao === "string") {
