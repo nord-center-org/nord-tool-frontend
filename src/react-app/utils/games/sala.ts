@@ -51,6 +51,7 @@ export function lerEntrada(d: unknown): EntradaControle {
  * uma vez no passo seguinte (o "trinco"), do mesmo jeito do teclado e do controle na tela.
  */
 export class EntradasRemotas {
+  private ultimaEntrada = new Map<number,number>();
   private comandosDomino = new Map<number, ComandoDomino>();
   private atual = new Map<number, EntradaControle>();
   private apertados = new Map<number, Set<"a" | "b" | "p">>();
@@ -58,7 +59,8 @@ export class EntradasRemotas {
   private vetorTocado = new Map<number, { eixoX: number; eixoY: number }>();
   private direcaoTocada = new Map<number, Direcao>();
 
-  receber(vaga: number, d: unknown) {
+  receber(vaga: number, d: unknown, agora=performance.now()) {
+    if(agora-(this.ultimaEntrada.get(vaga)??agora)>1200)this.soltar(vaga);
     const nova = lerEntrada(d);
     const antes = this.atual.get(vaga) ?? CONTROLE_SOLTO;
     const trinco = this.apertados.get(vaga) ?? new Set<"a" | "b" | "p">();
@@ -67,11 +69,14 @@ export class EntradasRemotas {
     if (nova.x && nova.eixoX !== undefined && nova.eixoY !== undefined) this.vetorTocado.set(vaga, { eixoX: nova.eixoX, eixoY: nova.eixoY });
     this.apertados.set(vaga, trinco);
     if (nova.domino) { this.comandosDomino.set(vaga, nova.domino); return; }
+    this.ultimaEntrada.set(vaga,agora);
     this.atual.set(vaga, nova);
   }
 
   /** O estado da vaga neste passo; limpa o trinco. */
-  ler(vaga: number): EntradaControle {
+  ler(vaga: number, agora=performance.now()): EntradaControle {
+    // O celular reenvia a leitura a cada 400ms. Tres intervalos sem mensagem neutralizam a vaga.
+    if(agora-(this.ultimaEntrada.get(vaga)??agora)>1200)this.soltar(vaga);
     const e = this.atual.get(vaga) ?? CONTROLE_SOLTO;
     const t = this.apertados.get(vaga);
     const vetor = e.x && e.eixoX !== undefined ? { eixoX: e.eixoX, eixoY: e.eixoY } : this.vetorTocado.get(vaga);
@@ -86,6 +91,7 @@ export class EntradasRemotas {
 
   /** Quem caiu solta tudo (não fica andando sozinho). */
   soltar(vaga: number) {
+    this.ultimaEntrada.delete(vaga);
     this.comandosDomino.delete(vaga);
     this.atual.delete(vaga);
     this.apertados.delete(vaga);
