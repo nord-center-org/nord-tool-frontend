@@ -666,7 +666,7 @@ export default function GamesPage() {
       onCoopLocal: !sala && !copaMista ? () => entrarModoTela(partida.jogo) : undefined,
       onFim: aoTerminar,
       remotas: sala ? remotas : undefined,
-      slotsMotivo: copa || serieFormula ? "Os slots salvam uma partida avulsa, não a sequência da Copa." : undefined,
+      slotsMotivo: (["cartas","naval"].includes(partida.jogo)&&partida.vagas.some(v=>v.controle!==undefined))?"Uma partida privada online não gera slot local, mesmo após a saída dos convidados.":copa || serieFormula ? "Os slots salvam uma partida avulsa, não a sequência da Copa." : undefined,
       slotsBloqueados: sala ? sala.estado !== "conectado" || sala.jogadores.some(j=>j.vaga>0&&j.conectado) : undefined,
       onFase: (f: FaseBombas) => paraTodos({ k: "fase", fase: f }),
       onQuadros: sala ? (q: { n: number; eventos: unknown[]; meta: MetaEspelho; quadro: (i: number) => unknown }) => {

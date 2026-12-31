@@ -1,3 +1,4 @@
+import {sorteioPrivado} from "@/react-app/utils/games/sorteioPrivado";
 import { arranjarGradesNaval, criarMesaNaval3D, type GradeNavalVisual } from "./MesaNaval3D";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
@@ -261,9 +262,9 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
-    slot: criarSlotNativo("naval", [modo, tema], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; parts.length=0; avisos.length = 0; pendentes = []; }),
+    slot: vagas.some(v=>v.controle!==undefined)?undefined:criarSlotNativo("naval", [modo, tema], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; parts.length=0; avisos.length = 0; pendentes = []; }),
     iniciarRodada() {
-      estado = novaPartidaNaval({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
+      estado = novaPartidaNaval({ modo, semente: (Math.random() * 1e9) | 0, sorteioPrivado:vagas.some(v=>v.controle!==undefined)?sorteioPrivado():undefined, jogadores: vagas.map(v => ({ bot: v.bot })) });
       parts.length = 0;
       avisos.length = 0;
       faixa = null;
@@ -393,7 +394,7 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       // A frota própria só vai à vaga autorizada; rivais inteiros não são enviados nem no encerramento.
       const frotas = e.frotas.map(f => (para>=0 && f.dono === para ? f
         : { ...f, navios: f.navios.map(n => (n.afundado ? n : { ...n, casas: [] })) }));
-      return serializar({ ...e, frotas, eventos: [] });
+      return serializar({ ...e, frotas, planoBot:null, eventos: [] });
     },
     tirarEventos() {
       const l = pendentes.map(x => serializar(x));

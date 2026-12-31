@@ -130,8 +130,8 @@ function novaFrota(dono: number | null, sorteio: () => number, reduzida = false)
   return { dono, navios: sortearFrota(sorteio, reduzida), tiros: Array<Casa>(N * N).fill(0), sonar: [], viva: true };
 }
 
-export function novaPartidaNaval(o: { modo: ModoNaval; semente: number; jogadores: { bot: Dificuldade | null }[] }): EstadoNaval {
-  const sorteio = rng(o.semente);
+export function novaPartidaNaval(o: { modo: ModoNaval; semente: number; jogadores: { bot: Dificuldade | null }[]; sorteioPrivado?:()=>number }): EstadoNaval {
+  const sorteio = o.sorteioPrivado??rng(o.semente);
   const modo: ModoNaval = o.jogadores.length === 1 ? "cacada" : o.modo === "cacada" ? "classico" : o.modo;
   const frotas: Frota[] = modo === "cacada" ? [novaFrota(null, sorteio)] : o.jogadores.map((_j, i) => novaFrota(i, sorteio, o.jogadores.length >= 5));
   const especiais = modo === "especiais" ? { sonar: 1, cruz: 1 } : { sonar: 0, cruz: 0 };

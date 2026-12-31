@@ -1,3 +1,4 @@
+import {sorteioPrivado} from "@/react-app/utils/games/sorteioPrivado";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import "./toqueUno.css";
 import type { Entrada } from "@/react-app/utils/games/bombas";
@@ -362,11 +363,11 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   };
 
   return {
-    slot: criarSlotNativo("cartas", [modo, mesa], vagas, () => ({ estado, abertura, finalTicks, tempo, giro, marcadas, chaveSelecao }), novo => { estado = novo.estado; abertura = novo.abertura; finalTicks = novo.finalTicks; tempo = novo.tempo; giro = novo.giro; marcadas = novo.marcadas; chaveSelecao = novo.chaveSelecao; acaoDireta = undefined; cliqueAnterior = undefined; alvosChave = ""; voos.length = 0; baloes.length = 0; enviados.clear(); pendentes = []; }),
+    slot: vagas.some(v=>v.controle!==undefined)?undefined:criarSlotNativo("cartas", [modo, mesa], vagas, () => ({ estado, abertura, finalTicks, tempo, giro, marcadas, chaveSelecao }), novo => { estado = novo.estado; abertura = novo.abertura; finalTicks = novo.finalTicks; tempo = novo.tempo; giro = novo.giro; marcadas = novo.marcadas; chaveSelecao = novo.chaveSelecao; acaoDireta = undefined; cliqueAnterior = undefined; alvosChave = ""; voos.length = 0; baloes.length = 0; enviados.clear(); pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaCartas({
         modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot, nome: v.nome })),
-        botsSozinho: "medio",
+        botsSozinho: "medio", sorteioPrivado:vagas.some(v=>v.controle!==undefined)?sorteioPrivado():undefined,
       });
       folhas = estado.jogadores.map((_j, i) => {
         const av = vagas[i]?.avatar ?? avatarPadrao(9000 + i);
@@ -645,7 +646,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       return serializar({
         ...e,
         pontosPrimeiro: e.terminado ? e.pontosPrimeiro : 0,
-        jogadores: e.jogadores.map(j => (j.id === para || e.terminado ? j : { ...j, mao: esconder(j.mao.length), selecaoLote: undefined })),
+        jogadores: e.jogadores.map(j => (j.id === para ? j : { ...j, mao: esconder(j.mao.length), selecaoLote: undefined })),
         monte: esconder(e.monte.length),
         comprada: e.vez === para ? e.comprada : null,
         eventos: [],
