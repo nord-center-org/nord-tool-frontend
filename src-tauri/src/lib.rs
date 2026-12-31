@@ -2,12 +2,10 @@
 //! o lado nativo expõe o cofre do Windows (E001) e a bandeja, o início com o Windows e o atalho global (E006).
 //! Toda função nova passa pela ponte segura da E007 (`ponte.rs`): permissão por módulo, registro e desfazer.
 
-mod admin;
 mod bandeja;
 mod cofre;
 mod ponte;
 
-pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
 use tauri::WindowEvent;
 use tauri_plugin_global_shortcut::ShortcutState;
 
@@ -51,7 +49,6 @@ pub fn run() {
             bandeja::ponte_definir,
             bandeja::ponte_registro,
             bandeja::ponte_motores,
-            admin::admin_executar,
             bandeja::ponte_desfazer,
             bandeja::companheiro_mostrar
         ])
