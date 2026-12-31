@@ -25,6 +25,8 @@ import AparenciaConfig from "../components/tema/AparenciaConfig";
 import NotificacoesConfig from "../components/notificacoes/NotificacoesConfig";
 import AppAndroidConfig from "../components/appAndroid/AppAndroidConfig";
 import { infoDoApp } from "../utils/appAndroid";
+import ExeConfig from "../components/appExe/ExeConfig";
+import { noExe as abertoNoExe } from "../utils/appExe";
 import PixConfig from "../components/configuracoes/PixConfig";
 import BuscaConfiguracoes from "../components/configuracoes/BuscaConfiguracoes";
 import SessaoAtivaConfig from "../components/configuracoes/SessaoAtivaConfig";
@@ -59,7 +61,8 @@ export default function SettingsPage() {
   const ehAdminChaves = podeAcessar(usuario?.permissoes, "CONTROLE_CHAVES", "ADMIN");
   const [acessosAberto, setAcessosAberto] = useState(false);
   const [noApp] = useState(() => !!infoDoApp(typeof navigator === "undefined" ? undefined : navigator.userAgent));
-  const categorias = categoriasVisiveis(ehAdmin, noApp);
+  const [noExe] = useState(() => abertoNoExe());
+  const categorias = categoriasVisiveis(ehAdmin, noApp, noExe);
   const [categoriaAtiva, setCategoriaAtiva] = useState<CategoriaConfig>("conta");
   const [destacado, setDestacado] = useState<string | null>(null);
   const tempoDestaque = useRef<number | undefined>(undefined);
@@ -232,7 +235,7 @@ export default function SettingsPage() {
     <div className=" animate-entrada mx-auto">
       <CabecalhoPagina icone={SettingsIcon} titulo="Configurações" subtitulo="Sua conta, a administração e os parâmetros das frentes de serviço" />
 
-      <BuscaConfiguracoes ehAdmin={ehAdmin} noApp={noApp} onEscolher={irPara} />
+      <BuscaConfiguracoes ehAdmin={ehAdmin} noApp={noApp} noExe={noExe} onEscolher={irPara} />
 
       <div className="flex flex-col gap-4 md:flex-row md:items-start">
         <nav aria-label="Categorias das configurações" className="-mx-1 flex shrink-0 gap-1 overflow-x-auto px-1 pb-1 md:sticky md:top-4 md:w-56 md:flex-col md:overflow-visible">
@@ -646,6 +649,11 @@ export default function SettingsPage() {
             {noApp && (
               <Item id="app-android" destacado={destacado}>
                 <AppAndroidConfig />
+              </Item>
+            )}
+            {noExe && (
+              <Item id="exe-windows" destacado={destacado}>
+                <ExeConfig />
               </Item>
             )}
             <Item id="creditos" destacado={destacado}>

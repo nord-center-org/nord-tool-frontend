@@ -308,8 +308,8 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
           </details>
         </li>;
   }
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3">
+  return <div className="ng-bib-fixa">
+    <div className="ng-bib-cabeca flex flex-wrap items-center justify-between gap-3">
       <div><h2 id="games-biblioteca" className="text-xl font-black text-white">Biblioteca de jogos</h2>
         <p className="text-sm text-white/65" aria-live="polite">{quantidade} {quantidade === 1 ? "jogo" : "jogos"}</p></div>
       {podeEmular && (podePublicar ? <details ref={menuImportar} className="relative z-20">
@@ -320,6 +320,7 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
         </div>
       </details> : <button type="button" disabled={!dono || !!operacao || progresso !== null} onClick={() => selecionarArquivo(input.current)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 font-black text-slate-950 disabled:opacity-50"><Upload size={18} aria-hidden /> Importar jogo</button>)}
     </div>
+    <div className="ng-bib-avisos">
     {!podeEmular && <EmulacaoNaoLiberada />}
     {podeEmular && podePublicar && <>
         <input ref={arquivoPublicoInput} type="file" hidden aria-label="Cartucho para o catálogo" accept={isos ? ".sfc,.smc,.iso" : ".sfc,.smc"} onChange={e => { setPendente(e.target.files?.[0] ?? null); setDireitos(false); e.target.value = ""; }} />
@@ -358,8 +359,14 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
     {isoIndisponivel && !isoSomenteLocal && <p role="status" className="text-xs text-white/65">O catálogo compartilhado de PS2 está indisponível. Você ainda pode importar e jogar neste aparelho.</p>}
     {statusConta === "indisponivel" && <p role="status" className="text-xs text-white/65">Jogos compartilhados indisponíveis agora. As cópias neste aparelho não foram alteradas.</p>}
     </>}
-    <div className="grid gap-4 lg:grid-cols-[minmax(10rem,16rem)_minmax(0,1fr)]">
-      <aside aria-label="Lista da biblioteca" className="sticky top-3 z-20 min-w-0 self-start rounded-2xl bg-slate-950/95 p-2.5 ring-1 ring-white/10 lg:top-4">
+    {podeEmular && ficha && !jogoDaFicha && (ficha.startsWith("local-") ? locaisCarregados : statusConta !== "carregando" && (isos !== null || isoIndisponivel)) &&
+      <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-cyan-100">
+        Este jogo não está disponível na sua biblioteca.
+        <button type="button" className="underline" onClick={() => { setFicha(null); onFecharFicha?.(); }}>Fechar aviso</button>
+      </div>}
+    </div>
+    <div className="ng-bib-corpo">
+      <aside aria-label="Lista da biblioteca" className="ng-bib-lateral rounded-2xl bg-slate-950/95 ring-1 ring-white/10">
         <div className="flex items-center gap-2">
         <label className="relative block min-w-0 flex-1">
           <Search size={16} className="pointer-events-none absolute left-2.5 top-3 text-cyan-300/80" aria-hidden />
@@ -372,11 +379,11 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
             {filtrosAtivos > 0 && <span aria-hidden className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-cyan-300 px-0.5 text-[10px] font-black text-slate-950">{filtrosAtivos}</span>}
           </button>
         </div>
-        <div className="lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain">
-          <button type="button" aria-expanded={listaCelular} onClick={() => setListaCelular(v => !v)} className="mt-2 flex w-full items-center gap-2 rounded-md p-2 text-left text-xs font-bold text-cyan-100 hover:bg-white/10 lg:hidden"><List size={16} aria-hidden /> {listaCelular ? "Ocultar lista" : "Mostrar lista de jogos"}</button>
-          <div className={(listaCelular ? "block" : "hidden")+" lg:block"}>
+        <div className="ng-bib-lista-wrap">
+          <button type="button" aria-expanded={listaCelular} onClick={() => setListaCelular(v => !v)} className="mt-2 flex w-full items-center gap-2 rounded-md p-2 text-left text-xs font-bold text-cyan-100 hover:bg-white/10"><List size={16} aria-hidden /> {listaCelular ? "Ocultar lista" : "Mostrar lista de jogos"}</button>
+          <div className={`ng-bib-lista ${listaCelular ? "ng-bib-lista-aberta" : ""}`}>
             <p className="px-2 pb-1 pt-3 text-[11px] font-black uppercase tracking-wider text-white/55">Jogos · {quantidade}</p>
-            <ul className="max-h-[35dvh] space-y-0.5 overflow-y-auto overscroll-contain pr-1 lg:max-h-none lg:overflow-visible" aria-label="Jogos na lista lateral">
+            <ul className="ng-bib-lista-scroll space-y-0.5 pr-1" tabIndex={0} aria-label="Jogos na lista lateral">
               {nomes.map(j => <li key={j.chave}>
                 <button type="button" title={j.nome} onClick={() => abrirFicha(j.chave)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
                   {j.origem !== "nativo" ? <FileUp size={14} className="shrink-0 text-cyan-300" aria-label="Importado" /> : <Gamepad2 size={14} className="shrink-0 text-white/40" aria-hidden />}
@@ -388,7 +395,7 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
           </div>
         </div>
       </aside>
-      <div className="min-w-0 space-y-3">
+      <div className="ng-bib-grade-scroll" role="region" aria-label="Capas da biblioteca" tabIndex={0}>
         <ul data-tutorial="games-grade" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-label="Jogos">
           {nomes.map(item => item.origem === "nativo" ? renderNativo(item.jogo)
             : item.origem === "catalogo" ? renderCatalogo(item.jogo) : renderLocal(item.jogo))}
@@ -435,11 +442,6 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
           className="min-h-10 rounded-lg bg-cyan-300 px-3 text-sm font-black text-slate-950">Ver {quantidade} {quantidade === 1 ? "jogo" : "jogos"}</button>
       </div>
     </dialog>
-    {podeEmular && ficha && !jogoDaFicha && (ficha.startsWith("local-") ? locaisCarregados : statusConta !== "carregando" && (isos !== null || isoIndisponivel)) &&
-      <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-cyan-100">
-        Este jogo não está disponível na sua biblioteca.
-        <button type="button" className="underline" onClick={() => { setFicha(null); onFecharFicha?.(); }}>Fechar aviso</button>
-      </div>}
     {podeEmular && jogoDaFicha && <FichaJogo key={ficha} nome={fichaLocal?.titulo ?? tituloDe(jogoDaFicha.nome)}
       subtitulo={jogoDaFicha.tipo === "snes" ? "Super Nintendo" : "PlayStation 2"}
       descricao={fichaNuvem ? "Jogo importado do catálogo compartilhado." : "Jogo importado e disponível neste aparelho."}

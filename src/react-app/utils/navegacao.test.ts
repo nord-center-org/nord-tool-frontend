@@ -1,4 +1,3 @@
-import { NICHOS, GRUPOS_TRANSVERSAIS } from "./nichos.ts";
 import { itensFavoritos } from "./menuFavoritos.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -19,26 +18,26 @@ test("busca ignora acento e maiúsculas e aceita várias palavras", () => {
 
 test("busca pelo nome antigo do grupo ainda acha as telas", () => {
   const r = buscarNoMenu(GRUPOS_NAVEGACAO, "gestão individual");
-  assert.deepEqual(r.map(g => g.title), ["Pessoal", "Fitness", "Músicos", "Games", "Marketing"]);
-  assert.ok(r.find(g => g.title === "Marketing")?.items.some(i => i.label === "Marketing"));
+  assert.deepEqual(r.map(g => g.title), ["Pessoal", "Estúdio e divulgação"]);
+  assert.ok(r.find(g => g.title === "Estúdio e divulgação")?.items.some(i => i.label === "Marketing"));
   assert.ok(buscarNoMenu(GRUPOS_NAVEGACAO, "organizacional").flatMap(g => g.items).some(i => i.path === "/organizacional/cronograma"));
 });
 
-test("menu por nichos: Ferramentas intacta, primeiro o uso pessoal e depois a obra", () => {
-  assert.deepEqual(GRUPOS_NAVEGACAO.map(g => g.title), ["Visão Geral", "Ferramentas", "Pessoal", "Fitness", "Músicos", "Games",
-    "Planejamento da obra", "Campo", "Qualidade e materiais", "Entrega", "Equipe", "Marketing", "Ajuda"]);
+test("menu e Início usam as seções anteriores aos nichos", () => {
+  assert.deepEqual(GRUPOS_NAVEGACAO.map(g => g.title), ["Visão Geral", "Ferramentas", "Pessoal", "Estúdio e divulgação",
+    "Planejamento da obra", "Campo", "Qualidade e materiais", "Entrega", "Equipe", "Ajuda"]);
   assert.deepEqual(GRUPOS_NAVEGACAO.find(g => g.title === "Ferramentas")!.items.map(i => i.path), ["/ferramentas/mapas-mentais",
     "/ferramentas/editor-pdf", "/ferramentas/editor-imagem", "/ferramentas/editor-video", "/ferramentas/editor-audio", "/ferramentas/design"]);
   const pessoal = GRUPOS_NAVEGACAO.find(x => x.title === "Pessoal")!;
-  for (const nome of ["Bloco de notas", "Desenvolvimento acadêmico", "Caixinha", "Casamento"]) assert.ok(pessoal.items.some(i => i.label === nome), nome);
-  for (const titulo of Object.keys(CARDS_DO_INICIO)) assert.ok(GRUPOS_NAVEGACAO.some(x => x.title === titulo), titulo);
+  for (const nome of ["Bloco de notas", "Desenvolvimento acadêmico", "Caixinha", "Casamento", "Treinos", "Games"]) assert.ok(pessoal.items.some(i => i.label === nome), nome);
+  assert.deepEqual(Object.keys(CARDS_DO_INICIO), GRUPOS_NAVEGACAO.slice(1, -1).map(g => g.title));
 });
 
 test("quem só tem os acessos básicos não vê nenhum grupo da obra", () => {
   const basicas = new Set(["/", "/sac", "/mapeamentos/bloco-notas", "/gestao/caixinha", "/gestao/treinos", "/gestao/academico",
     "/gestao/games", ...GRUPOS_NAVEGACAO.find(g => g.title === "Ferramentas")!.items.map(i => i.path)]);
   const r = gruposPermitidos(GRUPOS_NAVEGACAO, p => basicas.has(p));
-  assert.deepEqual(r.map(g => g.title), ["Visão Geral", "Ferramentas", "Pessoal", "Fitness", "Games", "Ajuda"]);
+  assert.deepEqual(r.map(g => g.title), ["Visão Geral", "Ferramentas", "Pessoal", "Ajuda"]);
 });
 
 test("permissões escondem telas e grupos vazios", () => {
@@ -61,22 +60,13 @@ test("nenhuma rota repetida", () => {
 });
 
 
-test("SPEC-34: cinco nichos, os grupos de Obras e as entradas transversais", () => {
-  assert.deepEqual(NICHOS.map(n => n.id).sort(), ["fitness", "games", "musicos", "obras", "pessoal"]);
-  const porNicho = (id: string) => NICHOS.find(n => n.id === id)!.grupos.flatMap(g => g.items.map(i => i.path));
-  assert.deepEqual(porNicho("fitness"), ["/gestao/treinos"]);
-  assert.deepEqual(porNicho("musicos"), ["/gestao/repertorio"]);
-  assert.deepEqual(porNicho("games"), ["/gestao/games"]);
-  assert.deepEqual(porNicho("pessoal"), ["/mapeamentos/bloco-notas", "/gestao/caixinha", "/gestao/financeiro", "/gestao/academico", "/gestao/casamento"]);
-  assert.deepEqual(NICHOS.find(n => n.id === "obras")!.grupos.map(g => g.title), ["Planejamento da obra", "Campo", "Qualidade e materiais", "Entrega", "Equipe"]);
-  assert.deepEqual(GRUPOS_TRANSVERSAIS.map(g => g.title), ["Visão Geral", "Ferramentas", "Marketing", "Ajuda"]);
-  assert.equal(buscarNoMenu(GRUPOS_NAVEGACAO, "obras").flatMap(g => g.items).length, 18);
+test("a busca mantém atalhos úteis e encontra Estúdio e Marketing juntos", () => {
   assert.deepEqual(buscarNoMenu(GRUPOS_NAVEGACAO, "saúde dieta").flatMap(g => g.items.map(i => i.path)), ["/gestao/treinos"]);
   assert.deepEqual(buscarNoMenu(GRUPOS_NAVEGACAO, "Casamento").flatMap(g => g.items.map(i => i.path)), ["/gestao/casamento"]);
   assert.deepEqual(buscarNoMenu(GRUPOS_NAVEGACAO, "estúdio e divulgação").flatMap(g => g.items.map(i => i.path)), ["/gestao/repertorio", "/gestao/marketing"]);
 });
 
-test("SPEC-34: nenhuma tela antiga perdida e favoritos mantêm o destino", () => {
+test("nenhuma rota perdida e favoritos mantêm destino e permissões", () => {
   const antigos = ["/", "/lugia", "/ferramentas/mapas-mentais", "/ferramentas/editor-pdf", "/ferramentas/editor-imagem",
     "/ferramentas/editor-video", "/ferramentas/editor-audio", "/ferramentas/design", "/mapeamentos/bloco-notas", "/gestao/caixinha",
     "/gestao/financeiro", "/gestao/treinos", "/gestao/academico", "/gestao/casamento", "/gestao/games", "/gestao/repertorio", "/gestao/marketing",

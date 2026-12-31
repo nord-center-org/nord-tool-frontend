@@ -37,13 +37,6 @@ export const NOVIDADES: Novidade[] = [
     onde: { rotulo: "Nord Games → Wilddraw", caminho: "/gestao/games?aba=biblioteca&jogo=limiar" },
   },
   {
-    id: "2026-12-28-catalogo-nichos",
-    data: "2026-12-28",
-    titulo: "Seus módulos, organizados por nicho",
-    texto: "Pessoal, Fitness, Músicos, Games e Obras agora têm seus próprios espaços no menu e no início. Seus acessos, favoritos e endereços continuam os mesmos.",
-    onde: { rotulo: "Início", caminho: "/" },
-  },
-  {
     id: "2026-12-28-wilddraw-rodada1",
     data: "2026-12-28",
     titulo: "Wilddraw: combate em movimento",

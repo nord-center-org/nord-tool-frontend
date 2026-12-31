@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Settings, ChevronDown, ArrowUpRight } from "lucide-react";
 import { CARDS_DO_INICIO, GRUPOS_NAVEGACAO, descricaoDoGrupo, gruposPermitidos } from "@/react-app/utils/navegacao";
 import { useNavigate, useSearchParams } from "react-router";
@@ -56,7 +56,7 @@ export default function HomePage() {
   const todosOsCards = Object.entries(CARDS_DO_INICIO).map(([nome, visual]) => {
     const grupo = grupos.find(g => g.title === nome) ?? { title: nome, items: [] };
     const itens = nome === "Pessoal" ? [...grupo.items, { label: "Configurações", path: "/configuracoes", icon: Settings }] : grupo.items;
-    return { nome, ...visual, nicho: GRUPOS_NAVEGACAO.find(g => g.title === nome)?.nicho, desc: descricaoDoGrupo(grupo), itens, liberado: grupo.items.length > 0 };
+    return { nome, ...visual, desc: descricaoDoGrupo(grupo), itens, liberado: grupo.items.length > 0 };
   });
   // Menu v2: card sem nenhuma tela liberada não aparece (quem não é da obra não vê os cards da obra).
   const liberados = todosOsCards.filter(mod => mod.liberado);
@@ -109,14 +109,8 @@ export default function HomePage() {
           const itens = mod.itens;
           const painelId = `inicio-modulo-${i}`;
           return (
-            <Fragment key={mod.nome}>
-            {mod.nicho?.id === "obras" && modulos[i - 1]?.nicho?.id !== mod.nicho.id && (
-              <h2 className="col-span-full mt-2 text-lg font-bold text-slate-800">{mod.nicho.nome}</h2>
-            )}
-            {mod.nome === "Marketing" && (
-              <h2 className="col-span-full mt-2 text-lg font-bold text-slate-800">Divulgação</h2>
-            )}
             <motion.div
+              key={mod.nome}
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: Math.min(i, 5) * 0.07 + 0.12, ease: "easeOut" }}
@@ -175,7 +169,6 @@ export default function HomePage() {
                 )}
               </AnimatePresence>
             </motion.div>
-            </Fragment>
           );
         })}
       </div>
