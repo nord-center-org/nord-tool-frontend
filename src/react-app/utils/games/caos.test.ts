@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { POSTOS, RUA, RAIO_DERBY, TAMANHO, centro, cruzamento, novaPartidaCaos, passoCaos, pontosCaos, type EstadoCaos } from "./caos.ts";
+import { POSTOS, RUA, RAIO_DERBY, TAMANHO, centro, cruzamento, novaPartidaCaos, hudCaos, passoCaos, pontosCaos, type EstadoCaos } from "./caos.ts";
 
 const P = { direcao: null, a: false, b: false } as const;
 const parado = (e: EstadoCaos) => e.carros.map(() => P);
@@ -121,4 +121,30 @@ test("bots completam objetivos solos sem mudar a meta ou o número de postos e e
     assert.ok(resultados.reduce((n, r) => n + r.vitorias, 0) >= 10, modo);
     assert.ok(resultados[2].passos < resultados[0].passos, "difícil é mais eficiente que fácil");
   }
+});
+test("HUD lê o alvo da vaga, velocidade, nitro e lataria sem alterar partida", () => {
+  const e = novaPartidaCaos({ modo: "entregas", cidade: "porto", semente: 8, jogadores: [{ bot: null }, { bot: null }] });
+  const c = e.carros[0], k = e.encomendas[0];
+  c.x = k.x; c.z = k.z; c.vel = -0.25; c.nitro = 0.37; c.lataria = 68;
+  const antes = JSON.stringify(e);
+  assert.deepEqual(hudCaos(e, 0), { velocidade: 54, reverso: true, nitro: 37, lataria: 68, estrelas: null,
+    alvo: { x: k.x, z: k.z, rotulo: "Coleta", distancia: 0, angulo: -Math.PI / 2 } });
+  assert.equal(JSON.stringify(e), antes);
+  c.carga = k.id; k.com = c.id;
+  assert.equal(hudCaos(e, 0)?.alvo?.rotulo, "Destino");
+  assert.notEqual(hudCaos(e, 1)?.alvo?.rotulo, "Destino");
+  assert.equal(hudCaos(e, 0)?.alvo?.x, k.dx);
+  c.fora = true;
+  assert.equal(hudCaos(e, 0), null);
+  assert.equal(hudCaos(e, 99), null);
+});
+
+test("HUD de corrida e fuga distingue posto concluído de perseguidores", () => {
+  const e = novaPartidaCaos({ modo: "corrida", cidade: "noite", semente: 9, jogadores: [{ bot: null }] });
+  assert.equal(hudCaos(e, 0)?.alvo?.rotulo, "Posto 1");
+  e.carros[0].posto = POSTOS;
+  assert.equal(hudCaos(e, 0)?.alvo, null);
+  const f = novaPartidaCaos({ modo: "fuga", cidade: "centro", semente: 9, jogadores: [{ bot: null }] });
+  assert.equal(hudCaos(f, 0)?.estrelas, 1);
+  assert.equal(hudCaos(f, 0)?.alvo, null);
 });

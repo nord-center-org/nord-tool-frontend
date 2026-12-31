@@ -452,3 +452,29 @@ function terminar(e: EstadoCaos, vencedor: number | null) {
 
 export const pontosCaos = (e: EstadoCaos) => e.carros.map(c =>
   e.modo === "derby" ? Math.round(c.lataria) + (c.fora ? 0 : 100) : Math.round(c.pontos) + (e.modo === "corrida" && e.carros.length === 1 && c.tempo !== null ? Math.max(0, e.meta - c.tempo) : 0));
+
+/** Dados do HUD, sem alterar rota, relógio, sorteio ou resultado da simulação. */
+export function hudCaos(e: EstadoCaos, vaga: number) {
+  const c = e.carros[vaga];
+  if (!c || c.fora) return null;
+  let alvo: { x: number; z: number } | undefined, rotulo = "";
+  if (e.modo === "corrida" && c.posto < POSTOS) {
+    alvo = e.postos[c.posto]; rotulo = "Posto " + (c.posto + 1);
+  } else if (e.modo === "entregas") {
+    const carga = e.encomendas.find(k => k.id === c.carga && k.com === c.id);
+    if (carga) { alvo = { x: carga.dx, z: carga.dz }; rotulo = "Destino"; }
+    else {
+      alvo = e.encomendas.filter(k => k.com === null).reduce<Encomenda | undefined>((melhor, k) =>
+        !melhor || dist(c, k) < dist(c, melhor) ? k : melhor, undefined);
+      if (alvo) rotulo = "Coleta";
+    }
+  }
+  return {
+    velocidade: Math.round(Math.abs(c.vel) * 60 * 3.6),
+    reverso: c.vel < 0,
+    nitro: Math.round(c.nitro * 100),
+    lataria: Math.round(c.lataria),
+    estrelas: e.modo === "fuga" ? e.estrelas : null,
+    alvo: alvo ? { x: alvo.x, z: alvo.z, rotulo, distancia: Math.round(dist(c, alvo)), angulo: angulo(Math.atan2(alvo.z - c.z, alvo.x - c.x) - c.ang) } : null,
+  };
+}

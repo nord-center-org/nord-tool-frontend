@@ -87,8 +87,8 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
   const vencedor = meta?.ultimo?.vencedor ?? null;
   const time = meta?.ultimo?.time ?? null;
   return (
-    <div className="relative flex h-full w-full flex-col">
-      {(!telaCheia || !["run", "domino", "cartas", "micro"].includes(partida.jogo)) && <ul className={`flex shrink-0 gap-1 overflow-x-auto px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`} aria-label="Placar">
+    <div data-games-arena className="relative flex h-full w-full flex-col">
+      {(!telaCheia || !["run", "domino", "cartas", "micro"].includes(partida.jogo)) && <ul data-games-placar className={`flex shrink-0 gap-1 overflow-x-auto px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`} aria-label="Placar">
         {partida.vagas.map((v, i) => {
           const j = placar?.jogadores[i];
           return (
