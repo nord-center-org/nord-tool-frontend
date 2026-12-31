@@ -10,6 +10,7 @@ export interface GamePartida {
   nrBots: number; cdDificuldade: string | null; nrDuracaoS: number; idCopa: number | null; dhCriacao: string;
 }
 export interface GameResumo { meus: GameTotais; ranking: GameRanking[]; conquistas: GameConquista[]; historico: GamePartida[] }
+export interface GameProgresso { xp:number; nivel:number; xpNoNivel:number; xpProximoNivel:number; totais:GameTotais; conquistas:GameConquista[] }
 export interface GameRegistro { nrRecorde: number; inNovoRecorde: boolean; novas: GameConquista[] }
 export interface GameCopa { id: number; nrRodadas: number; nrColocacao: number; txResultado: string; dhCriacao: string }
 
@@ -21,6 +22,7 @@ export interface NovaPartida {
 export const gamesService = {
   registrarPartida: (p: NovaPartida) => apiFetch<GameRegistro>("/games/partidas", { method: "POST", body: JSON.stringify(p) }),
   resumo: (jogo: string, signal?:AbortSignal) => apiFetch<GameResumo>(`/games/resumo?jogo=${encodeURIComponent(jogo)}`,{signal,cache:"no-store"}),
+  progresso: (signal?:AbortSignal) => apiFetch<GameProgresso>("/games/progresso",{signal,cache:"no-store"}),
   conquistas: async () => (await apiFetch<GameConquista[]>("/games/conquistas")) ?? [],
   favoritos: async () => (await apiFetch<string[]>("/games/favoritos")) ?? [],
   salvarFavoritos: (jogos: string[]) => apiFetch<string[]>("/games/favoritos", { method: "PUT", body: JSON.stringify({ jogos }) }),
