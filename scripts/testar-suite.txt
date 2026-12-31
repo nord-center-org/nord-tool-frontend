@@ -270,3 +270,4 @@ src/react-app/components/games/jogos/kart/kartNatalCenario.test.ts
 src/react-app/components/games/jogos/kart/kartNatalApoio.test.ts
 src/react-app/components/games/jogos/kart/kartNatalEspelho.test.ts
 src/react-app/components/games/jogos/caos/luzCaos.test.ts
+src/react-app/components/games/render/materialNordRender.test.ts
