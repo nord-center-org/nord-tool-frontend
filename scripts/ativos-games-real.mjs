@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { consumidoresDoBuild, eMidia } from "./ativos-games-build.mjs";
-import { consumidoresPublicos, referenciasPublicas, midiasInline } from "./ativos-games-publico.mjs";
+import { consumidoresPublicos, referenciasPublicas, midiasInline, eTextoPublico, consumidorPastaPublica, caminhosPublicosEmTexto } from "./ativos-games-publico.mjs";
 const norm = p=>p.split(path.sep).join("/");
 const dentro = (raiz,p)=>{const rel=path.relative(raiz,p);return rel!==""&&!rel.startsWith(`..${path.sep}`)&&rel!==".."&&!path.isAbsolute(rel);};
 function lerSeguro(raiz,rel) {
@@ -23,11 +23,27 @@ export function inventariarMidias({ repo, dist, ids, manifest }) {
   const publicos=listar(path.join(repo,"public"));
   const distPlayer=listar(path.join(dist,"games-player")).map(p=>`games-player/${p}`);
   const paths=[...new Set([...publicos,...distPlayer])];
-  const refs=[];
-  for(const t of [...build.textos,{path:"index.html",consumidores:ids}]){
+  const refs=[], textos=new Map(), fila=[];
+  const enfileirar=(p,consumidores)=>{
+    if(!textos.has(p))textos.set(p,new Set());
+    const vistos=textos.get(p), novos=consumidores.filter(id=>!vistos.has(id));
+    if(novos.length){for(const id of novos)vistos.add(id);fila.push({path:p,consumidores:novos});}
+  };
+  for(const t of build.textos)enfileirar(t.path,t.consumidores);
+  enfileirar("index.html",ids);
+  // Todo script/CSS/HTML público do player é distribuído, mesmo quando não
+  // consta no manifesto Vite (SNES e PS2 inclusive).
+  for(const p of distPlayer.filter(eTextoPublico))enfileirar(p,consumidorPastaPublica(p,ids));
+  while(fila.length){
+    const t=fila.shift();
     try {
       const texto=lerSeguro(dist,t.path).toString("utf8");
       refs.push(...referenciasPublicas(texto,paths,t.consumidores));
+      const origem=paths.includes(t.path)?t.path:null;
+      for(const p of caminhosPublicosEmTexto(texto,paths,origem)){
+        if(eMidia(p))refs.push({path:p,consumidores:t.consumidores});
+        else if(eTextoPublico(p))enfileirar(p,t.consumidores);
+      }
       for(const inline of midiasInline(texto)) erros.push(`mídia inline não registrada: ${t.path}, ${inline.mime}, ${inline.bytes} bytes`);
     } catch(e){erros.push(`${t.path}: ${e.message}`);}
   }

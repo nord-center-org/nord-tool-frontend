@@ -1,7 +1,8 @@
+import path from "node:path";
 import { eMidia } from "./ativos-games-build.mjs";
 const RAIZ = "games-player/";
 const EMULACAO = /^(?:snes|ps2)\//;
-const ROM = /\.(?:rom|sfc|smc|nes|iso|chd|cue|bin|bios|zip|7z|rar)$/i;
+const ROM = /\.(?:rom|sfc|smc|nes|iso|chd|cue|bin|bios|zip|7z|rar)(?:\.(?:gz|br|zst))?$/i;
 // "paths" vem da enumeração independente do build público, não dos registros.
 // "referencias" vem dos HTML/CSS/chunks alcançáveis e dos scripts públicos do jogo.
 export function consumidoresPublicos({ paths, referencias, ids }) {
@@ -49,4 +50,22 @@ export function referenciasPublicas(texto, paths, consumidores) {
 // Prefixos sem payload usados para geração procedural em runtime são permitidos.
 export function midiasInline(texto) {
   return [...texto.matchAll(/data:(?:(?:image|audio|video|font|model)\/[a-z0-9.+-]+|application\/(?:font-woff2?|x-font-ttf|octet-stream))(?:;[^,\s"'`]+)*,[^\s"'`)]{1,}/gi)].filter(m => !/^\$\{[a-z_$][\w$]*\}$/i.test(m[0].slice(m[0].indexOf(",")+1))).map(m => ({ indice: m.index, mime: m[0].slice(0,m[0].indexOf(",")), bytes: Buffer.byteLength(m[0]) }));
+}
+const E_TEXTO = /\.(?:m?js|css|html)$/i;
+export const eTextoPublico = p => typeof p === "string" && E_TEXTO.test(p);
+export function consumidorPastaPublica(p, ids) {
+  const pasta=p.startsWith(RAIZ)?p.slice(RAIZ.length).split("/")[0]:null;
+  const id=pasta==="wilddraw"?"limiar":pasta;
+  return id&&ids.includes(id)?[id]:ids;
+}
+// Referências transitivas para texto público fora das raízes (e mídias
+// relativas). Não executa JS nem abre URLs; resolve somente paths do bundle.
+export function caminhosPublicosEmTexto(texto, paths, origem) {
+  const achados=new Set();
+  for(const p of paths) if((eTextoPublico(p)||eMidia(p))&&texto.includes(`/${p}`)) achados.add(p);
+  if(origem) for(const m of texto.matchAll(/["'`](\.{1,2}\/[a-z0-9_./%-]+)(?=["'`?#])/gi)) {
+    const p=path.posix.normalize(path.posix.join(path.posix.dirname(origem),m[1]));
+    if(!p.startsWith("../")&&(eMidia(p)||eTextoPublico(p)))achados.add(p);
+  }
+  return [...achados];
 }

@@ -18,3 +18,10 @@ test("inventário real detecta mídia nova no dist, arquivo ausente, inline e pa
  const f=fixture(t);f.write(f.dist,"games-player/kart/extra.hdr","hdr");f.write(f.dist,"kart.js",`const x="data:image/png;base64,AABB"`);f.manifest["index.html"].assets.push("../fora.png","assets/missing.png");
  const r=inventariarMidias(f);assert.ok(r.midias.some(x=>x.path.endsWith("extra.hdr")));assert.match(r.erros.join(),/inline/);assert.match(r.erros.join(),/path inválido/);assert.match(r.erros.join(),/missing.png/);
 });
+
+test("inventário real cobre scripts públicos e referências transitivas fora do player",t=>{
+ const f=fixture(t);f.write(f.dist,"games-player/kart/player.js",`import "/shared/outro.js"; const u="/shared/cover.png";`);
+ f.write(f.repo,"public/shared/outro.js",`const x="data:image/png;base64,AABB";const p="./texture.png";`);f.write(f.dist,"shared/outro.js",`const x="data:image/png;base64,AABB";const p="./texture.png";`);
+ for(const n of ["cover.png","texture.png"]){f.write(f.repo,`public/shared/${n}`,"arte");f.write(f.dist,`shared/${n}`,"arte");}
+ const r=inventariarMidias(f);assert.ok(r.midias.some(x=>x.path==="public/shared/cover.png"));assert.ok(r.midias.some(x=>x.path==="public/shared/texture.png"));assert.match(r.erros.join(),/inline.*shared\/outro.js/);
+});
