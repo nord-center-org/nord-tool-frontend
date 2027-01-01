@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
-import { Camera, FileDown, Loader2, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BookOpenCheck, Camera, FileDown, Loader2, Trash2 } from "lucide-react";
 
 import { MAX_NOTAS, tamanhoDaFoto, type Foto, type Nota } from "@/react-app/utils/notasPlanta";
 
@@ -30,10 +30,13 @@ interface Props {
   aoBaixarPdf: () => void;
   baixando: boolean;
   aoAvisar: (texto: string) => void;
+  /** Só quando há obra escolhida e permissão de escrita no diário de obra. */
+  diario?: { obra: string; enviando: string | null; aviso: string | null; aoEnviar: () => void };
 }
 
 /** As notas da planta (SPEC-40 E079): texto, medida e foto de cada ponto marcado, e o PDF com tudo. */
-export default function PainelNotas({ notas, aoMudar, aoBaixarPdf, baixando, aoAvisar }: Props) {
+export default function PainelNotas({ notas, aoMudar, aoBaixarPdf, baixando, aoAvisar, diario }: Props) {
+  const [confirmar, setConfirmar] = useState(false);
   const entradaFoto = useRef<HTMLInputElement>(null);
   const alvo = useRef<number | null>(null);
   const mudar = (n: number, parte: Partial<Nota>) => aoMudar(notas.map(x => (x.n === n ? { ...x, ...parte } : x)));
@@ -71,7 +74,22 @@ export default function PainelNotas({ notas, aoMudar, aoBaixarPdf, baixando, aoA
       <button type="button" className={`${botao} mt-2`} disabled={baixando} onClick={aoBaixarPdf}>
         {baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}Baixar PDF da planta com as notas
       </button>
-      <p className="mt-1 text-xs text-slate-400">O PDF leva a vista que está na tela. As notas ficam só nesta tela até você baixar.</p>
+      <p className="mt-1 text-xs text-slate-400">O PDF leva a vista que está na tela. As notas ficam só nesta tela até você baixar ou enviar.</p>
+      {diario && notas.length > 0 && (
+        <div className="mt-3 border-t border-slate-100 pt-2 text-xs">
+          {diario.enviando ? <p role="status" className="flex items-center gap-2 text-slate-600"><Loader2 className="h-4 w-4 animate-spin" />{diario.enviando}</p>
+            : confirmar ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-slate-700">Vão {1 + notas.filter(x => x.foto).length} imagens para o diário de hoje de {diario.obra}: a vista da planta e as fotos das notas, com as notas na legenda. Quem vê o diário dessa obra vai ver essas fotos.</p>
+                <div className="flex gap-2">
+                  <button type="button" className={`${botao} border-violet-600 bg-violet-600 text-white`} onClick={() => { setConfirmar(false); diario.aoEnviar(); }}>Enviar agora</button>
+                  <button type="button" className={botao} onClick={() => setConfirmar(false)}>Cancelar</button>
+                </div>
+              </div>
+            ) : <button type="button" className={botao} onClick={() => setConfirmar(true)}><BookOpenCheck className="h-4 w-4" />Enviar ao diário de obra de hoje</button>}
+          {diario.aviso && <p role="status" className="mt-1 text-emerald-700">{diario.aviso}</p>}
+        </div>
+      )}
     </section>
   );
 }

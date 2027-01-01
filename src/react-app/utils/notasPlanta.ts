@@ -80,3 +80,20 @@ export async function montarPdfPlanta(titulo: string, planta: Planta, notas: Not
   }
   return pdf.save();
 }
+
+/** Tamanho da legenda de foto do diário de obra (o mesmo do campo de legenda dele). */
+export const LEGENDA_MAX = 300;
+
+const cortar = (s: string, limite: number) => (s.length <= limite ? s : `${s.slice(0, limite - 1).trimEnd()}…`);
+const resumo = (x: Nota) => [x.medida, x.texto.trim()].filter(Boolean).join(" · ") || "sem texto";
+
+/** Legenda da vista da planta no diário: o nome e as notas em sequência, cortada no limite. */
+export function legendaDaPlanta(nome: string, notas: Nota[], limite = LEGENDA_MAX): string {
+  const lista = [...notas].sort((a, b) => a.n - b.n).map(x => `${x.n}) ${resumo(x)}`).join("; ");
+  return cortar(`Planta ${nome}${notas.length ? `: ${lista}` : ""}`.replace(/\s+/g, " "), limite);
+}
+
+/** Legenda da foto de uma nota no diário. */
+export function legendaDaNota(nome: string, nota: Nota, limite = LEGENDA_MAX): string {
+  return cortar(`Nota ${nota.n} da planta ${nome}: ${resumo(nota)}`.replace(/\s+/g, " "), limite);
+}
