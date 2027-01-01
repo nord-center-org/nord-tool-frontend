@@ -68,6 +68,7 @@ const MarketingConectar = lazy(() => import("@/react-app/pages/MarketingConectar
 const MapasMentais = lazy(() => import("@/react-app/pages/MapasMentais"));
 const FerramentaEditorPdf = lazy(() => import("@/react-app/pages/FerramentaEditorPdf"));
 const FerramentaCaixaPdf = lazy(() => import("@/react-app/pages/FerramentaCaixaPdf"));
+const FerramentaColarLimpo = lazy(() => import("@/react-app/pages/FerramentaColarLimpo"));
 const FerramentaPerifericos = lazy(() => import("@/react-app/pages/FerramentaPerifericos"));
 const FerramentaEditorImagem = lazy(() => import("@/react-app/pages/FerramentaEditorImagem"));
 const FerramentaEditorVideo = lazy(() => import("@/react-app/pages/FerramentaEditorVideo"));
@@ -188,6 +189,7 @@ export default function App() {
             <Route path="ferramentas/mapas-mentais" element={<Suspense fallback={<CarregandoTela />}><MapasMentais /></Suspense>} />
             <Route path="ferramentas/editor-pdf" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorPdf /></Suspense>} />
             <Route path="ferramentas/caixa-pdf" element={<Suspense fallback={<CarregandoTela />}><FerramentaCaixaPdf /></Suspense>} />
+            <Route path="ferramentas/colar-limpo" element={<Suspense fallback={<CarregandoTela />}><FerramentaColarLimpo /></Suspense>} />
             <Route path="ferramentas/perifericos" element={<Suspense fallback={<CarregandoTela />}><FerramentaPerifericos /></Suspense>} />
             <Route path="ferramentas/editor-imagem" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorImagem /></Suspense>} />
             <Route path="ferramentas/editor-video" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorVideo /></Suspense>} />

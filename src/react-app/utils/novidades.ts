@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-colar-limpo",
+    data: "2027-01-01",
+    titulo: "Colar limpo e atalhos de texto",
+    texto: "Ferramentas → Colar limpo tira a sujeira do texto copiado de PDF, e-mail ou site e guarda atalhos que viram frases prontas, como o endereço da obra.",
+    onde: { rotulo: "Ferramentas → Colar limpo", caminho: "/ferramentas/colar-limpo" },
+  },
+  {
     id: "2027-01-01-perifericos",
     data: "2027-01-01",
     titulo: "Periféricos",

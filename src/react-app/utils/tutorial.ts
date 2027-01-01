@@ -73,6 +73,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/captura-anotada": "Captura a tela ou uma janela, recorta a região e anota com seta, retângulo, destaque, texto e números.",
   "/ferramentas/gravacao-tela": "Grava a tela, uma janela ou uma aba por pouco tempo, em vídeo MP4 ou em GIF, sem enviar nada.",
   "/ferramentas/caixa-pdf": "Junta PDFs, separa páginas, transforma fotos em PDF e PDF em imagens, tudo no aparelho.",
+  "/ferramentas/colar-limpo": "Limpa o texto colado de PDF, e-mail ou site e guarda atalhos de texto que viram frases prontas.",
   "/ferramentas/perifericos": "No NordTool para Windows, os mouses, teclados e aparelhos de som ligados, por onde e se cada um funciona, só olhando.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
@@ -750,6 +751,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Imagens e PDF", texto: "Imagens em PDF põe cada foto numa página, em A4 com margem ou no tamanho da foto, já na orientação certa. PDF em imagens gera um PNG por página." },
       { titulo: "No aparelho", texto: "Nada é enviado e os originais não mudam. PDF com senha não abre aqui. Para reorganizar páginas e assinar, use o Editor de PDF." },
       ajudaNoCanto("Caixa de PDF"),
+    ],
+  },
+  "/ferramentas/colar-limpo": {
+    titulo: "Colar limpo",
+    passos: [
+      { titulo: "Colar e limpar", texto: "Cole o texto na caixa da esquerda. À direita aparece como vai sair: sem espaços a mais, sem caracteres escondidos e, se quiser, com as linhas cortadas do PDF juntas." },
+      { titulo: "Copiar", texto: "Copiar limpo leva só o texto. Copiar formatado aparece quando o texto veio com negrito, listas e cores, e leva a formatação junto." },
+      { titulo: "Atalhos de texto", texto: "Guarde frases prontas com um atalho, como ;end para o endereço da obra. Escrito no texto colado, o atalho vira a frase; um clique no atalho copia a frase. Ficam só neste aparelho." },
+      ajudaNoCanto("Colar limpo"),
     ],
   },
   "/ferramentas/perifericos": {

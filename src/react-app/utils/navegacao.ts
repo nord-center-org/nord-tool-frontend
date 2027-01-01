@@ -30,6 +30,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/mapas-mentais", label: "Mapas mentais", icon: Network },
       { path: "/ferramentas/editor-pdf", label: "Editor de PDF", icon: FileText },
       { path: "/ferramentas/caixa-pdf", label: "Caixa de PDF", icon: FileStack, busca: "pdf juntar unir mesclar combinar separar dividir extrair páginas imagem para pdf foto em pdf jpg png pdf para imagem converter" },
+      { path: "/ferramentas/colar-limpo", label: "Colar limpo", icon: ClipboardCheck, busca: "colar sem formatação texto limpo tirar espaços quebra de linha pdf copiar maiúsculas minúsculas aspas atalho de texto expandir modelo resposta pronta" },
       { path: "/ferramentas/visualizador-office", label: "Visualizador de Office", icon: FileSpreadsheet, busca: "abrir word excel powerpoint docx xlsx xls ods csv pptx documento planilha apresentação slides ler" },
       { path: "/ferramentas/visualizador-dxf", label: "Visualizador DXF", icon: PenTool, busca: "dxf planta cad autocad zwcad desenho camadas medir distância área obra projeto comparar revisão diferença versão croqui rascunho esboço nota comentário foto anotar pdf" },
       { path: "/ferramentas/visualizador-ifc", label: "Visualizador IFC", icon: Boxes, busca: "ifc bim modelo revit archicad propriedades elementos paredes pavimentos quantitativo obra projeto" },
