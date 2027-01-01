@@ -48,8 +48,8 @@ function Capa({ id, nome, className = "" }: { id: string; nome: string; classNam
  * Abertura da Copa em tela cheia: lobby (quem joga; gamepads entram com A, Start começa) e a roleta que sorteia
  * a ordem dos jogos. Na revanche, pula o lobby e vai direto à roleta.
  */
-export function AberturaCopa({ jogos, rodadas, vagas, pads, padsJogando, alternarPad, pularLobby, sortear, onComecar, onCancelar }: {
-  jogos: readonly JogoCopa[]; rodadas: number; vagas: readonly VagaAbertura[]; pads: readonly PadConectado[]; padsJogando: number[];
+export function AberturaCopa({ jogos, rodadas, vagas, pads, padsJogando, tokensJogando, alternarPad, pularLobby, sortear, onComecar, onCancelar }: {
+  jogos: readonly JogoCopa[]; rodadas: number; vagas: readonly VagaAbertura[]; pads: readonly PadConectado[]; padsJogando: number[]; tokensJogando?: readonly string[];
   alternarPad: (indice: number, entrar: boolean) => void; pularLobby: boolean; sortear: () => string[];
   onComecar: (ordem: string[]) => void; onCancelar: () => void;
 }) {
@@ -64,7 +64,7 @@ export function AberturaCopa({ jogos, rodadas, vagas, pads, padsJogando, alterna
     }
   }, [pularLobby, sortear, jogos]);
   const girar = () => { if (!jogos.length) return; const proxima = sortear(); if (!proxima.length) return; som.destravar(); som.clique(); setSorteio({ ordem: proxima, jogos: [...jogos] }); };
-  usePadsDaCopa({ aberto: !sorteio, raiz: () => raiz.current, jogando: padsJogando, entrar: i => { som.moeda(); alternarPad(i, true); }, sair: i => alternarPad(i, false), iniciar: girar, fechar: onCancelar });
+  usePadsDaCopa({ aberto: !sorteio, raiz: () => raiz.current, jogando: padsJogando, tokensJogando, entrar: i => { som.moeda(); alternarPad(i, true); }, sair: i => alternarPad(i, false), iniciar: girar, fechar: onCancelar });
   return createPortal(<div ref={raiz} data-gamepad-proprio="" className={fundo} role="dialog" aria-modal="true" aria-labelledby="abertura-copa-titulo">
     <style>{ESTILO}</style>
     {sorteio ? <Roleta jogos={sorteio.jogos} ordem={sorteio.ordem} onFim={() => onComecar(sorteio.ordem)} />

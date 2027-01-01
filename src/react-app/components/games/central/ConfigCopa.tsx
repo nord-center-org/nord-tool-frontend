@@ -11,14 +11,14 @@ const campo = "min-h-11 w-full rounded-lg border border-white/20 bg-slate-950 px
 
 export type PadConectado = { indice: number; nome: string };
 
-export function ConfigCopa({ jogos, pads, padsJogando, alternarPad, iniciar }: { jogos: readonly Jogo[]; pads: readonly PadConectado[]; padsJogando: number[]; alternarPad: (indice: number, entrar: boolean) => void; iniciar: (opcoes: OpcoesCopaMista) => void }) {
+export function ConfigCopa({ jogos, pads, padsJogando, tokensJogando, alternarPad, iniciar }: { jogos: readonly Jogo[]; pads: readonly PadConectado[]; padsJogando: number[]; tokensJogando?: readonly string[]; alternarPad: (indice: number, entrar: boolean) => void; iniciar: (opcoes: OpcoesCopaMista) => void }) {
   const modal = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const [aberto, setAberto] = useState(false);
   const controles = Math.min(7, padsJogando.length);
   // O 1º controle que não entrou sozinho joga com você (teclado e toque também).
   const seuPad = gamepadDoP1(padsJogando);
-  usePadsDaCopa({ aberto, raiz: () => modal.current, jogando: padsJogando, entrar: i => alternarPad(i, true), sair: i => alternarPad(i, false), iniciar: () => form.current?.requestSubmit(), fechar: () => modal.current?.close() });
+  usePadsDaCopa({ aberto, raiz: () => modal.current, jogando: padsJogando, tokensJogando, entrar: i => alternarPad(i, true), sair: i => alternarPad(i, false), iniciar: () => form.current?.requestSubmit(), fechar: () => modal.current?.close() });
   const [rodadas, setRodadas] = useState<RodadasCopa>(5);
   const [bots, setBots] = useState(0);
   const [dificuldade, setDificuldade] = useState<Dificuldade>("medio");

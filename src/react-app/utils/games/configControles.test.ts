@@ -51,3 +51,9 @@ test("analógico reconhece os oito setores e respeita o centro", () => {
   assert.deepEqual(lerAnalogico(0.05, -0.03), { eixoX: 0, eixoY: 0 });
   assert.deepEqual(lerAnalogico(NaN, 1), { eixoX: 0, eixoY: 0 });
 });
+
+test("curva do gamepad preserva magnitude e eixo cardinal, sem usar analogico direito",()=>{
+ const p={buttons:Array.from({length:17},()=>({pressed:false})),axes:[.6,0,.99,-.99]};const l=lerPad(p,{gamepadTrocarAB:false,zonaMorta:.2,curvaGamepad:"linear"}),s=lerPad(p,{gamepadTrocarAB:false,zonaMorta:.2,curvaGamepad:"suave"}),f=lerPad(p,{gamepadTrocarAB:false,zonaMorta:.2,curvaGamepad:"forte"});
+ assert.ok(Math.abs(l.eixoX!-.5)<1e-10);assert.equal(l.eixoY,0);assert.ok(s.eixoX!<l.eixoX!&&f.eixoX!>l.eixoX!);assert.equal(l.direcao,"direita");assert.equal(validarConfig({curvaGamepad:"suave"}).curvaGamepad,"suave");assert.equal(validarConfig({curvaGamepad:"x"}).curvaGamepad,"linear");
+});
+test("borda exata da zona morta, nao finitos e D-pad oposto ficam neutros",()=>{const cfg={gamepadTrocarAB:false,zonaMorta:.25};const p=(axes:number[],pressed:number[]=[])=>({axes,buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});for(const v of [.2499,.25,Infinity,NaN]){assert.equal(lerPad(p([v,0]),cfg).direcao,null);}const logo=lerPad(p([.2501,0]),cfg);assert.equal(logo.direcao,"direita");assert.ok(logo.eixoX!>0&&logo.eixoX!<.001);assert.equal(lerPad(p([.8,0],[14,15]),cfg).direcao,null);assert.equal(lerPad(p([0,0],[12,15]),cfg).direcao,"cima");});
