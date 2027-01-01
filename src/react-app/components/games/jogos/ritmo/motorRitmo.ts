@@ -2,7 +2,7 @@ import { arranjarPistasRitmo, criarPalcoRitmo, posicaoTrilha, type PistaVisual }
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
-  BPM, QUEDA, acerto, gerarPartitura, multiplicador, novaPartidaRitmo, passoRitmo, pontosRitmo,
+  BPM, QUEDA, acerto, gerarPartitura, multiplicador, novaPartidaRitmo, passoRitmo, pontosRitmo, fimSustentacaoRitmo,
   type Andamento, type EstadoRitmo, type EventoRitmo, type ModoRitmo,
 } from "@/react-app/utils/games/ritmo";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -30,8 +30,8 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   const avatares = vagas.map((v, i) => spriteDoAvatar(v.avatar, `ritmo-${i}-${JSON.stringify(v.avatar)}`));
 
   // Tela de uma pessoa só (o celular dela): só a própria pista, grande.
-  const minhas = vagas.map((v, i) => ({ v, i })).filter(({ v }) => v.privada);
-  const so = minhas.length === 1 ? minhas[0].i : -1;
+  const so = vagas.findIndex(v=>v.privada);
+  canvas.setAttribute("aria-label",so>=0?"Sua pista de Fire Pick":"Pistas de Fire Pick");
 
   let estado: EstadoRitmo | null = null;
   let pendentes: unknown[] = [];
@@ -110,10 +110,12 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     ctx.fillStyle = CORES_JOGADORES[j % 8];
     ctx.font = `800 ${font}px system-ui,sans-serif`;
     ctx.textAlign = "left";
-    ctx.fillText(`P${j + 1}`, x0 + lado + 8, y0 + cab * 0.32);
+    const bxNome=x0+lado+8, livre=Math.max(1,w-lado-14);
+    ctx.fillText(vagas[j]?.nome||"Jogador",bxNome,y0+cab*.32,livre*.58);
     ctx.fillStyle = "#fff";
-    const sx=x0+lado+8+font*1.75;
-    ctx.fillText(`${m.pontos.toLocaleString("pt-BR")}`,sx,y0+cab*.32,Math.max(6,x0+w-sx-3));
+    ctx.textAlign="right";
+    ctx.fillText(m.pontos.toLocaleString("pt-BR"),x0+w-4,y0+cab*.32,livre*.35);
+    ctx.textAlign="left";
     ctx.fillStyle = m.show ? "#38bdf8" : "#fde047";
     ctx.fillText(`×${multiplicador(m)}${m.combo >= 10 ? ` · ${m.combo}` : ""}`, x0 + lado + 8, y0 + cab * 0.6);
     const bx = x0 + lado + 8, bw = w - lado - 14;
@@ -177,10 +179,10 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       const c = espelho ? 3 - n.l : n.l;
       const {x:cx,larg}=posicaoTrilha(x0,py,w,ph,c,y);
       if (n.d) {
-        const yf = Math.max(py, yDe(n.t + n.d));
+        const yf = Math.max(py, yDe(fimSustentacaoRitmo(e.notas,i)));
         const segurando = m.segurando === i;
         ctx.fillStyle = r === 4 ? "rgba(71,85,105,.6)" : segurando ? "#fff" : COR_TRILHA[n.l];
-        ctx.globalAlpha = r === 1 && !segurando ? 0.25 : 0.7;
+        ctx.globalAlpha = r >= 1 && r <= 3 && !segurando ? 0.25 : 0.7;
         const yfim=Math.min(py+ph,segurando?linhaY:y),p1=posicaoTrilha(x0,py,w,ph,c,yf),p2=posicaoTrilha(x0,py,w,ph,c,yfim);
         if(yfim>yf){
           ctx.beginPath();ctx.moveTo(p1.x-p1.larg*.10,yf);ctx.lineTo(p1.x+p1.larg*.10,yf);
@@ -226,7 +228,7 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
-    slot: criarSlotNativo("ritmo", [modo, andamento], vagas, () => ({ estado, tempo, melodiaTocada, ultimaColcheia }), novo => { estado = novo.estado; tempo = novo.tempo; melodiaTocada = novo.melodiaTocada; ultimaColcheia = novo.ultimaColcheia; pendentes = []; }),
+    slot: so>=0?undefined:criarSlotNativo("ritmo", [modo, andamento], vagas, () => ({ estado, tempo, melodiaTocada, ultimaColcheia }), novo => { estado = novo.estado; tempo = novo.tempo; melodiaTocada = novo.melodiaTocada; ultimaColcheia = novo.ultimaColcheia; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaRitmo({ modo, andamento, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = [];
@@ -236,7 +238,7 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     },
     passo(entradas: Entrada[]) {
       const e = estado;
-      if (!e) return null;
+      if (!e||so>=0) return null;
       if (!e.terminado) { passoRitmo(e, entradas); efeitosDoPasso(e); if (pendentes.length < 400) pendentes.push(...e.eventos.filter(x => x.tipo !== "batida")); }
       return e.terminado ? { vencedor: e.vencedor, pontos: pontosRitmo(e) } : null;
     },

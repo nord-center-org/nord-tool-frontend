@@ -123,8 +123,9 @@ export const JOGAVEIS: Record<string, DefJogo> = {
   ritmo: {
     id: "ritmo",
     modos: [
-      { valor: "duelo", rotulo: "Duelo (obstáculos no líder)", rotuloSolo: "Solo", regraSolo: "termine a música com 70% de acertos sem ser vaiado." },
+      { valor: "duelo", rotulo: "Duelo (obstáculos no líder)" },
       { valor: "banda", rotulo: "Banda (todos juntos)" },
+      { valor: "solo", rotulo: "Solo", rotuloSolo: "Solo", somenteSolo: true, regraSolo: "termine a música com 70% de acertos sem ser vaiado." },
     ],
     cenarios: [{ valor: "medio", rotulo: "Médio (128 BPM)" }, { valor: "lento", rotulo: "Lento (100 BPM)" }, { valor: "rapido", rotulo: "Rápido (156 BPM)" }],
     rotuloCenario: "Andamento",
@@ -377,7 +378,7 @@ export function rotuloDoModo(id: string, modo: string, total: number): string {
   const m = JOGAVEIS[id]?.modos.find(x => x.valor === modo);
   if (!m) return modo;
   // Preferências e salas antigas de cozinha usavam coop para o modo solo.
-  if(id==="cozinha"&&modoEfetivo(id,modo,total)!==modo)return rotuloDoModo(id,modoEfetivo(id,modo,total),total);
+  if((id==="cozinha"||id==="ritmo")&&modoEfetivo(id,modo,total)!==modo)return rotuloDoModo(id,modoEfetivo(id,modo,total),total);
   return total === 1 && m.rotuloSolo ? m.rotuloSolo.replace(/ \(.*\)$/, "") : m.rotulo;
 }
 
