@@ -119,7 +119,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     canvas.style.width = w + "px"; canvas.style.height = h + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); terreno.setTransform(dpr, 0, 0, dpr, 0, 0);
     desenharPista();
-    visual?.redimensionar(w, h, dpr);
+    visual?.redimensionar(w, h);
   }
 
   // Prioriza o jogador local, mantendo cada nome legível mesmo num grid compacto.
