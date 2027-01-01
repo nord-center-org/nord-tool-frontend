@@ -154,6 +154,7 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/ferramentas/visualizador-office", "BLOCO_NOTAS"],
   ["/ferramentas/visualizador-dxf", "BLOCO_NOTAS"],
   ["/ferramentas/visualizador-ifc", "BLOCO_NOTAS"],
+  ["/ferramentas/player-estudo", "BLOCO_NOTAS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],
   ["/organizacional/rte", "TELAS_EM_CONSTRUCAO"],

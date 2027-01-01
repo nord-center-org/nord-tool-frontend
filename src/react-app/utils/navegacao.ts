@@ -35,6 +35,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/editor-imagem", label: "Editor de imagem", icon: ImagePlus },
       { path: "/ferramentas/editor-video", label: "Editor de vídeo", icon: Film },
       { path: "/ferramentas/editor-audio", label: "Editor de áudio", icon: AudioLines },
+      { path: "/ferramentas/player-estudo", label: "Player de estudo", icon: GraduationCap, busca: "player vídeo áudio aula curso estudar velocidade repetir trecho loop marcador capturar quadro print" },
       { path: "/ferramentas/design", label: "Design livre", icon: Shapes },
       { path: "/ferramentas/explorador", label: "Explorador de arquivos", icon: FolderOpen, busca: "pastas windows exe abas painel duplo" },
       { path: "/ferramentas/analisador-disco", label: "Analisador de disco", icon: HardDrive, busca: "espaço tamanho pastas maiores arquivos windows exe" },

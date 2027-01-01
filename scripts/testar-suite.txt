@@ -323,3 +323,4 @@ src/react-app/utils/dxf.test.ts
 src/react-app/utils/dxfComparar.test.ts
 src/react-app/utils/croqui.test.ts
 src/react-app/utils/ifc.test.ts
+src/react-app/utils/playerEstudo.test.ts

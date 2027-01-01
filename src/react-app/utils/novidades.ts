@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-player-de-estudo",
+    data: "2027-01-01",
+    titulo: "Player de estudo",
+    texto: "Ferramentas → Player de estudo toca vídeo e áudio do aparelho com velocidade fina, repetição de um trecho, marcadores com nome e captura do quadro do vídeo.",
+    onde: { rotulo: "Ferramentas → Player de estudo", caminho: "/ferramentas/player-estudo" },
+  },
+  {
     id: "2027-01-01-visualizador-ifc",
     data: "2027-01-01",
     titulo: "Visualizador de modelos IFC",
