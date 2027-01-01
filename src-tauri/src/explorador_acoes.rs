@@ -130,15 +130,21 @@ fn mover_conferido(de: &Path, para: &Path, esperado: Option<Id>) -> io::Result<(
     Ok(())
 }
 
+/// Fora do Windows (testes), sem sobrescrever de forma atômica: arquivo por ligação (`hard_link` falha se o
+/// destino existe) e pasta reservando o destino com `create_dir` antes de renomear por cima dele, vazio.
 #[cfg(not(windows))]
 fn mover_conferido(de: &Path, para: &Path, esperado: Option<Id>) -> io::Result<()> {
     if esperado.is_some_and(|e| id_de(de) != Some(e)) {
         return Err(io::Error::other("outro item ocupa este caminho"));
     }
-    if existe(para) {
-        return Err(ErrorKind::AlreadyExists.into());
+    if fs::symlink_metadata(de)?.is_dir() {
+        fs::create_dir(para)?;
+        return fs::rename(de, para).inspect_err(|_| {
+            let _ = fs::remove_dir(para);
+        });
     }
-    fs::rename(de, para)
+    fs::hard_link(de, para)?;
+    fs::remove_file(de)
 }
 
 fn erro_ao_mover(e: io::Error) -> String {
