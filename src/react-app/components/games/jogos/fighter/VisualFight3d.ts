@@ -1,4 +1,5 @@
 import * as T from "three";
+import { criarNordRender } from "../../render/nordRender";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { ArenaFight, EstadoFight, Lutador } from "@/react-app/utils/games/arenaFighter";
 import { CORES_JOGADORES } from "../../central/sprites";
@@ -13,11 +14,9 @@ const X = 4.8, Z = 4.1, Y = 5.4;
 const TAU = Math.PI * 2;
 
 export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogadores: number) {
-  let renderer: T.WebGLRenderer;
-  try { renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "low-power" }); }
-  catch { return null; }
-
-  const tela = renderer.domElement;
+  const render=criarNordRender({antialias:true,powerPreference:"low-power",sombras:false,exposicao:1.25,orcamentoPixels:1_130_000,escalaMaxima:1.5});
+  if(!render)return null;
+  const nord=render,tela=nord.tela;
   tela.style.cssText = "position:absolute;inset:0;margin:auto;pointer-events:none;border-radius:12px;display:none";
   tela.setAttribute("aria-hidden", "true");
   caixa.prepend(tela);
@@ -34,8 +33,6 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
   chave.position.set(-5,9,6);
   recorte.position.set(2,5,-7);
   cena.add(hemi,chave,recorte);
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.25;
 
   const geometria = new Set<T.BufferGeometry>();
   const materiais = new Set<T.Material>();
@@ -236,12 +233,7 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
   }
   const pontos = atores.map(()=>({x:0,y:0}));
   const proj = new T.Vector3();
-  let w=1,h=1, perdido=false;
-  const perdida = () => { perdido = true; tela.style.display = "none"; };
-  const restaurada = () => { perdido = false; };
-  const impedir = (ev: Event) => { ev.preventDefault(); perdida(); };
-  tela.addEventListener("webglcontextlost",impedir);
-  tela.addEventListener("webglcontextrestored",restaurada);
+  let w=1,h=1;
   function redimensionar(largura: number, altura: number) {
     w=largura; h=altura;
     const aspecto=w/h;
@@ -250,8 +242,7 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
     camera.top=metade; camera.bottom=-metade;
     camera.updateProjectionMatrix();
     // Limite de resolução evita renderizar 3–4× mais pixels em aparelhos de alta densidade.
-    renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1,Math.sqrt(1_400_000/(w*h))));
-    renderer.setSize(w,h);
+    tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido())nord.ajustar(w,h);
   }
   const lerp=T.MathUtils.lerp;
   function atualizarAtor(p: Lutador, anterior: Lutador | undefined, alpha: number, tick: number) {
@@ -297,23 +288,21 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
     proj.set(x,y+1.82*(forte?1.16:1),z).project(camera);
     pontos[p.id].x=(proj.x+1)*.5*w; pontos[p.id].y=(1-proj.y)*.5*h;
   }
-  function desenhar(estado: EstadoFight, anterior: EstadoFight|null, alpha: number) {
-    if(perdido || renderer.getContext().isContextLost()) { perdida(); return null; }
+  function desenhar(estado: EstadoFight, anterior: EstadoFight|null, alpha: number,dt:number) {
+    if(nord.contextoPerdido()){tela.style.display="none";return null;}
+    nord.ajustar(w,h,dt*1000);
     const tick=lerp(anterior?.passo??estado.passo,estado.passo,alpha);
     for (const p of estado.jogadores) atualizarAtor(p,anterior?.jogadores[p.id],alpha,tick);
     orbes.forEach((o,i)=>{const p=estado.orbes[i]; o.visible=!!p;
       if(p) { o.position.set(p.x*X,.26+.075*Math.sin(tick*.075+i),p.z*Z); o.rotation.y=tick*.032; }});
     projeteis.forEach((o,i)=>{const p=estado.projeteis[i]; o.visible=!!p;
       if(p) { o.position.set((p.x-p.vx*(1-alpha))*X,p.y*Y,(p.z-p.vz*(1-alpha))*Z); o.rotation.y=p.vx>0?0:Math.PI; }});
-    try { renderer.render(cena,camera); tela.style.display=""; return pontos; }
-    catch { perdida(); return null; }
+    const ok=nord.desenhar(cena,camera);tela.style.display=ok?"":"none";return ok?pontos:null;
   }
   function destruir() {
-    tela.removeEventListener("webglcontextlost",impedir);
-    tela.removeEventListener("webglcontextrestored",restaurada);
     for (const geo of geometria) geo.dispose();
     for (const mat of materiais) mat.dispose();
-    renderer.dispose(); renderer.forceContextLoss(); tela.remove();
+    nord.destruir();
   }
   return { desenhar, redimensionar, destruir };
 }
