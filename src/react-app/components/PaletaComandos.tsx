@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TecladoReact } from "react";
 import { useNavigate } from "react-router";
-import { AppWindow, ArrowRight, Calculator, Copy, FileText, Ruler, Rows3, Search, Star } from "lucide-react";
+import { AppWindow, ArrowRight, Calculator, Copy, FileText, LayoutGrid, Ruler, Rows3, Search, Star } from "lucide-react";
+
+import { useAuth } from "@/react-app/hooks/useAuth";
 
 import type { GrupoNavegacao } from "@/react-app/utils/navegacao";
 import { invocadorExe } from "@/react-app/utils/appExe";
 import {
-  buscaArquivosNoExe, eAtalhoDaPaleta, lerArquivos, lerProgramas, resultadosDaPaleta, type ArquivoDoWindows, type ProgramaDoWindows, type ResultadoPaleta,
+  buscaArquivosNoExe, eAtalhoDaPaleta, lerArquivos, lerProgramas, resultadosDaPaleta, type ArquivoDoWindows, type PerfilNaPaleta, type ProgramaDoWindows, type ResultadoPaleta,
 } from "@/react-app/utils/paleta";
+import { lerPerfis } from "@/react-app/utils/perfis";
 import {
   CLASSES_COR, CORES, alternarFavorito, chaveDoItem, eFavorito, guardavel, lerPreferencias, ordenarResultados, prioridadeDoItem, registrarUso,
   salvarPreferencias,
@@ -33,13 +36,21 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
   const [prefs, setPrefs] = useState<PreferenciasPaleta>(() => lerPreferencias(typeof localStorage === "undefined" ? undefined : localStorage));
   const [agora, setAgora] = useState(0);
   const campo = useRef<HTMLInputElement>(null);
+  const { usuario } = useAuth();
+  const conta = usuario?.id ?? 0;
+  // Os perfis de trabalho (E048) entram na busca pelo nome, pelas telas e pelos programas deles (E050).
+  const perfis = useMemo<PerfilNaPaleta[]>(() => {
+    if (!aberta || conta <= 0 || typeof localStorage === "undefined") return [];
+    const rotulo = new Map(grupos.flatMap(g => g.items.map(i => [i.path, i.label] as const)));
+    return lerPerfis(localStorage, conta).map(p => ({ id: p.id, nome: p.nome, itens: [...p.programas.map(x => x.nome), ...p.telas.flatMap(t => rotulo.get(t) ?? [])] }));
+  }, [aberta, conta, grupos]);
 
   const telasPermitidas = useMemo(() => new Set(grupos.flatMap(g => g.items.map(i => i.path))), [grupos]);
   const calcularResultados = (p: PreferenciasPaleta) => ordenarResultados(
-    resultadosDaPaleta(termo, grupos, programas, arquivos, r => prioridadeDoItem(p, r, agora)), p, termo, agora, telasPermitidas,
+    resultadosDaPaleta(termo, grupos, programas, arquivos, r => prioridadeDoItem(p, r, agora), perfis), p, termo, agora, telasPermitidas,
   );
   // eslint-disable-next-line react-hooks/exhaustive-deps -- calcularResultados só lê o que está nas dependências.
-  const resultados = useMemo(() => calcularResultados(prefs), [termo, grupos, programas, arquivos, prefs, agora, telasPermitidas]);
+  const resultados = useMemo(() => calcularResultados(prefs), [termo, grupos, programas, arquivos, prefs, agora, telasPermitidas, perfis]);
 
   const guardar = (p: PreferenciasPaleta) => {
     setPrefs(p);
@@ -98,6 +109,11 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
       }
       return;
     }
+    if (r.tipo === "perfil") {
+      setAberta(false);
+      void navegar(`/ferramentas/perfis?abrir=${encodeURIComponent(r.id)}`);
+      return;
+    }
     if (r.tipo === "arquivo") {
       const exe = invocadorExe();
       if (!exe) return;
@@ -145,7 +161,8 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
     r.tipo === "conta" ? <Calculator className="h-4 w-4" />
       : r.tipo === "conversao" ? <Ruler className="h-4 w-4" />
         : r.tipo === "programa" ? <AppWindow className="h-4 w-4" />
-          : r.tipo === "arquivo" ? <FileText className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />;
+          : r.tipo === "arquivo" ? <FileText className="h-4 w-4" />
+            : r.tipo === "perfil" ? <LayoutGrid className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />;
 
   return (
     <div className="fixed inset-0 z-[80] flex items-start justify-center bg-slate-900/40 px-4 pt-[15vh]" onMouseDown={() => setAberta(false)}>
@@ -166,7 +183,7 @@ export default function PaletaComandos({ grupos }: { grupos: GrupoNavegacao[] })
               <button type="button" onClick={() => void escolher(r)}
                 className={`flex min-w-0 flex-1 items-center gap-3 px-4 ${prefs.densidade === "compacta" ? "py-1.5" : "py-2.5"} text-left text-sm`}>
                 <span className="text-slate-400">{icone(r)}</span>
-                <span className="min-w-0 flex-1 truncate">{r.titulo}{r.tipo === "tela" && <span className="ml-2 text-xs text-slate-400">{r.grupo}</span>}{r.tipo === "programa" && <span className="ml-2 text-xs text-slate-400">Programa do Windows</span>}{r.tipo === "arquivo" && <span className="ml-2 text-xs text-slate-400">{r.pasta || "Arquivo"}</span>}</span>
+                <span className="min-w-0 flex-1 truncate">{r.titulo}{r.tipo === "tela" && <span className="ml-2 text-xs text-slate-400">{r.grupo}</span>}{r.tipo === "programa" && <span className="ml-2 text-xs text-slate-400">Programa do Windows</span>}{r.tipo === "arquivo" && <span className="ml-2 text-xs text-slate-400">{r.pasta || "Arquivo"}</span>}{r.tipo === "perfil" && <span className="ml-2 text-xs text-slate-400">Perfil de trabalho{r.motivo ? `, ${r.motivo}` : ""}</span>}</span>
                 {(r.tipo === "conta" || r.tipo === "conversao") && (
                   <span className="inline-flex items-center gap-1 font-bold">{r.valor}<Copy className="h-3 w-3 opacity-60" /></span>
                 )}
