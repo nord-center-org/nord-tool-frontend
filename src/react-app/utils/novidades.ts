@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-visualizador-dxf",
+    data: "2027-01-01",
+    titulo: "Visualizador de plantas DXF",
+    texto: "Ferramentas → Visualizador DXF abre plantas no próprio aparelho, com camadas para ligar e desligar, zoom e medição de distância e área na unidade do desenho.",
+    onde: { rotulo: "Ferramentas → Visualizador DXF", caminho: "/ferramentas/visualizador-dxf" },
+  },
+  {
     id: "2027-01-01-visualizador-de-office",
     data: "2027-01-01",
     titulo: "Visualizador de Word, Excel e PowerPoint",
