@@ -1,0 +1,99 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, Download, Loader2, MonitorSmartphone, RefreshCw } from "lucide-react";
+
+import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
+import { invocadorExe } from "@/react-app/utils/appExe";
+import { ORIENTACOES, avisos, desenho, frequenciasNaAtual, lerMonitores, maiorResolucao, proporcao, rotuloModo, type Monitor } from "@/react-app/utils/monitores";
+
+function Mapa({ lista }: { lista: Monitor[] }) {
+  const caixas = desenho(lista);
+  const x0 = Math.min(...caixas.map(c => c.x)), y0 = Math.min(...caixas.map(c => c.y));
+  const w = Math.max(...caixas.map(c => c.x + c.w)) - x0, h = Math.max(...caixas.map(c => c.y + c.h)) - y0;
+  return (
+    <svg viewBox={`${x0 - 40} ${y0 - 40} ${w + 80} ${h + 80}`} className="h-40 w-full" role="img" aria-label="Posição dos monitores">
+      {caixas.map((c, i) => (
+        <g key={i}>
+          <rect x={c.x + 20} y={c.y + 20} width={c.w - 40} height={c.h - 40} rx={40} fill={lista[i].principal ? "#dbeafe" : "#f1f5f9"} stroke={lista[i].principal ? "#2563eb" : "#94a3b8"} strokeWidth={16} />
+          <text x={c.x + c.w / 2} y={c.y + c.h / 2} textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(c.w, c.h) / 3} fontWeight="bold" fill="#1e293b">{i + 1}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** Painel de monitores, parte 1 (SPEC-40 E106): como cada monitor está e o que aceita. Só olha, nada é trocado. */
+export default function FerramentaMonitores() {
+  const exe = invocadorExe();
+  const [lista, setLista] = useState<Monitor[] | null>(null);
+  const [lendo, setLendo] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const vez = useRef(0);
+
+  const ler = useCallback(() => {
+    if (!exe) return;
+    const n = ++vez.current;
+    setLendo(true); setErro(null);
+    exe("monitores_ler")
+      .then(v => { if (n !== vez.current) return; const l = lerMonitores(v); if (l) setLista(l); else setErro("A resposta do Exe veio num formato estranho."); })
+      .catch(e => { if (n === vez.current) setErro(typeof e === "string" ? e : "Não deu para ler os monitores."); })
+      .finally(() => { if (n === vez.current) setLendo(false); });
+  }, [exe]);
+
+  useEffect(() => { ler(); const leituras = vez; return () => { leituras.current++; }; }, [ler]);
+
+  if (!exe) {
+    return (
+      <div className="mx-auto max-w-lg py-8">
+        <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <h1 className="flex items-center gap-3 text-xl font-bold text-slate-800"><MonitorSmartphone className="h-6 w-6 text-blue-600" />Monitores</h1>
+          <p className="text-sm text-slate-600">O painel pergunta ao Windows como cada monitor está ligado, por isso só funciona no NordTool para Windows.</p>
+          <a href={ENDERECO_EXE} className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-sm font-bold text-white hover:bg-slate-700">
+            <Download className="h-4 w-4" />Baixar o Exe para Windows
+          </a>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 py-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto flex items-center gap-2 text-lg font-bold text-slate-800"><MonitorSmartphone className="h-5 w-5 text-blue-600" />Monitores</h1>
+        <button type="button" onClick={ler} disabled={lendo} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40">
+          {lendo ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Ler de novo
+        </button>
+      </div>
+      <p className="text-xs text-slate-500">Resolução, frequência e escala de cada monitor, e o que ele aceita. A tela só olha: trocar com segurança vem numa próxima entrega.</p>
+      {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+      {lista && !lista.length && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">O Windows não contou nenhum monitor ligado.</p>}
+      {lista && lista.length > 1 && <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm"><Mapa lista={lista} /></div>}
+      {lista?.map((m, i) => {
+        const maior = maiorResolucao(m), freq = frequenciasNaAtual(m), alertas = avisos(m);
+        const resolucoes = [...new Set(m.modos.map(x => `${x.largura} × ${x.altura}`))];
+        return (
+          <section key={m.dispositivo || i} className="rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
+            <h2 className="flex flex-wrap items-center gap-2 font-bold text-slate-800">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs text-white">{i + 1}</span>{m.nome}
+              {m.principal && <span className="rounded-full bg-blue-50 px-2 text-xs font-normal text-blue-700">principal</span>}
+            </h2>
+            {m.placa && <p className="text-xs text-slate-500">Ligado na {m.placa}</p>}
+            <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
+              <div><dt className="inline text-slate-500">Agora: </dt><dd className="inline font-bold text-slate-800">{rotuloModo(m.atual)} ({proporcao(m.atual.largura, m.atual.altura)})</dd></div>
+              <div><dt className="inline text-slate-500">Escala: </dt><dd className="inline font-bold text-slate-800">{m.escala ? `${m.escala}%` : "o Windows não contou"}</dd></div>
+              <div><dt className="inline text-slate-500">Maior resolução aceita: </dt><dd className="inline text-slate-800">{maior ? `${maior.largura} × ${maior.altura}` : "o Windows não contou"}</dd></div>
+              <div><dt className="inline text-slate-500">Posição: </dt><dd className="inline text-slate-800">{ORIENTACOES[m.orientacao]}{m.bits ? `, ${m.bits} bits de cor` : ""}</dd></div>
+              {freq.length > 0 && <div className="sm:col-span-2"><dt className="inline text-slate-500">Frequências nesta resolução: </dt><dd className="inline text-slate-800">{freq.map(f => `${f} Hz`).join(", ")}</dd></div>}
+            </dl>
+            {alertas.map(a => <p key={a} className="mt-2 flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />{a}</p>)}
+            {resolucoes.length > 0 && (
+              <details className="mt-2 text-xs text-slate-600">
+                <summary className="cursor-pointer font-bold text-slate-700">Resoluções que ele aceita ({resolucoes.length})</summary>
+                <p className="mt-1 leading-relaxed">{resolucoes.join(" · ")}</p>
+              </details>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
