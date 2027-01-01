@@ -21,9 +21,9 @@ const PALETAS = {
 
 /** Cena 3D original com personagens articulados. Se WebGL falhar, o motor continua em Canvas 2D. */
 export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
-  const nord = criarNordRender({ antialias: true, alpha: false, powerPreference: "low-power", orcamentoPixels: 1_130_000 });
-  if (!nord) return null;
-  const renderer = nord.renderer, tela = nord.tela;
+  const candidatoNord = criarNordRender({ antialias: true, alpha: false, powerPreference: "low-power", orcamentoPixels: 1_130_000 });
+  if (!candidatoNord) return null;
+  const nord = candidatoNord, renderer = nord.renderer, tela = nord.tela;
   renderer.domElement.className = "rounded-2xl ring-1 ring-white/10 shadow-2xl";
   renderer.domElement.style.marginTop = "52px";
   renderer.domElement.setAttribute("aria-label", "Arena 3D do " + NOME_BOMBAS);
