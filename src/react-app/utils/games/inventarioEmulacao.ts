@@ -7,15 +7,16 @@ export type EntradaEmulada = "sala-snes" | "ps2-catalogo" | "ps2-local";
 export function inventarioEmulacao(tipo: PlataformaEmulada, origem: OrigemEmulada, snesHabilitado: boolean) {
   if (tipo === "ps2") return {
     plataforma: "PlayStation 2", nucleo: "Play! (WebAssembly)",
-    selo: "Solo · 1 controle", vagasSala: null, capacidadeInterface: 1,
+    selo: "Solo · 1 controle", statusOnline: "Online incompatível", vagasSala: null, capacidadeInterface: 1,
     entrada: (origem === "local" ? "ps2-local" : "ps2-catalogo") as EntradaEmulada,
-    detalhe: "Jogo neste aparelho. A interface atual reconhece um controle; coop e multitap ainda não são anunciados.",
+    detalhe: "Jogo neste aparelho. O núcleo web não oferece sincronização online comprovada. A interface atual reconhece um controle; coop e multitap ainda não são anunciados.",
   };
   const compartilhado = origem === "catalogo";
   const disponivel = compartilhado && snesHabilitado;
   return {
     plataforma: "Super Nintendo", nucleo: "LakeSnes (WebAssembly)",
     selo: !compartilhado ? "Sala: catálogo" : disponivel ? "Coop · até 5*" : "Online indisponível",
+    statusOnline: !compartilhado ? "Online indisponível neste cartucho local" : disponivel ? "Online disponível" : "Online desativado neste ambiente",
     vagasSala: disponivel ? VAGAS_SALA_SNES : null, capacidadeInterface: disponivel ? 1 : 0,
     entrada: disponivel ? "sala-snes" as EntradaEmulada : null,
     detalhe: !compartilhado ? "Este cartucho só está neste aparelho. Use a versão do catálogo compartilhado para abrir uma sala."

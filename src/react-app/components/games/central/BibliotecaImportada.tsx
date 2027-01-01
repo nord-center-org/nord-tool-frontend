@@ -273,7 +273,7 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
             {jogo.tipo === "snes" ? <CapaDoCatalogo key={jogo.revisaoCapa} id={jogo.id} revisao={jogo.revisaoCapa} /> : <ArteConsole tipo="ps2" />}
             <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-transparent to-black/40" />
             <span className="relative flex items-center justify-between gap-2"><span className="rounded-md bg-black/65 px-1.5 py-1 text-xs font-bold text-cyan-100">{jogo.tipo === "snes" ? "SNES" : "PS2"}</span><MarcaImportado compartilhado /></span>
-            <div className="relative min-w-0"><span className="mb-1 inline-block rounded bg-black/75 px-1.5 py-1 text-[10px] font-bold text-cyan-100">{infoEmulacao(jogo.tipo, "catalogo").selo}</span><strong title={jogo.nome} className={"relative line-clamp-3 break-words text-base font-black uppercase leading-tight text-white sm:text-xl "+(podePublicar ? "pr-8" : "")}>{titulo}</strong></div>
+            <div className="relative min-w-0"><span className="mb-1 inline-block rounded bg-black/75 px-1.5 py-1 text-[10px] font-bold text-cyan-100">{infoEmulacao(jogo.tipo, "catalogo").selo}</span>{jogo.tipo === "ps2" && <span className="mb-1 block w-fit rounded bg-black/75 px-1.5 py-1 text-[10px] font-bold text-amber-100">{infoEmulacao(jogo.tipo, "catalogo").statusOnline}</span>}<strong title={jogo.nome} className={"relative line-clamp-3 break-words text-base font-black uppercase leading-tight text-white sm:text-xl "+(podePublicar ? "pr-8" : "")}>{titulo}</strong></div>
           </button>
           {podePublicar && <details className="absolute bottom-2 right-2 z-10 open:z-30">
             <summary className="flex cursor-pointer list-none rounded-lg bg-slate-950/90 p-1.5 text-white ring-1 ring-white/25 [&::-webkit-details-marker]:hidden" aria-label={"Opções de "+titulo}><MoreHorizontal size={17} aria-hidden /></summary>
@@ -295,7 +295,7 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
             {j.capa ? <ImagemDaCapa arquivo={j.capa} /> : <ArteConsole tipo={j.tipo} />}
             <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-transparent to-black/40" />
             <span className="relative flex items-center justify-between gap-2"><span className="rounded-md bg-black/65 px-1.5 py-1 text-xs font-bold text-cyan-100">{j.tipo === "snes" ? "SNES" : "PS2"}</span><MarcaImportado /></span>
-            <div className="relative min-w-0"><span className="mb-1 inline-block rounded bg-black/75 px-1.5 py-1 text-[10px] font-bold text-cyan-100">{infoEmulacao(j.tipo, "local").selo}</span><strong title={j.nome} className="relative line-clamp-3 break-words pr-8 text-base font-black uppercase leading-tight text-white sm:text-xl">{titulo}</strong></div>
+            <div className="relative min-w-0"><span className="mb-1 inline-block rounded bg-black/75 px-1.5 py-1 text-[10px] font-bold text-cyan-100">{infoEmulacao(j.tipo, "local").selo}</span>{j.tipo === "ps2" && <span className="mb-1 block w-fit rounded bg-black/75 px-1.5 py-1 text-[10px] font-bold text-amber-100">{infoEmulacao(j.tipo, "local").statusOnline}</span>}<strong title={j.nome} className="relative line-clamp-3 break-words pr-8 text-base font-black uppercase leading-tight text-white sm:text-xl">{titulo}</strong></div>
           </button>
           <details className="absolute bottom-2 right-2 z-10 open:z-30">
             <summary className="flex cursor-pointer list-none rounded-lg bg-slate-950/90 p-1.5 text-white ring-1 ring-white/25 [&::-webkit-details-marker]:hidden" aria-label={"Opções de "+titulo}><MoreHorizontal size={17} aria-hidden /></summary>
@@ -460,6 +460,7 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
       }} bloqueado={!!operacao || progresso !== null || (infoFicha.entrada === "sala-snes" && sessaoSnes.ocupado)}>
       <div className="space-y-1 rounded-xl border border-white/15 bg-white/5 p-3" aria-label="Modo e capacidade">
         <p className="text-sm font-bold text-cyan-100">{infoFicha.selo}</p>
+        <p className="text-xs font-semibold text-slate-200">{infoFicha.statusOnline}</p>
         <p className="text-xs text-slate-300">{infoFicha.detalhe}</p>
       </div>
       {edicao && podePublicar && <form className="space-y-2 rounded-xl border border-white/15 p-3" onSubmit={e => { e.preventDefault(); renomear(edicao, edicao.nome); }}>
