@@ -295,3 +295,6 @@ export function destaquesDaCentral(catalogo: readonly Jogo[]): Jogo[] {
 
 /** Importado local ou PS2 não promete sala online; SNES compartilhado oferece opção de sala. */
 export function permiteConexaoImportada(tipo:"snes"|"ps2", compartilhado:boolean, filtro:ConexaoFiltro):boolean {return filtro!=="online"||(tipo==="snes"&&compartilhado);}
+
+/** Curadoria primeiro; os demais jogos disponíveis seguem no mesmo carrossel, sem reabrir os ocultos. */
+export function destaquesCompletos(catalogo:readonly Jogo[]):Jogo[]{const primeiros=destaquesDaCentral(catalogo),ids=new Set(primeiros.map(j=>j.id));return [...primeiros,...catalogo.filter(j=>naVitrine(j)&&j.disponivel&&!ids.has(j.id))];}
