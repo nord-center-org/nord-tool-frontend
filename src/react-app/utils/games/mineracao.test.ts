@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AR, CARGA_MAX, alvoDaPicareta, CARRINHOS, CASCALHO, CHAO, DINAMITES, DURA, LW, OURO, PEDRA, TEMPO, TERRA, VALOR, bloco, mapaDeCaminhos,
+  AR, CARGA_MAX, comandoMineracao, alvoDaPicareta, CARRINHOS, CASCALHO, CHAO, DINAMITES, DURA, LW, OURO, PEDRA, TEMPO, TERRA, VALOR, bloco, mapaDeCaminhos,
   novaPartidaMineracao, passoMineracao, type EstadoMineracao,
 } from "./mineracao.ts";
 
@@ -97,4 +97,34 @@ test("só bots, de 1 a 8, nos dois modos: cavam, entregam e a lava sobe na sobre
     assert.ok(total >= 100, `${modo} ${n}: ${total}`);
     if (modo === "sobrevivencia") assert.ok(e.lavaY < 22);
   }
+});
+
+test("eixo dominante preserva mira, intensidade e zona morta sem NaN",()=>{
+ assert.deepEqual(comandoMineracao({direcao:null,eixoX:.5,eixoY:.3}),{direcao:"direita",intensidade:.5});
+ assert.deepEqual(comandoMineracao({direcao:null,eixoX:.2,eixoY:-.8}),{direcao:"cima",intensidade:.8});
+ assert.deepEqual(comandoMineracao({direcao:null,eixoX:NaN,eixoY:Infinity}),{direcao:null,intensidade:0});
+ assert.deepEqual(comandoMineracao({direcao:"esquerda"}),{direcao:"esquerda",intensidade:1});
+ for(const modo of ["corrida","sobrevivencia"] as const){const e=novaPartidaMineracao({modo,semente:6,jogadores:[{bot:null}]});const j=e.jogadores[0],x=j.x;passoMineracao(e,[{...P,eixoX:.5,eixoY:0}]);assert.ok(Math.abs(j.x-x-.04)<1e-8);assert.equal(j.olhando,"direita");}
+});
+test("cascalho que intercepta lado da caixa não fica dentro do mineiro",()=>{
+ const e=novaPartidaMineracao({modo:"corrida",semente:6,jogadores:[{bot:null}]});const j=e.jogadores[0];
+ for(let x=18;x<=21;x++)for(let y=CHAO;y<CHAO+7;y++)por(e,x,y,AR);
+ for(let x=18;x<=21;x++)por(e,x,CHAO+7,TERRA);
+ Object.assign(j,{x:20.05,y:CHAO+6.57,vy:0,carga:[OURO],noChao:true});
+ por(e,19,CHAO+5,CASCALHO);e.passo=7;passoMineracao(e,[P]);
+ assert.equal(bloco(e,19,CHAO+6),AR);assert.equal(j.carga.length,0);assert.ok(j.atordoado>0);assert.equal(e.eventos.filter(ev=>ev.tipo==="tonto").length,1);
+});
+test("mesma célula disputada simultaneamente gera uma única coleta e uma entrega",()=>{
+ const e=novaPartidaMineracao({modo:"corrida",semente:6,jogadores:[{bot:null},{bot:null}]});
+ for(const j of e.jogadores)Object.assign(j,{x:10.5,y:CHAO-.43,olhando:"baixo",vx:0,vy:0,recarga:0,noChao:true});
+ por(e,10,CHAO,OURO);
+ passoMineracao(e,e.jogadores.map(()=>({...P,direcao:"baixo" as const,a:true})));
+ assert.equal(bloco(e,10,CHAO),AR);assert.equal(e.jogadores.reduce((n,j)=>n+j.carga.length,0),1);
+ assert.equal(e.eventos.filter(ev=>ev.tipo==="minerio").length,1);
+ const vencedor=e.jogadores.find(j=>j.carga.length>0)!;
+ for(const j of e.jogadores){j.x=CARRINHOS[0]+.3;j.y=CHAO-.43;j.vy=0;}
+ passoMineracao(e,e.jogadores.map(()=>P));
+ assert.equal(e.jogadores.reduce((n,j)=>n+j.pontos,0),VALOR[OURO]);
+ assert.equal(vencedor.entregas,1);assert.equal(e.eventos.filter(ev=>ev.tipo==="entrega").length,1);
+ passoMineracao(e,e.jogadores.map(()=>P));assert.equal(e.eventos.filter(ev=>ev.tipo==="entrega").length,0);
 });
