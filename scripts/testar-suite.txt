@@ -347,3 +347,4 @@ src/react-app/components/games/render/effekseerNord.test.ts
 src/react-app/components/games/jogos/caos/efeitosCaos.test.ts
 src/react-app/components/games/jogos/micro/efeitosMicroRegras.test.ts
 src/react-app/components/games/jogos/espacial/validarSpaceRun.test.ts
+src/react-app/components/games/jogos/espacial/rotulosSpaceRun.test.ts
