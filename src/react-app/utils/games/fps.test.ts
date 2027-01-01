@@ -182,3 +182,14 @@ test("Fallback privado Pixel Shot: não expõe quem está atrás de cobertura ou
   assert.deepEqual([...vagasVisiveisMapaFps(e,0)],[0]);
   assert.deepEqual([...vagasVisiveisMapaFps(e,-1)],[0,1,2]);
 });
+
+test("Pixel Shot: céu original por tema, emenda contínua e clarão ligado ao evento",async()=>{
+ const {LUZ_FPS,pixelsCeuFps,CEU_FPS_W,CEU_FPS_H,brilhoDisparoFps}=await import("../../components/games/jogos/fps/luzFps.ts");
+ assert.equal(new Set(Object.values(LUZ_FPS).map(x=>x.clima)).size,3);
+ const temas=["templo","fabrica","gelo"] as const;
+ const pixels=temas.map(m=>pixelsCeuFps(m));assert.notDeepEqual(pixels[0],pixels[1]);assert.notDeepEqual(pixels[1],pixels[2]);
+ for(let m=0;m<temas.length;m++){const p=pixels[m];assert.deepEqual(p,pixelsCeuFps(temas[m]));assert.equal(p.length,CEU_FPS_W*CEU_FPS_H*4);
+  for(let y=0;y<CEU_FPS_H;y++){const i=y*CEU_FPS_W*4,j=i+(CEU_FPS_W-1)*4;assert.deepEqual(p.slice(i,i+4),p.slice(j,j+4))}
+ }
+ assert.equal(brilhoDisparoFps(0),0);assert.equal(brilhoDisparoFps(NaN),0);assert.ok(brilhoDisparoFps(1)>0);
+});

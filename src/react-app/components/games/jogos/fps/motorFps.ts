@@ -10,6 +10,9 @@ import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum
 import { som } from "../../audio/sintetizador";
 import { criarNordRender, escalaPorOrcamento } from "../../render/nordRender";
 import { desenharMapaFps } from "./mapaFps2d";
+import { ControleQualidade, chaveAparelho, PERFIS, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { criarPosNordRender } from "../../render/posNordRender";
+import { LUZ_FPS, pixelsCeuFps, CEU_FPS_W, CEU_FPS_H, brilhoDisparoFps } from "./luzFps";
 import { CORES_JOGADORES, folhaDoCorpo, quadroDoCorpo } from "../../central/sprites";
 
 export const MAPAS_FPS: Record<MapaFps, { nome: string; ceu: string; neblina: string; chao: string; bloco: string; topo: string }> = {
@@ -24,30 +27,47 @@ const ALTURA_FOLHA = 48 * 7;
 
 /** Motor da Pixel Shot (three.js): primeira pessoa quando a tela é de uma pessoa só; senão, a arena vista do alto. */
 export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoFps, mapa: MapaFps, ganchos: GanchosMotor): MotorJogo {
-  const tema = MAPAS_FPS[mapa];
-  const nord = criarNordRender({ antialias: true, sombras: false, powerPreference: "low-power" });
+  const tema = MAPAS_FPS[mapa], clima=LUZ_FPS[mapa];
+  const nord = criarNordRender({ antialias: true, sombras: true, exposicao:clima.exposicao,powerPreference: "low-power" });
   const tela = nord?.tela, plano = document.createElement("canvas"), ctxPlano = plano.getContext("2d");
   const estilo = "rounded-lg shadow-2xl ring-1 ring-white/10";
   plano.setAttribute("aria-label", "Pixel Shot, visão 2D da arena"); plano.className = estilo;
   plano.style.display = tela ? "none" : "block"; caixa.append(plano);
   if (tela && nord) {
-    // E138 cuida de luz e cor; aqui preserve a aparência original enquanto adapta o buffer.
-    nord.renderer.toneMapping = THREE.NoToneMapping;
+    tela.dataset.clima=clima.clima;
     tela.setAttribute("aria-label", "Pixel Shot"); tela.className = estilo; caixa.append(tela);
   }
   let w = 1, h = 1, q = 1;
   const cena = new THREE.Scene();
-  cena.background = new THREE.Color(tema.ceu);
-  cena.fog = new THREE.Fog(tema.neblina, 30, 90);
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 300);
-  cena.add(camera);
-  cena.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.1));
-  const sol = new THREE.DirectionalLight(0xffffff, 1.3);
-  sol.position.set(20, 50, 30);
-  cena.add(sol);
+  cena.background = new THREE.Color(clima.neblina);
+  cena.fog = new THREE.Fog(clima.neblina,clima.nevoaInicio,clima.nevoaFim);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 300);cena.add(camera);
+  cena.add(new THREE.HemisphereLight(clima.ambiente,clima.terra,clima.ambienteForca));
+  const meio=TAMANHO/2;
+  const sol=new THREE.DirectionalLight(clima.principal,clima.solForca);
+  const ang=clima.angulo*Math.PI*2;sol.position.set(meio+Math.cos(ang)*32,44,meio+Math.sin(ang)*32);sol.target.position.set(meio,0,meio);
+  const recorte=new THREE.DirectionalLight(clima.recorte,clima.recorteForca);
+  recorte.position.set(meio-Math.cos(ang)*28,18,meio-Math.sin(ang)*28);recorte.target.position.set(meio,1,meio);
+  cena.add(sol,sol.target,recorte,recorte.target);
+  nord?.sombrear(sol,TAMANHO*1.5,1024);
+  const recalcSombra=()=>{if(nord){nord.renderer.shadowMap.autoUpdate=false;nord.renderer.shadowMap.needsUpdate=true;}};
+  recalcSombra();tela?.addEventListener("webglcontextrestored",recalcSombra);
   const descartaveis: { dispose(): void }[] = [];
   const guardar = <T extends { dispose(): void }>(x: T) => { descartaveis.push(x); return x; };
-  const meio = TAMANHO / 2;
+  if(nord){
+    const ceu=guardar(new THREE.DataTexture(pixelsCeuFps(mapa),CEU_FPS_W,CEU_FPS_H,THREE.RGBAFormat));
+    ceu.colorSpace=THREE.SRGBColorSpace;ceu.mapping=THREE.EquirectangularReflectionMapping;ceu.minFilter=ceu.magFilter=THREE.LinearFilter;ceu.needsUpdate=true;cena.background=ceu;
+  }
+  const pos=nord?criarPosNordRender(nord,cena,camera,"media",{cor:"neutro",vinheta:{forca:.07,suavidade:.45},bloom:{forca:.19,raio:.26,limiar:.92}}):null;
+  let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* perfil opcional */}
+  const aplicarNivel=(nivel:NivelQualidade)=>{
+    if(!nord||!tela)return;
+    const p=PERFIS[nivel];nord.definirPerfil({...p,orcamentoPixels:Math.min(1_130_000,p.orcamentoPixels),mapaSombra:Math.min(1024,p.mapaSombra)},cena);
+    nord.renderer.shadowMap.needsUpdate=true;pos?.definirNivel(nivel);tela.dataset.qualidade=nivel;
+  };
+  const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
+  aplicarNivel(qualidade.nivel);
+  const luzDisparo=new THREE.PointLight("#ffcf91",0,5,2);luzDisparo.position.set(.14,-.10,-.75);camera.add(luzDisparo);
 
   // Mira no centro (só na primeira pessoa).
   const mira = document.createElement("div");
@@ -58,10 +78,11 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
 
   const chao = new THREE.Mesh(guardar(new THREE.PlaneGeometry(TAMANHO + 40, TAMANHO + 40)), guardar(new THREE.MeshStandardMaterial({ color: tema.chao, roughness: 1 })));
   chao.rotation.x = -Math.PI / 2; chao.position.set(meio, 0, meio);
-  cena.add(chao);
+  chao.receiveShadow=true;cena.add(chao);
   const geoBloco = guardar(new THREE.BoxGeometry(1, 1, 1));
   const blocos = new THREE.InstancedMesh(geoBloco, guardar(new THREE.MeshStandardMaterial({ color: tema.bloco, roughness: 0.9 })), GRADE * GRADE * 3);
   const topos = new THREE.InstancedMesh(guardar(new THREE.BoxGeometry(CELULA, 0.08, CELULA)), guardar(new THREE.MeshStandardMaterial({ color: tema.topo, roughness: 0.9 })), GRADE * GRADE);
+  blocos.castShadow=blocos.receiveShadow=true;topos.receiveShadow=true;
   cena.add(blocos, topos);
   const matriz = new THREE.Matrix4(), cor = new THREE.Color(), corBase = new THREE.Color(tema.bloco);
   function montarArena(e: EstadoFps) {
@@ -79,6 +100,7 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
     blocos.count = nb; topos.count = nt;
     blocos.instanceMatrix.needsUpdate = true; topos.instanceMatrix.needsUpdate = true;
     if (blocos.instanceColor) blocos.instanceColor.needsUpdate = true;
+    if(nord)nord.renderer.shadowMap.needsUpdate=true;
   }
   // Colina: anel brilhante no topo do meio.
   const anelColina = new THREE.Mesh(guardar(new THREE.RingGeometry(2.4, 3, 32)), guardar(new THREE.MeshBasicMaterial({ color: "#fde047", side: THREE.DoubleSide, transparent: true, opacity: 0.8 })));
@@ -220,7 +242,7 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
     plano.width = Math.max(1,Math.floor(w*q)); plano.height = Math.max(1,Math.floor(h*q));
     plano.style.width = w+"px"; plano.style.height = h+"px";
     if (tela) { tela.style.width = w+"px"; tela.style.height = h+"px"; }
-    nord?.ajustar(w,h);
+    if(nord?.ajustar(w,h))pos?.redimensionar(w,h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -273,6 +295,7 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
       coice = Math.max(0, coice - dt * 8);
       dano = Math.max(0, dano - dt * 2);
       if (coice < 0.6) clarao.visible = false;
+      luzDisparo.intensity=primeira?brilhoDisparoFps(coice):0;
       veu.style.opacity = String(seguir < 0 || e.soldados[seguir]?.vivo ? dano * 0.8 : 0);
       mira.style.display = primeira ? "block" : "none";
       armaFp.visible = !!primeira;
@@ -304,8 +327,9 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
         f.t += dt; f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt);
         if (f.t > 0.7) { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); faiscas.splice(k, 1); }
       }
-      nord?.ajustar(w,h,dt*1000);
-      const em3d = nord?.desenhar(cena,camera) ?? false;
+      qualidade.registrar(dt*1000,!document.hidden);
+      if(nord?.ajustar(w,h,dt*1000))pos?.redimensionar(w,h);
+      const em3d=pos?.desenhar()??false;
       if(tela) tela.style.display = em3d ? "block" : "none";
       plano.style.display = em3d ? "none" : "block";
       if (!em3d) {
@@ -352,7 +376,8 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
       tiros.forEach(t => (t.l.material as THREE.Material).dispose());
       blocos.dispose(); topos.dispose();
       descartaveis.forEach(d => d.dispose());
-      nord?.destruir();
+      tela?.removeEventListener("webglcontextrestored",recalcSombra);
+      pos?.destruir();nord?.destruir();
       plano.remove();
       delete caixa.dataset.visual;
       mira.remove(); veu.remove();
