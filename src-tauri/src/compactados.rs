@@ -484,6 +484,7 @@ mod testes {
     #[cfg(windows)]
     #[ignore = "usa o tar do Windows; roda no job do exe"]
     fn compacta_em_zip_e_7z_e_testa() {
+        let _s = tar_seguro::testes::serie();
         let raiz = std::env::temp_dir().join(format!("nordtool-compactar-{}", std::process::id()));
         let _ = fs::remove_dir_all(&raiz);
         fs::create_dir_all(raiz.join("Obra").join("Next")).unwrap();
