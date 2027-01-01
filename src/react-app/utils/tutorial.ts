@@ -743,6 +743,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Capturar", texto: "Capturar tela ou janela abre o seletor do sistema. Também dá para colar um print (Win+Shift+S e Ctrl+V) ou abrir uma imagem. Nada é enviado." },
       { titulo: "Recortar e anotar", texto: "Recortar pega só a região que você arrastar. Seta, retângulo, destaque, texto e números marcam o que importa, em cinco cores; Ctrl+Z desfaz." },
       { titulo: "Guardar", texto: "Baixe em PNG, copie para colar em outro programa ou abra no editor de imagem para ajustes maiores." },
+      { titulo: "Histórico e diário", texto: "Cada captura que você baixa, copia ou envia fica no histórico, só neste aparelho e só na sua conta (as 30 últimas). Com uma obra escolhida e permissão no diário, Enviar ao diário de hoje põe a captura como foto do dia, com a legenda que você escrever." },
       ajudaNoCanto("Captura anotada"),
     ],
   },

@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as EventoPonteiro } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as EventoPonteiro } from "react";
 import { ArrowUpRight, ClipboardPaste, Copy, Crop, Download, FolderOpen, Hash, Highlighter, ImagePlus, Monitor, Redo2, Square, Type, Undo2 } from "lucide-react";
 import { useNavigate } from "react-router";
 
+import PainelCapturas from "@/react-app/components/captura/PainelCapturas";
+import { enviarCapturaAoDiario } from "@/react-app/components/captura/enviarCapturaAoDiario";
+import { guardarCaptura } from "@/react-app/components/captura/guardarCaptura";
+import { useAuth } from "@/react-app/hooks/useAuth";
+import { useObra } from "@/react-app/hooks/useObra";
 import { baixarArquivo } from "@/react-app/utils/baixarArquivo";
+import { historicoCapturasLocais } from "@/react-app/utils/historicoCapturas";
+import { podeAcessar } from "@/react-app/utils/sessao";
 import {
   CORES, Historico, anotacaoValida, caixaEntre, espessura, nomeDaCaptura, pontaDaSeta, pontoNaImagem, proximoNumero, recorteValido,
   type Anotacao, type Ponto, type TipoAnotacao,
@@ -38,7 +45,7 @@ function desenhar(ctx: CanvasRenderingContext2D, a: Anotacao, traco: number) {
   ctx.restore();
 }
 
-/** Captura de região ou janela com anotação (SPEC-40 E039): tudo fica no aparelho até você baixar ou copiar. */
+/** Captura de região ou janela com anotação (SPEC-40 E039), com histórico local e envio ao diário de obra (E040). */
 export default function FerramentaCapturaAnotada() {
   const navegar = useNavigate();
   const tela = useRef<HTMLCanvasElement>(null);
@@ -51,12 +58,19 @@ export default function FerramentaCapturaAnotada() {
   const [texto, setTexto] = useState("");
   const [arraste, setArraste] = useState<{ de: Ponto; ate: Ponto } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [criadoEm, setCriadoEm] = useState(() => Date.now());
+  const [versao, setVersao] = useState(0);
+  const { usuario } = useAuth();
+  const { obra } = useObra();
+  const conta = usuario?.id ?? 0;
+  const banco = useMemo(() => (conta > 0 ? historicoCapturasLocais(conta) : null), [conta]);
+  const podeDiario = !!obra && podeAcessar(usuario?.permissoes, "DIARIO_OBRA", "ESCRITA");
 
   const usarImagem = useCallback((fonte: CanvasImageSource, w: number, h: number) => {
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
     c.getContext("2d")?.drawImage(fonte, 0, 0, w, h);
-    setBase(c); setAnotacoes([]); historico.current = new Historico(); setAviso(null);
+    setBase(c); setAnotacoes([]); historico.current = new Historico(); setAviso(null); setCriadoEm(Date.now());
   }, []);
 
   const abrirArquivo = useCallback(async (f: Blob) => {
@@ -153,16 +167,32 @@ export default function FerramentaCapturaAnotada() {
     return () => window.removeEventListener("keydown", tecla);
   }, [desfazer, refazer]);
 
-  const emArquivo = () => new Promise<File | null>(r => {
+  const emArquivo = (tipo = "image/png") => new Promise<File | null>(r => {
     if (!tela.current) { r(null); return; }
-    tela.current.toBlob(b => r(b && new File([b], nomeDaCaptura(new Date()), { type: "image/png" })), "image/png");
+    const nome = nomeDaCaptura(new Date()).replace(/\.png$/, tipo === "image/jpeg" ? ".jpg" : ".png");
+    tela.current.toBlob(b => r(b && new File([b], nome, { type: tipo })), tipo, 0.9);
   });
+  /** Cada captura que sai da tela (baixar, copiar, editor ou diário) entra no histórico deste aparelho. */
+  const noHistorico = (f: Blob | null) => {
+    const c = tela.current;
+    if (!f || !banco || !c) return;
+    guardarCaptura(banco, f, c.width, c.height).then(() => setVersao(v => v + 1), () => setAviso("Não consegui guardar no histórico deste aparelho."));
+  };
+  const diario = podeDiario && obra ? {
+    obra: obra.nmObra,
+    enviar: async (legenda: string) => {
+      const jpeg = await emArquivo("image/jpeg");
+      if (!jpeg) throw new Error("Sem imagem.");
+      await enviarCapturaAoDiario(jpeg, jpeg.name, legenda);
+      noHistorico(await emArquivo());
+    },
+  } : null;
   const copiar = async () => {
     const f = await emArquivo();
-    try { if (!f) throw new Error(); await navigator.clipboard.write([new ClipboardItem({ "image/png": f })]); setAviso("Imagem copiada. Cole onde quiser com Ctrl+V."); }
+    try { if (!f) throw new Error(); await navigator.clipboard.write([new ClipboardItem({ "image/png": f })]); setAviso("Imagem copiada. Cole onde quiser com Ctrl+V."); noHistorico(f); }
     catch { setAviso("O navegador não deixou copiar a imagem. Use Baixar PNG."); }
   };
-  const abrirNoEditor = async () => { const f = await emArquivo(); if (f) navegar(ROTAS_EDICAO.imagem, { state: { arquivoSoltoEditor: passarArquivoAoEditor(ROTAS_EDICAO.imagem, f) } }); };
+  const abrirNoEditor = async () => { const f = await emArquivo(); noHistorico(f); if (f) navegar(ROTAS_EDICAO.imagem, { state: { arquivoSoltoEditor: passarArquivoAoEditor(ROTAS_EDICAO.imagem, f) } }); };
 
   const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40";
   return (
@@ -176,7 +206,7 @@ export default function FerramentaCapturaAnotada() {
           <Monitor className="h-4 w-4" />Capturar tela ou janela
         </button>
       </div>
-      <p className="text-xs text-slate-500">Escolha a tela ou a janela, recorte a região e anote. A imagem fica no aparelho até você baixar ou copiar. Ctrl+V cola um print, Ctrl+Z desfaz.</p>
+      <p className="text-xs text-slate-500">Escolha a tela ou a janela, recorte a região e anote. A imagem fica no aparelho até você baixar, copiar ou enviar ao diário. Ctrl+V cola um print, Ctrl+Z desfaz.</p>
       {aviso && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{aviso}</p>}
       {base && (
         <>
@@ -198,13 +228,14 @@ export default function FerramentaCapturaAnotada() {
             onPointerMove={e => { if (arraste) setArraste({ de: arraste.de, ate: ponto(e) }); }}
             onPointerUp={soltar} onPointerCancel={() => setArraste(null)} />
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={botao} onClick={() => void emArquivo().then(f => f && baixarArquivo(f))}><Download className="h-4 w-4" />Baixar PNG</button>
+            <button type="button" className={botao} onClick={() => void emArquivo().then(f => { if (f) { baixarArquivo(f); noHistorico(f); } })}><Download className="h-4 w-4" />Baixar PNG</button>
             <button type="button" className={botao} onClick={() => void copiar()}><Copy className="h-4 w-4" />Copiar imagem</button>
             <button type="button" className={botao} onClick={() => void abrirNoEditor()}><ImagePlus className="h-4 w-4" />Abrir no editor de imagem</button>
             <span className="self-center text-xs text-slate-400">{base.width} × {base.height} px</span>
           </div>
         </>
       )}
+      <PainelCapturas banco={banco} versao={versao} aoReabrir={b => void abrirArquivo(b)} diario={diario} temImagem={!!base} criadoEm={criadoEm} />
     </div>
   );
 }

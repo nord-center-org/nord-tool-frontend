@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-captura-historico-diario",
+    data: "2027-01-01",
+    titulo: "Histórico da captura e envio ao diário",
+    texto: "A Captura anotada agora guarda as últimas 30 capturas só neste aparelho, para reabrir depois, e envia a captura direto como foto do diário de obra de hoje, com legenda.",
+    onde: { rotulo: "Ferramentas → Captura anotada", caminho: "/ferramentas/captura-anotada" },
+  },
+  {
     id: "2027-01-01-player-de-midia",
     data: "2027-01-01",
     titulo: "Player de mídia",
