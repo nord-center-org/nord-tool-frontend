@@ -723,7 +723,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       { titulo: "Abrir", texto: "Escolha um vídeo ou áudio do aparelho. Ele toca aqui mesmo, no site, no app e no Exe, sem ser enviado. Espaço toca e pausa, ← e → andam 5 s." },
       { titulo: "Velocidade e trecho", texto: "A velocidade vai de 0,25x a 3x, e [ e ] mudam de 0,05 em 0,05. Marque o início e o fim de um trecho para repetir sem fim ou o número de vezes que escolher." },
-      { titulo: "Marcadores e quadro", texto: "Marque pontos com nome e volte a eles com um clique; eles ficam neste aparelho e saem em CSV. Capturar quadro baixa a imagem do vídeo naquele ponto." },
+      { titulo: "Marcadores e quadro", texto: "Marque pontos com nome e volte a eles com um clique; eles ficam neste aparelho e saem em PDF, planilha ou CSV. Capturar quadro baixa a imagem do vídeo naquele ponto." },
       ajudaNoCanto("Player de estudo"),
     ],
   },
