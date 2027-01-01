@@ -69,6 +69,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/hardware": "No NordTool para Windows, as peças do computador, os discos e os programas instalados, só lendo, com exportação em HTML e CSV.",
   "/ferramentas/fixar-topo": "No NordTool para Windows, Win + Ctrl + T deixa a janela da frente sempre por cima das outras, e o mesmo atalho solta.",
   "/ferramentas/saude-pc": "No NordTool para Windows, disco, saúde dos discos, inicialização, atualizações e Defender numa tela, com o que pede atenção e o que fazer, só olhando.",
+  "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
   "/ferramentas/visualizador-dxf": "Abre plantas em DXF aqui mesmo, com camadas, zoom e medição de distância e área.",
   "/ferramentas/visualizador-office": "Abre Word, Excel e PowerPoint aqui mesmo, sem mandar o arquivo para lugar nenhum, só para ler.",
   "/ferramentas/teste-rede": "No NordTool para Windows, o ping até o roteador, o DNS e a internet, com o diagnóstico de onde a conexão para.",
@@ -707,6 +708,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Só olha", texto: "A tela não muda nada no computador. Conferir de novo lê tudo outra vez, por exemplo depois de reiniciar." },
       { titulo: "Saúde dos discos", texto: "Cada disco mostra o que ele mesmo conta: temperatura, desgaste do SSD e setores ruins. Faça backup agora aparece quando o disco avisa que pode falhar. Discos USB às vezes não contam, e aí fica Sem dados." },
       ajudaNoCanto("Saúde do PC"),
+    ],
+  },
+  "/ferramentas/visualizador-ifc": {
+    titulo: "Visualizador IFC",
+    passos: [
+      { titulo: "Abrir IFC", texto: "Escolha o modelo em .ifc, exportado do Revit, do ArchiCAD ou de outro programa BIM. Ele abre no próprio aparelho, no site, no app e no Exe." },
+      { titulo: "Árvore e busca", texto: "A árvore vai do projeto ao edifício, aos pavimentos e aos elementos de cada um. A busca acha um elemento pelo nome ou pelo tipo, como parede ou porta." },
+      { titulo: "Propriedades", texto: "Escolha um elemento para ver as propriedades e as quantidades que o modelo traz, como comprimento e área. A vista 3D ainda não existe." },
+      ajudaNoCanto("Visualizador IFC"),
     ],
   },
   "/ferramentas/visualizador-dxf": {
