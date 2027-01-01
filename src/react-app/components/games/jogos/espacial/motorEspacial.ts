@@ -3,6 +3,7 @@ import type { Entrada } from "@/react-app/utils/games/bombas";
 import { H, SETORES, VOLTAS, W, novaPartidaEspacial, passoEspacial, pontosEspacial, type EstadoEspacial, type EventoEspacial, type ModoEspacial, type Setor } from "@/react-app/utils/games/espacial";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
+import { posicionarRotuloEspacial, type RotuloEspacial } from "./rotulosSpaceRun";
 import { quadroEspacialValido, eventosEspaciaisValidos } from "./validarSpaceRun";
 import { criarCenaSpaceRun } from "./CenaSpaceRun";
 import { amostrarMovimentoEspacial } from "./movimentoSpaceRun";
@@ -135,7 +136,7 @@ export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       }
       efeitos.definirNivel(nivelEfeitosEspaciais(visual?palco?.nivel():undefined));
       efeitos.desenhar(ctx,t,ativo?dt:0);
-      const rotulos:{x:number;y:number;meia:number;altura:number}[]=[];
+      const rotulos:RotuloEspacial[]=[];
       e.naves.forEach((n, i) => {
         if (e.passo < n.explodidaAte || n.terminouEm !== null && e.modo === "corrida" && e.passo - n.terminouEm > 60) return;
         const a = anteriores[i] ?? n;
@@ -160,14 +161,15 @@ export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], mod
         const escala=Math.min(1,maxNome/Math.max(1,ctx.measureText(nome).width));
         ctx.font="800 "+Math.max(1,fonte*escala)+"px system-ui";
         const meia=Math.min(maxNome,ctx.measureText(nome).width)/2+3;
-        const pxNome=Math.max(meia,Math.min(w-meia,px));
         const alturaNome=Math.max(9,fonte*escala)+3;
         const limiteSuperior=Math.min(h/2,Math.max(20,t*.81)+alturaNome);
-        const yBase=py<limiteSuperior+alturaNome?py+Math.max(12,t*.92):py-Math.max(9,t*.88);
-        const limitarY=(v:number)=>Math.max(limiteSuperior,Math.min(h-alturaNome/2,v));
-        const alternativas=[yBase,yBase-alturaNome,yBase+alturaNome*2,yBase-alturaNome*2,yBase+alturaNome*3].map(limitarY);
-        const pyNome=alternativas.find(y=>rotulos.every(r=>Math.abs(pxNome-r.x)>=meia+r.meia||Math.abs(y-r.y)>=(alturaNome+r.altura)/2))??limitarY(yBase);
-        rotulos.push({x:pxNome,y:pyNome,meia,altura:alturaNome});
+        const rotulo=posicionarRotuloEspacial(px,py,meia,alturaNome,limiteSuperior,w,h,rotulos);
+        const {x:pxNome,y:pyNome}=rotulo;
+        rotulos.push(rotulo);
+        if(Math.hypot(pxNome-px,pyNome-py)>alturaNome*1.6){
+          ctx.save();ctx.globalAlpha=.48;ctx.strokeStyle=CORES_JOGADORES[i%8];ctx.lineWidth=1;
+          ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(pxNome,pyNome);ctx.stroke();ctx.restore();
+        }
         ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineWidth=3;ctx.strokeStyle="#0a162a";
         ctx.strokeText(nome,pxNome,pyNome,maxNome);ctx.fillStyle=CORES_JOGADORES[i%8];ctx.fillText(nome,pxNome,pyNome,maxNome);
       });
