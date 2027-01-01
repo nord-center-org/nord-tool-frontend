@@ -8,7 +8,7 @@
     "@fortune-sheet/core": "1.0.4",
     "@fortune-sheet/formula-parser": "0.2.13",
     "@fortune-sheet/react": "1.0.4",
-    "@huggingface/transformers": "4.3.2",
+    "@huggingface/transformers": "4.4.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@sentry/browser": "11.29.0",
