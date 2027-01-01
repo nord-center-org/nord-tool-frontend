@@ -146,12 +146,28 @@ pub fn conferir_motor(motor: &Motor, pasta_motores: &Path) -> Result<PathBuf, St
 pub enum Desfazer {
     Atalho { anterior: Option<String> },
     Inicio { anterior: bool },
-    /// E019: volta `para` ao lugar `de` (mover e renomear no explorador).
-    Mover { de: String, para: String },
-    /// E019: manda para a lixeira a cópia feita pelo explorador.
-    Copia { caminho: String },
+    /// E019: volta `para` ao lugar `de` (mover e renomear no explorador). `marca` confere que é o mesmo item.
+    Mover { de: String, para: String, #[serde(default)] marca: Option<Marca> },
+    /// E019: manda para a lixeira a cópia feita pelo explorador. `marca` confere que a cópia não mudou.
+    Copia { caminho: String, #[serde(default)] marca: Option<Marca> },
     /// E020: volta o menu de contexto dos compactados como estava (`anterior` = ligado antes).
     Menu { anterior: bool },
+}
+
+/// O objeto no disco: volume e número do arquivo no Windows (dispositivo e inode nos outros sistemas).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Id {
+    pub volume: u64,
+    pub indice: u64,
+}
+
+/// Identidade de um item no momento da ação (E019): sem ela, ou se ela mudou, o desfazer recusa, para não mexer
+/// num item diferente que passou a ocupar o mesmo caminho. `arvore` é o sha256 de cada item (caminho, objeto,
+/// tamanho e data) numa cópia; vazio em mover e renomear, onde vale só o objeto.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Marca {
+    pub id: Id,
+    pub arvore: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

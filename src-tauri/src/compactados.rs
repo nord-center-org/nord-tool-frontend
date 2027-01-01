@@ -118,7 +118,7 @@ pub async fn compactados_listar(app: AppHandle, caminho: String) -> Result<Conte
 #[tauri::command]
 pub async fn compactados_extrair(app: AppHandle, caminho: String) -> Result<Entrada, String> {
     agir(&app, MODULO, "arq.escrever", move |p| extrair(&caminho, p), |alvo| {
-        (format!("Extraiu para a pasta {}", nome_de(&alvo).unwrap_or_default()), Some(Desfazer::Copia { caminho: texto(&alvo) }))
+        (format!("Extraiu para a pasta {}", nome_de(&alvo).unwrap_or_default()), Some(Desfazer::Copia { marca: crate::explorador_acoes::marca_de(&alvo), caminho: texto(&alvo) }))
     })
     .await
 }
@@ -173,7 +173,7 @@ pub fn testar(caminho: &str, pastas: &[PathBuf]) -> Result<usize, String> {
 #[tauri::command]
 pub async fn compactados_compactar(app: AppHandle, caminho: String, formato: String) -> Result<Entrada, String> {
     agir(&app, MODULO, "arq.escrever", move |p| compactar(&caminho, &formato, p), |alvo| {
-        (format!("Compactou em {}", nome_de(&alvo).unwrap_or_default()), Some(Desfazer::Copia { caminho: texto(&alvo) }))
+        (format!("Compactou em {}", nome_de(&alvo).unwrap_or_default()), Some(Desfazer::Copia { marca: crate::explorador_acoes::marca_de(&alvo), caminho: texto(&alvo) }))
     })
     .await
 }
@@ -181,6 +181,7 @@ pub async fn compactados_compactar(app: AppHandle, caminho: String, formato: Str
 /// Testa um arquivo compactado (permissão `arq.ler`) e diz se está íntegro.
 #[tauri::command]
 pub async fn compactados_testar(app: AppHandle, caminho: String) -> Result<String, String> {
+    crate::explorador_acoes::exigir_escrita_segura()?;
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
     ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "arq.ler")?;
     let n = tauri::async_runtime::spawn_blocking(move || testar(&caminho, &crate::arquivos::pastas_da_pessoa())).await.map_err(|e| e.to_string())??;

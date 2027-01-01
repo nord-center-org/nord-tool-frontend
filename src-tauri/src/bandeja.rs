@@ -306,13 +306,15 @@ pub fn ponte_desfazer(app: AppHandle, id: u64) -> Result<(), String> {
     match e.desfazer {
         Some(Desfazer::Atalho { anterior }) => aplicar_atalho(&app, anterior).map(|_| ())?,
         Some(Desfazer::Inicio { anterior }) => definir_inicio(&app, anterior).map(|_| ())?,
-        Some(Desfazer::Mover { de, para }) => {
+        Some(Desfazer::Mover { de, para, marca }) => {
             explorador_acoes::exigir_escrita_segura()?;
-            explorador_acoes::desfazer_mover(&de, &para, &arquivos::pastas_da_pessoa())?;
+            explorador_acoes::desfazer_mover(&de, &para, marca.as_ref(), &arquivos::pastas_da_pessoa())?;
         },
-        Some(Desfazer::Copia { caminho }) => {
+        Some(Desfazer::Copia { caminho, marca }) => {
             explorador_acoes::exigir_escrita_segura()?;
-            explorador_acoes::desfazer_copia(&caminho, &arquivos::pastas_da_pessoa())?;
+            // Desfazer uma cópia é mandá-la para a lixeira: exige também a permissão da lixeira do mesmo módulo.
+            ponte::exigir(&ponte::CATALOGO, &p, &e.modulo, "arq.lixeira")?;
+            explorador_acoes::desfazer_copia(&caminho, marca.as_ref(), &arquivos::pastas_da_pessoa())?;
         },
         Some(Desfazer::Menu { anterior }) => {
             explorador_acoes::exigir_escrita_segura()?;
