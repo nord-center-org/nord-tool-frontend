@@ -86,3 +86,16 @@ Gere `gerar-diagnostico-ps2.py --estado` numa pasta descartável, defina
 `node qa/games-emulacao/test-ps2-state-browser.cjs`. A prova usa quatro
 slots, reabre e confirma o contador real do EE; não altera os cartões ao
 restaurar a VM. Não versionar o arquivo gerado nem dados de usuário.
+
+## Matriz pública de compatibilidade (E338)
+
+A página `/games-player/compatibilidade.html` fica acessível pelos ajustes dos
+dois emuladores, sem sair da sessão. É uma matriz por núcleo e capacidade
+comprovada, não uma lista de títulos comerciais homologados. Use
+`QA_PW`/ `QA_CHROMIUM` conforme o ambiente e execute
+`node qa/games-emulacao/test-snes-slots-browser.cjs`. Ele gera o diagnóstico
+65C816 original em memória, verifica cinco estados distintos, restauração
+byte a byte após recarga e isolamento de conta/cartucho, e abre a matriz
+em dois viewports. O teste de estado PS2 também verifica os cinco slots; as
+portas SNES 1/2/4/5 e desconexão lógica estão no teste Multitap existente.
+Não equivale a validação de hardware físico ou título comercial.
