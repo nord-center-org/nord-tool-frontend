@@ -1,3 +1,4 @@
+import {vagaEspectadora,type DestinoEspectador} from "./espectador.ts";
 export interface VagaComIdentidade {controle?:number;idRemoto?:number}
 export const vagaRedeValida=(vaga:unknown): vaga is number=>Number.isInteger(vaga)&&Number(vaga)>=1&&Number(vaga)<=7;
 export const identidadeValida=(id:unknown): id is number=>Number.isSafeInteger(id)&&Number(id)>0;
@@ -18,4 +19,24 @@ export function mapaElenco(vagas:readonly VagaComIdentidade[]){
   }
   for(const v of ambiguas)mapa.delete(v);
   return mapa;
+}
+
+/** Vincula a entrega à identidade observada pelo host, fora do payload privado.
+ * O servidor compara a conta da vaga (ou ordem/conexão do espectador).
+ * Não envia para vaga desconhecida ou ambígua; Wilddraw usa seu contrato separado.
+ */
+export function enderecarMensagemSala<T extends {t:string;[chave:string]:unknown}>(m:T,conectados:ReadonlyMap<number,number>,espectadores:readonly DestinoEspectador[]):(T & {destinoUsuario?:number;destinoOrdem?:number;destinoConexao?:number})|null{
+  if(m.t!=="para")return m;
+  if(vagaRedeValida(m.vaga)){
+    const id=conectados.get(m.vaga);
+    return identidadeValida(id)?{...m,destinoUsuario:id}:null;
+  }
+  if(vagaEspectadora(m.vaga)){
+    const candidatos=espectadores.filter(v=>v.vaga===m.vaga);
+    if(candidatos.length!==1)return null;
+    const [v]=candidatos;
+    return Number.isSafeInteger(v.ordem)&&v.ordem>=0&&Number.isSafeInteger(v.conexao)&&v.conexao>0
+      ?{...m,destinoOrdem:v.ordem,destinoConexao:v.conexao}:null;
+  }
+  return null;
 }
