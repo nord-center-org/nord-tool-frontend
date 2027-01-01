@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as EventoPontei
 import { BookmarkPlus, Download, FolderOpen, GitCompare, Maximize, MessageSquarePlus, Minus, PenTool, Plus, RectangleHorizontal, Ruler, Slash, Trash2, Undo2, X } from "lucide-react";
 
 import PainelNotas, { COR_NOTA } from "@/react-app/components/dxf/PainelNotas";
+import { enviarNotasAoDiario } from "@/react-app/components/dxf/enviarAoDiario";
+import { useAuth } from "@/react-app/hooks/useAuth";
+import { useObra } from "@/react-app/hooks/useObra";
+import { podeAcessar } from "@/react-app/utils/sessao";
 import { tamanhoLegivel } from "@/react-app/utils/explorador";
 import { MAX_NOTAS, montarPdfPlanta, proximoNumero, type Nota } from "@/react-app/utils/notasPlanta";
 import { baixarArquivo, nomeDeArquivo } from "@/react-app/utils/baixarArquivo";
@@ -54,6 +58,11 @@ export default function FerramentaVisualizadorDxf() {
   const [croqui, setCroqui] = useState<Traco[]>([]);
   const [notas, setNotas] = useState<Nota[]>([]);
   const [baixandoPdf, setBaixandoPdf] = useState(false);
+  const [enviando, setEnviando] = useState<string | null>(null);
+  const [avisoDiario, setAvisoDiario] = useState<string | null>(null);
+  const { usuario } = useAuth();
+  const { obra } = useObra();
+  const podeDiario = !!obra && podeAcessar(usuario?.permissoes, "DIARIO_OBRA", "ESCRITA");
   const arrasto = useRef<{ x: number; y: number; vista: Vista } | null>(null);
 
   const diferenca = useMemo(() => desenho && revisao ? comparar(desenho.entidades, revisao.desenho.entidades) : null, [desenho, revisao]);
@@ -144,15 +153,13 @@ export default function FerramentaVisualizadorDxf() {
     const base = nomeDeArquivo(nome.replace(/\.dxf$/i, ""), "planta");
     baixarArquivo(new File([croquiEmDxf(croqui, desenho?.unidade ?? "", altura || 1)], `${base}-croqui.dxf`, { type: "application/dxf" }));
   };
-  /** A vista que está na tela vira PNG (2400 px de largura) e vai para o PDF com as notas. */
-  const baixarPdf = async () => {
+  /** A vista que está na tela num canvas de 2400 px de largura, com fundo branco. */
+  const vistaEmCanvas = async (): Promise<HTMLCanvasElement> => {
     const original = svg.current, r = original?.getBoundingClientRect();
-    if (!original || !r?.width) return;
-    setBaixandoPdf(true); setErro(null);
+    if (!original || !r?.width) throw new Error("sem vista");
     const w = 2400, h = Math.round((2400 * r.height) / r.width);
     const copia = original.cloneNode(true) as SVGSVGElement;
     copia.setAttribute("xmlns", "http://www.w3.org/2000/svg"); copia.setAttribute("width", String(w)); copia.setAttribute("height", String(h));
-    copia.style.background = "#ffffff";
     const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copia)], { type: "image/svg+xml" }));
     try {
       const img = new Image();
@@ -162,11 +169,34 @@ export default function FerramentaVisualizadorDxf() {
       const ctx = c.getContext("2d");
       if (!ctx) throw new Error("canvas");
       ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
-      const png = await new Promise<Blob>((ok, falha) => c.toBlob(b => (b ? ok(b) : falha(new Error("png"))), "image/png"));
-      const bytes = await montarPdfPlanta(nome.replace(/\.dxf$/i, ""), { png: new Uint8Array(await png.arrayBuffer()), w, h }, notas, new Date());
-      baixarArquivo(new File([bytes as Uint8Array<ArrayBuffer>], `${nomeDeArquivo(nome.replace(/\.dxf$/i, ""), "planta")}-notas.pdf`, { type: "application/pdf" }));
+      return c;
+    } finally { URL.revokeObjectURL(url); }
+  };
+  const emBlob = (c: HTMLCanvasElement, tipo: string) => new Promise<Blob>((ok, falha) => c.toBlob(b => (b ? ok(b) : falha(new Error(tipo))), tipo, 0.85));
+  const titulo = nome.replace(/\.dxf$/i, "");
+
+  /** A vista vira PNG e vai para o PDF com as notas. */
+  const baixarPdf = async () => {
+    setBaixandoPdf(true); setErro(null);
+    try {
+      const c = await vistaEmCanvas();
+      const png = await emBlob(c, "image/png");
+      const bytes = await montarPdfPlanta(titulo, { png: new Uint8Array(await png.arrayBuffer()), w: c.width, h: c.height }, notas, new Date());
+      baixarArquivo(new File([bytes as Uint8Array<ArrayBuffer>], `${nomeDeArquivo(titulo, "planta")}-notas.pdf`, { type: "application/pdf" }));
     } catch { setErro("Não consegui montar o PDF desta vista. Tente com menos zoom ou com menos camadas ligadas."); }
-    finally { URL.revokeObjectURL(url); setBaixandoPdf(false); }
+    finally { setBaixandoPdf(false); }
+  };
+
+  /** A vista e as fotos das notas vão como fotos do diário de obra de hoje da obra escolhida. */
+  const enviarAoDiario = async () => {
+    setErro(null); setAvisoDiario(null); setEnviando("Preparando a vista…");
+    try {
+      const jpeg = await emBlob(await vistaEmCanvas(), "image/jpeg");
+      const r = await enviarNotasAoDiario(titulo, jpeg, notas, (f, t) => setEnviando(`Enviando ${f} de ${t}…`));
+      setAvisoDiario(`${r.enviadas} ${r.enviadas === 1 ? "imagem foi" : "imagens foram"} para o diário de hoje de ${obra?.nmObra ?? "a obra"}`
+        + `${r.deFora ? `; ${r.deFora} ficaram de fora porque o dia chegou a 40 fotos` : ""}${r.falhas ? `; ${r.falhas} falharam, tente de novo` : ""}.`);
+    } catch (e) { setErro(e instanceof Error && e.message.startsWith("O diário") ? e.message : "Não consegui enviar ao diário de obra. Veja a conexão e tente de novo."); }
+    finally { setEnviando(null); }
   };
   const guardarMedida = () => {
     if (!resultado || !medida.length || notas.length >= MAX_NOTAS) return;
@@ -273,7 +303,8 @@ export default function FerramentaVisualizadorDxf() {
               </ul>
             </section>
           )}
-          {(notas.length > 0 || modo === "nota") && <PainelNotas notas={notas} aoMudar={setNotas} aoBaixarPdf={() => void baixarPdf()} baixando={baixandoPdf} aoAvisar={setErro} />}
+          {(notas.length > 0 || modo === "nota") && <PainelNotas notas={notas} aoMudar={setNotas} aoBaixarPdf={() => void baixarPdf()} baixando={baixandoPdf} aoAvisar={setErro}
+            diario={podeDiario && obra ? { obra: obra.nmObra, enviando, aviso: avisoDiario, aoEnviar: () => void enviarAoDiario() } : undefined} />}
           {croqui.length > 0 && (
             <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
               <h2 className="text-sm font-bold text-slate-700">Croqui ({croqui.length})</h2>

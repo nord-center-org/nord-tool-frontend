@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-notas-da-planta-no-diario",
+    data: "2027-01-01",
+    titulo: "Notas da planta no diário de obra",
+    texto: "No Visualizador DXF, Enviar ao diário de obra de hoje leva a vista da planta e as fotos das notas para o diário da obra escolhida, com as notas na legenda de cada foto.",
+    onde: { rotulo: "Ferramentas → Visualizador DXF", caminho: "/ferramentas/visualizador-dxf" },
+  },
+  {
     id: "2027-01-01-notas-na-planta",
     data: "2027-01-01",
     titulo: "Notas na planta em DXF",

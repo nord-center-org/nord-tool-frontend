@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
 
-import { montarPdfPlanta, proximoNumero, quebrarLinhas, tamanhoDaFoto, textoParaPdf, type Nota } from "./notasPlanta.ts";
+import { LEGENDA_MAX, legendaDaNota, legendaDaPlanta, montarPdfPlanta, proximoNumero, quebrarLinhas, tamanhoDaFoto, textoParaPdf, type Nota } from "./notasPlanta.ts";
 
 /** PNG e JPEG de 1 pixel, só para montar o PDF no teste. */
 const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="), c => c.charCodeAt(0));
@@ -33,4 +33,14 @@ test("o PDF sai com a planta e as notas, quebrando a página quando enche", asyn
   assert.equal(doc.getTitle(), "Térreo - revisão B");
   const vazio = await PDFDocument.load(await montarPdfPlanta("Planta", { png: PNG, w: 1, h: 1 }, [], new Date()));
   assert.equal(vazio.getPageCount(), 2);
+});
+
+test("legendas do diário de obra resumem as notas e cabem no limite", () => {
+  const notas = [nota(2, { texto: "Fissura\nna laje" }), nota(1, { medida: "Distância: 3,2 m" })];
+  assert.equal(legendaDaPlanta("Térreo", notas), "Planta Térreo: 1) Distância: 3,2 m; 2) Fissura na laje");
+  assert.equal(legendaDaPlanta("Térreo", []), "Planta Térreo");
+  assert.equal(legendaDaNota("Térreo", nota(3)), "Nota 3 da planta Térreo: sem texto");
+  const longa = legendaDaNota("Térreo", nota(4, { texto: "x ".repeat(400) }));
+  assert.ok(longa.length <= LEGENDA_MAX && longa.length > LEGENDA_MAX - 3);
+  assert.ok(longa.endsWith("…"));
 });
