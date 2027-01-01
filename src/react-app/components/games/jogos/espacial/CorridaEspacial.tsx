@@ -18,7 +18,7 @@ export default function CorridaEspacial({ vagas, modo, setor, ...resto }: Comum 
       titulo={nomeJogo("espacial")} modoRotulo={ROTULO[modo]}
       detalhe={`${SETORES[setor].nome} · ${regra} · cuidado com a gravidade`}
       botoes={{ a: "Acelerar", b: "Laser" }}
-      ajudaTeclado="←/→ giram · Espaço/Z ou ↑ acelera · ↓ freia · X laser · a nave tem inércia e os planetas puxam · Esc pausa"
+      ajudaTeclado="←/→ giram · Espaço/Z ou ↑ acelera · ↓ freia · analógico esquerdo combina giro e aceleração/freio · X laser · Esc pausa"
       textosSolo={{ venceu: "🚀 Missão cumprida!", perdeu: "Faltou pouco, piloto!" }} />
   );
 }
