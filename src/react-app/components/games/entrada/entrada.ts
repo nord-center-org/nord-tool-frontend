@@ -3,7 +3,7 @@ import { NordInput, type Leitura } from "@/react-app/utils/games/nordInput";
 import { adaptadorCarregado, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
 import {AlternadorFonteEntrada,type FonteEntrada} from "@/react-app/utils/games/fonteEntrada";
 import { DIRECOES, type Direcao, type Entrada } from "@/react-app/utils/games/bombas";
-import { aoMudarConfig, carregarConfig, chaveConfigControles, lerPad, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
+import { aoMudarConfig, carregarConfig, chaveConfigControles, lerPad, lerPadCorrida, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
 
 /**
  * Entrada unificada dos jogos: teclado (teclas remapeáveis nas preferências), o controle virtual de toque e o controle
