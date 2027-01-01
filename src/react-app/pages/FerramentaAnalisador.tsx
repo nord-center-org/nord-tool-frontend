@@ -4,7 +4,7 @@ import { ChevronRight, Download, File, Folder, HardDrive, Loader2, Play, Square 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
 import { tamanhoLegivel, type RaizExplorador } from "@/react-app/utils/explorador";
-import { fatiaDe, lerAnalise, lerRaizesAnalisador, mapa, trilhaAte, type Analise, type BlocoAnalise } from "@/react-app/utils/analisador";
+import { controleAnalise, fatiaDe, lerRaizesAnalisador, mapa, trilhaAte, type Analise, type BlocoAnalise } from "@/react-app/utils/analisador";
 
 const CORES = ["bg-blue-500", "bg-emerald-500", "bg-amber-500", "bg-rose-500", "bg-violet-500", "bg-cyan-500", "bg-lime-500", "bg-orange-500"];
 const LARGURA = 1000;
@@ -20,8 +20,14 @@ export default function FerramentaAnalisador() {
   // Só uma análise por vez no Exe: a tela espera a anterior responder (mesmo a que parou) antes de liberar outra.
   const [rodando, setRodando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  // Cada pedido tem um número: resposta de um pedido antigo (outra pasta) nunca aparece na tela.
-  const pedido = useRef(0);
+  // O controle desta montagem: ao sair da tela ele para a análise ativa, e nada do que chegar depois muda a tela.
+  const controle = useRef<ReturnType<typeof controleAnalise> | null>(null);
+  useEffect(() => {
+    if (!exe) return;
+    const c = controleAnalise(exe, e => { setRodando(e.rodando); setAnalise(e.analise); setErro(e.erro); if (e.analise) setAberta(e.analise.raiz.caminho); });
+    controle.current = c;
+    return () => { c.descartar(); if (controle.current === c) controle.current = null; };
+  }, [exe]);
 
   useEffect(() => {
     if (!exe) return;
@@ -30,28 +36,10 @@ export default function FerramentaAnalisador() {
       .catch(e => { setRaizes([]); setErro(typeof e === "string" ? e : "Não deu para ler as pastas."); });
   }, [exe]);
 
-  const analisar = async () => {
-    if (!exe || !alvo || rodando) return;
-    const n = ++pedido.current;
-    setRodando(true);
-    setErro(null);
-    setAnalise(null);
-    try {
-      const a = lerAnalise(await exe("analisador_analisar", { caminho: alvo, pedido: n }));
-      if (n !== pedido.current) return;
-      if (!a) throw "A resposta do analisador veio num formato estranho.";
-      setAnalise(a);
-      setAberta(a.raiz.caminho);
-    } catch (e) {
-      if (n === pedido.current) setErro(typeof e === "string" ? e : "Não deu para analisar a pasta.");
-    } finally {
-      setRodando(false);
-    }
-  };
-
-  const parar = () => { void exe?.("analisador_parar", { pedido: pedido.current }); };
-  // Trocar de pasta para a análise em curso; a resposta dela chega, mas não aparece (o número do pedido mudou).
-  const trocarAlvo = (c: string) => { if (rodando) parar(); pedido.current++; setAnalise(null); setErro(null); setAlvo(c); };
+  const analisar = () => { void controle.current?.analisar(alvo); };
+  const parar = () => controle.current?.parar();
+  // A pasta só troca com a análise parada (a lista fica travada enquanto mede).
+  const trocarAlvo = (c: string) => { if (rodando) return; setAnalise(null); setErro(null); setAlvo(c); };
 
   if (!exe) {
     return (
@@ -81,7 +69,7 @@ export default function FerramentaAnalisador() {
         </select>
         {rodando
           ? <button type="button" onClick={parar} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"><Square className="h-4 w-4" />Parar</button>
-          : <button type="button" disabled={!alvo} onClick={() => void analisar()} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"><Play className="h-4 w-4" />Analisar</button>}
+          : <button type="button" disabled={!alvo} onClick={analisar} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"><Play className="h-4 w-4" />Analisar</button>}
       </div>
       <p className="text-xs text-slate-500">Só lê as pastas: não apaga, não move e não abre nada.</p>
       {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
