@@ -55,6 +55,7 @@ test("volume não finito mantém o anterior e o mudo para tudo que já foi agend
   assert.equal(ganhos[0].gain!.value, 0, "mestre zerado na hora");
   som.explosao();
   assert.equal(som.tocando, 0, "no mudo nada novo é agendado");
+  som.definirVolume(0.6);assert.equal(ganhos[0].gain!.value,0,"ajustar volume nao reativa mestre mudo");
   som.definirMudo(false);
   assert.ok(ganhos[0].gain!.value > 0);
 });

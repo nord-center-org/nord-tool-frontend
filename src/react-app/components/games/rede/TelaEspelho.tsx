@@ -5,14 +5,16 @@ import { lerAvatar } from "@/react-app/utils/avatar";
 import type { MotorJogo, VagaJogo } from "../comum/MolduraPartida";
 import { fabricaDoMotor } from "../jogos/fabricas";
 import { vibrar } from "../entrada/entrada";
+import {reduzirEfeitos,PADRAO_PERFIL,type PerfilArena} from "../entrada/perfilArena";
 import { CORES_JOGADORES } from "../central/sprites";
 
 /**
  * O jogo inteiro no celular: monta o mesmo motor da tela e desenha cada quadro que chega (com os sons e efeitos dos
  * eventos). Entre dois quadros, o motor interpola o movimento. Mostra o placar, a contagem e as telas de fim.
  */
-export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false }: { partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
+export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false, perfil }: { partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; perfil?:PerfilArena; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
+  const perfilRef=useRef(perfil);perfilRef.current=perfil;
   const [meta, setMeta] = useState<MetaEspelho | null>(null);
   const [falhou, setFalhou] = useState(false);
 
@@ -35,8 +37,9 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
       controle: i === eu || v.bot ? undefined : 1, privada: i === eu,
     }));
     const ganchos = {
-      morte: (i: number) => { if (i === eu) vibrar([60, 40, 120]); },
-      vibrarLocal: (i: number, p: number | number[]) => { if (i === eu) vibrar(p); },
+      morte: (i: number) => { if (i === eu) vibrar([60, 40, 120],perfilRef.current?.vibracao); },
+      vibrarLocal: (i: number, p: number | number[]) => { if (i === eu) vibrar(p,perfilRef.current?.vibracao); },
+      acessibilidade:()=>reduzirEfeitos(perfilRef.current??PADRAO_PERFIL,window.matchMedia("(prefers-reduced-motion: reduce)").matches),
       privado: () => undefined,
       jogarDomino,
       entradaAtiva: () => metaAtual?.fase === "jogando" && !metaAtual.pausado,
@@ -94,7 +97,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
           return (
             <li key={i} className={`flex shrink-0 flex-col rounded-lg px-1.5 py-0.5 text-[10px] leading-tight ${j && !j.vivo ? "opacity-40" : ""}`}
               style={{ boxShadow: `inset 0 0 0 2px ${CORES_JOGADORES[i]}`, background: i === partida.eu ? `${CORES_JOGADORES[i]}40` : "rgba(255,255,255,.05)" }}>
-              <span className="font-black" style={{ color: CORES_JOGADORES[i] }}>P{i + 1}{i === partida.eu ? " (você)" : v.bot ? " 🤖" : ""}</span>
+              <span className="font-black" style={{ color: CORES_JOGADORES[i] }}><span className="ng-identidade-acessivel" aria-hidden="true">{i+1} · </span>{v.nome||`Jogador ${i+1}`}{i === partida.eu ? " (você)" : v.bot ? " 🤖" : ""}</span>
               <span className="tabular-nums text-white/80">{j?.texto ?? ""}{partida.vagas.length > 1 ? ` ★${meta?.vitorias[i] ?? 0}` : ""}</span>
             </li>
           );

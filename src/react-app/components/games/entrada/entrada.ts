@@ -84,7 +84,7 @@ export class Controles {
   private pedidosDispositivos:{vaga:number;indice:number;token?:string}[]=[];
   atualizarVagasDispositivos(pedidos:{vaga:number;indice:number;token?:string}[]){this.pedidosDispositivos=pedidos;roteadorAtivo=this.roteadorDispositivos;this.atualizarDispositivos();}
   private atualizarDispositivos(){try{const pads=Array.from(navigator.getGamepads?.()??[]).map(p=>p?.connected&&(p.buttons.length||p.axes.length)?p:null);this.roteadorDispositivos.atualizar(pads,this.pedidosDispositivos);this.gamepadsDeOutros=this.roteadorDispositivos.ocupados();}catch{this.roteadorDispositivos.atualizar([],this.pedidosDispositivos);this.gamepadsDeOutros=[];}}
-  vibrarVaga(vaga:number,local:number,ms:number|number[]){if(!this.cfg.vibrar)return;if(vaga===local)vibrar(ms);const indice=vaga===local?this.indiceDoGamepad():this.roteadorDispositivos.indice(vaga);if(indice===null)return;try{const pad=navigator.getGamepads?.()[indice],duracao=Math.min(400,Math.max(0,Array.isArray(ms)?ms.reduce((a,b)=>a+b,0):ms));if(pad?.connected&&duracao>0)void pad.vibrationActuator?.playEffect("dual-rumble",{duration:duracao,startDelay:0,strongMagnitude:.6,weakMagnitude:.35}).catch(()=>{});}catch{/* controle sem atuador */}}
+  vibrarVaga(vaga:number,local:number,ms:number|number[],permitir=this.cfg.vibrar){if(!permitir)return;if(vaga===local)vibrar(ms,permitir);const indice=vaga===local?this.indiceDoGamepad():this.roteadorDispositivos.indice(vaga);if(indice===null)return;try{const pad=navigator.getGamepads?.()[indice],duracao=Math.min(400,Math.max(0,Array.isArray(ms)?ms.reduce((a,b)=>a+b,0):ms));if(pad?.connected&&duracao>0)void pad.vibrationActuator?.playEffect("dual-rumble",{duration:duracao,startDelay:0,strongMagnitude:.6,weakMagnitude:.35}).catch(()=>{});}catch{/* controle sem atuador */}}
 
   private aoApertar = (e: KeyboardEvent) => {
     const acao = this.teclas.get(e.code);
@@ -205,9 +205,9 @@ export const mostrarControleNaTela = (cfg: ConfigControles = carregarConfig()) =
   cfg.naTela === "sempre" || (cfg.naTela === "auto" && telaDeToque());
 
 /** Vibração curta quando o aparelho permite (e a preferência deixa). */
-export function vibrar(ms: number | number[]) {
+export function vibrar(ms: number | number[], permitir=carregarConfigCache().vibrar) {
   try {
-    if (!carregarConfigCache().vibrar) return;
+    if (!permitir) return;
     navigator.vibrate?.(ms);
   } catch {
     // sem vibração

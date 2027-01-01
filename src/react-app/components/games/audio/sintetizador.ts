@@ -54,7 +54,7 @@ class Sintetizador {
 
   definirVolume(volume: number) {
     this.volume = volumeSeguro(volume, this.volume);
-    if (this.mestre && this.ctx) this.mestre.gain.setTargetAtTime(this.volume * 0.35, this.ctx.currentTime, 0.015);
+    if (this.mestre && this.ctx) this.mestre.gain.setTargetAtTime(this.mudo ? 0 : this.volume * 0.35, this.ctx.currentTime, 0.015);
   }
 
   /** Volume de um barramento (música, efeitos ou interface), de 0 a 1. */
