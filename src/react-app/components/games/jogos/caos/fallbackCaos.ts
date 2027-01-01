@@ -1,6 +1,8 @@
 import {criarSlotNativo} from "../../comum/estadoSlotNativo";
 import type {FasePartida,GanchosMotor,MotorJogo,VagaJogo} from "../../comum/MolduraPartida";
 import {som} from "../../audio/sintetizador";
+import {CAOS_VFX,IntervalosSomCaos,PortaoTickCaos,traseiraCaos} from "./efeitosCaosRegras";
+import {SistemaParticulas} from "@/react-app/utils/games/mundo/particulas";
 import {CORES_JOGADORES} from "../../central/sprites";
 import {escalaPorOrcamento} from "../../render/nordRender";
 import {criarHudCaos} from "./hudCaos";
@@ -32,6 +34,18 @@ export function criarDesenhoCaos2D(caixa:HTMLDivElement,cidade:CidadeCaos,seguir
   tela.className="rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(tela);
   const ctx=tela.getContext("2d"),luz=LUZ_CAOS[cidade];
+  let cpu=new SistemaParticulas(0,417),ultimoTempo=0;
+  const portaoVfx=new PortaoTickCaos();
+  function limpar(){cpu=new SistemaParticulas(0,417);portaoVfx.limpar();ultimoTempo=0;}
+  function efeitos(e:EstadoCaos){
+    const marcas=portaoVfx.avancar(e.passo,12);if(!marcas)return;
+    if(marcas.poeira)for(const c of e.carros)if(!c.fora&&c.derrapando&&Math.abs(c.vel)>.12)cpu.disparar(CAOS_VFX.poeira,traseiraCaos(c,.94),0);
+    for(const ev of e.eventos){
+      if(ev.tipo==="batida"&&ev.forca>.3)cpu.disparar(CAOS_VFX.impacto,[ev.x,.27,ev.z],0);
+      else if(ev.tipo==="destruido")cpu.disparar(CAOS_VFX.explosao,[ev.x,.28,ev.z],0);
+      else if(ev.tipo==="nitro"){const c=e.carros[ev.jogador];if(c)cpu.disparar({...CAOS_VFX.nitro,direcao:[-Math.cos(c.ang),.12,-Math.sin(c.ang)]},traseiraCaos(c),0);}
+    }
+  }
   let w=0,h=0,ultimoPasso=-100;let ultima:EstadoCaos|null=null,rota:ReturnType<typeof rotaHudCaos>=null;
   function redimensionar(){
     const x=Math.max(1,caixa.clientWidth-8),y=Math.max(1,caixa.clientHeight-8);
@@ -90,39 +104,51 @@ export function criarDesenhoCaos2D(caixa:HTMLDivElement,cidade:CidadeCaos,seguir
       ctx.fillStyle=c.papel==="policia"?(Math.floor(tempo*6)%2?"#38bdf8":"#fb7185"):"#f8fafc";ctx.fillRect(1.15*r,-.59*r,.3*r,1.18*r);
       ctx.restore();
     };
+    // Pintar abaixo dos carros/objetivos, mesmo limite conservador do perfil baixo.
+    cpu.passo(Math.max(0,Math.min(.1,tempo-ultimoTempo)));ultimoTempo=tempo;
+    for(let i=0;i<cpu.quantidade;i++){
+      const p=cpu.ler(i);ctx.globalAlpha=p.opacidade*.48;
+      ctx.fillStyle=`rgb(${p.cor.map(c=>Math.round(c*255)).join(",")})`;ctx.beginPath();ctx.arc(p.x,p.z,Math.max(p.tamanho,0.65/escala),0,Math.PI*2);ctx.fill();
+    }
+    ctx.globalAlpha=1;
     e.cidadaos.forEach(carro);e.carros.forEach(carro);
     ctx.setTransform(1,0,0,1,0,0);
     ctx.fillStyle="#e2e8f0";ctx.font="600 12px sans-serif";ctx.textAlign="right";ctx.fillText("Visão 2D",W-12,H-12);ctx.textAlign="left";
   }
-  return {tela,redimensionar,desenhar,destruir(){tela.remove();}};
+  return {tela,redimensionar,desenhar,efeitos,limpar,destruir(){limpar();tela.remove();}};
 }
 
 /** Motor sem WebGL: mesma simulação, snapshot e adaptador de slot do motor 3D. */
 export function criarMotorCaos2D(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoCaos,cidade:CidadeCaos,ganchos:GanchosMotor):MotorJogo{
   const seguir=vagaCaos(vagas),desenho=criarDesenhoCaos2D(caixa,cidade,seguir),hud=seguir>=0?criarHudCaos(caixa,seguir):null;
-  let estado:EstadoCaos|null=null,tempo=0,tremor=0,pendentes:unknown[]=[];
+  let estado:EstadoCaos|null=null,tempo=0,tremor=0,pendentes:unknown[]=[],ultimoEfeito=-1;
+  const intervalos=new IntervalosSomCaos();
+  function limpar(){desenho.limpar();intervalos.limpar();ultimoEfeito=-1;}
   function efeitos(e:EstadoCaos){
+    if(e.passo<=ultimoEfeito)return;ultimoEfeito=e.passo;desenho.efeitos(e);
+    if(e.carros.some(c=>!c.fora&&c.derrapando&&Math.abs(c.vel)>.12)&&intervalos.permitir("drift",e.passo,24))som.carroDerrapagem();
     for(const ev of e.eventos){
-      if(ev.tipo==="batida"&&ev.forca>.3)som.bloco();
+      if(ev.tipo==="batida"&&ev.forca>.3){if(intervalos.permitir("impacto",e.passo,7))som.carroBatida(ev.forca);}
       else if(ev.tipo==="dano"){if(!vagas[ev.jogador]?.bot)ganchos.vibrarLocal(ev.jogador,60);if(seguir===ev.jogador)tremor=.4;}
-      else if(ev.tipo==="destruido"){som.explosao(2);ganchos.morte(ev.jogador);}
+      else if(ev.tipo==="destruido"){if(intervalos.permitir("destruido",e.passo,10))som.carroDestruido();ganchos.morte(ev.jogador);}
       else if(ev.tipo==="preso"){som.alerta();ganchos.morte(ev.jogador);}
       else if(ev.tipo==="estrela")som.alerta();
       else if(ev.tipo==="pegou"){som.moeda();if(!vagas[ev.jogador]?.bot)ganchos.vibrarLocal(ev.jogador,30);}
-      else if(ev.tipo==="entregou")som.powerup();
+      else if(ev.tipo==="entregou"){if(intervalos.permitir("entrega",e.passo,9))som.carroEntrega();}
+      else if(ev.tipo==="nitro"&&e.carros[ev.jogador]&&intervalos.permitir("nitro",e.passo,18))som.carroNitro();
       else if(ev.tipo==="posto")som.moeda();
       else if(ev.tipo==="chegou"&&!vagas[ev.jogador]?.bot)som.vitoria();
     }
   }
   return {
-    slot:criarSlotNativo("caos",[modo,cidade],vagas,()=>({estado,tempo,tremor}),novo=>{if(novo.estado&&(!Array.isArray(novo.estado.predios)||!Array.isArray(novo.estado.pracas)||!Array.isArray(novo.estado.carros)||novo.estado.carros.length!==vagas.length||novo.estado.cidade!==cidade||novo.estado.modo!==modo))throw Error("Estado Caos incompatível");estado=novo.estado;tempo=novo.tempo;tremor=novo.tremor;pendentes=[];}),
-    iniciarRodada(){estado=novaPartidaCaos({modo,cidade,semente:(Math.random()*1e9)|0,jogadores:vagas.map(v=>({bot:v.bot}))});pendentes=[];},
+    slot:criarSlotNativo("caos",[modo,cidade],vagas,()=>({estado,tempo,tremor}),novo=>{if(novo.estado&&(!Array.isArray(novo.estado.predios)||!Array.isArray(novo.estado.pracas)||!Array.isArray(novo.estado.carros)||novo.estado.carros.length!==vagas.length||novo.estado.cidade!==cidade||novo.estado.modo!==modo))throw Error("Estado Caos incompatível");estado=novo.estado;tempo=novo.tempo;tremor=novo.tremor;pendentes=[];limpar();}),
+    iniciarRodada(){estado=novaPartidaCaos({modo,cidade,semente:(Math.random()*1e9)|0,jogadores:vagas.map(v=>({bot:v.bot}))});pendentes=[];limpar();},
     passo(entradas){const e=estado;if(!e)return null;if(!e.terminado){passoCaos(e,entradas);efeitos(e);if(pendentes.length<400)pendentes.push(...e.eventos);}return e.terminado?{vencedor:e.vencedor,pontos:pontosCaos(e)}:null;},
     desenhar(_alfa,dt,fase:FasePartida){if(!estado)return;tempo+=dt;tremor=Math.max(0,tremor-dt*1.5);desenho.desenhar(estado,tempo);hud?.desenhar(estado,fase==="jogando"||fase==="contagem");},
     placar(){return placarCaos(estado);},redimensionar:desenho.redimensionar,
     quadro(){return estado?serializar({...estado,eventos:[]}):null;},
     tirarEventos(){const l=pendentes.map(x=>serializar(x));pendentes=[];return l;},
-    aplicar(s,eventos){const e=desserializar(s) as EstadoCaos|null;if(!e||!Array.isArray(e.carros)||e.carros.length!==vagas.length||!Array.isArray(e.predios)||!Array.isArray(e.pracas)||e.cidade!==cidade||e.modo!==modo)return;estado=e;e.eventos=eventos.map(x=>desserializar(x)) as EstadoCaos["eventos"];efeitos(e);},
+    aplicar(s,eventos){const e=desserializar(s) as EstadoCaos|null;if(!e||!Array.isArray(e.carros)||e.carros.length!==vagas.length||!Array.isArray(e.predios)||!Array.isArray(e.pracas)||e.cidade!==cidade||e.modo!==modo)return;if(!estado||e.passo<estado.passo)limpar();estado=e;e.eventos=eventos.map(x=>desserializar(x)) as EstadoCaos["eventos"];efeitos(e);},
     destruir(){hud?.destruir();desenho.destruir();}
   };
 }

@@ -59,3 +59,13 @@ test("volume não finito mantém o anterior e o mudo para tudo que já foi agend
   som.definirMudo(false);
   assert.ok(ganhos[0].gain!.value > 0);
 });
+
+test("timbres originais Caos usam somente o barramento de efeitos e respeitam mudo",()=>{
+  som.definirMudo(false);som.destravar();const efeitos=ganhos[2];
+  const a=ganhos.length,f=fontes.length;
+  som.carroBatida(.7);som.carroNitro();som.carroDerrapagem();som.carroDestruido();som.carroEntrega();
+  assert.equal(fontes.length-f,9);
+  assert.ok(ganhos.slice(a).every(g=>g.conectados[0]===efeitos));
+  som.definirMudo(true);const b=fontes.length;som.carroBatida(NaN);som.carroNitro();assert.equal(fontes.length,b);
+  som.definirMudo(false);
+});
