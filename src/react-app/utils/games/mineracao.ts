@@ -171,7 +171,9 @@ function explodir(e: EstadoMineracao, d: Dinamite) {
 function desmoronar(e: EstadoMineracao) {
   for (let y = LH - 2; y >= 0; y--) for (let x = 0; x < LW; x++) {
     if (bloco(e, x, y) !== CASCALHO || bloco(e, x, y + 1) !== AR) continue;
-    const vitima = e.jogadores.find(j => e.passo >= j.foraAte && Math.floor(j.x) === x && Math.floor(j.y - MEIA_A) <= y + 1 && Math.floor(j.y + MEIA_A) >= y + 1);
+    const vitima = e.jogadores.find(j => e.passo >= j.foraAte &&
+      j.x + MEIA_L - .002 > x && j.x - MEIA_L + .002 < x + 1 &&
+      j.y + MEIA_A - .002 > y + 1 && j.y - MEIA_A + .002 < y + 2);
     // Cascalho que cai em alguém esfarela (some) depois de atordoar.
     if (vitima) { atordoar(e, vitima, 1); porBloco(e, x, y, AR); continue; }
     porBloco(e, x, y, AR); porBloco(e, x, y + 1, CASCALHO);
@@ -179,11 +181,20 @@ function desmoronar(e: EstadoMineracao) {
   }
 }
 
-function mover(e: EstadoMineracao, j: Mineiro, ent: { direcao: Direcao | null; a: boolean; b: boolean }) {
+/** Converte stick analógico em intenção dominante. A picareta continua cardinal e o eixo lateral preserva intensidade. */
+export function comandoMineracao(ent:Pick<Entrada,"direcao"|"eixoX"|"eixoY">):{direcao:Direcao|null;intensidade:number}{
+  if(ent.eixoX===undefined&&ent.eixoY===undefined)return {direcao:ent.direcao,intensidade:ent.direcao?1:0};
+  const eixo=(v:number|undefined)=>typeof v==="number"&&Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
+  const x=eixo(ent.eixoX),y=eixo(ent.eixoY),m=Math.max(Math.abs(x),Math.abs(y));
+  if(m<.05)return {direcao:null,intensidade:0};
+  return {direcao:Math.abs(x)>=Math.abs(y)?x<0?"esquerda":"direita":y<0?"cima":"baixo",intensidade:m};
+}
+
+function mover(e: EstadoMineracao, j: Mineiro, ent: Entrada) {
   const lento = 1 / (1 + j.carga.length * 0.1);
-  const dir = j.atordoado > 0 ? null : ent.direcao;
+  const comando=comandoMineracao(ent),dir=j.atordoado>0?null:comando.direcao;
   if (dir) j.olhando = dir;
-  j.vx = dir === "esquerda" ? -0.08 * lento : dir === "direita" ? 0.08 * lento : 0;
+  j.vx = dir === "esquerda" ? -0.08 * lento * comando.intensidade : dir === "direita" ? 0.08 * lento * comando.intensidade : 0;
   if (j.vx) j.lado = j.vx < 0 ? -1 : 1;
   // ↑/↓ centraliza o mineiro na coluna, para caber no poço que ele cava.
   if (dir === "cima" || dir === "baixo") {
@@ -200,7 +211,7 @@ function mover(e: EstadoMineracao, j: Mineiro, ent: { direcao: Direcao | null; a
   else if (dir === "cima" && j.noChao) j.vy = -0.22;
   else j.vy = Math.min(0.3, j.vy + 0.018);
   const nx = j.x + j.vx;
-  if (!bate(e, nx, j.y)) j.x = nx;
+  if (!bate(e, nx, j.y)) j.x = nx; else j.vx=0;
   const ny = j.y + j.vy;
   j.noChao = false;
   if (!bate(e, j.x, ny)) j.y = ny;
@@ -325,7 +336,7 @@ export function passoMineracao(e: EstadoMineracao, entradas: Entrada[]) {
     for (const j of e.jogadores) {
       if (e.passo < j.foraAte || j.y + MEIA_A < e.lavaY) continue;
       j.carga = []; j.foraAte = e.passo + 300; j.atordoado = 0; j.alvo = null;
-      j.y = CHAO - MEIA_A - 0.01; j.x = CARRINHOS[j.id % 2]; j.vy = 0;
+      j.y = CHAO - MEIA_A - 0.01; j.x = CARRINHOS[j.id % 2]; j.vx = 0; j.vy = 0;
       e.eventos.push({ tipo: "queimou", jogador: j.id });
     }
   }
