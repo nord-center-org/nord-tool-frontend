@@ -114,3 +114,17 @@ test("cascalho que intercepta lado da caixa não fica dentro do mineiro",()=>{
  por(e,19,CHAO+5,CASCALHO);e.passo=7;passoMineracao(e,[P]);
  assert.equal(bloco(e,19,CHAO+6),AR);assert.equal(j.carga.length,0);assert.ok(j.atordoado>0);assert.equal(e.eventos.filter(ev=>ev.tipo==="tonto").length,1);
 });
+test("mesma célula disputada simultaneamente gera uma única coleta e uma entrega",()=>{
+ const e=novaPartidaMineracao({modo:"corrida",semente:6,jogadores:[{bot:null},{bot:null}]});
+ for(const j of e.jogadores)Object.assign(j,{x:10.5,y:CHAO-.43,olhando:"baixo",vx:0,vy:0,recarga:0,noChao:true});
+ por(e,10,CHAO,OURO);
+ passoMineracao(e,e.jogadores.map(()=>({...P,direcao:"baixo" as const,a:true})));
+ assert.equal(bloco(e,10,CHAO),AR);assert.equal(e.jogadores.reduce((n,j)=>n+j.carga.length,0),1);
+ assert.equal(e.eventos.filter(ev=>ev.tipo==="minerio").length,1);
+ const vencedor=e.jogadores.find(j=>j.carga.length>0)!;
+ for(const j of e.jogadores){j.x=CARRINHOS[0]+.3;j.y=CHAO-.43;j.vy=0;}
+ passoMineracao(e,e.jogadores.map(()=>P));
+ assert.equal(e.jogadores.reduce((n,j)=>n+j.pontos,0),VALOR[OURO]);
+ assert.equal(vencedor.entregas,1);assert.equal(e.eventos.filter(ev=>ev.tipo==="entrega").length,1);
+ passoMineracao(e,e.jogadores.map(()=>P));assert.equal(e.eventos.filter(ev=>ev.tipo==="entrega").length,0);
+});

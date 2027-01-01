@@ -30,7 +30,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/mapas-mentais", label: "Mapas mentais", icon: Network },
       { path: "/ferramentas/editor-pdf", label: "Editor de PDF", icon: FileText },
       { path: "/ferramentas/visualizador-office", label: "Visualizador de Office", icon: FileSpreadsheet, busca: "abrir word excel powerpoint docx xlsx xls ods csv pptx documento planilha apresentação slides ler" },
-      { path: "/ferramentas/visualizador-dxf", label: "Visualizador DXF", icon: PenTool, busca: "dxf planta cad autocad zwcad desenho camadas medir distância área obra projeto" },
+      { path: "/ferramentas/visualizador-dxf", label: "Visualizador DXF", icon: PenTool, busca: "dxf planta cad autocad zwcad desenho camadas medir distância área obra projeto comparar revisão diferença versão" },
       { path: "/ferramentas/editor-imagem", label: "Editor de imagem", icon: ImagePlus },
       { path: "/ferramentas/editor-video", label: "Editor de vídeo", icon: Film },
       { path: "/ferramentas/editor-audio", label: "Editor de áudio", icon: AudioLines },

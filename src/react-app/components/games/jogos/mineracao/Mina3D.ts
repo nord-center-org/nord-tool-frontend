@@ -1,3 +1,4 @@
+import { criarNordRender } from "../../render/nordRender";
 import * as T from "three";
 import { CARRINHOS, CHAO, LH, LW, type EstadoMineracao } from "@/react-app/utils/games/mineracao";
 
@@ -10,12 +11,11 @@ export function posMineiro(atual:Pos,antes:Pos|undefined,alfa:number):Pos{
 }
 
 export function criarMina3D(caixa:HTMLElement,hud:HTMLCanvasElement,tema:TemaMina3D,surficie:string,uniformes:readonly string[]){
-  let gl:T.WebGLRenderer;
-  try{gl=new T.WebGLRenderer({antialias:true,powerPreference:"low-power"});}
-  catch{return null;}
-  const tela=gl.domElement;tela.style.cssText=hud.style.cssText;tela.setAttribute("aria-hidden","true");caixa.insertBefore(tela,hud);
+  const recurso=criarNordRender({alpha:false,antialias:true,powerPreference:"low-power",sombras:false,exposicao:1,orcamentoPixels:1_130_000,escalaMaxima:1.55});
+  if(!recurso)return null;
+  const nord=recurso,tela=nord.tela;tela.style.cssText=hud.style.cssText;tela.setAttribute("aria-hidden","true");caixa.insertBefore(tela,hud);
   const cena=new T.Scene(),cam=new T.OrthographicCamera(0,LW,0,-LH,.1,150);
-  cam.position.z=70;gl.toneMapping=T.ACESFilmicToneMapping;
+  cam.position.z=70;
   const sol=new T.DirectionalLight("#ffefd1",2.05),fim=new T.DirectionalLight("#77c7ff",1.18);
   sol.position.set(-4,7,10);fim.position.set(5,-4,5);cena.add(sol,fim,new T.HemisphereLight("#dfecff","#39231e",1.45));
   const caixaGeo=new T.BoxGeometry(),esfera=new T.SphereGeometry(1,12,8),roda=new T.CylinderGeometry(1,1,1,14);
@@ -125,13 +125,12 @@ export function criarMina3D(caixa:HTMLElement,hud:HTMLCanvasElement,tema:TemaMin
   });
   const glifos=new T.InstancedMesh(torus,transparente,52);
   glifos.frustumCulled=false;glifos.count=0;glifos.instanceMatrix.setUsage(T.DynamicDrawUsage);cena.add(glifos);
-  let perdido=false;
-  const perdeu=(ev:Event)=>{ev.preventDefault();perdido=true;tela.style.visibility="hidden";},voltou=()=>{perdido=false;};
-  tela.addEventListener("webglcontextlost",perdeu);tela.addEventListener("webglcontextrestored",voltou);
+  let wCss=1,hCss=1;
   return{
-    redimensionar(w:number,h:number,dpr:number){gl.setPixelRatio(dpr);gl.setSize(w,h);},
-    pintar(e:EstadoMineracao,antes:readonly Pos[],alfa:number,tempo:number){
-      if(perdido||gl.getContext().isContextLost())return false;
+    redimensionar(w:number,h:number){wCss=w;hCss=h;tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido())nord.ajustar(w,h);},
+    pintar(e:EstadoMineracao,antes:readonly Pos[],alfa:number,tempo:number,dt:number){
+      if(nord.contextoPerdido()){tela.style.visibility="hidden";return false;}
+      nord.ajustar(wCss,hCss,dt*1000);
       terreno(e.blocos);glifos.count=0;
       for(const [i,p]of operários.entries()){
         const j=e.jogadores[i];p.unidade.visible=!!j&&e.passo>=j.foraAte;if(!j||!p.unidade.visible)continue;
@@ -145,12 +144,10 @@ export function criarMina3D(caixa:HTMLElement,hud:HTMLCanvasElement,tema:TemaMin
         inst(glifos,token.x,token.y-.12,3,pulso,pulso,1,undefined,tempo*.3);
       }
       glifos.instanceMatrix.needsUpdate=true;
-      try{gl.render(cena,cam);tela.style.visibility="";return true;}
-      catch{tela.style.visibility="hidden";return false;}
+      const ok=nord.desenhar(cena,cam);tela.style.visibility=ok?"":"hidden";return ok;
     },
     destruir(){
-      tela.removeEventListener("webglcontextlost",perdeu);tela.removeEventListener("webglcontextrestored",voltou);
-      [blocos,miolos,veios,faixa,glifos].forEach(o=>o.dispose());geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());gl.dispose();tela.remove();
+      [blocos,miolos,veios,faixa,glifos].forEach(o=>o.dispose());geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());nord.destruir();
     },
   };
 }
