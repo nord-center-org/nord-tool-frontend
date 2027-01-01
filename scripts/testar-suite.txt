@@ -35,6 +35,8 @@ src/react-app/utils/projetos.test.ts
 src/react-app/utils/games/bombas.test.ts
 src/react-app/utils/games/catalogo.test.ts
 src/react-app/utils/games/copa.test.ts
+src/react-app/utils/games/historicoCopa.test.ts
+src/react-app/utils/games/chaveTorneio.test.ts
 src/react-app/utils/games/navegacaoGamepadCentral.test.ts
 src/react-app/utils/games/sala.test.ts
 src/react-app/utils/games/qrcode.test.ts
