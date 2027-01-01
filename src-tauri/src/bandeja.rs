@@ -315,7 +315,7 @@ pub fn ponte_desfazer(app: AppHandle, id: u64) -> Result<(), String> {
         },
         Some(Desfazer::Menu { anterior }) => {
             explorador_acoes::exigir_escrita_segura()?;
-            crate::compactados::definir_menu(anterior)?;
+            crate::compactados::definir_menu(anterior, &p)?;
         },
         None => return Err("essa ação não tem como ser desfeita".into()),
     }

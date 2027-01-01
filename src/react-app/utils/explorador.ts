@@ -152,3 +152,23 @@ export function pastaDoArquivo(caminho: string): { pasta: string; nome: string }
   const pasta = caminho.slice(0, corte);
   return { pasta: /^[A-Za-z]:$/.test(pasta) ? `${pasta}\\` : pasta, nome: caminho.slice(corte + 1) };
 }
+
+/** Um pedido do menu de contexto (E020): o caminho canônico que o Exe conferiu e um número único. */
+export interface PedidoExplorador { id: number; caminho: string }
+
+export function lerPedido(v: unknown): PedidoExplorador | null {
+  const p = v as Partial<PedidoExplorador> | null;
+  return p && typeof p === "object" && typeof p.id === "number" && typeof p.caminho === "string" && p.caminho ? { id: p.id, caminho: p.caminho } : null;
+}
+
+/** O pedido já preso à aba que foi aberta para ele. */
+export interface PedidoNaAba extends PedidoExplorador { aba: number }
+
+/**
+ * O arquivo a selecionar para um pedido do menu: só na aba aberta para ele, pelo caminho completo (não pelo nome,
+ * que pode repetir em outra pasta) e uma vez só.
+ */
+export function itemDoPedido(itens: ItemExplorador[], pedido: PedidoNaAba | null | undefined, abaAtivaId: number, usados: ReadonlySet<number>): ItemExplorador | null {
+  if (!pedido || pedido.aba !== abaAtivaId || usados.has(pedido.id)) return null;
+  return itens.find(i => !i.pasta && i.caminho === pedido.caminho) ?? null;
+}
