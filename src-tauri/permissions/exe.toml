@@ -126,3 +126,8 @@ commands.allow = ["inventario_ler"]
 identifier = "allow-saude"
 description = "Lê, só para mostrar, o espaço dos discos, os programas que abrem com o Windows, as atualizações e o Defender na saúde do PC."
 commands.allow = ["saude_ler"]
+
+[[permission]]
+identifier = "allow-wifi"
+description = "Lê, só para mostrar, as redes Wi-Fi ao redor com sinal, canal e segurança, sem conectar nem mudar nada."
+commands.allow = ["wifi_ler"]
