@@ -18,8 +18,9 @@ export function medidaArena(w: number, h: number) {
 }
 
 export function criarArenaBatata(caixa: HTMLElement, vagas: VagaJogo[], hud: HTMLCanvasElement) {
-  const nord = criarNordRender({ alpha: false, antialias: true, powerPreference: "low-power", sombras: false, exposicao: 1.28, orcamentoPixels: 1_130_000 });
-  if (!nord) return null;
+  const renderer = criarNordRender({ alpha: false, antialias: true, powerPreference: "low-power", sombras: false, exposicao: 1.28, orcamentoPixels: 1_130_000 });
+  if (!renderer) return null;
+  const nord=renderer;
   const tela = nord.tela;
   tela.setAttribute("aria-hidden", "true");
   tela.style.cssText = hud.style.cssText;
