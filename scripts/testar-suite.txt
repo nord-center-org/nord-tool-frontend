@@ -209,6 +209,7 @@ src/react-app/utils/games/batataQuente.test.ts
 src/react-app/utils/games/arkanoid.test.ts
 src/react-app/utils/games/microCorrida.test.ts
 src/react-app/components/games/jogos/micro/luzMicro.test.ts
+src/react-app/components/games/jogos/micro/modelosMicro.test.ts
 src/react-app/utils/games/parkour.test.ts
 src/react-app/utils/games/futebolArcade.test.ts
 src/react-app/utils/games/runGun.test.ts
