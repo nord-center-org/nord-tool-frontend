@@ -267,6 +267,7 @@ src/react-app/utils/games/mundo/terreno.test.ts
 src/react-app/utils/games/mundo/particulas.test.ts
 src/react-app/utils/games/mundo/animacao.test.ts
 src/react-app/utils/games/mundo/materiais.test.ts
+src/react-app/components/games/render/materialNordRender.test.ts
 src/react-app/utils/games/mundo/malhas.test.ts
 src/react-app/utils/games/mundo/recursos.test.ts
 src/react-app/utils/games/nordInput.test.ts
