@@ -10,6 +10,7 @@ import {
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { criarCenaDungeon } from "./CenaDungeon";
+import { pixelsNevoaDungeon,pixelsTochaDungeon,pixelsSombraDungeon,TAM_NEVOA_DUNGEON,TAM_TOCHA_DUNGEON,TAM_SOMBRA_DUNGEON,pulsoTochaDungeon } from "./luzDungeon";
 import { som } from "../../audio/sintetizador";
 import { CORES_JOGADORES, desenharCorpo, folhaDoCorpo } from "../../central/sprites";
 
@@ -32,6 +33,8 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   const ctx = canvas.getContext("2d")!;
   const T = TEMAS_MASMORRA[tema];
   const palco = criarCenaDungeon(caixa, canvas, vagas, tema);
+  const textura=(p:Uint8Array,w:number,h:number)=>{const c=document.createElement("canvas");c.width=w;c.height=h;const a=c.getContext("2d")!,d=a.createImageData(w,h);d.data.set(p);a.putImageData(d,0,0);return c;};
+  const nevoa=textura(pixelsNevoaDungeon(tema),...TAM_NEVOA_DUNGEON),facho=textura(pixelsTochaDungeon(tema),TAM_TOCHA_DUNGEON,TAM_TOCHA_DUNGEON),sombra=textura(pixelsSombraDungeon(),TAM_SOMBRA_DUNGEON,TAM_SOMBRA_DUNGEON);
   let folhas: HTMLCanvasElement[] | undefined;
   let estado: EstadoMasmorra | null = null;
   let anteriores: { x: number; y: number }[] = [];
@@ -129,13 +132,11 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
     const s = e.salas[e.atual];
     ctx.fillStyle = T.parede; ctx.fillRect(0, 0, w, h);
     for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) { ctx.fillStyle = (x + y) % 2 ? T.chao : T.chao2; ctx.fillRect(X(x), Y(y), t + 0.5, t + 0.5); }
-    // Tochas nas paredes.
-    for (const [tx, ty] of [[3, -0.5], [SW - 3, -0.5], [3, SH + 0.5], [SW - 3, SH + 0.5]]) {
-      const fl = 0.8 + Math.sin(tempo * 12 + tx) * 0.2;
-      const g = ctx.createRadialGradient(X(tx), Y(ty), 0, X(tx), Y(ty), t * 3 * fl);
-      g.addColorStop(0, `${T.tocha}88`); g.addColorStop(1, `${T.tocha}00`);
-      ctx.fillStyle = g; ctx.fillRect(X(tx - 3), Y(ty - 3), t * 6, t * 6);
-      ctx.fillStyle = T.tocha; ctx.beginPath(); ctx.arc(X(tx), Y(ty), t * 0.15 * fl, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(nevoa,X(0),Y(0),SW*t,SH*t);
+    // Os mesmos quatro focos do 3D e a mesma penumbra suave no fallback.
+    for (const [i,[tx,ty]] of [[2,-.5],[SW-2,-.5],[2,SH+.5],[SW-2,SH+.5]].entries()){
+      const fl=pulsoTochaDungeon(tempo,i);ctx.globalAlpha=.83*fl;ctx.drawImage(facho,X(tx-3.2),Y(ty-2.9),6.4*t,5.8*t);ctx.globalAlpha=1;
+      ctx.drawImage(sombra,X(tx-.4),Y(ty-.28),.8*t,.56*t);ctx.fillStyle=T.tocha;ctx.beginPath();ctx.arc(X(tx),Y(ty),t*.15*fl,0,Math.PI*2);ctx.fill();
     }
     // Portas: abertas, fechadas com grades (monstros) ou trancadas (chefe sem chave).
     const limpa = e.inimigos.length === 0;
