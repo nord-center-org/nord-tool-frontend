@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-player-de-midia",
+    data: "2027-01-01",
+    titulo: "Player de mídia",
+    texto: "Ferramentas → Player de mídia toca vídeos e músicas do aparelho em lista, abre a pasta inteira, põe a legenda SRT ou VTT de mesmo nome sozinha e continua de onde você parou.",
+    onde: { rotulo: "Ferramentas → Player de mídia", caminho: "/ferramentas/player-midia" },
+  },
+  {
     id: "2027-01-01-exportar-com-acabamento",
     data: "2027-01-01",
     titulo: "PDF e planilha com acabamento",

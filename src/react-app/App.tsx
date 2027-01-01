@@ -86,6 +86,7 @@ const FerramentaVisualizadorOffice = lazy(() => import("@/react-app/pages/Ferram
 const FerramentaVisualizadorDxf = lazy(() => import("@/react-app/pages/FerramentaVisualizadorDxf"));
 const FerramentaVisualizadorIfc = lazy(() => import("@/react-app/pages/FerramentaVisualizadorIfc"));
 const FerramentaPlayerEstudo = lazy(() => import("@/react-app/pages/FerramentaPlayerEstudo"));
+const FerramentaPlayerMidia = lazy(() => import("@/react-app/pages/FerramentaPlayerMidia"));
 const FerramentaCapturaAnotada = lazy(() => import("@/react-app/pages/FerramentaCapturaAnotada"));
 const FerramentaGravacaoTela = lazy(() => import("@/react-app/pages/FerramentaGravacaoTela"));
 const FerramentaCatalogoIso = lazy(() => import("@/react-app/pages/FerramentaCatalogoIso"));
@@ -208,6 +209,7 @@ export default function App() {
             <Route path="ferramentas/visualizador-dxf" element={<Suspense fallback={<CarregandoTela />}><FerramentaVisualizadorDxf /></Suspense>} />
             <Route path="ferramentas/visualizador-ifc" element={<Suspense fallback={<CarregandoTela />}><FerramentaVisualizadorIfc /></Suspense>} />
             <Route path="ferramentas/player-estudo" element={<Suspense fallback={<CarregandoTela />}><FerramentaPlayerEstudo /></Suspense>} />
+            <Route path="ferramentas/player-midia" element={<Suspense fallback={<CarregandoTela />}><FerramentaPlayerMidia /></Suspense>} />
             <Route path="ferramentas/captura-anotada" element={<Suspense fallback={<CarregandoTela />}><FerramentaCapturaAnotada /></Suspense>} />
             <Route path="ferramentas/gravacao-tela" element={<Suspense fallback={<CarregandoTela />}><FerramentaGravacaoTela /></Suspense>} />
             <Route path="ferramentas/catalogo-iso" element={<Suspense fallback={<CarregandoTela />}><FerramentaCatalogoIso /></Suspense>} />

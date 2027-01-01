@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, ClipboardCheck, Code2, Dumbbell,
+  AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, CirclePlay, ClipboardCheck, Code2, Dumbbell,
   FileCheck, FileSpreadsheet, FileStack, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
   Cpu, Disc3, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, Ruler, Shapes, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
@@ -41,6 +41,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/editor-video", label: "Editor de vídeo", icon: Film },
       { path: "/ferramentas/editor-audio", label: "Editor de áudio", icon: AudioLines },
       { path: "/ferramentas/player-estudo", label: "Player de estudo", icon: GraduationCap, busca: "player vídeo áudio aula curso estudar velocidade repetir trecho loop marcador capturar quadro print" },
+      { path: "/ferramentas/player-midia", label: "Player de mídia", icon: CirclePlay, busca: "player vídeo áudio música filme série mp4 mp3 webm flac legenda srt vtt lista playlist pasta continuar velocidade" },
       { path: "/ferramentas/design", label: "Design livre", icon: Shapes },
       { path: "/ferramentas/explorador", label: "Explorador de arquivos", icon: FolderOpen, busca: "pastas windows exe abas painel duplo" },
       { path: "/ferramentas/analisador-disco", label: "Analisador de disco", icon: HardDrive, busca: "espaço tamanho pastas maiores arquivos windows exe" },

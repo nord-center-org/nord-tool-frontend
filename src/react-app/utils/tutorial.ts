@@ -70,6 +70,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/fixar-topo": "No NordTool para Windows, Win + Ctrl + T deixa a janela da frente sempre por cima das outras, e o mesmo atalho solta.",
   "/ferramentas/saude-pc": "No NordTool para Windows, disco, saúde dos discos, inicialização, atualizações e Defender numa tela, com o que pede atenção e o que fazer, só olhando.",
   "/ferramentas/player-estudo": "Toca vídeo e áudio do aparelho com velocidade fina, repetição de trecho, marcadores e captura de quadro.",
+  "/ferramentas/player-midia": "Toca vídeos e músicas do aparelho em lista, com legenda SRT ou VTT, velocidade e continuar de onde parou.",
   "/ferramentas/captura-anotada": "Captura a tela ou uma janela, recorta a região e anota com seta, retângulo, destaque, texto e números.",
   "/ferramentas/gravacao-tela": "Grava a tela, uma janela ou uma aba por pouco tempo, em vídeo MP4 ou em GIF, sem enviar nada.",
   "/ferramentas/caixa-pdf": "Junta PDFs, separa páginas, transforma fotos em PDF e PDF em imagens, tudo no aparelho.",
@@ -725,6 +726,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Velocidade e trecho", texto: "A velocidade vai de 0,25x a 3x, e [ e ] mudam de 0,05 em 0,05. Marque o início e o fim de um trecho para repetir sem fim ou o número de vezes que escolher." },
       { titulo: "Marcadores e quadro", texto: "Marque pontos com nome e volte a eles com um clique; eles ficam neste aparelho e saem em PDF, planilha ou CSV. Capturar quadro baixa a imagem do vídeo naquele ponto." },
       ajudaNoCanto("Player de estudo"),
+    ],
+  },
+  "/ferramentas/player-midia": {
+    titulo: "Player de mídia",
+    passos: [
+      { titulo: "Abrir", texto: "Abra vários arquivos ou uma pasta inteira. Eles entram numa lista em ordem natural (aula 2 antes de aula 10) e tocam um atrás do outro, sem sair do aparelho." },
+      { titulo: "Legenda", texto: "Um .srt ou .vtt com o mesmo nome do vídeo entra sozinho; também dá para abrir um à mão. Acentos de legendas antigas saem certos. Ajuste o atraso de 0,1 em 0,1 s e o tamanho da letra." },
+      { titulo: "Continuar e formatos", texto: "Quando você volta a um arquivo, o player oferece continuar de onde parou. MP4, WebM, MP3, AAC, OGG, WAV e FLAC tocam aqui; MKV, AVI e WMV vão tocar no Exe quando o motor de mídia chegar." },
+      ajudaNoCanto("Player de mídia"),
     ],
   },
   "/ferramentas/captura-anotada": {
