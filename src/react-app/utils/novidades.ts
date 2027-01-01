@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-so-nordtool",
+    data: "2027-01-01",
+    titulo: "Só NordTool",
+    texto: "Uma tela mostra os programas do seu PC que o NordTool já substitui, os que estão em andamento e os que continuam externos, com o porquê de cada um.",
+    onde: { rotulo: "Só NordTool", caminho: "/ferramentas/so-nordtool" },
+  },
+  {
     id: "2027-01-01-projetos-modelos",
     data: "2027-01-01",
     titulo: "Projetos e modelos",
