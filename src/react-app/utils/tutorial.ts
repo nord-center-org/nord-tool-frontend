@@ -836,6 +836,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
         titulo: "Editor de imagem",
         texto: "Abra uma imagem (ou comece em branco) e toque em Adicionar camada para desenhar por cima sem mexer no fundo. Use Camadas no celular para mostrar, esconder e ordenar. Baixe o resultado em PNG ou JPG. É o mesmo editor do relatório fotográfico, das placas e do bloco de notas.",
       },
+      { titulo: "Começar do zero", texto: "Sem imagem aberta, escolha a cor de fundo e um tamanho pronto: capa de apresentação, capa de relatório A4, post, story ou miniatura de vídeo. Outro tamanho cria a imagem nas medidas que você digitar." },
       ajudaNoCanto("Editor de imagem"),
     ],
   },
