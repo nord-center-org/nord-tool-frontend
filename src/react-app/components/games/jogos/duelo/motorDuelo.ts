@@ -1,3 +1,4 @@
+import { layoutHudDuelo, centroTextoDuelo } from "@/react-app/utils/games/layoutDuelo";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -28,6 +29,7 @@ export function criarMotorDuelo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   canvas.className = "rounded-lg";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
+  const privada=vagas.some(v=>v.privada);
   const tema = CENARIOS_DUELO[cenario];
   const folhas = vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
   let estado: EstadoDuelo | null = null;
@@ -63,9 +65,9 @@ export function criarMotorDuelo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       const plateia = e.atiradores.filter(a => !a.noDuelo).map(a => a.id);
       return e.atiradores.map(a => {
         const i = dupla.indexOf(a.id);
-        if (i >= 0) return { x: w * (i === 0 ? 0.28 : 0.72), y: h * 0.78, esc: h * 0.3, dir: i === 0 ? "direita" : "esquerda", garrafa: null };
+        if (i >= 0) return { x: w * (i === 0 ? 0.28 : 0.72), y: h * 0.78, esc: layoutHudDuelo(w,h).avatarAtivo, dir: i === 0 ? "direita" : "esquerda", garrafa: null };
         const k = plateia.indexOf(a.id);
-        return { x: w * (0.08 + (k / Math.max(1, plateia.length)) * 0.84) + w * 0.05, y: chao + h * 0.12, esc: h * 0.12, dir: "cima", garrafa: null };
+        return { x: w * (.025+(k+.5)/Math.max(1,plateia.length)*.95), y: chao + h * .08, esc: Math.min(h*.12,w/Math.max(1,plateia.length)*.85), dir: "cima", garrafa: null };
       });
     }
     const n = e.atiradores.length;
@@ -134,10 +136,7 @@ export function criarMotorDuelo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       ctx.lineTo(px + 4, py + 26);
     }
     ctx.fill();
-    ctx.fillStyle = "rgba(0,0,0,.55)";
-    ctx.font = `900 ${Math.round(h * 0.03)}px system-ui`;
-    ctx.textAlign = "center";
-    ctx.fillText(v ? `VENTO ${v < 0 ? "←" : "→"} segure ${v < 0 ? "→" : "←"}` : "sem vento", px, py + h * 0.4);
+
     ctx.fillStyle = "rgba(255,237,213,.45)";
     for (const p of poeira) {
       p.x += (v * 0.25 + 0.02) * p.v * dt;
@@ -194,7 +193,7 @@ export function criarMotorDuelo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
-    slot: criarSlotNativo("duelo", [modo, cenario], vagas, () => ({ estado, tempo, lento, focoLento, flash, aviso, rolo, quebradas }), novo => { estado = novo.estado; tempo = novo.tempo; lento = novo.lento; focoLento = novo.focoLento; flash = novo.flash; aviso = novo.aviso; rolo = novo.rolo; quebradas = novo.quebradas; pendentes = []; }),
+    slot: privada?undefined:criarSlotNativo("duelo", [modo, cenario], vagas, () => ({ estado, tempo, lento, focoLento, flash, aviso, rolo, quebradas }), novo => { estado = novo.estado; tempo = novo.tempo; lento = novo.lento; focoLento = novo.focoLento; flash = novo.flash; aviso = novo.aviso; rolo = novo.rolo; quebradas = novo.quebradas; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaDuelo({ modo, jogadores: vagas.map(v => ({ bot: v.bot })) });
       quebradas.clear();
@@ -205,7 +204,7 @@ export function criarMotorDuelo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     },
     passo(entradas: Entrada[]) {
       const e = estado;
-      if (!e) return null;
+      if (!e||privada) return null;
       passoDuelo(e, entradas);
       efeitosDoPasso(e);
       if (pendentes.length < 400) pendentes.push(...e.eventos);
@@ -222,10 +221,12 @@ export function criarMotorDuelo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       flash = Math.max(0, flash - dtReal);
       ctx.save();
       ctx.clearRect(0, 0, w, h);
-      const pos = posicoes(e);
+      const pos = posicoes(e),hud=layoutHudDuelo(w,h);
+      let zoom=1,centroX=0,centroY=0;
       if (lento > 0 && focoLento !== null) {
         const z = 1 + 0.15 * Math.min(1, lento / 0.3);
         const f = pos[focoLento];
+        zoom=z; centroX=f.x; centroY=f.y-f.esc/2;
         ctx.translate(f.x, f.y - f.esc / 2);
         ctx.scale(z, z);
         ctx.translate(-f.x, -(f.y - f.esc / 2));
@@ -256,13 +257,6 @@ export function criarMotorDuelo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
           ctx.fill();
         }
         ctx.globalAlpha = 1;
-        ctx.font = `900 ${Math.round(Math.max(12, p.esc * 0.1))}px system-ui`;
-        ctx.textAlign = "center";
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = "rgba(0,0,0,.7)";
-        ctx.strokeText(`P${i + 1}`, p.x, p.y - p.esc * 1.05);
-        ctx.fillStyle = CORES_JOGADORES[i];
-        ctx.fillText(`P${i + 1}`, p.x, p.y - p.esc * 1.05);
       });
       for (let k = cacos.length - 1; k >= 0; k--) {
         const c = cacos[k];
@@ -274,43 +268,52 @@ export function criarMotorDuelo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
         ctx.fillRect(c.x, c.y, 4, 4);
         if (c.t > c.vida) cacos.splice(k, 1);
       }
-      for (let k = textos.length - 1; k >= 0; k--) {
-        const t = textos[k];
-        t.t += dtReal;
-        const p = pos[t.quem];
-        ctx.globalAlpha = Math.max(0, 1 - t.t / 1.6);
-        ctx.font = `900 ${Math.round(Math.max(14, p.esc * 0.13))}px system-ui`;
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = "rgba(0,0,0,.75)";
-        ctx.strokeText(t.texto, p.x, p.y - p.esc * 1.25 - t.t * 30);
-        ctx.fillStyle = t.cor;
-        ctx.fillText(t.texto, p.x, p.y - p.esc * 1.25 - t.t * 30);
-        ctx.globalAlpha = 1;
-        if (t.t > 1.6) textos.splice(k, 1);
-      }
       ctx.restore();
+      // O texto fica no HUD, fora da transformação da cena; acompanha a posição projetada.
+      const larguraNome=(i:number)=>Math.max(1,Math.min(w*.43,e.modo==="torneio"&&!e.atiradores[i].noDuelo?w/Math.max(1,e.atiradores.filter(a=>!a.noDuelo).length)*.75:e.modo==="torneio"?w*.39:w/e.atiradores.length*.9));
+      const projetar=(p:{x:number;y:number})=>({x:centroX+(p.x-centroX)*zoom,y:centroY+(p.y-centroY)*zoom});
+      for(const [i,p] of pos.entries()){
+        const max=larguraNome(i),q=projetar({x:p.x,y:p.y-p.esc*1.05});
+        const x=centroTextoDuelo(q.x,w,max),y=Math.max(16,Math.min(h-8,q.y));
+        ctx.font=`900 ${Math.round(Math.max(10,Math.min(24,p.esc*.1)))}px system-ui`;
+        ctx.textAlign="center";ctx.lineWidth=p.esc<70?2:3;ctx.strokeStyle="rgba(0,0,0,.7)";
+        const nome=vagas[i]?.nome||"Jogador";
+        ctx.strokeText(nome,x,y,max);ctx.fillStyle=CORES_JOGADORES[i];ctx.fillText(nome,x,y,max);
+      }
+      for(let k=textos.length-1;k>=0;k--){
+        const t=textos[k];t.t+=dtReal;const p=pos[t.quem],max=larguraNome(t.quem);
+        const q=projetar({x:p.x,y:p.y-p.esc*1.25-t.t*30});
+        const x=centroTextoDuelo(q.x,w,max),y=Math.max(16,Math.min(h-8,q.y));
+        ctx.globalAlpha=Math.max(0,1-t.t/1.6);ctx.font=`900 ${Math.round(Math.max(12,Math.min(25,p.esc*.13)))}px system-ui`;
+        ctx.lineWidth=3;ctx.strokeStyle="rgba(0,0,0,.75)";ctx.strokeText(t.texto,x,y,max);ctx.fillStyle=t.cor;ctx.fillText(t.texto,x,y,max);
+        ctx.globalAlpha=1;if(t.t>1.6)textos.splice(k,1);
+      }
+      const vento=hud.vento;
+      ctx.fillStyle="rgba(0,0,0,.50)";ctx.fillRect(vento.x-vento.max/2,vento.y-vento.fonte*1.05,vento.max,vento.fonte*1.4);
+      ctx.fillStyle="#fff";ctx.font=`900 ${Math.round(vento.fonte)}px system-ui`;ctx.textAlign="center";
+      ctx.fillText(e.vento===null?"sem vento":e.vento==="esquerda"?"VENTO ← segure →":"VENTO → segure ←",vento.x,vento.y,Math.max(1,vento.max-8));
       if (aviso) {
         aviso.t += dtReal;
         const grande = aviso.texto === "FOGO!";
         ctx.globalAlpha = Math.max(0, 1 - aviso.t / (grande ? 1.4 : 1.8));
-        ctx.font = `900 ${Math.round(h * (grande ? 0.16 : 0.06))}px system-ui`;
+        ctx.font = `900 ${Math.round(grande?hud.aviso.fonteGrande:hud.aviso.fonte)}px system-ui`;
         ctx.textAlign = "center";
-        ctx.lineWidth = 8;
+        ctx.lineWidth = Math.max(2,Math.min(8,w*.012));
         ctx.strokeStyle = "rgba(0,0,0,.6)";
-        ctx.strokeText(aviso.texto, w / 2, h * 0.34);
+        ctx.strokeText(aviso.texto,hud.aviso.x,hud.aviso.y,hud.aviso.max);
         ctx.fillStyle = aviso.cor;
-        ctx.fillText(aviso.texto, w / 2, h * 0.34);
+        ctx.fillText(aviso.texto,hud.aviso.x,hud.aviso.y,hud.aviso.max);
         ctx.globalAlpha = 1;
         if (aviso.t > 1.8) aviso = null;
       }
       if (e.modo === "treino") {
         ctx.fillStyle = "rgba(0,0,0,.45)";
-        ctx.fillRect(12, 12, 230, 34);
+        ctx.fillRect(6, 12, hud.treino.largura, 34);
         ctx.fillStyle = "#fff";
-        ctx.font = "800 15px system-ui";
+        ctx.font = `800 ${hud.treino.fonte}px system-ui`;
         ctx.textAlign = "left";
         const m = mediaReacao(e.atiradores[0]);
-        ctx.fillText(`Sinal ${Math.min(e.tiros + 1, 5)}/5 · média ${m ?? "—"} ms`, 22, 35);
+        ctx.fillText(`Sinal ${Math.min(e.tiros + 1, 5)}/5 · média ${m ?? "—"} ms`, 12, 35,Math.max(1,hud.treino.largura-12));
       }
       if (flash > 0) {
         ctx.fillStyle = `rgba(255,255,255,${flash * 1.6})`;
