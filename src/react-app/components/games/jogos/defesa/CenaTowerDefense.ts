@@ -1,3 +1,6 @@
+import { criarPosNordRender } from "../../render/posNordRender";
+import { ControleQualidade, PERFIS, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { LUZ_DEFESA,pixelsHaloDefesa,pixelsSombraDefesa,pixelsNevoaDefesa,TAM_HALO_DEFESA,TAM_SOMBRA_DEFESA,TAM_NEVOA_DEFESA,pulsoLuzDefesa } from "./luzDefesa";
 import * as T from "three";
 import { criarNordRender } from "../../render/nordRender";
 import { CORES_CABELO, PELES } from "@/react-app/utils/avatar";
@@ -31,14 +34,21 @@ export function criarCenaTowerDefense(caixa:HTMLElement,hud:HTMLCanvasElement,va
   const cam=new T.OrthographicCamera(-LARGURA/2,LARGURA/2,ALTURA/2,-ALTURA/2,.1,170);
   const alvo=new T.Vector3(LARGURA/2,0,Z(ALTURA/2));
   cam.position.copy(alvo).add(new T.Vector3(0,VISTA*62,Math.sqrt(1-VISTA*VISTA)*62));cam.lookAt(alvo);
-  const luz=new T.DirectionalLight("#ffe4bf",2.5),recorte=new T.DirectionalLight(c.ambiente,1.45);
+  const clima=LUZ_DEFESA[mapa],luz=new T.DirectionalLight(clima.chave,clima.forca),recorte=new T.DirectionalLight(clima.recorte,1.28);
   luz.position.set(-8,21,18);recorte.position.set(LARGURA,14,-4);
-  cena.add(luz,recorte,new T.HemisphereLight(c.ambiente,"#293443",1.49));
+  cena.add(luz,recorte,new T.HemisphereLight(clima.ambiente,clima.terra,1.40));
 
+  const posRender=criarPosNordRender(nord,cena,cam,"media",{cor:clima.cor,vinheta:{forca:.075,suavidade:.65},bloom:{forca:.11,raio:.18,limiar:1.1}});
+  let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* opcional */}
+  const aplicarNivel=(n:NivelQualidade)=>{const p=PERFIS[n];nord.definirPerfil({...p,sombras:false,orcamentoPixels:Math.min(1_130_000,p.orcamentoPixels)},cena);posRender.definirNivel(n);tela.dataset.qualidade=n;};
+  const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
+  const textura=(dados:Uint8Array,w:number,h:number,cor=true)=>{const t=new T.DataTexture(dados,w,h);if(cor)t.colorSpace=T.SRGBColorSpace;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;return t;};
+  const texHalo=textura(pixelsHaloDefesa(mapa),TAM_HALO_DEFESA,TAM_HALO_DEFESA),texSombra=textura(pixelsSombraDefesa(),TAM_SOMBRA_DEFESA,TAM_SOMBRA_DEFESA,false),texNevoa=textura(pixelsNevoaDefesa(mapa),...TAM_NEVOA_DEFESA);
+  const plano=new T.PlaneGeometry(1,1);
   const box=new T.BoxGeometry(1,1,1),oval=new T.SphereGeometry(1,14,9),cil=new T.CylinderGeometry(1,1,1,16);
   const joia=new T.OctahedronGeometry(1),cone=new T.ConeGeometry(1,1,6),tubo=new T.CapsuleGeometry(.5,.56,4,9);
   const aro=new T.TorusGeometry(1,.065,6,32),disco=new T.CircleGeometry(1,24);
-  const geos=[box,oval,cil,joia,cone,tubo,aro,disco];
+  const geos=[box,oval,cil,joia,cone,tubo,aro,disco,plano];
   const mats=new Map<string,T.MeshStandardMaterial>();
   const mat=(cor:string,metal=0,brilho=0)=>{
     const k=[cor,metal,brilho].join("/");
@@ -54,7 +64,14 @@ export function criarCenaTowerDefense(caixa:HTMLElement,hud:HTMLCanvasElement,va
   const borda=mat(c.borda,.31),estrada=mat(c.estrada,.11),aço=mat(c.muro,.49);
   const branco=mat("#e1edf4",.33),grafite=mat("#243547",.54),detalhe=mat(c.contraste,.31);
   const dourado=mat(c.foco,.34,.55),cristalMat=mat("#cf93f6",.25,.56);
-  const sombra=new T.MeshBasicMaterial({color:"#121827",transparent:true,opacity:.32,depthWrite:false});
+  const sombra=new T.MeshBasicMaterial({map:texSombra,transparent:true,opacity:.58,depthWrite:false});
+  const haloMat=new T.MeshBasicMaterial({map:texHalo,transparent:true,opacity:.82,depthWrite:false,blending:T.AdditiveBlending});
+  const nevoaMat=new T.MeshBasicMaterial({map:texNevoa,transparent:true,opacity:.86,depthWrite:false});
+  const climaGrupo=new T.Group();cena.add(climaGrupo);
+  const nevoa=obj(plano,nevoaMat,climaGrupo,LARGURA/2,.077,Z(ALTURA/2),LARGURA,Z(ALTURA),1);nevoa.rotation.x=-Math.PI/2;
+  for(const p of PONTOS_OBRA){const f=obj(plano,haloMat,climaGrupo,p.x,.067,Z(p.y),2.35,2.35,1);f.rotation.x=-Math.PI/2;}
+  const fBase=obj(plano,haloMat,climaGrupo,BASE.x,.068,Z(BASE.y),4.2,4.2,1);fBase.rotation.x=-Math.PI/2;
+  const luzBase=new T.PointLight(clima.chave,2.2,7,2);luzBase.position.set(BASE.x,2.0,Z(BASE.y));cena.add(luzBase);
   obj(box,borda,piso,LARGURA/2,-.357,Z(ALTURA/2),LARGURA,.6,Z(ALTURA));
   for(let j=0;j<ALTURA;j+=2)for(let i=0;i<LARGURA;i+=2){
     const n=(Math.imul(i+22,173) ^ Math.imul(j+13,379))>>>0;
@@ -132,7 +149,7 @@ export function criarCenaTowerDefense(caixa:HTMLElement,hud:HTMLCanvasElement,va
     const pos=new T.Group(),rot=new T.Group(),corpo=new T.Group();cena.add(pos);pos.add(rot);rot.add(corpo);
     const tom=mat(CORES_JOGADORES[i%8],.25);
     const pele=mat(PELES[avatar.pele]??PELES.p3),cabelo=mat(CORES_CABELO[avatar.corCabelo]??CORES_CABELO.preto);
-    obj(disco,sombra,pos,.07,.031,.029,.34,.30,1).rotation.x=-Math.PI/2;
+    obj(plano,sombra,pos,.07,.031,.029, .68,.60,1).rotation.x=-Math.PI/2;
     obj(aro,mat(CORES_JOGADORES[i%8],.1,.43),pos,0,.039,0,.40,.35,.40).rotation.x=-Math.PI/2;
     obj(oval,grafite,corpo,0,.43,0,.19,.21,.14);
     obj(oval,tom,corpo,0,.703,0,.25,.26,.168);
@@ -193,7 +210,7 @@ export function criarCenaTowerDefense(caixa:HTMLElement,hud:HTMLCanvasElement,va
     const base=new T.Group(),corpo=new T.Group();unidades.add(base);base.add(corpo);
     const m=mat(TOM_INIMIGO[tipo],.22),olho=mat("#ffd1ab",.18,.65);
     const chefe=tipo==="chefe",blindado=tipo==="blindado",rapido=tipo==="rapido";
-    obj(disco,sombra,base,.04,.026,.03,.48,.39,1).rotation.x=-Math.PI/2;
+    obj(plano,sombra,base,.04,.026,.03, .96,.78,1).rotation.x=-Math.PI/2;
     obj(oval,m,corpo,0,.364,0,.399,.319,.335);
     obj(oval,blindado?grafite:m,corpo,0,.441,.277,.298,.225,.169);
     for(const d of [-1,1]){
@@ -215,14 +232,17 @@ export function criarCenaTowerDefense(caixa:HTMLElement,hud:HTMLCanvasElement,va
     unidades.clear(); torres.clear(); inimigos.clear(); cristais.clear(); balas.length=0;
     engenheiros.forEach((a,i)=>{a.giro=i*.41;a.ciclo=i*.61;a.ritmo=0;});
   }
+  aplicarNivel(qualidade.nivel);
   return {
     redimensionar(w:number,h:number){
-      wCss=w;hCss=h;tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido())nord.ajustar(w,h);
+      wCss=w;hCss=h;tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido()){nord.ajustar(w,h);posRender.redimensionar(w,h);}
     },
     zerar,
     desenhar(e:EstadoDefesa,antes:Pos[],inimigosAntes:Map<number,Pos>,alfa:number,dt:number,tempo:number,fim:boolean,vencedor:number|null){
       if(nord.contextoPerdido()){tela.style.display="none";return false;}
-      nord.ajustar(wCss,hCss,dt*1000);
+      qualidade.registrar(dt*1000,document.visibilityState==="visible");
+      if(nord.ajustar(wCss,hCss,dt*1000))posRender.redimensionar(wCss,hCss);
+      const pulso=pulsoLuzDefesa(tempo,1);haloMat.opacity=.60*pulso;luzBase.intensity=(qualidade.nivel==="baixa"?1.4:2.2)*pulso;
       const d=Math.max(0,Math.min(dt,.06));
       const baixo=e.vidaBase<=VIDA_BASE*.3;
       baseCore.rotation.y=tempo*(baixo?4:1.4);baseCore.material=baixo?danger:dourado;
@@ -295,10 +315,10 @@ export function criarCenaTowerDefense(caixa:HTMLElement,hud:HTMLCanvasElement,va
         balas[k].position.set(b.x,.35,Z(b.y));balas[k].visible=true;
       });
       for(let k=e.balas.length;k<balas.length;k++)balas[k].visible=false;
-      const ok=nord.desenhar(cena,cam);tela.style.display=ok?"":"none";return ok;
+      const ok=posRender.desenhar();tela.style.display=ok?"":"none";return ok;
     },
     destruir(){
-      zerar();lotes.forEach(l=>l.dispose()); geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());sombra.dispose();
+      zerar();lotes.forEach(l=>l.dispose()); geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());sombra.dispose();haloMat.dispose();nevoaMat.dispose();texHalo.dispose();texNevoa.dispose();texSombra.dispose();posRender.destruir();
       nord.destruir();
     },
   };
