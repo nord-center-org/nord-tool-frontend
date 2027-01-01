@@ -335,3 +335,4 @@ src/react-app/utils/textoLimpo.test.ts
 src/react-app/utils/editorCodigo.test.ts
 src/react-app/utils/tabelaExportar.test.ts
 src/react-app/utils/tabelaXlsx.test.ts
+src/react-app/components/games/jogos/mineracao/luzMineracao.test.ts

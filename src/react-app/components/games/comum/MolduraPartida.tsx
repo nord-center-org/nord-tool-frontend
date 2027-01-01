@@ -106,6 +106,8 @@ interface Props {
   placarSobreposto?: boolean;
   contagemNoMotor?: boolean;
   controlesNaMesa?: boolean;
+  /** Opção visual exclusiva do jogo, exibida apenas em Vídeo. */
+  ajusteVideoExtra?: ReactNode;
 }
 
 
@@ -113,7 +115,7 @@ interface Props {
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, criarMotor, onSair, onFim, avisoFim, acaoFim,
   subtitulo, remotas, slotsBloqueados, slotsMotivo, onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
-  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, contagemNoMotor = false, controlesNaMesa = false,
+  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, contagemNoMotor = false, controlesNaMesa = false, ajusteVideoExtra,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorJogo | null>(null);
@@ -526,6 +528,7 @@ export default function MolduraPartida({
             {abaAjustes==="video"&&<label className="grid gap-2">Escala da tela<select className="rounded-lg bg-slate-900 p-2 ring-1 ring-white/15" value={tamanho} onChange={e=>mudarMedida("tamanho",Number(e.target.value))}>
               <option value={100}>Preencher área disponível</option><option value={85}>85%</option><option value={65}>65%</option>
             </select></label>}
+            {abaAjustes==="video"&&ajusteVideoExtra}
             {(abaAjustes==="controles"||abaAjustes==="toque")&&<>
               {abaAjustes==="controles"&&<p className="text-xs text-white/70">{ajudaTeclado}</p>}
               <PainelControles embutido abaEmbutida={abaAjustes} onFechar={()=>ajustes.current?.close()}/>

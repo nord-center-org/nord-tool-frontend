@@ -1,3 +1,4 @@
+import { LUZ_MINA, lampadasGaleria, clarãoMina, lerMinaClara, observarMinaClara } from "./luzMineracao";
 import { escalaPorOrcamento } from "../../render/nordRender";
 import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { desenharRotulosMina,adicionarMensagemMina,type MarcaMina,type CaixaMina } from "./visualMineracao";
@@ -23,7 +24,7 @@ export type MinaMineracao = keyof typeof MINAS;
 const COR_MINERIO: Partial<Record<Bloco, string>> = { 5: "#e2e8f0", 6: "#facc15", 7: "#67e8f9" };
 
 /** Dinamite Rush: caverna lateral 3D, HUD e fallback em Canvas. */
-export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoMineracao, mina: MinaMineracao, ganchos: GanchosMotor): MotorJogo {
+export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoMineracao, mina: MinaMineracao, ganchos: GanchosMotor & {acessibilidade?():{flash:boolean}}): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Mina da Dinamite Rush");
   canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
@@ -31,7 +32,10 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   const ctx = canvas.getContext("2d")!;
   const M = MINAS[mina];
   const superfície=mina==="deserto"?"#e5b95b":mina==="cristal"?"#ac97f4":"#8ead46";
-  const visual3d=criarMina3D(caixa,canvas,M,superfície,CORES_JOGADORES);
+  const clima=LUZ_MINA[mina];
+  const visual3d=criarMina3D(caixa,canvas,M,superfície,CORES_JOGADORES,mina);
+  let explosao:{x:number;y:number;restante:number}|null=null;
+  let clara=lerMinaClara();const pararPreferencia=observarMinaClara(v=>clara=v);
   const folhas = vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
   let estado: EstadoMineracao | null = null;
   let pendentes: unknown[] = [];
@@ -46,7 +50,8 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
     t = Math.max(.15, Math.min(cw / LW, ch / LH));
     w = t * LW; h = t * LH;
     const dpr=escalaPorOrcamento(w,h,window.devicePixelRatio||1,2_000_000,1.65);
-    canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+    const nw=Math.floor(w*dpr),nh=Math.floor(h*dpr);
+    if(canvas.width!==nw)canvas.width=nw;if(canvas.height!==nh)canvas.height=nh;
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     ctx.setTransform(dpr,0,0,dpr,0,0);
     visual3d?.redimensionar(w,h);
@@ -71,7 +76,7 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
       else if (ev.tipo === "cheio") { const j = e.jogadores[ev.jogador]; mensagem({ x: j.x, y: j.y - 1, texto: "carga cheia!", cor: "#f87171", t: 0 }); }
       else if (ev.tipo === "entrega") { som.powerup(); const j = e.jogadores[ev.jogador]; mensagem({ x: j.x, y: j.y - 1.2, texto: `+${ev.valor} pts`, cor: CORES_JOGADORES[ev.jogador % 8], t: 0 }); }
       else if (ev.tipo === "dinamite") som.colocar();
-      else if (ev.tipo === "explosao") { som.explosao(2); tremor = 0.5; poeira(ev.x, ev.y, "#f97316", 30); poeira(ev.x, ev.y, "#78716c", 20); }
+      else if (ev.tipo === "explosao") { som.explosao(2); tremor = 0.5; explosao={x:ev.x,y:ev.y,restante:.35}; poeira(ev.x, ev.y, "#f97316", 30); poeira(ev.x, ev.y, "#78716c", 20); }
       else if (ev.tipo === "tonto") { som.maldicao(); if (!vagas[ev.jogador]?.bot) ganchos.vibrarLocal(ev.jogador, 150); }
       else if (ev.tipo === "cascalho") { if (Math.random() < 0.3) som.bloco(); }
       else if (ev.tipo === "lava") { som.alerta(); faixa = { texto: "A lava subiu!", cor: "#f97316", t: 0 }; }
@@ -80,10 +85,10 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   }
 
   return {
-    slot: criarSlotNativo("mineracao", [modo, mina], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; pendentes = []; antes=[]; parts.length=0; textos.length=0; }),
+    slot: criarSlotNativo("mineracao", [modo, mina], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; pendentes = []; antes=[]; parts.length=0; textos.length=0; explosao=null; }),
     iniciarRodada() {
       estado = novaPartidaMineracao({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
-      parts.length = 0; textos.length = 0; faixa = null; pendentes = []; antes=[];
+      parts.length = 0; textos.length = 0; faixa = null; pendentes = []; antes=[]; explosao=null;
     },
     passo(entradas: Entrada[]) {
       const e = estado;
@@ -107,7 +112,9 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
       ctx.clearRect(0,0,w,h);
       ctx.save();
       const alpha=fase==="jogando"?alfa:1;
-      const visual=visual3d?.pintar(e,antes,alpha,tempo,dt)??false;
+      const reduzido=!!ganchos.acessibilidade?.().flash || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if(explosao){explosao.restante-=dt;if(explosao.restante<=0)explosao=null;}
+      const visual=visual3d?.pintar(e,antes,alpha,tempo,dt,explosao,reduzido,clara)??false;
       canvas.dataset.visual=visual?"3d":"2d";
       canvas.dataset.mineiros=String(e.jogadores.length);
       if(!visual){
@@ -142,6 +149,28 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
         ctx.fillStyle = "#facc15"; ctx.fillRect(X - t * 0.7, Y - t * 1.0, t * 1.4, t * 0.2);
         ctx.fillStyle = "#0f172a"; for (const d of [-0.5, 0.5]) { ctx.beginPath(); ctx.arc(X + d * t, Y - t * 0.2, t * 0.18, 0, Math.PI * 2); ctx.fill(); }
       }
+      // Atmosfera 2D sem cobrir perigos, corpos ou HUD; mesmos focos do 3D.
+      if(!visual){
+        ctx.save();ctx.fillStyle=clara?"rgba(8,12,22,.035)":"rgba(8,12,22,.12)";ctx.fillRect(0,CHAO*t,w,h-CHAO*t);
+        const rgb=clima.lanterna.join(",");
+        function halo(x:number,y:number,r:number,a:number){
+          const g=ctx.createRadialGradient(x*t,y*t,0,x*t,y*t,r*t);
+          g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(1,`rgba(${rgb},0)`);
+          ctx.fillStyle=g;ctx.fillRect((x-r)*t,(y-r)*t,r*2*t,r*2*t);
+        }
+        for(const x of CARRINHOS)halo(x+.7,CHAO-1,1.5,.26);
+        for(const l of lampadasGaleria(e.blocos,LW,LH,CHAO)){
+          halo(l.x,l.y,1.25,.3);ctx.fillStyle="#e7c77a";ctx.fillRect(l.x*t-t*.065,l.y*t-t*.09,t*.13,t*.18);
+        }
+        for(let i=0;i<e.jogadores.length;i++){const j=e.jogadores[i];if(e.passo<j.foraAte)continue;
+          const p=posMineiro(j,antes[i],alpha);if(p.y<=CHAO-.2)continue;
+          const x=p.x*t,y=(p.y-.38)*t,dx=3.3*t*j.lado,g=ctx.createLinearGradient(x,y,x+dx,y);
+          g.addColorStop(0,`rgba(${rgb},.30)`);g.addColorStop(1,`rgba(${rgb},0)`);
+          ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(x,y-t*.08);ctx.lineTo(x+dx,y-t*.78);ctx.lineTo(x+dx,y+t*.78);ctx.lineTo(x,y+t*.08);ctx.closePath();ctx.fill();
+        }
+        if(explosao)halo(explosao.x,explosao.y,2.55,clarãoMina(explosao.restante,reduzido));
+        ctx.restore();
+      }
       // Lava.
       if (e.lavaY < LH) {
         const Y = e.lavaY * t;
@@ -167,7 +196,7 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
           if (bloco(e, a.x, a.y) > 0) { ctx.strokeStyle = CORES_JOGADORES[k % 8]; ctx.lineWidth = 2; ctx.strokeRect(a.x * t + 1, a.y * t + 1, t - 2, t - 2); }
         }
         const p=posMineiro(j,antes[k],alpha);
-        if (p.y > CHAO) {
+        if (!visual && p.y > CHAO) {
           const luz = ctx.createRadialGradient(p.x*t,p.y*t,0,p.x*t,p.y*t,t*2.4);
           luz.addColorStop(0, "rgba(254,240,138,.25)"); luz.addColorStop(1, "rgba(254,240,138,0)");
           ctx.fillStyle = luz; ctx.fillRect(p.x*t-t*2.4,p.y*t-t*2.4,t*4.8,t*4.8);
@@ -219,13 +248,13 @@ export function criarMotorMineracao(caixa: HTMLDivElement, vagas: VagaJogo[], mo
       };
     },
     redimensionar,
-    destruir() { observador.disconnect();visual3d?.destruir();canvas.remove(); },
+    destruir() { pararPreferencia();observador.disconnect();visual3d?.destruir();canvas.remove(); },
     quadro() { return estado ? serializar({ ...estado, eventos: [] }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
     aplicar(s: unknown, eventos: unknown[]) {
       const e = desserializar(s) as EstadoMineracao | null;
       if (!e || !Array.isArray(e.jogadores)) return;
-      if(estado&&e.passo<estado.passo){parts.length=0;textos.length=0;faixa=null;tremor=0;}
+      if(estado&&e.passo<estado.passo){parts.length=0;textos.length=0;faixa=null;tremor=0;explosao=null;}
       antes=estado&&e.passo>=estado.passo?estado.jogadores.map(({x,y})=>({x,y})):[];
       estado = e;
       e.eventos = eventos.map(x => desserializar(x)) as EventoMineracao[];
