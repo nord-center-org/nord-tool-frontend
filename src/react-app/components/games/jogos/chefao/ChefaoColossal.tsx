@@ -12,7 +12,7 @@ export default function ChefaoColossal({ vagas, modo, chefe, ...resto }: Comum &
   const efetivo: ModoChefao = solo && modo === "competitivo" ? "coop" : modo;
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(
     (caixa, ganchos) => criarMotorChefao(caixa, vagas, modo, chefe, ganchos), [vagas, modo, chefe]);
-  const regra = efetivo === "rush" ? "três chefes seguidos, cada um mais forte" : efetivo === "competitivo" ? "todos contra o chefe; vence quem causar mais dano" : solo ? "derrube o chefe com 3 vidas" : "derrubem o chefe; levante quem cair";
+  const regra = efetivo === "rush" ? "três chefes seguidos, cada um mais forte" : efetivo === "competitivo" ? "todos contra o chefe; mais pontos vence (dano, pilares e lacaios; cair desconta pontos)" : solo ? "derrube o chefe com 3 vidas" : "derrubem o chefe; levante quem cair";
   return (
     <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={146}
       titulo={nomeJogo("chefao")} modoRotulo={efetivo === "rush" ? "Boss Rush" : efetivo === "competitivo" ? "Competitivo" : "Cooperativo"}

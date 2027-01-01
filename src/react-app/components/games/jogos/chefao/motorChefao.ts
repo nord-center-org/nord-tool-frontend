@@ -8,6 +8,7 @@ import {
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { som } from "../../audio/sintetizador";
+import { nomeCompactoVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { CORES_JOGADORES, spriteDoAvatar } from "../../central/sprites";
 
 export const CHEFES: Record<TipoChefe, { nome: string; chao: [string, string]; corpo: string; detalhe: string; olho: string }> = {
@@ -227,7 +228,9 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         ctx.beginPath(); ctx.arc((b.x + b.vx * a) * u, (b.y + b.vy * a) * u, (b.inimiga ? 0.3 : 0.14) * u, 0, Math.PI * 2); ctx.fill();
         if (b.inimiga) { ctx.strokeStyle = "#581c87"; ctx.lineWidth = 1.5; ctx.stroke(); }
       }
-      // Heróis.
+      // Heróis. Rótulos vão por último para que o corpo de outro herói não os esconda.
+      const rotulos:{nome:string;x:number;y:number;w:number;origX:number;origY:number;caido:boolean}[]=[];
+      const fonte=Math.max(8,Math.min(13,u*.48));
       e.herois.forEach((hr, i) => {
         const pos = heroisInterpolados[i];
         const x = pos.x * u, y = pos.y * u;
@@ -241,11 +244,29 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         else if (!em3d) ctx.drawImage(avatares[i], x - lado / 2, y - lado / 2 - pulo, lado, lado);
         ctx.globalAlpha = 1;
         if (!hr.caido) for (let k = 0; k < CORACOES; k++) { ctx.fillStyle = k < hr.coracoes ? "#ef4444" : "#334155"; ctx.fillRect(x - lado * 0.4 + k * lado * 0.21, y - lado * (em3d ? .91 : .72), lado * 0.16, lado * 0.14); }
+        const nome=nomeCompactoVagaJogo(vagas,i);
+        ctx.font="700 "+fonte+"px system-ui";
+        const max=Math.min(LARGURA*u,Math.max(20,u*3.2),Math.ceil(ctx.measureText(nome).width)+2);
+        const oy=y-lado*1.1, salto=fonte+4, fora=max+4;
+        let nx=x, ny=oy;
+        for(const [dx,dy] of [[0,0],[0,-salto],[0,salto],[-fora,0],[fora,0],[0,-salto*2],[0,salto*2],[-fora,-salto],[fora,-salto],[-fora,salto],[fora,salto],[0,-salto*3],[0,salto*3]]) {
+          nx=Math.max(max/2,Math.min(LARGURA*u-max/2,x+dx));ny=Math.max(fonte,Math.min(ALTURA*u-fonte,oy+dy));
+          if(rotulos.every(r=>Math.abs(r.x-nx)>(r.w+max)*.5+2||Math.abs(r.y-ny)>=fonte+3))break;
+        }
+        rotulos.push({nome,x:nx,y:ny,w:max,origX:x,origY:oy,caido:hr.caido});
         if (hr.caido && hr.levantar > 0) {
           ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 4;
           ctx.beginPath(); ctx.arc(x, y, lado * 0.6, -Math.PI / 2, -Math.PI / 2 + (hr.levantar / 120) * Math.PI * 2); ctx.stroke();
         }
       });
+      ctx.font="700 "+fonte+"px system-ui";ctx.textBaseline="middle";ctx.textAlign="center";
+      for(const r of rotulos){
+        if(Math.abs(r.x-r.origX)>3||Math.abs(r.y-r.origY)>fonte){
+          ctx.strokeStyle="rgba(248,250,252,.55)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(r.origX,r.origY);ctx.lineTo(r.x,r.y);ctx.stroke();
+        }
+        ctx.lineWidth=2;ctx.strokeStyle="#09111f";ctx.fillStyle=r.caido?"#fca5a5":"#f8fafc";
+        ctx.strokeText(r.nome,r.x,r.y,r.w);ctx.fillText(r.nome,r.x,r.y,r.w);
+      }
       for (let k = faiscas.length - 1; k >= 0; k--) {
         const f = faiscas[k];
         f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt;
@@ -264,7 +285,7 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         alerta: e.herois.filter(h => !h.caido).length === 1 && e.herois.length > 1,
         jogadores: e.herois.map(h => ({
           vivo: !h.caido,
-          texto: h.caido ? (h.voltaEm ? "caído · volta logo" : "caído · levante!") : `${"♥".repeat(h.coracoes)} · ${h.pontos} pts${e.herois.length === 1 ? ` · ${h.vidas} vidas` : ""}`,
+          texto: h.caido ? (h.voltaEm ? "caído · volta logo" : "caído · levante!") : `${"♥".repeat(h.coracoes)} · ${h.pontos} pts${e.modo==="competitivo"?` · ${h.dano} dano`:""}${e.herois.length === 1 ? ` · ${h.vidas} vidas` : ""}`,
         })),
       };
     },

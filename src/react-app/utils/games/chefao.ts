@@ -11,7 +11,7 @@
  *   chefe não causa dano.
  * - 4 corações por pessoa; caído, um aliado parado perto por 2 s levanta (com 2 corações). Sozinho, 3 vidas.
  * - Cooperativo: derrubem o chefe antes de todos caírem (6 min). Competitivo: todos contra o chefe, mas vence quem
- *   causar mais dano (caído volta sozinho em 5 s e perde pontos). Boss Rush: três chefes seguidos, cada um mais forte.
+ *   somar mais pontos (dano, pilares, lacaios; caído volta em 5 s e perde pontos). Boss Rush: três chefes seguidos, cada um mais forte.
  */
 import { rng, type Dificuldade, type Direcao, type Entrada } from "./bombas.ts";
 
@@ -245,13 +245,20 @@ export function decisaoDoBot(e: EstadoChefao, h: Heroi): Entrada {
   for (const d of opcoes) {
     const [dx, dy] = d ? DIRS[d] : [0, 0];
     const x = Math.max(RAIO, Math.min(LARGURA - RAIO, h.x + dx * VEL * olho)), y = Math.max(RAIO, Math.min(ALTURA - RAIO, h.y + dy * VEL * olho));
-    const v = risco(e, x, y, olho) * 10 + Math.hypot(tx - x, ty - y) * 0.15 + (d === null ? 0.05 : 0);
+    const perigo = Math.max(risco(e,x,y,olho),risco(e,(h.x+x)/2,(h.y+y)/2,Math.max(1,Math.floor(olho/2))));
+    const perto = caido ? 0 : e.herois.reduce((s,o)=>o===h||o.caido?s:s+Math.max(0,2.2-Math.hypot(x-o.x,y-o.y))*.38,0);
+    const v = perigo * 10 + Math.hypot(tx - x, ty - y) * 0.15 + perto + (d === null ? 0.05 : 0);
     if (v < nota) { nota = v; melhor = d; }
   }
   if (melhor === null && Math.hypot(tx - h.x, ty - h.y) > 0.6 && agora === 0) melhor = dirDe(tx - h.x, ty - h.y);
   // Esquiva: ainda em perigo logo à frente e sem saída andando.
   const iminente = risco(e, h.x, h.y, 4) > 0;
   const b = iminente && nota >= 10 && h.recargaEsquiva <= 0 && e.sorteio() < (nivel === "facil" ? 0.2 : nivel === "medio" ? 0.6 : 0.95);
+  if(b){let melhorDash=Infinity;for(const d of ["cima","baixo","esquerda","direita"] as const){
+    const [dx,dy]=DIRS[d],x=Math.max(RAIO,Math.min(LARGURA-RAIO,h.x+dx*3.6)),y=Math.max(RAIO,Math.min(ALTURA-RAIO,h.y+dy*3.6));
+    const notaDash=risco(e,x,y,16)*10+Math.hypot(tx-x,ty-y)*.15;
+    if(notaDash<melhorDash){melhorDash=notaDash;melhor=d;}
+  }}
   return { direcao: melhor, a, b };
 }
 const dirDe = (dx: number, dy: number): Direcao => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "direita" : "esquerda") : dy > 0 ? "baixo" : "cima");
@@ -299,7 +306,12 @@ export function passoChefao(e: EstadoChefao, entradas: Entrada[]) {
     h.y = Math.max(RAIO, Math.min(ALTURA - RAIO, h.y + vy));
     // Não entra no chefe.
     const dc = dist(h, c);
-    if (dc < RAIO_CHEFE + RAIO) { h.x = c.x + (h.x - c.x) / dc * (RAIO_CHEFE + RAIO); h.y = c.y + (h.y - c.y) / dc * (RAIO_CHEFE + RAIO); }
+    if (dc < RAIO_CHEFE + RAIO) {
+      // Centro coincidente pode ocorrer após respawn/estado restaurado. Use a direção da vaga, sem NaN.
+      const [dx,dy] = dc > 1e-8 ? [(h.x-c.x)/dc,(h.y-c.y)/dc] : DIRS[h.dir];
+      h.x=Math.max(RAIO,Math.min(LARGURA-RAIO,c.x+dx*(RAIO_CHEFE+RAIO)));
+      h.y=Math.max(RAIO,Math.min(ALTURA-RAIO,c.y+dy*(RAIO_CHEFE+RAIO)));
+    }
     if (ent.a && h.recarga <= 0) {
       const alvo = alvoDoTiro(e, h);
       const a = Math.atan2(alvo.y - h.y, alvo.x - h.x);
@@ -355,7 +367,8 @@ export function passoChefao(e: EstadoChefao, entradas: Entrada[]) {
     for (const l of e.lacaios) if (l.vida > 0 && Math.hypot(l.x - b.x, l.y - b.y) < 0.6) { l.vida--; if (l.vida <= 0) dono.pontos += 5; return false; }
     if (Math.hypot(c.x - b.x, c.y - b.y) < RAIO_CHEFE) {
       const protegido = escudo(e);
-      if (!protegido) { c.vida--; dono.dano++; dono.pontos++; }
+      // Tiros do mesmo passo não ganham dano que o chefe já não tem.
+      if (!protegido && c.vida > 0) { c.vida--; dono.dano++; dono.pontos++; }
       e.eventos.push({ tipo: "acertou", x: b.x, y: b.y, escudo: protegido });
       return false;
     }
@@ -370,7 +383,7 @@ export function passoChefao(e: EstadoChefao, entradas: Entrada[]) {
     const h = e.herois.filter(x => !x.caido).sort((a, b) => dist(a, l) - dist(b, l))[0];
     if (!h) continue;
     const d = dist(h, l);
-    l.x += (h.x - l.x) / d * 0.06; l.y += (h.y - l.y) / d * 0.06;
+    if (d > 1e-8) { l.x += (h.x - l.x) / d * 0.06; l.y += (h.y - l.y) / d * 0.06; }
     if (d < 0.8) ferir(e, h, "lacaio");
   }
   e.lacaios = e.lacaios.filter(l => l.vida > 0);

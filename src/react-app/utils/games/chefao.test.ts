@@ -108,3 +108,31 @@ test("bots nos três modos, de 1 a 8: a partida acaba com pontos", () => {
     if (e.venceram) assert.notEqual(e.vencedor, null);
   }
 });
+
+test("Colossus: contato coincidente com chefe/lacaio não cria NaN e preserva arena", () => {
+  const e=nova(1);calmo(e);const h=e.herois[0];
+  h.x=e.chefe.x;h.y=e.chefe.y;passoChefao(e,[P]);
+  assert.ok(Number.isFinite(h.x)&&Number.isFinite(h.y));
+  assert.ok(Math.hypot(h.x-e.chefe.x,h.y-e.chefe.y)>=2.69);
+  e.lacaios.push({x:h.x,y:h.y,vida:4});passoChefao(e,[P]);
+  assert.ok(Number.isFinite(e.lacaios[0].x)&&Number.isFinite(e.lacaios[0].y));
+  assert.equal(h.coracoes,CORACOES-1);
+  e.chefe.x=2.3;e.chefe.y=6;h.x=.4;h.y=6;passoChefao(e,[P]);
+  assert.ok(h.x>=.4);
+});
+test("Colossus: acertos simultâneos só contam o dano restante e não negativam vida",()=>{
+  const e=nova(2);calmo(e);e.pilares.forEach(p=>p.vida=0);e.chefe.vida=1;
+  e.balas.push(...[0,1].map(dono=>({x:e.chefe.x,y:e.chefe.y,vx:0,vy:0,inimiga:false,dono})));
+  passoChefao(e,parados(e));assert.equal(e.chefe.vida,0);assert.equal(e.herois.reduce((s,h)=>s+h.dano,0),1);assert.ok(e.terminado);
+});
+test("Competitivo preserva pontos de combate, não só dano bruto",()=>{
+  const e=nova(2,"competitivo");calmo(e);e.pilares.forEach(p=>p.vida=0);e.chefe.vida=0;
+  Object.assign(e.herois[0],{dano:12,pontos:12});Object.assign(e.herois[1],{dano:4,pontos:44});
+  passoChefao(e,parados(e));assert.equal(e.vencedor,1);assert.deepEqual(pontosChefao(e),[12,44]);
+});
+
+test("Boss Rush: oito bots difíceis terminam três chefes em partida natural seed 7",()=>{
+  const e=novaPartidaChefao({modo:"rush",chefe:"golem",semente:7,jogadores:Array.from({length:8},()=>({bot:"dificil" as const}))});
+  while(!e.terminado&&e.passo<TEMPO)passoChefao(e,[]);
+  assert.ok(e.terminado&&e.venceram);assert.equal(e.derrotados,3);
+});
