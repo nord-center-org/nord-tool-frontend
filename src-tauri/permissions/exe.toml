@@ -167,3 +167,10 @@ commands.allow = ["processos_ler"]
 identifier = "allow-monitores"
 description = "Pergunta ao Windows quais monitores estão ligados, a resolução, a frequência e a escala de cada um e os modos que aceitam. Não troca nada."
 commands.allow = ["monitores_ler"]
+
+# Projetos e modelos, parte 1 (SPEC-40 E049): os arquivos das suítes pesadas nas pastas da pessoa, só para ler.
+
+[[permission]]
+identifier = "allow-projetos"
+description = "Procura, nas pastas da pessoa, os desenhos e modelos do AutoCAD, ZWCAD, Revit, SketchUp, ArchiCAD, Rhino e IFC, e os PDFs ao lado deles. Não abre, não muda e não apaga nada."
+commands.allow = ["projetos_listar"]
