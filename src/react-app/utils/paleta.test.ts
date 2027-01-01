@@ -118,3 +118,10 @@ test("perfis de trabalho aparecem pelo nome ou por um item (E050)", () => {
   assert.deepEqual(resultadosDaPaleta("modo", grupos, [], [], () => 0, perfis).map(r => r.titulo), ["Modo Engenharia", "Modo Dev"]);
   assert.equal(resultadosDaPaleta("", grupos, [], [], () => 0, perfis).some(r => r.tipo === "perfil"), false);
 });
+
+test("obras aparecem pelo nome e marcam a atual (E050, parte 2)", () => {
+  const obras = [{ id: 1, nome: "Next Mérito", atual: true }, { id: 2, nome: "Mirae Bom Retiro", atual: false }];
+  assert.deepEqual(resultadosDaPaleta("merito", grupos, [], [], () => 0, [], obras), [{ tipo: "obra", titulo: "Next Mérito", id: 1, atual: true }]);
+  assert.deepEqual(resultadosDaPaleta("obra mirae", grupos, [], [], () => 0, [], obras), [{ tipo: "obra", titulo: "Mirae Bom Retiro", id: 2, atual: false }]);
+  assert.equal(resultadosDaPaleta("", grupos, [], [], () => 0, [], obras).some(r => r.tipo === "obra"), false);
+});

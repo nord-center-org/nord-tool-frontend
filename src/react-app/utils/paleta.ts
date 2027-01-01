@@ -10,7 +10,12 @@ export type ResultadoPaleta =
   | { tipo: "arquivo"; titulo: string; pasta: string; caminho: string }
   | { tipo: "conta"; titulo: string; valor: string }
   | { tipo: "conversao"; titulo: string; valor: string }
-  | { tipo: "perfil"; titulo: string; id: string; motivo: string };
+  | { tipo: "perfil"; titulo: string; id: string; motivo: string }
+  | { tipo: "obra"; titulo: string; id: number; atual: boolean };
+
+/** Uma obra da conta como a paleta procura (E050, parte 2). */
+export interface ObraNaPaleta { id: number; nome: string; atual: boolean }
+export const MAX_OBRAS_PALETA = 3;
 
 /** Um perfil de trabalho (E048) como a paleta procura: o nome e os nomes das telas e dos programas dele (E050). */
 export interface PerfilNaPaleta { id: string; nome: string; itens: string[] }
@@ -173,7 +178,7 @@ export function converter(texto: string): { valor: number; de: string; para: str
  */
 export function resultadosDaPaleta(
   termo: string, grupos: GrupoNavegacao[], programas: ProgramaDoWindows[] = [], arquivos: ArquivoDoWindows[] = [],
-  prioridade: (r: ResultadoPaleta) => number = () => 0, perfis: PerfilNaPaleta[] = [],
+  prioridade: (r: ResultadoPaleta) => number = () => 0, perfis: PerfilNaPaleta[] = [], obras: ObraNaPaleta[] = [],
 ): ResultadoPaleta[] {
   const saida: ResultadoPaleta[] = [];
   const conta = calcular(termo);
@@ -197,6 +202,8 @@ export function resultadosDaPaleta(
         const item = p.itens.find(bate);
         return item ? [{ tipo: "perfil", titulo: p.nome, id: p.id, motivo: `tem ${item}` }] : [];
       }).slice(0, MAX_PERFIS_PALETA));
+      saida.push(...obras.filter(o => bate(o.nome) || bate(`obra ${o.nome}`)).slice(0, MAX_OBRAS_PALETA)
+        .map((o): ResultadoPaleta => ({ tipo: "obra", titulo: o.nome, id: o.id, atual: o.atual })));
       const achados: ResultadoPaleta[] = programas.filter(p => palavras.every(w => normalizarBusca(p.nome).includes(w)))
         .map(p => ({ tipo: "programa", titulo: p.nome, caminho: p.caminho }));
       saida.push(...primeiros(achados, MAX_PROGRAMAS));

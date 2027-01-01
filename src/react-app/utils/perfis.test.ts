@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MAX_ITENS, PERFIS_PADRAO, alternar, chavePerfis, guardarPerfis, lerPerfis, novoPerfil, sugerirProgramas, telasDoPerfil } from "./perfis.ts";
+import { MAX_ITENS, PERFIS_PADRAO, alternar, perfilDaObra, chavePerfis, guardarPerfis, lerPerfis, novoPerfil, sugerirProgramas, telasDoPerfil } from "./perfis.ts";
 
 const memoria = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
 
@@ -38,4 +38,10 @@ test("novo perfil com id único e alternar com limite", () => {
   assert.deepEqual(alternar(["/a", "/b"], "/a"), ["/b"]);
   const cheia = Array.from({ length: MAX_ITENS }, (_, i) => `/${i}`);
   assert.equal(alternar(cheia, "/novo").length, MAX_ITENS);
+});
+
+test("perfilDaObra acha o de engenharia", () => {
+  assert.equal(perfilDaObra(PERFIS_PADRAO)?.id, "engenharia");
+  assert.equal(perfilDaObra([{ id: "x", nome: "Minha Engenharia", telas: [], programas: [], sugestoes: [] }])?.id, "x");
+  assert.equal(perfilDaObra([PERFIS_PADRAO[1]]), null);
 });

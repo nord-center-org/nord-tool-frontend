@@ -803,7 +803,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       { titulo: "Perfis prontos", texto: "Modo Engenharia, Dev e Edição já vêm com telas sugeridas. Marque e desmarque as telas, troque o nome ou crie um perfil novo. Tudo fica só neste aparelho, na sua conta." },
       { titulo: "Programas", texto: "No NordTool para Windows, o perfil também junta programas do menu Iniciar. As sugestões vêm dos programas instalados, e a busca acha os outros." },
-      { titulo: "Abrir", texto: "Abrir este perfil mostra antes o que vai abrir. Os programas abrem, a primeira tela aparece e as outras ficam nos atalhos do perfil. Na paleta, buscar o nome do perfil ou de um programa dele também leva a essa prévia." },
+      { titulo: "Abrir", texto: "Abrir este perfil mostra antes o que vai abrir. Os programas abrem, a primeira tela aparece e as outras ficam nos atalhos do perfil. Na paleta, buscar o nome do perfil ou de um programa dele também leva a essa prévia, e buscar uma obra troca para ela e abre a prévia do perfil de engenharia." },
       ajudaNoCanto("Perfis de trabalho"),
     ],
   },

@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-obras-na-paleta",
+    data: "2027-01-01",
+    titulo: "Obras na paleta",
+    texto: "Buscar o nome de uma obra na paleta troca para ela e abre a prévia do perfil de engenharia, para você confirmar o que abre.",
+    onde: { rotulo: "Ferramentas → Perfis de trabalho", caminho: "/ferramentas/perfis" },
+  },
+  {
     id: "2027-01-01-perfis-na-paleta",
     data: "2027-01-01",
     titulo: "Perfis na paleta",
