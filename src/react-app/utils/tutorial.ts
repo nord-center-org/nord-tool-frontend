@@ -67,6 +67,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/explorador": "No NordTool para Windows, as pastas do computador em abas e em dois painéis lado a lado: filtre pelo nome e abra os arquivos.",
   "/ferramentas/analisador-disco": "No NordTool para Windows, o que ocupa espaço numa pasta: mapa por tamanho e a lista dos maiores arquivos, só lendo.",
   "/ferramentas/hardware": "No NordTool para Windows, as peças do computador, os discos e os programas instalados, só lendo, com exportação em HTML e CSV.",
+  "/ferramentas/fixar-topo": "No NordTool para Windows, Win + Ctrl + T deixa a janela da frente sempre por cima das outras, e o mesmo atalho solta.",
   "/ferramentas/saude-pc": "No NordTool para Windows, disco, inicialização, atualizações e Defender numa tela, com o que pede atenção e o que fazer, só olhando.",
   "/ferramentas/wifi": "No NordTool para Windows, as redes Wi-Fi ao redor com sinal, canal e segurança, e o canal menos disputado, só olhando.",
   "/ferramentas/editor-pdf": "Abre PDFs do aparelho para reorganizar páginas, inserir imagens de assinatura e baixar uma cópia.",
@@ -710,6 +711,14 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Redes ao redor", texto: "A lista mostra cada rede com o sinal, o canal, a faixa e a segurança; a sua aparece em verde. Procurar de novo faz uma busca nova, que leva alguns segundos. Funciona só no NordTool para Windows." },
       { titulo: "Canal menos disputado", texto: "O quadro ao lado mostra quanto cada canal está ocupado pelas redes vizinhas. Se valer a pena, a dica diz para qual canal trocar nas configurações do seu roteador." },
       ajudaNoCanto("Analisador de Wi-Fi"),
+    ],
+  },
+  "/ferramentas/fixar-topo": {
+    titulo: "Fixar no topo",
+    passos: [
+      { titulo: "O atalho", texto: "Clique na janela que quer deixar por cima e aperte Win + Ctrl + T. Apertar de novo solta. Funciona só no NordTool para Windows." },
+      { titulo: "A lista", texto: "Aqui aparecem as janelas que o NordTool fixou, com Soltar em cada uma. Janela de programa aberto como administrador não pode ser marcada, então o NordTool não a fixa e avisa." },
+      ajudaNoCanto("Fixar no topo"),
     ],
   },
   "/ferramentas/design": {

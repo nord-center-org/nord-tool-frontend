@@ -76,6 +76,7 @@ const FerramentaAnalisador = lazy(() => import("@/react-app/pages/FerramentaAnal
 const FerramentaHardware = lazy(() => import("@/react-app/pages/FerramentaHardware"));
 const FerramentaSaudePc = lazy(() => import("@/react-app/pages/FerramentaSaudePc"));
 const FerramentaWifi = lazy(() => import("@/react-app/pages/FerramentaWifi"));
+const FerramentaTopo = lazy(() => import("@/react-app/pages/FerramentaTopo"));
 
 /** Telas públicas (cadastro, senha, e-mail): aviso simples enquanto o pedaço chega, em vez de tela em branco. */
 function CarregandoPublica() {
@@ -185,6 +186,7 @@ export default function App() {
             <Route path="ferramentas/hardware" element={<Suspense fallback={<CarregandoTela />}><FerramentaHardware /></Suspense>} />
             <Route path="ferramentas/saude-pc" element={<Suspense fallback={<CarregandoTela />}><FerramentaSaudePc /></Suspense>} />
             <Route path="ferramentas/wifi" element={<Suspense fallback={<CarregandoTela />}><FerramentaWifi /></Suspense>} />
+            <Route path="ferramentas/fixar-topo" element={<Suspense fallback={<CarregandoTela />}><FerramentaTopo /></Suspense>} />
             <Route path="organizacional/controle-chaves" element={<Suspense fallback={<CarregandoTela />}><ControleChavesPage /></Suspense>} />
             <Route path="treinamentos" element={<Suspense fallback={<CarregandoTela />}><Treinamentos /></Suspense>} />
             <Route path="organizacional/fvs" element={<Suspense fallback={<CarregandoTela />}><Fvs /></Suspense>} />
