@@ -9,6 +9,9 @@ import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum
 import { som } from "../../audio/sintetizador";
 import { CORES_JOGADORES, folhaDoCorpo, quadroDoCorpo } from "../../central/sprites";
 import { criarNordRender, escalaPorOrcamento } from "../../render/nordRender";
+import { ControleQualidade, chaveAparelho, PERFIS, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { criarPosNordRender } from "../../render/posNordRender";
+import { CLIMAS_SPLEF, contrastePisoSplef, pixelsClimaSplef, TAM_FUNDO_SPLEF } from "./luzSplef";
 import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { cameraCompartilhadaHex, camadaMaisBaixaHex, camadaVisivelHex, desenharMapaHex, desenharRotulosHex, sobreposicoesHex, type MarcaHex } from "./visualHexagonos";
 
@@ -29,11 +32,10 @@ const ALTURA_FOLHA = 48 * 7;
  * camada em jogo e partículas. As regras ficam em utils/games/hexagonos.ts.
  */
 export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoHex, cenario: CenarioHex, ganchos: GanchosMotor): MotorJogo {
-  const tema = CENARIOS_HEX[cenario];
-  const nord = criarNordRender({ antialias: true, sombras: false, powerPreference: "low-power", orcamentoPixels: 1_130_000 });
+  const tema = CENARIOS_HEX[cenario],clima=CLIMAS_SPLEF[cenario];
+  const nord = criarNordRender({ antialias: true, sombras: false, powerPreference: "low-power", orcamentoPixels: 1_130_000, exposicao:clima.exposicao });
   const tela = nord?.tela;
   if (nord && tela) {
-    nord.renderer.toneMapping = THREE.NoToneMapping; // E163 trata luz e clima.
     tela.setAttribute("aria-label", "Arena 3D do Splef Paf"); tela.dataset.renderer="hex";
     tela.className = "rounded-lg shadow-2xl ring-1 ring-white/10"; caixa.appendChild(tela);
   }
@@ -44,13 +46,20 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   let largura=1,altura=1,dprHud=1,desmontado=false;
 
   const cena = new THREE.Scene();
-  cena.background = new THREE.Color(tema.ceu);
-  cena.fog = new THREE.Fog(tema.nevoa, 18, 46);
+  const fundo=new THREE.DataTexture(pixelsClimaSplef(cenario),TAM_FUNDO_SPLEF,TAM_FUNDO_SPLEF,THREE.RGBAFormat);
+  fundo.colorSpace=THREE.SRGBColorSpace;fundo.magFilter=THREE.LinearFilter;fundo.minFilter=THREE.LinearFilter;fundo.needsUpdate=true;
+  cena.background = fundo; cena.fog = new THREE.Fog(clima.nevoa, 18, 60);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-  cena.add(new THREE.HemisphereLight(0xc4b5fd, 0x1e1b4b, 1.1));
-  const sol = new THREE.DirectionalLight(0xffffff, 1.4);
-  sol.position.set(6, 14, 8);
-  cena.add(sol);
+  cena.add(new THREE.HemisphereLight(clima.ambiente,clima.terra,clima.preenchimento));
+  const sol = new THREE.DirectionalLight(clima.sol,clima.forca),recorte=new THREE.DirectionalLight(clima.recorte,1.5);
+  sol.position.set(6,14,8);recorte.position.set(-10,8,-12);cena.add(sol,recorte);
+  const posRender=nord?criarPosNordRender(nord,cena,camera,"media",{cor:"neutro",vinheta:{forca:.055,suavidade:.5},bloom:{forca:.12,raio:.2,limiar:.97}}):null;
+  let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* opcional */}
+  let nivel:NivelQualidade="media";
+  const aplicarNivel=(n:NivelQualidade)=>{nivel=n;const perfil=PERFIS[n];nord?.definirPerfil({...perfil,sombras:false,orcamentoPixels:Math.min(1_130_000,perfil.orcamentoPixels)},cena);posRender?.definirNivel(n);if(tela){tela.dataset.qualidade=n;tela.dataset.clima=clima.nome;}};
+  const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
+  aplicarNivel(qualidade.nivel);
+  const reduzir=window.matchMedia("(prefers-reduced-motion: reduce)");
 
   // Estrelas ao fundo (pontos gerados por código).
   const estrelasGeo = new THREE.BufferGeometry();
@@ -64,7 +73,7 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   cena.add(new THREE.Points(estrelasGeo,estrelasMat));
 
   const geoHex = new THREE.CylinderGeometry(0.97, 0.97, 0.42, 6);
-  const matHex = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.15, emissive: new THREE.Color(0x000000) });
+  const matHex = new THREE.MeshStandardMaterial({ roughness: 0.58, metalness: 0.08, emissive: new THREE.Color("#38294b"), emissiveIntensity:.18 });
   const geoSombra = new THREE.CircleGeometry(0.36, 20);
   const geoAnel = new THREE.RingGeometry(0.36, 0.46, 24);
   const geoFaisca = new THREE.BoxGeometry(0.12, 0.12, 0.12);
@@ -92,7 +101,7 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   const cor = new THREE.Color();
   const matriz = new THREE.Matrix4();
   const base = tema.camadas.map(c => new THREE.Color(c));
-  const branco = new THREE.Color("#fef9c3");
+  const aviso = new THREE.Color(clima.alerta);
 
   // Avatares: a folha de sprites do corpo inteiro vira textura de um plano que sempre olha para a câmera.
   vagas.forEach((v, i) => {
@@ -132,7 +141,7 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   }
 
   function faisca(x: number, y: number, z: number, corHex: string, n: number, forca: number) {
-    if(!nord||nord.contextoPerdido())return;
+    if(!nord||nord.contextoPerdido()||nivel==="baixa"||reduzir.matches)return;
     for (let k = 0; k < n && faiscas.length<240; k++) {
       const m = new THREE.Mesh(geoFaisca, new THREE.MeshBasicMaterial({ color: corHex }));
       m.position.set(x, y, z);
@@ -163,7 +172,7 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   function redimensionar(dt?:number) {
     const w=Math.max(1,caixa.clientWidth-8),h=Math.max(1,caixa.clientHeight-8),q=escalaPorOrcamento(w,h,window.devicePixelRatio||1,2_000_000,2);
     if(w!==largura||h!==altura||q!==dprHud){largura=w;altura=h;dprHud=q;hud.width=Math.max(1,Math.round(w*q));hud.height=Math.max(1,Math.round(h*q));hud.style.width=w+"px";hud.style.height=h+"px";}
-    nord?.ajustar(w,h,dt===undefined?undefined:dt*1000);
+    if(nord&&!nord.contextoPerdido()&&nord.ajustar(w,h,dt===undefined?undefined:dt*1000))posRender?.redimensionar(w,h);
     if(tela){tela.style.width=w+"px";tela.style.height=h+"px";}
     camera.aspect=w/h;camera.updateProjectionMatrix();
   }
@@ -203,7 +212,7 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
     desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const e = estado;
       if (!e || desmontado) return;
-      tempo += dt;redimensionar(dt);
+      tempo += dt;if(nord&&!nord.contextoPerdido())qualidade.registrar(dt*1000,!document.hidden);redimensionar(dt);
       if(!nord||nord.contextoPerdido()){limparFaiscas();apresentar(e,false);return;}
       if(!camadasMesh.length)montarPisos(e);
       // Pisos: brilham ao serem pisados (piscando mais rápido perto de cair) e despencam girando.
@@ -218,9 +227,8 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
         }
         if (p.pisadoEm !== null) {
           const falta = Math.max(0, CAI_APOS - (e.passo - p.pisadoEm)) / CAI_APOS;
-          const pisca = Math.sin(tempo * (10 + (1 - falta) * 30)) > 0;
-          cor.copy(base[p.camada % base.length]).lerp(branco, pisca ? 0.75 : 0.35);
-          const treme = (1 - falta) * 0.04;
+          cor.copy(base[p.camada % base.length]).lerp(aviso,contrastePisoSplef(e.passo-p.pisadoEm,tempo,nivel!=="baixa"&&!reduzir.matches));
+          const treme = reduzir.matches?0:(1 - falta) * 0.04;
           matriz.makeTranslation(p.x + (Math.random() - 0.5) * treme, y0 - (1 - falta) * 0.06, p.z + (Math.random() - 0.5) * treme);
         } else {
           cor.copy(base[p.camada % base.length]);
@@ -234,8 +242,8 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
       const profunda=camadaMaisBaixaHex(e);
       camadasMesh.forEach((m,k)=>{
         m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;
-        const mat=m.material as THREE.MeshStandardMaterial,alvo=k<profunda?.12:1;
-        mat.opacity=alvo<1?Math.min(.16,mat.opacity):(mat.opacity+(1-mat.opacity)*Math.min(1,dt*4));
+        const mat=m.material as THREE.MeshStandardMaterial,alvo=k<profunda?.16:1;
+        mat.opacity=alvo<1?Math.min(.19,mat.opacity):(mat.opacity+(1-mat.opacity)*Math.min(1,dt*4));
         const transparente=mat.opacity<.99;
         if(transparente!==mat.transparent){mat.transparent=transparente;mat.depthWrite=!transparente;mat.needsUpdate=true;}
       });
@@ -247,7 +255,7 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
       tremor=Math.max(0,tremor-dt*1.5);
       camera.position.set((Math.random()-.5)*tremor,alvoY+distCamera*Math.SQRT1_2+(Math.random()-.5)*tremor,distCamera*Math.SQRT1_2);
       camera.lookAt(0,alvoY,0);camera.far=Math.max(200,distCamera*3+50);camera.updateProjectionMatrix();camera.updateMatrixWorld();
-      if(cena.fog instanceof THREE.Fog){cena.fog.near=Math.max(12,distCamera-15);cena.fog.far=distCamera+30;}
+      if(cena.fog instanceof THREE.Fog){cena.fog.near=Math.max(12,distCamera-4);cena.fog.far=distCamera+48;}
       const marcas:MarcaHex[]=[];let fora=0;
 
       // Jogadores (interpolados entre os passos), sombra no piso de baixo e anel da cor da vaga.
@@ -286,7 +294,7 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
         f.m.rotation.x += dt * 6;
         if (f.t > 1.2) { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); faiscas.splice(k, 1); }
       }
-      const em3d=nord.desenhar(cena,camera);apresentar(e,em3d,marcas,em3d?fora:0);
+      const em3d=posRender?.desenhar()??nord.desenhar(cena,camera);apresentar(e,em3d,marcas,em3d?fora:0);
     },
     placar() {
       const e = estado;
@@ -325,7 +333,7 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
       camadasMesh.forEach(m=>{(m.material as THREE.Material).dispose();m.dispose();});
       geoHex.dispose();matHex.dispose();geoSombra.dispose();geoAnel.dispose();geoFaisca.dispose();estrelasGeo.dispose();estrelasMat.dispose();
       jogadores.forEach(o=>{o.textura.dispose();o.corpo.geometry.dispose();(o.corpo.material as THREE.Material).dispose();(o.sombra.material as THREE.Material).dispose();(o.anel.material as THREE.Material).dispose();});
-      nord?.destruir();nord?.renderer.forceContextLoss();hud.remove();
+      fundo.dispose();posRender?.destruir();nord?.destruir();nord?.renderer.forceContextLoss();hud.remove();
     },
   };
 }

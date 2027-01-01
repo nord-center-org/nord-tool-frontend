@@ -1,3 +1,4 @@
+import {CLIMAS_SPLEF,contrastePisoSplef,pixelsClimaSplef,TAM_FUNDO_SPLEF} from "../../components/games/jogos/hexagonos/luzSplef.ts";
 import { cameraCompartilhadaHex, projetarHex, encaixarRotuloHex, sobreposicoesHex, type RotuloHex } from "../../components/games/jogos/hexagonos/visualHexagonos.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -128,4 +129,16 @@ test("Splef: câmera compartilhada enquadra oito vivos nas três camadas em todo
 });
 test("Splef: oito rótulos juntos ficam separados e dentro de retrato/paisagem",()=>{
  for(const [w,h] of [[390,844],[844,390],[1280,800]]){const rs:RotuloHex[]=[];for(let i=0;i<8;i++)rs.push(encaixarRotuloHex(w/2,20,100,w,h,rs));assert.equal(sobreposicoesHex(rs),0);assert.ok(rs.every(r=>r.x-r.largura/2>=0&&r.x+r.largura/2<=w&&r.y>=0&&r.y<=h));}
+});
+
+
+test("climas Splef determinísticos e distintos, sem ativos externos",()=>{
+ const hashes=new Set<string>();
+ for(const c of ["neon","lava","gelo"] as const){const a=pixelsClimaSplef(c);assert.equal(a.length,TAM_FUNDO_SPLEF*TAM_FUNDO_SPLEF*4);assert.deepEqual(a,pixelsClimaSplef(c));assert.ok(a.every((v,i)=>i%4!==3||v===255));assert.ok(CLIMAS_SPLEF[c].nome.length>0);hashes.add(a.join(","));}
+ assert.equal(hashes.size,3);
+});
+test("aviso de piso legível sempre sem piscar em baixa ou movimento reduzido",()=>{
+ assert.equal(contrastePisoSplef(0,0,false),contrastePisoSplef(0,7,false));
+ assert.ok(contrastePisoSplef(CAI_APOS,0,false)>contrastePisoSplef(0,0,false));
+ for(let i=0;i<120;i++)assert.ok(contrastePisoSplef(i, i/60,true)>=.48&&contrastePisoSplef(i,i/60,true)<=.96);
 });
