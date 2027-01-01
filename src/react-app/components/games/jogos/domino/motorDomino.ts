@@ -1,5 +1,8 @@
 import "./dominoToque.css";
 import { criarCenaDomino } from "./CenaDomino";
+import { climaDomino, perfilLuzDomino } from "./climaDomino";
+import { ControleQualidade, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { escalaPorOrcamento } from "../../render/nordRender";
 import { arranjarDomino, cadeiaDomino, desenharPontosDomino, type PecaVisual, type Retangulo } from "./TabuleiroDomino";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import { aplicarAcaoDomino, criarEstadoDomino, proximaRodadaDomino, temJogadaDomino, podeEncaixarDomino, escolherJogadaBotDomino, sortearIndiceDominoSeguro, quadroDominoPrivado, type EstadoDomino, type PontaDomino } from "@/react-app/utils/games/domino";
@@ -10,13 +13,17 @@ import type { FimRodada, GanchosMotor, InfoPlacar, MotorJogo, VagaJogo } from ".
 const TIME_MAX = 8 * 60 * 60;
 const COR_TIME = ["#38bdf8", "#fb7185"] as const;
 
-export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo: "individual" | "duplas" | "rapido", ganchos: GanchosMotor): MotorJogo {
+export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo: "individual" | "duplas" | "rapido", ganchos: GanchosMotor, tema?: string): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Mesa de Dominó");
   canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;border-radius:12px;touch-action:manipulation";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
-  const cena = criarCenaDomino(caixa, canvas);
+  const clima=climaDomino(tema),cena = criarCenaDomino(caixa, canvas,clima);
+  canvas.dataset.tema=clima.nome;
+  let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* perfil local */}
+  const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),alterarNivel);
+  function alterarNivel(nivel:NivelQualidade){canvas.dataset.qualidade=nivel;cena?.nivel(nivel);redimensionar();}
   let w = 1, h = 1, dpr = 1, passo = 0, semente = (Date.now() >>> 0) || 1;
   const timeLimit = modo === "rapido" ? 150 * 60 : TIME_MAX;
   const remoto = vagas.some(v => v.controle !== undefined && v.controle >= 0 && v.controle < 8);
@@ -40,11 +47,11 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   function nome(i: number) { return vagas[i]?.nome || ("Bot " + (i + 1)); }
   function bot(i: number) { return i >= vagas.length || vagas[i]?.bot !== null; }
   function redimensionar() {
-    dpr = Math.min(1.65, window.devicePixelRatio || 1);
     w = Math.max(1, caixa.clientWidth - 8); h = Math.max(1, caixa.clientHeight - 8);
+    const p=perfilLuzDomino(qualidade.nivel);dpr=escalaPorOrcamento(w,h,window.devicePixelRatio||1,p.pixels,p.dpr);
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = w + "px"; canvas.style.height = h + "px"; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cena?.redimensionar(w,h,dpr);
+    cena?.redimensionar(w,h);
   }
   function iniciarRodada() {
     passo = 0; semente = (Date.now() >>> 0) || 1; n = seats(vagas.length);
@@ -286,6 +293,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     if (ponta) lados[vagaVisivel] = ponta.ponta;
   }
   function desenhar(_alfa:number,dt:number){
+    qualidade.registrar(dt*1000,!document.hidden);
     anim+=Math.min(.05,Math.max(0,dt));
     const area={x:7,y:6,w:Math.max(1,w-14),h:Math.max(1,h-12)};
     const baixo=h<355, compacto=w<475, linhaBase=baixo?16:compacto?20:25;
@@ -319,14 +327,14 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       ];
     }
     ctx.clearRect(0,0,w,h);
-    const todo=[...pecas,...maoTela], visual=cena?.pintar(area,todo,anim)??false;
+    const todo=[...pecas,...maoTela], visual=cena?.pintar(area,todo,anim,dt)??false;
     canvas.dataset.visual=visual?"3d":"2d";
     if(!visual){
-      ctx.fillStyle="#10272b";ctx.fillRect(0,0,w,h);
+      const luz=ctx.createRadialGradient(w*clima.foco[0],h*(1-clima.foco[1]),0,w/2,h/2,Math.max(w,h));luz.addColorStop(0,clima.sala[1]);luz.addColorStop(1,clima.sala[0]);ctx.fillStyle=luz;ctx.fillRect(0,0,w,h);
       if(area.w>=18&&area.h>=18){
-        tarja(area,"#613d2b","#bb8c52");tarja({x:area.x+8,y:area.y+8,w:area.w-16,h:area.h-16},"#175349","#bb8c52");
+        tarja(area,clima.madeira[0],clima.metal);const interior={x:area.x+8,y:area.y+8,w:area.w-16,h:area.h-16};tarja(interior,clima.superficie[1],clima.metal);const g=ctx.createLinearGradient(interior.x,interior.y,interior.x,interior.y+interior.h);g.addColorStop(0,clima.superficie[1]);g.addColorStop(1,clima.superficie[0]);ctx.fillStyle=g;ctx.fillRect(interior.x+2,interior.y+2,Math.max(0,interior.w-4),Math.max(0,interior.h-4));
       }
-      todo.forEach(peca2d);
+      todo.forEach(p=>{tarja({x:p.x+1,y:p.y+3,w:p.w,h:p.h},clima.sombra);peca2d(p);});
     }
     if(w<45||h<90)return;
     const bar={x:x0,y:topoBarra,w:painelW,h:alturaBarra};
@@ -353,7 +361,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     texto(vagaVisivel<0?"Mesa compartilhada":"Sua mão",w/2,h-base+2,compacto?9:11,"#e2c38d");
     texto(compacto?"↑/↓ ponta · A joga · B compra/passa":"←/→ peça · ↑/↓ ponta · A encaixa · B compra/passa ou troca ponta",w/2,h-(baixo?10:15),(baixo||compacto)?9:12,"#d1ece5",painelW);
   }
-  redimensionar();
+  alterarNivel(qualidade.nivel);
   const ro=new ResizeObserver(redimensionar);ro.observe(caixa);
   canvas.addEventListener("pointerup",apontar);
   return {

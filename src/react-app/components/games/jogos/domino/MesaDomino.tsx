@@ -7,9 +7,9 @@ type PropsComuns = Omit<ComponentProps<typeof MolduraPartida>,
   "titulo" | "modoRotulo" | "detalhe" | "botoes" | "ajudaTeclado" | "criarMotor" | "vagas" | "textosSolo" | "bpm">;
 
 /** Mesa de dominó original: compra do monte, encaixe nas extremidades e duplas cruzadas. */
-export default function MesaDomino({ vagas, modo, ...resto }: PropsComuns & { vagas: VagaJogo[]; modo: "individual" | "duplas" | "rapido" }) {
+export default function MesaDomino({ vagas, modo, tema, ...resto }: PropsComuns & { vagas: VagaJogo[]; modo: "individual" | "duplas" | "rapido"; tema?:string }) {
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(
-    (caixa, ganchos) => criarMotorDomino(caixa, vagas, modo, ganchos), [vagas, modo]);
+    (caixa, ganchos) => criarMotorDomino(caixa, vagas, modo, ganchos,tema), [vagas, modo,tema]);
   const nomeModo = modo === "duplas" ? "Duplas" : modo === "rapido" ? "Corrida até 50" : "Individual";
   return (
     <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={0} controlesNaMesa
