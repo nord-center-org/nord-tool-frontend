@@ -31,6 +31,7 @@ import { noExe as abertoNoExe } from "../utils/appExe";
 import PixConfig from "../components/configuracoes/PixConfig";
 import BuscaConfiguracoes from "../components/configuracoes/BuscaConfiguracoes";
 import SessaoAtivaConfig from "../components/configuracoes/SessaoAtivaConfig";
+import AberturaOfflineConfig from "../components/configuracoes/AberturaOfflineConfig";
 import { CATEGORIAS_CONFIG, OPCOES_CONFIG, categoriasVisiveis, type CategoriaConfig } from "../utils/buscaConfiguracoes";
 
 const CanteiroConfig = lazy(() => import("../components/configuracoes/CanteiroConfig"));
@@ -650,6 +651,9 @@ export default function SettingsPage() {
             </>
           )}
           <Grupo categoria="sobre" ativo={categoriaVisivel === "sobre"}>
+            <Item id="uso-sem-internet" destacado={destacado}>
+              <AberturaOfflineConfig />
+            </Item>
             {noApp && (
               <Item id="app-android" destacado={destacado}>
                 <AppAndroidConfig />
