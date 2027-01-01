@@ -15,6 +15,8 @@ export interface ModoJogo {
   rotuloSolo?: string;
   /** Explicação curta do desafio sozinho. */
   regraSolo?: string;
+  /** Modo exclusivo de uma única vaga; não aparece nem inicia numa equipe. */
+  somenteSolo?: boolean;
   /** Precisa de número par (times). */
   par?: boolean;
   /** Nomes dos botões no celular quando mudam conforme o modo. */
@@ -133,8 +135,9 @@ export const JOGAVEIS: Record<string, DefJogo> = {
   cozinha: {
     id: "cozinha",
     modos: [
-      { valor: "coop", rotulo: "Cooperativo (todos numa cozinha)", rotuloSolo: "Desafio Solo", regraSolo: "faça 250 pontos em pedidos em 3 minutos." },
+      { valor: "coop", rotulo: "Cooperativo (todos numa cozinha)" },
       { valor: "duelo", rotulo: "Duelo de Cozinhas (vermelho × azul)", par: true },
+      { valor: "solo", rotulo: "Desafio Solo", rotuloSolo: "Desafio Solo", regraSolo: "faça 250 pontos em pedidos em 3 minutos.", somenteSolo: true },
     ],
     cenarios: [{ valor: "bistro", rotulo: "Bistrô" }, { valor: "food", rotulo: "Food truck" }, { valor: "navio", rotulo: "Navio" }],
     rotuloCenario: "Cozinha",
@@ -367,6 +370,7 @@ export function modoEfetivo(id: string, modo: string, total: number): string {
   if (!d) return modo;
   const m = d.modos.find(x => x.valor === modo) ?? d.modos[0];
   if (total === 1 && !m.rotuloSolo) return d.modos.find(x => x.rotuloSolo)?.valor ?? d.modos[0].valor;
+  if (total !== 1 && m.somenteSolo) return d.modos.find(x => !x.somenteSolo)?.valor ?? d.modos[0].valor;
   if (m.par && total % 2 === 1) return d.modos[0].valor;
   return m.valor;
 }
@@ -374,6 +378,8 @@ export function modoEfetivo(id: string, modo: string, total: number): string {
 export function rotuloDoModo(id: string, modo: string, total: number): string {
   const m = JOGAVEIS[id]?.modos.find(x => x.valor === modo);
   if (!m) return modo;
+  // Preferências e salas antigas de cozinha usavam coop para o modo solo.
+  if(id==="cozinha"&&modoEfetivo(id,modo,total)!==modo)return rotuloDoModo(id,modoEfetivo(id,modo,total),total);
   return total === 1 && m.rotuloSolo ? m.rotuloSolo.replace(/ \(.*\)$/, "") : m.rotulo;
 }
 

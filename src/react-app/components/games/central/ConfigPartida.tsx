@@ -41,7 +41,7 @@ export default function ConfigPartida({ jogo, cfg, mudar, humanos }: { jogo: str
   const total = humanos + bots;
   const solo = total === 1;
   const set = <K extends keyof ConfigJogo>(k: K, v: ConfigJogo[K]) => mudar({ ...cfg, [k]: v });
-  const modos = def.modos.filter(m => (solo ? !!m.rotuloSolo : true));
+  const modos = def.modos.filter(m => (solo ? !!m.rotuloSolo : !m.somenteSolo));
   const modoAtual = def.modos.find(m => m.valor === cfg.modo);
   return (
     <div className="space-y-3">
