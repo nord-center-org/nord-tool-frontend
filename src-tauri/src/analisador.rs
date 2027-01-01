@@ -7,7 +7,6 @@
 //! (contando também os ignorados), de profundidade e de tempo, e Parar preso ao pedido.
 
 use std::{
-    fs,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -350,6 +349,7 @@ pub fn analisador_parar(pedido: u64) {
 #[cfg(test)]
 mod testes {
     use super::*;
+    use std::fs;
 
     /// Os testes usam a vaga única de análise, então rodam um de cada vez.
     fn serie() -> std::sync::MutexGuard<'static, ()> {
