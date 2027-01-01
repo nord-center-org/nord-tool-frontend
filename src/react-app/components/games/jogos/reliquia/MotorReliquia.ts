@@ -63,7 +63,7 @@ export function criarMotorReliquia(box:HTMLDivElement,vagas:VagaJogo[],modo:Modo
     if(e.duelo>0){
       x.fillStyle="rgba(196,181,253,.10)";x.fillRect(0,L.topo,w,h-L.topo);
       if(e.desafio==="corrida"){x.fillStyle="#f8fafc";for(const pos of [.38,.64])x.fillRect(L.x(pos)-2,L.chao-L.avatar,4,L.avatar);}
-      else if(e.desafio==="colina"){x.strokeStyle="#facc15";x.lineWidth=2;x.beginPath();x.ellipse(L.x(.5),L.chao,w*.13,7,0,Math.PI*2);x.stroke();}
+      else if(e.desafio==="colina"){x.strokeStyle="#facc15";x.lineWidth=2;x.beginPath();x.ellipse(L.x(.5),L.chao,w*.13,7,0,0,Math.PI*2);x.stroke();}
       else{x.strokeStyle="#fb7185";x.lineWidth=3;x.strokeRect(4,L.topo+3,w-8,Math.max(1,h-L.topo-7));}
     }
     // Stable names and status in separate cards instead of overlapping labels on moving sprites.
