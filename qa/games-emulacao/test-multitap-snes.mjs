@@ -264,3 +264,26 @@ test('save de duas portas não é confundido com estado de cinco portas', async 
     assert.deepEqual(tap.capturarEstado(), estadoTap);
   } finally { normal.close(); tap.close(); }
 });
+
+test('matriz E338: 1, 2, 4 e 5 vagas ativas no cartucho sintético, soltura após desconectar', async () => {
+  for (const quantidade of [1,2,4,5]) {
+    const motor = await criarMotor(cartucho(), { multitap: true });
+    try {
+      const net = criarReprodutorLockstep(motor, 4, 5);
+      const mascaras = controles.map((v, i) => i < quantidade ? v : 0);
+      assert.equal(net.receber([0, ...mascaras]), 'aceito');
+      assert.equal(net.avancar(), true);
+      assert.deepEqual(lerPortas(motor), mascaras);
+      assert.equal(net.receber([1, ...mascaras]), 'aceito');
+      net.desconectar();
+      assert.equal(net.pendentes, 0);
+      assert.equal(net.motivo, 'desconectado');
+      assert.equal(net.avancar(), false);
+      assert.equal(net.receber([2, ...mascaras]), 'encerrado');
+      // O frame direto comprova que todos os bits foram soltos no núcleo;
+      // não representa continuação de uma partida após desconectar.
+      motor.runFrame();
+      assert.deepEqual(lerPortas(motor), [0,0,0,0,0]);
+    } finally { motor.close(); }
+  }
+});

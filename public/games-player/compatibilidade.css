@@ -1,0 +1,38 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #081225; color: #edf6ff; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 960px; margin: auto; padding: clamp(18px, 4vw, 48px); }
+header { border-bottom: 1px solid #29415e; padding-bottom: 20px; }
+.marca { color: #75e6ed; font-size: .75rem; font-weight: 800; letter-spacing: .1em; }
+.marca span { color: #7798bb; }
+h1 { font-size: clamp(1.6rem, 4.5vw, 2.6rem); line-height: 1.15; margin: .4em 0; }
+h2 { font-size: 1.2rem; }
+p, li { line-height: 1.6; color: #c9d8eb; }
+section, aside { margin-top: 28px; }
+.tabela { overflow-x: auto; border: 1px solid #365272; border-radius: 16px; }
+.tabela:focus-visible { outline: 3px solid #75e6ed; outline-offset: 4px; }
+table { border-collapse: collapse; width: 100%; min-width: 570px; text-align: left; }
+caption { text-align: left; padding: 12px 16px; color: #b8c9dc; background: #12223a; }
+th, td { padding: 14px 16px; vertical-align: top; border-top: 1px solid #29415e; line-height: 1.45; }
+thead { background: #18304a; }
+tbody th { color: #f5f9ff; width: 24%; }
+tbody tr:nth-child(even) { background: #101f34; }
+.ok { color: #86efac; }
+.pend { color: #fcd38d; }
+aside { padding: 18px; border: 1px solid #365272; border-radius: 16px; background: #101f34; }
+aside h2 { margin-top: 0; }
+@media (max-width: 600px) { th, td { padding: 10px 12px; } }
+@media (max-width: 600px) {
+  .tabela { overflow-x: visible; }
+  table { min-width: 0; display: block; }
+  caption { display: block; border-radius: 15px 15px 0 0; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  tbody, tbody tr { display: block; }
+  tbody tr { border-top: 1px solid #365272; }
+  tbody th, tbody td { display: block; width: auto; border-top: 0; }
+  tbody th { font-size: 1rem; padding-bottom: 4px; }
+  tbody td { padding-top: 6px; }
+  tbody td::before { display: block; color: #9eb9d4; font-size: .74rem; font-weight: 700; margin-bottom: 3px; }
+  tbody td:nth-child(2)::before { content: "SUPER NINTENDO · LAKESNES"; }
+  tbody td:nth-child(3)::before { content: "PLAYSTATION 2 · PLAY!"; }
+}
