@@ -80,6 +80,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/perifericos": "No NordTool para Windows, os mouses, teclados e aparelhos de som ligados, por onde e se cada um funciona, só olhando.",
   "/ferramentas/processos": "No NordTool para Windows, os programas abertos com uma frase do que cada um é, a memória e o processador, só olhando.",
   "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, só olhando.",
+  "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
   "/ferramentas/visualizador-dxf": "Abre plantas em DXF aqui mesmo, com camadas, zoom e medição de distância e área.",
@@ -793,6 +794,14 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
       ajudaNoCanto("Editor de código"),
+    ],
+  },
+  "/ferramentas/integracoes": {
+    titulo: "Integrações",
+    passos: [
+      { titulo: "No Windows", texto: "No NordTool para Windows aparecem o estado do Defender e se este computador está lembrado no cofre do Windows. O acesso guardado nunca é a sua senha e nunca aparece na tela." },
+      { titulo: "Links de assistentes", texto: "Os links que deixam o Gemini, o ChatGPT ou outro assistente ler o seu cronograma aparecem com o último uso. Os parados há mais de 60 dias vêm em destaque, e você cria ou revoga no Cronograma." },
+      ajudaNoCanto("Integrações"),
     ],
   },
   "/ferramentas/monitores": {

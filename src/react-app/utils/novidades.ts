@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-integracoes",
+    data: "2027-01-01",
+    titulo: "Integrações",
+    texto: "Ferramentas → Integrações junta o Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, e destaca os links parados há mais de 60 dias.",
+    onde: { rotulo: "Ferramentas → Integrações", caminho: "/ferramentas/integracoes" },
+  },
+  {
     id: "2027-01-01-monitores",
     data: "2027-01-01",
     titulo: "Monitores",

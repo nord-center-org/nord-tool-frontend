@@ -165,6 +165,7 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/ferramentas/perifericos", "BLOCO_NOTAS"],
   ["/ferramentas/processos", "BLOCO_NOTAS"],
   ["/ferramentas/monitores", "BLOCO_NOTAS"],
+  ["/ferramentas/integracoes", "BLOCO_NOTAS"],
   ["/ferramentas/catalogo-iso", "BLOCO_NOTAS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],
