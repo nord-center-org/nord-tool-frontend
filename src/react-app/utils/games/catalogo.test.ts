@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { arteComVersao, CAPAS_JOGOS, HASH_ARTE_JOGOS } from "./capasJogos.ts";
-import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, nomeJogo } from "./catalogo.ts";
+import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, nomeJogo, permiteConexaoImportada } from "./catalogo.ts";
 
 test("33 jogos, ids únicos, 1 a 8 jogadores", () => {
   assert.equal(JOGOS.length, 33);
@@ -139,4 +139,18 @@ test("capas e selos usam versão derivada dos bytes distribuídos", () => {
   }
   assert.equal(arteComVersao(undefined), undefined);
   assert.equal(arteComVersao("/não-registrado.jpg"), undefined);
+});
+
+
+test("E077: conexão e recentes compõem com gênero, vagas e favoritos", () => {
+  const filtro = { ...FILTROS_CENTRAL, conexao:"online" as const, soRecentes:true, jogadores:4 };
+  const recentes = new Set(["nativo-cartas","nativo-kart","local-qa"]);
+  const lista=filtrarJogos(JOGOS,filtro,new Set(),recentes);
+  assert.deepEqual(new Set(lista.map(j=>j.id)),new Set(["cartas","kart"]));
+  assert.ok(lista.every(j=>j.disponivel&&j.maxJogadores>=4));
+  assert.deepEqual(filtrarJogos(JOGOS,{...filtro,soFavoritos:true},new Set(["kart"]),recentes).map(j=>j.id),["kart"]);
+  assert.equal(permiteConexaoImportada("snes",true,"online"),true);
+  assert.equal(permiteConexaoImportada("snes",false,"online"),false);
+  assert.equal(permiteConexaoImportada("ps2",true,"online"),false);
+  assert.equal(permiteConexaoImportada("ps2",true,"local"),true);
 });
