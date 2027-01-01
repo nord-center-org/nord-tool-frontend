@@ -17,7 +17,8 @@
     "smart": { "etapa": "E053", "nome": "Saúde dos discos", "permissoes": ["sistema.ler"] },
     "perifericos": { "etapa": "E066", "nome": "Periféricos", "permissoes": ["sistema.ler"] },
     "processos": { "etapa": "E035", "nome": "Processos", "permissoes": ["sistema.ler"] },
-    "monitores": { "etapa": "E106", "nome": "Monitores", "permissoes": ["sistema.ler"] }
+    "monitores": { "etapa": "E106", "nome": "Monitores", "permissoes": ["sistema.ler"] },
+    "projetos": { "etapa": "E049", "nome": "Projetos e modelos", "permissoes": ["arq.ler"] }
   },
   "motores": []
 }

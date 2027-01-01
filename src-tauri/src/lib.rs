@@ -20,6 +20,7 @@ mod smart;
 mod perifericos;
 mod processos;
 mod monitores;
+mod projetos;
 mod wifi;
 mod topo;
 
@@ -114,7 +115,8 @@ pub fn run() {
             smart::smart_ler,
             perifericos::perifericos_ler,
             processos::processos_ler,
-            monitores::monitores_ler
+            monitores::monitores_ler,
+            projetos::projetos_listar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

@@ -350,6 +350,7 @@ src/react-app/utils/conexao.test.ts
 src/react-app/utils/aberturaOffline.test.ts
 src/react-app/utils/historicoClipboard.test.ts
 src/react-app/utils/widgets.test.ts
+src/react-app/utils/projetosModelos.test.ts
 src/react-app/utils/textoLimpo.test.ts
 src/react-app/utils/editorCodigo.test.ts
 src/react-app/utils/csvSql.test.ts

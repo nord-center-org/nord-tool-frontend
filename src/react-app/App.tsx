@@ -76,6 +76,7 @@ const FerramentaProcessos = lazy(() => import("@/react-app/pages/FerramentaProce
 const FerramentaMonitores = lazy(() => import("@/react-app/pages/FerramentaMonitores"));
 const FerramentaIntegracoes = lazy(() => import("@/react-app/pages/FerramentaIntegracoes"));
 const FerramentaPerfis = lazy(() => import("@/react-app/pages/FerramentaPerfis"));
+const FerramentaProjetos = lazy(() => import("@/react-app/pages/FerramentaProjetos"));
 const FerramentaClipboard = lazy(() => import("@/react-app/pages/FerramentaClipboard"));
 const FerramentaWidgets = lazy(() => import("@/react-app/pages/FerramentaWidgets"));
 const FerramentaEditorImagem = lazy(() => import("@/react-app/pages/FerramentaEditorImagem"));
@@ -206,6 +207,7 @@ export default function App() {
             <Route path="ferramentas/monitores" element={<Suspense fallback={<CarregandoTela />}><FerramentaMonitores /></Suspense>} />
             <Route path="ferramentas/integracoes" element={<Suspense fallback={<CarregandoTela />}><FerramentaIntegracoes /></Suspense>} />
             <Route path="ferramentas/perfis" element={<Suspense fallback={<CarregandoTela />}><FerramentaPerfis /></Suspense>} />
+            <Route path="ferramentas/projetos" element={<Suspense fallback={<CarregandoTela />}><FerramentaProjetos /></Suspense>} />
             <Route path="ferramentas/clipboard" element={<Suspense fallback={<CarregandoTela />}><FerramentaClipboard /></Suspense>} />
             <Route path="ferramentas/widgets" element={<Suspense fallback={<CarregandoTela />}><FerramentaWidgets /></Suspense>} />
             <Route path="ferramentas/editor-imagem" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorImagem /></Suspense>} />

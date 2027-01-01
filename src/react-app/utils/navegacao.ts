@@ -1,7 +1,7 @@
 import {
   Activity, AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, CirclePlay, ClipboardCheck, Clock, ClipboardList, Code2, Database, Dumbbell,
   FileCheck, FileSpreadsheet, FileStack, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LayoutGrid, LifeBuoy, Map, Megaphone,
-  Cpu, Disc3, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, MonitorSmartphone, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, PlugZap, Ruler, Shapes, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
+  Cpu, Disc3, Film, FolderKanban, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, MonitorSmartphone, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, PlugZap, Ruler, Shapes, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -53,6 +53,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/monitores", label: "Monitores", icon: MonitorSmartphone, busca: "monitor tela resolução frequência hz escala dpi segundo monitor borrado imagem" },
       { path: "/ferramentas/integracoes", label: "Integrações", icon: PlugZap, busca: "integrações defender antivírus cofre senha acesso guardado link gemini chatgpt assistente contas conectadas token revogar" },
       { path: "/ferramentas/perfis", label: "Perfis de trabalho", icon: LayoutGrid, busca: "perfis modo engenharia dev edição abrir conjunto programas telas trabalho launcher" },
+      { path: "/ferramentas/projetos", label: "Projetos e modelos", icon: FolderKanban, busca: "projetos modelos desenhos dwg dxf autocad zwcad revit rvt sketchup skp archicad rhino ifc bim plotagem prancha revisão template windows exe" },
       { path: "/ferramentas/widgets", label: "Widgets", icon: Clock, busca: "widgets relógio hora fuso horário mundial outro país processador memória disco uso monitor área de trabalho" },
       { path: "/ferramentas/saude-pc", label: "Saúde do PC", icon: HeartPulse, busca: "saúde computador lento disco cheio smart ssd hd backup temperatura inicialização atualizações windows update defender antivírus exe" },
       { path: "/ferramentas/wifi", label: "Analisador de Wi-Fi", icon: Wifi, busca: "wifi wi-fi rede sem fio sinal canal interferência roteador internet lenta windows exe" },

@@ -81,6 +81,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/processos": "No NordTool para Windows, os programas abertos com uma frase do que cada um é, a memória e o processador, só olhando.",
   "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, só olhando.",
   "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
+  "/ferramentas/projetos": "Os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, juntos por projeto.",
   "/ferramentas/widgets": "A hora daqui e de outros lugares e, no NordTool para Windows, o uso do processador, da memória e do disco.",
   "/ferramentas/clipboard": "Guarde o que copiou para achar depois, cifrado neste aparelho, com prazo e sem senhas.",
   "/ferramentas/perfis": "Modo Engenharia, Dev e Edição: cada perfil junta as telas do NordTool e os programas do Windows que você usa juntos.",
@@ -798,6 +799,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
       ajudaNoCanto("Editor de código"),
+    ],
+  },
+  "/ferramentas/projetos": {
+    titulo: "Projetos e modelos",
+    passos: [
+      { titulo: "Onde procura", texto: "No NordTool para Windows, a tela procura na Área de Trabalho, nos Documentos, nos Downloads e no OneDrive os arquivos do AutoCAD, ZWCAD, Revit, SketchUp, ArchiCAD, Rhino e IFC. Os PDFs entram quando estão na mesma pasta, como plotagens." },
+      { titulo: "Por projeto", texto: "Os arquivos ficam juntos pela pasta, a mais mexida primeiro. Quando o nome tem a revisão (R03, Rev 2), a mais nova ganha a marca de última revisão." },
+      { titulo: "Abrir", texto: "Abrir usa o programa que o Windows tem para aquele tipo. Mostrar na pasta abre o Explorador com o arquivo marcado. Nada é mudado." },
+      ajudaNoCanto("Projetos e modelos"),
     ],
   },
   "/ferramentas/widgets": {
