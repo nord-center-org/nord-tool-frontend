@@ -1,3 +1,4 @@
+import {contratoCompativel,contratoConfere,ERRO_CONTRATO} from "@/react-app/utils/games/contratoSala";
 import { useEffect, useRef, useState } from "react";
 import { API_BASE } from "@/react-app/config/api";
 import { bibliotecaConta, type JogoConta } from "@/react-app/games-player/bibliotecaConta";
@@ -35,6 +36,7 @@ function ligarPartida(
   const janela = iframe.contentWindow;
   if (!janela) throw new Error("O player não abriu.");
   if (!ID.test(localId) || !HASH.test(jogo.sha256) || sala.jogo !== `sn-${jogo.id}`) throw new Error("Cartucho da sala inválido.");
+  if(!contratoCompativel(sala.contrato,sala.jogo))throw new Error(ERRO_CONTRATO);
   const origem = window.location.origin, nonce = nonceNovo();
   const canal = new MessageChannel();
   const socket = new WebSocket(urlDoSocket(API_BASE, origem, sala.bilhete));
@@ -309,6 +311,7 @@ function ligarPartida(
     try { m = JSON.parse(e.data); } catch { fechar("Mensagem de sala inválida."); return; }
     if (!m || typeof m.t !== "string") return;
     if (m.t === "sala") {
+      if(!contratoConfere(sala.contrato,m.contrato,sala.jogo)){fechar(ERRO_CONTRATO);return;}
       if (prontoSocket || m.jogo !== sala.jogo || m.codigo !== sala.codigo || m.vaga !== sala.vaga) {
         fechar("O bilhete não corresponde à sala."); return;
       }
