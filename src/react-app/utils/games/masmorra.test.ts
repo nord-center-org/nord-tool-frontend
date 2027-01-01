@@ -84,3 +84,31 @@ test("4 bots Difícil avançam pela masmorra (pegam a chave e chegam longe)", ()
   assert.ok(e.jogadores.some(j => j.abates > 3));
   assert.ok(SW > 0 && SH > 0);
 });
+
+test("diário tem dia canônico de Brasília, inclusive à virada UTC",()=>{
+  assert.equal(sementeDoDia(new Date("2027-01-01T01:30:00Z")),20261231);
+  assert.equal(sementeDoDia(new Date("2027-01-01T03:00:00Z")),20270101);
+});
+test("analógico contínuo, diagonal normalizada e eixo inválido neutro",()=>{
+ const e=novaPartidaMasmorra({modo:"fuga",semente:6,jogadores:[{bot:null}]}),j=e.jogadores[0],x=j.x,y=j.y;
+ passoMasmorra(e,[{...P,eixoX:.5,eixoY:0}]);assert.ok(Math.abs(j.x-x-j.vel*.5)<1e-9);
+ const a=j.x,b=j.y;passoMasmorra(e,[{...P,eixoX:1,eixoY:1}]);assert.ok(Math.abs(Math.hypot(j.x-a,j.y-b)-j.vel)<1e-9);assert.ok(Math.abs(Math.hypot(j.olhar.x,j.olhar.y)-1)<1e-9);
+ const c=j.x,d=j.y;passoMasmorra(e,[{...P,eixoX:NaN,eixoY:Infinity}]);assert.equal(j.x,c);assert.equal(j.y,d);assert.equal(y,b);
+});
+test("oito centros distintos ao atravessar uma porta",()=>{
+ const e=novaPartidaMasmorra({modo:"fuga",semente:6,jogadores:Array.from({length:8},()=>({bot:null}))});const l=(["n","s","l","o"] as const).find(x=>e.salas[0].portas[x])!;atravessar(e,l);assert.notEqual(e.atual,0);assert.equal(new Set(e.jogadores.map(j=>j.x+"/"+j.y)).size,8);
+});
+test("bot fácil com HP2 exatamente coincidente não vira NaN",()=>{
+ const e=novaPartidaMasmorra({modo:"fuga",semente:6,jogadores:[{bot:"facil"}]}),j=e.jogadores[0];j.hp=2;
+ e.inimigos=[{id:1,tipo:"slime",x:j.x,y:j.y,hp:2,hpMax:2,vx:0,vy:0,tiroEm:0,atordoadoAte:0,fase:0}];passoMasmorra(e,[]);assert.ok(Number.isFinite(j.x)&&Number.isFinite(j.y));
+});
+test("espada não perde inimigo na sobreposição exata e não divide por zero",()=>{
+ const e=novaPartidaMasmorra({modo:"fuga",semente:6,jogadores:[{bot:null}]}),j=e.jogadores[0];
+ e.inimigos=[{id:1,tipo:"slime",x:j.x,y:j.y,hp:1,hpMax:1,vx:0,vy:0,tiroEm:0,atordoadoAte:0,fase:0}];passoMasmorra(e,[{...P,a:true}]);assert.equal(e.inimigos.length,0);assert.equal(j.abates,1);
+});
+
+test("bot parado ao alcance mira o inimigo, preservando sua posição e dificuldade",()=>{
+ const e=novaPartidaMasmorra({modo:"fuga",semente:6,jogadores:[{bot:"medio"}]}),j=e.jogadores[0],x=j.x,y=j.y;j.olhar={x:-1,y:0};
+ e.inimigos=[{id:1,tipo:"slime",x:x+.8,y,hp:2,hpMax:2,vx:0,vy:0,tiroEm:0,atordoadoAte:0,fase:0}];
+ passoMasmorra(e,[]);assert.deepEqual(j.olhar,{x:1,y:0});assert.equal(j.x,x);assert.equal(j.y,y);assert.equal(j.bot,"medio");
+});
