@@ -1,5 +1,7 @@
 import type { Entrada } from "@/react-app/utils/games/bombas";
-import { criarEstadoRun, entradaRun, passoRun, ROTULOS_RUN, RUN_VERSAO, NAVES_RUN, pressaoRun, multiplicadorRun, estrelasRun, type NaveTipoRun, type EstadoRun, type FaseRun, type ModoRun } from "@/react-app/utils/games/runGun";
+import { criarEstadoRun, entradaRun, passoRun, ROTULOS_RUN, RUN_VERSAO, NAVES_RUN, pressaoRun, estrelasRun, type NaveTipoRun, type EstadoRun, type FaseRun, type ModoRun } from "@/react-app/utils/games/runGun";
+import { comboHudRun, rotuloHudRun } from "./hudRun";
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { aplicarQuadroRun, quadroRun } from "@/react-app/utils/games/espelhoRun";
 import { CORES_JOGADORES } from "../../central/sprites";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
@@ -133,18 +135,20 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
       const v=anterior?.jogadores[p.id]; const ant=v?.vivo?v:p;
       const x=lerp(ant.x,p.x,a)*w,y=lerp(ant.y,p.y,a)*h, cor=CORES_JOGADORES[i%CORES_JOGADORES.length];
       if(p.protecao){ctx.strokeStyle=cor;ctx.globalAlpha=.26+Math.sin(e.passo*.14)*.14;ctx.beginPath();ctx.arc(x,y,w*.049,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
-      const ly=Math.min(h-9,y+w*.059+9);
-      ctx.font="700 10px system-ui";ctx.textAlign="center";ctx.lineWidth=3;ctx.strokeStyle="#071328";ctx.fillStyle="#fff";
-      ctx.strokeText("P"+(i+1),x,ly);ctx.fillText("P"+(i+1),x,ly);
+      const rotulo=rotuloHudRun(vagas,p.id,w,x), combo=comboHudRun(p,e.passo);
+      const ly=Math.min(h-14,y+w*.059+9);
+      ctx.font="700 "+(w>=450?11:10)+"px system-ui";ctx.textAlign="center";ctx.lineWidth=3;ctx.strokeStyle="#071328";ctx.fillStyle="#fff";
+      ctx.strokeText(rotulo.nome,rotulo.centro,ly,rotulo.maximo);ctx.fillText(rotulo.nome,rotulo.centro,ly,rotulo.maximo);
       ctx.fillStyle="#061220";ctx.fillRect(x-11,ly+3,22,3); ctx.fillStyle=cor;ctx.fillRect(x-11,ly+3,22*p.hp/100,3);
+      if(combo.restante>0){ctx.fillStyle="#061220";ctx.fillRect(x-11,ly+8,22,2);ctx.fillStyle="#ffe6a6";ctx.fillRect(x-11,ly+8,22*combo.fracao,2);}
     }
     ctx.fillStyle="#081322e8";ctx.fillRect(0,0,w,57);
     ctx.textAlign="left";ctx.font="700 "+(w<290?9:11)+"px system-ui";ctx.fillStyle="#d2edee";ctx.fillText(ROTULOS_RUN[e.fase].toUpperCase(),10,21,Math.max(45,w-112));
     ctx.textAlign="right";ctx.font="800 14px monospace";ctx.fillStyle="#ffe6a6";ctx.fillText(tempo,w-62,22);
     const lider=e.jogadores.reduce((l,p)=>p.pontos>l.pontos?p:l);
-    const combo=e.passo<(lider.comboAte??0)?multiplicadorRun(lider.combo??0):1;
+    const combo=comboHudRun(lider,e.passo);
     ctx.textAlign="left";ctx.fillStyle="#f8f9fa";ctx.font="800 15px monospace";
-    ctx.fillText(lider.pontos.toLocaleString("pt-BR")+" PTS"+(combo>1?"  ×"+combo:""),10,44,Math.max(55,w-112));
+    ctx.fillText(lider.pontos.toLocaleString("pt-BR")+" PTS"+(combo.restante>0?"  ×"+combo.multiplicador+" · "+combo.restante+"s":""),10,44,Math.max(55,w-112));
     ctx.textAlign="right";ctx.fillStyle="#ffc778";ctx.font="800 11px system-ui";
     ctx.fillText("AMEAÇA "+(1+Math.floor(pressaoRun(e.jogadores))),w-58,43);
     const chefe=e.inimigos.find(n=>n.tipo==="nau" && n.y>.026);
@@ -170,7 +174,7 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
     aplicar(dados){ if (estado) { const novo=aplicarQuadroRun(estado,dados); if(novo){anterior=estado;estado=novo;} } },
     placar(){
       return {tempo:estado?Math.ceil(estado.restante/60):modo==="copa"?120:240,
-        jogadores:vagas.map((_,i)=>{const p=estado?.jogadores[i];return {vivo:(p?.vidas??3)>0,texto:(p?.vidas??3)+" vidas · "+(p?.pulsos??3)+" pulsos · "+(p?.pontos??0)+" pts"};})};
+        jogadores:vagas.map((_,i)=>{const p=estado?.jogadores[i],combo=comboHudRun(p??{},estado?.passo??0);return {vivo:(p?.vidas??3)>0,texto:(p?.vidas??3)+" vidas · "+(p?.pulsos??3)+" pulsos · "+(p?.pontos??0)+" pts"+(combo.restante>0?" · ×"+combo.multiplicador+" "+combo.restante+"s":"")};})};
     },
     redimensionar,
     desenhar(alfa:number,_dt:number,fase:FasePartida,vencedor:number|null){
@@ -188,7 +192,7 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
         if(vencedor!==null){
           const pontos=estado.jogadores[vencedor].pontos, estrelas=estrelasRun(pontos);
           ctx.fillStyle="#fff";ctx.font="700 13px system-ui";
-          ctx.fillText("Destaque: "+(vagas[vencedor]?.nome??"P"+(vencedor+1)),w/2,h*.51,w-22);
+          ctx.fillText("Destaque: "+nomeDaVagaJogo(vagas,vencedor),w/2,h*.51,w-22);
           ctx.fillStyle="#ffe5a7";ctx.font="800 20px system-ui";
           ctx.fillText("★".repeat(estrelas)+"☆".repeat(3-estrelas)+"  "+pontos.toLocaleString("pt-BR"),w/2,h*.56,w-22);
         }

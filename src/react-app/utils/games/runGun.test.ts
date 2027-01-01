@@ -1,7 +1,7 @@
 import test from "node:test";
 import { quadroRun, aplicarQuadroRun } from "./espelhoRun.ts";
 import assert from "node:assert/strict";
-import { RUN_COPA, SETORES_RUN, criarEstadoRun, entradaRun, passoRun, pensarBotRun } from "./runGun.ts";
+import { RUN_COPA, RUN_CAMPANHA, SETORES_RUN, criarEstadoRun, entradaRun, passoRun, pensarBotRun } from "./runGun.ts";
 
 const neutro = { x:0, y:0, tiro:false, pulso:false };
 const criar = (jogadores = 1) => criarEstadoRun({jogadores, modo:"copa", fase:"costa", seed:1945});
@@ -126,4 +126,26 @@ test("1945: combo recompensa sequência, expira e a ameaça sobe pelos pontos",(
   const fraco=passoRun(a,[]),forte=passoRun(b,[]);
   assert.ok(forte.balas[0].vy>fraco.balas[0].vy);
   assert.ok(forte.inimigos[0].recarga<fraco.inimigos[0].recarga);
+});
+
+
+test("1945: missões completas com oito bots mantêm duração, setores e replay determinístico", () => {
+  for (const modo of ["copa", "campanha"] as const) {
+    const executar = () => {
+      let e = criarEstadoRun({ jogadores: 8, modo, fase: "fortaleza", seed: 1945, nave: "raia", bots: Array(8).fill("medio") });
+      const setores = new Set<string>(), chefes = new Set<number>();
+      while (!e.terminou) {
+        e = passoRun(e, []);
+        setores.add(e.fase);
+        for (const n of e.inimigos) if (n.tipo === "nau") chefes.add(n.id);
+      }
+      assert.equal(e.passo, modo === "copa" ? RUN_COPA : RUN_CAMPANHA);
+      assert.equal(e.restante, 0);
+      assert.deepEqual([...setores], modo === "copa" ? ["fortaleza"] : ["fortaleza", "costa", "ferrovia"]);
+      assert.equal(chefes.size, modo === "copa" ? 1 : 3);
+      assert.ok(e.jogadores.every(p => p.vidas >= 0 && Number.isFinite(p.pontos)));
+      return e;
+    };
+    assert.deepEqual(executar(), executar());
+  }
 });
