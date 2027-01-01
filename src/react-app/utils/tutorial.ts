@@ -799,8 +799,8 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
   "/ferramentas/integracoes": {
     titulo: "Integrações",
     passos: [
-      { titulo: "No Windows", texto: "No NordTool para Windows aparecem o estado do Defender e se este computador está lembrado no cofre do Windows. O acesso guardado nunca é a sua senha e nunca aparece na tela." },
-      { titulo: "Links de assistentes", texto: "Os links que deixam o Gemini, o ChatGPT ou outro assistente ler o seu cronograma aparecem com o último uso. Os parados há mais de 60 dias vêm em destaque, e você cria ou revoga no Cronograma." },
+      { titulo: "No Windows", texto: "No NordTool para Windows aparecem o estado do Defender e se este computador está lembrado no cofre do Windows. O acesso guardado nunca é a sua senha e nunca aparece na tela. Dá para abrir a Segurança do Windows e esquecer este computador, com confirmação." },
+      { titulo: "Links de assistentes", texto: "Os links que deixam o Gemini, o ChatGPT ou outro assistente ler o seu cronograma aparecem com o último uso. Os parados há mais de 60 dias vêm em destaque. Revogar pede confirmação aqui mesmo, e um link novo se cria no Cronograma." },
       ajudaNoCanto("Integrações"),
     ],
   },

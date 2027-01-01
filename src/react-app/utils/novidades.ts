@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-integracoes-acoes",
+    data: "2027-01-01",
+    titulo: "Revogar e esquecer em Integrações",
+    texto: "Em Ferramentas → Integrações agora dá para revogar um link de assistente e, no Exe, abrir a Segurança do Windows e esquecer este computador, sempre com confirmação na tela.",
+    onde: { rotulo: "Ferramentas → Integrações", caminho: "/ferramentas/integracoes" },
+  },
+  {
     id: "2027-01-01-integracoes",
     data: "2027-01-01",
     titulo: "Integrações",

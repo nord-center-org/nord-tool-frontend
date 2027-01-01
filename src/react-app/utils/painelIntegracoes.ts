@@ -39,3 +39,8 @@ export function servidorDoAparelho(api: string): string {
 export function ordenarLinks(lista: IntegracaoToken[], agora: Date): IntegracaoToken[] {
   return [...lista].sort((a, b) => Number(situacaoLink(b, agora).atencao) - Number(situacaoLink(a, agora).atencao) || (diasSemUso(a, agora) ?? 1e9) - (diasSemUso(b, agora) ?? 1e9));
 }
+
+/** O atalho da Segurança do Windows no menu Iniciar, em português ou inglês. */
+export function atalhoSeguranca<T extends { nome: string }>(programas: T[]): T | null {
+  return programas.find(p => /^(segurança do windows|windows security)$/i.test(p.nome.trim())) ?? null;
+}
