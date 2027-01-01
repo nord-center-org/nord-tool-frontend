@@ -1,3 +1,4 @@
+import {vagaRedeValida,identidadeValida} from "@/react-app/utils/games/presenca";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import { NOME_BOMBAS } from "@/react-app/utils/games/nomeBombas";
 import { novaCampanha, passoCampanha, entrarCampanha, ETAPAS_CAMPANHA } from "@/react-app/utils/games/campanhaBombas";
@@ -196,7 +197,15 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         const etapa = e.campanha.etapa;
         passoCampanha(e, entradas);
         if (e.campanha.etapa !== etapa) { try { localStorage.setItem("nord-bombas-checkpoint-v1", String(e.campanha.etapa)); } catch { /* sem armazenamento */ } anteriores = e.jogadores.map(j => ({ x: j.x, y: j.y })); }
-      } else passo(e, entradas);
+      } else {
+        // Piloto Bombardeio: assume a mesma entidade, sem trocar nome ou progresso.
+        e.jogadores.forEach((j,i)=>{
+          const v=vagas[i];if(!v||!vagaRedeValida(v.controle)||!identidadeValida(v.idRemoto)||v.bot)return;
+          const novo=ganchos.botTemporario?.(i)?"facil":null;
+          if(j.bot!==novo){j.bot=novo;if(!novo){j.aAnterior=entradas[i]?.a??false;j.bAnterior=entradas[i]?.b??false;}}
+        });
+        passo(e, entradas);
+      }
       tratarEventos(e, e.eventos);
       if (!demonstracao && pendentes.length < 400) pendentes.push(...e.eventos);
       if (e.duracao - e.passo === 10 * PASSOS_POR_SEGUNDO && e.modo === "moedas") tocar(() => som.acelerarMusica(175));
