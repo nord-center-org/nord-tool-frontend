@@ -61,6 +61,35 @@ function trancar(e: EstadoDomino) {
   const t: TimeDomino = pontos[0] <= pontos[1] ? 0 : 1;
   fechar(e, t, Math.abs(pontos[0] - pontos[1]), "Jogo trancado; vence quem tinha menos pontos");
 }
+/** Valida o mesmo encaixe para humano, bot e feedback, sem mudar as regras da mesa. */
+export function podeEncaixarDomino(e: EstadoDomino, jogador: number, indice: number, ponta: PontaDomino): boolean {
+  if (e.rodadaFechada || e.partidaFechada || jogador !== e.proximo || (ponta !== "esquerda" && ponta !== "direita")) return false;
+  if (!Number.isInteger(indice) || indice < 0 || !e.maos[jogador]?.[indice]) return false;
+  const p = e.maos[jogador][indice];
+  if (e.pontas) return encaixa(p, e.pontas[ponta === "esquerda" ? 0 : 1]);
+  if (jogador !== e.inicial) return false;
+  const mao = e.maos[jogador];
+  // A primeira peça é a maior bucha; na ausência de bucha, a maior soma.
+  const melhor = mao.map((x, i) => ({ i, bucha: x.a === x.b ? 1 : 0, soma: x.a + x.b }))
+    .sort((a, b) => b.bucha - a.bucha || b.soma - a.soma)[0];
+  return indice === melhor?.i;
+}
+
+/** Mantém heurística e atraso anteriores, apenas exclui peças que não cabem.
+ * Se há duas pontas possíveis prioriza a esquerda, como no motor legado. */
+export function escolherJogadaBotDomino(e: EstadoDomino, jogador: number): AcaoDomino | null {
+  if (e.rodadaFechada || e.partidaFechada || e.proximo !== jogador || !e.maos[jogador]) return null;
+  const ordem = e.maos[jogador].map((p, indice) => ({ indice, pontos: p.a + p.b, bucha: p.a === p.b ? 1 : 0 }))
+    .sort((a, b) => b.bucha - a.bucha || b.pontos - a.pontos);
+  for (const { indice } of ordem) {
+    for (const ponta of ["esquerda", "direita"] as const) {
+      if (podeEncaixarDomino(e, jogador, indice, ponta)) return { tipo: "jogar", jogador, indice, ponta };
+    }
+  }
+  if (temJogadaDomino(e.maos[jogador], e.pontas)) return null;
+  return { tipo: e.monte.length ? "comprar" : "passar", jogador };
+}
+
 /** Ação inválida retorna o mesmo estado; ação válida cria cópia para manter transições reproduzíveis. */
 export function aplicarAcaoDomino(s: EstadoDomino, a: AcaoDomino): EstadoDomino {
   if (s.rodadaFechada || s.partidaFechada || a.jogador !== s.proximo) return s;
@@ -78,16 +107,8 @@ export function aplicarAcaoDomino(s: EstadoDomino, a: AcaoDomino): EstadoDomino 
     if (e.passesSeguidos >= e.jogadores) trancar(e); else e.proximo = (e.proximo + 1) % e.jogadores;
     return e;
   }
-  if (!Number.isInteger(a.indice) || a.indice < 0 || a.indice >= e.maos[a.jogador].length) return s;
+  if (!podeEncaixarDomino(s, a.jogador, a.indice, a.ponta)) return s;
   const p = e.maos[a.jogador][a.indice], lado = a.ponta === "esquerda" ? 0 : 1;
-  if (!e.pontas) {
-    if (a.jogador !== e.inicial) return s;
-    const maoInicial = e.maos[e.inicial];
-    const buchas = maoInicial.map((x, i) => ({ i, n: x.a === x.b ? x.a : -1 })).filter(x => x.n >= 0).sort((x, y) => y.n - x.n);
-    const indiceInicial = buchas.length ? buchas[0].i : maoInicial.map((x, i) => ({ i, n: x.a + x.b })).sort((x, y) => y.n - x.n)[0]?.i;
-    if (a.indice !== indiceInicial) return s;
-  }
-  if (e.pontas && !encaixa(p, e.pontas[lado])) return s;
   e.maos[a.jogador].splice(a.indice, 1);
   let invertida = false;
   if (!e.pontas) e.pontas = [p.a, p.b];

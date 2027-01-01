@@ -209,6 +209,7 @@ src/react-app/utils/diarioObra.test.ts
 src/react-app/utils/mapaMental.test.ts
 src/react-app/utils/academico.test.ts
 src/react-app/utils/games/domino.test.ts
+src/react-app/utils/games/dominoJogabilidade.test.ts
 src/react-app/utils/games/truco.test.ts
 src/react-app/components/games/jogos/truco/climaTruco.test.ts
 src/react-app/utils/games/batataQuente.test.ts
