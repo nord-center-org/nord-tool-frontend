@@ -5,6 +5,7 @@ import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum
 import { CORES_JOGADORES, desenharCorpo, folhaDoCorpo } from "../../central/sprites";
 import { escalaPorOrcamento } from "../../render/nordRender";
 import { nomeParkour, caixaSeloParkour, sobreposicoesParkour, type CaixaParkour } from "./visualParkour";
+import { CLIMA_PARKOUR, alturaCorpoParkour, sombraParkour } from "./luzParkour";
 import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { CORES_CURSO, MARCAS_PARKOUR, criarCenaParkour, interpolarParkour, molduraParkour } from "./CenaParkour";
 
@@ -103,7 +104,11 @@ export function criarMotorParkour(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
             ctx.fillRect(sx-1,floor-faixa*.28,2,faixa*.28);ctx.fillRect(sx-3,floor-faixa*.29,6,4);
           }
           if(sprites && (!p.penalidade||p.penalidade%10<7)){
-            const esc=Math.max(.32,Math.min(1.15,faixa/102));
+            const esc=alturaCorpoParkour(faixa,w),s=sombraParkour(pos.altura);
+            if(!estado.obstaculos.some(o=>o.tipo==="fosso"&&Math.abs(o.x-pos.x)<.014)){
+              ctx.save();ctx.globalAlpha=s.opacidade;const grad=ctx.createRadialGradient(x,floor,0,x,floor,Math.max(2,esc*.32*s.largura));grad.addColorStop(0,CLIMA_PARKOUR[curso].sombra);grad.addColorStop(1,"transparent");
+              ctx.translate(x,floor);ctx.scale(1,.25);ctx.translate(-x,-floor);ctx.fillStyle=grad;ctx.fillRect(x-esc,floor-esc,esc*2,esc*2);ctx.restore();
+            }
             desenharCorpo(ctx,sprites[i],p.velocidade>=0?"direita":"esquerda",p.terminou?"vitoria":p.altura||Math.abs(p.velocidade)>.0002?"andando":"parado",estado.passo/PARKOUR_TPS,x,y,esc);
           }
         }
