@@ -73,6 +73,7 @@ const FerramentaEditorCodigo = lazy(() => import("@/react-app/pages/FerramentaEd
 const FerramentaCsvSql = lazy(() => import("@/react-app/pages/FerramentaCsvSql"));
 const FerramentaPerifericos = lazy(() => import("@/react-app/pages/FerramentaPerifericos"));
 const FerramentaProcessos = lazy(() => import("@/react-app/pages/FerramentaProcessos"));
+const FerramentaMonitores = lazy(() => import("@/react-app/pages/FerramentaMonitores"));
 const FerramentaEditorImagem = lazy(() => import("@/react-app/pages/FerramentaEditorImagem"));
 const FerramentaEditorVideo = lazy(() => import("@/react-app/pages/FerramentaEditorVideo"));
 const FerramentaEditorAudio = lazy(() => import("@/react-app/pages/FerramentaEditorAudio"));
@@ -198,6 +199,7 @@ export default function App() {
             <Route path="ferramentas/csv-sql" element={<Suspense fallback={<CarregandoTela />}><FerramentaCsvSql /></Suspense>} />
             <Route path="ferramentas/perifericos" element={<Suspense fallback={<CarregandoTela />}><FerramentaPerifericos /></Suspense>} />
             <Route path="ferramentas/processos" element={<Suspense fallback={<CarregandoTela />}><FerramentaProcessos /></Suspense>} />
+            <Route path="ferramentas/monitores" element={<Suspense fallback={<CarregandoTela />}><FerramentaMonitores /></Suspense>} />
             <Route path="ferramentas/editor-imagem" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorImagem /></Suspense>} />
             <Route path="ferramentas/editor-video" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorVideo /></Suspense>} />
             <Route path="ferramentas/editor-audio" element={<Suspense fallback={<CarregandoTela />}><FerramentaEditorAudio /></Suspense>} />

@@ -79,6 +79,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/csv-sql": "Monta o SQL de um CSV, o diagrama das tabelas de um SQL e o SQL de criar usuário, tudo com prévia e sem conectar em banco.",
   "/ferramentas/perifericos": "No NordTool para Windows, os mouses, teclados e aparelhos de som ligados, por onde e se cada um funciona, só olhando.",
   "/ferramentas/processos": "No NordTool para Windows, os programas abertos com uma frase do que cada um é, a memória e o processador, só olhando.",
+  "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, só olhando.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
   "/ferramentas/visualizador-dxf": "Abre plantas em DXF aqui mesmo, com camadas, zoom e medição de distância e área.",
@@ -792,6 +793,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
       ajudaNoCanto("Editor de código"),
+    ],
+  },
+  "/ferramentas/monitores": {
+    titulo: "Monitores",
+    passos: [
+      { titulo: "Cada monitor", texto: "A tela mostra o nome, qual é o principal, a resolução, a frequência e a escala de cada monitor, e um desenho da posição quando há mais de um. Funciona só no NordTool para Windows." },
+      { titulo: "Avisos", texto: "Quando o monitor aceita mais do que está usando, a tela avisa: resolução abaixo da do próprio monitor deixa a imagem borrada, e mais Hz deixa o movimento mais suave." },
+      { titulo: "Só olha", texto: "Nada é trocado daqui por enquanto. Para mudar agora, use Configurações do Windows → Sistema → Tela." },
+      ajudaNoCanto("Monitores"),
     ],
   },
   "/ferramentas/processos": {
