@@ -63,6 +63,13 @@ pub fn e_a_mesma(guardado: &Dono, agora: Option<&Dono>) -> bool {
 }
 
 const FECHADA: &str = "essa janela já foi fechada; a lista foi atualizada";
+const SEM_MARCA: &str = "o Windows não deixou marcar essa janela (programa aberto como administrador?), por isso ela não foi fixada";
+
+/// A conferência logo antes do `SetWindowPos`: ao fixar, a janela de agora tem a marca posta agora (nunca zero) e o
+/// mesmo dono; ao soltar pela tela, a marca e o dono guardados. Soltar pelo atalho mexe na janela da frente.
+pub fn confere(fixar: bool, alvo: &Dono, esperado: Option<&Dono>, agora: Option<&Dono>) -> bool {
+    if fixar { e_a_mesma(alvo, agora) } else { esperado.is_none_or(|e| e_a_mesma(e, agora)) }
+}
 
 /// Uma marca nova e diferente de zero para cada janela fixada.
 fn nova_marca() -> u64 {
@@ -129,9 +136,15 @@ fn trocar(app: &AppHandle, id: i64, fixar: bool, esperado: Option<&Dono>) -> Res
     let guardado = lista.as_ref().and_then(|f| f.janelas.lock().ok()?.iter().find(|f| f.id == id).map(|f| f.dono.clone()));
     let tirar = || if let Some(l) = lista.as_ref().and_then(|f| f.janelas.lock().ok()).as_mut() { l.retain(|f| f.id != id) };
     let Some(antes) = sistema::dono(id) else { tirar(); return Err(FECHADA.into()) };
-    let marca = if !fixar { guardado.as_ref().map_or(0, |g| g.marca) } else { let m = nova_marca(); if sistema::marcar(id, m) { m } else { 0 } };
+    let marca = if !fixar { guardado.as_ref().map_or(0, |g| g.marca) } else { nova_marca() };
+    // Sem marca não fixa: sem ela, nada prova depois que a janela é a mesma.
+    if fixar && !sistema::marcar(id, marca) {
+        // Pelo atalho não há tela aberta: o aviso fica no registro da ponte, que as Configurações mostram.
+        let _ = ponte::registrar(&p, MODULO, "janelas", format!("Não fixou no topo: {}", titulo_curto(&sistema::titulo(id))), None);
+        return Err(SEM_MARCA.into());
+    }
     let alvo = Dono { marca, ..antes };
-    let confere = if fixar { marca == 0 || e_a_mesma(&alvo, sistema::dono(id).as_ref()) } else { esperado.is_none_or(|e| e_a_mesma(e, sistema::dono(id).as_ref())) };
+    let confere = confere(fixar, &alvo, esperado, sistema::dono(id).as_ref());
     if !confere || !sistema::fixar(id, fixar) {
         if fixar { sistema::desmarcar_se(id, marca) }
         if !confere { tirar(); return Err(FECHADA.into()) }
@@ -142,7 +155,7 @@ fn trocar(app: &AppHandle, id: i64, fixar: bool, esperado: Option<&Dono>) -> Res
     if let Some(l) = lista.as_ref().and_then(|f| f.janelas.lock().ok()).as_mut() {
         anotar(l, id, &titulo, Some(alvo), fixar);
     }
-    let acao = match (fixar, marca) { (false, _) => "Soltou do topo", (true, 0) => "Fixou no topo sem marca (solte pelo atalho)", _ => "Fixou no topo" };
+    let acao = if fixar { "Fixou no topo" } else { "Soltou do topo" };
     ponte::registrar(&p, MODULO, "janelas", format!("{acao}: {}", titulo_curto(&titulo)), None)?;
     Ok(())
 }
@@ -318,6 +331,17 @@ mod testes {
         assert!(e_a_mesma(&alvo, Some(&alvo.clone())));
         assert!(!e_a_mesma(&alvo, Some(&Dono { processo: 99, ..alvo.clone() })));
         assert!(!e_a_mesma(&alvo, Some(&antes)));
+    }
+
+    #[test]
+    fn sem_marca_nao_fixa_nem_com_o_mesmo_dono() {
+        // SetPropW falhou: a marca fica zero e a conferência recusa, mesmo que a janela de agora pareça a mesma.
+        let sem = Dono { processo: 10, fio: 11, classe: "Notepad".into(), marca: 0 };
+        assert!(!confere(true, &sem, None, Some(&sem.clone())));
+        let com = Dono { marca: 7, ..sem.clone() };
+        assert!(confere(true, &com, None, Some(&com.clone())));
+        assert!(confere(false, &com, None, None), "soltar pelo atalho");
+        assert!(!confere(false, &com, Some(&com), Some(&sem)), "soltar pela tela exige a marca guardada");
     }
 
     #[test]

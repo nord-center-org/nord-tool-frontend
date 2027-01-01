@@ -717,7 +717,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     titulo: "Fixar no topo",
     passos: [
       { titulo: "O atalho", texto: "Clique na janela que quer deixar por cima e aperte Win + Ctrl + T. Apertar de novo solta. Funciona só no NordTool para Windows." },
-      { titulo: "A lista", texto: "Aqui aparecem as janelas que o NordTool fixou, com Soltar em cada uma. Janela de programa aberto como administrador pode ficar fixa sem aparecer aqui: solte pelo atalho." },
+      { titulo: "A lista", texto: "Aqui aparecem as janelas que o NordTool fixou, com Soltar em cada uma. Janela de programa aberto como administrador não pode ser marcada, então o NordTool não a fixa e avisa." },
       ajudaNoCanto("Fixar no topo"),
     ],
   },
