@@ -8,6 +8,8 @@ import {
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { som } from "../../audio/sintetizador";
+import { criarNordRender, escalaPorOrcamento } from "../../render/nordRender";
+import { desenharMapaFps } from "./mapaFps2d";
 import { CORES_JOGADORES, folhaDoCorpo, quadroDoCorpo } from "../../central/sprites";
 
 export const MAPAS_FPS: Record<MapaFps, { nome: string; ceu: string; neblina: string; chao: string; bloco: string; topo: string }> = {
@@ -23,12 +25,17 @@ const ALTURA_FOLHA = 48 * 7;
 /** Motor da Pixel Shot (three.js): primeira pessoa quando a tela é de uma pessoa só; senão, a arena vista do alto. */
 export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoFps, mapa: MapaFps, ganchos: GanchosMotor): MotorJogo {
   const tema = MAPAS_FPS[mapa];
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Pixel Shot");
-  renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
-  caixa.appendChild(renderer.domElement);
+  const nord = criarNordRender({ antialias: true, sombras: false, powerPreference: "low-power" });
+  const tela = nord?.tela, plano = document.createElement("canvas"), ctxPlano = plano.getContext("2d");
+  const estilo = "rounded-lg shadow-2xl ring-1 ring-white/10";
+  plano.setAttribute("aria-label", "Pixel Shot, visão 2D da arena"); plano.className = estilo;
+  plano.style.display = tela ? "none" : "block"; caixa.append(plano);
+  if (tela && nord) {
+    // E138 cuida de luz e cor; aqui preserve a aparência original enquanto adapta o buffer.
+    nord.renderer.toneMapping = THREE.NoToneMapping;
+    tela.setAttribute("aria-label", "Pixel Shot"); tela.className = estilo; caixa.append(tela);
+  }
+  let w = 1, h = 1, q = 1;
   const cena = new THREE.Scene();
   cena.background = new THREE.Color(tema.ceu);
   cena.fog = new THREE.Fog(tema.neblina, 30, 90);
@@ -208,8 +215,12 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
   }
 
   function redimensionar() {
-    const w = Math.max(1, caixa.clientWidth - 8), h = Math.max(1, caixa.clientHeight - 8);
-    renderer.setSize(w, h);
+    w = Math.max(1, caixa.clientWidth - 8); h = Math.max(1, caixa.clientHeight - 8);
+    q = escalaPorOrcamento(w,h,window.devicePixelRatio || 1,1_130_000,1.5);
+    plano.width = Math.max(1,Math.floor(w*q)); plano.height = Math.max(1,Math.floor(h*q));
+    plano.style.width = w+"px"; plano.style.height = h+"px";
+    if (tela) { tela.style.width = w+"px"; tela.style.height = h+"px"; }
+    nord?.ajustar(w,h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -262,7 +273,7 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
       coice = Math.max(0, coice - dt * 8);
       dano = Math.max(0, dano - dt * 2);
       if (coice < 0.6) clarao.visible = false;
-      veu.style.opacity = String(dano * 0.8);
+      veu.style.opacity = String(seguir < 0 || e.soldados[seguir]?.vivo ? dano * 0.8 : 0);
       mira.style.display = primeira ? "block" : "none";
       armaFp.visible = !!primeira;
       if (primeira) {
@@ -293,7 +304,18 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
         f.t += dt; f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt);
         if (f.t > 0.7) { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); faiscas.splice(k, 1); }
       }
-      renderer.render(cena, camera);
+      nord?.ajustar(w,h,dt*1000);
+      const em3d = nord?.desenhar(cena,camera) ?? false;
+      if(tela) tela.style.display = em3d ? "block" : "none";
+      plano.style.display = em3d ? "none" : "block";
+      if (!em3d) {
+        mira.style.display = "none";
+        if (ctxPlano) {
+          ctxPlano.setTransform(plano.width/w,0,0,plano.height/h,0,0);
+          desenharMapaFps(ctxPlano,e,w,h,tema,vagas,CORES_JOGADORES,CORES_TIME,seguir);
+        }
+      }
+      caixa.dataset.visual = em3d ? "3d" : "2d";
     },
     placar() {
       const e = estado;
@@ -330,8 +352,9 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
       tiros.forEach(t => (t.l.material as THREE.Material).dispose());
       blocos.dispose(); topos.dispose();
       descartaveis.forEach(d => d.dispose());
-      renderer.dispose();
-      renderer.domElement.remove();
+      nord?.destruir();
+      plano.remove();
+      delete caixa.dataset.visual;
       mira.remove(); veu.remove();
     },
   };

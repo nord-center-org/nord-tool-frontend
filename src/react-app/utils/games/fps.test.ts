@@ -152,3 +152,33 @@ test("CPU do FPS alterna rajadas com pausas e a leitura nao consome o sorteio da
   assert.ok(rajadas.some((q,i)=>q&&rajadas[i+1]));
   assert.ok(rajadas.some((q,i)=>i<rajadas.length-10&&!q&&rajadas.slice(i,i+10).every(a=>!a)));
 });
+
+test("Mapa Pixel Shot: a mesma arena cabe inteira em retrato, paisagem e desktop", async () => {
+  const { encaixeMapaFps, encaixarRotuloFps } = await import("../../components/games/jogos/fps/mapaFps2d.ts");
+  for (const [w,h] of [[390,844],[844,390],[1280,800],[360,800],[160,90]]) {
+    const m=encaixeMapaFps(w,h);
+    assert.ok(m.x >= 0 && m.y >= 0);
+    assert.ok(m.x+m.lado <= w && m.y+m.lado <= h);
+    assert.equal(m.lado/TAMANHO,m.escala);
+  }
+  const rotulos: ReturnType<typeof encaixarRotuloFps>[]=[];
+  for(let i=0;i<8;i++){
+    const r=encaixarRotuloFps(195,400,45,390,844,rotulos);
+    assert.ok(rotulos.every(o=>Math.abs(r.x-o.x)>=(r.largura+o.largura)/2+3||Math.abs(r.y-o.y)>=14));
+    rotulos.push(r);
+  }
+});
+
+
+test("Fallback privado Pixel Shot: não expõe quem está atrás de cobertura ou fora da direção", async () => {
+  const { vagasVisiveisMapaFps } = await import("../../components/games/jogos/fps/mapaFps2d.ts");
+  const e=novaPartidaFps({modo:"matamata",mapa:"templo",semente:93,jogadores:pessoas(3)});
+  aplainar(e);
+  Object.assign(e.soldados[0],{x:10,z:20,y:0,ang:0});
+  Object.assign(e.soldados[1],{x:18,z:20,y:0});
+  Object.assign(e.soldados[2],{x:4,z:20,y:0});
+  assert.deepEqual([...vagasVisiveisMapaFps(e,0)],[0,1]);
+  e.alturas[10*GRADE+7]=3;
+  assert.deepEqual([...vagasVisiveisMapaFps(e,0)],[0]);
+  assert.deepEqual([...vagasVisiveisMapaFps(e,-1)],[0,1,2]);
+});
