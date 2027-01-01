@@ -496,6 +496,10 @@ mod testes {
             let alvo = compactar(&obra, formato, &pastas).unwrap();
             assert_eq!(alvo, raiz.join(format!("Obra.{formato}")));
             assert!(testar(&alvo.to_string_lossy(), &pastas).unwrap() >= 2);
+            // Extrai pela cópia travada, lida pela entrada padrão (o 7z precisa voltar no arquivo).
+            let pasta = extrair(&alvo.to_string_lossy(), &pastas).unwrap();
+            assert_eq!(fs::read(pasta.join("Obra").join("Next").join("planta.txt")).unwrap(), "x".repeat(5000).as_bytes());
+            fs::remove_dir_all(&pasta).unwrap();
         }
         assert_eq!(compactar(&obra, "zip", &pastas).unwrap(), raiz.join("Obra (2).zip"), "não sobrescreve");
         let ruim = raiz.join("ruim.zip");

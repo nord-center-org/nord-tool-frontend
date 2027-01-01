@@ -6,7 +6,7 @@
 
 use std::{
     fs,
-    io::Read,
+    io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{
@@ -17,7 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::explorador_acoes::{caminho_simples, publicar, reservar_temporaria, soltar};
+use crate::explorador_acoes::{caminho_simples, id_de, publicar, reservar_temporaria, soltar, Reserva};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limites {
@@ -72,25 +72,35 @@ pub fn tar() -> Command {
 }
 
 /// Quantos itens e bytes há sob `p` (o próprio `p` conta como item se for arquivo).
-pub fn medir(p: &Path) -> (u64, u64) {
-    let Ok(meta) = fs::symlink_metadata(p) else { return (0, 0) };
+/// Qualquer erro de leitura vira erro: quem vigia trata como passar do limite.
+pub fn medir(p: &Path) -> io::Result<(u64, u64)> {
+    let meta = fs::symlink_metadata(p)?;
     if !meta.is_dir() {
-        return (1, meta.len());
+        return Ok((1, meta.len()));
     }
-    let mut total = (0, 0);
-    for e in fs::read_dir(p).into_iter().flatten().flatten() {
-        let (i, b) = medir(&e.path());
+    let mut total = (1, 0);
+    for e in fs::read_dir(p)? {
+        let (i, b) = medir(&e?.path())?;
         total = (total.0 + i, total.1 + b);
     }
-    (total.0 + 1, total.1)
+    Ok(total)
 }
 
 /// Roda o tar sem entrada (arquivo com senha falha em vez de esperar). Com `guardar`, devolve até `saida` bytes da
 /// saída e marca `cortado` se passou (parando o tar); sem `guardar`, só conta, e passar de `saida` é erro. `vigiar`
 /// é a pasta ou o arquivo que não pode passar de `bytes` nem de `itens`.
 pub fn rodar(args: &[&str], lim: &Limites, guardar: bool, vigiar: Option<&Path>, erro: &str) -> Result<(String, bool), String> {
+    rodar_de(None, args, lim, guardar, vigiar, erro)
+}
+
+/// Como `rodar`, lendo `fonte` (do começo) pela entrada padrão; o tar recebe o próprio handle, que dá para voltar.
+fn rodar_de(fonte: Option<&fs::File>, args: &[&str], lim: &Limites, guardar: bool, vigiar: Option<&Path>, erro: &str) -> Result<(String, bool), String> {
     let geracao = GERACAO.load(Ordering::SeqCst);
-    let mut filho = tar().args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_| NAO_ACHADO.to_string())?;
+    let entrada = match fonte {
+        Some(mut f) => Stdio::from(f.seek(SeekFrom::Start(0)).and_then(|_| f.try_clone()).map_err(|_| erro.to_string())?),
+        None => Stdio::null(),
+    };
+    let mut filho = tar().args(args).stdin(entrada).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_| NAO_ACHADO.to_string())?;
     let mut saida = filho.stdout.take().ok_or(NAO_ACHADO)?;
     let estourou = Arc::new(AtomicBool::new(false));
     let (teto, sinal) = (lim.saida, estourou.clone());
@@ -121,7 +131,7 @@ pub fn rodar(args: &[&str], lim: &Limites, guardar: bool, vigiar: Option<&Path>,
             Some(Some("parado a pedido"))
         } else if let Some(p) = vigiar.filter(|_| ultima.elapsed() >= Duration::from_secs(1)) {
             ultima = Instant::now();
-            let (itens, bytes) = medir(p);
+            let (itens, bytes) = medir(p).unwrap_or((u64::MAX, u64::MAX));
             let sem_disco = p.parent().is_some_and(|d| livre(d).map_or(true, |n| n < MARGEM_DISCO / 2));
             (itens > lim.itens.max(1) || bytes > lim.bytes || sem_disco).then_some(Some(PASSOU))
         } else {
@@ -148,7 +158,7 @@ pub fn rodar(args: &[&str], lim: &Limites, guardar: bool, vigiar: Option<&Path>,
     let cortou = estourou.load(Ordering::SeqCst);
     // Uma operação rápida pode terminar antes da primeira vigia: confere uma última vez.
     let passou = vigiar.is_some_and(|p| {
-        let (itens, bytes) = medir(p);
+        let (itens, bytes) = medir(p).unwrap_or((u64::MAX, u64::MAX));
         itens > lim.itens.max(1) || bytes > lim.bytes
     });
     match fim {
@@ -254,25 +264,99 @@ fn teto_de_bytes(pasta: &Path, lim: &Limites) -> Result<Limites, String> {
     Ok(Limites { bytes: teto, ..*lim })
 }
 
-/// Extrai `arquivo` numa pasta nova `nome` em `pai`, com todas as conferências; devolve a pasta publicada.
+/// Cópia própria do arquivo compactado, num temporário de `pai`. No Windows o handle fica aberto só para leitura e
+/// só com leitura compartilhada: enquanto ele existe, nenhum programa grava, renomeia ou apaga a cópia.
+pub(crate) struct Copia {
+    reserva: Reserva,
+    pub(crate) arquivo: fs::File,
+    resumo: Vec<u8>,
+}
+
+fn resumo_de(mut f: &fs::File) -> io::Result<Vec<u8>> {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    f.seek(SeekFrom::Start(0))?;
+    let mut bloco = vec![0u8; 1 << 16];
+    loop {
+        match f.read(&mut bloco)? {
+            0 => return Ok(h.finalize().to_vec()),
+            n => h.update(&bloco[..n]),
+        }
+    }
+}
+
+fn abrir_travado(p: &Path) -> io::Result<fs::File> {
+    let mut o = fs::OpenOptions::new();
+    o.read(true);
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::share_mode(&mut o, 1); // FILE_SHARE_READ
+    o.open(p)
+}
+
+pub(crate) fn copia_privada(arquivo: &Path, pai: &Path, lim: &Limites) -> Result<Copia, String> {
+    let abrir = "o Windows não conseguiu abrir este arquivo";
+    let origem = fs::File::open(arquivo).map_err(|_| abrir)?;
+    let mut reserva = reservar_temporaria(pai, false)?;
+    let feito = (|| {
+        let mut destino = reserva.arquivo.take().ok_or(abrir)?;
+        let copiados = io::copy(&mut (&origem).take(lim.bytes + 1), &mut destino).and_then(|n| destino.flush().map(|_| n)).map_err(|_| abrir)?;
+        drop(destino);
+        if copiados > lim.bytes {
+            return Err(PASSOU.to_string());
+        }
+        let arquivo = abrir_travado(&reserva.caminho).map_err(|_| abrir)?;
+        // Conferido já travado: ainda é o objeto criado por esta operação, com os bytes copiados.
+        let resumo = resumo_de(&arquivo).map_err(|_| abrir)?;
+        if id_de(&reserva.caminho) != Some(reserva.id) || arquivo.metadata().map_or(true, |m| m.len() != copiados) {
+            return Err("a cópia do arquivo foi trocada por outro programa".into());
+        }
+        Ok((arquivo, resumo))
+    })();
+    match feito {
+        Ok((arquivo, resumo)) => Ok(Copia { reserva, arquivo, resumo }),
+        Err(e) => {
+            soltar(&reserva);
+            Err(e)
+        }
+    }
+}
+
+/// Extrai `arquivo` numa pasta nova `nome` em `pai`, com todas as conferências; devolve a pasta publicada. O tar nunca
+/// reabre o caminho: as três passadas (listagem, listagem detalhada e extração) leem a mesma cópia travada.
 pub fn extrair(arquivo: &Path, pai: &Path, nome: &str, lim: &Limites) -> Result<PathBuf, String> {
     let _vez = Vez::pegar()?;
-    let arq = caminho_simples(arquivo);
-    let (lista, cortada) = rodar(&["-tf", &arq], lim, true, None, "o Windows não conseguiu abrir este arquivo")?;
+    let lim = teto_de_bytes(pai, lim)?;
+    let copia = copia_privada(arquivo, pai, &lim)?;
+    let feito = extrair_copia(&copia, pai, nome, &lim);
+    let Copia { reserva, arquivo, .. } = copia;
+    drop(arquivo); // destrava, e o temporário só sai se ainda for o nosso
+    soltar(&reserva);
+    feito
+}
+
+pub(crate) fn extrair_copia(copia: &Copia, pai: &Path, nome: &str, lim: &Limites) -> Result<PathBuf, String> {
+    let fonte = Some(&copia.arquivo);
+    let (lista, cortada) = rodar_de(fonte, &["-tf", "-"], lim, true, None, "o Windows não conseguiu abrir este arquivo")?;
     let nomes: Vec<String> = lista.lines().filter(|l| !l.is_empty()).map(str::to_string).collect();
     if cortada || nomes.len() as u64 > lim.itens {
         return Err(PASSOU.into());
     }
     conferir_nomes(&nomes)?;
-    let lim = teto_de_bytes(pai, lim)?;
-    let (detalhada, cortada) = rodar(&["-tvf", &arq], &lim, true, None, "o Windows não conseguiu abrir este arquivo")?;
+    let (detalhada, cortada) = rodar_de(fonte, &["-tvf", "-"], lim, true, None, "o Windows não conseguiu abrir este arquivo")?;
     if cortada {
         return Err(PASSOU.into());
     }
+    // A cópia já ocupa o disco: o que a extração pode gravar é o teto menos ela.
+    let tamanho = copia.arquivo.metadata().map_err(|_| "o Windows não conseguiu abrir este arquivo")?.len();
+    let lim = Limites { bytes: lim.bytes.saturating_sub(tamanho), ..*lim };
     conferir_tipos(&detalhada, &nomes, &lim)?;
     let temp = reservar_temporaria(pai, true)?;
-    let feito = rodar(&["-xkf", &arq, "-C", &caminho_simples(&temp.caminho)], &lim, false, Some(&temp.caminho), "o Windows não conseguiu extrair: arquivo com senha, estragado, com itens repetidos ou formato que esta versão do Windows não abre")
-        .and_then(|_| conferir_arvore(&temp.caminho, &lim));
+    let feito = rodar_de(fonte, &["-xkf", "-", "-C", &caminho_simples(&temp.caminho)], &lim, false, Some(&temp.caminho), "o Windows não conseguiu extrair: arquivo com senha, estragado, com itens repetidos ou formato que esta versão do Windows não abre")
+        .and_then(|_| conferir_arvore(&temp.caminho, &lim))
+        .and_then(|_| match resumo_de(&copia.arquivo) {
+            Ok(r) if r == copia.resumo => Ok(()),
+            _ => Err("o arquivo compactado mudou durante a extração".to_string()),
+        });
     if let Err(e) = feito {
         soltar(&temp);
         return Err(e);
@@ -288,7 +372,7 @@ pub fn compactar(item: &Path, pai: &Path, nome_final: &str, formato: &str, lim: 
     let _vez = Vez::pegar()?;
     let lim = teto_de_bytes(pai, lim)?;
     // O arquivo novo fica perto do tamanho do que entra; o que passaria do teto nem começa.
-    if medir(item).1 > lim.bytes {
+    if medir(item).map_or(true, |m| m.1 > lim.bytes) {
         return Err(PASSOU.into());
     }
     let mut temp = reservar_temporaria(pai, false)?;
@@ -423,6 +507,33 @@ pub(crate) mod testes {
         esperado.sort();
         assert_eq!(so(&p), esperado, "nada sobrou das recusadas");
         assert!(!p.parent().unwrap().join("fora.txt").exists() && !p.parent().unwrap().join("filho.txt").exists());
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
+    #[ignore = "usa o tar do sistema; roda no job do exe"]
+    fn extrai_da_copia_travada_mesmo_se_o_arquivo_mudar() {
+        let _s = serie();
+        let p = pasta("copia");
+        fs::write(p.join("a.tar"), tar_manual(&[("ok.txt", b'0', b"abc", "")])).unwrap();
+        let copia = copia_privada(&p.join("a.tar"), &p, &PADRAO).unwrap();
+        // O original trocado depois da conferência não chega ao tar.
+        fs::write(p.join("a.tar"), tar_manual(&[("atalho", b'2', b"", "C:/Windows"), ("atalho/x.txt", b'0', b"x", "")])).unwrap();
+        let alvo = extrair_copia(&copia, &p, "a", &PADRAO).unwrap();
+        assert_eq!(so(&alvo), ["ok.txt"]);
+        // A própria cópia: o Windows não deixa gravar; fora dele, a conferência do fim recusa antes de publicar.
+        let gravar = fs::OpenOptions::new().append(true).open(&copia.reserva.caminho);
+        if cfg!(windows) {
+            assert!(gravar.is_err());
+        } else {
+            gravar.unwrap().write_all(&[0u8; 512]).unwrap();
+            assert!(extrair_copia(&copia, &p, "b", &PADRAO).is_err());
+            assert!(!p.join("b").exists());
+        }
+        let Copia { reserva, arquivo, .. } = copia;
+        drop(arquivo);
+        soltar(&reserva);
+        assert_eq!(so(&p), ["a", "a.tar"], "a cópia e o temporário saíram");
         let _ = fs::remove_dir_all(&p);
     }
 
