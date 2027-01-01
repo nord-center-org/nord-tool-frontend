@@ -110,3 +110,11 @@ test('a prioridade (uso e favoritos) escolhe o que entra antes do limite', () =>
   assert.equal(achados.length, MAX_PROGRAMAS);
   assert.equal(achados[0].titulo, 'Programa 17', 'o mais usado entra mesmo fora dos primeiros 5');
 });
+
+test("perfis de trabalho aparecem pelo nome ou por um item (E050)", () => {
+  const perfis = [{ id: "eng", nome: "Modo Engenharia", itens: ["AutoCAD 2025", "Diário de obras"] }, { id: "dev", nome: "Modo Dev", itens: ["Visual Studio Code"] }];
+  assert.deepEqual(resultadosDaPaleta("engenharia", grupos, [], [], () => 0, perfis), [{ tipo: "perfil", titulo: "Modo Engenharia", id: "eng", motivo: "" }]);
+  assert.deepEqual(resultadosDaPaleta("autocad", grupos, [], [], () => 0, perfis), [{ tipo: "perfil", titulo: "Modo Engenharia", id: "eng", motivo: "tem AutoCAD 2025" }]);
+  assert.deepEqual(resultadosDaPaleta("modo", grupos, [], [], () => 0, perfis).map(r => r.titulo), ["Modo Engenharia", "Modo Dev"]);
+  assert.equal(resultadosDaPaleta("", grupos, [], [], () => 0, perfis).some(r => r.tipo === "perfil"), false);
+});

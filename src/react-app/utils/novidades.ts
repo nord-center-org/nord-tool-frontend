@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-perfis-na-paleta",
+    data: "2027-01-01",
+    titulo: "Perfis na paleta",
+    texto: "A paleta (Ctrl+K, ou Alt+Espaço no Exe) agora acha os perfis de trabalho pelo nome ou por um programa ou tela deles, e abre a prévia do perfil para você confirmar.",
+    onde: { rotulo: "Ferramentas → Perfis de trabalho", caminho: "/ferramentas/perfis" },
+  },
+  {
     id: "2027-01-01-perfis-de-trabalho",
     data: "2027-01-01",
     titulo: "Perfis de trabalho",

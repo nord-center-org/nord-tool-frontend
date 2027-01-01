@@ -9,7 +9,12 @@ export type ResultadoPaleta =
   | { tipo: "programa"; titulo: string; caminho: string }
   | { tipo: "arquivo"; titulo: string; pasta: string; caminho: string }
   | { tipo: "conta"; titulo: string; valor: string }
-  | { tipo: "conversao"; titulo: string; valor: string };
+  | { tipo: "conversao"; titulo: string; valor: string }
+  | { tipo: "perfil"; titulo: string; id: string; motivo: string };
+
+/** Um perfil de trabalho (E048) como a paleta procura: o nome e os nomes das telas e dos programas dele (E050). */
+export interface PerfilNaPaleta { id: string; nome: string; itens: string[] }
+export const MAX_PERFIS_PALETA = 3;
 
 export const MAX_TELAS = 8;
 export const MAX_PROGRAMAS = 5;
@@ -168,7 +173,7 @@ export function converter(texto: string): { valor: number; de: string; para: str
  */
 export function resultadosDaPaleta(
   termo: string, grupos: GrupoNavegacao[], programas: ProgramaDoWindows[] = [], arquivos: ArquivoDoWindows[] = [],
-  prioridade: (r: ResultadoPaleta) => number = () => 0,
+  prioridade: (r: ResultadoPaleta) => number = () => 0, perfis: PerfilNaPaleta[] = [],
 ): ResultadoPaleta[] {
   const saida: ResultadoPaleta[] = [];
   const conta = calcular(termo);
@@ -186,6 +191,12 @@ export function resultadosDaPaleta(
     saida.push(...primeiros(telas, MAX_TELAS));
     const palavras = normalizarBusca(termo).split(/\s+/).filter(Boolean);
     if (palavras.length > 0) {
+      const bate = (t: string) => palavras.every(w => normalizarBusca(t).includes(w));
+      saida.push(...perfis.flatMap((p): ResultadoPaleta[] => {
+        if (bate(p.nome)) return [{ tipo: "perfil", titulo: p.nome, id: p.id, motivo: "" }];
+        const item = p.itens.find(bate);
+        return item ? [{ tipo: "perfil", titulo: p.nome, id: p.id, motivo: `tem ${item}` }] : [];
+      }).slice(0, MAX_PERFIS_PALETA));
       const achados: ResultadoPaleta[] = programas.filter(p => palavras.every(w => normalizarBusca(p.nome).includes(w)))
         .map(p => ({ tipo: "programa", titulo: p.nome, caminho: p.caminho }));
       saida.push(...primeiros(achados, MAX_PROGRAMAS));

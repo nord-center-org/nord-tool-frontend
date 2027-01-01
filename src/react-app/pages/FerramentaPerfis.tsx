@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { LayoutGrid, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { invocadorExe } from "@/react-app/utils/appExe";
@@ -26,6 +26,16 @@ function Perfis({ conta }: { conta: number }) {
   const [nomeNovo, setNomeNovo] = useState("");
   const [confirmar, setConfirmar] = useState<"abrir" | "apagar" | "padrao" | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+
+  // Vindo da paleta (E050): escolhe o perfil e mostra a prévia do que ele abre, que ainda pede confirmação.
+  useEffect(() => {
+    const id = params.get("abrir");
+    if (!id) return;
+    const i = perfis.findIndex(p => p.id === id);
+    if (i >= 0) { setAtual(i); setConfirmar("abrir"); } else setAviso("Esse perfil não existe mais neste aparelho.");
+    setParams({}, { replace: true });
+  }, [params, perfis, setParams]);
 
   const grupos = useMemo(() => gruposPermitidos(GRUPOS_NAVEGACAO, p => podeAbrirRota(usuario?.permissoes, p)), [usuario]);
   const permitidas = useMemo(() => new Set(grupos.flatMap(g => g.items.map(i => i.path))), [grupos]);
