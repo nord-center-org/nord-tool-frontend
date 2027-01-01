@@ -17,6 +17,7 @@ import { JOGOS } from "@/react-app/utils/games/catalogo";
 import { JOGAVEIS } from "@/react-app/utils/games/registroJogos";
 import { lerAvatar } from "@/react-app/utils/avatar";
 import { EmissorEntradaRede, permiteEntradaDireta } from "@/react-app/utils/games/entradaRede";
+import { ecoLatenciaDoCelular } from "@/react-app/components/games/rede/diagnosticoSala";
 import { CONTROLE_SOLTO, lerAviso, mesmaEntrada, normalizarCodigo, type EntradaControle, type JogadorSala, type MaoPrivada } from "@/react-app/utils/games/sala";
 import MaoNoCelular from "@/react-app/components/games/jogos/cartas/MaoNoCelular";
 import { gamesService, salasService, type GameRegistro } from "@/react-app/services/GamesService";
@@ -73,6 +74,7 @@ export default function GamesControlePage() {
     } else if (m.t === "host") {
       const d = (m.d && typeof m.d === "object" ? m.d : {}) as Record<string, unknown>;
       if(d.k==="entradaDiretaOk"){const atual=modoDireto.current?emissor.current:null;if(atual&&d.geracao===atual.geracao)confirmado.current=atual.geracao;return;}
+      const eco=ecoLatenciaDoCelular(d);if(eco){if(modoDireto.current)cliente.current?.enviar(eco);return;}
       if (d.k === "rtc") { void receptor.current?.receberSinal(d); return; }
       if (d.k === "quadro") { entregarQuadro(d); return; }
       if (d.k === "partida") { const p = lerPartida(d); if (p) { setRodadaEmCurso(false); setPartidaEsp(p); if (p.jogo === "arkanoid") setVerJogo(true); else if (p.soControle) setVerJogo(false); } return; }
