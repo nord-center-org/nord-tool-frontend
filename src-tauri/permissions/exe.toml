@@ -141,3 +141,8 @@ commands.allow = ["topo_estado", "topo_soltar"]
 identifier = "allow-rede"
 description = "Mede o ping até o roteador, o DNS e um endereço público, e o tempo para resolver um nome, no teste de rede. Não muda nada na rede."
 commands.allow = ["rede_diagnosticar"]
+
+[[permission]]
+identifier = "allow-smart"
+description = "Pergunta ao Windows, sem administrador e sem ler nem gravar os discos, o modelo, a ligação e a saúde SMART de cada disco físico. O número de série não é lido."
+commands.allow = ["smart_ler"]

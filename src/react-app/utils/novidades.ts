@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-saude-dos-discos",
+    data: "2027-01-01",
+    titulo: "Saúde dos discos e alerta de backup",
+    texto: "No NordTool para Windows, a Saúde do PC agora mostra a saúde de cada disco, com temperatura, desgaste do SSD e setores ruins, e avisa quando é hora de fazer backup. Ela só olha os discos, sem administrador.",
+    onde: { rotulo: "Ferramentas → Saúde do PC", caminho: "/ferramentas/saude-pc" },
+  },
+  {
     id: "2027-01-01-velocidade-da-internet",
     data: "2027-01-01",
     titulo: "Medir a velocidade da internet",

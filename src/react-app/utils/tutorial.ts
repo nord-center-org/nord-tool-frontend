@@ -68,7 +68,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/analisador-disco": "No NordTool para Windows, o que ocupa espaço numa pasta: mapa por tamanho e a lista dos maiores arquivos, só lendo.",
   "/ferramentas/hardware": "No NordTool para Windows, as peças do computador, os discos e os programas instalados, só lendo, com exportação em HTML e CSV.",
   "/ferramentas/fixar-topo": "No NordTool para Windows, Win + Ctrl + T deixa a janela da frente sempre por cima das outras, e o mesmo atalho solta.",
-  "/ferramentas/saude-pc": "No NordTool para Windows, disco, inicialização, atualizações e Defender numa tela, com o que pede atenção e o que fazer, só olhando.",
+  "/ferramentas/saude-pc": "No NordTool para Windows, disco, saúde dos discos, inicialização, atualizações e Defender numa tela, com o que pede atenção e o que fazer, só olhando.",
   "/ferramentas/teste-rede": "No NordTool para Windows, o ping até o roteador, o DNS e a internet, com o diagnóstico de onde a conexão para.",
   "/ferramentas/wifi": "No NordTool para Windows, as redes Wi-Fi ao redor com sinal, canal e segurança, e o canal menos disputado, só olhando.",
   "/ferramentas/editor-pdf": "Abre PDFs do aparelho para reorganizar páginas, inserir imagens de assinatura e baixar uma cópia.",
@@ -703,6 +703,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       { titulo: "Quatro áreas", texto: "Disco, inicialização, atualizações e Defender aparecem com Tudo certo, Atenção ou Sem dados, e uma frase do que fazer. Funciona só no NordTool para Windows." },
       { titulo: "Só olha", texto: "A tela não muda nada no computador. Conferir de novo lê tudo outra vez, por exemplo depois de reiniciar." },
+      { titulo: "Saúde dos discos", texto: "Cada disco mostra o que ele mesmo conta: temperatura, desgaste do SSD e setores ruins. Faça backup agora aparece quando o disco avisa que pode falhar. Discos USB às vezes não contam, e aí fica Sem dados." },
       ajudaNoCanto("Saúde do PC"),
     ],
   },

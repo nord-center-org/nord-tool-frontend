@@ -1,15 +1,54 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, HeartPulse, HelpCircle, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, HardDrive, HeartPulse, HelpCircle, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
-import { avaliar, lerSaude, type Estado, type Saude } from "@/react-app/utils/saudePc";
+import { avaliar, lerSaude, type Saude } from "@/react-app/utils/saudePc";
+import { avaliarDisco, lerSmart, nomeDisco, type DiscoSmart, type EstadoDisco } from "@/react-app/utils/smart";
 
-const ICONE: Record<Estado, { Icone: typeof CheckCircle2; cor: string; rotulo: string }> = {
+const ICONE: Record<EstadoDisco, { Icone: typeof CheckCircle2; cor: string; rotulo: string }> = {
   ok: { Icone: CheckCircle2, cor: "text-emerald-600", rotulo: "Tudo certo" },
   atencao: { Icone: AlertTriangle, cor: "text-amber-600", rotulo: "Atenção" },
   sem: { Icone: HelpCircle, cor: "text-slate-400", rotulo: "Sem dados" },
+  backup: { Icone: ShieldAlert, cor: "text-red-600", rotulo: "Faça backup agora" },
 };
+
+type Invocar = NonNullable<ReturnType<typeof invocadorExe>>;
+
+/** Saúde SMART de cada disco físico (E053). Lê de novo a cada "Conferir de novo" da tela. */
+function SecaoDiscos({ exe, rodada }: { exe: Invocar; rodada: number }) {
+  const [discos, setDiscos] = useState<DiscoSmart[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    let vale = true;
+    setErro(null);
+    exe("smart_ler")
+      .then(v => { if (!vale) return; const d = lerSmart(v); if (d) setDiscos(d); else setErro("A resposta do Exe veio num formato estranho."); })
+      .catch(e => { if (vale) setErro(typeof e === "string" ? e : "Não deu para ler a saúde dos discos."); });
+    return () => { vale = false; };
+  }, [exe, rodada]);
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700"><HardDrive className="h-5 w-5 text-blue-600" aria-hidden />Saúde dos discos</h2>
+      {erro && <p role="alert" className="mt-1 text-sm text-red-700">{erro}</p>}
+      {!erro && !discos && <p className="mt-1 text-sm text-slate-500">Conferindo…</p>}
+      {discos && !discos.length && <p className="mt-1 text-sm text-slate-500">O Windows não mostrou nenhum disco.</p>}
+      <ul className="mt-2 space-y-2">
+        {discos?.map(d => {
+          const a = avaliarDisco(d);
+          const { Icone, cor, rotulo } = ICONE[a.estado];
+          return (
+            <li key={d.numero} className="text-sm">
+              <p className="flex items-center gap-2 font-bold text-slate-700"><Icone className={`h-4 w-4 ${cor}`} aria-hidden />{nomeDisco(d)}<span className={`ml-auto text-xs ${cor}`}>{rotulo}</span></p>
+              <p className="text-slate-600">{a.frase}</p>
+              {a.detalhes && <p className="text-xs text-slate-400">{a.detalhes}</p>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 /** Saúde do PC (SPEC-40 E034): disco, inicialização, atualizações e Defender numa tela. Só lê; não muda nada. */
 export default function FerramentaSaudePc() {
@@ -17,12 +56,14 @@ export default function FerramentaSaudePc() {
   const [saude, setSaude] = useState<Saude | null>(null);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [rodada, setRodada] = useState(0);
   // Resposta de uma leitura antiga (ou depois de sair da tela) não muda a tela.
   const vez = useRef(0);
 
   const ler = useCallback(() => {
     if (!exe) return;
     const n = ++vez.current;
+    setRodada(r => r + 1);
     setLendo(true);
     setErro(null);
     exe("saude_ler")
@@ -96,6 +137,7 @@ export default function FerramentaSaudePc() {
           )}
         </>
       )}
+      <SecaoDiscos exe={exe} rodada={rodada} />
     </div>
   );
 }
