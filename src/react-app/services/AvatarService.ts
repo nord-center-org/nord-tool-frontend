@@ -7,7 +7,7 @@ export interface AvatarUsuario {
 const BASE = "/avatares";
 
 export const avatarService = {
-  meu: () => apiFetch<AvatarUsuario>(`${BASE}/meu`),
+  meu: (signal?:AbortSignal) => apiFetch<AvatarUsuario>(`${BASE}/meu`,{signal,cache:"no-store"}),
   salvar: (dsConfig: string) => apiFetch<AvatarUsuario>(`${BASE}/meu`, { method: "PUT", body: JSON.stringify({ dsConfig }) }),
   equipe: async () => (await apiFetch<AvatarUsuario[]>(`${BASE}/equipe`)) ?? [],
   /** v3: quem anuncia as novidades (primeiro nome e avatar); null = o mascote Lugia Nexus. */

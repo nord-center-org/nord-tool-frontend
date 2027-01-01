@@ -58,7 +58,8 @@ import TutorialCurtoAcesso from "@/react-app/components/games/central/TutorialCu
 import {salaAceitaParaConvite} from "@/react-app/utils/games/convite";
 import ModoTela from "@/react-app/components/games/central/ModoTela";
 import FundoGamer from "@/react-app/components/games/central/FundoGamer";
-import AvatarCorpo from "@/react-app/components/games/central/AvatarCorpo";
+import PerfilGames from "@/react-app/components/games/central/PerfilGames";
+import {avatarContaGames} from "@/react-app/utils/games/perfilGames";
 import ConfigPartida from "@/react-app/components/games/central/ConfigPartida";
 import MenuArcade, { BotaoPaddock } from "@/react-app/components/games/central/MenuArcade";
 import { configPadrao, ehJogavel, modoEfetivo, MODOS_COPA_RAPIDA, type ConfigJogo } from "@/react-app/utils/games/registroJogos";
@@ -247,7 +248,8 @@ export default function GamesPage() {
     ? { ...filtrosSalvos, plataforma: "" } : filtrosSalvos, [filtrosSalvos, podeEmular]);
   const {favoritos,alternarFavorito}=useFavoritosGames(dono);
   const [aberto, setAberto] = useState<Jogo | null>(null);
-  const [meuAvatar, setMeuAvatar] = useState<{ dsConfig: string | null; idUsuario: number } | null>(null);
+  const [avatarRecebido, setMeuAvatar] = useState<{ dsConfig: string | null; idUsuario: number } | null>(null);
+  const meuAvatar=useMemo(()=>avatarContaGames(usuario?.id,avatarRecebido),[usuario?.id,avatarRecebido]);
   const [partida, setPartida] = useState<Partida | null>(null);
   const partidaAtualRef=useRef(partida);partidaAtualRef.current=partida;
   const [estadoEvento,setEstadoEvento]=useState<{carregando?:boolean;mensagem?:string;repetir?:()=>void}>({});
@@ -413,10 +415,13 @@ export default function GamesPage() {
   const vagasDaArenaBombas = useRef<VagaBombas[]>([]);
 
   useEffect(() => {
-    avatarService.meu().then(a => a && setMeuAvatar({ dsConfig: a.dsConfig, idUsuario: a.idUsuario })).catch(() => {
-      if (usuario) setMeuAvatar({ dsConfig: null, idUsuario: usuario.id });
-    });
-  }, [usuario]);
+    const id=usuario?.id;if(!id)return;
+    const ctrl=new AbortController();
+    avatarService.meu(ctrl.signal).then(a=>{
+      if(!ctrl.signal.aborted&&a?.idUsuario===id)setMeuAvatar({dsConfig:a.dsConfig,idUsuario:id});
+    }).catch(()=>{if(!ctrl.signal.aborted)setMeuAvatar({dsConfig:null,idUsuario:id});});
+    return()=>ctrl.abort();
+  }, [usuario?.id]);
 
   const recentesChaves=useMemo(()=>new Set(recentes.map(j=>j.chave)),[recentes]);
   const lista=useMemo(()=>filtrarJogos(JOGOS_DA_VITRINE,filtros,favoritos,recentesChaves),[filtros,favoritos,recentesChaves]);
@@ -1392,12 +1397,7 @@ export default function GamesPage() {
             </div>
           </div>
           <BotaoConfigGames onClick={() => setPainelControles(true)} />
-          {meuAvatar && (
-            <span className="flex items-end gap-2 rounded-2xl bg-white/5 px-3 pt-1 ring-1 ring-white/10">
-              <AvatarCorpo config={avatarDaVaga(0, meuAvatar)} altura={48} />
-              <span className="pb-2 text-sm font-black">{usuario?.nome?.split(" ")[0]}</span>
-            </span>
-          )}
+          {meuAvatar&&usuario&&<PerfilGames key={dono} nome={usuario.nome} avatar={meuAvatar}/>}
         </header>
 
         <nav aria-label="Seções do Nord Games" className="ng-central-nav flex gap-1.5 border-b border-white/10 pb-2">
