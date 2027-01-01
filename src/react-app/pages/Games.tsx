@@ -631,7 +631,7 @@ export default function GamesPage() {
       if (v.controle !== undefined) transmissor.current?.partida(v.controle, { jogo, modo, cenario, vagas: vagasEspelho, eu: i, vitoriasParaVencer: vitorias, numero, soControle: modoTela && jogo !== "arkanoid" });
     });
     // Sozinho: cada tentativa é uma partida; Times só com número par.
-    clienteSala.current?.enviar({ t: "fase", emPartida: true });
+    clienteSala.current?.enviar({ t: "fase", emPartida: true, modo });
     registrarNativo(jogo);
     const capitulo=jogo==="limiar"&&modo==="expedicao"?(wilddraw?.capitulo??campanha):undefined;
     const sementeWilddraw=jogo==="limiar"?(capitulo?.raiz??wilddraw?.evento?.semente??Math.floor(Math.random()*0x100000000)):undefined;
