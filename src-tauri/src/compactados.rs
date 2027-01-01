@@ -503,12 +503,10 @@ mod testes {
         let _ = fs::remove_dir_all(&raiz);
     }
 
-    /// Registro em memória: valores por (chave, nome); chaves "criadas" existem enquanto têm valor ou subchave.
-    /// `falhar_desde`: a partir da escrita número N, toda escrita falha (para testar a compensação falhando também).
+    /// Registro em memória: valores por (chave, nome). `falhar_desde`: a partir da escrita número N, toda escrita falha (para testar a compensação falhando também).
     #[derive(Default)]
     struct Memoria {
         v: std::collections::BTreeMap<(String, String), String>,
-        vazias: std::collections::BTreeSet<String>,
         negadas: std::collections::BTreeSet<String>,
         escritas: usize,
         falhar_em: Option<usize>,
@@ -518,7 +516,8 @@ mod testes {
     impl Memoria {
         fn conta(&mut self) -> Result<(), String> {
             self.escritas += 1;
-            if Some(self.escritas) == self.falhar_em || self.falhar_desde.is_some_and(|n| self.escritas >= n) { Err("falha simulada".into()) } else { Ok(()) }
+            let falha = Some(self.escritas) == self.falhar_em || self.falhar_desde.is_some_and(|n| self.escritas >= n);
+            if falha { Err("falha simulada".into()) } else { Ok(()) }
         }
     }
 
@@ -535,14 +534,10 @@ mod testes {
             Ok(())
         }
         fn apagar_valor(&mut self, chave: &str, nome: &str) -> Result<(), String> {
-            self.conta()?;
-            self.v.remove(&(chave.to_string(), nome.to_string()));
-            Ok(())
+            self.conta().map(|_| drop(self.v.remove(&(chave.to_string(), nome.to_string()))))
         }
-        fn apagar_se_vazia(&mut self, chave: &str) -> Result<(), String> {
-            self.conta()?;
-            self.vazias.insert(chave.to_string());
-            Ok(())
+        fn apagar_se_vazia(&mut self, _chave: &str) -> Result<(), String> {
+            self.conta()
         }
     }
 
@@ -611,10 +606,8 @@ mod testes {
     #[test]
     fn identidade_da_instalacao_e_estavel() {
         let p = std::env::temp_dir().join(format!("nordtool-instalacao-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&p);
         let a = instalacao(&p).unwrap();
-        assert_eq!(a.len(), 32);
-        assert_eq!(instalacao(&p).unwrap(), a);
+        assert!(a.len() == 32 && instalacao(&p).unwrap() == a);
         let _ = fs::remove_dir_all(&p);
     }
 
