@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { arteComVersao, CAPAS_JOGOS, HASH_ARTE_JOGOS } from "./capasJogos.ts";
-import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, nomeJogo, permiteConexaoImportada } from "./catalogo.ts";
+import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, destaquesCompletos, filtrarJogos, nomeJogo, permiteConexaoImportada } from "./catalogo.ts";
 
 test("33 jogos, ids únicos, 1 a 8 jogadores", () => {
   assert.equal(JOGOS.length, 33);
@@ -154,3 +154,5 @@ test("E077: conexão e recentes compõem com gênero, vagas e favoritos", () => 
   assert.equal(permiteConexaoImportada("ps2",true,"online"),false);
   assert.equal(permiteConexaoImportada("ps2",true,"local"),true);
 });
+
+test("E078: 31 destaques próprios, curadoria primeiro, ocultos preservados",()=>{const curados=destaquesDaCentral(JOGOS);const todos=destaquesCompletos(JOGOS);assert.equal(todos.length,JOGOS_DA_VITRINE.filter(j=>j.disponivel).length);assert.equal(new Set(todos.map(j=>j.id)).size,todos.length);assert.deepEqual(todos.slice(0,curados.length),curados);assert.equal(todos.some(j=>j.id==="duelo"||j.id==="reliquia"),false);});
