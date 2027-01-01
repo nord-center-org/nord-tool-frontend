@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CORACOES, TEMPO, atinge, escudo, novaPartidaChefao, passoChefao, pontosChefao, type EstadoChefao } from "./chefao.ts";
 import type { Entrada } from "./bombas.ts";
+import { CLIMAS_COLOSSUS, CLIMA_COLOSSUS_W, CLIMA_COLOSSUS_H, pixelsClimaColossus } from "../../components/games/jogos/chefao/luzColossus.ts";
 
 const P: Entrada = { direcao: null, a: false, b: false };
 const parados = (e: EstadoChefao) => e.herois.map(() => P);
@@ -135,4 +136,19 @@ test("Boss Rush: oito bots difíceis terminam três chefes em partida natural se
   const e=novaPartidaChefao({modo:"rush",chefe:"golem",semente:7,jogadores:Array.from({length:8},()=>({bot:"dificil" as const}))});
   while(!e.terminado&&e.passo<TEMPO)passoChefao(e,[]);
   assert.ok(e.terminado&&e.venceram);assert.equal(e.derrotados,3);
+});
+
+
+test("Colossus: luz original por arena, determinística e limitada para o HUD", () => {
+  const mapas = (["golem", "hidra", "maquina"] as const).map(tipo => {
+    const px = pixelsClimaColossus(tipo);
+    assert.equal(px.length, CLIMA_COLOSSUS_W * CLIMA_COLOSSUS_H * 4);
+    assert.deepEqual(px, pixelsClimaColossus(tipo));
+    const alfa = px.filter((_, i) => i % 4 === 3);
+    assert.ok(alfa.some(v => v > 40));
+    assert.ok(alfa.every(v => v <= 92));
+    assert.ok(CLIMAS_COLOSSUS[tipo].ambiente >= 1);
+    return alfa;
+  });
+  assert.notDeepEqual(mapas[0], mapas[1]); assert.notDeepEqual(mapas[1], mapas[2]); assert.notDeepEqual(mapas[0], mapas[2]);
 });
