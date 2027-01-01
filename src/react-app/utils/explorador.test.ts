@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  MAX_ABAS, EXPLORADOR_ESCRITA_DISPONIVEL, chavePastaExplorador, pastaDaSolicitacao, abaAtiva, abrirAba, fecharAba, ehCompactado, filtrarItens, lerAcao, lerConteudo, lerPasta, lerPrevia, pastaDoArquivo, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
+  MAX_ABAS, EXPLORADOR_ESCRITA_DISPONIVEL, chavePastaExplorador, pastaDaSolicitacao, abaAtiva, abrirAba, fecharAba, ehCompactado, filtrarItens, lerAcao, lerConteudo, lerPasta, lerPrevia, pastaDoArquivo, lerPedido, itemDoPedido, lerRaizes, navegar, nomeDaPasta, painelNovo, tamanhoLegivel,
 } from './explorador.ts';
 
 test('contenção: escrita indisponível e resposta antiga nunca alimenta a aba ativa', () => {
@@ -90,4 +90,17 @@ test('arquivo pedido pelo menu de contexto: pasta e nome', () => {
   assert.deepEqual(pastaDoArquivo('C:\\Projeto.zip'), { pasta: 'C:\\', nome: 'Projeto.zip' });
   assert.equal(pastaDoArquivo('Projeto.zip'), null);
   assert.equal(pastaDoArquivo('C:\\pasta\\'), null);
+});
+
+test('pedido do menu: caminho completo, só na aba dele e uma vez', () => {
+  const item = (caminho: string, pasta = false) => ({ nome: caminho.split('\\').pop() ?? '', caminho, pasta, tamanho: 1, modificado: 0 });
+  const docs = [item('C:\\Docs\\Projeto.zip'), item('C:\\Docs\\Outro.zip')];
+  const fotos = [item('C:\\Fotos\\Projeto.zip')];
+  const pedido = { id: 7, caminho: 'C:\\Docs\\Projeto.zip', aba: 3 };
+  assert.equal(itemDoPedido(docs, pedido, 3, new Set())?.caminho, 'C:\\Docs\\Projeto.zip');
+  assert.equal(itemDoPedido(fotos, pedido, 3, new Set()), null, 'mesmo nome em outra pasta não é selecionado');
+  assert.equal(itemDoPedido(docs, pedido, 4, new Set()), null, 'outra aba não usa o pedido');
+  assert.equal(itemDoPedido(docs, pedido, 3, new Set([7])), null, 'consumido, não seleciona de novo');
+  assert.deepEqual(lerPedido({ id: 1, caminho: 'C:\\a.zip' }), { id: 1, caminho: 'C:\\a.zip' });
+  assert.equal(lerPedido('C:\\a.zip'), null, 'texto solto, do formato antigo, não vale');
 });

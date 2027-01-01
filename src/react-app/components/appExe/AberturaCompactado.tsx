@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
 
-import { EXPLORADOR_ESCRITA_DISPONIVEL } from "@/react-app/utils/explorador";
+import { EXPLORADOR_ESCRITA_DISPONIVEL, lerPedido } from "@/react-app/utils/explorador";
 import { invocadorExe } from "@/react-app/utils/appExe";
 
 const EVENTO_EXE = "nordtool:compactado";
@@ -17,8 +17,9 @@ export default function AberturaCompactado() {
     const exe = invocadorExe();
     if (!exe) return;
     const pegar = () => {
-      exe("compactados_pendente").then(c => {
-        if (typeof c === "string" && c) navegar(`/ferramentas/explorador?arquivo=${encodeURIComponent(c)}`);
+      exe("compactados_pendente").then(v => {
+        const p = lerPedido(v);
+        if (p) navegar(`/ferramentas/explorador?arquivo=${encodeURIComponent(p.caminho)}&pedido=${p.id}`);
       }).catch(() => undefined);
     };
     pegar();
