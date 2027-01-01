@@ -2,6 +2,8 @@ import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
 import { criarHudCaos } from "./hudCaos";
 import {criarDesenhoCaos2D,criarMotorCaos2D,placarCaos,vagaCaos} from "./fallbackCaos";
+import { criarEfeitosCaos } from "./efeitosCaos";
+import { IntervalosSomCaos } from "./efeitosCaosRegras";
 import { CameraPersegueCaos, enquadrarMesaCaos, limiteVisaoCaos, mesmaCidadeCaos } from "./cameraCaos";
 import { criarModelosCarroCaos, criarPrediosCaos, geometriaPredioCaos, geometriaCopaCaos, texturaFachadaCaos, texturaAsfaltoCaos, geometriaPavimentoCaos, PILOTO_CAOS, type TipoCarroCaos } from "./modelosCaos";
 import { criarMaterialNord } from "../../render/materiais/materialNordRender";
@@ -143,44 +145,37 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     lista.forEach((m, i) => { m.visible = i < n; });
     return lista;
   };
-  // Marcas de derrapagem e fumaça.
-  const geoMarca = guardar(new THREE.PlaneGeometry(0.5, 0.5)), matMarca = guardar(new THREE.MeshBasicMaterial({ color: "#0a0a0a", transparent: true, opacity: 0.5, depthWrite: false }));
-  const marcas: THREE.Mesh[] = [];
-  let proximaMarca = 0;
-  const geoFumaca = guardar(new THREE.SphereGeometry(0.4, 6, 5));
-  const fumacas: { m: THREE.Mesh; t: number; v: THREE.Vector3 }[] = [];
-  const fumaca = (x: number, z: number, cor: string, n: number, forca: number) => {
-    for (let k = 0; k < n; k++) {
-      const m = new THREE.Mesh(geoFumaca, new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.8 }));
-      m.position.set(x, 0.6, z); cena.add(m);
-      fumacas.push({ m, t: 0, v: new THREE.Vector3((Math.random() - 0.5) * forca, Math.random() * forca, (Math.random() - 0.5) * forca) });
-    }
-  };
+  const vfx=criarEfeitosCaos(renderer,cena),intervalos=new IntervalosSomCaos();
 
   // Câmera: atrás do próprio carro no celular ou com uma pessoa só; senão, a cidade (ou a arena do derby) de cima.
   const seguir=vagaCaos(vagas);
   const cameraPersegue = new CameraPersegueCaos();
   const preferenciaMovimento = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const reduzirVfx=()=>preferenciaMovimento.matches||ganchos.acessibilidade?.().movimento===true||ganchos.acessibilidade?.().flash===true;
   let mesaChave = "";
   const hud = seguir >= 0 ? criarHudCaos(caixa, seguir) : null;
   let fallback:ReturnType<typeof criarDesenhoCaos2D>|null=null;
 
   let estado: EstadoCaos | null = null;
   let pendentes: unknown[] = [];
-  let tempo = 0, tremor = 0;
+  let tempo = 0, tremor = 0, ultimoEfeito=-1;
 
   function efeitosDoPasso(e: EstadoCaos) {
+    if(e.passo<=ultimoEfeito)return;ultimoEfeito=e.passo;
+    vfx.tick(e.passo,e.carros);
+    if(fallback?.tela.style.display!=="none")fallback?.efeitos(e);
+    if(e.carros.some(c=>!c.fora&&c.derrapando&&Math.abs(c.vel)>.12)&&intervalos.permitir("drift",e.passo,24))som.carroDerrapagem();
     for (const ev of e.eventos as EventoCaos[]) {
-      if (ev.tipo === "batida") { if (ev.forca > 0.3) { som.bloco(); fumaca(ev.x, ev.z, "#9ca3af", 4, 3); } }
+      if (ev.tipo === "batida") { if (ev.forca > 0.3) { if(intervalos.permitir("impacto",e.passo,7))som.carroBatida(ev.forca); vfx.impacto(ev.x,ev.z); } }
       else if (ev.tipo === "dano") { if (!vagas[ev.jogador]?.bot) ganchos.vibrarLocal(ev.jogador, 60); if (seguir === ev.jogador) tremor = 0.4; }
-      else if (ev.tipo === "destruido") { som.explosao(2); fumaca(ev.x, ev.z, "#f97316", 16, 6); fumaca(ev.x, ev.z, "#1f2937", 12, 4); ganchos.morte(ev.jogador); }
+      else if (ev.tipo === "destruido") { if(intervalos.permitir("destruido",e.passo,10))som.carroDestruido(); vfx.destruido(ev.x,ev.z); ganchos.morte(ev.jogador); }
       else if (ev.tipo === "preso") { som.alerta(); ganchos.morte(ev.jogador); }
       else if (ev.tipo === "estrela") som.alerta();
       else if (ev.tipo === "pegou") { som.moeda(); if (!vagas[ev.jogador]?.bot) ganchos.vibrarLocal(ev.jogador, 30); }
-      else if (ev.tipo === "entregou") som.powerup();
+      else if (ev.tipo === "entregou") { if(intervalos.permitir("entrega",e.passo,9))som.carroEntrega(); }
       else if (ev.tipo === "posto") som.moeda();
       else if (ev.tipo === "chegou") { if (!vagas[ev.jogador]?.bot) som.vitoria(); }
-      else if (ev.tipo === "nitro") { const c = e.carros[ev.jogador]; fumaca(c.x - Math.cos(c.ang) * 1.4, c.z - Math.sin(c.ang) * 1.4, "#38bdf8", 2, 1); }
+      else if (ev.tipo === "nitro") { const c = e.carros[ev.jogador]; if(c){vfx.nitro(c);if(intervalos.permitir("nitro",e.passo,18))som.carroNitro();} }
     }
   }
 
@@ -191,13 +186,15 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
   try { armazenamento = window.localStorage; } catch { /* ambiente privado */ }
   const ajustarPerfil = (nivel: NivelQualidade) => {
     nord.definirPerfil(PERFIS[nivel], cena);
-    iluminacao.definirBrilho(nivel !== "baixa");
-    try { pos?.definirNivel(nivel); } catch { pos?.destruir(); pos = null; }
+    iluminacao.definirBrilho(nivel !== "baixa"); vfx.perfil(reduzirVfx()?"baixa":nivel);
+    try { pos?.definirNivel(nivel==="media"?"baixa":nivel); } catch { pos?.destruir(); pos = null; }
   };
   const qualidade = new ControleQualidade(armazenamento,
     chaveAparelho(navigator.userAgent, screen.width, screen.height, window.devicePixelRatio || 1), ajustarPerfil);
   ajustarPerfil(qualidade.nivel);
-  try { pos = criarPosNordRender(nord, cena, camera, qualidade.nivel, { cor: luz.cor, bloom: { forca: .23, raio: .22, limiar: 1.05 }, vinheta: { forca: .12, suavidade: .35 } }); }
+  const atualizarMovimento=()=>vfx.perfil(reduzirVfx()?"baixa":qualidade.nivel);
+  preferenciaMovimento.addEventListener("change",atualizarMovimento);
+  try { pos = criarPosNordRender(nord, cena, camera, qualidade.nivel==="media"?"baixa":qualidade.nivel, { cor: luz.cor, bloom: { forca: .23, raio: .22, limiar: 1.05 }, vinheta: { forca: .12, suavidade: .35 } }); }
   catch { pos = null; }
   function atualizarTamanho(dtMs?: number) {
     const w = Math.max(1, caixa.clientWidth - 8), h = Math.max(1, caixa.clientHeight - 8);
@@ -222,9 +219,7 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     cameraPersegue.reiniciar();mesaChave="";
     outros.forEach(o=>{cena.remove(o.g);modelosCarro.descartar(o.g);});outros.clear();
     jogadores.forEach(o=>modelosCarro.reiniciar(o.g));
-    for(const f of fumacas){cena.remove(f.m);(f.m.material as THREE.Material).dispose();}
-    fumacas.length=0;
-    marcas.forEach(m=>cena.remove(m));marcas.length=0;proximaMarca=0;
+    vfx.limpar();intervalos.limpar();ultimoEfeito=-1;fallback?.limpar();
     if(e){montarCidade(e);guardarAnteriores(e);}
     else{janelas?.destruir();janelas=null;prediosModelados?.destruir();prediosModelados=null;grupoCidade.clear();}
   }
@@ -249,6 +244,7 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
       if (!e) return;
       tempo += dt;
       const menosMovimento=preferenciaMovimento.matches||ganchos.acessibilidade?.().movimento===true;
+      atualizarMovimento();
       e.carros.forEach((c, i) => {
         const o = jogadores[i];
         let da = c.ang - o.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -257,13 +253,6 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
         o.g.visible = true;
         o.piloto.visible = !c.fora;
         modelosCarro.animar(o.g,ang,c.vel,dt,c.derrapando,fase==="jogando"&&!c.fora,menosMovimento);
-        if (c.derrapando && !c.fora) {
-          let m = marcas[proximaMarca];
-          if (!m) { m = new THREE.Mesh(geoMarca, matMarca); m.rotation.x = -Math.PI / 2; cena.add(m); marcas.push(m); }
-          m.position.set(x - Math.cos(ang) * 1, 0.03, z - Math.sin(ang) * 1);
-          proximaMarca = (proximaMarca + 1) % 400;
-          if (Math.random() < 0.3) fumaca(x, z, "#d1d5db", 1, 1);
-        }
       });
       for (const c of e.cidadaos) {
         let o = outros.get(c.id);
@@ -311,24 +300,23 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
           mesaChave=chave;
         }
       }
-      for (let k = fumacas.length - 1; k >= 0; k--) {
-        const f = fumacas[k];
-        f.t += dt; f.m.position.addScaledVector(f.v, dt); f.m.scale.setScalar(1 + f.t * 2);
-        (f.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.8 - f.t);
-        if (f.t > 0.8) { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); fumacas.splice(k, 1); }
-      }
+      vfx.passo(dt);
       const agora = performance.now(), dtMs = ultimoQuadro && !document.hidden ? Math.max(0, agora - ultimoQuadro) : 0;
       ultimoQuadro = document.hidden ? 0 : agora;
       qualidade.registrar(dtMs, !document.hidden); atualizarTamanho(dtMs || undefined);
+      // Mídia (PERFIS.media.pos=false) desenha direto: a profundidade real fica ativa para Effekseer.
       let visivel=false;
       if(!nord.contextoPerdido()){
-        try{visivel=pos?.desenhar()??false;}catch{pos?.destruir();pos=null;}
-        if(!visivel)visivel=nord.desenhar(cena,camera);
+        if(qualidade.nivel==="media"){visivel=nord.desenhar(cena,camera);if(visivel)vfx.desenhar(camera);}
+        else{
+          try{visivel=pos?.desenhar()??false;}catch{pos?.destruir();pos=null;}
+          if(!visivel)visivel=nord.desenhar(cena,camera);
+        }
       }
       if(visivel){renderer.domElement.style.display="";if(fallback)fallback.tela.style.display="none";}
       else{
         renderer.domElement.style.display="none";fallback??=criarDesenhoCaos2D(caixa,cidade,seguir);
-        fallback.tela.style.display="";fallback.desenhar(e,tempo);
+        fallback.tela.style.display="";fallback.efeitos(e);fallback.desenhar(e,tempo);
       }
       hud?.desenhar(e, fase === "jogando" || fase === "contagem");
     },
@@ -347,9 +335,10 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
       efeitosDoPasso(e);
     },
     destruir() {
-      fumacas.forEach(f => (f.m.material as THREE.Material).dispose());
+      vfx.destruir();
       descartaveis.forEach(d => d.dispose());
       document.removeEventListener("visibilitychange", reiniciarMedicao);
+      preferenciaMovimento.removeEventListener("change",atualizarMovimento);
       pos?.destruir(); janelas?.destruir(); prediosModelados?.destruir(); iluminacao.destruir(); modelosCarro.destruir(); pedra.destruir(); metal.destruir(); vidro.destruir(); sol.shadow.dispose(); nord.destruir();
       fallback?.destruir();hud?.destruir();
     },

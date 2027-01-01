@@ -110,3 +110,21 @@ test("com vidas misturadas e empate no corte, saem sempre as de menos vida", () 
   assert.equal(conta(0.2), 0, "a de vida 1 tinha de sair");
   assert.equal(conta(0.1), 1, "das duas de vida 2, sai só uma");
 });
+
+test("qualidade invalida usa o limite minimo sem gerar NaN", () => {
+  for (const valor of [-1, 4, 1.5, NaN, Infinity, null, "2"] as unknown as (0 | 1 | 2 | 3)[]) {
+    const s = new SistemaParticulas(valor, 7);
+    assert.equal(s.limiteAtual, LIMITE_POR_NIVEL[0]);
+    for (const p of Object.values(PRESETS)) {
+      assert.equal(quantidadeNoNivel(p, valor), quantidadeNoNivel(p, 0));
+      assert.ok(s.disparar(p, [0, 0, 0], valor) > 0);
+    }
+    s.mudarNivel(3);
+    for (let i = 0; i < 50; i++) s.disparar(PRESETS.explosao, [1, 2, 3], 3);
+    s.mudarNivel(valor);
+    assert.equal(s.quantidade, LIMITE_POR_NIVEL[0]);
+    const buffer = new Float32Array(s.capacidade * FLOATS_POR_PARTICULA);
+    assert.equal(s.escrever(buffer), LIMITE_POR_NIVEL[0]);
+    assert.ok(buffer.every(Number.isFinite));
+  }
+});

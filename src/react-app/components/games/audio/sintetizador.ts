@@ -157,6 +157,16 @@ class Sintetizador {
   // Pulsos autorais de Space Run: timbre eletronicamente sintético no barramento de efeitos.
   pulsoEspacial() { this.tom(950, .09, "triangle", .17, 130); this.tom(410, .045, "square", .06, 160); }
   impactoEspacial() { this.tom(320, .14, "triangle", .19, 70); this.chiado(.13,.13,1450,"lowpass",250); }
+  /** Timbres originais de Caos, só no barramento de efeitos. */
+  carroBatida(forca:number) {
+    const f=Number.isFinite(forca)?Math.max(0,Math.min(1,forca)):0;
+    this.tom(105+f*42,.13,"triangle",.13+f*.11,38);
+    this.chiado(.14+f*.08,.12+f*.12,2700,"bandpass",430);
+  }
+  carroNitro(){this.tom(65,.20,"sawtooth",.10,185);this.chiado(.19,.11,1600,"bandpass",4600);}
+  carroDerrapagem(){this.chiado(.12,.085,3500,"highpass",1250);}
+  carroDestruido(){this.tom(96,.40,"triangle",.23,27);this.chiado(.48,.23,2300,"lowpass",100);}
+  carroEntrega(){this.tom(440,.07,"triangle",.12);this.tom(780,.14,"sine",.14,930,.06);}
   clique() { this.tom(700, 0.04, "square", 0.1, undefined, 0, "interface"); }
   contagem(final = false) { this.tom(final ? 1046 : 523, final ? 0.4 : 0.15, "square", 0.22, undefined, 0, "interface"); }
   alerta() { this.tom(880, 0.12, "square", 0.2, undefined, 0, "interface"); this.tom(660, 0.12, "square", 0.2, undefined, 0.14, "interface"); }

@@ -39,8 +39,13 @@ export const PRESETS: Readonly<Record<string, Preset>> = {
 };
 
 /** Quantas partículas de um disparo entram no nível: no mínimo e no baixo, corta a parte decorativa. */
+/** Fronteira de preferencias persistidas: dados invalidos nunca ampliam a cota. */
+function nivelSeguro(nivel: NivelQualidade): NivelQualidade {
+  return nivel === 1 || nivel === 2 || nivel === 3 ? nivel : 0;
+}
+
 export function quantidadeNoNivel(p: Preset, nivel: NivelQualidade): number {
-  const fator = [1 - p.descartavel * 0.75, 1 - p.descartavel * 0.4, 1, 1][nivel];
+  const fator = [1 - p.descartavel * 0.75, 1 - p.descartavel * 0.4, 1, 1][nivelSeguro(nivel)];
   return Math.max(1, Math.round(p.quantidade * fator));
 }
 
@@ -81,7 +86,7 @@ export class SistemaParticulas {
     this.dados = new Float32Array(this.capacidade * CAMPOS);
     this.cor = new Float32Array(this.capacidade * 3);
     this.rascunho = new Float32Array(this.capacidade);
-    this.limite = LIMITE_POR_NIVEL[nivel];
+    this.limite = LIMITE_POR_NIVEL[nivelSeguro(nivel)];
     this.sorteio = rng(semente);
   }
 
@@ -90,7 +95,7 @@ export class SistemaParticulas {
 
   /** Troca o nível; se o novo limite for menor, as partículas que sobram saem já. */
   mudarNivel(nivel: NivelQualidade): void {
-    this.limite = LIMITE_POR_NIVEL[nivel];
+    this.limite = LIMITE_POR_NIVEL[nivelSeguro(nivel)];
     if (this.vivas > this.limite) this.vivas = this.limite;
   }
 
