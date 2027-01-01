@@ -2,6 +2,7 @@
 import type { Dificuldade, Direcao } from "./bombas.ts";
 
 export const RUN_TPS = 60, RUN_COPA = 120 * RUN_TPS, RUN_CAMPANHA = 240 * RUN_TPS;
+export const RUN_COMBO_TICKS = 320;
 export const RUN_VERSAO = "voo-vertical-v1";
 export type ModoRun = "copa" | "campanha";
 export const SETORES_RUN = ["costa", "ferrovia", "fortaleza"] as const;
@@ -141,7 +142,7 @@ export function passoRun(e0: EstadoRun, ins: EntradaRun[]): EstadoRun {
     if (n.hp > 0) return;
     const anteriores = e.passo < (p.comboAte ?? 0) ? p.combo ?? 0 : 0;
     p.combo = anteriores + 1;
-    p.comboAte = e.passo + 320;
+    p.comboAte = e.passo + RUN_COMBO_TICKS;
     const antes = p.pontos;
     p.pontos += multiplicadorRun(p.combo) * (n.tipo === "nau" ? 450 : n.tipo === "interceptor" ? 80 : 35);
     if (Math.floor(p.pontos/800)>Math.floor(antes/800)) p.pulsos = Math.min(5,p.pulsos+1);
