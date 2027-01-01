@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, CirclePlay, ClipboardCheck, Code2, Dumbbell,
+  AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, CirclePlay, ClipboardCheck, Code2, Database, Dumbbell,
   FileCheck, FileSpreadsheet, FileStack, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
   Cpu, Disc3, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, Ruler, Shapes, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
@@ -32,6 +32,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/caixa-pdf", label: "Caixa de PDF", icon: FileStack, busca: "pdf juntar unir mesclar combinar separar dividir extrair páginas imagem para pdf foto em pdf jpg png pdf para imagem converter" },
       { path: "/ferramentas/colar-limpo", label: "Colar limpo", icon: ClipboardCheck, busca: "colar sem formatação texto limpo tirar espaços quebra de linha pdf copiar maiúsculas minúsculas aspas atalho de texto expandir modelo resposta pronta" },
       { path: "/ferramentas/editor-codigo", label: "Editor de código", icon: Code2, busca: "editor de código texto txt json sql script bat ps1 lisp ini config notepad bloco de notas programação utf-8 ansi" },
+      { path: "/ferramentas/csv-sql", label: "CSV e SQL", icon: Database, busca: "csv sql banco de dados mysql postgresql postgres importar insert create table diagrama tabelas chave estrangeira usuário permissão grant" },
       { path: "/ferramentas/visualizador-office", label: "Visualizador de Office", icon: FileSpreadsheet, busca: "abrir word excel powerpoint docx xlsx xls ods csv pptx documento planilha apresentação slides ler" },
       { path: "/ferramentas/visualizador-dxf", label: "Visualizador DXF", icon: PenTool, busca: "dxf planta cad autocad zwcad desenho camadas medir distância área obra projeto comparar revisão diferença versão croqui rascunho esboço nota comentário foto anotar pdf" },
       { path: "/ferramentas/visualizador-ifc", label: "Visualizador IFC", icon: Boxes, busca: "ifc bim modelo revit archicad propriedades elementos paredes pavimentos quantitativo obra projeto" },
