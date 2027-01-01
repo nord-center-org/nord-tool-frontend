@@ -322,3 +322,4 @@ src/react-app/utils/visualizadorOffice.test.ts
 src/react-app/utils/dxf.test.ts
 src/react-app/utils/dxfComparar.test.ts
 src/react-app/utils/croqui.test.ts
+src/react-app/utils/games/entradaRede.test.ts

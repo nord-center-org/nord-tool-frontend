@@ -35,24 +35,26 @@ export class ClienteSala {
     const ws = new WebSocket(urlDoSocket(API_BASE, window.location.origin, this.ingresso.bilhete));
     this.ws = ws;
     ws.onopen = () => {
+      if(this.ws!==ws||this.encerrado)return;
       this.tentativas = 0;
       this.aoEstado("conectado");
       window.clearInterval(this.ping);
       this.ping = window.setInterval(() => this.enviar({ t: "ping" }), PING_MS);
     };
     ws.onmessage = ev => {
+      if(this.ws!==ws||this.encerrado)return;
       let m: MensagemSala | null = null;
       try { m = JSON.parse(String(ev.data)) as MensagemSala; } catch { /* mensagem estragada: ignora */ }
       if (!m || typeof m.t !== "string") return;
       if (m.t === "fechada") {
-        this.encerrado = true;
+        this.encerrado = true;window.clearInterval(this.ping);window.clearTimeout(this.espera);
         this.aoEstado("fechada", typeof m.motivo === "string" ? m.motivo : undefined);
       }
       this.aoMensagem(m);
     };
     ws.onclose = ev => {
+      if(this.ws!==ws||this.encerrado)return;
       window.clearInterval(this.ping);
-      if (this.ws !== ws || this.encerrado) return;
       if (ev.reason === "Conectado em outro aparelho" || ev.reason === "Saiu da sala") {
         this.encerrado = true;
         this.aoEstado("fechada", ev.reason);
