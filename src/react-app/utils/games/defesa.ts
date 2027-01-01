@@ -151,12 +151,22 @@ function soltarCristal(e: EstadoDefesa) {
   }
 }
 
+/** Prévia derivada, sem consumir RNG nem adiantar a onda. Tipos são possibilidades, não uma lista sorteada. */
+export function previsaoDefesa(e:Pick<EstadoDefesa,"modo"|"meta"|"onda"|"jogadores">,onda=e.onda+1){
+  const quantidade=Math.round((6+onda*2.5)*(.8+.2*e.jogadores.length));
+  const chefe=e.modo==="cooperativo"?onda===e.meta:onda%5===0;
+  const tipos:TipoInimigo[]=["normal"];
+  if(onda>=2)tipos.push("rapido");
+  if(onda>=4)tipos.push("blindado");
+  if(chefe)tipos.push("chefe");
+  return {onda,quantidade,chefe,tipos};
+}
 function comecarOnda(e: EstadoDefesa) {
   e.onda++;
   e.fase = "onda";
-  const n = e.jogadores.length;
-  e.paraSurgir = Math.round((6 + e.onda * 2.5) * (0.8 + 0.2 * n));
-  e.chefePendente = e.modo === "cooperativo" ? e.onda === e.meta : e.onda % 5 === 0;
+  const previa=previsaoDefesa(e,e.onda);
+  e.paraSurgir=previa.quantidade;
+  e.chefePendente=previa.chefe;
   e.proximoSurgir = e.passo + 20;
   e.eventos.push({ tipo: "onda", onda: e.onda, chefe: e.chefePendente });
 }
@@ -256,17 +266,18 @@ function passoBalas(e: EstadoDefesa) {
 }
 
 /** B: no ponto de obra ergue ou melhora a torre; fora dele troca a torre escolhida. */
-export function usar(e: EstadoDefesa, j: Engenheiro) {
-  const ponto = PONTOS_OBRA.findIndex(p => dist(p, j) < RAIO_OBRA);
+export const pontoDeObra = (j: {x:number;y:number}) => PONTOS_OBRA.findIndex(p=>dist(p,j)<RAIO_OBRA);
+export function usar(e: EstadoDefesa, j: Engenheiro): boolean {
+  const ponto = pontoDeObra(j);
   if (ponto < 0) {
     j.escolha = TIPOS_TORRE[(TIPOS_TORRE.indexOf(j.escolha) + 1) % TIPOS_TORRE.length];
     e.eventos.push({ tipo: "escolha", jogador: j.id, torre: j.escolha });
-    return;
+    return true;
   }
   const t = e.torres.find(x => x.ponto === ponto);
-  if (t && t.nivel >= 3) return;
+  if (t && t.nivel >= 3) return false;
   const preco = t ? precoMelhoria(t.nivel) : TORRES[j.escolha].preco;
-  if (e.ouro < preco) { e.eventos.push({ tipo: "semOuro", jogador: j.id }); return; }
+  if (e.ouro < preco) { e.eventos.push({ tipo: "semOuro", jogador: j.id }); return false; }
   e.ouro -= preco;
   j.obras++;
   j.pontos += preco;
@@ -274,6 +285,7 @@ export function usar(e: EstadoDefesa, j: Engenheiro) {
   else e.torres.push({ ponto, tipo: j.escolha, nivel: 1, dono: j.id, recarga: 0, mira: 0 });
   const feita = t ?? e.torres[e.torres.length - 1];
   e.eventos.push({ tipo: "obra", jogador: j.id, ponto, torre: feita.tipo, nivel: feita.nivel });
+  return true;
 }
 
 function andar(j: Engenheiro, dx: number, dy: number) {
@@ -319,6 +331,14 @@ export function decisaoDoBot(e: EstadoDefesa, j: Engenheiro): { mover: { x: numb
 
 // ---------------------------------------------------------------- passo
 
+/** Controles contínuos: mesma velocidade máxima, direção de tiro unitária e sanidade dos eixos. */
+export function vetorEntradaDefesa(ent:Entrada){
+  const v=ent.direcao?VETOR[ent.direcao]:{x:0,y:0};
+  const eixo=(x:number|undefined,base:number)=>x===undefined?base:Number.isFinite(x)?Math.max(-1,Math.min(1,x)):0;
+  const x=eixo(ent.eixoX,v.x),y=eixo(ent.eixoY,v.y),m=Math.max(1,Math.hypot(x,y));
+  return {x:x/m,y:y/m};
+}
+
 export function passoDefesa(e: EstadoDefesa, entradas: Entrada[]) {
   e.eventos = [];
   if (e.terminado) return;
@@ -330,6 +350,9 @@ export function passoDefesa(e: EstadoDefesa, entradas: Entrada[]) {
   }
   const maxCristais = 4 + Math.ceil(e.jogadores.length / 2);
   if (e.passo >= e.proximoCristal) { e.proximoCristal = e.passo + 4 * 60; if (e.cristais.length < maxCristais) soltarCristal(e); }
+  // Cada ponto aceita no máximo uma ação de construção/melhoria bem-sucedida por tick.
+  // Antes de reservar, a tentativa é validada pelo mesmo saldo do time; não há débito em duplicidade.
+  const pontosUsados=new Set<number>();
   for (const j of e.jogadores) {
     j.recarga = Math.max(0, j.recarga - 1);
     let b: boolean;
@@ -341,11 +364,16 @@ export function passoDefesa(e: EstadoDefesa, entradas: Entrada[]) {
       b = d.b;
     } else {
       const ent = entradas[j.id] ?? { direcao: null, a: false, b: false };
-      if (ent.direcao) { const v = VETOR[ent.direcao]; j.mira = v; andar(j, v.x * 0.09, v.y * 0.09); }
+      const v=vetorEntradaDefesa(ent),m=Math.hypot(v.x,v.y);
+      if(m>.001){j.mira={x:v.x/m,y:v.y/m};andar(j,v.x*.09,v.y*.09);}
       if (ent.a && j.recarga === 0) atirar(e, j, miraAssistida(e, j));
       b = ent.b;
     }
-    if (b && !j.bAnterior) usar(e, j);
+    if (b && !j.bAnterior) {
+      const ponto=pontoDeObra(j);
+      if(ponto<0)usar(e,j);
+      else if(!pontosUsados.has(ponto)&&usar(e,j))pontosUsados.add(ponto);
+    }
     j.bAnterior = b;
     // Cristal debaixo do pé vai para o ouro do time.
     const c = e.cristais.find(x => dist(x, j) < RAIO_COLETA);

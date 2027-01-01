@@ -56,6 +56,7 @@ src/react-app/components/games/jogos/espacial/movimentoSpaceRun.test.ts
 src/react-app/components/games/jogos/espacial/efeitosSpaceRun.test.ts
 src/react-app/utils/games/torres.test.ts
 src/react-app/utils/games/defesa.test.ts
+src/react-app/components/games/jogos/defesa/visualDefesa.test.ts
 src/react-app/utils/games/pescaria.test.ts
 src/react-app/utils/games/mineracao.test.ts
 src/react-app/utils/games/kart.test.ts

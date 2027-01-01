@@ -1,4 +1,5 @@
 import * as T from "three";
+import { criarNordRender } from "../../render/nordRender";
 import { CORES_CABELO, PELES } from "@/react-app/utils/avatar";
 import { ALTURA, BASE, ESTRADA, LARGURA, PONTOS_OBRA, VIDA_BASE, distEstrada, type EstadoDefesa, type TipoInimigo, type TipoTorre } from "@/react-app/utils/games/defesa";
 import { CORES_JOGADORES } from "../../central/sprites";
@@ -22,12 +23,10 @@ export function posicaoDefesa(atual:Pos,anterior:Pos|undefined,alfa:number){
 }
 
 export function criarCenaTowerDefense(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:VagaJogo[],mapa:MapaDefesa) {
-  let render:T.WebGLRenderer;
-  try{ render=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:"low-power"}); }
-  catch{ return null; }
-  const tela=render.domElement, c=CORES[mapa];
+  const recurso=criarNordRender({alpha:false,antialias:true,powerPreference:"low-power",sombras:false,exposicao:1.13,orcamentoPixels:1_130_000,escalaMaxima:1.54});
+  if(!recurso)return null;
+  const nord=recurso,tela=nord.tela,c=CORES[mapa];
   tela.style.cssText=hud.style.cssText;tela.setAttribute("aria-hidden","true");caixa.insertBefore(tela,hud);
-  render.outputColorSpace=T.SRGBColorSpace;render.toneMapping=T.ACESFilmicToneMapping;render.toneMappingExposure=1.13;
   const cena=new T.Scene();cena.background=new T.Color(c.fundo);
   const cam=new T.OrthographicCamera(-LARGURA/2,LARGURA/2,ALTURA/2,-ALTURA/2,.1,170);
   const alvo=new T.Vector3(LARGURA/2,0,Z(ALTURA/2));
@@ -211,21 +210,19 @@ export function criarCenaTowerDefense(caixa:HTMLElement,hud:HTMLCanvasElement,va
   }
 
   const cristais=new Map<number,T.Group>(),balas:T.Mesh[]=[];
-  let perdeuContexto=false;
-  const perda=(e:Event)=>{e.preventDefault();perdeuContexto=true;tela.style.display="none";};
-  tela.addEventListener("webglcontextlost",perda);
+  let wCss=1,hCss=1;
   function zerar(){
     unidades.clear(); torres.clear(); inimigos.clear(); cristais.clear(); balas.length=0;
     engenheiros.forEach((a,i)=>{a.giro=i*.41;a.ciclo=i*.61;a.ritmo=0;});
   }
   return {
     redimensionar(w:number,h:number){
-      if(perdeuContexto)return;
-      render.setPixelRatio(Math.min(w<580?1.34:1.54,window.devicePixelRatio||1));render.setSize(w,h);
+      wCss=w;hCss=h;tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido())nord.ajustar(w,h);
     },
     zerar,
     desenhar(e:EstadoDefesa,antes:Pos[],inimigosAntes:Map<number,Pos>,alfa:number,dt:number,tempo:number,fim:boolean,vencedor:number|null){
-      if(perdeuContexto)return false;
+      if(nord.contextoPerdido()){tela.style.display="none";return false;}
+      nord.ajustar(wCss,hCss,dt*1000);
       const d=Math.max(0,Math.min(dt,.06));
       const baixo=e.vidaBase<=VIDA_BASE*.3;
       baseCore.rotation.y=tempo*(baixo?4:1.4);baseCore.material=baixo?danger:dourado;
@@ -298,12 +295,11 @@ export function criarCenaTowerDefense(caixa:HTMLElement,hud:HTMLCanvasElement,va
         balas[k].position.set(b.x,.35,Z(b.y));balas[k].visible=true;
       });
       for(let k=e.balas.length;k<balas.length;k++)balas[k].visible=false;
-      render.render(cena,cam);return true;
+      const ok=nord.desenhar(cena,cam);tela.style.display=ok?"":"none";return ok;
     },
     destruir(){
-      tela.removeEventListener("webglcontextlost",perda);
       zerar();lotes.forEach(l=>l.dispose()); geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());sombra.dispose();
-      render.dispose();render.forceContextLoss();tela.remove();
+      nord.destruir();
     },
   };
 }
