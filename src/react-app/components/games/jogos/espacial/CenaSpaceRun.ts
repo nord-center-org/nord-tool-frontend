@@ -237,6 +237,7 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
   const perdeu=()=>{tela.style.display="none";};
   tela.addEventListener("webglcontextlost",perdeu);
   return {
+    nivel:()=>qualidade.nivel,
     redimensionar(w:number,h:number){
       largura=Math.max(1,w);altura=Math.max(1,h);tela.style.width=largura+"px";tela.style.height=altura+"px";
       if(nord.ajustar(largura,altura))posProcesso?.redimensionar(largura,altura);

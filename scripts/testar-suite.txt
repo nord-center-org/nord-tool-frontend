@@ -52,6 +52,7 @@ src/react-app/utils/games/masmorra.test.ts
 src/react-app/utils/games/coroa.test.ts
 src/react-app/utils/games/espacial.test.ts
 src/react-app/components/games/jogos/espacial/movimentoSpaceRun.test.ts
+src/react-app/components/games/jogos/espacial/efeitosSpaceRun.test.ts
 src/react-app/utils/games/torres.test.ts
 src/react-app/utils/games/defesa.test.ts
 src/react-app/utils/games/pescaria.test.ts
