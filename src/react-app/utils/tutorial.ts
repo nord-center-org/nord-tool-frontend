@@ -78,6 +78,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/editor-codigo": "Abre arquivos de código e texto do aparelho, com achar e trocar, e grava na mesma codificação em que vieram.",
   "/ferramentas/csv-sql": "Monta o SQL de um CSV, o diagrama das tabelas de um SQL e o SQL de criar usuário, tudo com prévia e sem conectar em banco.",
   "/ferramentas/perifericos": "No NordTool para Windows, os mouses, teclados e aparelhos de som ligados, por onde e se cada um funciona, só olhando.",
+  "/ferramentas/processos": "No NordTool para Windows, os programas abertos com uma frase do que cada um é, a memória e o processador, só olhando.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
   "/ferramentas/visualizador-dxf": "Abre plantas em DXF aqui mesmo, com camadas, zoom e medição de distância e área.",
@@ -791,6 +792,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
       ajudaNoCanto("Editor de código"),
+    ],
+  },
+  "/ferramentas/processos": {
+    titulo: "Processos",
+    passos: [
+      { titulo: "O que está aberto", texto: "Cada programa aparece uma vez, com quantos processos ele abriu, a memória e o processador somados e uma frase do que ele é. Funciona só no NordTool para Windows." },
+      { titulo: "Do Windows", texto: "Os processos do próprio Windows ficam escondidos e, quando mostrados, vêm marcados como do Windows, não mexa. O processador aparece a partir da segunda leitura." },
+      { titulo: "Só olha", texto: "A tela não encerra nem muda nada. Use a busca e a ordem para achar o que está pesando no computador." },
+      ajudaNoCanto("Processos"),
     ],
   },
   "/ferramentas/perifericos": {

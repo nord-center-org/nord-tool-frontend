@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-processos",
+    data: "2027-01-01",
+    titulo: "Processos",
+    texto: "No NordTool para Windows, Ferramentas → Processos mostra os programas abertos com uma frase do que cada um é, a memória e o processador, e marca os do Windows. A tela só olha.",
+    onde: { rotulo: "Ferramentas → Processos", caminho: "/ferramentas/processos" },
+  },
+  {
     id: "2027-01-01-csv-e-sql",
     data: "2027-01-01",
     titulo: "CSV e SQL",
