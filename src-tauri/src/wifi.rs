@@ -85,23 +85,18 @@ pub fn seguranca_do_ponto(privacidade: bool, do_nome: &[&'static str]) -> &'stat
 
 /// Junta a lista BSS com a segurança por nome e marca como conectado só o ponto cujo BSSID é o da conexão atual.
 pub fn juntar(pontos: &[Ponto], por_nome: &[(Vec<u8>, &'static str)], conectado: Option<[u8; 6]>) -> Vec<Rede> {
-    pontos
-        .iter()
-        .filter_map(|p| {
-            let (faixa, canal) = canal(p.khz)?;
-            let do_nome: Vec<&'static str> = por_nome.iter().filter(|x| x.0 == p.ssid).map(|x| x.1).collect();
-            Some(Rede {
-                nome: String::from_utf8_lossy(&p.ssid).into_owned(),
-                bssid: p.bssid.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":"),
-                dbm: p.dbm,
-                sinal: p.sinal.min(100),
-                canal,
-                faixa: faixa.into(),
-                seguranca: seguranca_do_ponto(p.privacidade, &do_nome).into(),
-                conectada: conectado == Some(p.bssid),
-            })
+    pontos.iter().filter_map(|p| {
+        let (faixa, canal) = canal(p.khz)?;
+        let do_nome: Vec<&'static str> = por_nome.iter().filter(|x| x.0 == p.ssid).map(|x| x.1).collect();
+        Some(Rede {
+            nome: String::from_utf8_lossy(&p.ssid).into_owned(),
+            bssid: p.bssid.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":"),
+            dbm: p.dbm, sinal: p.sinal.min(100), canal,
+            faixa: faixa.into(),
+            seguranca: seguranca_do_ponto(p.privacidade, &do_nome).into(),
+            conectada: conectado == Some(p.bssid),
         })
-        .collect()
+    }).collect()
 }
 
 #[cfg(windows)]
@@ -127,9 +122,7 @@ mod sistema {
         }
     }
 
-    fn ssid(s: DOT11_SSID) -> Vec<u8> {
-        s.ucSSID[..(s.uSSIDLength as usize).min(32)].to_vec()
-    }
+    fn ssid(s: DOT11_SSID) -> Vec<u8> { s.ucSSID[..(s.uSSIDLength as usize).min(32)].to_vec() }
 
     /// O BSSID em que a interface está conectada agora, ou nada quando não está.
     fn conectado(h: HANDLE, guid: &windows_sys::core::GUID) -> Option<[u8; 6]> {
@@ -177,10 +170,9 @@ mod sistema {
             if varrer {
                 // SAFETY: pede uma nova busca; o resultado chega em alguns segundos na lista do Windows.
                 let r = unsafe { WlanScan(sessao.0, guid, null(), null(), null()) };
-                if r == 0 {
-                    std::thread::sleep(std::time::Duration::from_secs(4));
-                } else {
-                    aviso = Some(format!("O Windows não deixou buscar de novo agora ({}); a lista é a última que ele tinha.", erro(r).trim_end_matches('.')));
+                match r {
+                    0 => std::thread::sleep(std::time::Duration::from_secs(4)),
+                    _ => aviso = Some(format!("O Windows não deixou buscar de novo agora ({}); a lista é a última que ele tinha.", erro(r).trim_end_matches('.'))),
                 }
             }
             // A segurança por nome vem da lista de redes disponíveis.
