@@ -1,4 +1,5 @@
 import * as T from "three";
+import { criarNordRender } from "../../render/nordRender";
 import { CORES_CABELO, PELES } from "@/react-app/utils/avatar";
 import { PORTA, SH, SW, espinhosAltos, type Coleta, type EstadoMasmorra, type Inimigo, type Lado } from "@/react-app/utils/games/masmorra";
 import { CORES_JOGADORES } from "../../central/sprites";
@@ -19,17 +20,12 @@ const Z = (y:number) => y/INCLINACAO;
 const hash = (x:number,y:number) => ((Math.imul(x+87, 113) ^ Math.imul(y+491,313)) >>> 0);
 
 export function criarCenaDungeon(caixa: HTMLElement, overlay: HTMLCanvasElement, vagas: VagaJogo[], tema: TemaMasmorra) {
-  let renderer: T.WebGLRenderer;
-  try { renderer=new T.WebGLRenderer({alpha:false, antialias:true, powerPreference:"low-power"}); }
-  catch { return null; }
-
-  const tela=renderer.domElement, pal=PALETAS[tema];
+  const render=criarNordRender({alpha:false,antialias:true,powerPreference:"low-power",sombras:false,exposicao:1.18,orcamentoPixels:1_130_000,escalaMaxima:1.55});
+  if(!render)return null;
+  const nord=render,tela=nord.tela,pal=PALETAS[tema];
   tela.style.cssText=overlay.style.cssText;
   tela.setAttribute("aria-hidden","true");
   caixa.insertBefore(tela,overlay);
-  renderer.outputColorSpace=T.SRGBColorSpace;
-  renderer.toneMapping=T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.18;
   const scene=new T.Scene();
   scene.background=new T.Color(pal.vazio);
   const camera=new T.OrthographicCamera(-(SW+2)/2,(SW+2)/2,(SH+2)/2,-(SH+2)/2,.1,100);
@@ -77,7 +73,7 @@ export function criarCenaDungeon(caixa: HTMLElement, overlay: HTMLCanvasElement,
   pincel.strokeStyle="#bbbbbb";pincel.strokeRect(.5,.5,63,63);
   const placaTextura=new T.CanvasTexture(texCanvas);
   placaTextura.colorSpace=T.SRGBColorSpace;
-  placaTextura.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  placaTextura.anisotropy=Math.min(4,nord.renderer.capabilities.getMaxAnisotropy());
   const chao=pal.piso.map(cor=>{
     const m=mat(cor,.08);m.map=placaTextura;return m;
   });
@@ -183,7 +179,7 @@ export function criarCenaDungeon(caixa: HTMLElement, overlay: HTMLCanvasElement,
   const portas:Porta[]=[];
   const armadilhas:T.Group[]=[];
   let bau:{tampa:T.Group;selo:T.Mesh}|null=null;
-  let chaveSala="",falhou=false;
+  let chaveSala="",wCss=1,hCss=1;
   let deslocX=0,deslocY=0;
 
   function zerar(){
@@ -339,17 +335,14 @@ export function criarCenaDungeon(caixa: HTMLElement, overlay: HTMLCanvasElement,
     }
     const item={tipo:c.tipo,base};itens.set(c.id,item);return item;
   }
-  const perda=(ev:Event)=>{ev.preventDefault();falhou=true;tela.style.display="none";};
-  tela.addEventListener("webglcontextlost",perda);
   return {
     redimensionar(w:number,h:number){
-      if(falhou)return;
-      renderer.setPixelRatio(Math.min(w<520?1.35:1.55,window.devicePixelRatio||1));
-      renderer.setSize(w,h);
+      wCss=w;hCss=h;tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido())nord.ajustar(w,h);
     },
     zerar,
     desenhar(e:EstadoMasmorra,antes:Ponto[],alfa:number,dt:number,tempo:number,sx:number,sy:number,fim:boolean,vencedor:number|null){
-      if(falhou)return false;
+      if(nord.contextoPerdido()){tela.style.display="none";return false;}
+      nord.ajustar(wCss,hCss,dt*1000);
       const s=e.salas[e.atual];
       if(!s)return false;
       const chave=e.semente+"/"+e.atual;
@@ -447,14 +440,12 @@ export function criarCenaDungeon(caixa: HTMLElement, overlay: HTMLCanvasElement,
         balas[i].position.set(p.x,.31,Z(p.y));balas[i].visible=true;
       });
       balas.slice(e.projeteis.length).forEach(b=>{b.visible=false;});
-      renderer.render(scene,camera);
-      return true;
+      const ok=nord.desenhar(scene,camera);tela.style.display=ok?"":"none";return ok;
     },
     destruir(){
-      tela.removeEventListener("webglcontextlost",perda);
       zerar();fixos.forEach(l=>l.dispose());geo.forEach(g=>g.dispose());materiais.forEach(m=>m.dispose());placaTextura.dispose();sombra.dispose();
       braseiros.children.forEach(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshBasicMaterial)o.material.dispose();});
-      renderer.dispose();renderer.forceContextLoss();tela.remove();
+      nord.destruir();
     },
   };
 }
