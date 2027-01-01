@@ -5,7 +5,11 @@ import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
 import { tamanhoLegivel } from "@/react-app/utils/explorador";
 import { lerHardware, resumo, usoDaMemoria, type Hardware } from "@/react-app/utils/hardware";
-import { lerInventario, paraCsv, paraHtml, type Inventario } from "@/react-app/utils/inventario";
+import { baixarArquivo } from "@/react-app/utils/baixarArquivo";
+import { linhas as linhasInventario, lerInventario, paraCsv, paraHtml, type Inventario } from "@/react-app/utils/inventario";
+import { tabelaEmPdf, type Coluna } from "@/react-app/utils/tabelaExportar";
+
+const COLUNAS_INVENTARIO: Coluna[] = [{ titulo: "Seção", peso: 1 }, { titulo: "Item", peso: 2.2 }, { titulo: "Valor", peso: 2.8 }];
 
 /** Baixa o arquivo pelo próprio app (vai para a pasta de downloads da pessoa); nada é enviado. */
 function baixar(nome: string, conteudo: string, tipo: string) {
@@ -86,11 +90,18 @@ export default function FerramentaHardware() {
     );
   }
 
-  const exportar = (tipo: "html" | "csv") => {
+  const exportar = async (tipo: "html" | "csv" | "xlsx" | "pdf") => {
     if (!inventario) return;
-    const dia = new Date().toISOString().slice(0, 10);
+    const dia = new Date().toISOString().slice(0, 10), linhas = linhasInventario(inventario);
     if (tipo === "html") baixar(`inventario-${dia}.html`, paraHtml(inventario, new Date()), "text/html;charset=utf-8");
-    else baixar(`inventario-${dia}.csv`, paraCsv(inventario), "text/csv;charset=utf-8");
+    else if (tipo === "csv") baixar(`inventario-${dia}.csv`, paraCsv(inventario), "text/csv;charset=utf-8");
+    else if (tipo === "pdf") {
+      const bytes = await tabelaEmPdf("Inventário do computador", [inventario.sistema.nome, inventario.hardware.processador.nome].filter(Boolean).join(" · "), COLUNAS_INVENTARIO, linhas);
+      baixarArquivo(new File([bytes as Uint8Array<ArrayBuffer>], `inventario-${dia}.pdf`, { type: "application/pdf" }));
+    } else {
+      const { tabelaEmXlsx, XLSX_MIME } = await import("@/react-app/utils/tabelaXlsx");
+      baixarArquivo(new File([tabelaEmXlsx("Inventário", "Inventário do computador", COLUNAS_INVENTARIO, linhas)], `inventario-${dia}.xlsx`, { type: XLSX_MIME }));
+    }
   };
 
   const p = hardware?.processador;
@@ -104,8 +115,8 @@ export default function FerramentaHardware() {
         <button type="button" onClick={copiar} disabled={!hardware} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40">
           {copiado ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}{copiado ? "Copiado" : "Copiar resumo"}
         </button>
-        {(["html", "csv"] as const).map(t => (
-          <button key={t} type="button" onClick={() => exportar(t)} disabled={!inventario} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40">
+        {(["pdf", "xlsx", "html", "csv"] as const).map(t => (
+          <button key={t} type="button" onClick={() => void exportar(t)} disabled={!inventario} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40">
             <FileDown className="h-4 w-4" />Exportar {t.toUpperCase()}
           </button>
         ))}

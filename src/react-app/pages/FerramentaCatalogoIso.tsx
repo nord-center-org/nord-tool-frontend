@@ -2,10 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { Copy, Disc3, Download, FileCheck2, FolderOpen, Trash2, X } from "lucide-react";
 
 import { baixarArquivo } from "@/react-app/utils/baixarArquivo";
+import { tabelaEmPdf, type Coluna } from "@/react-app/utils/tabelaExportar";
 import {
   calcularSha256, catalogoEmCsv, conferir, guardarCatalogo, guardarItem, lerCatalogo, lerSomas, normalizarSoma, repetidas, somaPara,
   tamanho, tipoDaSoma, type Conferencia, type ItemIso,
 } from "@/react-app/utils/catalogoIso";
+
+const COLUNAS: Coluna[] = [
+  { titulo: "Nome", peso: 2.2 }, { titulo: "Tamanho", peso: 0.8 }, { titulo: "SHA-256", peso: 3.6 }, { titulo: "Resultado", peso: 1 }, { titulo: "Conferido em", tipo: "data", peso: 1 }, { titulo: "Nota", peso: 1.6 },
+];
+const linhasDoCatalogo = (lista: ItemIso[]) => lista.map(i => [i.nome, tamanho(i.bytes), i.sha256, SELO[conferir(i)].texto, new Date(i.conferidoEm), i.nota]);
 
 const SELO: Record<Conferencia, { texto: string; cor: string }> = {
   confere: { texto: "Confere", cor: "bg-emerald-50 text-emerald-700" },
@@ -137,9 +143,17 @@ export default function FerramentaCatalogoIso() {
         </ul>
       )}
       {lista.length > 0 && (
-        <button type="button" className={`${botao} self-start`} onClick={() => baixarArquivo(new File([catalogoEmCsv(lista)], "catalogo-isos.csv", { type: "text/csv" }))}>
-          <Download className="h-4 w-4" />Baixar catálogo (CSV)
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={botao} onClick={() => void tabelaEmPdf("Catálogo de ISOs", "", COLUNAS, linhasDoCatalogo(lista)).then(b => baixarArquivo(new File([b as Uint8Array<ArrayBuffer>], "catalogo-isos.pdf", { type: "application/pdf" })))}>
+            <Download className="h-4 w-4" />Baixar PDF
+          </button>
+          <button type="button" className={botao} onClick={() => void import("@/react-app/utils/tabelaXlsx").then(m => baixarArquivo(new File([m.tabelaEmXlsx("ISOs", "Catálogo de ISOs", COLUNAS, linhasDoCatalogo(lista))], "catalogo-isos.xlsx", { type: m.XLSX_MIME })))}>
+            <Download className="h-4 w-4" />Baixar planilha (XLSX)
+          </button>
+          <button type="button" className={botao} onClick={() => baixarArquivo(new File([catalogoEmCsv(lista)], "catalogo-isos.csv", { type: "text/csv" }))}>
+            <Download className="h-4 w-4" />Baixar CSV
+          </button>
+        </div>
       )}
       <p className="text-xs text-slate-400">O catálogo fica guardado só neste aparelho. Tirar do catálogo não apaga a ISO.</p>
     </div>
