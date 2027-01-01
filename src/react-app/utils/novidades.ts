@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-visualizador-ifc",
+    data: "2027-01-01",
+    titulo: "Visualizador de modelos IFC",
+    texto: "Ferramentas → Visualizador IFC abre modelos BIM no próprio aparelho e mostra a árvore do projeto, a contagem de elementos por tipo e as propriedades e quantidades de cada um.",
+    onde: { rotulo: "Ferramentas → Visualizador IFC", caminho: "/ferramentas/visualizador-ifc" },
+  },
+  {
     id: "2027-01-01-croqui-sobre-a-planta",
     data: "2027-01-01",
     titulo: "Croqui com medidas sobre a planta",
