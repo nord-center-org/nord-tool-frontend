@@ -149,6 +149,8 @@ interface Props {
   hudVagasCompacto?: boolean;
   contagemNoMotor?: boolean;
   controlesNaMesa?: boolean;
+  /** Opção visual exclusiva do jogo, exibida apenas em Vídeo. */
+  ajusteVideoExtra?: ReactNode;
   perfilEntrada?: import("../entrada/entrada").PerfilEntradaJogo;
   controleSobreposto?: boolean;
   /** Opt-in somente de campanha Wilddraw local, sem eventos/ranking. */
@@ -162,7 +164,7 @@ interface Props {
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, chaveAudioJogo, videoExtra, criarMotor, onSair, onFim, avisoFim, acaoFim,
   subtitulo, remotas, botTemporario, slotsBloqueados, slotsMotivo, latencias=[], onFase, onMorte, onPrivado, onQuadros,checkpointSalaWilddraw,onCheckpointSalaWilddraw,onFalhaCheckpointSalaWilddraw,vagasPendentesWilddraw,aoAdmitirWilddraw, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
-  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, hudVagasCompacto = false, contagemNoMotor = false, controlesNaMesa = false, perfilEntrada = "padrao", controleSobreposto = false, rotaAutosaveWilddraw,suspenderPorNarrativa,
+  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, hudVagasCompacto = false, contagemNoMotor = false, controlesNaMesa = false, ajusteVideoExtra, perfilEntrada = "padrao", controleSobreposto = false, rotaAutosaveWilddraw,suspenderPorNarrativa,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorJogo | null>(null);
@@ -720,6 +722,7 @@ export default function MolduraPartida({
             {abaAjustes==="video"&&!controleSobreposto&&<label className="grid gap-2">Escala da tela<select className="rounded-lg bg-slate-900 p-2 ring-1 ring-white/15" value={tamanho} onChange={e=>mudarMedida("tamanho",Number(e.target.value))}>
               <option value={100}>Preencher área disponível</option><option value={85}>85%</option><option value={65}>65%</option>
             </select></label>}
+            {abaAjustes==="video"&&ajusteVideoExtra}
             {(abaAjustes==="controles"||abaAjustes==="toque")&&<>
               {abaAjustes==="controles"&&<><p className="text-xs text-white/70">{ajudaTeclado}</p><PainelVagasGamepad roteador={controles.roteadorDispositivos} nomes={vagas.map(v=>v.nome)} local={local}/></>}
               <PainelControles embutido semVibracao={!audioWilddraw} abaEmbutida={abaAjustes} onFechar={()=>ajustes.current?.close()}/>
