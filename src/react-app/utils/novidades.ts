@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-historico-clipboard",
+    data: "2027-01-01",
+    titulo: "Histórico do clipboard",
+    texto: "Guarde o que copiou para achar depois: busca, fixar e etiquetas, cifrado só neste aparelho, com prazo e sem guardar senhas.",
+    onde: { rotulo: "Histórico do clipboard", caminho: "/ferramentas/clipboard" },
+  },
+  {
     id: "2027-01-01-quebra-blocos-copa",
     data: "2027-01-01",
     titulo: "Copa de quebra-blocos",
