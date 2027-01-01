@@ -25,3 +25,21 @@ test("arena: ação humana é preservada e o CPU é reproduzível", () => {
   assert.ok(n.jogadores[1].x<e.jogadores[1].x && n.jogadores[1].y>0);
   assert.deepEqual(n,passoFight(e,ins));
 });
+
+test("8 posições únicas, eixos inválidos neutralizados e finitos preservados",()=>{
+ const e=criarEstadoFight({jogadores:8,modo:"versus",arena:"vulcao",seed:1});
+ assert.equal(new Set(e.jogadores.map(p=>[p.x,p.z].join("/"))).size,8);
+ const n=passoFight(e,[{x:NaN,z:Infinity,jump:false,attack:false,special:false}]);assert.equal(n.jogadores[0].x,e.jogadores[0].x);assert.equal(n.jogadores[0].z,e.jogadores[0].z);
+ const m=passoFight(e,[{x:1,z:Infinity,jump:false,attack:false,special:false}]);assert.ok(m.jogadores[0].x>e.jogadores[0].x);assert.equal(m.jogadores[0].z,e.jogadores[0].z);
+});
+test("ring-out, respawn 90 ticks e proteção absoluta 120; forma protege 30",()=>{
+ const criar=()=>criarEstadoFight({jogadores:2,modo:"versus",arena:"vulcao",seed:1});
+ let e=criar();Object.assign(e.jogadores[0],{x:1.1,vx:.003,vz:.002,vy:-.05});e=passoFight(e,[]);assert.equal(e.jogadores[0].stocks,2);assert.equal(e.jogadores[0].respawn,90);
+ for(let i=0;i<91;i++)e=passoFight(e,[]);const p=e.jogadores[0];assert.equal(p.fora,false);assert.deepEqual([p.vx,p.vz,p.vy],[0,0,0]);let t=0;while(e.jogadores[0].invulneravel>e.passo){t++;e=passoFight(e,[]);}assert.equal(t,120);
+ e=criar();e.jogadores[0].energia=100;e=passoFight(e,[{x:0,z:0,jump:false,attack:false,special:true}]);t=0;while(e.jogadores[0].invulneravel>e.passo){t++;e=passoFight(e,[]);}assert.equal(t,30);assert.equal(e.jogadores[0].transformAte,330);
+});
+test("projétil atinge uma vez na altura do alvo e permite esquivar no salto",()=>{
+ const criar=()=>{const e=criarEstadoFight({jogadores:2,modo:"versus",arena:"vulcao",seed:1});Object.assign(e.jogadores[1],{x:0,z:0});e.projeteis=[{dono:0,x:-.014,z:0,y:.1,vx:.014,vz:0,vida:90,dano:14}];return e;};
+ const e=criar();e.jogadores[1].y=.48;let n=passoFight(e,[]);assert.equal(n.jogadores[1].hp,100);assert.equal(n.projeteis.length,1);
+ n=passoFight(criar(),[]);assert.equal(n.jogadores[1].hp,86);assert.equal(n.projeteis.length,0);assert.equal(passoFight(n,[]).jogadores[1].hp,86);
+});
