@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-capas-no-editor-de-imagem",
+    data: "2027-01-01",
+    titulo: "Capas prontas no editor de imagem",
+    texto: "O Editor de imagem começa do zero em tamanhos prontos, como capa de apresentação, capa de relatório A4, post, story e miniatura de vídeo, com a cor de fundo que você escolher.",
+    onde: { rotulo: "Ferramentas → Editor de imagem", caminho: "/ferramentas/editor-imagem" },
+  },
+  {
     id: "2027-01-01-notas-da-planta-no-diario",
     data: "2027-01-01",
     titulo: "Notas da planta no diário de obra",

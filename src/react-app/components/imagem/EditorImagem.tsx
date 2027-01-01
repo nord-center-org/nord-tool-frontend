@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 
 import { baixarArquivo, nomeDeArquivo } from "@/react-app/utils/baixarArquivo";
+import { CAPAS, CORES_FUNDO, corDeFundo, descreverTamanho, tamanhoLivre } from "@/react-app/utils/capasImagem";
 import {
   AJUSTES, Historico, aplicarAjuste, corParaHex, hexParaCor, preencher, redimensionarProporcional, retanguloDe, type TipoAjuste,
 } from "@/react-app/utils/editorImagem";
@@ -68,6 +69,8 @@ interface Props {
  */
 export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalvar, onFechar, onAbrirNoCaderno, formatoSalvar = "jpg", telaCheia = false }: Props) {
   const camadas = useRef<Camada[]>([]);
+  const [fundoNovo, setFundoNovo] = useState<string>(CORES_FUNDO[0]);
+  const [livre, setLivre] = useState({ w: "1280", h: "720" });
   const [ativa, setAtiva] = useState("");
   const [tamanho, setTamanho] = useState<{ w: number; h: number } | null>(null);
   const [, setVersao] = useState(0);
@@ -217,10 +220,12 @@ export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalva
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const imagemEmBranco = () => {
-    const c = criarCanvas(1280, 720);
-    const ctx = ctxDe(c); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 1280, 720);
-    abrirBitmap(c, "imagem");
+  /** Começa do zero no tamanho escolhido (capa, post, story…), com a cor de fundo escolhida. */
+  const imagemEmBranco = (w = 1280, h = 720, nomeBase = "imagem") => {
+    const t = tamanhoLivre(w, h, MAX_LADO);
+    const c = criarCanvas(t.w, t.h);
+    const ctx = ctxDe(c); ctx.fillStyle = corDeFundo(fundoNovo); ctx.fillRect(0, 0, t.w, t.h);
+    abrirBitmap(c, nomeBase);
   };
 
   // ---------- histórico ----------
@@ -590,7 +595,28 @@ export default function EditorImagem({ carregar, arquivoInicial, titulo, onSalva
               <span className="text-base font-bold text-slate-700">Escolher imagem</span>
               <span className="text-xs text-slate-500">ou arraste para cá, ou cole com Ctrl+V · JPG, PNG, WebP, GIF, BMP</span>
             </button>
-            <button type="button" className={`${botao} mt-3`} onClick={imagemEmBranco}><ImagePlus className="h-4 w-4" />Começar com uma imagem em branco</button>
+            <section className="mt-3 rounded-2xl border border-slate-200 bg-white p-3 text-left">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700"><ImagePlus className="h-4 w-4" />Começar do zero</h2>
+              <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-600">
+                Fundo
+                {CORES_FUNDO.map(c => <button key={c} type="button" aria-label={`Fundo ${c}`} aria-pressed={fundoNovo === c} onClick={() => setFundoNovo(c)} className={`h-6 w-6 rounded-full border-2 ${fundoNovo === c ? "border-blue-600" : "border-slate-200"}`} style={{ background: c }} />)}
+                <input type="color" value={fundoNovo} onChange={e => setFundoNovo(corDeFundo(e.target.value))} aria-label="Outra cor de fundo" className="h-6 w-8" />
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                {CAPAS.map(c => (
+                  <button key={c.id} type="button" onClick={() => imagemEmBranco(c.w, c.h, c.id)} className="rounded-xl border border-slate-200 px-3 py-2 text-left hover:bg-slate-50">
+                    <span className="block text-xs font-bold text-slate-700">{c.rotulo}</span>
+                    <span className="block text-[11px] text-slate-500">{descreverTamanho(c.w, c.h)} · {c.uso}</span>
+                  </button>
+                ))}
+              </div>
+              <form className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-600" onSubmit={e => { e.preventDefault(); imagemEmBranco(Number(livre.w), Number(livre.h)); }}>
+                Outro tamanho
+                <input value={livre.w} onChange={e => setLivre(l => ({ ...l, w: e.target.value.replace(/\D/g, "").slice(0, 4) }))} inputMode="numeric" aria-label="Largura em pixels" className="w-16 rounded-lg border border-slate-200 px-2 py-1" />×
+                <input value={livre.h} onChange={e => setLivre(l => ({ ...l, h: e.target.value.replace(/\D/g, "").slice(0, 4) }))} inputMode="numeric" aria-label="Altura em pixels" className="w-16 rounded-lg border border-slate-200 px-2 py-1" />px
+                <button type="submit" className={botao}>Criar</button>
+              </form>
+            </section>
           </>
         )}
         {erro && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
