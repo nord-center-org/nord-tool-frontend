@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { BookImage, History, Send, Trash2 } from "lucide-react";
+import { AlertTriangle, BookImage, History, Send, Trash2 } from "lucide-react";
+
+import { DESCRICAO_MAX, LOCAL_MAX } from "@/react-app/components/captura/enviarCapturaPendencia";
 
 import { legendaDaCaptura, tituloDaCaptura, type HistoricoCapturas, type ResumoCaptura } from "@/react-app/utils/historicoCapturas";
 
@@ -8,6 +10,7 @@ interface Props {
   versao: number;
   aoReabrir: (imagem: Blob) => void;
   diario: { obra: string; enviar: (legenda: string) => Promise<void> } | null;
+  pendencia: { obra: string; enviar: (local: string, descricao: string) => Promise<void> } | null;
   temImagem: boolean;
   criadoEm: number;
 }
@@ -19,13 +22,16 @@ function Miniatura({ blob, alt }: { blob: Blob; alt: string }) {
 }
 
 /** Histórico local e envio ao diário de obra da Captura anotada (SPEC-40 E040, parte 1). */
-export default function PainelCapturas({ banco, versao, aoReabrir, diario, temImagem, criadoEm }: Props) {
+export default function PainelCapturas({ banco, versao, aoReabrir, diario, pendencia, temImagem, criadoEm }: Props) {
   const [lista, setLista] = useState<ResumoCaptura[]>([]);
   const [recarga, setRecarga] = useState(0);
   const [legenda, setLegenda] = useState("");
   const [confirmando, setConfirmando] = useState(false);
   const [estado, setEstado] = useState<{ texto: string; erro: boolean } | null>(null);
   const [apagarTudo, setApagarTudo] = useState(false);
+  const [local, setLocal] = useState("");
+  const [descricao, setDescricao] = useState("");
+  const [confirmandoPendencia, setConfirmandoPendencia] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -48,6 +54,13 @@ export default function PainelCapturas({ banco, versao, aoReabrir, diario, temIm
     catch (e) { setEstado({ texto: e instanceof Error && e.message.startsWith("O diário") ? e.message : "Não consegui enviar ao diário de obra. Veja a conexão e tente de novo.", erro: true }); }
   };
 
+  const abrirPendencia = async () => {
+    if (!pendencia) return;
+    setConfirmandoPendencia(false); setEstado({ texto: "Abrindo a pendência…", erro: false });
+    try { await pendencia.enviar(local, descricao); setEstado({ texto: `A pendência foi aberta em ${pendencia.obra}, com a captura como foto. Ela volta para revisão amanhã.`, erro: false }); setLocal(""); setDescricao(""); setRecarga(n => n + 1); }
+    catch (e) { setEstado({ texto: e instanceof Error && e.message.startsWith("Preencha") ? e.message : "Não consegui abrir a pendência. Veja a conexão e tente de novo.", erro: true }); }
+  };
+
   const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40";
   return (
     <div className="grid gap-3 lg:grid-cols-2">
@@ -63,6 +76,22 @@ export default function PainelCapturas({ banco, versao, aoReabrir, diario, temIm
                 Enviar esta captura como foto do diário de hoje de {diario.obra}?
                 <button type="button" className={`${botao} border-blue-600 bg-blue-600 text-white`} onClick={() => void enviar()}>Enviar</button>
                 <button type="button" className={botao} onClick={() => setConfirmando(false)}>Cancelar</button>
+              </div>
+            )}
+        </section>
+      )}
+      {pendencia && temImagem && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
+          <h2 className="flex items-center gap-2 font-bold text-slate-700"><AlertTriangle className="h-4 w-4 text-blue-600" aria-hidden />Pendência do canteiro</h2>
+          <input value={local} onChange={e => setLocal(e.target.value.slice(0, LOCAL_MAX))} placeholder="Local: Torre A · 3º pavimento" aria-label="Local da pendência" className="mt-2 w-full rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+          <textarea value={descricao} onChange={e => setDescricao(e.target.value.slice(0, DESCRICAO_MAX))} rows={2} placeholder="O que precisa ser corrigido" aria-label="Descrição da pendência" className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+          {!confirmandoPendencia
+            ? <button type="button" className={botao} disabled={!local.trim() || !descricao.trim()} onClick={() => setConfirmandoPendencia(true)}><Send className="h-4 w-4" />Abrir pendência com esta captura</button>
+            : (
+              <div role="group" className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
+                Abrir esta pendência em {pendencia.obra}, com a captura como foto?
+                <button type="button" className={`${botao} border-blue-600 bg-blue-600 text-white`} onClick={() => void abrirPendencia()}>Abrir</button>
+                <button type="button" className={botao} onClick={() => setConfirmandoPendencia(false)}>Cancelar</button>
               </div>
             )}
         </section>

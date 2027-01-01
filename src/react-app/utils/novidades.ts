@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-captura-rolagem-pendencia",
+    data: "2027-01-01",
+    titulo: "Captura com rolagem e pendência",
+    texto: "Na Captura anotada, Juntar a próxima embaixo emenda capturas de uma página comprida sem repetir o trecho igual, e a captura pode abrir uma pendência do canteiro com local e descrição.",
+    onde: { rotulo: "Ferramentas → Captura anotada", caminho: "/ferramentas/captura-anotada" },
+  },
+  {
     id: "2027-01-01-integracoes-acoes",
     data: "2027-01-01",
     titulo: "Revogar e esquecer em Integrações",
