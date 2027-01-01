@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   aplicarAcaoTruco, criarBaralhoTruco, criarEstadoTruco, forcaCartaTruco,
-  proximaManilha, proximaMaoTruco, timeDoJogador, type CartaTruco,
+  proximaManilha, proximaMaoTruco, timeDoJogador, quadroTrucoPrivado, sortearIndiceTrucoSeguro, type CartaTruco,
 } from "./truco.ts";
 
 test("o baralho tem 40 cartas únicas", () => {
@@ -94,3 +94,6 @@ test("terceira vaza aceita cartas dos jogadores restantes e a partida chega ao a
     }
   }
 });
+
+test("mão e carta coberta privadas em todas as vagas; dados novos não escapam",()=>{const e=criarEstadoTruco({semente:42,jogadores:4});const escondida=e.maos[1][0];e.vazas=[{timeVencedor:null,jogadas:[{jogador:1,carta:escondida,coberta:true}]}];const extra={...e,segredoFuturo:"nao enviar"};for(let v=-1;v<5;v++){const q=quadroTrucoPrivado(extra,v);assert.deepEqual(q.maos.map(m=>m.length),e.maos.map((m,i)=>i===v?m.length:0));assert.deepEqual(q.contagem,[3,3,3,3]);assert.equal(q.vazas[0].jogadas[0].carta,null);assert.equal(Object.hasOwn(q,"segredoFuturo"),false);if(v>=0&&v<4){assert.notEqual(q.maos[v],e.maos[v]);assert.deepEqual(q.maos[v],e.maos[v]);}}});
+test("baralho remoto usa sorteio seguro por troca; modo local segue seed reproduzível",()=>{const pedidos:number[]=[];const a=criarEstadoTruco({semente:1,jogadores:8,sortearIndice:n=>{pedidos.push(n);return 0;}});const b=criarEstadoTruco({semente:99,jogadores:8,sortearIndice:()=>0});assert.deepEqual(a,b);assert.deepEqual(pedidos,Array.from({length:39},(_,i)=>40-i));assert.equal(new Set([...a.maos.flat(),a.vira].map(c=>c.id)).size,25);assert.throws(()=>criarEstadoTruco({semente:1,sortearIndice:n=>n}),/invalido/);for(let i=0;i<200;i++){const j=sortearIndiceTrucoSeguro(40);assert.ok(j>=0&&j<40);}assert.deepEqual(criarEstadoTruco({semente:22}),criarEstadoTruco({semente:22}));});
