@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { criarEstadoDomino, aplicarAcaoDomino, escolherJogadaBotDomino, podeEncaixarDomino, proximaRodadaDomino, type EstadoDomino } from "./domino.ts";
+import { criarEstadoDomino, aplicarAcaoDomino, escolherJogadaBotDomino, podeEncaixarDomino, proximaRodadaDomino, sortearIndiceDominoSeguro, quadroDominoPrivado, type EstadoDomino } from "./domino.ts";
 
 test("bot filtra a mão antes de escolher a maior peça: três travamentos E259",()=>{
   for (const [jogadores, semente, esperado] of [[2,1,"1-6"],[4,5,"3-6"],[8,6,"2-6"]] as const) {
@@ -40,4 +40,26 @@ test("a heurística chega ao alvo mantendo 28 peças e sem estagnar",()=>{
     }
     assert.ok(e.partidaFechada&&Math.max(...e.placar)>=50);
   }
+});
+
+
+test("sorteio opcional é aplicado nas 27 trocas e na rodada seguinte; índice inválido é recusado",()=>{
+  let chamadas=0;
+  const sortearIndice=(limite:number)=>{chamadas++;return limite-1;};
+  const e=criarEstadoDomino({semente:1,jogadores:8,sortearIndice});
+  assert.equal(chamadas,27);assert.equal(new Set([...e.maos.flat(),...e.monte].map(p=>p.id)).size,28);
+  e.rodadaFechada=true;proximaRodadaDomino(e,2,sortearIndice);assert.equal(chamadas,54);
+  assert.throws(()=>criarEstadoDomino({semente:1,sortearIndice:limite=>limite}),RangeError);
+  for(const limite of [1,2,3,28])for(let i=0;i<100;i++){const j=sortearIndiceDominoSeguro(limite);assert.ok(j>=0&&j<limite&&Number.isInteger(j));}
+  assert.throws(()=>sortearIndiceDominoSeguro(29),RangeError);
+});
+test("projeção TV e vaga omite monte, mãos alheias e campos extras",()=>{
+  const e=criarEstadoDomino({semente:1,jogadores:8});
+  const estado=Object.assign(e,{segredo:"nao transmitir"});
+  Object.assign(estado.maos[0][0],{segredo:"nao transmitir"});
+  const tv=quadroDominoPrivado(estado,-1),propria=quadroDominoPrivado(estado,0);
+  assert.deepEqual(tv.maos.map(m=>m.length),Array(8).fill(0));
+  assert.deepEqual(propria.maos.map(m=>m.length),[3,0,0,0,0,0,0,0]);
+  assert.deepEqual(tv.monte,[]);assert.deepEqual(propria.monte,[]);
+  assert.equal(tv.contagemMonte,4);assert.equal("segredo" in tv,false);assert.equal("segredo" in propria.maos[0][0],false);
 });

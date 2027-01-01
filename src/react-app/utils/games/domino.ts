@@ -41,9 +41,21 @@ function quemComeca(maos: PecaDomino[][]): number {
   maos.forEach((mao, i) => mao.forEach(p => { if (p.a + p.b > maior) { jogador = i; maior = p.a + p.b; } }));
   return jogador;
 }
-export function criarEstadoDomino(op: { semente: number; jogadores?: 2 | 4 | 6 | 8; alvo?: number; placar?: [number, number] }): EstadoDomino {
+/** Host com controles remotos: Fisher-Yates com CSPRNG, sem semente de relógio previsível.
+ * Rejeita a sobra do intervalo de 32 bits para evitar viés do módulo. Não é autoridade do servidor. */
+export function sortearIndiceDominoSeguro(limite: number): number {
+  if (!Number.isSafeInteger(limite) || limite < 1 || limite > 28) throw new RangeError("Limite de sorteio inválido.");
+  const faixa = 2 ** 32 - ((2 ** 32) % limite), u = new Uint32Array(1);
+  do { crypto.getRandomValues(u); } while (u[0] >= faixa);
+  return u[0] % limite;
+}
+export function criarEstadoDomino(op: { semente: number; jogadores?: 2 | 4 | 6 | 8; alvo?: number; placar?: [number, number]; sortearIndice?: (limite: number) => number }): EstadoDomino {
   const jogadores = op.jogadores ?? 4, rand = rng(op.semente), pecas = criarConjuntoDomino();
-  for (let i = pecas.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pecas[i], pecas[j]] = [pecas[j], pecas[i]]; }
+  for (let i = pecas.length - 1; i > 0; i--) {
+    const j = op.sortearIndice ? op.sortearIndice(i + 1) : Math.floor(rand() * (i + 1));
+    if (!Number.isInteger(j) || j < 0 || j > i) throw new RangeError("Índice de sorteio inválido.");
+    [pecas[i], pecas[j]] = [pecas[j], pecas[i]];
+  }
   const porJogador = jogadores <= 4 ? 7 : Math.floor(pecas.length / jogadores);
   const maos = Array.from({ length: jogadores }, (_, i) => pecas.slice(i * porJogador, (i + 1) * porJogador));
   const inicial = quemComeca(maos);
@@ -122,7 +134,22 @@ export function aplicarAcaoDomino(s: EstadoDomino, a: AcaoDomino): EstadoDomino 
   } else e.proximo = (e.proximo + 1) % e.jogadores;
   return e;
 }
-export function proximaRodadaDomino(s: EstadoDomino, semente: number): EstadoDomino {
+export function proximaRodadaDomino(s: EstadoDomino, semente: number, sortearIndice?: (limite: number) => number): EstadoDomino {
   if (!s.rodadaFechada || s.partidaFechada) return s;
-  return criarEstadoDomino({ semente, jogadores: s.jogadores, alvo: s.alvo, placar: [...s.placar] });
+  return criarEstadoDomino({ semente, jogadores: s.jogadores, alvo: s.alvo, placar: [...s.placar], sortearIndice });
+}
+
+
+/** Projeção explícita: a TV recebe só mesa/contagem; cada vaga recebe só a sua mão.
+ * Não propaga campos extras do estado, da peça ou do histórico. */
+export function quadroDominoPrivado(e: EstadoDomino, para: number) {
+  const peca = (p: PecaDomino): PecaDomino => ({ id: p.id, a: p.a, b: p.b });
+  return {
+    jogadores: e.jogadores, alvo: e.alvo, placar: [...e.placar],
+    maos: e.maos.map((m, i) => i === para ? m.map(peca) : []), monte: [],
+    mesa: e.mesa.map(peca), jogadas: e.jogadas.map(j => ({ jogador: j.jogador, peca: peca(j.peca), ponta: j.ponta, invertida: j.invertida })),
+    pontas: e.pontas ? [...e.pontas] : null, proximo: e.proximo, inicial: e.inicial, passesSeguidos: e.passesSeguidos,
+    rodadaFechada: e.rodadaFechada, partidaFechada: e.partidaFechada, vencedor: e.vencedor, ultimaAcao: e.ultimaAcao,
+    contagem: e.maos.map(m => m.length), contagemMonte: e.monte.length,
+  };
 }
