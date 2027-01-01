@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALT, META_MOEDAS, novaPartidaCoroa, passoCoroa, pontosCoroa, type EstadoCoroa } from "./coroa.ts";
+import {encaixarRotuloUsurper,nomeUsurper,sobreposicoesUsurper,type CaixaUsurper} from "../../components/games/jogos/coroa/visualUsurper.ts";
+import { ALT, META_MOEDAS, novaPartidaCoroa, passoCoroa, pontosCoroa, segundosRestantesCoroa, type EstadoCoroa } from "./coroa.ts";
 
 const P = { direcao: null, a: false, b: false } as const;
 const passos = (e: EstadoCoroa, n: number, ent: () => { direcao: "esquerda" | "direita" | "cima" | "baixo" | null; a: boolean; b: boolean }[] = () => e.jogadores.map(() => P)) => { for (let i = 0; i < n && !e.terminado; i++) passoCoroa(e, ent()); };
@@ -60,4 +61,30 @@ test("sozinho: pegar 20 moedas vence; bots perseguem e roubam a coroa", () => {
   for (let i = 0; i < 90 * 60 && !e.terminado; i++) { passoCoroa(e, []); trocas += e.eventos.filter(ev => ev.tipo === "roubou").length; }
   assert.ok(trocas >= 3, `trocas ${trocas}`);
   assert.ok(e.jogadores.every(j => j.y <= ALT));
+});
+
+
+test("relógio de Pega-Pega continua depois de 90s e termina em zero", () => {
+  const e=novaPartidaCoroa({modo:"pegapega",arena:"castelo",semente:1945,jogadores:Array.from({length:8},()=>({bot:"medio" as const}))});
+  passos(e,5401); assert.equal(e.terminado,false);assert.equal(e.jogadores.filter(j=>!j.fora).length,4);
+  assert.equal(segundosRestantesCoroa(e),10);passos(e,3000);assert.equal(e.terminado,true);assert.equal(segundosRestantesCoroa(e),0);
+});
+test("evento de moeda conserva sua posição antes da remoção, sem alterar coleta", () => {
+  const e=novaPartidaCoroa({modo:"coroa",arena:"castelo",semente:1945,jogadores:[{bot:null}]});
+  const j=e.jogadores[0],moeda={x:j.x,y:j.y-.5};e.moedas=[{...moeda}];passoCoroa(e,[P]);
+  assert.deepEqual(e.eventos.find(ev=>ev.tipo==="moeda"),{tipo:"moeda",jogador:0,...moeda});
+  assert.equal(j.moedas,1);assert.equal(e.moedas.length,3);assert.ok(e.moedas.every(m=>m.x>=0));
+});
+
+test("nomes de vagas reais, compactos, sem e-mail ou P1, e homônimos distintos",()=>{
+ const vagas=[{nome:"Nicolas Muito Longo"},{nome:"Helena Silva"},{nome:"Helena Silva"},{nome:"private@example.invalid"},{nome:"P1",bot:true}];
+ assert.deepEqual(vagas.map((_,i)=>nomeUsurper(vagas,i)),["Nicolas","Helena Silva · 1","Helena Silva · 2","Jogador","Computador"]);
+});
+test("oito nomes coincidentes ficam dentro do retrato sem sobrepor relógio",()=>{
+ for(const [w,h] of [[382,223],[1272,742],[382,160]]){
+ const hud={x:w/2,y:10,largura:140,altura:20},caixas:CaixaUsurper[]=[hud];
+ for(let j=0;j<8;j++)caixas.push(encaixarRotuloUsurper(w/2,12,126,w,h,caixas));
+ assert.equal(sobreposicoesUsurper(caixas),0);
+ assert.ok(caixas.slice(1).every(r=>r.x-r.largura/2>=0&&r.x+r.largura/2<=w&&r.y-r.altura/2>=0&&r.y+r.altura/2<=h));
+ }
 });
