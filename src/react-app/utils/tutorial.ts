@@ -70,6 +70,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/fixar-topo": "No NordTool para Windows, Win + Ctrl + T deixa a janela da frente sempre por cima das outras, e o mesmo atalho solta.",
   "/ferramentas/saude-pc": "No NordTool para Windows, disco, saúde dos discos, inicialização, atualizações e Defender numa tela, com o que pede atenção e o que fazer, só olhando.",
   "/ferramentas/player-estudo": "Toca vídeo e áudio do aparelho com velocidade fina, repetição de trecho, marcadores e captura de quadro.",
+  "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
   "/ferramentas/visualizador-dxf": "Abre plantas em DXF aqui mesmo, com camadas, zoom e medição de distância e área.",
   "/ferramentas/visualizador-office": "Abre Word, Excel e PowerPoint aqui mesmo, sem mandar o arquivo para lugar nenhum, só para ler.",
@@ -718,6 +719,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Velocidade e trecho", texto: "A velocidade vai de 0,25x a 3x, e [ e ] mudam de 0,05 em 0,05. Marque o início e o fim de um trecho para repetir sem fim ou o número de vezes que escolher." },
       { titulo: "Marcadores e quadro", texto: "Marque pontos com nome e volte a eles com um clique; eles ficam neste aparelho e saem em CSV. Capturar quadro baixa a imagem do vídeo naquele ponto." },
       ajudaNoCanto("Player de estudo"),
+    ],
+  },
+  "/ferramentas/catalogo-iso": {
+    titulo: "Catálogo de ISOs",
+    passos: [
+      { titulo: "Conferir", texto: "Escolha uma ou mais ISOs do aparelho. O NordTool calcula o SHA-256 lendo o arquivo aos poucos; nada é enviado, movido ou apagado." },
+      { titulo: "Soma esperada", texto: "Cole a soma que o site de origem mostra, ou escolha o arquivo de somas dele (SHA256SUMS, .sha256). Confere quer dizer que a imagem é igual à publicada." },
+      { titulo: "Catálogo", texto: "Cada ISO fica com a soma, o resultado e uma nota, só neste aparelho. O aviso azul mostra a mesma imagem com nomes diferentes, e o CSV leva tudo para uma planilha." },
+      ajudaNoCanto("Catálogo de ISOs"),
     ],
   },
   "/ferramentas/visualizador-ifc": {

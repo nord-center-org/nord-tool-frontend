@@ -1,7 +1,7 @@
 import {
   AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
   FileCheck, FileSpreadsheet, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
-  Cpu, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wifi, Wrench, type LucideIcon,
+  Cpu, Disc3, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -44,6 +44,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/wifi", label: "Analisador de Wi-Fi", icon: Wifi, busca: "wifi wi-fi rede sem fio sinal canal interferência roteador internet lenta windows exe" },
       { path: "/ferramentas/fixar-topo", label: "Fixar no topo", icon: Pin, busca: "fixar janela no topo sempre visível por cima atalho win ctrl t exe" },
       { path: "/ferramentas/teste-rede", label: "Teste de rede", icon: Gauge, busca: "teste de rede ping velocidade speedtest download upload mbps internet lenta caiu sem internet dns roteador diagnóstico windows exe" },
+      { path: "/ferramentas/catalogo-iso", label: "Catálogo de ISOs", icon: Disc3, busca: "iso imagem de disco sha256 sha-256 hash soma checksum conferir verificar download corrompido img windows linux pendrive exe" },
     ],
   },
   {

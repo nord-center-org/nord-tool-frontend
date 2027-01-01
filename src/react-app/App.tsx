@@ -82,6 +82,7 @@ const FerramentaVisualizadorOffice = lazy(() => import("@/react-app/pages/Ferram
 const FerramentaVisualizadorDxf = lazy(() => import("@/react-app/pages/FerramentaVisualizadorDxf"));
 const FerramentaVisualizadorIfc = lazy(() => import("@/react-app/pages/FerramentaVisualizadorIfc"));
 const FerramentaPlayerEstudo = lazy(() => import("@/react-app/pages/FerramentaPlayerEstudo"));
+const FerramentaCatalogoIso = lazy(() => import("@/react-app/pages/FerramentaCatalogoIso"));
 
 /** Telas públicas (cadastro, senha, e-mail): aviso simples enquanto o pedaço chega, em vez de tela em branco. */
 function CarregandoPublica() {
@@ -197,6 +198,7 @@ export default function App() {
             <Route path="ferramentas/visualizador-dxf" element={<Suspense fallback={<CarregandoTela />}><FerramentaVisualizadorDxf /></Suspense>} />
             <Route path="ferramentas/visualizador-ifc" element={<Suspense fallback={<CarregandoTela />}><FerramentaVisualizadorIfc /></Suspense>} />
             <Route path="ferramentas/player-estudo" element={<Suspense fallback={<CarregandoTela />}><FerramentaPlayerEstudo /></Suspense>} />
+            <Route path="ferramentas/catalogo-iso" element={<Suspense fallback={<CarregandoTela />}><FerramentaCatalogoIso /></Suspense>} />
             <Route path="organizacional/controle-chaves" element={<Suspense fallback={<CarregandoTela />}><ControleChavesPage /></Suspense>} />
             <Route path="treinamentos" element={<Suspense fallback={<CarregandoTela />}><Treinamentos /></Suspense>} />
             <Route path="organizacional/fvs" element={<Suspense fallback={<CarregandoTela />}><Fvs /></Suspense>} />

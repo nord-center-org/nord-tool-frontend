@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-catalogo-de-isos",
+    data: "2027-01-01",
+    titulo: "Catálogo de ISOs",
+    texto: "Ferramentas → Catálogo de ISOs confere o SHA-256 das imagens do aparelho com a soma que o site publicou e guarda o resultado num catálogo só seu.",
+    onde: { rotulo: "Ferramentas → Catálogo de ISOs", caminho: "/ferramentas/catalogo-iso" },
+  },
+  {
     id: "2027-01-01-player-de-estudo",
     data: "2027-01-01",
     titulo: "Player de estudo",
