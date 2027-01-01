@@ -3,6 +3,8 @@
 //! Toda função nova passa pela ponte segura da E007 (`ponte.rs`): permissão por módulo, registro e desfazer.
 
 mod admin;
+#[allow(dead_code)] // os comandos entram no registro junto com a tela (E024 parte 2)
+mod analisador;
 mod arquivos;
 mod bandeja;
 mod cofre;
