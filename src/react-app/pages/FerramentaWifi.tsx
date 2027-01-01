@@ -3,7 +3,7 @@ import { Download, Loader2, Lock, LockOpen, RefreshCw, Wifi } from "lucide-react
 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
-import { CANDIDATOS, disputa, lerRedes, recomendar, type Rede } from "@/react-app/utils/wifi";
+import { CANDIDATOS, disputa, lerLeitura, recomendar, type Rede } from "@/react-app/utils/wifi";
 
 /** Analisador de Wi-Fi (SPEC-40 E091): redes, sinal, canal e o canal menos disputado. Só lê; não conecta. */
 export default function FerramentaWifi() {
@@ -11,6 +11,7 @@ export default function FerramentaWifi() {
   const [redes, setRedes] = useState<Rede[] | null>(null);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   // Resposta de uma leitura antiga (ou depois de sair da tela) não muda a tela.
   const vez = useRef(0);
 
@@ -22,8 +23,8 @@ export default function FerramentaWifi() {
     exe("wifi_ler", { varrer })
       .then(v => {
         if (n !== vez.current) return;
-        const r = lerRedes(v);
-        if (r) setRedes(r); else setErro("A resposta do Exe veio num formato estranho.");
+        const r = lerLeitura(v);
+        if (r) { setRedes(r.redes); setAviso(r.aviso); } else setErro("A resposta do Exe veio num formato estranho.");
       })
       .catch(e => { if (n === vez.current) setErro(typeof e === "string" ? e : "Não deu para ler o Wi-Fi."); })
       .finally(() => { if (n === vez.current) setLendo(false); });
@@ -60,6 +61,7 @@ export default function FerramentaWifi() {
       </div>
       <p className="text-xs text-slate-500">Só olha as redes ao redor: não conecta, não muda nada e não guarda senha.</p>
       {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+      {aviso && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{aviso}</p>}
       {redes && redes.length === 0 && !erro && <p className="text-sm text-slate-500">Nenhuma rede Wi-Fi à vista. Aperte Procurar de novo.</p>}
       {dicas.map(d => <p key={d.faixa} role="status" className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-800">{d.frase}</p>)}
       {redes && redes.length > 0 && (

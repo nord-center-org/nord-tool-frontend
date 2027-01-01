@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { disputa, lerRedes, recomendar, type Rede } from './wifi.ts';
+import { disputa, lerLeitura, lerRedes, recomendar, type Rede } from './wifi.ts';
 
 // Só dados fictícios: nenhuma rede real.
 const rede = (nome: string, canal: number, sinal: number, faixa = '2,4 GHz', conectada = false): Rede =>
@@ -11,6 +11,12 @@ test('lê as redes e descarta itens estranhos', () => {
   const r = lerRedes([{ nome: '', canal: 6, faixa: '2,4 GHz', sinal: 140 }, { nome: 'x' }, null]);
   assert.deepEqual(r?.map(x => [x.nome, x.sinal]), [['(rede oculta)', 100]]);
   assert.equal(lerRedes({}), null);
+});
+
+test('lê a busca com o aviso de quando o Windows negou uma busca nova', () => {
+  assert.deepEqual(lerLeitura({ redes: [], aviso: 'última lista' }), { redes: [], aviso: 'última lista' });
+  assert.deepEqual(lerLeitura({ redes: [] }), { redes: [], aviso: null });
+  assert.equal(lerLeitura([]), null);
 });
 
 test('a disputa pesa pelo sinal e, na 2,4 GHz, conta os canais vizinhos', () => {

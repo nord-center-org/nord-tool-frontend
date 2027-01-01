@@ -24,6 +24,13 @@ export function lerRedes(v: unknown): Rede[] | null {
   }));
 }
 
+/** A busca inteira: as redes e, quando o Windows negou uma busca nova, o aviso de que a lista é a última que ele tinha. */
+export function lerLeitura(v: unknown): { redes: Rede[]; aviso: string | null } | null {
+  const o = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  const redes = lerRedes(o.redes);
+  return redes && { redes, aviso: typeof o.aviso === "string" && o.aviso ? o.aviso : null };
+}
+
 /** Na 2,4 GHz um canal invade os vizinhos até 4 de distância; nas outras faixas, só o mesmo canal conta. */
 const encosta = (faixa: string, a: number, b: number) => (faixa === "2,4 GHz" ? Math.abs(a - b) <= 4 : a === b);
 

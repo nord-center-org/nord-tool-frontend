@@ -49,9 +49,64 @@ pub fn seguranca(protegida: bool, algoritmo: i32) -> &'static str {
     }
 }
 
+/// O que a busca devolve: as redes e, quando o Windows não deixou varrer de novo, o aviso de que a lista é a última.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Leitura {
+    pub redes: Vec<Rede>,
+    pub aviso: Option<String>,
+}
+
+/// Um ponto de acesso como a lista BSS do Windows informa, antes de virar `Rede`.
+pub struct Ponto {
+    pub ssid: Vec<u8>,
+    pub bssid: [u8; 6],
+    pub dbm: i32,
+    pub sinal: u32,
+    pub khz: u32,
+    /// Bit de privacidade do próprio ponto (capacidade 0x0010): desligado, a rede é aberta nesse ponto.
+    pub privacidade: bool,
+}
+
+/// A segurança de um ponto: aberta se ele não anuncia privacidade; senão a do nome, quando as entradas do Windows
+/// para esse nome concordam, e "Não confirmada" quando discordam (dois roteadores com o mesmo nome e segurança diferente).
+pub fn seguranca_do_ponto(privacidade: bool, do_nome: &[&'static str]) -> &'static str {
+    if !privacidade {
+        return "Aberta";
+    }
+    let mut tipos: Vec<&'static str> = do_nome.iter().copied().filter(|s| *s != "Aberta").collect();
+    tipos.sort_unstable();
+    tipos.dedup();
+    match (tipos.as_slice(), do_nome.is_empty()) {
+        ([um], _) => um,
+        ([], true) => "Protegida",
+        _ => "Não confirmada",
+    }
+}
+
+/// Junta a lista BSS com a segurança por nome e marca como conectado só o ponto cujo BSSID é o da conexão atual.
+pub fn juntar(pontos: &[Ponto], por_nome: &[(Vec<u8>, &'static str)], conectado: Option<[u8; 6]>) -> Vec<Rede> {
+    pontos
+        .iter()
+        .filter_map(|p| {
+            let (faixa, canal) = canal(p.khz)?;
+            let do_nome: Vec<&'static str> = por_nome.iter().filter(|x| x.0 == p.ssid).map(|x| x.1).collect();
+            Some(Rede {
+                nome: String::from_utf8_lossy(&p.ssid).into_owned(),
+                bssid: p.bssid.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":"),
+                dbm: p.dbm,
+                sinal: p.sinal.min(100),
+                canal,
+                faixa: faixa.into(),
+                seguranca: seguranca_do_ponto(p.privacidade, &do_nome).into(),
+                conectada: conectado == Some(p.bssid),
+            })
+        })
+        .collect()
+}
+
 #[cfg(windows)]
 mod sistema {
-    use super::Rede;
+    use super::{Leitura, Ponto};
     use std::ptr::{addr_of, null, null_mut};
     use windows_sys::Win32::{Foundation::HANDLE, NetworkManagement::WiFi::*};
 
@@ -72,7 +127,27 @@ mod sistema {
         }
     }
 
-    pub fn ler(varrer: bool) -> Result<Vec<Rede>, String> {
+    fn ssid(s: DOT11_SSID) -> Vec<u8> {
+        s.ucSSID[..(s.uSSIDLength as usize).min(32)].to_vec()
+    }
+
+    /// O BSSID em que a interface está conectada agora, ou nada quando não está.
+    fn conectado(h: HANDLE, guid: &windows_sys::core::GUID) -> Option<[u8; 6]> {
+        let (mut tam, mut dados, mut tipo) = (0u32, null_mut(), 0);
+        // SAFETY: a API aloca os atributos da conexão; liberados com WlanFreeMemory logo depois de lidos.
+        unsafe {
+            if WlanQueryInterface(h, guid, wlan_intf_opcode_current_connection, null(), &mut tam, &mut dados, &mut tipo) != 0 {
+                return None;
+            }
+            let c = dados.cast::<WLAN_CONNECTION_ATTRIBUTES>();
+            let ligada = addr_of!((*c).isState).read() == wlan_interface_state_connected;
+            let mac = addr_of!((*c).wlanAssociationAttributes.dot11Bssid).read();
+            WlanFreeMemory(dados);
+            ligada.then_some(mac)
+        }
+    }
+
+    pub fn ler(varrer: bool) -> Result<Leitura, String> {
         let (mut versao, mut h) = (0u32, null_mut());
         // SAFETY: saídas simples; versão 2 da API (Windows Vista em diante).
         let r = unsafe { WlanOpenHandle(2, null(), &mut versao, &mut h) };
@@ -97,28 +172,29 @@ mod sistema {
         if guids.is_empty() {
             return Err(erro(2));
         }
-        let mut redes = Vec::new();
+        let (mut redes, mut aviso) = (Vec::new(), None);
         for guid in &guids {
             if varrer {
                 // SAFETY: pede uma nova busca; o resultado chega em alguns segundos na lista do Windows.
-                unsafe { WlanScan(sessao.0, guid, null(), null(), null()) };
-                std::thread::sleep(std::time::Duration::from_secs(4));
+                let r = unsafe { WlanScan(sessao.0, guid, null(), null(), null()) };
+                if r == 0 {
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                } else {
+                    aviso = Some(format!("O Windows não deixou buscar de novo agora ({}); a lista é a última que ele tinha.", erro(r).trim_end_matches('.')));
+                }
             }
-            // Segurança e rede conectada vêm da lista de redes disponíveis, por nome.
+            // A segurança por nome vem da lista de redes disponíveis.
             let mut disp: *mut WLAN_AVAILABLE_NETWORK_LIST = null_mut();
-            let mut extras = Vec::new();
+            let mut por_nome = Vec::new();
             // SAFETY: lista alocada pela API e liberada logo depois de copiada.
             if unsafe { WlanGetAvailableNetworkList(sessao.0, guid, 0, null(), &mut disp) } == 0 {
                 unsafe {
                     let base = addr_of!((*disp).Network).cast::<WLAN_AVAILABLE_NETWORK>();
                     for i in 0..(*disp).dwNumberOfItems as usize {
                         let n = base.add(i);
-                        let ssid = addr_of!((*n).dot11Ssid).read();
-                        let nome = ssid.ucSSID[..(ssid.uSSIDLength as usize).min(32)].to_vec();
                         let protegida = addr_of!((*n).bSecurityEnabled).read() != 0;
                         let algoritmo = addr_of!((*n).dot11DefaultAuthAlgorithm).read();
-                        let conectada = addr_of!((*n).dwFlags).read() & WLAN_AVAILABLE_NETWORK_CONNECTED != 0;
-                        extras.push((nome, super::seguranca(protegida, algoritmo), conectada));
+                        por_nome.push((ssid(addr_of!((*n).dot11Ssid).read()), super::seguranca(protegida, algoritmo)));
                     }
                     WlanFreeMemory(disp.cast());
                 }
@@ -129,38 +205,33 @@ mod sistema {
             if r != 0 {
                 return Err(erro(r));
             }
+            let mut pontos = Vec::new();
             // SAFETY: cada campo é lido pelo ponteiro, sem criar referência à entrada inteira.
             unsafe {
                 let base = addr_of!((*bss).wlanBssEntries).cast::<WLAN_BSS_ENTRY>();
                 for i in 0..(*bss).dwNumberOfItems as usize {
                     let e = base.add(i);
-                    let ssid = addr_of!((*e).dot11Ssid).read();
-                    let bytes = ssid.ucSSID[..(ssid.uSSIDLength as usize).min(32)].to_vec();
-                    let Some((faixa, canal)) = super::canal(addr_of!((*e).ulChCenterFrequency).read()) else { continue };
-                    let mac = addr_of!((*e).dot11Bssid).read();
-                    let (seg, conectada) = extras.iter().find(|x| x.0 == bytes).map_or(("?", false), |x| (x.1, x.2));
-                    redes.push(Rede {
-                        nome: String::from_utf8_lossy(&bytes).into_owned(),
-                        bssid: mac.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":"),
+                    pontos.push(Ponto {
+                        ssid: ssid(addr_of!((*e).dot11Ssid).read()),
+                        bssid: addr_of!((*e).dot11Bssid).read(),
                         dbm: addr_of!((*e).lRssi).read(),
-                        sinal: addr_of!((*e).uLinkQuality).read().min(100),
-                        canal,
-                        faixa: faixa.into(),
-                        seguranca: seg.into(),
-                        conectada,
+                        sinal: addr_of!((*e).uLinkQuality).read(),
+                        khz: addr_of!((*e).ulChCenterFrequency).read(),
+                        privacidade: addr_of!((*e).usCapabilityInformation).read() & 0x0010 != 0,
                     });
                 }
                 WlanFreeMemory(bss.cast());
             }
+            redes.extend(super::juntar(&pontos, &por_nome, conectado(sessao.0, guid)));
         }
         redes.sort_by(|a, b| b.conectada.cmp(&a.conectada).then(b.sinal.cmp(&a.sinal)));
-        Ok(redes)
+        Ok(Leitura { redes, aviso })
     }
 }
 
 /// Lista as redes Wi-Fi ao redor (permissão `sistema.ler`). Com `varrer`, pede uma busca nova antes (leva uns segundos).
 #[tauri::command]
-pub async fn wifi_ler(app: AppHandle, varrer: bool) -> Result<Vec<Rede>, String> {
+pub async fn wifi_ler(app: AppHandle, varrer: bool) -> Result<Leitura, String> {
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
     ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "sistema.ler")?;
     #[cfg(windows)]
@@ -191,6 +262,27 @@ mod testes {
         assert_eq!(seguranca(true, 7), "WPA2");
         assert_eq!(seguranca(true, 9), "WPA3");
         assert_eq!(seguranca(true, 2), "Protegida");
+    }
+
+    fn ponto(ssid: &str, fim: u8, khz: u32, privacidade: bool) -> Ponto {
+        Ponto { ssid: ssid.into(), bssid: [0, 1, 2, 3, 4, fim], dbm: -50, sinal: 80, khz, privacidade }
+    }
+
+    #[test]
+    fn dois_pontos_com_o_mesmo_nome_so_um_conectado() {
+        let pontos = [ponto("Casa", 1, 2_412_000, true), ponto("Casa", 2, 5_180_000, true)];
+        let redes = juntar(&pontos, &[(b"Casa".to_vec(), "WPA2")], Some([0, 1, 2, 3, 4, 2]));
+        assert_eq!(redes.iter().map(|r| (r.canal, r.conectada)).collect::<Vec<_>>(), vec![(1, false), (36, true)]);
+        assert!(redes.iter().all(|r| r.seguranca == "WPA2"));
+        assert!(juntar(&pontos, &[], None).iter().all(|r| !r.conectada && r.seguranca == "Protegida"));
+    }
+
+    #[test]
+    fn seguranca_por_ponto_ou_nao_confirmada() {
+        assert_eq!(seguranca_do_ponto(false, &["WPA2"]), "Aberta");
+        assert_eq!(seguranca_do_ponto(true, &["WPA2", "WPA3"]), "Não confirmada");
+        assert_eq!(seguranca_do_ponto(true, &["Aberta"]), "Não confirmada");
+        assert_eq!(seguranca_do_ponto(true, &["WPA3", "WPA3"]), "WPA3");
     }
 
     #[test]
