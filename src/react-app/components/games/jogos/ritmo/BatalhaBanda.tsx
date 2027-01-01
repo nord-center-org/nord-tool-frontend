@@ -17,7 +17,7 @@ export default function BatalhaBanda({ vagas, modo, andamento, ...resto }: Comum
     <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={0}
       titulo={nomeJogo("ritmo")} modoRotulo={efetivo === "solo" ? "Solo" : efetivo === "banda" ? "Banda" : "Duelo"}
       detalhe={`${ANDAMENTOS[andamento]} · ${regra}`}
-      botoes={{ a: "Ataque", b: "Show" }}
+      botoes={{ a: efetivo === "duelo" ? "Ataque" : "—", b: "Show" }}
       ajudaTeclado="←/↓/↑/→ tocam as 4 trilhas na hora em que a nota chega na linha (segure nas notas longas) · X liga o Show (energia pela metade) · Espaço/Z manda obstáculo no Duelo · Esc pausa"
       textosSolo={{ venceu: "🎸 Público de pé!", perdeu: "O público não curtiu…" }} />
   );

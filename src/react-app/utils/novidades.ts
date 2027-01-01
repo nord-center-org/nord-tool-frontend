@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-firepick-pistas",
+    data: "2027-01-01",
+    titulo: "Fire Pick: pistas e notas sustentadas",
+    texto: "O modo Solo aparece na configuração, com nomes dos jogadores no palco. A nota sustentada deixa espaço para a seguinte e conserva o julgamento do toque original.",
+    onde: { rotulo: "NordGames → Biblioteca", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2027-01-01-quebra-blocos-copa",
     data: "2027-01-01",
     titulo: "Copa de quebra-blocos",
