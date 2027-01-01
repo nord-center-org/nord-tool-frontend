@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-saude-do-pc",
+    data: "2027-01-01",
+    titulo: "Saúde do PC no Windows",
+    texto: "No NordTool para Windows, Ferramentas → Saúde do PC mostra numa tela o espaço dos discos, os programas que abrem com o Windows, as atualizações e o Defender, com o que pede atenção e o que fazer. Ela só olha.",
+    onde: { rotulo: "Ferramentas → Saúde do PC", caminho: "/ferramentas/saude-pc" },
+  },
+  {
     id: "2027-01-01-inventario-do-computador",
     data: "2027-01-01",
     titulo: "Inventário do computador em HTML e CSV",

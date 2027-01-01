@@ -67,6 +67,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/explorador": "No NordTool para Windows, as pastas do computador em abas e em dois painéis lado a lado: filtre pelo nome e abra os arquivos.",
   "/ferramentas/analisador-disco": "No NordTool para Windows, o que ocupa espaço numa pasta: mapa por tamanho e a lista dos maiores arquivos, só lendo.",
   "/ferramentas/hardware": "No NordTool para Windows, as peças do computador, os discos e os programas instalados, só lendo, com exportação em HTML e CSV.",
+  "/ferramentas/saude-pc": "No NordTool para Windows, disco, inicialização, atualizações e Defender numa tela, com o que pede atenção e o que fazer, só olhando.",
   "/ferramentas/editor-pdf": "Abre PDFs do aparelho para reorganizar páginas, inserir imagens de assinatura e baixar uma cópia.",
   "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
@@ -692,6 +693,14 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Copiar o resumo", texto: "Copiar resumo põe tudo em texto, pronto para colar num chamado ou numa conversa. Ler de novo atualiza a memória livre." },
       { titulo: "Inventário completo", texto: "Embaixo ficam a versão do Windows, os discos e os programas instalados. Exportar HTML ou CSV baixa tudo num arquivo que fica só com você." },
       ajudaNoCanto("Painel de hardware"),
+    ],
+  },
+  "/ferramentas/saude-pc": {
+    titulo: "Saúde do PC",
+    passos: [
+      { titulo: "Quatro áreas", texto: "Disco, inicialização, atualizações e Defender aparecem com Tudo certo, Atenção ou Sem dados, e uma frase do que fazer. Funciona só no NordTool para Windows." },
+      { titulo: "Só olha", texto: "A tela não muda nada no computador. Conferir de novo lê tudo outra vez, por exemplo depois de reiniciar." },
+      ajudaNoCanto("Saúde do PC"),
     ],
   },
   "/ferramentas/design": {

@@ -14,6 +14,7 @@ mod hardware;
 mod inventario;
 mod paleta;
 mod ponte;
+mod saude;
 
 pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
 use tauri::WindowEvent;
@@ -94,7 +95,8 @@ pub fn run() {
             analisador::analisador_analisar,
             analisador::analisador_parar,
             hardware::hardware_ler,
-            inventario::inventario_ler
+            inventario::inventario_ler,
+            saude::saude_ler
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");
