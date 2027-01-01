@@ -1,5 +1,9 @@
 import * as T from "three";
 import { ALTURA, LARGURA, escudo, type EstadoChefao, type TipoChefe } from "@/react-app/utils/games/chefao";
+import { criarNordRender } from "../../render/nordRender";
+import { ControleQualidade, chaveAparelho, PERFIS, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { criarPosNordRender } from "../../render/posNordRender";
+import { CLIMAS_COLOSSUS, CLIMA_COLOSSUS_W, CLIMA_COLOSSUS_H, pixelsClimaColossus } from "./luzColossus";
 
 type Ponto = { x: number; y: number };
 type Quadro = { estado: EstadoChefao; herois: readonly Ponto[]; chefe: Ponto; tempo: number; anteriores: readonly Ponto[]; vencendo: number | null };
@@ -17,20 +21,26 @@ export function posBoss3D(atual: Ponto, anterior: Ponto | undefined, alfa: numbe
 
 /** A câmera usa as mesmas unidades do HUD; toda altura dos modelos é puramente visual. */
 export function criarArenaBigBoss(pai: HTMLElement, hud: HTMLCanvasElement, cores: readonly string[]) {
-  let gl: T.WebGLRenderer;
-  try { gl = new T.WebGLRenderer({ alpha: false, antialias: true, powerPreference: "low-power" }); }
-  catch { return null; }
-  const tela = gl.domElement;
+  const nord = criarNordRender({ alpha: false, antialias: true, powerPreference: "low-power", orcamentoPixels: 1_130_000 });
+  if (!nord) return null;
+  const gl = nord.renderer, tela = nord.tela;
   tela.setAttribute("aria-hidden", "true");
   tela.style.cssText = "position:absolute;pointer-events:none;visibility:hidden";
   pai.insertBefore(tela, hud);
   const cena = new T.Scene();
   const camera = new T.OrthographicCamera(0, LARGURA, 0, -ALTURA, .1, 70);
   camera.position.z = 28;
-  gl.toneMapping = T.ACESFilmicToneMapping;
-  const luz = new T.DirectionalLight("#ffe4bf", 2.55), contorno = new T.DirectionalLight("#a4ddff", 1.75);
-  luz.position.set(-7, 10, 14); contorno.position.set(10, -7, 4);
-  cena.add(luz, contorno, new T.HemisphereLight("#dbe6f9", "#564050", 1.62));
+  const luz = new T.DirectionalLight(), contorno = new T.DirectionalLight(), ambiente = new T.HemisphereLight();
+  luz.target.position.set(LARGURA / 2, -ALTURA / 2, 0);
+  contorno.target.position.copy(luz.target.position);
+  cena.add(luz, luz.target, contorno, contorno.target, ambiente);
+  nord.sombrear(luz, 42, 1024);
+  gl.shadowMap.autoUpdate = false;
+  gl.shadowMap.needsUpdate = true;
+  const pos = criarPosNordRender(nord, cena, camera, "media", { cor: "neutro", vinheta: { forca: .10, suavidade: .48 }, bloom: { forca: .23, raio: .25, limiar: .93 } });
+  let storage: Storage | null = null;
+  try { storage = window.localStorage; } catch { /* opcional */ }
+  let nivel: NivelQualidade = "media";
   const cubo = new T.BoxGeometry(), pedra = new T.DodecahedronGeometry(1), esfera = new T.SphereGeometry(1, 16, 10);
   const coluna = new T.CylinderGeometry(1, 1, 1, 12), pico = new T.ConeGeometry(1, 1, 8);
   const gema = new T.OctahedronGeometry(1), aro = new T.TorusGeometry(1, .043, 7, 36), plano = new T.PlaneGeometry();
@@ -49,7 +59,10 @@ export function criarArenaBigBoss(pai: HTMLElement, hud: HTMLCanvasElement, core
     mats.push(m); return m;
   }
   function malha(g: T.BufferGeometry, m: T.Material, grupo: T.Object3D, x: number, y: number, z: number, a: number, b: number, c: number) {
-    const o = new T.Mesh(g, m); grupo.add(o); o.position.set(x, y, z); o.scale.set(a, b, c); return o;
+    const o = new T.Mesh(g, m); grupo.add(o); o.position.set(x, y, z); o.scale.set(a, b, c);
+    // Só peças opacas dos atores projetam sombra; avisos, auras e decorações continuam legíveis.
+    o.castShadow = grupo !== cena && m instanceof T.MeshStandardMaterial && !m.transparent;
+    return o;
   }
   function pivô(p: T.Object3D, x = 0, y = 0, z = 0) {
     const g = new T.Group(); p.add(g); g.position.set(x, y, z); return g;
@@ -72,10 +85,33 @@ export function criarArenaBigBoss(pai: HTMLElement, hud: HTMLCanvasElement, core
   const piso = metal("#3b465a", .30), junta = metal("#17202b", .26), orla = metal("#78634c", .55);
   malha(plano, junta, cena, LARGURA / 2, -ALTURA / 2, -1.25, LARGURA, ALTURA, 1);
   const tiles = new T.InstancedMesh(placaPiso, piso, 16 * 10);
+  tiles.receiveShadow = true;
   const obj = new T.Object3D(), tom = new T.Color();
   const traço = metal("#53606e", .41);
+  const mapasLuz = new Map<TipoChefe, T.DataTexture>();
+  const materialLuz = new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: .66 });
+  mats.push(materialLuz);
+  const luzPiso = malha(plano, materialLuz, cena, LARGURA / 2, -ALTURA / 2, -.92, LARGURA, ALTURA, 1);
+  luzPiso.renderOrder = 1;
+  function aplicarClima(tipo: TipoChefe) {
+    const c = CLIMAS_COLOSSUS[tipo];
+    luz.color.set(c.luz); luz.intensity = c.principal;
+    luz.position.set(LARGURA / 2 + c.posicao[0], -ALTURA / 2 + c.posicao[1], c.posicao[2]);
+    contorno.color.set(c.contorno); contorno.intensity = c.recorte;
+    contorno.position.set(LARGURA / 2 - c.posicao[0], -ALTURA / 2 - c.posicao[1], 9);
+    ambiente.color.set(c.ceu); ambiente.groundColor.set(c.terra); ambiente.intensity = c.ambiente;
+    gl.toneMappingExposure = c.exposicao;
+    let textura = mapasLuz.get(tipo);
+    if (!textura) {
+      textura = new T.DataTexture(pixelsClimaColossus(tipo), CLIMA_COLOSSUS_W, CLIMA_COLOSSUS_H, T.RGBAFormat);
+      textura.colorSpace = T.SRGBColorSpace; textura.minFilter = textura.magFilter = T.LinearFilter;
+      textura.needsUpdate = true; mapasLuz.set(tipo, textura);
+    }
+    materialLuz.map = textura; materialLuz.needsUpdate = true;
+    tela.dataset.clima = c.nome; gl.shadowMap.needsUpdate = true;
+  }
   function ladrilhos(tipo: TipoChefe) {
-    const t = TEMAS[tipo]; cena.background = new T.Color(t.sombra);
+    const t = TEMAS[tipo]; cena.background = new T.Color(t.sombra); aplicarClima(tipo);
     junta.color.set(t.sombra); orla.color.set(t.acento);
     traço.color.set(t.acento).lerp(tom.set(t.piso), .77);
     obj.rotation.set(0, 0, 0);
@@ -203,28 +239,36 @@ export function criarArenaBigBoss(pai: HTMLElement, hud: HTMLCanvasElement, core
     return { base, pedra };
   });
 
-  let tema: TipoChefe | undefined, perdido = false, desmontado = false;
-  let a = 0, b = 0, densidade = 0;
-  const perda = (ev: Event) => { ev.preventDefault(); perdido = true; esconder(); };
-  const retorno = () => { perdido = false; };
+  const aplicarNivel = (n: NivelQualidade) => {
+    nivel = n;
+    // O Colossus tem modelos móveis: limitar mapa e resolução inclusive no perfil Ultra.
+    const p = PERFIS[n];
+    nord.definirPerfil({ ...p, orcamentoPixels: Math.min(1_130_000, p.orcamentoPixels), mapaSombra: Math.min(1024, p.mapaSombra) }, cena);
+    luzPiso.visible = n !== "baixa"; pos.definirNivel(n);
+    gl.shadowMap.needsUpdate = true; tela.dataset.qualidade = n;
+  };
+  const qualidade = new ControleQualidade(storage, chaveAparelho(navigator.userAgent, screen.width, screen.height, window.devicePixelRatio || 1), aplicarNivel);
+  aplicarNivel(qualidade.nivel);
+  let tema: TipoChefe | undefined, desmontado = false, sombraMs = 0;
+  const perda = (ev: Event) => { ev.preventDefault(); esconder(); };
+  const retorno = () => { gl.shadowMap.needsUpdate = true; };
   function esconder() { tela.style.visibility = "hidden"; }
   tela.addEventListener("webglcontextlost", perda);
   tela.addEventListener("webglcontextrestored", retorno);
   return {
     esconder,
-    desenhar(q: Quadro, w: number, h: number, dpr: number, x: number, y: number) {
-      if (perdido || desmontado || w < 1 || h < 1) { esconder(); return false; }
-      const d = Math.min(1.5, dpr, Math.sqrt(1_050_000 / (w * h)));
-      if (a !== w || b !== h || densidade !== d) {
-        a = w; b = h; densidade = d;
-        gl.setPixelRatio(d); gl.setSize(w, h, true);
-      }
+    desenhar(q: Quadro, w: number, h: number, dt: number, x: number, y: number) {
+      if (nord.contextoPerdido() || desmontado || w < 1 || h < 1) { esconder(); return false; }
+      qualidade.registrar(dt * 1000, !document.hidden);
+      if (nord.ajustar(w, h, dt * 1000)) pos.redimensionar(w, h);
+      tela.style.width = w + "px"; tela.style.height = h + "px";
       tela.style.left = x + "px"; tela.style.top = y + "px";
       const { estado: e, tempo: t } = q;
       if (tema !== e.chefe.tipo) { tema = e.chefe.tipo; ladrilhos(tema); }
       const p = e.perigos[e.perigos.length - 1];
       const alerta = p && p.dispara > e.passo ? Math.max(0, 1 - (p.dispara - e.passo) / 66) : 0;
       const força = 1 + (e.chefe.fase - 1) * .12;
+      contorno.intensity = CLIMAS_COLOSSUS[e.chefe.tipo].recorte * (1 + alerta * .14);
       for (const [id, modelo] of Object.entries(chefes)) {
         modelo.base.visible = id === tema;
         if (modelo.base.visible) {
@@ -264,11 +308,11 @@ export function criarArenaBigBoss(pai: HTMLElement, hud: HTMLCanvasElement, core
           perna.rotation.x = h.caido ? 0 : -onda * .83;
         });
       });
-      try {
-        const ctx = gl.getContext();
-        if (ctx.isContextLost()) { esconder(); return false; }
-        gl.render(cena, camera); tela.style.visibility = ""; return true;
-      } catch { esconder(); return false; }
+      // Atualização a até 30 Hz: a sombra não governa colisões nem a telemetria de combate.
+      sombraMs += Math.max(0, Math.min(250, dt * 1000));
+      if (nivel !== "baixa" && sombraMs >= 1000 / 30) { gl.shadowMap.needsUpdate = true; sombraMs = 0; }
+      if (gl.getContext().isContextLost() || !pos.desenhar()) { esconder(); return false; }
+      tela.style.visibility = ""; return true;
     },
     destruir() {
       if (desmontado) return;
@@ -277,7 +321,7 @@ export function criarArenaBigBoss(pai: HTMLElement, hud: HTMLCanvasElement, core
       tela.removeEventListener("webglcontextrestored", retorno);
       tiles.dispose(); gravura.dispose();
       geos.forEach(g => g.dispose()); mats.forEach(m => m.dispose());
-      gl.dispose(); gl.forceContextLoss(); tela.remove();
+      mapasLuz.forEach(t => t.dispose()); mapasLuz.clear(); pos.destruir(); nord.destruir(); gl.forceContextLoss();
     },
   };
 }

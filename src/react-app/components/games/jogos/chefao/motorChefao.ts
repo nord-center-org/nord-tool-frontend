@@ -1,4 +1,5 @@
 import { criarArenaBigBoss, posBoss3D } from "./ArenaBigBoss";
+import { escalaPorOrcamento } from "../../render/nordRender";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
@@ -164,8 +165,8 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const e = estado;
       tempo += dt;
-      const d = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(1, caixa.clientWidth - 8), h = Math.max(1, caixa.clientHeight - 8);
+      const d = escalaPorOrcamento(w, h, window.devicePixelRatio || 1, 2_000_000, 2);
       if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) {
         canvas.width = Math.round(w * d); canvas.height = Math.round(h * d);
         canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
@@ -186,7 +187,7 @@ export function criarMotorChefao(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       const em3d = visual?.desenhar({
         estado: e, chefe: chefeInterpolado, herois: heroisInterpolados, anteriores, tempo,
         vencendo: fase !== "jogando" && fase !== "contagem" ? vencedor : null,
-      }, LARGURA * u, ALTURA * u, d, sx, sy) ?? false;
+      }, LARGURA * u, ALTURA * u, dt, sx, sy) ?? false;
       canvas.dataset.visual = em3d ? "3d" : "2d";
       if (!em3d) { ctx.fillStyle = "#020617"; ctx.fillRect(0, 0, w, h); }
       // Vida do chefe, com as marcas das fases.
