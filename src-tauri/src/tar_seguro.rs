@@ -42,6 +42,20 @@ pub fn parar_tudo() {
     GERACAO.fetch_add(1, Ordering::SeqCst);
 }
 
+/// Uma operação do tar por vez no programa todo; a vez é devolvida quando sai de escopo.
+static OCUPADO: AtomicBool = AtomicBool::new(false);
+struct Vez;
+impl Vez {
+    fn pegar() -> Result<Vez, String> {
+        OCUPADO.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).map(|_| Vez).map_err(|_| "já há uma operação com arquivo compactado em andamento".into())
+    }
+}
+impl Drop for Vez {
+    fn drop(&mut self) {
+        OCUPADO.store(false, Ordering::SeqCst);
+    }
+}
+
 /// O tar do sistema pelo caminho completo, para não rodar um tar.exe que alguém tenha posto em outra pasta do PATH.
 pub fn tar() -> Command {
     #[cfg(windows)]
@@ -108,7 +122,8 @@ pub fn rodar(args: &[&str], lim: &Limites, guardar: bool, vigiar: Option<&Path>,
         } else if let Some(p) = vigiar.filter(|_| ultima.elapsed() >= Duration::from_secs(1)) {
             ultima = Instant::now();
             let (itens, bytes) = medir(p);
-            (itens > lim.itens.max(1) || bytes > lim.bytes).then_some(Some(PASSOU))
+            let sem_disco = p.parent().is_some_and(|d| livre(d).map_or(true, |n| n < MARGEM_DISCO / 2));
+            (itens > lim.itens.max(1) || bytes > lim.bytes || sem_disco).then_some(Some(PASSOU))
         } else {
             None
         };
@@ -150,47 +165,89 @@ pub fn rodar(args: &[&str], lim: &Limites, guardar: bool, vigiar: Option<&Path>,
 pub fn conferir_nomes(nomes: &[String]) -> Result<(), String> {
     for n in nomes {
         let t = n.replace('\\', "/");
-        if t.starts_with('/') || t.contains(':') || t.split('/').any(|p| p == "..") || t.chars().any(char::is_control) {
-            return Err("o arquivo tem um item com nome perigoso (caminho absoluto ou \"..\"), então não foi extraído".into());
+        // O Windows também trata "nome." e "nome " como "nome", e CON, NUL, COM1... como aparelhos.
+        let ambiguo = |p: &str| {
+            let base = p.split('.').next().unwrap_or("").to_ascii_uppercase();
+            p.ends_with(['.', ' ']) && p != "." || p.contains(['<', '>', '"', '|', '?', '*']) || ["CON", "PRN", "AUX", "NUL"].contains(&base.as_str()) || (base.len() == 4 && (base.starts_with("COM") || base.starts_with("LPT")) && base.as_bytes()[3].is_ascii_digit())
+        };
+        if t.starts_with('/') || t.contains(':') || t.split('/').any(|p| p == ".." || ambiguo(p)) || t.chars().any(char::is_control) {
+            return Err("o arquivo tem um item com nome perigoso (caminho absoluto, \"..\" ou nome que o Windows confunde), então não foi extraído".into());
         }
     }
     Ok(())
 }
 
-/// Depois da extração: nada de atalhos simbólicos ou pontos de junção, e dentro dos limites.
+const LIGACAO: &str = "o arquivo tem atalhos, ligações ou itens especiais, que o NordTool não extrai";
+
+/// Antes de extrair, pela listagem detalhada (`-tv`, na mesma ordem de `-t`): só arquivos comuns e pastas, sem
+/// ligação nenhuma (simbólica, física ou aparelho), e a soma dos tamanhos declarados dentro do teto. Linha que não
+/// dá para ler com certeza é recusada. Devolve os bytes que a extração vai gravar.
+pub fn conferir_tipos(detalhada: &str, nomes: &[String], lim: &Limites) -> Result<u64, String> {
+    let linhas: Vec<&str> = detalhada.lines().filter(|l| !l.is_empty()).collect();
+    if linhas.len() != nomes.len() {
+        return Err(LIGACAO.into());
+    }
+    let mut total = 0u64;
+    for (l, n) in linhas.iter().zip(nomes) {
+        let t: Vec<&str> = l.split_whitespace().collect();
+        // GNU: modo dono/grupo tamanho data…; libarchive (o tar do Windows): modo ligações dono grupo tamanho mês…
+        let tamanho = t.get(if t.get(1).is_some_and(|d| d.contains('/')) { 2 } else { 4 }).and_then(|x| x.parse::<u64>().ok());
+        let comum = l.starts_with(['-', 'd']) && l.ends_with(&format!(" {n}")) && !l.contains(" -> ") && !l.contains(" link to ");
+        total = total.saturating_add(tamanho.filter(|_| comum).ok_or(LIGACAO)?);
+    }
+    if total > lim.bytes { Err(PASSOU.into()) } else { Ok(total) }
+}
+
+/// Depois da extração, percorrendo tudo e falhando em qualquer erro de leitura: nada de atalhos, pontos de junção
+/// ou outros pontos de nova análise do NTFS, e dentro dos limites.
 fn conferir_arvore(p: &Path, lim: &Limites) -> Result<(), String> {
-    fn sem_ligacao(p: &Path) -> bool {
-        fs::read_dir(p).into_iter().flatten().flatten().all(|e| e.file_type().is_ok_and(|t| !t.is_symlink() && (!t.is_dir() || sem_ligacao(&e.path()))))
+    fn percorrer(p: &Path, conta: &mut (u64, u64)) -> std::io::Result<bool> {
+        for e in fs::read_dir(p)? {
+            let caminho = e?.path();
+            let m = fs::symlink_metadata(&caminho)?;
+            #[cfg(windows)]
+            let especial = std::os::windows::fs::MetadataExt::file_attributes(&m) & 0x400 != 0; // FILE_ATTRIBUTE_REPARSE_POINT
+            #[cfg(not(windows))]
+            let especial = false;
+            if especial || !(m.is_dir() || m.is_file()) {
+                return Ok(false);
+            }
+            *conta = (conta.0 + 1, conta.1 + m.len());
+            if m.is_dir() && !percorrer(&caminho, conta)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
-    if !sem_ligacao(p) {
-        return Err("o arquivo tem atalhos ou ligações, que o NordTool não extrai".into());
+    let mut conta = (0, 0);
+    match percorrer(p, &mut conta) {
+        Ok(true) if conta.0 <= lim.itens && conta.1 <= lim.bytes => Ok(()),
+        Ok(true) => Err(PASSOU.into()),
+        Ok(false) => Err(LIGACAO.into()),
+        Err(_) => Err("não deu para conferir o que foi extraído".into()),
     }
-    let (itens, bytes) = medir(p);
-    if itens > lim.itens + 1 || bytes > lim.bytes {
-        return Err(PASSOU.into());
-    }
-    Ok(())
 }
 
 #[cfg(windows)]
-fn livre(p: &Path) -> u64 {
+fn livre(p: &Path) -> Result<u64, String> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
     let c: Vec<u16> = std::ffi::OsStr::new(&caminho_simples(p)).encode_wide().chain(Some(0)).collect();
     let mut n = 0u64;
     // SAFETY: `c` termina em zero e vive até o fim; os outros ponteiros de saída podem ser nulos.
     let ok = unsafe { GetDiskFreeSpaceExW(c.as_ptr(), &mut n, std::ptr::null_mut(), std::ptr::null_mut()) };
-    if ok == 0 { u64::MAX } else { n }
+    if ok == 0 { Err("não deu para ver o espaço livre do disco".into()) } else { Ok(n) }
 }
 
+/// Fora do Windows (só nos testes) não há consulta: o teto de bytes vale sozinho.
 #[cfg(not(windows))]
-fn livre(_p: &Path) -> u64 {
-    u64::MAX
+fn livre(_p: &Path) -> Result<u64, String> {
+    Ok(u64::MAX)
 }
 
 /// Quanto a operação pode gravar em `pasta`: o limite, sem deixar o disco com menos de 1 GB livre.
 fn teto_de_bytes(pasta: &Path, lim: &Limites) -> Result<Limites, String> {
-    let teto = lim.bytes.min(livre(pasta).saturating_sub(MARGEM_DISCO));
+    let teto = lim.bytes.min(livre(pasta)?.saturating_sub(MARGEM_DISCO));
     if teto == 0 {
         return Err("pouco espaço livre no disco".into());
     }
@@ -199,6 +256,7 @@ fn teto_de_bytes(pasta: &Path, lim: &Limites) -> Result<Limites, String> {
 
 /// Extrai `arquivo` numa pasta nova `nome` em `pai`, com todas as conferências; devolve a pasta publicada.
 pub fn extrair(arquivo: &Path, pai: &Path, nome: &str, lim: &Limites) -> Result<PathBuf, String> {
+    let _vez = Vez::pegar()?;
     let arq = caminho_simples(arquivo);
     let (lista, cortada) = rodar(&["-tf", &arq], lim, true, None, "o Windows não conseguiu abrir este arquivo")?;
     let nomes: Vec<String> = lista.lines().filter(|l| !l.is_empty()).map(str::to_string).collect();
@@ -207,6 +265,11 @@ pub fn extrair(arquivo: &Path, pai: &Path, nome: &str, lim: &Limites) -> Result<
     }
     conferir_nomes(&nomes)?;
     let lim = teto_de_bytes(pai, lim)?;
+    let (detalhada, cortada) = rodar(&["-tvf", &arq], &lim, true, None, "o Windows não conseguiu abrir este arquivo")?;
+    if cortada {
+        return Err(PASSOU.into());
+    }
+    conferir_tipos(&detalhada, &nomes, &lim)?;
     let temp = reservar_temporaria(pai, true)?;
     let feito = rodar(&["-xkf", &arq, "-C", &caminho_simples(&temp.caminho)], &lim, false, Some(&temp.caminho), "o Windows não conseguiu extrair: arquivo com senha, estragado, com itens repetidos ou formato que esta versão do Windows não abre")
         .and_then(|_| conferir_arvore(&temp.caminho, &lim));
@@ -222,7 +285,12 @@ pub fn compactar(item: &Path, pai: &Path, nome_final: &str, formato: &str, lim: 
     let entrada = item.file_name().ok_or("item sem nome")?.to_string_lossy().into_owned();
     // O tar lê "@nome" como outro arquivo e "-nome" como opção, então esses vão com "./".
     let entrada = if entrada.starts_with(['-', '@']) { format!("./{entrada}") } else { entrada };
+    let _vez = Vez::pegar()?;
     let lim = teto_de_bytes(pai, lim)?;
+    // O arquivo novo fica perto do tamanho do que entra; o que passaria do teto nem começa.
+    if medir(item).1 > lim.bytes {
+        return Err(PASSOU.into());
+    }
     let mut temp = reservar_temporaria(pai, false)?;
     temp.arquivo = None; // o tar grava pelo caminho no mesmo objeto (sem trocar o arquivo), conferido ao publicar
     let feito = rodar(&["--format", formato, "-cf", &caminho_simples(&temp.caminho), "-C", &caminho_simples(pai), &entrada], &lim, false, Some(&temp.caminho), "o Windows não conseguiu compactar: algum arquivo pode estar aberto em outro programa");
@@ -235,21 +303,52 @@ pub fn compactar(item: &Path, pai: &Path, nome_final: &str, formato: &str, lim: 
 
 /// Lê o arquivo inteiro sem gravar nada (o tar confere as somas de cada item), com teto de bytes e de tempo.
 pub fn testar(arquivo: &Path, lim: &Limites) -> Result<(), String> {
+    let _vez = Vez::pegar()?;
     let lim = Limites { saida: lim.bytes, ..*lim };
     rodar(&["-xOf", &caminho_simples(arquivo)], &lim, false, None, "o arquivo está com defeito: algum item não pôde ser lido").map(|_| ())
 }
 
 #[cfg(test)]
-mod testes {
+pub(crate) mod testes {
     use super::*;
+
+    /// Os testes que usam o tar rodam um de cada vez, como o programa (uma operação por vez).
+    pub fn serie() -> std::sync::MutexGuard<'static, ()> {
+        static SERIE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        SERIE.lock().unwrap_or_else(|e| e.into_inner())
+    }
 
     #[test]
     fn nomes_perigosos_sao_recusados() {
         let ok = |v: &[&str]| conferir_nomes(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>()).is_ok();
         assert!(ok(&["Obra/", "Obra/planta.dwg", "a..b.txt", "./x"]));
-        for ruim in ["/etc/x", "\\x", "C:/Windows/x", "C:x", "a/../../b", "..\\fora.txt", "x.txt:fluxo", "a\u{1}b"] {
+        for ruim in ["/etc/x", "\\x", "C:/Windows/x", "C:x", "a/../../b", "..\\fora.txt", "x.txt:fluxo", "a\u{1}b", "Obra./x", "Obra /x", "nul.txt", "COM1", "a?b"] {
             assert!(!ok(&[ruim]), "{ruim}");
         }
+    }
+
+    #[test]
+    fn listagem_detalhada_so_aceita_comuns_e_soma_tamanhos() {
+        let nomes = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let gnu = "drwxr-xr-x 0/0 0 2027-01-01 00:40 d/\n-rw-r--r-- root/root 3 2027-01-01 00:40 d/a b.txt\n";
+        let bsd = "drwxr-xr-x  0 0      0        0 Jan  1 00:40 d/\n-rw-r--r--  0 root   root     3 Jan  1 00:40 d/a b.txt\n";
+        for l in [gnu, bsd] {
+            assert_eq!(conferir_tipos(l, &nomes(&["d/", "d/a b.txt"]), &PADRAO), Ok(3));
+            assert_eq!(conferir_tipos(l, &nomes(&["d/", "d/a b.txt"]), &Limites { bytes: 2, ..PADRAO }).unwrap_err(), PASSOU);
+            assert!(conferir_tipos(l, &nomes(&["d/"]), &PADRAO).is_err(), "contagem diferente");
+        }
+        for ruim in ["hrw-r--r-- 0/0 0 2027-01-01 00:40 h link to d/a", "-rw-r--r-- 0/0 0 2027-01-01 00:40 h link to h", "lrwxrwxrwx 0/0 0 2027-01-01 00:40 h -> /etc", "prw-r--r-- 0/0 0 2027-01-01 00:40 h", "crw-r--r-- 0/0 1,3 2027-01-01 00:40 h", "-rw-r--r-- 0/0 x 2027-01-01 00:40 h"] {
+            assert!(conferir_tipos(ruim, &nomes(&["h"]), &PADRAO).is_err(), "{ruim}");
+        }
+    }
+
+    #[test]
+    fn uma_operacao_por_vez() {
+        let _s = serie();
+        let vez = Vez::pegar().unwrap();
+        assert!(Vez::pegar().is_err());
+        drop(vez);
+        assert!(Vez::pegar().is_ok());
     }
 
     /// Um .tar escrito à mão (ustar), para testar entradas que o próprio tar não criaria.
@@ -294,6 +393,7 @@ mod testes {
     #[test]
     #[ignore = "usa o tar do sistema; roda no job do exe"]
     fn extrai_com_conferencias_e_limpa_quando_recusa() {
+        let _s = serie();
         let p = pasta("extrair");
         fs::write(p.join("bom.tar"), tar_manual(&[("Obra/", b'5', b"", ""), ("Obra/planta.txt", b'0', b"abc", "")])).unwrap();
         fs::create_dir(p.join("bom")).unwrap();
@@ -307,20 +407,29 @@ mod testes {
         assert!(extrair(&p.join("abs.tar"), &p, "abs", &PADRAO).is_err());
         fs::write(p.join("link.tar"), tar_manual(&[("atalho", b'2', b"", "C:/Windows")])).unwrap();
         assert!(extrair(&p.join("link.tar"), &p, "link", &PADRAO).is_err(), "ligação simbólica não passa");
+        for (n, e) in [("fisica", vec![("a.txt", b'0', &b"x"[..], ""), ("b.txt", b'1', b"", "a.txt")]), ("filho", vec![("atalho", b'2', b"", ".."), ("atalho/filho.txt", b'0', b"x", "")]), ("aparelho", vec![("fifo", b'6', b"", "")]), ("windows", vec![("nul.txt", b'0', b"x", "")])] {
+            fs::write(p.join(format!("{n}.tar")), tar_manual(&e)).unwrap();
+            assert!(extrair(&p.join(format!("{n}.tar")), &p, n, &PADRAO).is_err(), "{n}");
+        }
         fs::write(p.join("grande.tar"), tar_manual(&[("muito.bin", b'0', &[1u8; 5000], "")])).unwrap();
         let pequeno = Limites { bytes: 1000, ..PADRAO };
         assert_eq!(extrair(&p.join("grande.tar"), &p, "grande", &pequeno).unwrap_err(), PASSOU);
         let poucos = Limites { itens: 1, ..PADRAO };
         assert_eq!(extrair(&p.join("bom.tar"), &p, "bom", &poucos).unwrap_err(), PASSOU);
 
-        assert_eq!(so(&p), ["abs.tar", "bom", "bom (2)", "bom.tar", "fuga.tar", "grande.tar", "link.tar"], "nada sobrou das recusadas");
-        assert!(!p.parent().unwrap().join("fora.txt").exists());
+        let tar = ["abs", "aparelho", "filho", "fisica", "fuga", "grande", "link", "windows"].map(|n| format!("{n}.tar"));
+        let mut esperado: Vec<String> = ["bom", "bom (2)", "bom.tar"].map(String::from).into();
+        esperado.extend(tar);
+        esperado.sort();
+        assert_eq!(so(&p), esperado, "nada sobrou das recusadas");
+        assert!(!p.parent().unwrap().join("fora.txt").exists() && !p.parent().unwrap().join("filho.txt").exists());
         let _ = fs::remove_dir_all(&p);
     }
 
     #[test]
     #[ignore = "usa o tar do sistema; roda no job do exe"]
     fn listagem_cortada_e_teste_com_teto() {
+        let _s = serie();
         let p = pasta("listar");
         let nomes: Vec<String> = (0..300).map(|i| format!("pasta/arquivo-com-nome-comprido-{i:04}.txt")).collect();
         let entradas: Vec<(&str, u8, &[u8], &str)> = nomes.iter().map(|n| (n.as_str(), b'0', &b"x"[..], "")).collect();
@@ -338,6 +447,7 @@ mod testes {
     #[test]
     #[ignore = "usa o tar do sistema; roda no job do exe"]
     fn compacta_em_temporario_e_publica_sem_sobrescrever() {
+        let _s = serie();
         let p = pasta("compactar");
         fs::create_dir_all(p.join("Obra")).unwrap();
         fs::write(p.join("Obra").join("planta.txt"), "x".repeat(5000)).unwrap();

@@ -645,6 +645,7 @@ mod testes {
     #[test]
     #[ignore = "usa o tar do sistema; roda no job do exe"]
     fn lista_e_extrai_numa_pasta_nova() {
+        let _s = tar_seguro::testes::serie();
         let raiz = std::env::temp_dir().join(format!("nordtool-compactados-{}", std::process::id()));
         let _ = fs::remove_dir_all(&raiz);
         fs::create_dir_all(raiz.join("fonte")).unwrap();
