@@ -733,6 +733,43 @@ public class MainActivity extends Activity {
                     .putExtra(br.com.nordtool.app.controle.GamepadActivity.EXTRA_NOME, nome)));
         }
 
+        /** SPEC-40 E114 (app 1.2.x): o auto click está ligado nos Ajustes de acessibilidade? */
+        @JavascriptInterface
+        public boolean autoClickLigado() {
+            return tela().noNordTool() && br.com.nordtool.app.autoclick.ServicoAutoClick.ligado();
+        }
+
+        @JavascriptInterface
+        public boolean autoClickRodando() {
+            return tela().noNordTool() && br.com.nordtool.app.autoclick.ServicoAutoClick.rodando();
+        }
+
+        /** Abre os Ajustes de acessibilidade, onde a pessoa liga o auto click à mão. */
+        @JavascriptInterface
+        public void autoClickAbrirAjustes() {
+            if (!tela().noNordTool()) return;
+            tela().runOnUiThread(() -> {
+                try {
+                    tela().startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(tela(), "Abra Ajustes > Acessibilidade e ligue o NordTool Auto click.", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        /** Começa o roteiro (JSON da página) e volta para o app de antes; falso se o serviço está desligado ou o roteiro é inválido. */
+        @JavascriptInterface
+        public boolean autoClickIniciar(String roteiro) {
+            if (!tela().noNordTool() || !br.com.nordtool.app.autoclick.ServicoAutoClick.iniciar(roteiro)) return false;
+            tela().runOnUiThread(() -> tela().moveTaskToBack(true));
+            return true;
+        }
+
+        @JavascriptInterface
+        public void autoClickParar() {
+            br.com.nordtool.app.autoclick.ServicoAutoClick.parar();
+        }
+
         /** App 11.0: a câmera ao vivo roda num serviço, fora desta tela (o NordTool fica livre e fechar o app não para). */
         @JavascriptInterface
         public boolean cameraEmSegundoPlano() {
