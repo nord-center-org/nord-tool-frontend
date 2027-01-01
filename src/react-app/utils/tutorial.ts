@@ -711,6 +711,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       { titulo: "Testar agora", texto: "O teste mede o ping até o seu roteador, o servidor de DNS e um endereço público, e o tempo para achar um site. Leva alguns segundos e só funciona no NordTool para Windows." },
       { titulo: "O diagnóstico", texto: "A frase diz onde a conexão para: Wi-Fi ou cabo, roteador, provedor ou DNS. Os últimos testes ficam guardados só neste aparelho." },
+      { titulo: "Velocidade", texto: "Medir velocidade baixa e envia cerca de 17 MB pelo teste gratuito da Cloudflare e diz o que a sua internet aguenta. Funciona também no site e no app, e só roda quando você aperta." },
       ajudaNoCanto("Teste de rede"),
     ],
   },

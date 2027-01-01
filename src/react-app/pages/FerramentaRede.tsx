@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, Gauge, Loader2, Play, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, Gauge, Loader2, Play, Rocket, XCircle } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
+import { fraseVelocidade, medirVelocidade, SERVICO, type Velocidade } from "@/react-app/utils/velocidade";
 import { diagnosticar, juntarHistorico, lerHistorico, lerMedidas, type Estado, type Medicao, type Medidas } from "@/react-app/utils/testeRede";
 
 const CHAVE = "nordtool:teste-rede:historico";
@@ -14,6 +15,30 @@ const ICONE: Record<Estado, { Icone: typeof CheckCircle2; cor: string }> = {
 const lerSalvo = (): Medicao[] => { try { return lerHistorico(JSON.parse(localStorage.getItem(CHAVE) ?? "[]")); } catch { return []; } };
 const hora = (t: number) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(t);
 const tempo = (v: number | null) => (v === null ? "sem resposta" : `${v} ms`);
+
+/** Velocidade (SPEC-40 E092, parte 2): funciona no Web, no Apk e no Exe, e só roda no botão. */
+function SecaoVelocidade() {
+  const [v, setV] = useState<Velocidade | null>(null);
+  const [medindo, setMedindo] = useState(false);
+  const vivo = useRef(true);
+  useEffect(() => () => { vivo.current = false; }, []);
+  const medir = () => {
+    setMedindo(true);
+    medirVelocidade().then(r => { if (vivo.current) setV(r); }).finally(() => { if (vivo.current) setMedindo(false); });
+  };
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto text-sm font-bold text-slate-700">Velocidade</h2>
+        <button type="button" onClick={medir} disabled={medindo} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40">
+          {medindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />}Medir velocidade
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-slate-500">Baixa e envia cerca de 17 MB pelo teste gratuito da Cloudflare ({SERVICO}). Nada passa pelo servidor do NordTool.</p>
+      {v && <p role="status" className="mt-2 text-sm text-slate-700">{fraseVelocidade(v)}</p>}
+    </section>
+  );
+}
 
 /** Teste de rede (SPEC-40 E092, parte 1): ping e diagnóstico guiado no Exe, com histórico só neste aparelho. */
 export default function FerramentaRede() {
@@ -49,9 +74,10 @@ export default function FerramentaRede() {
       <div className="mx-auto max-w-lg py-8">
         <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <h1 className="flex items-center gap-3 text-xl font-bold text-slate-800"><Gauge className="h-6 w-6 text-blue-600" />Teste de rede</h1>
-          <p className="text-sm text-slate-600">O teste mede a rede do próprio computador, por isso, por enquanto, só funciona no NordTool para Windows.</p>
+          <p className="text-sm text-slate-600">O ping e o diagnóstico medem a rede do próprio computador, por isso só funcionam no NordTool para Windows. A velocidade funciona aqui também.</p>
           <a href={ENDERECO_EXE} className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-sm font-bold text-white hover:bg-slate-700"><Download className="h-4 w-4" />Baixar o Exe para Windows</a>
         </section>
+        <div className="mt-4"><SecaoVelocidade /></div>
       </div>
     );
   }
@@ -81,6 +107,7 @@ export default function FerramentaRede() {
           </section>
         );
       })()}
+      <SecaoVelocidade />
       {historico.length > 0 && (
         <details className="rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
           <summary className="cursor-pointer font-bold text-slate-700">Últimos testes ({historico.length})</summary>

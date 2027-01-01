@@ -39,7 +39,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/saude-pc", label: "Saúde do PC", icon: HeartPulse, busca: "saúde computador lento disco cheio inicialização atualizações windows update defender antivírus exe" },
       { path: "/ferramentas/wifi", label: "Analisador de Wi-Fi", icon: Wifi, busca: "wifi wi-fi rede sem fio sinal canal interferência roteador internet lenta windows exe" },
       { path: "/ferramentas/fixar-topo", label: "Fixar no topo", icon: Pin, busca: "fixar janela no topo sempre visível por cima atalho win ctrl t exe" },
-      { path: "/ferramentas/teste-rede", label: "Teste de rede", icon: Gauge, busca: "teste de rede ping internet lenta caiu sem internet dns roteador diagnóstico windows exe" },
+      { path: "/ferramentas/teste-rede", label: "Teste de rede", icon: Gauge, busca: "teste de rede ping velocidade speedtest download upload mbps internet lenta caiu sem internet dns roteador diagnóstico windows exe" },
     ],
   },
   {
