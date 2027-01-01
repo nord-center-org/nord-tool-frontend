@@ -39,6 +39,7 @@ export const OPCOES_CONFIG: OpcaoConfig[] = [
   { id: "administracao", titulo: "Obras, equipe e acessos", categoria: "administracao", palavras: "administracao obras fases equipe cargos acessos permissoes usuarios", soAdmin: true },
   { id: "app-android", titulo: "App Android", categoria: "sobre", palavras: "aplicativo apk android celular baixar atualizar versao sobre", soApp: true },
   { id: "exe-windows", titulo: "NordTool para Windows", categoria: "sobre", palavras: "exe windows computador pc bandeja iniciar com o windows atalho teclado global permissoes registro desfazer historico motores", soExe: true },
+  { id: "uso-sem-internet", titulo: "Uso sem internet", categoria: "sobre", palavras: "offline sem internet conexao abrir cache guardado limpar service worker" },
   { id: "creditos", titulo: "Créditos e licenças", categoria: "sobre", palavras: "creditos licencas bibliotecas codigo aberto open source dependencias terceiros sobre" },
 ];
 

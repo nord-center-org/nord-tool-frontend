@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-abrir-sem-internet",
+    data: "2027-01-01",
+    titulo: "Abrir sem internet",
+    texto: "O NordTool agora guarda a tela de abertura e as telas que você já abriu, para abrir mesmo sem internet. Em Configurações, Uso sem internet, dá para limpar o que ficou guardado.",
+    onde: { rotulo: "Configurações", caminho: "/configuracoes" },
+  },
+  {
     id: "2027-01-01-aviso-sem-internet",
     data: "2027-01-01",
     titulo: "Aviso de sem internet",
