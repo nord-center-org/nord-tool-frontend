@@ -6,6 +6,7 @@ import { urlDoSocket } from "@/react-app/utils/games/sala";
 import { AVISO_PREPARO_SNES, falhaAoPrepararSnes } from "./preparoSnes";
 import { decodificarEstadoInicialSnes, ehHashSnes, lerSaveSnes, type SaveSnes } from "./estadoInicialSnes";
 
+import { VAGAS_SALA_SNES } from "@/react-app/utils/games/inventarioEmulacao";
 import { cortarRepetidosSnes } from './quadrosSnes';
 
 export const SNES_ONLINE_HABILITADO = import.meta.env.VITE_GAMES_SNES_ONLINE !== "false";
@@ -15,7 +16,7 @@ const MASCARA = 4095;
 const QUADRO_MAX = 1_300_000;
 const MAX_REPLAY = 18000;
 const LOTES_PENDENTES = 256;
-export const TOTAL_SNES = 5;
+export const TOTAL_SNES = VAGAS_SALA_SNES;
 type Quadro = [number, number, number, number, number, number];
 const inteiroEntre = (x: unknown, min: number, max: number): x is number =>
   typeof x === "number" && Number.isInteger(x) && x >= min && x <= max;

@@ -8,7 +8,8 @@ import FichaJogo from "./FichaJogo";
 import ArteConsole from "./ArteConsole";
 import SalaSnesOnline from "../rede/SalaSnesOnline";
 import type { JogoRecente } from "@/react-app/utils/games/jogosRecentes";
-import type { SessaoSnes } from "../rede/useSessaoSnes";
+import { SNES_ONLINE_HABILITADO, type SessaoSnes } from "../rede/useSessaoSnes";
+import { correspondeCapacidadeEmulada, inventarioEmulacao, type OrigemEmulada } from "@/react-app/utils/games/inventarioEmulacao";
 import type { FiltrosCentral, Jogo } from "@/react-app/utils/games/catalogo";
 
 import EmulacaoNaoLiberada from "./EmulacaoNaoLiberada";
@@ -208,15 +209,16 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
 
   const normalizar = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
   const busca = normalizar(filtros.busca);
-  const corresponde = (nome: string, tipo: "snes" | "ps2") => (!filtros.plataforma || filtros.plataforma === tipo) && !filtros.soFavoritos && !filtros.categoria && !filtros.dimensao &&
-    filtros.jogadores === null && normalizar(nome + (tipo === "ps2" ? " PS2 PlayStation 2" : " SNES Super Nintendo")).includes(busca);
+  const infoEmulacao = (tipo: "snes" | "ps2", origem: OrigemEmulada) => inventarioEmulacao(tipo, origem, SNES_ONLINE_HABILITADO);
+  const corresponde = (nome: string, tipo: "snes" | "ps2", origem: OrigemEmulada) => (!filtros.plataforma || filtros.plataforma === tipo) && !filtros.soFavoritos && !filtros.categoria && !filtros.dimensao &&
+    correspondeCapacidadeEmulada(infoEmulacao(tipo, origem), filtros.jogadores, filtros.soDisponiveis) && normalizar(nome + (tipo === "ps2" ? " PS2 PlayStation 2" : " SNES Super Nintendo")).includes(busca);
   const comuns: JogoDaNuvem[] = [
     ...sincronizados.map(jogo => ({ ...jogo, tipo: "snes" as const })),
     ...(isos ?? []).map(jogo => ({ ...jogo, tipo: "ps2" as const })),
   ];
-  const visiveisCompartilhados = comuns.filter(jogo => corresponde(jogo.nome, jogo.tipo));
+  const visiveisCompartilhados = comuns.filter(jogo => corresponde(jogo.nome, jogo.tipo, "catalogo"));
   const idsCompartilhados = new Set(comuns.map(jogo => jogo.id));
-  const visiveisLocais = jogos.filter(jogo => (!jogo.idConta || !idsCompartilhados.has(jogo.idConta)) && corresponde(jogo.titulo ?? jogo.nome, jogo.tipo));
+  const visiveisLocais = jogos.filter(jogo => (!jogo.idConta || !idsCompartilhados.has(jogo.idConta)) && corresponde(jogo.titulo ?? jogo.nome, jogo.tipo, "local"));
   const nomes = [
     ...jogosNativos.map(jogo => ({ chave: "nativo-"+jogo.id, nome: jogo.nome, origem: "nativo" as const, plataforma: 0, jogo })),
     ...visiveisCompartilhados.map(jogo => ({ chave: "catalogo-"+jogo.id, nome: tituloDe(jogo.nome), origem: "catalogo" as const, plataforma: jogo.tipo === "snes" ? 1 : 2, jogo })),
@@ -231,6 +233,7 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
   const fichaLocal = jogos.find(j => "local-" + j.id === ficha);
   const jogoDaFicha = fichaNuvem ?? fichaLocal;
   const snesOnline = dono && fichaNuvem?.tipo === "snes" ? fichaNuvem : null;
+  const infoFicha = jogoDaFicha ? infoEmulacao(jogoDaFicha.tipo, fichaNuvem ? "catalogo" : "local") : null;
   function abrirFicha(chave: string) {
     if (chave.startsWith("nativo-")) abrirNativo(chave.slice("nativo-".length));
     else { setErro(""); setFicha(chave); setEdicao(null); }
@@ -270,7 +273,7 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
             {jogo.tipo === "snes" ? <CapaDoCatalogo key={jogo.revisaoCapa} id={jogo.id} revisao={jogo.revisaoCapa} /> : <ArteConsole tipo="ps2" />}
             <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-transparent to-black/40" />
             <span className="relative flex items-center justify-between gap-2"><span className="rounded-md bg-black/65 px-1.5 py-1 text-xs font-bold text-cyan-100">{jogo.tipo === "snes" ? "SNES" : "PS2"}</span><MarcaImportado compartilhado /></span>
-            <strong title={jogo.nome} className={"relative line-clamp-3 break-words text-base font-black uppercase leading-tight text-white sm:text-xl "+(podePublicar ? "pr-8" : "")}>{titulo}</strong>
+            <div className="relative min-w-0"><span className="mb-1 inline-block rounded bg-black/75 px-1.5 py-1 text-[10px] font-bold text-cyan-100">{infoEmulacao(jogo.tipo, "catalogo").selo}</span><strong title={jogo.nome} className={"relative line-clamp-3 break-words text-base font-black uppercase leading-tight text-white sm:text-xl "+(podePublicar ? "pr-8" : "")}>{titulo}</strong></div>
           </button>
           {podePublicar && <details className="absolute bottom-2 right-2 z-10 open:z-30">
             <summary className="flex cursor-pointer list-none rounded-lg bg-slate-950/90 p-1.5 text-white ring-1 ring-white/25 [&::-webkit-details-marker]:hidden" aria-label={"Opções de "+titulo}><MoreHorizontal size={17} aria-hidden /></summary>
@@ -292,7 +295,7 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
             {j.capa ? <ImagemDaCapa arquivo={j.capa} /> : <ArteConsole tipo={j.tipo} />}
             <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-transparent to-black/40" />
             <span className="relative flex items-center justify-between gap-2"><span className="rounded-md bg-black/65 px-1.5 py-1 text-xs font-bold text-cyan-100">{j.tipo === "snes" ? "SNES" : "PS2"}</span><MarcaImportado /></span>
-            <strong title={j.nome} className="relative line-clamp-3 break-words pr-8 text-base font-black uppercase leading-tight text-white sm:text-xl">{titulo}</strong>
+            <div className="relative min-w-0"><span className="mb-1 inline-block rounded bg-black/75 px-1.5 py-1 text-[10px] font-bold text-cyan-100">{infoEmulacao(j.tipo, "local").selo}</span><strong title={j.nome} className="relative line-clamp-3 break-words pr-8 text-base font-black uppercase leading-tight text-white sm:text-xl">{titulo}</strong></div>
           </button>
           <details className="absolute bottom-2 right-2 z-10 open:z-30">
             <summary className="flex cursor-pointer list-none rounded-lg bg-slate-950/90 p-1.5 text-white ring-1 ring-white/25 [&::-webkit-details-marker]:hidden" aria-label={"Opções de "+titulo}><MoreHorizontal size={17} aria-hidden /></summary>
@@ -442,23 +445,28 @@ export default function BibliotecaImportada({ dono, podeEmular, podePublicar, fi
           className="min-h-10 rounded-lg bg-cyan-300 px-3 text-sm font-black text-slate-950">Ver {quantidade} {quantidade === 1 ? "jogo" : "jogos"}</button>
       </div>
     </dialog>
-    {podeEmular && jogoDaFicha && <FichaJogo key={ficha} nome={fichaLocal?.titulo ?? tituloDe(jogoDaFicha.nome)}
-      subtitulo={jogoDaFicha.tipo === "snes" ? "Super Nintendo" : "PlayStation 2"}
+    {podeEmular && jogoDaFicha && infoFicha && <FichaJogo key={ficha} nome={fichaLocal?.titulo ?? tituloDe(jogoDaFicha.nome)}
+      subtitulo={infoFicha.plataforma + " · " + infoFicha.nucleo}
       descricao={fichaNuvem ? "Jogo importado do catálogo compartilhado." : "Jogo importado e disponível neste aparelho."}
       capa={fichaNuvem?.tipo === "snes" ? <CapaDoCatalogo id={fichaNuvem.id} revisao={fichaNuvem.revisaoCapa} /> : fichaLocal?.capa ? <ImagemDaCapa arquivo={fichaLocal.capa} /> : <ArteConsole tipo={jogoDaFicha.tipo} />}
       aoFechar={() => { setFicha(null); setEdicao(null); onFecharFicha?.(); }}
-      aoJogar={jogoDaFicha.tipo === "snes" ? undefined : () => {
-        if (fichaNuvem?.tipo === "ps2") jogarDaConta(fichaNuvem);
+      aoJogar={!infoFicha.entrada || !dono ? undefined : () => {
+        if (infoFicha.entrada === "sala-snes" && snesOnline) void sessaoSnes.iniciar(snesOnline);
+        else if (fichaNuvem?.tipo === "ps2") jogarDaConta(fichaNuvem);
         else if (fichaLocal?.tipo === "ps2") {
           onJogarImportado?.({ chave: "local-" + fichaLocal.id, nome: fichaLocal.titulo ?? tituloDe(fichaLocal.nome), tipo: "ps2" });
           window.location.assign("/games-player/"+fichaLocal.tipo+"/index.html?jogo="+encodeURIComponent(fichaLocal.id));
         }
-      }} bloqueado={!!operacao || progresso !== null}>
+      }} bloqueado={!!operacao || progresso !== null || (infoFicha.entrada === "sala-snes" && sessaoSnes.ocupado)}>
+      <div className="space-y-1 rounded-xl border border-white/15 bg-white/5 p-3" aria-label="Modo e capacidade">
+        <p className="text-sm font-bold text-cyan-100">{infoFicha.selo}</p>
+        <p className="text-xs text-slate-300">{infoFicha.detalhe}</p>
+      </div>
       {edicao && podePublicar && <form className="space-y-2 rounded-xl border border-white/15 p-3" onSubmit={e => { e.preventDefault(); renomear(edicao, edicao.nome); }}>
         <label className="grid gap-1 text-sm font-bold">Nome do jogo<input autoFocus value={edicao.nome} maxLength={120} required onChange={e => setEdicao({ ...edicao, nome: e.target.value })} className="min-h-10 rounded-lg border border-white/20 bg-slate-900 px-2 font-normal text-white" /></label>
         <div className="flex gap-3"><button disabled={!!operacao || !edicao.nome.trim()} className="font-bold text-cyan-200 disabled:opacity-50">Salvar nome</button><button type="button" onClick={() => setEdicao(null)} className="text-slate-300">Cancelar</button></div>
       </form>}
-      {snesOnline && <SalaSnesOnline sessao={sessaoSnes} jogo={snesOnline} ocupado={!!operacao} />}
+      {snesOnline && <SalaSnesOnline sessao={sessaoSnes} jogo={snesOnline} ocupado={!!operacao || progresso !== null} mostrarCriacao={false} />}
       {jogoDaFicha.tipo === "snes" && !snesOnline && <p role="status" className="text-sm text-cyan-100">
         {statusConta === "carregando" ? "Carregando o catálogo online."
           : statusConta === "indisponivel" ? "Não foi possível acessar o catálogo online. Recarregue a página."
