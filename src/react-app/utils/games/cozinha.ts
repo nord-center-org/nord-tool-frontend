@@ -483,20 +483,32 @@ export function decisaoDoBot(e: EstadoCozinha, s: Cozinheiro): Entrada {
 
 // ---------------------------------------------------------------- passo
 
+/** Mantém a grade de quatro direções: analógico puro, sem velocidade extra na diagonal. */
+export function movimentoCozinha(ent: Entrada): { dir: Direcao; forca: number } | null {
+  const digital = ent.direcao && DIRS[ent.direcao] ? { dir: ent.direcao, forca: 1 } : null;
+  if (ent.eixoX === undefined && ent.eixoY === undefined) return digital;
+  if ((ent.eixoX !== undefined && !Number.isFinite(ent.eixoX)) || (ent.eixoY !== undefined && !Number.isFinite(ent.eixoY))) return digital;
+  const x = Math.max(-1, Math.min(1, ent.eixoX ?? 0)), z = Math.max(-1, Math.min(1, ent.eixoY ?? 0));
+  const forca = Math.min(1, Math.hypot(x, z));
+  if (forca < 0.08) return null;
+  const horizontal: Direcao = x < 0 ? "esquerda" : "direita", vertical: Direcao = z < 0 ? "cima" : "baixo";
+  const dir = Math.abs(x) === Math.abs(z) && (ent.direcao === horizontal || ent.direcao === vertical)
+    ? ent.direcao : Math.abs(x) >= Math.abs(z) ? horizontal : vertical;
+  return { dir, forca };
+}
+
 export function passoCozinha(e: EstadoCozinha, entradas: Entrada[]) {
   e.eventos = [];
   if (e.terminado) return;
   e.passo++;
-  // Pedidos novos e vencidos.
-  for (let k = 0; k < e.cozinhas; k++) {
-    const n = pessoasNaCozinha(e, k);
-    const max = 2 + Math.min(4, Math.ceil(n / 2));
-    if (k === 1) break; // no Duelo, a cozinha 1 recebe a cópia do pedido da 0
-    if (e.passo >= e.proximoPedido[k] && e.pedidos.filter(p => p.cozinha === k).length < max) {
-      novoPedido(e, k);
-      if (e.cozinhas === 2 && e.pedidos.filter(p => p.cozinha === 1).length < max) novoPedido(e, 1, e.pedidos[e.pedidos.length - 1].receita);
-      e.proximoPedido[k] = e.passo + Math.round(14 * 60 / (0.7 + 0.3 * Math.min(n, 6)));
-    }
+  // No Duelo o mesmo pedido só é sorteado quando cabe nas duas filas.
+  const n = pessoasNaCozinha(e, 0);
+  const temEspaco = (k: number) => e.pedidos.filter(p => p.cozinha === k).length <
+    2 + Math.min(4, Math.ceil(pessoasNaCozinha(e, k) / 2));
+  if (e.passo >= e.proximoPedido[0] && temEspaco(0) && (e.cozinhas !== 2 || temEspaco(1))) {
+    novoPedido(e, 0);
+    if (e.cozinhas === 2) novoPedido(e, 1, e.pedidos[e.pedidos.length - 1].receita);
+    e.proximoPedido[0] = e.passo + Math.round(14 * 60 / (0.7 + 0.3 * Math.min(n, 6)));
   }
   for (const p of e.pedidos.slice()) if (e.passo >= p.prazo) {
     e.pedidos.splice(e.pedidos.indexOf(p), 1);
@@ -511,16 +523,19 @@ export function passoCozinha(e: EstadoCozinha, entradas: Entrada[]) {
   // Cozinheiros.
   for (const s of e.cozinheiros) {
     const ent = s.bot ? decisaoDoBot(e, s) : entradas[s.id] ?? { direcao: null, a: false, b: false };
-    if (ent.direcao) {
-      s.dir = ent.direcao;
-      const [dx, dz] = DIRS[ent.direcao];
-      const nx = s.x + dx * VEL, nz = s.z + dz * VEL;
+    const movimento = movimentoCozinha(ent);
+    if (movimento) {
+      s.dir = movimento.dir;
+      const [dx, dz] = DIRS[movimento.dir], vel = VEL * movimento.forca;
+      const nx = s.x + dx * vel, nz = s.z + dz * vel;
       const bate = (x: number, z: number) => solida(e, x - RAIO, z - RAIO) || solida(e, x + RAIO, z - RAIO) || solida(e, x - RAIO, z + RAIO) || solida(e, x + RAIO, z + RAIO);
       if (!bate(nx, s.z)) s.x = nx;
       if (!bate(s.x, nz)) s.z = nz;
-      // Desliza para o centro do corredor (passa nas esquinas sem enroscar).
-      if (dx && !bate(s.x + dx * VEL, s.z)) s.z += (Math.floor(s.z) + 0.5 - s.z) * 0.08;
-      if (dz && !bate(s.x, s.z + dz * VEL)) s.x += (Math.floor(s.x) + 0.5 - s.x) * 0.08;
+      // Centraliza no corredor proporcionalmente à deflexão, sem pôr o corpo num balcão.
+      const cz = s.z + (Math.floor(s.z) + 0.5 - s.z) * 0.08 * movimento.forca;
+      const cx = s.x + (Math.floor(s.x) + 0.5 - s.x) * 0.08 * movimento.forca;
+      if (dx && !bate(s.x + dx * vel, s.z) && !bate(s.x, cz)) s.z = cz;
+      if (dz && !bate(s.x, s.z + dz * vel) && !bate(cx, s.z)) s.x = cx;
     }
     if (ent.a && !s.aAnterior) botaoA(e, s);
     s.aAnterior = ent.a;
