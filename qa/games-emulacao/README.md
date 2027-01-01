@@ -72,3 +72,17 @@ O Multitap ocupa a porta 2, com quatro controles além do controle
 direto da porta 1. Só cartuchos compatíveis leem os controles 3 a 5.
 Referência de registradores e temporização: [Super NES Development Manual,
 Livro II, seção 4, capítulo 9](https://floating.muncher.se/bot/manual/book2_text.pdf#page=382).
+
+## Reexecutar o estado PS2 em Chromium ou Edge
+
+O teste `test-ps2-state-browser.cjs` usa o Vite instalado neste checkout para
+empacotar o player real em memória. A dependência Playwright permanece no
+ambiente de QA; não é instalada na aplicação. Sem `QA_CHROMIUM`, mantém Edge.
+Se o ambiente de QA fornecer outro Chromium, aponte `QA_CHROMIUM` para seu
+executável. `QA_PW` pode apontar para o módulo Playwright do ambiente.
+
+Gere `gerar-diagnostico-ps2.py --estado` numa pasta descartável, defina
+`PS2_FIXTURE` com a ISO gerada e execute
+`node qa/games-emulacao/test-ps2-state-browser.cjs`. A prova usa quatro
+slots, reabre e confirma o contador real do EE; não altera os cartões ao
+restaurar a VM. Não versionar o arquivo gerado nem dados de usuário.
