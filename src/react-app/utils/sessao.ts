@@ -155,6 +155,7 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/ferramentas/visualizador-dxf", "BLOCO_NOTAS"],
   ["/ferramentas/visualizador-ifc", "BLOCO_NOTAS"],
   ["/ferramentas/player-estudo", "BLOCO_NOTAS"],
+  ["/ferramentas/player-midia", "BLOCO_NOTAS"],
   ["/ferramentas/captura-anotada", "BLOCO_NOTAS"],
   ["/ferramentas/gravacao-tela", "BLOCO_NOTAS"],
   ["/ferramentas/caixa-pdf", "BLOCO_NOTAS"],
