@@ -1,20 +1,9 @@
 //! Analisador de disco (SPEC-40 E024): mapa por tamanho e maiores arquivos de uma pasta da pessoa.
 //!
-//! Só lê (`arq.ler` do módulo `analisador`): não apaga, não move e não abre nada. Anda só dentro das pastas da
-//! pessoa do explorador (E019) e presa à identidade de cada pasta: a pasta é aberta sem seguir atalho, a lista sai
-//! do próprio handle, e uma subpasta só é lida se o objeto aberto for o mesmo que a pasta de cima listou. Atalhos,
-//! pontos de junção e outros pontos de nova análise do NTFS ficam de fora. Uma análise por vez, com teto de itens
-//! (contando também os ignorados), de profundidade e de tempo, e Parar preso ao pedido.
+//! Só lê (`arq.ler`). Anda só nas pastas da pessoa (E019), preso à identidade de cada pasta: abre sem seguir atalho,
+//! lista pelo handle e só desce no objeto que a pasta de cima listou. Uma análise por vez, com tetos e Parar por pedido.
 
-use std::{
-    io,
-    path::{Path, PathBuf},
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc, Mutex,
-    },
-    time::{Duration, Instant},
-};
+use std::{io, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex}, time::{Duration, Instant}};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -301,12 +290,11 @@ fn juntar(filhos: &mut Vec<Bloco>, max: usize, outros: &mut (usize, u64)) {
     }
 }
 
-/// Abre `real` a partir da raiz autorizada, um nome por vez: cada pasta do caminho precisa aparecer na lista da de
-/// cima como pasta comum, e o objeto aberto precisa ser esse mesmo. Um ancestral trocado por atalho ou por outra pasta
-/// no caminho faz a abertura falhar, em vez de levar para fora da raiz.
-fn abrir_autorizada(real: &Path, raiz: &Path) -> io::Result<(sistema::Pasta, u64)> {
+/// Desce de `atual` (o handle da raiz, aberto na autorização) até `real`, um nome por vez: cada pasta do caminho precisa
+/// aparecer na lista da de cima como pasta comum, e o objeto aberto precisa ser esse mesmo. Um ancestral trocado por
+/// atalho ou por outra pasta faz a abertura falhar, em vez de levar para fora da raiz.
+fn abrir_autorizada(real: &Path, raiz: &Path, mut atual: sistema::Pasta, volume: u64) -> io::Result<(sistema::Pasta, u64)> {
     let recusa = || io::Error::other("o caminho saiu da pasta autorizada");
-    let (mut atual, (volume, _)) = sistema::abrir(raiz)?;
     let mut caminho = raiz.to_path_buf();
     for parte in real.strip_prefix(raiz).map_err(|_| recusa())?.components() {
         let std::path::Component::Normal(nome) = parte else { return Err(recusa()) };
@@ -325,12 +313,16 @@ fn abrir_autorizada(real: &Path, raiz: &Path) -> io::Result<(sistema::Pasta, u64
 
 fn analisar_com(caminho: &str, pastas: &[PathBuf], lim: &Limites, pedido: u64, antes_de_abrir: Gancho) -> Result<Analise, String> {
     let vez = Vez::pegar(pedido)?;
+    // A autorização prende as raízes: cada pasta da pessoa abre aqui, antes de tudo, e a análise desce desse handle.
+    let mut raizes: Vec<_> = pastas.iter().filter_map(|r| sistema::abrir(r).ok().map(|(h, (v, _))| (r.clone(), h, v))).collect();
     let (real, raiz) = explorador::conferir_pasta(caminho, pastas)?;
     let mut antes_de_abrir = antes_de_abrir;
     if let Some(g) = antes_de_abrir.as_mut() {
         g(&real);
     }
-    let (raiz, volume) = abrir_autorizada(&real, &raiz).map_err(|_| "o Windows não deixou ler esta pasta".to_string())?;
+    let sem_leitura = || "o Windows não deixou ler esta pasta".to_string();
+    let (_, aberta, volume) = raizes.iter().position(|(r, ..)| *r == raiz).map(|i| raizes.swap_remove(i)).ok_or_else(sem_leitura)?;
+    let (raiz, volume) = abrir_autorizada(&real, &raiz, aberta, volume).map_err(|_| sem_leitura())?;
     let mut conta = Conta { inicio: Instant::now(), lim: *lim, parar: vez.0.clone(), itens: 0, sem_acesso: 0, cortada: false, rasa: false, maiores: Vec::new(), antes_de_abrir };
     let raiz = percorrer(&raiz, volume, &real, 0, &mut conta);
     Ok(Analise { raiz, maiores: conta.maiores, itens: conta.itens, sem_acesso: conta.sem_acesso, cortada: conta.cortada || conta.rasa })
@@ -443,6 +435,29 @@ mod testes {
     }
 
     #[test]
+    fn a_raiz_fica_presa_ao_que_foi_autorizado() {
+        let _s = serie();
+        let (p, fora) = (pasta("raiz"), pasta("raiz-fora"));
+        let docs = p.join("perfil").join("Documents");
+        fs::create_dir_all(&docs).unwrap();
+        fs::write(docs.join("ok.txt"), b"ok").unwrap();
+        fs::create_dir_all(fora.join("Documents")).unwrap();
+        fs::write(fora.join("Documents").join("fixture-fora.txt"), vec![0u8; 900]).unwrap();
+        // Depois da conferência, o ancestral "perfil" vira atalho para fora; em seguida, a própria raiz é trocada.
+        let (perfil, velho) = (p.join("perfil"), p.join("perfil-velho"));
+        // (No Windows, renomear pasta com handle aberto dentro pode ser recusado: aí a troca nem acontece.)
+        let mut ancestral = |c: &Path| if c == docs && fs::rename(&perfil, &velho).is_ok() { atalho(&fora, &perfil) };
+        let a = analisar_com(&docs.to_string_lossy(), std::slice::from_ref(&docs), &PADRAO, 1, Some(&mut ancestral)).unwrap();
+        assert_eq!(a.maiores.iter().map(|m| m.nome.as_str()).collect::<Vec<_>>(), ["ok.txt"], "lê a raiz autorizada, não a de fora");
+        if velho.exists() { fs::remove_dir(&perfil).or_else(|_| fs::remove_file(&perfil)).unwrap(); fs::rename(&velho, &perfil).unwrap() }
+        let outra = fora.join("Documents");
+        let mut propria = |c: &Path| if c == docs && fs::rename(&docs, p.join("docs-velho")).is_ok() { fs::rename(&outra, &docs).unwrap() };
+        let b = analisar_com(&docs.to_string_lossy(), std::slice::from_ref(&docs), &PADRAO, 1, Some(&mut propria)).unwrap();
+        assert!(b.maiores.iter().all(|m| m.nome != "fixture-fora.txt"), "a raiz trocada não é lida");
+        let _ = (fs::remove_dir_all(&p), fs::remove_dir_all(&fora));
+    }
+
+    #[test]
     fn recusa_fora_das_pastas_e_nao_segue_atalho_nem_troca() {
         let _s = serie();
         let p = pasta("fora");
@@ -457,12 +472,7 @@ mod testes {
         let (obra, velha) = (p.join("Obra"), p.join("Obra-velha"));
         fs::create_dir(&obra).unwrap();
         fs::write(obra.join("planta.dwg"), b"x").unwrap();
-        let mut para_atalho = |c: &Path| {
-            if c == obra {
-                fs::rename(&obra, &velha).unwrap();
-                atalho(&fora, &obra);
-            }
-        };
+        let mut para_atalho = |c: &Path| if c == obra { fs::rename(&obra, &velha).unwrap(); atalho(&fora, &obra) };
         let t = analisar_com(&p.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1, Some(&mut para_atalho)).unwrap();
         assert_eq!((t.raiz.tamanho, t.sem_acesso), (0, 1), "a troca é recusada, e nada de fora entra");
         assert!(t.maiores.iter().all(|m| m.nome != "segredo.bin"));
@@ -472,27 +482,15 @@ mod testes {
         let outra = pasta("fora-outra").join("Obra");
         fs::create_dir(&outra).unwrap();
         fs::write(outra.join("grande.bin"), vec![0u8; 900]).unwrap();
-        let mut para_pasta = |c: &Path| {
-            if c == obra {
-                fs::rename(&obra, &velha).unwrap();
-                fs::rename(&outra, &obra).unwrap();
-            }
-        };
+        let mut para_pasta = |c: &Path| if c == obra { fs::rename(&obra, &velha).unwrap(); fs::rename(&outra, &obra).unwrap() };
         let t = analisar_com(&p.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1, Some(&mut para_pasta)).unwrap();
         assert!(t.maiores.iter().all(|m| m.nome != "grande.bin"), "a pasta trocada não é lida");
         // Troca entre a conferência e a abertura: o ancestral "Obra" da pasta pedida vira atalho para fora.
         fs::create_dir_all(fora.join("Next")).unwrap();
         fs::create_dir_all(obra.join("Next")).unwrap();
         let pedida = obra.join("Next");
-        let mut ancestral = |c: &Path| {
-            if c == pedida {
-                fs::rename(&obra, p.join("Obra-antiga")).unwrap();
-                atalho(&fora, &obra);
-            }
-        };
+        let mut ancestral = |c: &Path| if c == pedida { fs::rename(&obra, p.join("Obra-antiga")).unwrap(); atalho(&fora, &obra) };
         assert!(analisar_com(&pedida.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1, Some(&mut ancestral)).is_err(), "o ancestral trocado não leva para fora");
-        let _ = fs::remove_dir_all(&p);
-        let _ = fs::remove_dir_all(&fora);
-        let _ = fs::remove_dir_all(outra.parent().unwrap());
+        let _ = (fs::remove_dir_all(&p), fs::remove_dir_all(&fora), fs::remove_dir_all(outra.parent().unwrap()));
     }
 }
