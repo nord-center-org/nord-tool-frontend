@@ -19,8 +19,7 @@ pub fn atalho() -> Shortcut {
     "Super+Control+KeyT".parse().expect("atalho interno do fixar no topo")
 }
 
-/// O atalho é do fixar no topo só quando foi este módulo que o registrou: se a bandeja já usa a mesma combinação
-/// (E006), ela continua sendo da bandeja.
+/// O atalho é do topo só quando este módulo o registrou; se a bandeja (E006) já usa a combinação, segue com ela.
 pub fn e_do_topo(app: &AppHandle, apertado: &Shortcut) -> bool {
     *apertado == atalho() && ligado(app)
 }
@@ -63,6 +62,8 @@ pub fn e_a_mesma(guardado: &Dono, agora: Option<&Dono>) -> bool {
     agora.is_some_and(|a| a.marca != 0 && a.processo != 0 && a == guardado)
 }
 
+const FECHADA: &str = "essa janela já foi fechada; a lista foi atualizada";
+
 /// Uma marca nova e diferente de zero para cada janela fixada.
 fn nova_marca() -> u64 {
     static CONTA: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -99,8 +100,7 @@ fn pasta(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     app.path().app_config_dir().map_err(|e| e.to_string())
 }
 
-/// Registra o Win+Ctrl+T quando a permissão `atalho` do módulo está ligada; outro programa (o PowerToys, por
-/// exemplo) ou a própria bandeja com o mesmo atalho fica com ele, e a tela avisa.
+/// Registra o Win+Ctrl+T com a permissão `atalho` ligada; se outro programa ou a bandeja já o usa, a tela avisa.
 pub fn registrar(app: &AppHandle) {
     app.manage(Fixadas::default());
     let ligar = pasta(app).is_ok_and(|p| ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho").is_ok());
@@ -119,30 +119,30 @@ pub fn aplicar(app: &AppHandle, ligar: bool) {
     }
 }
 
-/// Fixa ou solta a janela `id` e anota no registro da ponte.
-/// Com `esperado`, confere logo antes de mexer que a janela ainda é a que o NordTool fixou; se não for, tira da lista.
+/// Fixa ou solta a janela `id` e anota no registro da ponte. A janela é conferida logo antes do `SetWindowPos`: ao
+/// fixar, a marca desta operação já tem de estar nela e o dono ser o mesmo; ao soltar pela tela, a marca e o dono
+/// guardados. Só a marca que esta operação pôs (ou a guardada) é tirada; propriedade alheia fica.
 fn trocar(app: &AppHandle, id: i64, fixar: bool, esperado: Option<&Dono>) -> Result<(), String> {
     let p = pasta(app)?;
     ponte::exigir(&ponte::CATALOGO, &p, MODULO, "janelas")?;
-    let mut dono = sistema::dono(id);
     let lista = app.try_state::<Fixadas>();
-    if esperado.is_some_and(|e| !e_a_mesma(e, dono.as_ref())) {
-        if let Some(l) = lista.as_ref().and_then(|f| f.janelas.lock().ok()).as_mut() {
-            l.retain(|f| f.id != id);
-        }
-        return Err("essa janela já foi fechada; a lista foi atualizada".into());
-    }
-    let titulo = sistema::titulo(id);
-    if !sistema::fixar(id, fixar) {
+    let guardado = lista.as_ref().and_then(|f| f.janelas.lock().ok()?.iter().find(|f| f.id == id).map(|f| f.dono.clone()));
+    let tirar = || if let Some(l) = lista.as_ref().and_then(|f| f.janelas.lock().ok()).as_mut() { l.retain(|f| f.id != id) };
+    let Some(antes) = sistema::dono(id) else { tirar(); return Err(FECHADA.into()) };
+    let marca = if !fixar { guardado.as_ref().map_or(0, |g| g.marca) } else { let m = nova_marca(); if sistema::marcar(id, m) { m } else { 0 } };
+    let alvo = Dono { marca, ..antes };
+    let confere = if fixar { marca == 0 || e_a_mesma(&alvo, sistema::dono(id).as_ref()) } else { esperado.is_none_or(|e| e_a_mesma(e, sistema::dono(id).as_ref())) };
+    if !confere || !sistema::fixar(id, fixar) {
+        if fixar { sistema::desmarcar_se(id, marca) }
+        if !confere { tirar(); return Err(FECHADA.into()) }
         return Err("o Windows não deixou mudar essa janela".into());
     }
-    if let Some(d) = dono.as_mut() {
-        d.marca = if fixar { let m = nova_marca(); if sistema::marcar(id, m) { m } else { 0 } } else { sistema::desmarcar(id); 0 };
-    }
+    if !fixar { sistema::desmarcar_se(id, marca) }
+    let titulo = sistema::titulo(id);
     if let Some(l) = lista.as_ref().and_then(|f| f.janelas.lock().ok()).as_mut() {
-        anotar(l, id, &titulo, dono, fixar);
+        anotar(l, id, &titulo, Some(alvo), fixar);
     }
-    let acao = if fixar { "Fixou no topo" } else { "Soltou do topo" };
+    let acao = match (fixar, marca) { (false, _) => "Soltou do topo", (true, 0) => "Fixou no topo sem marca (solte pelo atalho)", _ => "Fixou no topo" };
     ponte::registrar(&p, MODULO, "janelas", format!("{acao}: {}", titulo_curto(&titulo)), None)?;
     Ok(())
 }
@@ -191,13 +191,10 @@ mod sistema {
     use windows_sys::Win32::Foundation::{HANDLE, HWND};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetClassNameW, GetForegroundWindow, GetPropW, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId, IsWindow, RemovePropW,
-        SetPropW, SetWindowPos, GWL_EXSTYLE,
-        HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOPMOST,
+        SetPropW, SetWindowPos, GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOPMOST,
     };
 
-    fn h(id: i64) -> HWND {
-        id as isize as HWND
-    }
+    fn h(id: i64) -> HWND { id as isize as HWND }
 
     pub fn frente() -> Option<i64> {
         let j = unsafe { GetForegroundWindow() };
@@ -210,13 +207,8 @@ mod sistema {
         String::from_utf16_lossy(&b[..n])
     }
 
-    pub fn classe(id: i64) -> String {
-        texto(|b| unsafe { GetClassNameW(h(id), b.as_mut_ptr(), b.len() as i32) })
-    }
-
-    pub fn titulo(id: i64) -> String {
-        texto(|b| unsafe { GetWindowTextW(h(id), b.as_mut_ptr(), b.len() as i32) })
-    }
+    pub fn classe(id: i64) -> String { texto(|b| unsafe { GetClassNameW(h(id), b.as_mut_ptr(), b.len() as i32) }) }
+    pub fn titulo(id: i64) -> String { texto(|b| unsafe { GetWindowTextW(h(id), b.as_mut_ptr(), b.len() as i32) }) }
 
     pub fn dono(id: i64) -> Option<super::Dono> {
         let mut processo = 0u32;
@@ -235,14 +227,13 @@ mod sistema {
         unsafe { SetPropW(h(id), MARCA.as_ptr(), m as usize as HANDLE) != 0 }
     }
 
-    pub fn desmarcar(id: i64) {
-        // SAFETY: tira só a propriedade posta por `marcar`.
-        unsafe { RemovePropW(h(id), MARCA.as_ptr()) };
+    /// Tira a marca só se ela ainda for `m`: a de outra operação, ou de outra janela, fica.
+    pub fn desmarcar_se(id: i64, m: u64) {
+        // SAFETY: lê e tira só a propriedade posta por `marcar`.
+        unsafe { if m != 0 && GetPropW(h(id), MARCA.as_ptr()) as usize as u64 == m { RemovePropW(h(id), MARCA.as_ptr()); } }
     }
 
-    pub fn no_topo(id: i64) -> bool {
-        (unsafe { GetWindowLongPtrW(h(id), GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST) != 0
-    }
+    pub fn no_topo(id: i64) -> bool { (unsafe { GetWindowLongPtrW(h(id), GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST) != 0 }
 
     pub fn fixar(id: i64, sim: bool) -> bool {
         let depois = if sim { HWND_TOPMOST } else { HWND_NOTOPMOST };
@@ -258,7 +249,7 @@ mod sistema {
     pub fn titulo(_: i64) -> String { String::new() }
     pub fn dono(_: i64) -> Option<super::Dono> { None }
     pub fn marcar(_: i64, _: u64) -> bool { false }
-    pub fn desmarcar(_: i64) {}
+    pub fn desmarcar_se(_: i64, _: u64) {}
     pub fn no_topo(_: i64) -> bool { false }
     pub fn fixar(_: i64, _: bool) -> bool { false }
 }
@@ -316,6 +307,17 @@ mod testes {
         assert!(!e_a_mesma(&fixada, Some(&Dono { classe: "Chrome_WidgetWin_1".into(), ..fixada.clone() })));
         assert!(!e_a_mesma(&fixada, None));
         assert!(!e_a_mesma(&Dono::default(), Some(&Dono::default())));
+    }
+
+    #[test]
+    fn janela_trocada_entre_marcar_e_fixar_nao_passa() {
+        // trocar() marca, confere e só então chama SetWindowPos: se o identificador mudou de janela no meio, a janela
+        // de agora tem outro dono (a marca foi parar nela) ou está sem a marca, e a conferência recusa.
+        let antes = Dono { processo: 10, fio: 11, classe: "Notepad".into(), marca: 0 };
+        let alvo = Dono { marca: 321, ..antes.clone() };
+        assert!(e_a_mesma(&alvo, Some(&alvo.clone())));
+        assert!(!e_a_mesma(&alvo, Some(&Dono { processo: 99, ..alvo.clone() })));
+        assert!(!e_a_mesma(&alvo, Some(&antes)));
     }
 
     #[test]
