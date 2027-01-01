@@ -216,9 +216,18 @@ function contato(a: CarroMicro, b: CarroMicro) {
   a.impacto = b.impacto = 10;
 }
 
-function cruzou(c: CarroMicro, anterior: number, eixo: number) {
-  return diferencaAngularMicro(anterior, eixo) < 0
-    && diferencaAngularMicro(Math.atan2(c.y - .5, c.x - .5), eixo) >= 0;
+function cruzou(c: CarroMicro, prev: CarroMicro, eixo: number, pista: PistaMicro) {
+  const anterior = Math.atan2(prev.y - .5, prev.x - .5);
+  if (!(diferencaAngularMicro(anterior, eixo) < 0
+    && diferencaAngularMicro(Math.atan2(c.y - .5, c.x - .5), eixo) >= 0)) return false;
+  // Checa o ponto REAL em que o segmento cruzou a linha do gate, não apenas
+  // a posição final: entrar no asfalto depois da linha não concede checkpoint.
+  const dx = c.x - prev.x, dy = c.y - prev.y, cos = Math.cos(eixo), sin = Math.sin(eixo);
+  const den = cos * dy - sin * dx;
+  if (!(den > 0)) return false;
+  const t = -(cos * (prev.y - .5) - sin * (prev.x - .5)) / den;
+  if (t < 0 || t > 1) return false;
+  return Math.abs(desvioPistaMicro(pista, prev.x + t * dx, prev.y + t * dy)) <= MICRO_MEIA_PISTA;
 }
 
 export function progressoMicro(c: CarroMicro) {
@@ -245,8 +254,8 @@ export function passoMicro(anterior: EstadoMicro, entradas: EntradaMicro[]): Est
     const delta = diferencaAngularMicro(b, a);
     c.asfalto = Math.abs(desvioPistaMicro(e.pista, c.x, c.y)) <= MICRO_MEIA_PISTA;
     if (c.asfalto && delta > 0 && delta < .16) {
-      if (c.inicioVolta < 0 && cruzou(c, a, MICRO_LARGADA)) c.inicioVolta = e.passo;
-      if (cruzou(c, a, MICRO_LARGADA + c.checkpoint * MICRO_SETOR)) {
+      if (c.inicioVolta < 0 && cruzou(c, prev, MICRO_LARGADA, e.pista)) c.inicioVolta = e.passo;
+      if (cruzou(c, prev, MICRO_LARGADA + c.checkpoint * MICRO_SETOR, e.pista)) {
         if (c.checkpoint % 4 === 0) {
           c.voltas++;
           if (c.inicioVolta >= 0) {

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MICRO_LARGADA, MICRO_MEIA_PISTA, MICRO_SETOR, MICRO_TEMPO, MICRO_VOLTAS, MICRO_PISTAS, PISTAS_MICRO, classificacaoMicro, criarEstadoMicro, entradaMicro,
-  diferencaAngularMicro, passoMicro, pontoPistaMicro, type PistaMicro, type EstadoMicro } from "./microCorrida.ts";
+  diferencaAngularMicro, desvioPistaMicro, passoMicro, pontoPistaMicro, type PistaMicro, type EstadoMicro } from "./microCorrida.ts";
 
 const pistas: PistaMicro[] = ["oficina", "cafe", "brinquedo"];
 const iniciar = (pista: PistaMicro = "oficina") => criarEstadoMicro({jogadores:1, modo:"voltas", pista});
@@ -221,4 +221,34 @@ test("contato normal mantém passagem física pelo gate, sem prender o piloto no
   assert.equal(n.carros[0].checkpoint, 2);
   assert.equal(n.carros[0].voltas, 0);
   assert.ok(diferencaAngularMicro(Math.atan2(n.carros[0].y - .5, n.carros[0].x - .5), eixo) > 0);
+});
+
+test("antiatalho: cruzar o gate fora da pista e reentrar no mesmo passo não concede setor",()=>{
+ const e=iniciar("serra"),gate=MICRO_LARGADA+MICRO_SETOR;
+ const p=pontoPistaMicro(e.pista,gate-.006,-.072),q=pontoPistaMicro(e.pista,gate+.02,-.068);
+ const angulo=Math.atan2(q.y-p.y,q.x-p.x);
+ Object.assign(e.carros[0],p,{angulo,vx:Math.cos(angulo)*.009,vy:Math.sin(angulo)*.009});
+ const c=passoMicro(e,[{x:0,y:0,turbo:false}]).carros[0];
+ assert.equal(c.asfalto,true);assert.equal(c.checkpoint,1);assert.equal(c.pontos,0);
+});
+test("antiatalho: 20 pistas, quatro gates e cruzamentos diagonais na borda",()=>{
+ let fora=0,dentro=0;
+ for(const pista of MICRO_PISTAS)for(let gate=1;gate<=4;gate++){
+ const a=MICRO_LARGADA+gate*MICRO_SETOR;
+ for(const off of [-.012,-.006,-.003])for(const edge of [-1,1])for(let f=.068;f<=.084;f+=.001)for(const delta of [-.008,-.004,0,.004,.008]){
+   const e=criarEstadoMicro({jogadores:1,modo:"copa",pista});
+   const p=pontoPistaMicro(pista,a+off,edge*f),q=pontoPistaMicro(pista,a+.02,edge*f+delta);
+   const angulo=Math.atan2(q.y-p.y,q.x-p.x);
+   Object.assign(e.carros[0],p,{angulo,vx:Math.cos(angulo)*.009,vy:Math.sin(angulo)*.009,checkpoint:gate,pontos:(gate-1)*25,voltas:Math.floor((gate-1)/4)});
+   const c=passoMicro(e,[{x:0,y:0,turbo:false}]).carros[0];
+   const dx=c.x-p.x,dy=c.y-p.y,den=Math.cos(a)*dy-Math.sin(a)*dx;
+   if(!(den>0))continue;
+   const t=-(Math.cos(a)*(p.y-.5)-Math.sin(a)*(p.x-.5))/den;
+   if(t<0||t>1||!c.asfalto)continue;
+   const desvio=desvioPistaMicro(pista,p.x+dx*t,p.y+dy*t);
+   if(Math.abs(desvio)>MICRO_MEIA_PISTA+1e-9){fora++;assert.equal(c.checkpoint,gate,pista);}
+   else if(Math.abs(desvio)<MICRO_MEIA_PISTA-1e-9){dentro++;assert.equal(c.checkpoint,gate+1,pista);}
+ }
+ }
+ assert.ok(fora>800&&dentro>1000,`fora=${fora}, dentro=${dentro}`);
 });

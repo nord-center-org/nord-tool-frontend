@@ -149,6 +149,7 @@ interface Props {
   hudVagasCompacto?: boolean;
   contagemNoMotor?: boolean;
   controlesNaMesa?: boolean;
+  perfilEntrada?: import("../entrada/entrada").PerfilEntradaJogo;
   controleSobreposto?: boolean;
   /** Opt-in somente de campanha Wilddraw local, sem eventos/ranking. */
   rotaAutosaveWilddraw?:RotaAutosaveWilddraw;
@@ -161,13 +162,14 @@ interface Props {
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, chaveAudioJogo, videoExtra, criarMotor, onSair, onFim, avisoFim, acaoFim,
   subtitulo, remotas, botTemporario, slotsBloqueados, slotsMotivo, latencias=[], onFase, onMorte, onPrivado, onQuadros,checkpointSalaWilddraw,onCheckpointSalaWilddraw,onFalhaCheckpointSalaWilddraw,vagasPendentesWilddraw,aoAdmitirWilddraw, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
-  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, hudVagasCompacto = false, contagemNoMotor = false, controlesNaMesa = false, controleSobreposto = false, rotaAutosaveWilddraw,suspenderPorNarrativa,
+  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, hudVagasCompacto = false, contagemNoMotor = false, controlesNaMesa = false, perfilEntrada = "padrao", controleSobreposto = false, rotaAutosaveWilddraw,suspenderPorNarrativa,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorJogo | null>(null);
   const checkpointInicialSala=useRef(checkpointSalaWilddraw),checkpointCbSala=useRef(onCheckpointSalaWilddraw),checkpointFalhaSala=useRef(onFalhaCheckpointSalaWilddraw);
   checkpointCbSala.current=onCheckpointSalaWilddraw;checkpointFalhaSala.current=onFalhaCheckpointSalaWilddraw;
   const controles = useMemo(() => new Controles(), []);
+  useEffect(()=>controles.definirPerfilEntrada(perfilEntrada),[controles,perfilEntrada]);
   const [fps,setFps]=useState<number|null>(null);
   const [fase, setFase] = useState<FasePartida>("contagem");
   const faseRef = useRef<FasePartida>("contagem");

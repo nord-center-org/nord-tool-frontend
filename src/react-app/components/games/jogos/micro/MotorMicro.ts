@@ -198,14 +198,14 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   function hud(c: CarroMicro) {
-    const largura = Math.min(w - 16, 365), x = (w - largura) / 2;
+    const largura = Math.min(w - 128, 365), x = (w - largura) / 2;
     if (largura < 90) return;
     ctx.fillStyle = "#060d1ce8"; ctx.beginPath(); ctx.roundRect(x, 7, largura, 43, 9); ctx.fill();
     const pos = posicoes.findIndex(v => v.id === c.id) + 1;
     const volta = modo === "copa" ? String(c.voltas) : Math.min(c.voltas + 1, MICRO_VOLTAS) + "/" + MICRO_VOLTAS;
     const velocidade = Math.round(Math.hypot(c.vx, c.vy) * 23000);
-    ctx.textAlign = "center"; ctx.font = "bold " + (w < 390 ? 10 : 12) + "px monospace"; ctx.fillStyle = "#f8fafc";
-    ctx.fillText(pos + "º/" + estado.carros.length + "   VOLTA " + volta + "   " + Math.ceil(estado.restante / MICRO_TPS) + "s   " + velocidade + " km/h", w / 2, 24);
+    ctx.textAlign = "center"; ctx.font = "bold " + (largura < 270 ? 10 : 12) + "px monospace"; ctx.fillStyle = "#f8fafc";
+    ctx.fillText(pos + "º/" + estado.carros.length + "   VOLTA " + volta + "   " + Math.ceil(estado.restante / MICRO_TPS) + "s   " + velocidade + " km/h", w / 2, 24, largura - 12);
     ctx.textAlign = "left"; ctx.fillText("TURBO", x + 10, 41);
     const barW = largura - 64;
     ctx.fillStyle = "#334155"; ctx.fillRect(x + 55, 33, barW, 7);
