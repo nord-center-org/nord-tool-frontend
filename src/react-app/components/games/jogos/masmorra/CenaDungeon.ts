@@ -1,5 +1,8 @@
 import * as T from "three";
 import { criarNordRender } from "../../render/nordRender";
+import { criarPosNordRender } from "../../render/posNordRender";
+import { ControleQualidade, PERFIS, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { LUZ_DUNGEON,pixelsTochaDungeon,pixelsSombraDungeon,pixelsNevoaDungeon,TAM_TOCHA_DUNGEON,TAM_SOMBRA_DUNGEON,TAM_NEVOA_DUNGEON,pulsoTochaDungeon } from "./luzDungeon";
 import { CORES_CABELO, PELES } from "@/react-app/utils/avatar";
 import { PORTA, SH, SW, espinhosAltos, type Coleta, type EstadoMasmorra, type Inimigo, type Lado } from "@/react-app/utils/games/masmorra";
 import { CORES_JOGADORES } from "../../central/sprites";
@@ -32,17 +35,25 @@ export function criarCenaDungeon(caixa: HTMLElement, overlay: HTMLCanvasElement,
   const centro=new T.Vector3(SW/2,0,Z(SH/2));
   camera.position.copy(centro).add(new T.Vector3(0,INCLINACAO*30,YCAM*30));
   camera.lookAt(centro);
-  const luz=new T.DirectionalLight("#ffe0c7",2.05);
+  const clima=LUZ_DUNGEON[tema];
+  const luz=new T.DirectionalLight(clima.chave,clima.forca);
   luz.position.set(-5,13,6);
-  const azul=new T.DirectionalLight(pal.ambiente,1.25);
+  const azul=new T.DirectionalLight(clima.recorte,1.22);
   azul.position.set(SW,9,-8);
-  scene.add(luz,azul,new T.HemisphereLight(pal.ambiente,"#241a2a",1.62));
+  scene.add(luz,azul,new T.HemisphereLight(clima.ambiente,clima.terra,1.38));
+  const posRender=criarPosNordRender(nord,scene,camera,"media",{cor:clima.cor,vinheta:{forca:.10,suavidade:.60},bloom:{forca:.12,raio:.19,limiar:1.1}});
+  let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* opcional */}
+  const aplicarNivel=(n:NivelQualidade)=>{const p=PERFIS[n];nord.definirPerfil({...p,sombras:false,orcamentoPixels:Math.min(1_130_000,p.orcamentoPixels)},scene);posRender.definirNivel(n);tela.dataset.qualidade=n;};
+  const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
+  const texture=(dados:Uint8Array,w:number,h:number,cor=true)=>{const t=new T.DataTexture(dados,w,h);if(cor)t.colorSpace=T.SRGBColorSpace;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;return t;};
+  const texTocha=texture(pixelsTochaDungeon(tema),TAM_TOCHA_DUNGEON,TAM_TOCHA_DUNGEON),texSombra=texture(pixelsSombraDungeon(),TAM_SOMBRA_DUNGEON,TAM_SOMBRA_DUNGEON,false),texNevoa=texture(pixelsNevoaDungeon(tema),...TAM_NEVOA_DUNGEON);
 
   const cubo=new T.BoxGeometry(1,1,1), cilindro=new T.CylinderGeometry(1,1,1,16);
   const esfera=new T.SphereGeometry(1,16,10), cone=new T.ConeGeometry(1,1,6);
   const anel=new T.TorusGeometry(1,.07,8,30), disco=new T.CircleGeometry(1,24);
   const joia=new T.OctahedronGeometry(1), tubo=new T.CapsuleGeometry(.5,.55,4,9);
-  const geo=[cubo,cilindro,esfera,cone,anel,disco,joia,tubo];
+  const plano=new T.PlaneGeometry(1,1);
+  const geo=[cubo,cilindro,esfera,cone,anel,disco,joia,tubo,plano];
   const materiais=new Map<string,T.MeshStandardMaterial>();
   const mat=(cor:string, metal=0, brilho=0)=>{
     const k=[cor,metal,brilho].join("/");
@@ -57,7 +68,7 @@ export function criarCenaDungeon(caixa: HTMLElement, overlay: HTMLCanvasElement,
   const emissivo=mat(pal.chama,.18,.62), prata=mat("#c3d2e2",.55), ferro=mat("#283143",.53);
   const ouro=mat("#eab153",.48,.13), olho=mat("#ffe5ad",.12,1);
   const fechado=mat("#ff727a",.28,.6), livre=mat("#74dcb9",.25,.48);
-  const sombra=new T.MeshBasicMaterial({color:"#090913",transparent:true,opacity:.34,depthWrite:false});
+  const sombra=new T.MeshBasicMaterial({map:texSombra,transparent:true,opacity:.61,depthWrite:false});
 
   // Textura procedural leve: poros, pequenos riscos e a borda gasta de cada ladrilho.
   const texCanvas=document.createElement("canvas");
@@ -109,17 +120,20 @@ export function criarCenaDungeon(caixa: HTMLElement, overlay: HTMLCanvasElement,
     }
   }
   agrupar(piso);
-  const fogo:{externa:T.Mesh; nucleo:T.Mesh; x:number; y:number}[]=[];
+  const nevoaMat=new T.MeshBasicMaterial({map:texNevoa,transparent:true,depthWrite:false,toneMapped:false});
+  const nevoa=forma(plano,nevoaMat,scene,SW/2,.012,Z(SH/2),SW,Z(SH),1);nevoa.rotation.x=-Math.PI/2;nevoa.renderOrder=-1;
+  const fogo:{externa:T.Mesh; nucleo:T.Mesh; x:number; y:number; halo:T.MeshBasicMaterial; luz:T.PointLight}[]=[];
   const braseiros=new T.Group(); scene.add(braseiros);
   for(const [x,y] of [[2,-.68],[SW-2,-.68],[2,SH+.66],[SW-2,SH+.66]]){
     const z=Z(y), alto=y<0?.62:.37;
     forma(cilindro,pedra,braseiros,x,alto*.44,z,.25,alto,.25);
     forma(cilindro,quina,braseiros,x,alto,z,.36,.15,.31);
-    const rad=forma(disco,new T.MeshBasicMaterial({color:pal.chama,transparent:true,opacity:.14,depthWrite:false}),braseiros,x,.009,z,.89,.65,1);
-    rad.rotation.x=-Math.PI/2;
+    const halo=new T.MeshBasicMaterial({map:texTocha,transparent:true,opacity:.86,depthWrite:false,toneMapped:false});
+    const rad=forma(plano,halo,braseiros,x,.016,z,6.4,Z(5.8),1);rad.rotation.x=-Math.PI/2;rad.renderOrder=0;
+    const ilumina=new T.PointLight(pal.chama,4.6,5.4,2);ilumina.position.set(x,alto+.31,z);braseiros.add(ilumina);
     const externa=forma(joia,emissivo,braseiros,x,alto+.27,z,.215,.43,.20);
     const nucleo=forma(cone,olho,braseiros,x,alto+.22,z,.082,.35,.086);
-    fogo.push({externa,nucleo,x,y:alto+.27});
+    fogo.push({externa,nucleo,x,y:alto+.27,halo,luz:ilumina});
   }
   const herois=vagas.map(({avatar},i)=>{
     const base=new T.Group(), corpo=new T.Group(), torso=new T.Group();
@@ -335,14 +349,16 @@ export function criarCenaDungeon(caixa: HTMLElement, overlay: HTMLCanvasElement,
     }
     const item={tipo:c.tipo,base};itens.set(c.id,item);return item;
   }
+  aplicarNivel(qualidade.nivel);
   return {
     redimensionar(w:number,h:number){
-      wCss=w;hCss=h;tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido())nord.ajustar(w,h);
+      wCss=w;hCss=h;tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido()){nord.ajustar(w,h);posRender.redimensionar(w,h);}
     },
     zerar,
     desenhar(e:EstadoMasmorra,antes:Ponto[],alfa:number,dt:number,tempo:number,sx:number,sy:number,fim:boolean,vencedor:number|null){
       if(nord.contextoPerdido()){tela.style.display="none";return false;}
-      nord.ajustar(wCss,hCss,dt*1000);
+      qualidade.registrar(dt*1000,document.visibilityState==="visible");
+      if(nord.ajustar(wCss,hCss,dt*1000))posRender.redimensionar(wCss,hCss);
       const s=e.salas[e.atual];
       if(!s)return false;
       const chave=e.semente+"/"+e.atual;
@@ -355,7 +371,8 @@ export function criarCenaDungeon(caixa: HTMLElement, overlay: HTMLCanvasElement,
         camera.updateProjectionMatrix();deslocX=sx;deslocY=sy;
       }
       fogo.forEach((f,i)=>{
-        const a=tempo*11+i*2.3;
+        const a=tempo*11+i*2.3,pulso=pulsoTochaDungeon(tempo,i);
+        f.halo.opacity=.83*pulso;f.luz.intensity=(qualidade.nivel==="baixa"?2.4:4.6)*pulso;
         f.externa.scale.y=.40+.10*Math.sin(a);
         f.externa.rotation.y=tempo*2.5+i;f.externa.rotation.z=Math.sin(a*.81)*.23;
         f.nucleo.position.y=f.y-.06+.047*Math.sin(a+.5);
@@ -440,10 +457,10 @@ export function criarCenaDungeon(caixa: HTMLElement, overlay: HTMLCanvasElement,
         balas[i].position.set(p.x,.31,Z(p.y));balas[i].visible=true;
       });
       balas.slice(e.projeteis.length).forEach(b=>{b.visible=false;});
-      const ok=nord.desenhar(scene,camera);tela.style.display=ok?"":"none";return ok;
+      const ok=posRender.desenhar();tela.style.display=ok?"":"none";return ok;
     },
     destruir(){
-      zerar();fixos.forEach(l=>l.dispose());geo.forEach(g=>g.dispose());materiais.forEach(m=>m.dispose());placaTextura.dispose();sombra.dispose();
+      zerar();fixos.forEach(l=>l.dispose());geo.forEach(g=>g.dispose());materiais.forEach(m=>m.dispose());placaTextura.dispose();sombra.dispose();texTocha.dispose();texSombra.dispose();texNevoa.dispose();nevoaMat.dispose();posRender.destruir();
       braseiros.children.forEach(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshBasicMaterial)o.material.dispose();});
       nord.destruir();
     },
