@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-croqui-sobre-a-planta",
+    data: "2027-01-01",
+    titulo: "Croqui com medidas sobre a planta",
+    texto: "No Visualizador DXF, as ferramentas de croqui desenham linhas e retângulos por cima da planta com a medida de cada um, e Baixar croqui gera um DXF novo só com os traços. A planta original não muda.",
+    onde: { rotulo: "Ferramentas → Visualizador DXF", caminho: "/ferramentas/visualizador-dxf" },
+  },
+  {
     id: "2027-01-01-comparar-revisoes-de-planta",
     data: "2027-01-01",
     titulo: "Comparar revisões de planta",
