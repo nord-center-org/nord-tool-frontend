@@ -1,5 +1,6 @@
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
+import { criarHudCaos } from "./hudCaos";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
   ENTREGAS_SOLO, PASSO_QUADRA, POSTOS, QUADRAS, RAIO_DERBY, RUA, TAMANHO, centro, novaPartidaCaos, passoCaos, pontosCaos,
@@ -135,6 +136,7 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
   const humanos = vagas.map((v, i) => ({ v, i })).filter(({ v }) => !v.bot && v.controle === undefined);
   const seguir = minhas.length === 1 ? minhas[0].i : humanos.length === 1 && vagas.filter(v => !v.bot).length === 1 ? humanos[0].i : -1;
   const posCamera = new THREE.Vector3(), olhar = new THREE.Vector3();
+  const hud = seguir >= 0 ? criarHudCaos(caixa, seguir) : null;
 
   let estado: EstadoCaos | null = null;
   let pendentes: unknown[] = [];
@@ -252,6 +254,7 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
         if (f.t > 0.8) { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); fumacas.splice(k, 1); }
       }
       renderer.render(cena, camera);
+      hud?.desenhar(e, fase === "jogando" || fase === "contagem");
     },
     placar() {
       const e = estado;
@@ -288,6 +291,7 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
       descartaveis.forEach(d => d.dispose());
       renderer.dispose();
       renderer.domElement.remove();
+      hud?.destruir();
     },
   };
 }

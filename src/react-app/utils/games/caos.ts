@@ -179,7 +179,17 @@ function colidirCenario(e: EstadoCaos, c: Carro): number {
     const px = Math.max(p.x0, Math.min(c.x, p.x1)), pz = Math.max(p.z0, Math.min(c.z, p.z1));
     const d = Math.hypot(c.x - px, c.z - pz);
     if (d >= RAIO_CARRO) continue;
-    if (d < 1e-6) { c.x = p.x0 - RAIO_CARRO; continue; }
+    if (d < 1e-6) {
+      // Já dentro da caixa: sair pela face mais próxima, não atravessar o prédio.
+      const faces = [c.x - p.x0, p.x1 - c.x, c.z - p.z0, p.z1 - c.z];
+      const face = faces.indexOf(Math.min(...faces));
+      if (face === 0) c.x = p.x0 - RAIO_CARRO;
+      else if (face === 1) c.x = p.x1 + RAIO_CARRO;
+      else if (face === 2) c.z = p.z0 - RAIO_CARRO;
+      else c.z = p.z1 + RAIO_CARRO;
+      batida = Math.max(batida, Math.abs(c.vel));
+      continue;
+    }
     c.x = px + ((c.x - px) / d) * RAIO_CARRO; c.z = pz + ((c.z - pz) / d) * RAIO_CARRO;
     batida = Math.max(batida, Math.abs(c.vel));
   }
@@ -264,12 +274,14 @@ function guiar(e: EstadoCaos, c: Carro, alvo: { x: number; z: number }, direto =
   c.travado = Math.abs(c.vel) < 0.04 ? c.travado + 1 : 0;
   if (c.travado > 60) { c.reAte = e.passo + 35; c.travado = 0; }
   if (e.passo < c.reAte) return { direcao: "baixo", a: false, b: false };
-  const curvaFechada = Math.abs(dif) > 0.6;
-  const perto = dist(c, p) < 9;
+  // Calibrar apenas navegação de corrida/entrega; a perseguição e o Derby preservam seu ritmo.
+  const rotaRapida = c.papel === "jogador" && (e.modo === "corrida" || e.modo === "entregas");
+  const curvaFechada = Math.abs(dif) > (rotaRapida ? 1.05 : 0.6);
+  const perto = dist(c, p) < (rotaRapida ? 5 : 9);
   return {
-    direcao: (curvaFechada || (perto && Math.abs(dif) > 0.3)) && c.vel > VEL_MAX * 0.45 ? "baixo" : dif > 0.08 ? "direita" : dif < -0.08 ? "esquerda" : null,
+    direcao: (curvaFechada || (perto && Math.abs(dif) > (rotaRapida ? 0.6 : 0.3))) && c.vel > VEL_MAX * (rotaRapida ? 0.62 : 0.45) ? "baixo" : dif > 0.08 ? "direita" : dif < -0.08 ? "esquerda" : null,
     a: !curvaFechada && Math.abs(dif) < 0.2 && nivel !== "facil" && c.nitro > 0.5 && dist(c, p) > 25,
-    b: Math.abs(dif) > 0.6 && c.vel > VEL_MAX * 0.5,
+    b: Math.abs(dif) > (rotaRapida ? 0.35 : 0.6) && c.vel > VEL_MAX * (rotaRapida ? 0.4 : 0.5),
   };
 }
 
@@ -323,12 +335,17 @@ export function passoCaos(e: EstadoCaos, entradas: Entrada[]) {
 
 function colisoesEntreCarros(e: EstadoCaos) {
   const todos = [...e.carros, ...e.cidadaos].filter(c => !c.fora);
+  const separados = new Set<Carro>();
   for (let i = 0; i < todos.length; i++) for (let j = i + 1; j < todos.length; j++) {
     const a = todos[i], b = todos[j];
     const d = dist(a, b);
-    if (d <= 0 || d >= RAIO_CARRO * 2) continue;
-    const nx = (b.x - a.x) / d, nz = (b.z - a.z) / d, sobra = RAIO_CARRO * 2 - d;
+    if (d >= RAIO_CARRO * 2) continue;
+    // Sobreposição exata (por exemplo, duas vagas no mesmo ponto): não usa RNG e não inventa força.
+    const coincidentes=d<1e-8;
+    const nx=coincidentes?(a.id<b.id?1:-1):(b.x-a.x)/d,nz=coincidentes?0:(b.z-a.z)/d,sobra=RAIO_CARRO*2-d;
     a.x -= nx * sobra / 2; a.z -= nz * sobra / 2; b.x += nx * sobra / 2; b.z += nz * sobra / 2;
+    separados.add(a); separados.add(b);
+    if(coincidentes)continue;
     const va = Math.abs(a.vel), vb = Math.abs(b.vel), forca = va + vb;
     if (forca > VEL_MAX * 0.5 && e.passo % 4 === 0) e.eventos.push({ tipo: "batida", x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, forca });
     if (e.modo === "derby") {
@@ -339,6 +356,9 @@ function colisoesEntreCarros(e: EstadoCaos) {
     const media = (a.vel + b.vel) / 2;
     a.vel = media * 0.6; b.vel = media * 0.6;
   }
+  // Deslocamento por outro carro também respeita paredes, cidade e arena.
+  // Não repetir eventos de impacto ou dano: o contato já foi contabilizado.
+  for (const c of separados) colidirCenario(e, c);
 }
 
 function regrasFuga(e: EstadoCaos) {
@@ -435,3 +455,78 @@ function terminar(e: EstadoCaos, vencedor: number | null) {
 
 export const pontosCaos = (e: EstadoCaos) => e.carros.map(c =>
   e.modo === "derby" ? Math.round(c.lataria) + (c.fora ? 0 : 100) : Math.round(c.pontos) + (e.modo === "corrida" && e.carros.length === 1 && c.tempo !== null ? Math.max(0, e.meta - c.tempo) : 0));
+
+/** Dados do HUD, sem alterar rota, relógio, sorteio ou resultado da simulação. */
+export function hudCaos(e: EstadoCaos, vaga: number) {
+  const c = e.carros[vaga];
+  if (!c || c.fora) return null;
+  let alvo: { x: number; z: number } | undefined, rotulo = "";
+  if (e.modo === "corrida" && c.posto < POSTOS) {
+    alvo = e.postos[c.posto]; rotulo = "Posto " + (c.posto + 1);
+  } else if (e.modo === "entregas") {
+    const carga = e.encomendas.find(k => k.id === c.carga && k.com === c.id);
+    if (carga) { alvo = { x: carga.dx, z: carga.dz }; rotulo = "Destino"; }
+    else {
+      alvo = e.encomendas.filter(k => k.com === null).reduce<Encomenda | undefined>((melhor, k) =>
+        !melhor || dist(c, k) < dist(c, melhor) ? k : melhor, undefined);
+      if (alvo) rotulo = "Coleta";
+    }
+  }
+  return {
+    velocidade: Math.round(Math.abs(c.vel) * 60 * 3.6),
+    reverso: c.vel < 0,
+    nitro: Math.round(c.nitro * 100),
+    lataria: Math.round(c.lataria),
+    estrelas: e.modo === "fuga" ? e.estrelas : null,
+    alvo: alvo ? { x: alvo.x, z: alvo.z, rotulo, distancia: Math.round(dist(c, alvo)), angulo: angulo(Math.atan2(alvo.z - c.z, alvo.x - c.x) - c.ang) } : null,
+  };
+}
+
+type PontoHudCaos={x:number;z:number};
+/** Indicação geométrica somente visual: nunca consome sorteio, piloto, rota de IA ou estado do motor. */
+export function rotaHudCaos(e:EstadoCaos,vaga:number,alvo:PontoHudCaos){
+  const c=e.carros[vaga];
+  if(!c||c.fora||![c.x,c.z,c.ang,alvo.x,alvo.z].every(Number.isFinite))return null;
+  const inicio={x:c.x,z:c.z},fim={x:alvo.x,z:alvo.z};
+  // Segmento vs caixa expandida pelo raio do carro. A pequena margem evita rejeitar tangência válida.
+  function livre(a:PontoHudCaos,b:PontoHudCaos){
+    const margem=RAIO_CARRO-1e-6;
+    return !e.predios.some(p=>{
+      let entrada=0,saida=1;
+      for(const [origem,delta,min,max] of [[a.x,b.x-a.x,p.x0-margem,p.x1+margem],[a.z,b.z-a.z,p.z0-margem,p.z1+margem]]){
+        if(Math.abs(delta)<1e-9){if(origem<min||origem>max)return false;continue;}
+        const t1=(min-origem)/delta,t2=(max-origem)/delta;
+        entrada=Math.max(entrada,Math.min(t1,t2));saida=Math.min(saida,Math.max(t1,t2));
+        if(entrada>saida)return false;
+      }
+      return true;
+    });
+  }
+  const pontos:PontoHudCaos[]=[inicio];
+  const adicionar=(p:PontoHudCaos)=>{if(dist(pontos[pontos.length-1],p)>1e-6)pontos.push(p);};
+  if(livre(inicio,fim))adicionar(fim);
+  else{
+    const cruzamentos=Array.from({length:(QUADRAS+1)**2},(_,k)=>({i:k%(QUADRAS+1),j:Math.floor(k/(QUADRAS+1))})).map(p=>({...p,...cruzamento(p.i,p.j)}));
+    const acessos=(p:PontoHudCaos)=>[...cruzamentos].sort((a,b)=>dist(p,a)-dist(p,b)||a.i-b.i||a.j-b.j).filter(a=>livre(p,a)).slice(0,4);
+    const de=acessos(inicio),para=acessos(fim);
+    if(!de.length||!para.length)return null;
+    let custo=Infinity,melhor:{a:typeof de[number];b:typeof para[number]}|null=null;
+    for(const a of de)for(const b of para){
+      const d=dist(inicio,a)+PASSO_QUADRA*(Math.abs(a.i-b.i)+Math.abs(a.j-b.j))+dist(b,fim);
+      if(d<custo){custo=d;melhor={a,b};}
+    }
+    if(!melhor)return null;
+    const {a,b}=melhor;
+    adicionar({x:a.x,z:a.z});
+    let {i,j}=a;
+    // Eixos centrais da rua; não atravessa o interior das quadras.
+    const andar=(eixoI:boolean)=>{
+      while(eixoI?i!==b.i:j!==b.j){if(eixoI)i+=Math.sign(b.i-i);else j+=Math.sign(b.j-j);adicionar(cruzamento(i,j));}
+    };
+    const iPrimeiro=Math.abs(b.i-a.i)>=Math.abs(b.j-a.j);
+    andar(iPrimeiro);andar(!iPrimeiro);adicionar(fim);
+  }
+  const proximo=pontos[1]??fim;
+  const distancia=pontos.slice(1).reduce((s,p,i)=>s+dist(pontos[i],p),0);
+  return {pontos,distancia:Math.round(distancia),angulo:angulo(Math.atan2(proximo.z-inicio.z,proximo.x-inicio.x)-c.ang)};
+}
