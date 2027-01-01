@@ -70,17 +70,17 @@ function AcaoSala({ sala, ocupado, entrar }: { sala: SalaSnesPublica; ocupado: b
   </>;
 }
 
-export default function SalaSnesOnline({ jogo, ocupado, sessao }: {
-  jogo: JogoConta; ocupado: boolean; sessao: SessaoSnes;
+export default function SalaSnesOnline({ jogo, ocupado, sessao, mostrarCriacao = true }: {
+  jogo: JogoConta; ocupado: boolean; sessao: SessaoSnes; mostrarCriacao?: boolean;
 }) {
   const { dados, falha } = useLista(SNES_ONLINE_HABILITADO, salasService.listarSnes, 5000);
   const partidas = dados?.filter(s => s.jogo === "sn-" + jogo.id && s.anfitriaoConectado) ?? [];
   if (!SNES_ONLINE_HABILITADO) return <p role="status" className="text-sm text-slate-300">As partidas online estão desativadas neste ambiente.</p>
   const emPreparacao = ocupado || sessao.ocupado;
   return <div className="space-y-3">
-    <button type="button" className={botaoCriarSala + " w-full"} disabled={emPreparacao}
-      onClick={() => void sessao.iniciar(jogo)}>Criar nova sala</button>
-    {falha ? <p className="text-xs text-slate-300">Não foi possível listar salas. Você ainda pode criar uma.</p>
+    {mostrarCriacao && <button type="button" className={botaoCriarSala + " w-full"} disabled={emPreparacao}
+      onClick={() => void sessao.iniciar(jogo)}>Criar nova sala</button>}
+    {falha ? <p className="text-xs text-slate-300">Não foi possível listar salas. Você ainda pode iniciar sua partida.</p>
       : !dados ? <p role="status" className="text-xs text-slate-300">Buscando salas deste jogo.</p>
       : partidas.length > 0 && <ul className="space-y-2" aria-label="Partidas online">
         {partidas.map(sala => <li key={sala.codigo} className="space-y-2 rounded-xl border border-white/15 p-3">

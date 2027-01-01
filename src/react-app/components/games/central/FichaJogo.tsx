@@ -29,7 +29,7 @@ export default function FichaJogo({ nome, subtitulo, descricao, capa, aoFechar, 
         {children}
         {aoJogar && <button type="button" disabled={bloqueado} onClick={aoJogar}
           className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 font-black text-slate-950 disabled:opacity-45 ${tema === "aviacao" ? "bg-amber-200 hover:bg-amber-100" : "bg-cyan-300 hover:bg-cyan-200"}`}>
-          <Play size={18} fill="currentColor" aria-hidden /> {tema === "aviacao" ? "Entrar no hangar" : "Jogar"}
+          <Play size={18} fill="currentColor" aria-hidden /> {tema === "aviacao" ? "Entrar no hangar" : "Jogar agora"}
         </button>}
       </div>
     </article>
