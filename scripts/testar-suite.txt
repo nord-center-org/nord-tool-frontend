@@ -253,6 +253,7 @@ src/react-app/components/games/rede/latencia.test.ts
 src/react-app/components/games/rede/canalComandos.test.ts
 src/react-app/utils/games/preferenciasGames.test.ts
 src/react-app/utils/games/convite.test.ts
+src/react-app/utils/games/saguaoGrupo.test.ts
 src/react-app/components/games/rede/tempoReal.test.ts
 src/react-app/components/games/rede/simuladorRede.test.ts
 src/react-app/utils/games/telemetriaGames.test.ts
