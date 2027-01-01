@@ -191,6 +191,9 @@ class Sintetizador {
   chute() { this.tom(160, 0.07, "square", 0.2, 320); this.chiado(0.08, 0.2, 3000, "highpass"); }
   arremesso() { this.tom(300, 0.25, "triangle", 0.2, 900); }
   bloco() { this.tom(90, 0.12, "square", 0.25, 50); this.chiado(0.1, 0.25, 600); }
+  // Pulsos autorais de Space Run: timbre eletronicamente sintético no barramento de efeitos.
+  pulsoEspacial() { this.tom(950, .09, "triangle", .17, 130); this.tom(410, .045, "square", .06, 160); }
+  impactoEspacial() { this.tom(320, .14, "triangle", .19, 70); this.chiado(.13,.13,1450,"lowpass",250); }
   /** Timbres originais de Caos, só no barramento de efeitos. */
   carroBatida(forca:number) {
     const f=Number.isFinite(forca)?Math.max(0,Math.min(1,forca)):0;

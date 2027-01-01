@@ -837,3 +837,5 @@ src/react-app/components/games/jogos/micro/luzMicro.test.ts
 src/react-app/components/games/jogos/micro/cameraMicro.test.ts
 src/react-app/utils/games/microRotulos.test.ts
 src/react-app/components/games/jogos/micro/efeitosMicroRegras.test.ts
+src/react-app/components/games/jogos/espacial/movimentoSpaceRun.test.ts
+src/react-app/components/games/jogos/espacial/efeitosSpaceRun.test.ts
