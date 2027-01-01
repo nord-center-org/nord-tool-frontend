@@ -198,3 +198,69 @@ test('estado nativo restaura dois núcleos e continua a emulação de modo idên
     assert.deepEqual(b.capturarEstado(), a.capturarEstado());
   } finally { a.close(); b.close(); }
 });
+
+// A sala distribui quadros de cinco posições. Um cartucho que utiliza só
+// as duas linhas padrão deve continuar lendo P1/P2 independentemente do
+// que chega às posições extras; um cartucho compatível lê os cinco.
+function lerPortas(motor) {
+  const ram = motor.cart.sram;
+  return [amostra(ram, 0x10, 0), amostra(ram, 0x30, 0),
+    amostra(ram, 0x30, 1), amostra(ram, 0x50, 0), amostra(ram, 0x50, 1)];
+}
+
+test('cada um dos 12 botões de cada porta funciona sem vazar entre jogadores', async () => {
+  const m = await criarMotor(cartucho(), { multitap: true });
+  try {
+    for (let pad = 1; pad <= 5; pad++) {
+      for (let tecla = 0; tecla < 12; tecla++) {
+        const esperado = [0, 0, 0, 0, 0];
+        esperado[pad - 1] = 1 << tecla;
+        m.setPadButtonPressed(pad, tecla);
+        m.runFrame();
+        assert.deepEqual(lerPortas(m), esperado, 'pressão P' + pad + '/' + tecla);
+        m.setPadButtonReleased(pad, tecla);
+        m.runFrame();
+        assert.deepEqual(lerPortas(m), [0, 0, 0, 0, 0], 'soltura P' + pad + '/' + tecla);
+      }
+    }
+  } finally { m.close(); }
+});
+
+test('P1/P2 leem as mesmas máscaras com ou sem Multitap e rejeitam índices inválidos', async () => {
+  const normal = await criarMotor(cartucho());
+  const tap = await criarMotor(cartucho(), { multitap: true });
+  try {
+    const sequencias = [[0x421, 0x082], [0xfff, 0], [0, 0xfff], [0, 0]];
+    for (const [p1, p2] of sequencias) {
+      aplicar(normal, [p1,p2,0xfff,0xfff,0xfff]);
+      aplicar(tap, [p1,p2,0x100,0x200,0x400]);
+      for (const m of [normal, tap]) {
+        for (const pad of [-1, 0, 6, 1.5, NaN]) m.setPadButtonPressed(pad,0);
+        for (const tecla of [-1,12,1.5,NaN]) m.setPadButtonPressed(1,tecla);
+        m.runFrame();
+        assert.deepEqual(lerPortas(m).slice(0,2), [p1,p2]);
+      }
+      assert.equal(normal.cart.sram[0] & 2, 0); // linha 1 ausente; a linha 0 pode conter B
+      assert.equal(tap.cart.sram[0], 2);
+      assert.equal(lerPortas(normal)[2], 0);
+      assert.deepEqual(lerPortas(tap).slice(2), [0x100,0x200,0x400]);
+    }
+  } finally { normal.close(); tap.close(); }
+});
+
+test('save de duas portas não é confundido com estado de cinco portas', async () => {
+  const normal = await criarMotor(cartucho());
+  const tap = await criarMotor(cartucho(), { multitap: true });
+  try {
+    aplicar(normal, [0x103,0x440]);
+    aplicar(tap, controles);
+    normal.runFrame(); tap.runFrame();
+    const estadoNormal = normal.capturarEstado();
+    const estadoTap = tap.capturarEstado();
+    assert.notEqual(estadoNormal.length, estadoTap.length);
+    assert.throws(() => normal.restaurarEstado(estadoTap), /incompatível/);
+    assert.throws(() => tap.restaurarEstado(estadoNormal), /incompatível/);
+    assert.deepEqual(normal.capturarEstado(), estadoNormal);
+    assert.deepEqual(tap.capturarEstado(), estadoTap);
+  } finally { normal.close(); tap.close(); }
+});
