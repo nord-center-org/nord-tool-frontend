@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-velocidade-disco",
+    data: "2027-01-01",
+    titulo: "Velocidade do disco",
+    texto: "No NordTool para Windows, um teste mede quanto o disco grava e lê por segundo, com um arquivo que é apagado no fim, e diz se a velocidade é de SSD, HD ou pendrive.",
+    onde: { rotulo: "Velocidade do disco", caminho: "/ferramentas/velocidade-disco" },
+  },
+  {
     id: "2027-01-01-so-nordtool",
     data: "2027-01-01",
     titulo: "Só NordTool",

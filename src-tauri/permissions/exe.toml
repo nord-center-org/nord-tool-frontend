@@ -174,3 +174,10 @@ commands.allow = ["monitores_ler"]
 identifier = "allow-projetos"
 description = "Procura, nas pastas da pessoa, os desenhos e modelos do AutoCAD, ZWCAD, Revit, SketchUp, ArchiCAD, Rhino e IFC, e os PDFs ao lado deles. Não abre, não muda e não apaga nada."
 commands.allow = ["projetos_listar"]
+
+# Teste de velocidade do disco, parte 1 (SPEC-40 E054): grava e lê um arquivo de teste que some no fim.
+
+[[permission]]
+identifier = "allow-velocidade"
+description = "Grava um arquivo de teste na pasta NordTool-teste-velocidade do disco escolhido, lê de volta para medir a velocidade e apaga o arquivo no fim. Não toca em nenhum outro arquivo."
+commands.allow = ["velocidade_testar"]
