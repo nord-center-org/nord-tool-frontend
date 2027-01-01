@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-caixa-de-pdf",
+    data: "2027-01-01",
+    titulo: "Caixa de PDF",
+    texto: "Ferramentas → Caixa de PDF junta PDFs, separa páginas, transforma fotos em PDF e PDF em imagens, sem mandar os arquivos para lugar nenhum.",
+    onde: { rotulo: "Ferramentas → Caixa de PDF", caminho: "/ferramentas/caixa-pdf" },
+  },
+  {
     id: "2027-01-01-capas-no-editor-de-imagem",
     data: "2027-01-01",
     titulo: "Capas prontas no editor de imagem",

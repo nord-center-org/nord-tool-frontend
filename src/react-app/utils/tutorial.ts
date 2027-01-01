@@ -72,6 +72,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/player-estudo": "Toca vídeo e áudio do aparelho com velocidade fina, repetição de trecho, marcadores e captura de quadro.",
   "/ferramentas/captura-anotada": "Captura a tela ou uma janela, recorta a região e anota com seta, retângulo, destaque, texto e números.",
   "/ferramentas/gravacao-tela": "Grava a tela, uma janela ou uma aba por pouco tempo, em vídeo MP4 ou em GIF, sem enviar nada.",
+  "/ferramentas/caixa-pdf": "Junta PDFs, separa páginas, transforma fotos em PDF e PDF em imagens, tudo no aparelho.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
   "/ferramentas/visualizador-dxf": "Abre plantas em DXF aqui mesmo, com camadas, zoom e medição de distância e área.",
@@ -739,6 +740,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Gravar", texto: "Gravar abre o seletor do sistema para escolher a tela, a janela ou a aba. Parar encerra; no limite a gravação para sozinha." },
       { titulo: "Baixar", texto: "A prévia aparece aqui e o arquivo só sai do aparelho quando você baixa." },
       ajudaNoCanto("Gravação de tela"),
+    ],
+  },
+  "/ferramentas/caixa-pdf": {
+    titulo: "Caixa de PDF",
+    passos: [
+      { titulo: "Juntar e separar", texto: "Juntar PDFs une dois ou mais na ordem da lista, com as setas para trocar. Separar páginas tira trechos como 1-3, 5, 8-, ou uma página por arquivo; mais de um sai num .zip." },
+      { titulo: "Imagens e PDF", texto: "Imagens em PDF põe cada foto numa página, em A4 com margem ou no tamanho da foto, já na orientação certa. PDF em imagens gera um PNG por página." },
+      { titulo: "No aparelho", texto: "Nada é enviado e os originais não mudam. PDF com senha não abre aqui. Para reorganizar páginas e assinar, use o Editor de PDF." },
+      ajudaNoCanto("Caixa de PDF"),
     ],
   },
   "/ferramentas/catalogo-iso": {

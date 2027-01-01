@@ -1,6 +1,6 @@
 import {
   AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
-  FileCheck, FileSpreadsheet, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
+  FileCheck, FileSpreadsheet, FileStack, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
   Cpu, Disc3, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
 
@@ -29,6 +29,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
     items: [
       { path: "/ferramentas/mapas-mentais", label: "Mapas mentais", icon: Network },
       { path: "/ferramentas/editor-pdf", label: "Editor de PDF", icon: FileText },
+      { path: "/ferramentas/caixa-pdf", label: "Caixa de PDF", icon: FileStack, busca: "pdf juntar unir mesclar combinar separar dividir extrair páginas imagem para pdf foto em pdf jpg png pdf para imagem converter" },
       { path: "/ferramentas/visualizador-office", label: "Visualizador de Office", icon: FileSpreadsheet, busca: "abrir word excel powerpoint docx xlsx xls ods csv pptx documento planilha apresentação slides ler" },
       { path: "/ferramentas/visualizador-dxf", label: "Visualizador DXF", icon: PenTool, busca: "dxf planta cad autocad zwcad desenho camadas medir distância área obra projeto comparar revisão diferença versão croqui rascunho esboço nota comentário foto anotar pdf" },
       { path: "/ferramentas/visualizador-ifc", label: "Visualizador IFC", icon: Boxes, busca: "ifc bim modelo revit archicad propriedades elementos paredes pavimentos quantitativo obra projeto" },

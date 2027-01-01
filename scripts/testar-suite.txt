@@ -329,3 +329,4 @@ src/react-app/utils/capturaAnotada.test.ts
 src/react-app/utils/gravacaoTela.test.ts
 src/react-app/utils/notasPlanta.test.ts
 src/react-app/utils/capasImagem.test.ts
+src/react-app/utils/caixaPdf.test.ts
