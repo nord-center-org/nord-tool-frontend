@@ -140,6 +140,43 @@ class Sintetizador {
     this.agendar(s);
   }
 
+  /** Voz contínua original de monoposto, ligada somente ao barramento de efeitos. */
+  criarMotorCorrida() {
+    let voz: { o: OscillatorNode; g: GainNode } | null = null, morto = false;
+    const parar = () => {
+      if (!voz) return;
+      const { o, g } = voz; voz = null;
+      this.ativos.delete(o);
+      try { o.stop(); } catch { /* o mudo pode ter interrompido a voz */ }
+      try { o.disconnect(); g.disconnect(); } catch { /* já desconectado */ }
+    };
+    return {
+      atualizar: (rpm: number, acelerando: boolean, ativo: boolean) => {
+        if (morto || !ativo || this.mudo || !Number.isFinite(rpm)) { parar(); return; }
+        // Só uma partida que já destravou o contexto via toque/tecla pode criar a voz.
+        const c = this.ctx, destino = this.saida("efeitos");
+        if (!c || c.state !== "running" || !destino) { parar(); return; }
+        rpm = Math.max(0, Math.min(1, rpm));
+        if(voz&&!this.ativos.has(voz.o)){try{voz.o.disconnect();voz.g.disconnect();}catch{/* já liberado */}voz=null;}
+        if (!voz) {
+          const o = c.createOscillator(), g = c.createGain();
+          o.type = "triangle"; g.gain.value = 0;
+          o.connect(g).connect(destino); voz = { o, g }; this.ativos.add(o);
+          o.onended = () => { this.ativos.delete(o); if (voz?.o === o) voz = null; try { o.disconnect(); g.disconnect(); } catch { /* já liberado */ } };
+          o.frequency.setValueAtTime(48, c.currentTime); o.start();
+        }
+        // Motor 8-bit suave: rotação e intensidade dependem do veículo, não de música em loop.
+        voz.o.frequency.setTargetAtTime(48 + 168*rpm, c.currentTime, .045);
+        voz.g.gain.setTargetAtTime((.018 + .038*rpm)*(acelerando?1:.6), c.currentTime, .055);
+      },
+      parar, destruir: () => { if(morto)return;morto=true;parar(); },
+    };
+  }
+  microBatida(){if(this.ctx?.state!=="running")return;this.tom(112,.11,"triangle",.19,43);this.chiado(.14,.13,2300,"bandpass",500);}
+  microTurbo(){if(this.ctx?.state!=="running")return;this.tom(72,.18,"sawtooth",.095,232);this.chiado(.15,.08,1800,"bandpass",4200);}
+  microDerrapagem(){if(this.ctx?.state!=="running")return;this.chiado(.12,.065,3200,"highpass",1500);}
+  microVolta(){if(this.ctx?.state!=="running")return;this.tom(460,.065,"triangle",.10);this.tom(740,.11,"sine",.11,890,.045);}
+
   // ---- efeitos
   explosao(forca = 1) {
     this.chiado(0.5 + forca * 0.15, 0.55, 2400, "lowpass", 90);
