@@ -273,86 +273,58 @@ mod testes {
 
     #[test]
     fn area_de_trabalho_e_barra_nao_se_fixam() {
-        assert!(!pode_fixar("Progman"));
-        assert!(!pode_fixar("Shell_TrayWnd"));
-        assert!(!pode_fixar(""));
-        assert!(pode_fixar("Notepad"));
+        assert!(!pode_fixar("Progman") && !pode_fixar("Shell_TrayWnd") && !pode_fixar("") && pode_fixar("Notepad"));
     }
 
     #[test]
     fn titulo_curto_corta_e_nomeia() {
-        assert_eq!(titulo_curto("  "), "janela sem título");
-        assert_eq!(titulo_curto("Planilha"), "Planilha");
-        let longo = "á".repeat(70);
-        assert_eq!(titulo_curto(&longo).chars().count(), 61);
-        assert!(titulo_curto(&longo).ends_with('…'));
+        assert_eq!((titulo_curto("  ").as_str(), titulo_curto("Planilha").as_str()), ("janela sem título", "Planilha"));
+        let longo = titulo_curto(&"á".repeat(70));
+        assert!(longo.chars().count() == 61 && longo.ends_with('…'));
     }
 
     #[test]
     fn anotar_troca_sem_repetir() {
         let d = || Some(Dono { processo: 1, fio: 2, classe: "Notepad".into(), marca: 5 });
         let mut l = Vec::new();
-        anotar(&mut l, 7, "A", d(), true);
-        anotar(&mut l, 7, "A de novo", d(), true);
-        anotar(&mut l, 9, "B", d(), true);
-        anotar(&mut l, 11, "sem dono", None, true);
-        anotar(&mut l, 12, "sem marca", Some(Dono { marca: 0, ..d().unwrap() }), true);
-        assert_eq!(l.len(), 2);
-        assert_eq!(l[0].titulo, "A de novo");
+        for (id, t, dono) in [(7, "A", d()), (7, "A de novo", d()), (9, "B", d()), (11, "sem dono", None), (12, "sem marca", Some(Dono { marca: 0, ..d().unwrap() }))] {
+            anotar(&mut l, id, t, dono, true);
+        }
+        assert_eq!((l.len(), l[0].titulo.as_str()), (2, "A de novo"));
         anotar(&mut l, 7, "", None, false);
         assert_eq!(l.iter().map(|f| f.id).collect::<Vec<_>>(), vec![9]);
     }
 
     #[test]
     fn identificador_reaproveitado_nao_e_a_mesma_janela() {
-        let fixada = Dono { processo: 40, fio: 41, classe: "Notepad".into(), marca: 900 };
-        assert!(e_a_mesma(&fixada, Some(&fixada.clone())));
-        // O próprio programa fechou a janela e abriu outra igual no mesmo fio, com o mesmo identificador: sem a marca
-        // (janela nova) ou com outra marca, não é a mesma.
-        assert!(!e_a_mesma(&fixada, Some(&Dono { marca: 0, ..fixada.clone() })));
-        assert!(!e_a_mesma(&fixada, Some(&Dono { marca: 901, ..fixada.clone() })));
-        assert!(!e_a_mesma(&Dono { marca: 0, ..fixada.clone() }, Some(&Dono { marca: 0, ..fixada.clone() })));
-        assert_ne!(nova_marca(), nova_marca());
-        assert_ne!(nova_marca(), 0);
-        // Fechou e o Windows deu o mesmo número para a janela de outro programa, de outro fio ou de outra classe.
-        assert!(!e_a_mesma(&fixada, Some(&Dono { processo: 77, ..fixada.clone() })));
-        assert!(!e_a_mesma(&fixada, Some(&Dono { fio: 78, ..fixada.clone() })));
-        assert!(!e_a_mesma(&fixada, Some(&Dono { classe: "Chrome_WidgetWin_1".into(), ..fixada.clone() })));
-        assert!(!e_a_mesma(&fixada, None));
-        assert!(!e_a_mesma(&Dono::default(), Some(&Dono::default())));
+        let f = Dono { processo: 40, fio: 41, classe: "Notepad".into(), marca: 900 };
+        assert!(e_a_mesma(&f, Some(&f.clone())));
+        // O próprio programa fechou e abriu outra janela igual no mesmo fio, com o mesmo identificador (sem a marca ou
+        // com outra), ou o identificador foi parar em outro programa, fio ou classe: não é a mesma.
+        for outra in [Dono { marca: 0, ..f.clone() }, Dono { marca: 901, ..f.clone() }, Dono { processo: 77, ..f.clone() },
+            Dono { fio: 78, ..f.clone() }, Dono { classe: "Chrome_WidgetWin_1".into(), ..f.clone() }] {
+            assert!(!e_a_mesma(&f, Some(&outra)), "{outra:?}");
+        }
+        assert!(!e_a_mesma(&f, None) && !e_a_mesma(&Dono::default(), Some(&Dono::default())));
+        assert!(nova_marca() != nova_marca() && nova_marca() != 0);
     }
 
     #[test]
-    fn janela_trocada_entre_marcar_e_fixar_nao_passa() {
-        // trocar() marca, confere e só então chama SetWindowPos: se o identificador mudou de janela no meio, a janela
-        // de agora tem outro dono (a marca foi parar nela) ou está sem a marca, e a conferência recusa.
-        let antes = Dono { processo: 10, fio: 11, classe: "Notepad".into(), marca: 0 };
-        let alvo = Dono { marca: 321, ..antes.clone() };
-        assert!(e_a_mesma(&alvo, Some(&alvo.clone())));
-        assert!(!e_a_mesma(&alvo, Some(&Dono { processo: 99, ..alvo.clone() })));
-        assert!(!e_a_mesma(&alvo, Some(&antes)));
-    }
-
-    #[test]
-    fn sem_marca_nao_fixa_nem_com_o_mesmo_dono() {
-        // SetPropW falhou: a marca fica zero e a conferência recusa, mesmo que a janela de agora pareça a mesma.
+    fn conferencia_antes_do_setwindowpos() {
+        // SetPropW falhou (marca zero): não fixa, mesmo que a janela de agora pareça a mesma. A janela trocou entre
+        // marcar e fixar (outro dono com a marca, ou sem ela): também não.
         let sem = Dono { processo: 10, fio: 11, classe: "Notepad".into(), marca: 0 };
-        assert!(!confere(true, &sem, None, Some(&sem.clone())));
         let com = Dono { marca: 7, ..sem.clone() };
-        assert!(confere(true, &com, None, Some(&com.clone())));
+        assert!(!confere(true, &sem, None, Some(&sem.clone())) && confere(true, &com, None, Some(&com.clone())));
+        assert!(!confere(true, &com, None, Some(&Dono { processo: 99, ..com.clone() })) && !confere(true, &com, None, Some(&sem)));
         assert!(confere(false, &com, None, None), "soltar pelo atalho");
         assert!(!confere(false, &com, Some(&com), Some(&sem)), "soltar pela tela exige a marca guardada");
     }
 
     #[test]
-    fn atalho_e_do_modulo() {
+    fn atalho_e_modulo_na_ponte() {
         assert_ne!(atalho(), "Alt+Space".parse::<Shortcut>().unwrap());
-    }
-
-    #[test]
-    fn modulo_registrado_na_ponte() {
         let m = &ponte::CATALOGO.modulos[MODULO];
-        assert_eq!(m.etapa, "E042");
-        assert_eq!(m.permissoes, vec!["atalho", "janelas"]);
+        assert_eq!((m.etapa.as_str(), m.permissoes.clone()), ("E042", vec!["atalho".to_string(), "janelas".to_string()]));
     }
 }
