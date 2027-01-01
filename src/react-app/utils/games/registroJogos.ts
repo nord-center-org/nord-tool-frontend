@@ -290,7 +290,7 @@ export const JOGAVEIS: Record<string, DefJogo> = {
       { valor: "copa", rotulo: "Copa (90 segundos)", rotuloSolo: "Copa contra bots", regraSolo: "sobreviva e pontue no limite de 90 segundos." },
     ],
     cenarios: [{ valor: "arena", rotulo: "Arena Neon" }],
-    rotuloCenario: "Arena", botoes: { a: "Dash", b: "Finta" },
+    rotuloCenario: "Arena", botoes: { a: "Dash", b: "—" },
   },
   arkanoid: {
     id: "arkanoid",

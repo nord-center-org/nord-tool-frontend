@@ -1,9 +1,13 @@
+import { faíscaPavio, luzDoPavio } from "./luzBatata";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { BATATA_DASH_RECARGA, BATATA_TPS, direcaoBotBatata, passoBatata, criarEstadoBatata, type EstadoBatata, type EntradaBatata } from "@/react-app/utils/games/batataQuente";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { CORES_JOGADORES, desenharCorpo, folhaDoCorpo } from "../../central/sprites";
 import { criarArenaBatata, medidaArena } from "./arenaBatata3d";
+import { escalaPorOrcamento } from "../../render/nordRender";
+import { desenharRotulosBatata, sobreposicoesBatata, type MarcaBatata } from "./visualBatata";
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 
 function vetor(e: Entrada | undefined): EntradaBatata {
   if (!e) return { x: 0, y: 0, dash: false };
@@ -20,18 +24,19 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
   canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:8px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
+  const reduzMovimento=window.matchMedia("(prefers-reduced-motion: reduce)");
   const palco = criarArenaBatata(caixa, vagas, canvas);
   let folhas: HTMLCanvasElement[] | undefined;
   let w = 1, h = 1, tempo = 0, estado: EstadoBatata | null = null;
   let antes: { x: number; y: number }[] = [];
   let mortos = new Set<number>();
   function redimensionar() {
-    const dpr = Math.min(1.75, window.devicePixelRatio || 1);
     const largura = caixa.clientWidth - 8, altura = caixa.clientHeight - 8;
     // Em retrato a arena pode ficar quase quadrada; no desktop não deforma em telas ultrawide.
     w = Math.max(1, Math.round(Math.min(largura, altura * 1.67)));
     h = Math.max(1, Math.round(Math.min(altura, w * 1.11)));
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const dpr = escalaPorOrcamento(w,h,window.devicePixelRatio||1,2_000_000,1.75);
+    canvas.width = Math.max(1,Math.round(w * dpr)); canvas.height = Math.max(1,Math.round(h * dpr));
     canvas.style.width = w + "px"; canvas.style.height = h + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     palco?.redimensionar(w, h);
@@ -69,7 +74,7 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
         alerta: !!estado && estado.portador !== null && estado.pavio < 5*BATATA_TPS,
         jogadores: vagas.map((_,i) => ({
           vivo: estado?.jogadores[i]?.vivo ?? true,
-          texto: estado ? (estado.jogadores[i]?.vivo ? estado.jogadores[i].pontos + " pts" : "fora") : "—",
+          texto: estado ? (estado.jogadores[i]?.vivo ? (estado.portador===i?"◆ "+(Math.max(0,estado.pavio)/BATATA_TPS).toFixed(1)+" s · ":"")+estado.jogadores[i].pontos+" pts" : "fora") : "—",
         })),
       };
     },
@@ -90,24 +95,29 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
         ctx.strokeStyle = "#51d5e5"; ctx.lineWidth = 2; ctx.strokeRect(margemX,margemY,aw,ah);
         ctx.fillStyle = "#234658";
         for (let i=0;i<8;i++) for(let k=0;k<6;k++) if ((i+k)%2) ctx.fillRect(margemX+i*aw/8,margemY+k*ah/6,aw/8,ah/6);
+        const luz=ctx.createRadialGradient(w/2,h/2,aw*.1,w/2,h/2,Math.hypot(aw,ah)*.52);
+        luz.addColorStop(0,"rgba(42,163,192,.17)");luz.addColorStop(1,"rgba(3,10,24,.38)");ctx.fillStyle=luz;ctx.fillRect(margemX+1,margemY+1,aw-2,ah-2);
       }
 
       const fonte = w < 460 ? 11 : 13;
       const pill = (str: string, x: number, y: number, cor: string, tam = fonte) => {
         ctx.font = "700 " + tam + "px system-ui";
-        const largura = ctx.measureText(str).width + 16;
-        const centro = Math.max(largura/2,Math.min(w-largura/2,x));
+        const limite = y<32 ? w*.32 : w-4;
+        const largura = Math.max(8,Math.min(w-4,limite,ctx.measureText(str).width+16));
+        const centro = Math.max(largura/2+2,Math.min(w-largura/2-2,x));
         ctx.beginPath(); if (typeof ctx.roundRect === "function") ctx.roundRect(centro-largura/2,y-tam*.84,largura,tam+8,7); else ctx.rect(centro-largura/2,y-tam*.84,largura,tam+8);
         ctx.fillStyle = "#07141ef2"; ctx.fill();
         ctx.fillStyle = cor; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(str,centro,y+2);
+        ctx.fillText(str,centro,y+2,Math.max(1,largura-8));
       };
       const cronometro = Math.ceil(e.restante/BATATA_TPS) + " s";
       const eliminados = e.explosoes === 1 ? "1 FORA" : e.explosoes + " FORA";
-      pill(cronometro,margemX+24,19,"#f5fafc");
-      pill(eliminados,w-margemX-25,19,"#a9d4e5");
-      if (w >= 480) pill("ARENA 01  /  HOT POTATO",w/2,18,"#8ee7ee",12);
+      pill(cronometro,w/6,19,"#f5fafc");
+      pill(eliminados,w*5/6,19,"#a9d4e5");
+      const status=e.terminou?"FIM":e.portador===null?"NOVA "+(Math.max(0,e.esperaNova)/BATATA_TPS).toFixed(1)+" s":"PAVIO "+(Math.max(0,e.pavio)/BATATA_TPS).toFixed(1)+" s";
+      pill(status,w/2,19,e.portador!==null&&e.pavio<3*BATATA_TPS?"#ff8980":"#ffd885",12);
 
+      const marcas:MarcaBatata[]=[];
       e.jogadores.forEach((j,i) => {
         if (!j.vivo) return;
         const a = antes[i] ?? j;
@@ -121,7 +131,11 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
           ctx.fillStyle = cor; ctx.beginPath(); ctx.ellipse(x,y,escala*.54,escala*.29,0,0,Math.PI*2); ctx.fill();
           desenharCorpo(ctx,folhas[i],face,movendo?"andando":"parado",tempo,x,y,Math.max(26,escala*2.2));
           if (e.portador === i) {
-            ctx.fillStyle = "#f5a94c"; ctx.beginPath(); ctx.ellipse(x,y-escala*2.4,7,4.5,-.38,0,Math.PI*2); ctx.fill();
+            const pav=luzDoPavio(e.pavio,tempo,reduzMovimento.matches),bx=x+pav.tremor*escala,by=y-escala*2.4;
+            ctx.fillStyle="#f5a94c";ctx.beginPath();ctx.ellipse(bx,by,7,4.5,-.38,0,Math.PI*2);ctx.fill();
+            ctx.strokeStyle="#99602b";ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(bx+2,by-3);ctx.lineTo(bx+4,by-9);ctx.stroke();
+            ctx.fillStyle=pav.cor;ctx.beginPath();ctx.arc(bx+4,by-9,2.1+pav.urgencia,0,Math.PI*2);ctx.fill();
+            if(pav.spark&&!reduzMovimento.matches)for(let k=0;k<4;k++){const s=faíscaPavio(k,tempo,pav.urgencia);ctx.beginPath();ctx.arc(bx+4+s.x*11,by-9-s.y*12,Math.max(.65,s.tamanho*22),0,Math.PI*2);ctx.fill();}
           }
         }
         const carga = 1 - Math.max(0,j.dashAte-e.passo) / BATATA_DASH_RECARGA;
@@ -130,14 +144,15 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
         ctx.fillStyle = "#081420"; ctx.fillRect(x-largura/2, py, largura, 4);
         ctx.fillStyle = carga === 1 ? "#9adbe8" : cor;
         ctx.fillRect(x-largura/2, py, largura*carga, 4);
-        const rotulo = e.portador === i ? "P"+(i+1)+"  •  "+(e.pavio/BATATA_TPS).toFixed(1)+" s" : "P"+(i+1);
-        const aviso = e.portador === i ? (e.pavio < 3*BATATA_TPS ? "#ff8980" : "#ffd885") : "#ecf8fc";
-        pill(rotulo,x,py+12,aviso);
+        marcas.push({id:i,x,y:py+15,alvoY:y,portador:e.portador===i,protegido:j.protegidoAte>e.passo});
       });
-      if (e.portador === null && !e.terminou) pill("Nova batata em "+(e.esperaNova/BATATA_TPS).toFixed(1)+" s",w/2,h*.46,"#ffda8b",15);
+      const caixas=desenharRotulosBatata(ctx,marcas,w,h,vagas,CORES_JOGADORES,{x:w/2,y:17,largura:w,altura:32});
+      canvas.dataset.rotulos=String(caixas.length);
+      canvas.dataset.sobreposicoes=String(sobreposicoesBatata(caixas));
+      canvas.dataset.fora=String(caixas.filter(r=>r.x-r.largura/2<0||r.x+r.largura/2>w||r.y-r.altura/2<0||r.y+r.altura/2>h).length);
       if (fase === "fimRodada" || fase === "fimPartida") {
         ctx.fillStyle = "#061019ac"; ctx.fillRect(0,0,w,h);
-        const nome = vencedor === null ? "Fim da partida" : (vagas[vencedor]?.nome || "Jogador")+" venceu!";
+        const nome = vencedor === null ? "Fim da partida" : nomeDaVagaJogo(vagas,vencedor)+" venceu!";
         pill(nome,w/2,h/2,"#fff3d3", w < 450 ? 17 : 24);
       }
     },
