@@ -293,14 +293,18 @@ fn juntar(filhos: &mut Vec<Bloco>, max: usize, outros: &mut (usize, u64)) {
 /// Desce de `atual` (o handle da raiz, aberto na autorização) até `real`, um nome por vez: cada pasta do caminho precisa
 /// aparecer na lista da de cima como pasta comum, e o objeto aberto precisa ser esse mesmo. Um ancestral trocado por
 /// atalho ou por outra pasta faz a abertura falhar, em vez de levar para fora da raiz.
-fn abrir_autorizada(real: &Path, raiz: &Path, mut atual: sistema::Pasta, volume: u64) -> io::Result<(sistema::Pasta, u64)> {
+/// A procura também obedece a Parar e ao teto de tempo (`parou`), porque um ancestral grande demora a listar.
+fn abrir_autorizada(real: &Path, raiz: &Path, mut atual: sistema::Pasta, volume: u64, parou: &dyn Fn() -> bool) -> io::Result<(sistema::Pasta, u64)> {
     let recusa = || io::Error::other("o caminho saiu da pasta autorizada");
     let mut caminho = raiz.to_path_buf();
     for parte in real.strip_prefix(raiz).map_err(|_| recusa())?.components() {
         let std::path::Component::Normal(nome) = parte else { return Err(recusa()) };
         let nome = nome.to_string_lossy().into_owned();
         let mut achado = None;
-        sistema::listar(&atual, &caminho, |e| { if e.nome == nome { achado = Some((e.id, e.pasta && !e.especial)) } achado.is_none() })?;
+        sistema::listar(&atual, &caminho, |e| { if e.nome == nome { achado = Some((e.id, e.pasta && !e.especial)) } achado.is_none() && !parou() })?;
+        if parou() {
+            return Err(io::Error::new(io::ErrorKind::Interrupted, "parou"));
+        }
         let Some((id, true)) = achado else { return Err(recusa()) };
         let (sub, visto) = sistema::abrir_filho(&atual, &caminho, &nome)?;
         if visto != (volume, id) {
@@ -312,7 +316,14 @@ fn abrir_autorizada(real: &Path, raiz: &Path, mut atual: sistema::Pasta, volume:
 }
 
 fn analisar_com(caminho: &str, pastas: &[PathBuf], lim: &Limites, pedido: u64, antes_de_abrir: Gancho) -> Result<Analise, String> {
-    let vez = Vez::pegar(pedido)?;
+    analisar_na_vez(Vez::pegar(pedido)?, caminho, pastas, lim, antes_de_abrir)
+}
+
+/// Roda a análise na vez já reservada (o comando reserva antes de enfileirar o trabalho, então um Parar que chegue
+/// antes do trabalho começar já vale para ele).
+fn analisar_na_vez(vez: Vez, caminho: &str, pastas: &[PathBuf], lim: &Limites, antes_de_abrir: Gancho) -> Result<Analise, String> {
+    let inicio = Instant::now();
+    let parou = || vez.0.load(Ordering::SeqCst) || inicio.elapsed() > lim.tempo;
     // A autorização prende as raízes: cada pasta da pessoa abre aqui, antes de tudo, e a análise desce desse handle.
     let mut raizes: Vec<_> = pastas.iter().filter_map(|r| sistema::abrir(r).ok().map(|(h, (v, _))| (r.clone(), h, v))).collect();
     let (real, raiz) = explorador::conferir_pasta(caminho, pastas)?;
@@ -322,8 +333,9 @@ fn analisar_com(caminho: &str, pastas: &[PathBuf], lim: &Limites, pedido: u64, a
     }
     let sem_leitura = || "o Windows não deixou ler esta pasta".to_string();
     let (_, aberta, volume) = raizes.iter().position(|(r, ..)| *r == raiz).map(|i| raizes.swap_remove(i)).ok_or_else(sem_leitura)?;
-    let (raiz, volume) = abrir_autorizada(&real, &raiz, aberta, volume).map_err(|_| sem_leitura())?;
-    let mut conta = Conta { inicio: Instant::now(), lim: *lim, parar: vez.0.clone(), itens: 0, sem_acesso: 0, cortada: false, rasa: false, maiores: Vec::new(), antes_de_abrir };
+    let (raiz, volume) = abrir_autorizada(&real, &raiz, aberta, volume, &parou)
+        .map_err(|e| if e.kind() == io::ErrorKind::Interrupted { "a análise parou antes de começar".to_string() } else { sem_leitura() })?;
+    let mut conta = Conta { inicio, lim: *lim, parar: vez.0.clone(), itens: 0, sem_acesso: 0, cortada: false, rasa: false, maiores: Vec::new(), antes_de_abrir };
     let raiz = percorrer(&raiz, volume, &real, 0, &mut conta);
     Ok(Analise { raiz, maiores: conta.maiores, itens: conta.itens, sem_acesso: conta.sem_acesso, cortada: conta.cortada || conta.rasa })
 }
@@ -341,7 +353,8 @@ pub fn analisador_raizes(app: AppHandle) -> Result<Vec<explorador::Raiz>, String
 pub async fn analisador_analisar(app: AppHandle, caminho: String, pedido: u64) -> Result<Analise, String> {
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
     ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "arq.ler")?;
-    tauri::async_runtime::spawn_blocking(move || analisar_com(&caminho, &arquivos::pastas_da_pessoa(), &PADRAO, pedido, None)).await.map_err(|e| e.to_string())?
+    let vez = Vez::pegar(pedido)?; // antes de enfileirar: Parar ou sair da tela logo depois já acha este pedido
+    tauri::async_runtime::spawn_blocking(move || analisar_na_vez(vez, &caminho, &arquivos::pastas_da_pessoa(), &PADRAO, None)).await.map_err(|e| e.to_string())?
 }
 
 /// Para a análise do pedido dado; o que já foi lido volta marcado como cortado.
@@ -432,6 +445,29 @@ mod testes {
         assert!(vez.0.load(Ordering::SeqCst));
         drop(vez);
         assert!(Vez::pegar(9).is_ok());
+    }
+
+    #[test]
+    fn parar_antes_do_trabalho_comecar_vale_e_a_procura_tem_prazo() {
+        let _s = serie();
+        let p = pasta("cedo");
+        fs::create_dir_all(p.join("Obra")).unwrap();
+        fs::write(p.join("Obra").join("a.bin"), b"x").unwrap();
+        // O comando reservou a vez e enfileirou; a tela saiu (Parar) antes de o trabalho começar.
+        let vez = Vez::pegar(5).unwrap();
+        parar(5);
+        let a = analisar_na_vez(vez, &p.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, None).unwrap();
+        assert_eq!((a.cortada, a.itens), (true, 0), "nada é lido depois do Parar");
+        let vez = Vez::pegar(6).unwrap();
+        parar(6);
+        let sub = p.join("Obra").to_string_lossy().into_owned();
+        assert_eq!(analisar_na_vez(vez, &sub, std::slice::from_ref(&p), &PADRAO, None).unwrap_err(), "a análise parou antes de começar");
+        // O teto de tempo também vale na procura da pasta pedida.
+        let mut demora = |_: &Path| std::thread::sleep(Duration::from_millis(20));
+        let curto = Limites { tempo: Duration::from_millis(5), ..PADRAO };
+        assert_eq!(analisar_com(&sub, std::slice::from_ref(&p), &curto, 7, Some(&mut demora)).unwrap_err(), "a análise parou antes de começar");
+        assert!(Vez::pegar(8).is_ok(), "a vaga volta depois de cada uma");
+        let _ = fs::remove_dir_all(&p);
     }
 
     #[test]
