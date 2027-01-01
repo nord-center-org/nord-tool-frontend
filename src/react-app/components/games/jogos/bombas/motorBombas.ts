@@ -348,7 +348,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     quadro() {
       if (!estado) return null;
       // O que está escondido nas caixas fica só na tela.
-      return serializar({ ...estado, escondidos: new Map(), eventos: [] });
+      return serializar({ ...estado, semente: undefined, escondidos: new Map(), eventos: [] });
     },
     tirarEventos() {
       const l = pendentes.map(ev => serializar(ev));
