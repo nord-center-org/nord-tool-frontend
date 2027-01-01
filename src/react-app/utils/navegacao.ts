@@ -36,7 +36,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/explorador", label: "Explorador de arquivos", icon: FolderOpen, busca: "pastas windows exe abas painel duplo" },
       { path: "/ferramentas/analisador-disco", label: "Analisador de disco", icon: HardDrive, busca: "espaço tamanho pastas maiores arquivos windows exe" },
       { path: "/ferramentas/hardware", label: "Painel de hardware", icon: Cpu, busca: "processador cpu memória ram placa-mãe bios gpu vídeo peças computador inventário programas instalados discos exportar windows exe" },
-      { path: "/ferramentas/saude-pc", label: "Saúde do PC", icon: HeartPulse, busca: "saúde computador lento disco cheio inicialização atualizações windows update defender antivírus exe" },
+      { path: "/ferramentas/saude-pc", label: "Saúde do PC", icon: HeartPulse, busca: "saúde computador lento disco cheio smart ssd hd backup temperatura inicialização atualizações windows update defender antivírus exe" },
       { path: "/ferramentas/wifi", label: "Analisador de Wi-Fi", icon: Wifi, busca: "wifi wi-fi rede sem fio sinal canal interferência roteador internet lenta windows exe" },
       { path: "/ferramentas/fixar-topo", label: "Fixar no topo", icon: Pin, busca: "fixar janela no topo sempre visível por cima atalho win ctrl t exe" },
       { path: "/ferramentas/teste-rede", label: "Teste de rede", icon: Gauge, busca: "teste de rede ping velocidade speedtest download upload mbps internet lenta caiu sem internet dns roteador diagnóstico windows exe" },
