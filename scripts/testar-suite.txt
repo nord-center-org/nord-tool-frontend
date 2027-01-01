@@ -61,6 +61,7 @@ src/react-app/components/games/jogos/defesa/visualDefesa.test.ts
 src/react-app/components/games/jogos/defesa/luzDefesa.test.ts
 src/react-app/utils/games/pescaria.test.ts
 src/react-app/components/games/jogos/pescaria/visualPescaria.test.ts
+src/react-app/components/games/jogos/pescaria/luzPescaria.test.ts
 src/react-app/utils/games/mineracao.test.ts
 src/react-app/utils/games/kart.test.ts
 src/react-app/utils/games/nomesPartida.test.ts
