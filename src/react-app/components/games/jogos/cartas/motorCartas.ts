@@ -1,3 +1,5 @@
+import { pintarLuzMesa } from "./luzMesaCartas";
+import { chaveAparelho, ControleQualidade } from "../../render/qualidadeNordRender";
 import {sorteioPrivado} from "@/react-app/utils/games/sorteioPrivado";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import "./toqueUno.css";
@@ -96,7 +98,7 @@ const temposCarta = { jogar: UNO_VOO_JOGADA, comprar: UNO_VOO_COMPRA };
  * viradas), o monte e o descarte no centro com a cor da vez e o sentido girando. A mão de quem joga no teclado/tela
  * aparece embaixo; quem joga pelo celular vê a própria mão só no celular.
  */
-export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCartas, mesa: MesaCartas, ganchos: GanchosMotor, toqueDireto = false): MotorJogo {
+export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCartas, mesa: MesaCartas, ganchos: GanchosMotor, toqueDireto = false, demonstracao = false): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-label", "Mesa de Four Colors");
   canvas.className = "block";
@@ -104,7 +106,14 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   const ctx = canvas.getContext("2d")!;
   const fundoMesa = document.createElement("canvas");
   fundoMesa.width = 0;
-  const tema = MESAS_CARTAS[mesa] ?? MESAS_CARTAS.feltro;
+  const tema = Object.hasOwn(MESAS_CARTAS, mesa) ? MESAS_CARTAS[mesa] : MESAS_CARTAS.feltro;
+  const armazenamento=(()=>{try{return window.localStorage;}catch{return null;}})();
+  // A vitrine pode usar a preferência do aparelho, mas não determina o perfil dos jogos reais.
+  const armazenamentoQualidade=demonstracao&&armazenamento?{getItem:(chave:string)=>armazenamento.getItem(chave),setItem:()=>{}}:armazenamento;
+  const qualidade=new ControleQualidade(armazenamentoQualidade,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),()=>{fundoMesa.width=0;});
+  let ultimoQuadroLuz=0;
+  const aoVisibilidade=()=>{ultimoQuadroLuz=0;};
+  document.addEventListener("visibilitychange",aoVisibilidade);
   const privada = vagas.findIndex(v => v.privada);
   const local = privada >= 0 ? privada : vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined);
   let folhas: HTMLCanvasElement[] = [];
@@ -408,14 +417,19 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       tempo += dt;
       giro += dt * e.sentido * 0.8;
       const c = centro();
+      // O dt visual pode estar limitado; medir tempo real entre quadros visíveis, sem contabilizar pausa/resize.
+      if(document.hidden||dt<=0||!Number.isFinite(dt))ultimoQuadroLuz=0;
+      else {
+        const agora=performance.now();
+        if(ultimoQuadroLuz>0)qualidade.registrar(agora-ultimoQuadroLuz);
+        ultimoQuadroLuz=agora;
+      }
 
       if (!fundoMesa.width || fundoMesa.width !== canvas.width || fundoMesa.height !== canvas.height) {
         fundoMesa.width = canvas.width; fundoMesa.height = canvas.height;
         const f = fundoMesa.getContext("2d")!;
         f.setTransform(fundoMesa.width / w, 0, 0, fundoMesa.height / h, 0, 0);
-        const feltro = f.createRadialGradient(w * .38, h * .32, 0, w * .5, h * .5, Math.hypot(w, h) * .57);
-        feltro.addColorStop(0, tema.centro); feltro.addColorStop(1, tema.borda);
-        f.fillStyle = feltro; f.fillRect(0, 0, w, h);
+        pintarLuzMesa(f, w, h, mesa, tema, qualidade.nivel);
         f.save();
         // Fine, deterministic felt texture baked once, not on every frame.
         for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) {
@@ -666,6 +680,6 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       e.eventos = eventos.map(x => desserializar(x)) as EstadoCartas["eventos"];
       tratarEventos(e, antes);
     },
-    destruir() { fundoMesa.width = fundoMesa.height = 0; canvas.remove(); painelToque?.remove(); },
+    destruir() { document.removeEventListener("visibilitychange",aoVisibilidade); fundoMesa.width = fundoMesa.height = 0; canvas.remove(); painelToque?.remove(); },
   };
 }
