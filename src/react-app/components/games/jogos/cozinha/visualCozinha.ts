@@ -2,6 +2,7 @@ import { ALTURA, type Celula, type EstadoCozinha, type Item, type TipoCelula } f
 import { nomeCompactoVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { CORES_JOGADORES, desenharCorpo } from "../../central/sprites";
 import { layoutCozinha, posicaoCozinhaVisual } from "./cameraCozinha";
+import type { ClimaCozinha, FonteCozinha, ParticulaCozinha } from "./climaCozinha";
 import type { VagaJogo } from "../../comum/MolduraPartida";
 
 export const COR_TIPO: Partial<Record<TipoCelula, string>> = { tabua: "#d97706", fogao: "#111827", pia: "#38bdf8", retorno: "#64748b", pilha: "#f8fafc", entrega: "#16a34a", lixeira: "#374151" };
@@ -55,8 +56,10 @@ function desenharCelula(c:CanvasRenderingContext2D,cel:Celula,x:number,y:number,
     circulo(c,x+t*.53,y+t*.64,t*.13,"#fde047");
   }
 }
-export function desenharCozinha2D(c:CanvasRenderingContext2D,e:EstadoCozinha,tema:TemaVisual,folhas:HTMLCanvasElement[],pos:PosicaoChef[],w:number,h:number,tempo:number){
-  c.fillStyle=tema.fundo;c.fillRect(0,0,w,h);
+export function desenharCozinha2D(c:CanvasRenderingContext2D,e:EstadoCozinha,tema:TemaVisual,folhas:HTMLCanvasElement[],pos:PosicaoChef[],w:number,h:number,tempo:number,clima?:ClimaCozinha,fontes:readonly FonteCozinha[]=[],efeitos:readonly ParticulaCozinha[]=[]){
+  const fundo=c.createRadialGradient(w*.5,h*.46,0,w*.5,h*.46,Math.max(w,h)*.75);
+  fundo.addColorStop(0,clima?.fundoBrilho??tema.fundo);fundo.addColorStop(1,tema.fundo);
+  c.fillStyle=fundo;c.fillRect(0,0,w,h);
   const layout=layoutCozinha(e.largura,w,h);
   const t=Math.max(.01,Math.min((w-6)/layout.largura,(h-6)/layout.altura)),ox=(w-layout.largura*t)/2,oy=(h-layout.altura*t)/2;
   const proj=(x:number,z:number)=>{const p=posicaoCozinhaVisual(x,z,layout.empilhado);return{x:ox+p.x*t,y:oy+p.z*t}};
@@ -64,6 +67,21 @@ export function desenharCozinha2D(c:CanvasRenderingContext2D,e:EstadoCozinha,tem
   e.celulas.forEach((cel,i)=>{const x=i%e.largura,z=Math.floor(i/e.largura),p=proj(x,z);desenharCelula(c,cel,p.x,p.y,t,tema,(x+z)%2===0);});
   if(e.cozinhas===2){c.fillStyle="#e2e8f0";if(layout.empilhado)c.fillRect(ox,oy+(ALTURA+.3)*t-1,layout.largura*t,2);
     else c.fillRect(ox+e.largura*t/2-1,oy,2,ALTURA*t);}
+  c.save();
+  if(clima){
+    for(const f of fontes.filter(f=>f.tipo==="fogo")){
+      const p=proj(f.x,f.z),r=t*.60,grad=c.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
+      grad.addColorStop(0,clima.halo);grad.addColorStop(1,clima.halo+"00");
+      c.globalAlpha=.15*f.intensidade;c.fillStyle=grad;c.fillRect(p.x-r,p.y-r,r*2,r*2);
+    }
+    for(const a of efeitos){
+      const p=proj(a.x,a.z),y=p.y-(a.y-1)*t*.45,r=Math.max(.5,a.raio*t);
+      const cor=a.tipo==="vapor"?clima.vapor:clima.fumaca,grad=c.createRadialGradient(p.x,y,0,p.x,y,r);
+      grad.addColorStop(0,cor);grad.addColorStop(1,cor+"00");
+      c.globalAlpha=a.opacidade;c.fillStyle=grad;c.fillRect(p.x-r,y-r,r*2,r*2);
+    }
+  }
+  c.restore();
   e.cozinheiros.forEach((s,i)=>{
     const p=proj(pos[i].x,pos[i].z);
     circulo(c,p.x,p.y,t*.36,e.cozinhas===2?CORES_TIME[s.time]:CORES_JOGADORES[i%8]);
