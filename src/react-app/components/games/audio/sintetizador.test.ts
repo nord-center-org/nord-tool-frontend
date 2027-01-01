@@ -1,16 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-type No = { conectados: unknown[]; connect(d: unknown): unknown; gain?: { value: number; setTargetAtTime(v: number): void } };
+type No = { conectados: unknown[]; connect(d: unknown): unknown; disconnect():void; gain?: { value: number; setTargetAtTime(v: number): void } };
 const ganhos: No[] = [];
 const fontes: { parado: number; onended: null | (() => void) }[] = [];
-function no(): No { return { conectados: [], connect(d: unknown) { this.conectados.push(d); return d; } }; }
+function no(): No { return { conectados: [], connect(d: unknown) { this.conectados.push(d); return d; },disconnect(){this.conectados=[];} }; }
 class AudioContextFalso {
   currentTime = 0; sampleRate = 8; state = "running"; destination = no();
   createGain() { const g = no() as No; g.gain = { value: 1, setTargetAtTime(v: number) { this.value = v; }, setValueAtTime(v: number) { this.value = v; }, exponentialRampToValueAtTime() {} } as No["gain"]; ganhos.push(g); return g; }
   createDynamicsCompressor() { return no(); }
   createBuffer() { return { getChannelData: () => new Float32Array(8) }; }
-  createOscillator() { const o = Object.assign(no(), { type: "", parado: 0, onended: null as null | (() => void), frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start() {}, stop() { this.parado++; } }); fontes.push(o); return o; }
+  createOscillator() { const o = Object.assign(no(), { type: "", parado: 0, onended: null as null | (() => void), frequency: { setValueAtTime() {}, setTargetAtTime() {}, exponentialRampToValueAtTime() {} }, start() {}, stop() { this.parado++; } }); fontes.push(o); return o; }
   createBiquadFilter() { return Object.assign(no(), { type: "", frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} } }); }
   createBufferSource() { const f = Object.assign(no(), { buffer: null, parado: 0, onended: null as null | (() => void), start() {}, stop() { this.parado++; } }); fontes.push(f); return f; }
   resume() { return Promise.resolve(); }
@@ -68,4 +68,16 @@ test("timbres originais Caos usam somente o barramento de efeitos e respeitam mu
   assert.ok(ganhos.slice(a).every(g=>g.conectados[0]===efeitos));
   som.definirMudo(true);const b=fontes.length;som.carroBatida(NaN);som.carroNitro();assert.equal(fontes.length,b);
   som.definirMudo(false);
+});
+
+test("voz de corrida mantém uma fonte, só efeitos, pausa/mudo/teardown não vazam",()=>{
+ som.definirMudo(false);som.destravar();const inicio=fontes.length;const total=som.tocando;const voz=som.criarMotorCorrida();
+ voz.atualizar(.1,true,true);for(let i=0;i<50;i++)voz.atualizar(i/50,true,true);assert.equal(fontes.length,inicio+1);assert.equal(som.tocando,total+1);
+ assert.equal(ganhos.at(-1)?.conectados[0],ganhos[2]);voz.atualizar(.5,false,false);assert.equal(som.tocando,total);assert.equal(fontes.at(-1)?.parado,1);
+ voz.atualizar(.3,true,true);assert.equal(som.tocando,total+1);som.definirMudo(true);assert.equal(som.tocando,0);voz.atualizar(.3,true,true);assert.equal(som.tocando,0);som.definirMudo(false);voz.atualizar(.4,true,true);assert.equal(som.tocando,1);voz.destruir();voz.destruir();assert.equal(som.tocando,0);voz.atualizar(.9,true,true);assert.equal(som.tocando,0);
+});
+
+test("voz retorna após mudo alternado antes do próximo quadro",()=>{
+ som.definirMudo(false);som.destravar();const voz=som.criarMotorCorrida();voz.atualizar(.2,true,true);assert.equal(som.tocando,1);
+ som.definirMudo(true);som.definirMudo(false);voz.atualizar(.7,true,true);assert.equal(som.tocando,1);voz.destruir();assert.equal(som.tocando,0);
 });

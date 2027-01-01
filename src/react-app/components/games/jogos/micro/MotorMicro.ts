@@ -1,5 +1,7 @@
 import { distribuirRotulosMicro, type AncoraRotuloMicro } from "@/react-app/utils/games/microRotulos";
 import { nomeCompactoVagaJogo, nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
+import { som } from "../../audio/sintetizador";
+import { efeitosDoPassoMicro, IntervalosSomMicro, velocidadeMicro, type EventoEfeitoMicro } from "./efeitosMicroRegras";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { classificacaoMicro, criarEstadoMicro, diferencaAngularMicro, entradaMicro, passoMicro, pontoPistaMicro, trechoMicro, PISTAS_MICRO,
@@ -25,10 +27,33 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   let w = 1, h = 1, escala = 1, ox = 0, oy = 0, dpr = 1;
   const montar = () => criarEstadoMicro({ jogadores: vagas.length, modo, pista, bots: vagas.map(v => v.bot), melhorias });
   let estado = montar(), anterior = estado;
-  const visual = criarVisualMicro3d(caixa, pista, estado.carros.map(c => CORES[c.id % CORES.length]));
+  const visual = criarVisualMicro3d(caixa, pista, estado.carros.map(c => CORES[c.id % CORES.length]),false,()=>ganchos.acessibilidade?.().movimento===true||ganchos.acessibilidade?.().flash===true);
   let eu = Math.max(0, vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined));
   let posicoes = classificacaoMicro(estado);
-  const atualizar = (e: EstadoMicro) => { anterior = estado; estado = e; posicoes = classificacaoMicro(estado); };
+  const voz = som.criarMotorCorrida(), intervalos = new IntervalosSomMicro();
+  let pendentes: {evento:EventoEfeitoMicro;passo:number;inicioTurbo:boolean}[]=[];
+  const atualizar = (e: EstadoMicro) => {
+    anterior = estado; estado = e; posicoes = classificacaoMicro(estado);
+    if (document.hidden) return;
+    for(const evento of efeitosDoPassoMicro(anterior,e)) {
+      if(pendentes.length>=64)pendentes.shift();
+      pendentes.push({evento,passo:e.passo,inicioTurbo:!anterior.carros[evento.id]?.impulsionando});
+    }
+  };
+  function consumirEfeitos(ativo:boolean){
+    const todos=pendentes;pendentes=[];if(!ativo)return;
+    visual?.eventos(todos.map(e=>e.evento));
+    for(const {evento:ev,passo,inicioTurbo} of todos){
+      if(ev.id!==eu||vagas[eu]?.bot)continue;
+      if(ev.tipo==="impacto"&&intervalos.permitir(ev.tipo,passo,12))som.microBatida();
+      else if(ev.tipo==="turbo"&&inicioTurbo&&intervalos.permitir(ev.tipo,passo,20))som.microTurbo();
+      else if(ev.tipo==="drift"&&intervalos.permitir(ev.tipo,passo,24))som.microDerrapagem();
+      else if(ev.tipo==="volta"&&intervalos.permitir(ev.tipo,passo,15))som.microVolta();
+    }
+  }
+  const reiniciarEfeitos = () => { pendentes=[]; intervalos.limpar(); voz.parar(); visual?.reiniciarMovimento(); };
+  const aoOcultar = () => { if (document.hidden) { pendentes=[]; voz.parar(); } };
+  document.addEventListener("visibilitychange", aoOcultar);
   const sx = (x: number) => ox + escala * x, sy = (y: number) => oy + escala * y;
 
   function ponto(a: number, faixa = 0) {
@@ -190,8 +215,8 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   redimensionar();
   const ro = new ResizeObserver(redimensionar); ro.observe(caixa);
   return {
-    slot: criarSlotNativo("micro", [modo, pista, melhorias], vagas, () => ({ estado, anterior, posicoes }), novo => { estado = novo.estado; anterior = novo.anterior; posicoes = novo.posicoes; visual?.reiniciarMovimento(); }),
-    iniciarRodada() { estado = montar(); anterior = estado; posicoes = classificacaoMicro(estado); visual?.reiniciarMovimento(); },
+    slot: criarSlotNativo("micro", [modo, pista, melhorias], vagas, () => ({ estado, anterior, posicoes }), novo => { estado = novo.estado; anterior = novo.anterior; posicoes = novo.posicoes; reiniciarEfeitos(); }),
+    iniciarRodada() { estado = montar(); anterior = estado; posicoes = classificacaoMicro(estado); reiniciarEfeitos(); },
     passo(entradas: Entrada[]) {
       atualizar(passoMicro(estado, estado.carros.map((_, i) => {
         const e = entradas[i]; return entradaMicro(e?.direcao ?? null, e?.eixoX, e?.eixoY, e?.a ?? false, e?.b ?? false);
@@ -213,6 +238,8 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     redimensionar,
     desenhar(alpha: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const a = Math.max(0, Math.min(1, alpha));
+      const ativo=fase==="jogando"&&dt>0&&!document.hidden;
+      consumirEfeitos(ativo);
       ctx.clearRect(0, 0, w, h);
       const poses = visual && estado.carros.map(c => {
         const p = anterior.carros[c.id] ?? c;
@@ -220,7 +247,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
           angulo: p.angulo + diferencaAngularMicro(c.angulo, p.angulo) * a,
           turbo: c.impulsionando, fora: !c.asfalto && c.acelerando, impacto: c.impacto };
       });
-      if (visual && poses && visual.desenhar(poses, fase === "jogando" && dt > 0)) {
+      if (visual && poses && visual.desenhar(poses, ativo)) {
         if (canvas.dataset.visual !== "3d") canvas.dataset.visual = "3d";
         // Só quando um prop esconde o modelo: marca direcional da vaga por cima da cena.
         for(const {id,x,y,angulo} of visual.sinalizarOcultos()) {
@@ -235,6 +262,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
         rotular(estado.carros.map(c => carro(c, a)));
       }
       const c = estado.carros[eu] ?? estado.carros[0]; if (mostrarHud) hud(c);
+      voz.atualizar(velocidadeMicro(c)/.0132,c.acelerando,!!vagas[eu]&&!vagas[eu].bot&&ativo);
       const areia = c.asfalto && trechoMicro(pista, Math.atan2(c.y - .5, c.x - .5))?.tipo === "areia";
       if ((!c.asfalto || areia) && fase === "jogando") {
         ctx.textAlign = "center"; ctx.font = "bold 12px monospace";
@@ -258,9 +286,9 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
         || !e.carros.every((c, i) => c && c.id === i && [c.x, c.y, c.vx, c.vy, c.angulo, c.turbo, c.voltas, c.checkpoint].every(Number.isFinite)
           && c.x >= 0 && c.x <= 1 && c.y >= 0 && c.y <= 1 && c.turbo >= 0 && c.turbo <= 100)) return;
       if (typeof d.eu === "number" && Number.isInteger(d.eu) && d.eu >= 0 && d.eu < vagas.length) eu = d.eu;
-      if (e.passo < estado.passo || e.passo - estado.passo > 60) visual?.reiniciarMovimento();
+      if (e.passo < estado.passo || e.passo - estado.passo > 60) reiniciarEfeitos();
       atualizar(e);
     },
-    destruir() { ro.disconnect(); visual?.destruir(); canvas.remove(); },
+    destruir() { ro.disconnect(); document.removeEventListener("visibilitychange", aoOcultar); voz.destruir(); visual?.destruir(); canvas.remove(); },
   };
 }
