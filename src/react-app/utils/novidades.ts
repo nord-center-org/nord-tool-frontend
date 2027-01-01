@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-painel-de-hardware",
+    data: "2027-01-01",
+    titulo: "Painel de hardware no Windows",
+    texto: "No NordTool para Windows, Ferramentas → Painel de hardware mostra o processador, a memória, a placa-mãe, a BIOS e as placas de vídeo do computador, e copia um resumo. Ele só lê.",
+    onde: { rotulo: "Ferramentas → Painel de hardware", caminho: "/ferramentas/hardware" },
+  },
+  {
     id: "2027-01-01-analisador-de-disco",
     data: "2027-01-01",
     titulo: "Analisador de disco no Windows",

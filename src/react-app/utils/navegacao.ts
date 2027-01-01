@@ -1,7 +1,7 @@
 import {
   AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
   FileCheck, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
-  Film, FolderOpen, HardDrive, Music, Network, NotebookPen, Package, PiggyBank, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wrench, type LucideIcon,
+  Cpu, Film, FolderOpen, HardDrive, Music, Network, NotebookPen, Package, PiggyBank, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -35,6 +35,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/design", label: "Design livre", icon: Shapes },
       { path: "/ferramentas/explorador", label: "Explorador de arquivos", icon: FolderOpen, busca: "pastas windows exe abas painel duplo" },
       { path: "/ferramentas/analisador-disco", label: "Analisador de disco", icon: HardDrive, busca: "espaço tamanho pastas maiores arquivos windows exe" },
+      { path: "/ferramentas/hardware", label: "Painel de hardware", icon: Cpu, busca: "processador cpu memória ram placa-mãe bios gpu vídeo peças computador windows exe" },
     ],
   },
   {

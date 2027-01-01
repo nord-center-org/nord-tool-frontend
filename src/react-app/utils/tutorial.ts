@@ -66,6 +66,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/design": "Monte placas, avisos e artes do zero: textos, formas, ícones de segurança e imagens soltos na folha, com camadas, grupos e cores; baixe em PNG ou PDF.",
   "/ferramentas/explorador": "No NordTool para Windows, as pastas do computador em abas e em dois painéis lado a lado: filtre pelo nome e abra os arquivos.",
   "/ferramentas/analisador-disco": "No NordTool para Windows, o que ocupa espaço numa pasta: mapa por tamanho e a lista dos maiores arquivos, só lendo.",
+  "/ferramentas/hardware": "No NordTool para Windows, as peças do computador: processador, memória, placa-mãe, BIOS e placa de vídeo, só lendo.",
   "/ferramentas/editor-pdf": "Abre PDFs do aparelho para reorganizar páginas, inserir imagens de assinatura e baixar uma cópia.",
   "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
@@ -682,6 +683,14 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Mapa e maiores arquivos", texto: "Cada bloco do mapa tem o tamanho do que ocupa. Clique numa pasta para abrir dentro dela e use o caminho em cima para voltar. Ao lado ficam os maiores arquivos." },
       { titulo: "Só lê", texto: "O analisador não apaga, não move e não abre nada. Atalhos e pastas que o Windows não deixa ler ficam de fora da conta." },
       ajudaNoCanto("Analisador de disco"),
+    ],
+  },
+  "/ferramentas/hardware": {
+    titulo: "Painel de hardware",
+    passos: [
+      { titulo: "As peças do computador", texto: "O painel mostra o processador, a memória, a placa-mãe, a BIOS e as placas de vídeo, lidos do próprio Windows. Funciona só no NordTool para Windows." },
+      { titulo: "Copiar o resumo", texto: "Copiar resumo põe tudo em texto, pronto para colar num chamado ou numa conversa. Ler de novo atualiza a memória livre." },
+      ajudaNoCanto("Painel de hardware"),
     ],
   },
   "/ferramentas/design": {
