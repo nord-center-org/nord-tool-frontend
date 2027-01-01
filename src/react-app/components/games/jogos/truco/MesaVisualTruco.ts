@@ -1,27 +1,36 @@
 import { forcaCartaTruco, type CartaTruco, type EstadoTruco } from "@/react-app/utils/games/truco";
 import { criarCenaTruco, type VisualCartaTruco } from "./CenaTruco";
 
+import { climaTruco, perfilLuzTruco } from "./climaTruco";
+import { ControleQualidade, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { escalaPorOrcamento } from "../../render/nordRender";
+
 const NAIPES={paus:"♣",copas:"♥",espadas:"♠",ouros:"♦"} as const;
 const TIMES=["#62cee8","#f58d9e"];
 const FRENTE="#f5e7c9";
 const COR_FECHADA="#194453";
 
-export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome:(i:number)=>string, bot:(i:number)=>boolean){
+export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome:(i:number)=>string, bot:(i:number)=>boolean, tema?:string){
   const canvas=document.createElement("canvas");
   canvas.setAttribute("aria-label","Mesa de Truco");
   canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:12px";
   caixa.appendChild(canvas);
-  const ctx=canvas.getContext("2d")!,cena=criarCenaTruco(caixa,canvas);
+  const clima=climaTruco(tema);
+  const ctx=canvas.getContext("2d")!,cena=criarCenaTruco(caixa,canvas,clima);
+  canvas.dataset.clima=clima.nome;
+  let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* perfil só nesta sessão */}
+  const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),alterarNivel);
+  function alterarNivel(nivel:NivelQualidade){canvas.dataset.qualidade=nivel;cena?.nivel(nivel);size();}
   let w=1,h=1,tempo=0,contagemRemota:number[]|undefined,maoAnterior=-1;
   const entradas=new Map<string,number>();
   function size(){
-    const dpr=Math.min(1.65,window.devicePixelRatio||1);
     w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-8);
+    const p=perfilLuzTruco(qualidade.nivel),dpr=escalaPorOrcamento(w,h,window.devicePixelRatio||1,p.pixels,p.dpr);
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
     canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);
-    cena?.redimensionar(w,h,dpr);
+    cena?.redimensionar(w,h);
   }
-  size();const ro=new ResizeObserver(size);ro.observe(caixa);
+  alterarNivel(qualidade.nivel);const ro=new ResizeObserver(size);ro.observe(caixa);
   function texto(s:string,x:number,y:number,fonte:number,c:string,larg?:number){
     ctx.font="800 "+fonte+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=c;
     if(larg!==undefined)ctx.fillText(s,x,y,Math.max(1,larg));else ctx.fillText(s,x,y);
@@ -35,7 +44,7 @@ export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome
     ctx.save();ctx.translate(c.x+c.w/2,c.y+c.h/2);ctx.rotate(c.ang??0);
     const a=c.w,b=c.h;
     if(!visual){
-      tarja(-a/2+1,-b/2+3,a,b,"#081821",c.selecionada?"#5cddd9":c.manilha?"#eeb66d":undefined);
+      tarja(-a/2+1,-b/2+3,a,b,clima.sombra,c.selecionada?"#5cddd9":c.manilha?"#eeb66d":undefined);
       tarja(-a/2,-b/2,a,b,c.carta?FRENTE:COR_FECHADA,c.selecionada?"#5cddd9":c.manilha?"#eeb66d":"#38515a");
     }
     if(c.carta){
@@ -56,6 +65,7 @@ export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome
   function marca(c:CartaTruco|null,e:EstadoTruco){return !!c&&forcaCartaTruco(c,e.variante,e.manilha)>=100;}
   function pintar(e:EstadoTruco,sel:number,dt:number){
     if(w<30||h<68)return;
+    qualidade.registrar(dt*1000,!document.hidden);
     const d=Math.min(.05,Math.max(0,dt)),previa=maoAnterior===e.mao;
     tempo+=d;if(!previa){entradas.clear();maoAnterior=e.mao;}
     const curto=h<350,compacto=w<480||curto;
@@ -94,12 +104,23 @@ export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome
       atlas.push({x:left+i*(cw+7),y:mY-(i===sel?Math.min(10,ch*.12):0),w:cw,h:ch,carta:c,selecionada:i===sel,manilha:marca(c,e)});
     });
     ctx.clearRect(0,0,w,h);
-    const visual=cena?.pintar(cx,cy,rx,ry,atlas)??false;
-    canvas.dataset.visual=visual?"3d":"2d";canvas.dataset.vagas=String(e.jogadores);
+    const visual=cena?.pintar(cx,cy,rx,ry,atlas,dt)??false;
+    canvas.dataset.visual=visual?"3d":"2d";canvas.dataset.vagas=String(e.jogadores);canvas.dataset.pos=visual?cena?.pos()??"":"direto";
     if(!visual){
-      const fundo=ctx.createLinearGradient(0,0,0,h);fundo.addColorStop(0,"#223345");fundo.addColorStop(1,"#090e1b");
+      const fundo=ctx.createRadialGradient(w*clima.foco[0],h*(1-clima.foco[1]),4,w*.5,h*.5,Math.hypot(w,h)*.65);
+      fundo.addColorStop(0,clima.sala[1]);fundo.addColorStop(1,clima.sala[0]);
       ctx.fillStyle=fundo;ctx.fillRect(0,0,w,h);
-      ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);ctx.fillStyle="#155442";ctx.fill();ctx.strokeStyle="#bc9b63";ctx.lineWidth=4;ctx.stroke();
+      const elipse=(x:number,y:number,xx:number,yy:number,cor:string|CanvasGradient)=>{
+        ctx.beginPath();ctx.ellipse(x,y,xx,yy,0,0,Math.PI*2);ctx.fillStyle=cor;ctx.fill();
+      };
+      elipse(cx,cy+6,rx+11,ry+12,clima.sombra);
+      const madeira=ctx.createLinearGradient(0,cy-ry,0,cy+ry);madeira.addColorStop(0,clima.madeira[1]);madeira.addColorStop(1,clima.madeira[0]);
+      elipse(cx,cy,rx+8,ry+7,madeira);
+      const feltro=ctx.createRadialGradient(cx+(clima.foco[0]-.5)*rx,cy+(0.5-clima.foco[1])*ry,3,cx,cy,Math.max(rx,ry)*1.05);
+      feltro.addColorStop(0,clima.feltro[1]);feltro.addColorStop(1,clima.feltro[0]);
+      elipse(cx,cy,rx,ry,feltro);ctx.strokeStyle=clima.aro;ctx.lineWidth=2;ctx.stroke();
+      ctx.beginPath();ctx.ellipse(cx,cy,Math.max(1,rx-7),Math.max(1,ry-7),0,0,Math.PI*2);
+      ctx.setLineDash([2,6]);ctx.strokeStyle=clima.pesponto;ctx.lineWidth=.7;ctx.stroke();ctx.setLineDash([]);
     }
     for(const c of atlas)arte(c,visual);
     tarja(xx,barY,largura,barH,"#0d262aec","#a67f55");

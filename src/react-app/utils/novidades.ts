@@ -17,6 +17,27 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-integracoes-acoes",
+    data: "2027-01-01",
+    titulo: "Revogar e esquecer em Integrações",
+    texto: "Em Ferramentas → Integrações agora dá para revogar um link de assistente e, no Exe, abrir a Segurança do Windows e esquecer este computador, sempre com confirmação na tela.",
+    onde: { rotulo: "Ferramentas → Integrações", caminho: "/ferramentas/integracoes" },
+  },
+  {
+    id: "2027-01-01-integracoes",
+    data: "2027-01-01",
+    titulo: "Integrações",
+    texto: "Ferramentas → Integrações junta o Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, e destaca os links parados há mais de 60 dias.",
+    onde: { rotulo: "Ferramentas → Integrações", caminho: "/ferramentas/integracoes" },
+  },
+  {
+    id: "2027-01-01-monitores",
+    data: "2027-01-01",
+    titulo: "Monitores",
+    texto: "No NordTool para Windows, Ferramentas → Monitores mostra a resolução, a frequência e a escala de cada monitor, o que ele aceita e avisa quando dá para usar mais. A tela só olha.",
+    onde: { rotulo: "Ferramentas → Monitores", caminho: "/ferramentas/monitores" },
+  },
+  {
     id: "2027-01-01-processos",
     data: "2027-01-01",
     titulo: "Processos",

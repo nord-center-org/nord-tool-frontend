@@ -160,3 +160,10 @@ commands.allow = ["perifericos_ler"]
 identifier = "allow-processos"
 description = "Pergunta ao Windows quais processos estão abertos, a memória e o tempo de processador de cada um. Não encerra nem muda nada."
 commands.allow = ["processos_ler"]
+
+# Painel de monitores, parte 1 (SPEC-40 E106): os monitores ligados e os modos que aceitam, só para ler.
+
+[[permission]]
+identifier = "allow-monitores"
+description = "Pergunta ao Windows quais monitores estão ligados, a resolução, a frequência e a escala de cada um e os modos que aceitam. Não troca nada."
+commands.allow = ["monitores_ler"]
