@@ -40,6 +40,7 @@ export class ClienteSala {
     const ws = new WebSocket(urlDoSocket(API_BASE, window.location.origin, this.ingresso.bilhete));
     this.ws = ws;
     ws.onopen = () => {
+      if(this.ws!==ws||this.encerrado)return;
       this.tentativas = 0;
       this.aoEstado("conectado");
       window.clearInterval(this.ping);
@@ -50,6 +51,7 @@ export class ClienteSala {
       }else this.ping = window.setInterval(() => this.enviar({ t: "ping" }), PING_MS);
     };
     ws.onmessage = ev => {
+      if(this.ws!==ws||this.encerrado)return;
       let m: MensagemSala | null = null;
       try { m = JSON.parse(String(ev.data)) as MensagemSala; } catch { /* mensagem estragada: ignora */ }
       if (!m || typeof m.t !== "string" || this.ws!==ws || this.encerrado) return;
@@ -57,7 +59,7 @@ export class ClienteSala {
       if(m.t==="pong"&&this.ingresso.jogo==="limiar"&&this.medidorWilddraw.receber(m.n,performance.now()))this.aoLatenciaWilddraw?.(this.medidorWilddraw.valor(performance.now()));
       if (m.t === "fechada") {
         salaAnfitriaoWilddraw.liberar(this.donoWilddraw);
-        this.encerrado = true;
+        this.encerrado = true;window.clearInterval(this.ping);window.clearTimeout(this.espera);
         this.aoEstado("fechada", typeof m.motivo === "string" ? m.motivo : undefined);
       }
       this.aoMensagem(m);

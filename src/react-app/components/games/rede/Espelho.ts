@@ -16,7 +16,7 @@ type Enviar = (m: { t: string; [k: string]: unknown }) => void;
 const CONFIG_RTC: RTCConfiguration = { iceServers: [] };
 const temRtc = () => typeof RTCPeerConnection !== "undefined";
 
-interface Par { pc: RTCPeerConnection; canal: RTCDataChannel | null }
+interface Par { pc: RTCPeerConnection; canal: RTCDataChannel | null; pendentes:RTCIceCandidateInit[] }
 
 /** Lado da tela: uma conexão por celular. */
 export class TransmissorEspelho {
@@ -36,14 +36,14 @@ export class TransmissorEspelho {
     this.desconectar(vaga);
     const pc = new RTCPeerConnection(CONFIG_RTC);
     const canal = pc.createDataChannel("quadros", { ordered: false, maxRetransmits: 0 });
-    const par: Par = { pc, canal };
+    const par: Par = { pc, canal,pendentes:[] };
     this.pares.set(vaga, par);
     canal.onmessage = m => {
-      if (!this.aoComando || typeof m.data !== "string" || m.data.length > 4096) return;
+      if (this.pares.get(vaga)!==par || !this.aoComando || typeof m.data !== "string" || m.data.length > 4096) return;
       try { this.aoComando(vaga, JSON.parse(m.data)); } catch { /* pacote quebrado: o próximo vem */ }
     };
     pc.onicecandidate = ev => {
-      if (ev.candidate) this.enviarSala({ t: "para", vaga, d: { k: "rtc", tipo: "ice", c: ev.candidate.toJSON() } });
+      if (this.pares.get(vaga)===par&&ev.candidate) this.enviarSala({ t: "para", vaga, d: { k: "rtc", tipo: "ice", c: ev.candidate.toJSON() } });
     };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "failed" || pc.connectionState === "closed") { canal.close(); par.canal = null; }
@@ -51,9 +51,9 @@ export class TransmissorEspelho {
     try {
       const oferta = await pc.createOffer();
       await pc.setLocalDescription(oferta);
-      this.enviarSala({ t: "para", vaga, d: { k: "rtc", tipo: "oferta", sdp: oferta.sdp } });
+      if(this.pares.get(vaga)===par)this.enviarSala({ t: "para", vaga, d: { k: "rtc", tipo: "oferta", sdp: oferta.sdp } });
     } catch {
-      this.desconectar(vaga);
+      if(this.pares.get(vaga)===par)this.desconectar(vaga);
     }
   }
 
@@ -63,8 +63,8 @@ export class TransmissorEspelho {
     if (!par || !d || typeof d !== "object") return;
     const o = d as Record<string, unknown>;
     try {
-      if (o.tipo === "resposta" && typeof o.sdp === "string") await par.pc.setRemoteDescription({ type: "answer", sdp: o.sdp });
-      else if (o.tipo === "ice" && o.c && typeof o.c === "object") await par.pc.addIceCandidate(o.c as RTCIceCandidateInit);
+      if (o.tipo === "resposta" && typeof o.sdp === "string") {await par.pc.setRemoteDescription({ type:"answer",sdp:o.sdp });for(const c of par.pendentes.splice(0))await par.pc.addIceCandidate(c).catch(()=>undefined);}
+      else if(o.tipo==="ice"&&o.c&&typeof o.c==="object"){if(par.pc.remoteDescription)await par.pc.addIceCandidate(o.c as RTCIceCandidateInit);else if(par.pendentes.length<64)par.pendentes.push(o.c as RTCIceCandidateInit);}
     } catch {
       // Candidato que não serve: os outros seguem tentando.
     }
@@ -73,8 +73,8 @@ export class TransmissorEspelho {
   desconectar(vaga: number) {
     const par = this.pares.get(vaga);
     if (!par) return;
-    try { par.canal?.close(); par.pc.close(); } catch { /* já fechada */ }
     this.pares.delete(vaga);
+    try { par.canal?.close(); par.pc.close(); } catch { /* já fechada */ }
   }
 
   /** Início de partida: sempre pela sala (chega com certeza). */
@@ -116,31 +116,33 @@ export class ReceptorEspelho {
     if (!temRtc()) return;
     try {
       if (d.tipo === "oferta" && typeof d.sdp === "string") {
-        this.pc?.close();
+        const anterior=this.pc;this.pc=null;this.canal=null;this.mudarCaminho("sala");anterior?.close();
         const pc = new RTCPeerConnection(CONFIG_RTC);
         this.pc = pc;
-        pc.onicecandidate = ev => { if (ev.candidate) this.enviarSala({ t: "sinal", d: { tipo: "ice", c: ev.candidate.toJSON() } }); };
+        pc.onicecandidate = ev => { if (this.pc===pc&&ev.candidate) this.enviarSala({ t: "sinal", d: { tipo: "ice", c: ev.candidate.toJSON() } }); };
         pc.ondatachannel = ev => {
+          if(this.pc!==pc){ev.channel.close();return;}
           const canal = ev.channel;
           this.canal = canal;
-          canal.onopen = () => this.mudarCaminho("direto");
-          canal.onclose = () => this.mudarCaminho("sala");
+          canal.onopen = () => {if(this.canal===canal)this.mudarCaminho("direto");};
+          canal.onclose = () => {if(this.canal===canal)this.mudarCaminho("sala");};
           canal.onmessage = m => {
+            if(this.pc!==pc||this.canal!==canal)return;
             try { this.aoQuadro(JSON.parse(String(m.data))); } catch { /* quadro quebrado: o próximo vem */ }
           };
         };
-        pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" || pc.connectionState === "closed") this.mudarCaminho("sala"); };
+        pc.onconnectionstatechange = () => { if (this.pc===pc&&(pc.connectionState === "failed" || pc.connectionState === "closed")) this.mudarCaminho("sala"); };
         await pc.setRemoteDescription({ type: "offer", sdp: d.sdp });
         for (const c of this.pendentes.splice(0)) await pc.addIceCandidate(c).catch(() => undefined);
         const resposta = await pc.createAnswer();
         await pc.setLocalDescription(resposta);
-        this.enviarSala({ t: "sinal", d: { tipo: "resposta", sdp: resposta.sdp } });
+        if(this.pc===pc)this.enviarSala({ t: "sinal", d: { tipo: "resposta", sdp: resposta.sdp } });
       } else if (d.tipo === "ice" && d.c && typeof d.c === "object") {
         if (this.pc?.remoteDescription) await this.pc.addIceCandidate(d.c as RTCIceCandidateInit).catch(() => undefined);
-        else this.pendentes.push(d.c as RTCIceCandidateInit);
+        else if(this.pendentes.length<64)this.pendentes.push(d.c as RTCIceCandidateInit);
       }
     } catch {
-      this.mudarCaminho("sala");
+      if(!this.canal||this.canal.readyState!=="open")this.mudarCaminho("sala");
     }
   }
 
@@ -158,8 +160,7 @@ export class ReceptorEspelho {
   }
 
   fechar() {
-    try { this.pc?.close(); } catch { /* já fechada */ }
-    this.pc = null;
-    this.canal = null;
+    const anterior=this.pc;this.pc=null;this.canal=null;this.pendentes=[];this.mudarCaminho("sala");
+    try { anterior?.close(); } catch { /* já fechada */ }
   }
 }

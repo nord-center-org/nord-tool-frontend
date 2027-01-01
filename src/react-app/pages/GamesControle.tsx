@@ -24,6 +24,7 @@ import { CORES_JOGADORES } from "@/react-app/components/games/central/sprites";
 import { JOGOS } from "@/react-app/utils/games/catalogo";
 import { JOGAVEIS } from "@/react-app/utils/games/registroJogos";
 import { lerAvatar } from "@/react-app/utils/avatar";
+import { EmissorEntradaRede, permiteEntradaDireta } from "@/react-app/utils/games/entradaRede";
 import { CONTROLE_SOLTO, lerAviso, mesmaEntrada, normalizarCodigo, lerConviteSala, type EntradaControle, type JogadorSala, type MaoPrivada } from "@/react-app/utils/games/sala";
 import MaoNoCelular from "@/react-app/components/games/jogos/cartas/MaoNoCelular";
 import { gamesService, salasService, type GameRegistro } from "@/react-app/services/GamesService";
@@ -85,6 +86,7 @@ export default function GamesControlePage() {
   },[usuario?.id]);
   const [resultado, setResultado] = useState<{ pontos: number; venceu: boolean; colocacao: number; registro: GameRegistro | null } | null>(null);
   const cliente = useRef<ClienteSala | null>(null);
+  const emissor=useRef<EmissorEntradaRede|null>(null),confirmado=useRef<string|null>(null),modoDireto=useRef(false);
   const controles = useMemo(() => new Controles(), []);
 
   const aoMensagem = useCallback((m: MensagemSala) => {
@@ -97,6 +99,7 @@ export default function GamesControlePage() {
       setJogadores((m.jogadores as JogadorSala[]) ?? []);
     } else if (m.t === "host") {
       const d = (m.d && typeof m.d === "object" ? m.d : {}) as Record<string, unknown>;
+      if(d.k==="entradaDiretaOk"){const atual=modoDireto.current?emissor.current:null;if(atual&&d.geracao===atual.geracao)confirmado.current=atual.geracao;return;}
       if (d.k === "rtc") { void receptor.current?.receberSinal(d); return; }
       if (d.k === "quadro") { entregarQuadro(d); return; }
       if (d.k === "partida") { const p = lerPartida(d); if (p) { const anterior=partidaSaldoRef.current,mesma=!!anterior&&mesmaPartidaEspelhoWilddraw(anterior,p); if(mesma&&anterior&&!elencoEstendidoWilddraw(anterior,p))return; partidaSaldoRef.current=p; setRodadaEmCurso(false); if(!mesma)setResumoWilddraw(undefined);if(!mesma||p.vagas.length!==anterior?.vagas.length)setPartidaEsp(p); if (p.jogo === "arkanoid") setVerJogo(true); else if (!mesma && p.soControle) setVerJogo(false); } return; }
@@ -145,8 +148,9 @@ export default function GamesControlePage() {
       partidaSaldoRef.current=null;creditoAnterior.current="";
       cliente.current?.fechar();
       receptor.current?.fechar();
+      modoDireto.current=permiteEntradaDireta(ingresso.jogo);
       receptor.current = new ReceptorEspelho(msg => cliente.current?.enviar(msg), entregarQuadro, setCaminho);
-      cliente.current = new ClienteSala(ingresso, aoMensagem, (e, mot) => { setConexao(e); setMotivo(mot);entradaVisualRef.current.conectado=e==="conectado";if(e!=="conectado"){entradaVisualRef.current.entrada=CONTROLE_SOLTO;entradaVisualRef.current.latencia=null;setLatenciaWilddraw(null);} },ms=>{entradaVisualRef.current.latencia=ms;setLatenciaWilddraw(ms);});
+      cliente.current = new ClienteSala(ingresso, aoMensagem, (e, mot) => { setConexao(e); setMotivo(mot);confirmado.current=null;if(e==="conectado"&&modoDireto.current){const novo=new EmissorEntradaRede();emissor.current=novo;cliente.current?.enviar({t:"entrada",d:novo.criar(CONTROLE_SOLTO,true)});}else emissor.current=null;entradaVisualRef.current.conectado=e==="conectado";if(e!=="conectado"){entradaVisualRef.current.entrada=CONTROLE_SOLTO;entradaVisualRef.current.latencia=null;setLatenciaWilddraw(null);} },ms=>{entradaVisualRef.current.latencia=ms;setLatenciaWilddraw(ms);});
     } catch (e) {
       setErro((e as Error).message || "Não deu para entrar na sala");
     } finally {
@@ -167,7 +171,7 @@ export default function GamesControlePage() {
   useEffect(() => {
     controles.ligar();
     let anterior: EntradaControle = CONTROLE_SOLTO;
-    let ultimoEnvio = 0;
+    let ultimoEnvio = 0,ultimoViaSala=0;
     let quadro = 0, pausaAntes=false;
     const ler = () => {
       const c = controles.ler();
@@ -175,12 +179,10 @@ export default function GamesControlePage() {
       const agora: EntradaControle = menu.wilddraw&&(menu.aberto||c.pausa||document.hidden)?CONTROLE_SOLTO:{ x: c.direcao, eixoX: c.eixoX, eixoY: c.eixoY, a: c.a, b: c.b, p: c.pausa };
       entradaVisualRef.current.entrada=agora;
       const instante = performance.now();
-      if (!mesmaEntrada(agora, anterior) || instante - ultimoEnvio > REENVIO_MS) {
-        cliente.current?.enviar({ t: "entrada", d: agora });
-        anterior = agora;
-        ultimoEnvio = instante;
-        setSinal(agora);
-      }
+      const mudou=!mesmaEntrada(agora,anterior),e=emissor.current,habilitado=!!e&&confirmado.current===e.geracao;
+      if(!modoDireto.current&&(mudou||instante-ultimoEnvio>REENVIO_MS)){cliente.current?.enviar({t:"entrada",d:agora});ultimoEnvio=instante;}
+      else if(e&&(mudou||instante-ultimoEnvio>(habilitado?80:REENVIO_MS))){const d=e.criar(agora,!habilitado);const direto=habilitado&&receptor.current?.enviarDireto(d);if(!direto||instante-ultimoViaSala>REENVIO_MS){cliente.current?.enviar({t:"entrada",d});ultimoViaSala=instante;}ultimoEnvio=instante;}
+      if(mudou){anterior=agora;setSinal(agora);}
       quadro = requestAnimationFrame(ler);
     };
     quadro = requestAnimationFrame(ler);
@@ -199,6 +201,7 @@ export default function GamesControlePage() {
   }, [conexao]);
 
   const sair = () => {
+    modoDireto.current=false;emissor.current=null;confirmado.current=null;
     partidaSaldoRef.current=null;creditoAnterior.current="";
     cliente.current?.fechar({ t: "sair" });
     cliente.current = null;

@@ -94,6 +94,9 @@ export class EntradasRemotas {
   private expirarGenerico(vaga:number,agora:number){
     if(!this.vigenciaWilddraw.has(vaga)&&agora-(this.ultimaEntrada.get(vaga)??agora)>1200){this.soltar(vaga);this.desconectados.delete(vaga);}
   }
+  /** Bordas repetidas nos contadores do canal sem reenvio: uma perda de pacote não perde o toque. */
+  registrarApertos(vaga:number,pulsos:readonly ("a"|"b"|"p")[]){if(!pulsos.length)return;const t=this.apertados.get(vaga)??new Set<"a"|"b"|"p">();pulsos.forEach(p=>t.add(p));this.apertados.set(vaga,t);}
+  registrarDirecao(vaga:number,direcao:Direcao,eixoX?:number,eixoY?:number){this.direcaoTocada.set(vaga,direcao);if(eixoX!==undefined&&eixoY!==undefined)this.vetorTocado.set(vaga,{eixoX,eixoY});}
   /** O estado da vaga neste passo; limpa o trinco. */
   ler(vaga: number, agora=performance.now()): EntradaControle {
     const ult=this.vigenciaWilddraw.get(vaga);if(ult!==undefined&&agora-ult>1600)this.soltar(vaga);

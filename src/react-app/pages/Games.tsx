@@ -61,6 +61,7 @@ import { useAuth } from "@/react-app/hooks/useAuth";
 import { podeAcessar } from "@/react-app/utils/sessao";
 import { avatarService } from "@/react-app/services/AvatarService";
 import { gamesService, salasService, type GameRegistro } from "@/react-app/services/GamesService";
+import { RecebedorEntradaRede, permiteEntradaDireta } from "@/react-app/utils/games/entradaRede";
 import { EntradasRemotas, type JogadorSala, type MaoPrivada } from "@/react-app/utils/games/sala";
 import type { MetaEspelho } from "@/react-app/utils/games/espelho";
 import { TransmissorEspelho } from "@/react-app/components/games/rede/Espelho";
@@ -372,6 +373,9 @@ export default function GamesPage() {
   const conectadosEspelho = useRef(new Set<number>());
   const faseWilddrawRef=useRef<FaseBombas>("contagem");
   const remotas = useMemo(() => new EntradasRemotas(), []);
+  const recebedorEntrada=useMemo(()=>new RecebedorEntradaRede(remotas),[remotas]);
+  const identidadesRede=useRef(new Map<number,number>());
+  const jogoDiretoAtivo=useRef(false);
   const vagasDaCopa = useRef<VagaBombas[]>([]);
   const vagasDaArenaBombas = useRef<VagaBombas[]>([]);
 
@@ -440,7 +444,8 @@ export default function GamesPage() {
       clienteSala.current?.fechar();
       transmissor.current?.fechar();
       conectadosEspelho.current.clear();
-      transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg));
+      if(jogoDiretoAtivo.current||permiteEntradaDireta(jogo))recebedorEntrada.limpar();identidadesRede.current.clear();jogoDiretoAtivo.current=permiteEntradaDireta(jogo);
+      transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg),(vaga,d)=>{if(permiteEntradaDireta(jogo)&&identidadesRede.current.has(vaga))recebedorEntrada.receber(vaga,d,"direto");});
       setSala({ codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
       const receptorCheckpoint=criarRecebedorCheckpointSalaWilddraw();
       let esperaCheckpoint=false,elencoCheckpoint:JogadorSala[]=[],timerCheckpoint:ReturnType<typeof setTimeout>|undefined;
@@ -463,7 +468,7 @@ export default function GamesPage() {
           }).catch(()=>{if(clienteSala.current===origemCheckpoint)falhouRetomada();});
           return;
         }
-        if (m.t === "entrada") remotas.receber(Number(m.vaga), m.d,m.wd===true,performance.now(),jogo!=="limiar");
+        if (m.t === "entrada") {const vaga=Number(m.vaga);if(!permiteEntradaDireta(jogo)){remotas.receber(vaga,m.d,m.wd===true,performance.now(),false);}else{const r=recebedorEntrada.receber(vaga,m.d,"sala");if(r.confirmar)clienteSala.current?.enviar({t:"para",vaga,d:{k:"entradaDiretaOk",geracao:r.confirmar}});}}
         else if (m.t === "sinal") void transmissor.current?.receberSinal(Number(m.vaga), m.d);
         else if (m.t === "sala" || m.t === "jogadores") {
           const lista = (m.jogadores as JogadorSala[]) ?? [];
@@ -475,7 +480,12 @@ export default function GamesPage() {
             if(m.wdRetomadaDisponivel!==true)falhouRetomada();
             else{esperaCheckpoint=true;setErroSala("Retomando a partida da sala.");timerCheckpoint=setTimeout(falhouRetomada,20000);}
           }
-          lista.filter(j => !j.conectado).forEach(j => remotas.soltar(j.vaga));
+          if(permiteEntradaDireta(jogo)){
+          const identidadeNova=new Map(lista.filter(j=>j.conectado).map(j=>[j.vaga,j.idUsuario]));
+          for(const [v,id] of identidadesRede.current)if(identidadeNova.get(v)!==id){recebedorEntrada.esquecer(v);transmissor.current?.desconectar(v);conectadosEspelho.current.delete(v);}
+          identidadesRede.current=identidadeNova;
+          lista.filter(j=>!j.conectado).forEach(j=>recebedorEntrada.esquecer(j.vaga));
+          }else lista.filter(j => !j.conectado).forEach(j => remotas.soltar(j.vaga));
           // Conexão direta com cada celular que entrou (ou voltou); fecha a de quem saiu.
           const agora = new Set(lista.filter(j => j.vaga > 0 && j.conectado).map(j => j.vaga));
           agora.forEach(v => { if (!conectadosEspelho.current.has(v)) void transmissor.current?.conectar(v); });
@@ -507,11 +517,11 @@ export default function GamesPage() {
     abrindoSala.current = null;
     transmissor.current?.fechar();
     transmissor.current = null;
-    conectadosEspelho.current.clear();
+    conectadosEspelho.current.clear();if(jogoDiretoAtivo.current)recebedorEntrada.limpar();identidadesRede.current.clear();jogoDiretoAtivo.current=false;
     clienteSala.current?.fechar({ t: "fechar" });
     clienteSala.current = null;
     setSala(null);
-  }, []);
+  }, [recebedorEntrada]);
 
   useEffect(() => () => {
     abrindoSala.current?.abort();
