@@ -299,3 +299,4 @@ src/react-app/utils/paletaPreferencias.test.ts
 src/react-app/utils/explorador.test.ts
 src/react-app/utils/analisador.test.ts
 src/react-app/utils/hardware.test.ts
+src/react-app/utils/inventario.test.ts

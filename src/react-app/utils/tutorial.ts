@@ -66,7 +66,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/design": "Monte placas, avisos e artes do zero: textos, formas, ícones de segurança e imagens soltos na folha, com camadas, grupos e cores; baixe em PNG ou PDF.",
   "/ferramentas/explorador": "No NordTool para Windows, as pastas do computador em abas e em dois painéis lado a lado: filtre pelo nome e abra os arquivos.",
   "/ferramentas/analisador-disco": "No NordTool para Windows, o que ocupa espaço numa pasta: mapa por tamanho e a lista dos maiores arquivos, só lendo.",
-  "/ferramentas/hardware": "No NordTool para Windows, as peças do computador: processador, memória, placa-mãe, BIOS e placa de vídeo, só lendo.",
+  "/ferramentas/hardware": "No NordTool para Windows, as peças do computador, os discos e os programas instalados, só lendo, com exportação em HTML e CSV.",
   "/ferramentas/editor-pdf": "Abre PDFs do aparelho para reorganizar páginas, inserir imagens de assinatura e baixar uma cópia.",
   "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
@@ -690,6 +690,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       { titulo: "As peças do computador", texto: "O painel mostra o processador, a memória, a placa-mãe, a BIOS e as placas de vídeo, lidos do próprio Windows. Funciona só no NordTool para Windows." },
       { titulo: "Copiar o resumo", texto: "Copiar resumo põe tudo em texto, pronto para colar num chamado ou numa conversa. Ler de novo atualiza a memória livre." },
+      { titulo: "Inventário completo", texto: "Embaixo ficam a versão do Windows, os discos e os programas instalados. Exportar HTML ou CSV baixa tudo num arquivo que fica só com você." },
       ajudaNoCanto("Painel de hardware"),
     ],
   },

@@ -24,7 +24,8 @@ pub struct Video { pub nome: String, pub memoria: Option<u64>, pub driver: Strin
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]
 pub struct Hardware { pub processador: Processador, pub memoria: Memoria, pub placa: Placa, pub videos: Vec<Video> }
 
-/// De onde vêm os dados: o registro do Windows (só leitura, em HKLM) e as contas de núcleos e de memória.
+/// De onde vêm os dados: o registro do Windows (só leitura, em HKLM; `HKCU\` no começo da chave lê a parte da
+/// conta da pessoa) e as contas de núcleos e de memória.
 pub trait Fonte {
     fn texto(&self, chave: &str, nome: &str) -> Option<String>;
     fn numero(&self, chave: &str, nome: &str) -> Option<u64>;
@@ -87,7 +88,7 @@ pub fn montar(f: &dyn Fonte) -> Hardware {
 }
 
 #[cfg(windows)]
-mod sistema {
+pub(crate) mod sistema {
     use std::{ffi::OsStr, os::windows::ffi::OsStrExt, ptr::null_mut};
     use windows_sys::Win32::System::{Registry::*, SystemInformation::*};
 
@@ -95,15 +96,23 @@ mod sistema {
         OsStr::new(s).encode_wide().chain(Some(0)).collect()
     }
 
+    /// `HKCU\…` lê da conta da pessoa; o resto, da máquina.
+    fn raiz(chave: &str) -> (HKEY, Vec<u16>) {
+        match chave.strip_prefix(r"HKCU\") {
+            Some(resto) => (HKEY_CURRENT_USER, largo(resto)),
+            None => (HKEY_LOCAL_MACHINE, largo(chave)),
+        }
+    }
+
     pub struct Windows;
 
     impl super::Fonte for Windows {
         fn texto(&self, chave: &str, nome: &str) -> Option<String> {
-            let (c, n) = (largo(chave), largo(nome));
+            let ((r0, c), n) = (raiz(chave), largo(nome));
             let mut buf = vec![0u16; 512];
             let mut tam = (buf.len() * 2) as u32;
             // SAFETY: vetores terminados em zero; `buf` tem `tam` bytes e a função escreve no máximo isso.
-            let r = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, c.as_ptr(), n.as_ptr(), RRF_RT_REG_SZ, null_mut(), buf.as_mut_ptr().cast(), &mut tam) };
+            let r = unsafe { RegGetValueW(r0, c.as_ptr(), n.as_ptr(), RRF_RT_REG_SZ, null_mut(), buf.as_mut_ptr().cast(), &mut tam) };
             if r != 0 {
                 return None;
             }
@@ -112,23 +121,23 @@ mod sistema {
         }
 
         fn numero(&self, chave: &str, nome: &str) -> Option<u64> {
-            let (c, n) = (largo(chave), largo(nome));
+            let ((r0, c), n) = (raiz(chave), largo(nome));
             let mut v = [0u8; 8];
             let mut tam = 8u32;
             // SAFETY: 8 bytes de saída; DWORD, QWORD ou binário curto (a memória de vídeo às vezes vem assim).
-            let r = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, c.as_ptr(), n.as_ptr(), RRF_RT_REG_DWORD | RRF_RT_REG_QWORD | RRF_RT_REG_BINARY, null_mut(), v.as_mut_ptr().cast(), &mut tam) };
+            let r = unsafe { RegGetValueW(r0, c.as_ptr(), n.as_ptr(), RRF_RT_REG_DWORD | RRF_RT_REG_QWORD | RRF_RT_REG_BINARY, null_mut(), v.as_mut_ptr().cast(), &mut tam) };
             (r == 0 && (tam == 4 || tam == 8)).then(|| u64::from_le_bytes(v))
         }
 
         fn subchaves(&self, chave: &str) -> Vec<String> {
-            let c = largo(chave);
+            let (r0, c) = raiz(chave);
             let mut h: HKEY = null_mut();
             // SAFETY: abre só para ler; `h` é fechado abaixo.
-            if unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, c.as_ptr(), 0, KEY_READ, &mut h) } != 0 {
+            if unsafe { RegOpenKeyExW(r0, c.as_ptr(), 0, KEY_READ, &mut h) } != 0 {
                 return Vec::new();
             }
             let mut nomes = Vec::new();
-            for i in 0..64u32 {
+            for i in 0..4096u32 {
                 let mut buf = [0u16; 256];
                 let mut tam = buf.len() as u32;
                 // SAFETY: `buf` tem `tam` caracteres; os ponteiros opcionais vão nulos.

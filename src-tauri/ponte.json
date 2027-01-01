@@ -8,7 +8,8 @@
     "explorador": { "etapa": "E019", "nome": "Explorador de arquivos", "permissoes": ["arq.ler", "arq.escrever", "arq.lixeira"] },
     "compactados": { "etapa": "E020", "nome": "Arquivos compactados (ZIP, 7z, RAR e TAR)", "permissoes": ["arq.ler", "arq.escrever", "sistema.alterar"] },
     "analisador": { "etapa": "E024", "nome": "Analisador de disco", "permissoes": ["arq.ler"] },
-    "hardware": { "etapa": "E051", "nome": "Painel de hardware", "permissoes": ["sistema.ler"] }
+    "hardware": { "etapa": "E051", "nome": "Painel de hardware", "permissoes": ["sistema.ler"] },
+    "inventario": { "etapa": "E055", "nome": "Inventário do computador", "permissoes": ["sistema.ler"] }
   },
   "motores": []
 }

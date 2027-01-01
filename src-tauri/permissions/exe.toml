@@ -116,3 +116,8 @@ commands.allow = ["compactados_listar", "compactados_extrair", "compactados_pend
 identifier = "allow-hardware"
 description = "Lê, só para mostrar, o processador, a memória, a placa-mãe, a BIOS e as placas de vídeo no painel de hardware."
 commands.allow = ["hardware_ler"]
+
+[[permission]]
+identifier = "allow-inventario"
+description = "Lê, só para mostrar e exportar, a versão do Windows, os discos e os programas instalados no inventário do computador."
+commands.allow = ["inventario_ler"]

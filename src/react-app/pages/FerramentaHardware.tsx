@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Cpu, Download, Loader2, RefreshCw } from "lucide-react";
+import { Check, Copy, Cpu, Download, FileDown, Loader2, RefreshCw } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
 import { tamanhoLegivel } from "@/react-app/utils/explorador";
 import { lerHardware, resumo, usoDaMemoria, type Hardware } from "@/react-app/utils/hardware";
+import { lerInventario, paraCsv, paraHtml, type Inventario } from "@/react-app/utils/inventario";
+
+/** Baixa o arquivo pelo próprio app (vai para a pasta de downloads da pessoa); nada é enviado. */
+function baixar(nome: string, conteudo: string, tipo: string) {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: nome });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
@@ -15,22 +24,23 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   );
 }
 
-function Cartao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+function Cartao({ titulo, rolar, children }: { titulo: string; rolar?: boolean; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <h2 className="mb-2 text-sm font-bold text-slate-700">{titulo}</h2>
-      <dl>{children}</dl>
+      <dl className={rolar ? "max-h-64 overflow-y-auto" : undefined}>{children}</dl>
     </section>
   );
 }
 
-/** Painel de hardware (SPEC-40 E051): processador, memória, placa-mãe e vídeo. Só lê; não grava nada. */
+/** Painel de hardware (SPEC-40 E051) e inventário exportável (E055): peças, Windows, discos e programas. Só lê. */
 export default function FerramentaHardware() {
   const exe = invocadorExe();
   const [hardware, setHardware] = useState<Hardware | null>(null);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [inventario, setInventario] = useState<Inventario | null>(null);
   // Resposta de uma leitura antiga (ou depois de sair da tela) não muda a tela.
   const vez = useRef(0);
 
@@ -39,6 +49,8 @@ export default function FerramentaHardware() {
     const n = ++vez.current;
     setLendo(true);
     setErro(null);
+    // O inventário (E055) vem à parte: se faltar, o painel da E051 continua.
+    exe("inventario_ler").then(v => { if (n === vez.current) setInventario(lerInventario(v)); }).catch(() => { if (n === vez.current) setInventario(null); });
     exe("hardware_ler")
       .then(v => {
         if (n !== vez.current) return;
@@ -74,6 +86,13 @@ export default function FerramentaHardware() {
     );
   }
 
+  const exportar = (tipo: "html" | "csv") => {
+    if (!inventario) return;
+    const dia = new Date().toISOString().slice(0, 10);
+    if (tipo === "html") baixar(`inventario-${dia}.html`, paraHtml(inventario, new Date()), "text/html;charset=utf-8");
+    else baixar(`inventario-${dia}.csv`, paraCsv(inventario), "text/csv;charset=utf-8");
+  };
+
   const p = hardware?.processador;
   return (
     <div className="flex flex-col gap-3 py-4">
@@ -85,6 +104,11 @@ export default function FerramentaHardware() {
         <button type="button" onClick={copiar} disabled={!hardware} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40">
           {copiado ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}{copiado ? "Copiado" : "Copiar resumo"}
         </button>
+        {(["html", "csv"] as const).map(t => (
+          <button key={t} type="button" onClick={() => exportar(t)} disabled={!inventario} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40">
+            <FileDown className="h-4 w-4" />Exportar {t.toUpperCase()}
+          </button>
+        ))}
       </div>
       <p className="text-xs text-slate-500">Lido do próprio Windows, sem programa de fora. Nada é gravado nem enviado.</p>
       {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
@@ -114,6 +138,20 @@ export default function FerramentaHardware() {
               <Linha key={v.nome} rotulo={v.nome} valor={[v.memoria ? tamanhoLegivel(v.memoria) : "", v.driver && `driver ${v.driver}`].filter(Boolean).join(" · ") || "sem memória informada"} />
             ))}
           </Cartao>
+          {inventario && (
+            <>
+              <Cartao titulo="Windows e discos">
+                <Linha rotulo="Windows" valor={[inventario.sistema.nome, inventario.sistema.versao].filter(Boolean).join(" ")} />
+                <Linha rotulo="Build" valor={inventario.sistema.build} />
+                {inventario.discos.map(d => (
+                  <Linha key={d.letra} rotulo={`${d.letra} ${d.nome}`.trim()} valor={`${tamanhoLegivel(d.livre)} livres de ${tamanhoLegivel(d.total)}`} />
+                ))}
+              </Cartao>
+              <Cartao titulo={`Programas instalados (${inventario.programas.length})`} rolar>
+                {inventario.programas.map(g => <Linha key={`${g.nome}-${g.versao}`} rotulo={g.nome} valor={[g.versao, g.fabricante].filter(Boolean).join(" · ")} />)}
+              </Cartao>
+            </>
+          )}
         </div>
       )}
       <p className="text-xs text-slate-400">Temperaturas e ventoinhas chegam numa próxima etapa.</p>

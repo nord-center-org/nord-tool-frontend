@@ -11,6 +11,7 @@ mod compactados;
 mod explorador;
 mod explorador_acoes;
 mod hardware;
+mod inventario;
 mod paleta;
 mod ponte;
 
@@ -92,7 +93,8 @@ pub fn run() {
             analisador::analisador_raizes,
             analisador::analisador_analisar,
             analisador::analisador_parar,
-            hardware::hardware_ler
+            hardware::hardware_ler,
+            inventario::inventario_ler
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");
