@@ -17,13 +17,6 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
-    id: "2027-01-01-analisador-de-disco",
-    data: "2027-01-01",
-    titulo: "Analisador de disco no Windows",
-    texto: "No NordTool para Windows, Ferramentas → Analisador de disco mede uma das suas pastas e mostra um mapa por tamanho e os maiores arquivos. Ele só lê: não apaga nem move nada.",
-    onde: { rotulo: "Ferramentas → Analisador de disco", caminho: "/ferramentas/analisador-disco" },
-  },
-  {
     id: "2026-12-31-explorador-compactar",
     data: "2026-12-31",
     titulo: "Compactar em ZIP e 7z no explorador",

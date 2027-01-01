@@ -141,8 +141,6 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/ferramentas/design", "BLOCO_NOTAS"],
   // Explorador de arquivos (SPEC-40 E019): mexe só nas pastas do próprio computador, no Exe, como os editores.
   ["/ferramentas/explorador", "BLOCO_NOTAS"],
-  // Analisador de disco (SPEC-40 E024): só lê as pastas do próprio computador, no Exe.
-  ["/ferramentas/analisador-disco", "BLOCO_NOTAS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],
   ["/organizacional/rte", "TELAS_EM_CONSTRUCAO"],

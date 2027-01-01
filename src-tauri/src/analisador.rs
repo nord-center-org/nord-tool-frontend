@@ -1,13 +1,18 @@
 //! Analisador de disco (SPEC-40 E024): mapa por tamanho e maiores arquivos de uma pasta da pessoa.
 //!
 //! Só lê (`arq.ler` do módulo `analisador`): não apaga, não move e não abre nada. Anda só dentro das pastas da
-//! pessoa do explorador (E019), não segue atalhos nem pontos de junção e para no teto de itens, no teto de tempo
-//! ou quando a pessoa aperta Parar. Pasta que o Windows não deixa ler entra na conta de "sem acesso".
+//! pessoa do explorador (E019) e presa à identidade de cada pasta: a pasta é aberta sem seguir atalho, a lista sai
+//! do próprio handle, e uma subpasta só é lida se o objeto aberto for o mesmo que a pasta de cima listou. Atalhos,
+//! pontos de junção e outros pontos de nova análise do NTFS ficam de fora. Uma análise por vez, com teto de itens
+//! (contando também os ignorados), de profundidade e de tempo, e Parar preso ao pedido.
 
 use std::{
     fs,
-    path::Path,
-    sync::atomic::{AtomicU64, Ordering},
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::{Duration, Instant},
 };
 
@@ -22,14 +27,16 @@ pub const MODULO: &str = "analisador";
 pub struct Limites {
     pub itens: u64,
     pub tempo: Duration,
+    /// Até onde desce nas pastas; mais fundo que isso não é lido e a análise fica marcada como cortada.
+    pub profundidade: usize,
     /// Quantos níveis de pasta o mapa guarda (o tamanho conta tudo abaixo, mesmo além deste nível).
     pub niveis: usize,
-    /// Quantos filhos cada pasta do mapa guarda; o resto vira um bloco "outros".
+    /// Quantos filhos cada pasta do mapa guarda; o resto vira um bloco "outros" (também durante a leitura).
     pub filhos: usize,
     pub maiores: usize,
 }
 
-pub const PADRAO: Limites = Limites { itens: 500_000, tempo: Duration::from_secs(120), niveis: 3, filhos: 40, maiores: 50 };
+pub const PADRAO: Limites = Limites { itens: 500_000, tempo: Duration::from_secs(120), profundidade: 64, niveis: 3, filhos: 40, maiores: 50 };
 
 /// Um bloco do mapa: arquivo, pasta (com os maiores filhos) ou "outros" (os menores juntos, `caminho` vazio).
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -42,11 +49,7 @@ pub struct Bloco {
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
-pub struct Arquivo {
-    pub nome: String,
-    pub caminho: String,
-    pub tamanho: u64,
-}
+pub struct Arquivo { pub nome: String, pub caminho: String, pub tamanho: u64 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Analise {
@@ -54,26 +57,181 @@ pub struct Analise {
     pub maiores: Vec<Arquivo>,
     pub itens: u64,
     pub sem_acesso: u64,
-    /// Parou antes de ler tudo (teto de itens ou de tempo, ou Parar): os tamanhos são o mínimo.
+    /// Parou antes de ler tudo (teto de itens, de profundidade ou de tempo, ou Parar): os tamanhos são o mínimo.
     pub cortada: bool,
 }
 
-/// Sobe a cada Parar; a análise em curso para quando o número muda depois que ela começou.
-static GERACAO: AtomicU64 = AtomicU64::new(0);
+/// Uma entrada da lista de uma pasta, tirada do handle da pasta (não de uma nova consulta pelo caminho).
+struct Entrada { nome: String, id: u64, pasta: bool, especial: bool, tamanho: u64 }
+
+/// O sistema por baixo: abrir uma pasta sem seguir atalho, saber quem ela é e listar pelo handle.
+#[cfg(windows)]
+mod sistema {
+    use super::Entrada;
+    use std::{io, os::windows::io::AsRawHandle, path::Path};
+    use windows_sys::Win32::{Foundation::*, Storage::FileSystem::*};
+
+    pub struct Pasta(std::fs::File);
+
+    /// Abre a pasta sem seguir ponto de nova análise; recusa o que não é pasta comum. Devolve (volume, índice).
+    pub fn abrir(p: &Path) -> io::Result<(Pasta, (u64, u64))> {
+        use std::os::windows::fs::OpenOptionsExt;
+        let f = std::fs::OpenOptions::new()
+            .access_mode(FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(p)?;
+        let pasta = Pasta(f);
+        // SAFETY: estrutura de saída simples, preenchida pela chamada com o handle aberto acima.
+        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        if unsafe { GetFileInformationByHandle(pasta.0.as_raw_handle(), &mut info) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 || info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY == 0 {
+            return Err(io::Error::other("não é uma pasta comum"));
+        }
+        Ok((pasta, (u64::from(info.dwVolumeSerialNumber), (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow))))
+    }
+
+    /// Lista pelo handle (FileIdBothDirectoryInfo), com o índice de cada entrada.
+    pub fn listar(p: &Pasta, _caminho: &Path, mut f: impl FnMut(Entrada) -> bool) -> io::Result<()> {
+        let mut bloco = vec![0u64; 8 * 1024];
+        let mut classe = FileIdBothDirectoryRestartInfo;
+        loop {
+            // SAFETY: o buffer tem o tamanho informado e alinhamento de 8, que a estrutura pede.
+            let ok = unsafe { GetFileInformationByHandleEx(p.0.as_raw_handle(), classe, bloco.as_mut_ptr().cast(), (bloco.len() * 8) as u32) };
+            classe = FileIdBothDirectoryInfo;
+            if ok == 0 {
+                let e = io::Error::last_os_error();
+                return if e.raw_os_error() == Some(ERROR_NO_MORE_FILES as i32) { Ok(()) } else { Err(e) };
+            }
+            let base = bloco.as_ptr().cast::<u8>();
+            let mut pos = 0usize;
+            loop {
+                // SAFETY: o Windows escreveu entradas encadeadas por NextEntryOffset dentro do buffer; cada uma começa
+                // alinhada e o nome tem FileNameLength bytes logo depois do campo FileName.
+                let (info, nome) = unsafe {
+                    let info = &*base.add(pos).cast::<FILE_ID_BOTH_DIR_INFO>();
+                    let nome = std::slice::from_raw_parts(info.FileName.as_ptr(), info.FileNameLength as usize / 2);
+                    (info, String::from_utf16_lossy(nome))
+                };
+                if nome != "." && nome != ".." {
+                    let a = info.FileAttributes;
+                    let e = Entrada { nome, id: info.FileId as u64, pasta: a & FILE_ATTRIBUTE_DIRECTORY != 0, especial: a & FILE_ATTRIBUTE_REPARSE_POINT != 0, tamanho: info.EndOfFile.max(0) as u64 };
+                    if !f(e) {
+                        return Ok(());
+                    }
+                }
+                if info.NextEntryOffset == 0 {
+                    break;
+                }
+                pos += info.NextEntryOffset as usize;
+            }
+        }
+    }
+
+    /// No Windows a subpasta abre pelo caminho completo, e quem chama confere que é o mesmo objeto listado.
+    pub fn abrir_filho(_pai: &Pasta, caminho_pai: &Path, nome: &str) -> io::Result<(Pasta, (u64, u64))> {
+        abrir(&caminho_pai.join(nome))
+    }
+}
+
+/// Fora do Windows (só nos testes, no Linux): a pasta é um descritor aberto sem seguir atalho, a lista sai dele e a
+/// subpasta abre relativa a ele, por /proc/self/fd.
+#[cfg(not(windows))]
+mod sistema {
+    use super::Entrada;
+    use std::{
+        fs, io,
+        os::unix::{fs::MetadataExt, fs::OpenOptionsExt, io::AsRawFd},
+        path::{Path, PathBuf},
+    };
+
+    pub struct Pasta(fs::File);
+    const O_DIRECTORY: i32 = 0o200000;
+    const O_NOFOLLOW: i32 = 0o400000;
+
+    pub fn abrir(p: &Path) -> io::Result<(Pasta, (u64, u64))> {
+        let f = fs::OpenOptions::new().read(true).custom_flags(O_DIRECTORY | O_NOFOLLOW).open(p)?;
+        let m = f.metadata()?;
+        if !m.is_dir() {
+            return Err(io::Error::other("não é uma pasta comum"));
+        }
+        Ok((Pasta(f), (m.dev(), m.ino())))
+    }
+
+    fn pelo_descritor(p: &Pasta) -> PathBuf {
+        PathBuf::from(format!("/proc/self/fd/{}", p.0.as_raw_fd()))
+    }
+
+    pub fn listar(p: &Pasta, _caminho: &Path, mut f: impl FnMut(Entrada) -> bool) -> io::Result<()> {
+        let base = pelo_descritor(p);
+        for e in fs::read_dir(&base)? {
+            let e = e?;
+            let m = fs::symlink_metadata(base.join(e.file_name()))?;
+            let especial = !(m.is_dir() || m.is_file());
+            if !f(Entrada { nome: e.file_name().to_string_lossy().into_owned(), id: m.ino(), pasta: m.is_dir(), especial, tamanho: m.len() }) {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn abrir_filho(pai: &Pasta, _caminho_pai: &Path, nome: &str) -> io::Result<(Pasta, (u64, u64))> {
+        abrir(&pelo_descritor(pai).join(nome))
+    }
+}
+
+/// A análise em curso (uma por vez): o número do pedido e o sinal de parar dela.
+static ATUAL: Mutex<Option<(u64, Arc<AtomicBool>)>> = Mutex::new(None);
+
+struct Vez(Arc<AtomicBool>);
+impl Vez {
+    fn pegar(pedido: u64) -> Result<Vez, String> {
+        let mut atual = ATUAL.lock().unwrap_or_else(|e| e.into_inner());
+        if atual.is_some() {
+            return Err("já há uma análise em andamento; espere ela parar".into());
+        }
+        let parar = Arc::new(AtomicBool::new(false));
+        *atual = Some((pedido, parar.clone()));
+        Ok(Vez(parar))
+    }
+}
+impl Drop for Vez {
+    fn drop(&mut self) {
+        *ATUAL.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+/// Para a análise do pedido dado; um pedido antigo não para a análise de outro.
+pub fn parar(pedido: u64) {
+    if let Some((n, sinal)) = ATUAL.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        if *n == pedido {
+            sinal.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+/// Teste: roda antes de abrir cada subpasta (para trocar a pasta no meio da análise).
+type Gancho<'a> = Option<&'a mut dyn FnMut(&Path)>;
 
 struct Conta<'a> {
-    lim: &'a Limites,
+    lim: Limites,
     inicio: Instant,
-    geracao: u64,
+    parar: Arc<AtomicBool>,
     itens: u64,
     sem_acesso: u64,
+    /// Parou de ler de vez (teto de itens ou de tempo, ou Parar).
     cortada: bool,
+    /// Deixou de descer em alguma pasta funda demais; o resto continua.
+    rasa: bool,
     maiores: Vec<Arquivo>,
+    antes_de_abrir: Gancho<'a>,
 }
 
 impl Conta<'_> {
     fn deve_parar(&mut self) -> bool {
-        if !self.cortada && (self.itens >= self.lim.itens || self.inicio.elapsed() > self.lim.tempo || GERACAO.load(Ordering::SeqCst) != self.geracao) {
+        if !self.cortada && (self.itens >= self.lim.itens || self.inicio.elapsed() > self.lim.tempo || self.parar.load(Ordering::SeqCst)) {
             self.cortada = true;
         }
         self.cortada
@@ -88,66 +246,83 @@ impl Conta<'_> {
     }
 }
 
-fn nome_de(p: &Path) -> String {
-    p.file_name().map_or_else(|| p.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned())
-}
-
-/// Soma a pasta e guarda, até `nivel`, os maiores filhos; abaixo disso só o tamanho.
-fn percorrer(p: &Path, nivel: usize, conta: &mut Conta) -> Bloco {
-    let mut bloco = Bloco { nome: nome_de(p), caminho: p.to_string_lossy().into_owned(), pasta: true, tamanho: 0, filhos: Vec::new() };
-    let Ok(entradas) = fs::read_dir(p) else {
-        conta.sem_acesso += 1;
-        return bloco;
-    };
-    for entrada in entradas {
+/// Soma a pasta já aberta e guarda, até `niveis`, os maiores filhos; abaixo disso só o tamanho.
+fn percorrer(pasta: &sistema::Pasta, volume: u64, caminho: &Path, nivel: usize, conta: &mut Conta) -> Bloco {
+    let nome = caminho.file_name().map_or_else(|| caminho.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned());
+    let mut bloco = Bloco { nome, caminho: caminho.to_string_lossy().into_owned(), pasta: true, tamanho: 0, filhos: Vec::new() };
+    let mut outros = (0usize, 0u64);
+    let lido = sistema::listar(pasta, caminho, |e| {
         if conta.deve_parar() {
-            break;
+            return false;
         }
-        let Ok(entrada) = entrada else {
-            conta.sem_acesso += 1;
-            continue;
-        };
-        // Sem seguir o atalho: symlink_metadata, e atalhos e pontos de junção ficam de fora.
-        let Ok(meta) = fs::symlink_metadata(entrada.path()) else {
-            conta.sem_acesso += 1;
-            continue;
-        };
-        if meta.file_type().is_symlink() {
-            continue;
+        conta.itens += 1; // conta também o que fica de fora, para o teto valer
+        if e.especial {
+            return true;
         }
-        conta.itens += 1;
-        let caminho = entrada.path();
-        let filho = if meta.is_dir() {
-            percorrer(&caminho, nivel + 1, conta)
+        let filho_caminho = caminho.join(&e.nome);
+        let filho = if e.pasta {
+            if nivel + 1 >= conta.lim.profundidade {
+                conta.rasa = true;
+                return true;
+            }
+            if let Some(g) = conta.antes_de_abrir.as_mut() {
+                g(&filho_caminho);
+            }
+            match sistema::abrir_filho(pasta, caminho, &e.nome) {
+                // Só desce se for o mesmo objeto que esta pasta listou (e no mesmo volume).
+                Ok((sub, id)) if id == (volume, e.id) => percorrer(&sub, volume, &filho_caminho, nivel + 1, conta),
+                _ => {
+                    conta.sem_acesso += 1;
+                    return true;
+                }
+            }
         } else {
-            let a = Arquivo { nome: nome_de(&caminho), caminho: caminho.to_string_lossy().into_owned(), tamanho: meta.len() };
+            let a = Arquivo { nome: e.nome.clone(), caminho: filho_caminho.to_string_lossy().into_owned(), tamanho: e.tamanho };
             conta.guardar_maior(a.clone());
             Bloco { nome: a.nome, caminho: a.caminho, pasta: false, tamanho: a.tamanho, filhos: Vec::new() }
         };
         bloco.tamanho += filho.tamanho;
         if nivel < conta.lim.niveis {
             bloco.filhos.push(filho);
+            // A memória fica limitada durante a leitura: passando do dobro, os menores já viram "outros".
+            if bloco.filhos.len() > 2 * conta.lim.filhos {
+                juntar(&mut bloco.filhos, conta.lim.filhos, &mut outros);
+            }
         }
+        true
+    });
+    if lido.is_err() {
+        conta.sem_acesso += 1;
     }
-    agrupar(&mut bloco, conta.lim.filhos);
+    let cabe = if outros.0 > 0 || bloco.filhos.len() > conta.lim.filhos { conta.lim.filhos.saturating_sub(1).max(1) } else { conta.lim.filhos };
+    juntar(&mut bloco.filhos, cabe, &mut outros);
+    if outros.0 > 0 {
+        bloco.filhos.push(Bloco { nome: format!("{} outros itens", outros.0), caminho: String::new(), pasta: false, tamanho: outros.1, filhos: Vec::new() });
+    }
     bloco
 }
 
-/// Maiores primeiro; além de `max`, os menores viram um bloco "outros".
-fn agrupar(b: &mut Bloco, max: usize) {
-    b.filhos.sort_by(|x, y| y.tamanho.cmp(&x.tamanho).then_with(|| x.nome.cmp(&y.nome)));
-    if b.filhos.len() > max {
-        let resto: Vec<Bloco> = b.filhos.split_off(max.saturating_sub(1));
-        let tamanho = resto.iter().map(|r| r.tamanho).sum();
-        b.filhos.push(Bloco { nome: format!("{} outros itens", resto.len()), caminho: String::new(), pasta: false, tamanho, filhos: Vec::new() });
+/// Maiores primeiro; além de `max`, os menores vão para `outros` (quantidade e bytes).
+fn juntar(filhos: &mut Vec<Bloco>, max: usize, outros: &mut (usize, u64)) {
+    filhos.sort_by(|x, y| y.tamanho.cmp(&x.tamanho).then_with(|| x.nome.cmp(&y.nome)));
+    if filhos.len() > max {
+        for r in filhos.drain(max..) {
+            *outros = (outros.0 + 1, outros.1 + r.tamanho);
+        }
     }
 }
 
-pub fn analisar(caminho: &str, pastas: &[std::path::PathBuf], lim: &Limites) -> Result<Analise, String> {
+fn analisar_com(caminho: &str, pastas: &[PathBuf], lim: &Limites, pedido: u64, antes_de_abrir: Gancho) -> Result<Analise, String> {
+    let vez = Vez::pegar(pedido)?;
     let (real, _) = explorador::conferir_pasta(caminho, pastas)?;
-    let mut conta = Conta { lim, inicio: Instant::now(), geracao: GERACAO.load(Ordering::SeqCst), itens: 0, sem_acesso: 0, cortada: false, maiores: Vec::new() };
-    let raiz = percorrer(&real, 0, &mut conta);
-    Ok(Analise { raiz, maiores: conta.maiores, itens: conta.itens, sem_acesso: conta.sem_acesso, cortada: conta.cortada })
+    let (raiz, (volume, _)) = sistema::abrir(&real).map_err(|_| "o Windows não deixou ler esta pasta".to_string())?;
+    let mut conta = Conta { inicio: Instant::now(), lim: *lim, parar: vez.0.clone(), itens: 0, sem_acesso: 0, cortada: false, rasa: false, maiores: Vec::new(), antes_de_abrir };
+    let raiz = percorrer(&raiz, volume, &real, 0, &mut conta);
+    Ok(Analise { raiz, maiores: conta.maiores, itens: conta.itens, sem_acesso: conta.sem_acesso, cortada: conta.cortada || conta.rasa })
+}
+
+pub fn analisar(caminho: &str, pastas: &[PathBuf], lim: &Limites, pedido: u64) -> Result<Analise, String> {
+    analisar_com(caminho, pastas, lim, pedido, None)
 }
 
 /// As pastas da pessoa que dá para analisar, com o nome amigável do explorador (permissão `arq.ler`).
@@ -158,78 +333,143 @@ pub fn analisador_raizes(app: AppHandle) -> Result<Vec<explorador::Raiz>, String
     Ok(explorador::raizes(&arquivos::pastas_da_pessoa()))
 }
 
-/// Analisa uma pasta da pessoa (permissão `arq.ler`), fora da linha da tela.
+/// Analisa uma pasta da pessoa (permissão `arq.ler`), fora da linha da tela; `pedido` identifica esta análise.
 #[tauri::command]
-pub async fn analisador_analisar(app: AppHandle, caminho: String) -> Result<Analise, String> {
+pub async fn analisador_analisar(app: AppHandle, caminho: String, pedido: u64) -> Result<Analise, String> {
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
     ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "arq.ler")?;
-    tauri::async_runtime::spawn_blocking(move || analisar(&caminho, &arquivos::pastas_da_pessoa(), &PADRAO)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || analisar(&caminho, &arquivos::pastas_da_pessoa(), &PADRAO, pedido)).await.map_err(|e| e.to_string())?
 }
 
-/// Para a análise em curso; o que já foi lido volta marcado como cortado.
+/// Para a análise do pedido dado; o que já foi lido volta marcado como cortado.
 #[tauri::command]
-pub fn analisador_parar() {
-    GERACAO.fetch_add(1, Ordering::SeqCst);
+pub fn analisador_parar(pedido: u64) {
+    parar(pedido);
 }
 
 #[cfg(test)]
 mod testes {
     use super::*;
 
-    fn pasta(nome: &str) -> std::path::PathBuf {
+    /// Os testes usam a vaga única de análise, então rodam um de cada vez.
+    fn serie() -> std::sync::MutexGuard<'static, ()> {
+        static SERIE: Mutex<()> = Mutex::new(());
+        SERIE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn pasta(nome: &str) -> PathBuf {
         let p = std::env::temp_dir().join(format!("nordtool-analisador-{nome}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         fs::canonicalize(&p).unwrap()
     }
 
+    fn analisar_em(p: &Path, lim: &Limites) -> Analise {
+        analisar(&p.to_string_lossy(), &[p.to_path_buf()], lim, 1).unwrap()
+    }
+
+    /// Atalho para `alvo` em `em`: no Windows, ponto de junção (não pede administrador).
+    fn atalho(alvo: &Path, em: &Path) {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(alvo, em).unwrap();
+        #[cfg(windows)]
+        assert!(std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(em).arg(alvo).status().unwrap().success());
+    }
+
     #[test]
     fn soma_mapa_e_maiores_sem_mexer_em_nada() {
+        let _s = serie();
         let p = pasta("soma");
         fs::create_dir_all(p.join("Obra").join("Next")).unwrap();
         fs::write(p.join("Obra").join("Next").join("planta.dwg"), vec![0u8; 3000]).unwrap();
         fs::write(p.join("Obra").join("memorial.pdf"), vec![0u8; 1000]).unwrap();
         fs::write(p.join("nota.txt"), b"abc").unwrap();
-        let a = analisar(&p.to_string_lossy(), std::slice::from_ref(&p), &PADRAO).unwrap();
+        let a = analisar_em(&p, &PADRAO);
         assert_eq!((a.raiz.tamanho, a.itens, a.sem_acesso, a.cortada), (4003, 5, 0, false));
         assert_eq!(a.raiz.filhos.iter().map(|f| (f.nome.as_str(), f.tamanho)).collect::<Vec<_>>(), [("Obra", 4000), ("nota.txt", 3)]);
         assert_eq!(a.maiores.iter().map(|m| m.nome.as_str()).collect::<Vec<_>>(), ["planta.dwg", "memorial.pdf", "nota.txt"]);
         // Com um nível só, a pasta fica sem filhos no mapa, mas o tamanho conta tudo.
-        let raso = analisar(&p.to_string_lossy(), std::slice::from_ref(&p), &Limites { niveis: 1, ..PADRAO }).unwrap();
+        let raso = analisar_em(&p, &Limites { niveis: 1, ..PADRAO });
         assert!(raso.raiz.filhos[0].filhos.is_empty() && raso.raiz.filhos[0].tamanho == 4000);
+        // Mais fundo que a profundidade não é lido, e a análise avisa.
+        let fundo = analisar_em(&p, &Limites { profundidade: 2, ..PADRAO });
+        assert_eq!((fundo.cortada, fundo.raiz.tamanho), (true, 1003));
         assert!(p.join("Obra").join("Next").join("planta.dwg").is_file(), "nada foi apagado");
         let _ = fs::remove_dir_all(&p);
     }
 
     #[test]
-    fn junta_os_menores_e_para_no_teto() {
+    fn junta_os_menores_durante_a_leitura_e_para_no_teto() {
+        let _s = serie();
         let p = pasta("teto");
-        for i in 0..10u8 {
-            fs::write(p.join(format!("a{i}.bin")), vec![0u8; usize::from(i) + 1]).unwrap();
+        for i in 0..30u8 {
+            fs::write(p.join(format!("a{i:02}.bin")), vec![0u8; usize::from(i) + 1]).unwrap();
         }
-        let a = analisar(&p.to_string_lossy(), std::slice::from_ref(&p), &Limites { filhos: 4, ..PADRAO }).unwrap();
+        let a = analisar_em(&p, &Limites { filhos: 4, ..PADRAO });
         assert_eq!(a.raiz.filhos.len(), 4);
-        assert_eq!(a.raiz.filhos[3].nome, "7 outros itens");
-        assert_eq!(a.raiz.filhos[3].tamanho, (1..=7).sum::<u64>());
+        assert_eq!(a.raiz.filhos[0].nome, "a29.bin");
+        assert_eq!(a.raiz.filhos[3].nome, "27 outros itens");
+        assert_eq!(a.raiz.filhos[3].tamanho, (1..=27).sum::<u64>());
+        assert_eq!(a.raiz.tamanho, (1..=30).sum::<u64>());
         assert!(a.raiz.filhos[3].caminho.is_empty());
-        let curto = analisar(&p.to_string_lossy(), std::slice::from_ref(&p), &Limites { itens: 3, ..PADRAO }).unwrap();
+        let curto = analisar_em(&p, &Limites { itens: 3, ..PADRAO });
         assert!(curto.cortada && curto.itens == 3);
         let _ = fs::remove_dir_all(&p);
     }
 
     #[test]
-    fn recusa_fora_das_pastas_e_nao_segue_atalho() {
+    fn uma_analise_por_vez_e_parar_so_a_do_pedido() {
+        let _s = serie();
+        let vez = Vez::pegar(7).unwrap();
+        assert!(Vez::pegar(8).is_err());
+        parar(8);
+        assert!(!vez.0.load(Ordering::SeqCst), "pedido antigo não para a análise de outro");
+        parar(7);
+        assert!(vez.0.load(Ordering::SeqCst));
+        drop(vez);
+        assert!(Vez::pegar(9).is_ok());
+    }
+
+    #[test]
+    fn recusa_fora_das_pastas_e_nao_segue_atalho_nem_troca() {
+        let _s = serie();
         let p = pasta("fora");
         let fora = pasta("fora-alvo");
-        fs::write(fora.join("grande.bin"), vec![0u8; 5000]).unwrap();
-        assert!(analisar(&fora.to_string_lossy(), std::slice::from_ref(&p), &PADRAO).is_err());
-        #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink(&fora, p.join("atalho")).unwrap();
-            let a = analisar(&p.to_string_lossy(), std::slice::from_ref(&p), &PADRAO).unwrap();
-            assert_eq!((a.raiz.tamanho, a.itens), (0, 0), "o atalho não conta");
-        }
+        fs::write(fora.join("segredo.bin"), vec![0u8; 5000]).unwrap();
+        assert!(analisar(&fora.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1).is_err());
+        atalho(&fora, &p.join("atalho"));
+        let a = analisar_em(&p, &PADRAO);
+        assert_eq!((a.raiz.tamanho, a.itens), (0, 1), "o atalho conta como item, mas o que está do outro lado não");
+        fs::remove_dir(p.join("atalho")).or_else(|_| fs::remove_file(p.join("atalho"))).unwrap();
+        // Troca no meio: depois da lista, a pasta "Obra" vira atalho antes de ser aberta.
+        let (obra, velha) = (p.join("Obra"), p.join("Obra-velha"));
+        fs::create_dir(&obra).unwrap();
+        fs::write(obra.join("planta.dwg"), b"x").unwrap();
+        let mut para_atalho = |c: &Path| {
+            if c == obra {
+                fs::rename(&obra, &velha).unwrap();
+                atalho(&fora, &obra);
+            }
+        };
+        let t = analisar_com(&p.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1, Some(&mut para_atalho)).unwrap();
+        assert_eq!((t.raiz.tamanho, t.sem_acesso), (0, 1), "a troca é recusada, e nada de fora entra");
+        assert!(t.maiores.iter().all(|m| m.nome != "segredo.bin"));
+        // Troca por outra pasta de verdade (mesmo nome, outro objeto): também recusada.
+        fs::remove_dir(&obra).or_else(|_| fs::remove_file(&obra)).unwrap();
+        fs::rename(&velha, &obra).unwrap();
+        let outra = pasta("fora-outra").join("Obra");
+        fs::create_dir(&outra).unwrap();
+        fs::write(outra.join("grande.bin"), vec![0u8; 900]).unwrap();
+        let mut para_pasta = |c: &Path| {
+            if c == obra {
+                fs::rename(&obra, &velha).unwrap();
+                fs::rename(&outra, &obra).unwrap();
+            }
+        };
+        let t = analisar_com(&p.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1, Some(&mut para_pasta)).unwrap();
+        assert!(t.maiores.iter().all(|m| m.nome != "grande.bin"), "a pasta trocada não é lida");
         let _ = fs::remove_dir_all(&p);
         let _ = fs::remove_dir_all(&fora);
+        let _ = fs::remove_dir_all(outra.parent().unwrap());
     }
 }
