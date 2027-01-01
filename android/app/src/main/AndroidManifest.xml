@@ -104,6 +104,20 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- SPEC-40 E114 (D4): auto click. Serviço de acessibilidade que só despacha gestos (não lê a tela), ligado à mão nos Ajustes. -->
+        <service
+            android:name=".autoclick.ServicoAutoClick"
+            android:exported="false"
+            android:label="NordTool Auto click"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/autoclick" />
+        </service>
+
         <receiver
             android:name=".Atualizador$Resultado"
             android:exported="false" />

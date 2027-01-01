@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPEC-40 E114 (D4): só despacha gestos; não lê o conteúdo da tela nem recebe eventos. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/autoclick_descricao"
+    android:notificationTimeout="100" />
