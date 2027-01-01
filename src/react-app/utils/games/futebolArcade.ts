@@ -7,10 +7,10 @@ export type CampoFut="gramado"|"society"|"praia";
 export interface AtletaFut{id:number;bot:Dificuldade|null;time:0|1;x:number;y:number;vx:number;vy:number;angulo:number;carga:number;recarga:number;pontos:number;vivo:boolean}
 export interface EstadoFut{passo:number;restante:number;modo:ModoFut;campo:CampoFut;jogadores:AtletaFut[];bola:{x:number;y:number;vx:number;vy:number;dono:number|null};goleiros:[number,number];gols:[number,number];terminou:boolean;vencedor:number|null;golDeOuro:boolean}
 export interface EntradaFut{x:number;y:number;chute:boolean;carrinho:boolean}
-export function criarEstadoFut(op:{jogadores:number;modo:ModoFut;campo:CampoFut;bots?:(Dificuldade|null)[]}):EstadoFut{const humanos=Math.max(1,Math.min(8,op.jogadores));const extras=op.modo==="coop"?Math.max(2,humanos):Math.max(0,2-humanos);const n=humanos+extras;return{passo:0,restante:FUT_TEMPO,modo:op.modo,campo:op.campo,jogadores:Array.from({length:n},(_,id)=>{const bot=id>=humanos?"medio":op.bots?.[id]??null;const time=(op.modo==="coop"?(id<humanos?0:1):id%2) as 0|1;return{id,bot,time,x:time===1?.72:.28,y:.2+(id%4)*.18,vx:0,vy:0,angulo:time===1?Math.PI:0,carga:0,recarga:0,pontos:0,vivo:true};}),bola:{x:.5,y:.5,vx:0,vy:0,dono:null},goleiros:[.5,.5],gols:[0,0],terminou:false,vencedor:null,golDeOuro:false}}
+export function criarEstadoFut(op:{jogadores:number;modo:ModoFut;campo:CampoFut;bots?:(Dificuldade|null)[]}):EstadoFut{const humanos=Math.max(1,Math.min(8,op.jogadores));const extras=op.modo==="coop"?Math.max(2,humanos):Math.max(0,2-humanos);const n=humanos+extras;const vagas=[new Set<number>(),new Set<number>()];return{passo:0,restante:FUT_TEMPO,modo:op.modo,campo:op.campo,jogadores:Array.from({length:n},(_,id)=>{const bot=id>=humanos?"medio":op.bots?.[id]??null;const time=(op.modo==="coop"?(id<humanos?0:1):id%2) as 0|1;const faixa=id%4,ocupada=vagas[time].has(faixa);vagas[time].add(faixa);return{id,bot,time,x:time===1?(ocupada?.82:.72):(ocupada?.18:.28),y:.2+faixa*.18,vx:0,vy:0,angulo:time===1?Math.PI:0,carga:0,recarga:0,pontos:0,vivo:true};}),bola:{x:.5,y:.5,vx:0,vy:0,dono:null},goleiros:[.5,.5],gols:[0,0],terminou:false,vencedor:null,golDeOuro:false}}
 function wrap(e:EstadoFut,time:0|1){const best=e.jogadores.filter(p=>p.time===time).sort((a,b)=>b.pontos-a.pontos)[0];return best?.id??null}
 function encerrar(e:EstadoFut,time:0|1|null){e.terminou=true;e.vencedor=time===null?null:wrap(e,time)}
-export function entradaFut(d:Direcao|null,x:number|undefined,y:number|undefined,a:boolean,b:boolean):EntradaFut{return{x:x??(d==="direita"?1:d==="esquerda"?-1:0),y:y??(d==="baixo"?1:d==="cima"?-1:0),chute:a,carrinho:b}}
+export function entradaFut(d:Direcao|null,x:number|undefined,y:number|undefined,a:boolean,b:boolean):EntradaFut{return{x:x===undefined?(d==="direita"?1:d==="esquerda"?-1:0):Number.isFinite(x)?x:0,y:y===undefined?(d==="baixo"?1:d==="cima"?-1:0):Number.isFinite(y)?y:0,chute:a,carrinho:b}}
 /** The closest teammate presses; the others get open instead of chasing in a pack. */
 export function pensarBotFut(e: EstadoFut, p: AtletaFut): EntradaFut {
   if (!p.bot || !p.vivo) return { x:0,y:0,chute:false,carrinho:false };
@@ -38,7 +38,7 @@ export function pensarBotFut(e: EstadoFut, p: AtletaFut): EntradaFut {
 }
 
 export function passoFut(e0:EstadoFut,ins:EntradaFut[]):EstadoFut{if(e0.terminou)return e0;const e:EstadoFut={...e0,jogadores:e0.jogadores.map(p=>({...p})),bola:{...e0.bola},goleiros:[...e0.goleiros] as [number,number],gols:[...e0.gols] as [number,number]};e.passo++;if(!e.golDeOuro)e.restante--;
-for(const p of e.jogadores){if(!p.vivo)continue;const q=p.bot?pensarBotFut({ ...e, jogadores:e0.jogadores },p):ins[p.id]??{x:0,y:0,chute:false,carrinho:false};
+for(const p of e.jogadores){if(!p.vivo)continue;const bruto=p.bot?pensarBotFut({ ...e, jogadores:e0.jogadores },p):ins[p.id]??{x:0,y:0,chute:false,carrinho:false};const q={...bruto,x:Number.isFinite(bruto.x)?bruto.x:0,y:Number.isFinite(bruto.y)?bruto.y:0};
 if(p.bot&&e.bola.dono!==p.id)p.carga=0;
 p.angulo=Math.atan2(q.y||Math.sin(p.angulo),q.x||Math.cos(p.angulo));p.vx+=q.x*.00036;p.vy+=q.y*.00036;const sp=Math.hypot(p.vx,p.vy);if(sp>.004){p.vx*=.004/sp;p.vy*=.004/sp;}p.vx*=.84;p.vy*=.84;p.x=Math.max(.025,Math.min(.975,p.x+p.vx));p.y=Math.max(.04,Math.min(.96,p.y+p.vy));p.carga=q.chute?Math.min(90,p.carga+1):p.carga;p.recarga=Math.max(0,p.recarga-1);
 if(q.carrinho&&p.recarga===0){p.recarga=90;const o=e.jogadores.find(x=>x.time!==p.time&&Math.hypot(x.x-p.x,x.y-p.y)<.05);if(o){o.vx+=(o.x-p.x)*.15;o.vy+=(o.y-p.y)*.15;if(e.bola.dono===o.id)e.bola.dono=p.id;}}
@@ -47,7 +47,7 @@ if(e.bola.dono===p.id){if(!q.chute&&p.carga>0){const a=p.angulo,charge=p.carga;e
 }
 for(let t=0;t<2;t++)e.goleiros[t]=Math.max(.38,Math.min(.62,e.goleiros[t]+Math.sign(e.bola.y-e.goleiros[t])*.0025));
 if(e.bola.dono===null){e.bola.x+=e.bola.vx;e.bola.y+=e.bola.vy;const fric=e.campo==="praia"?.985:.99;e.bola.vx*=fric;e.bola.vy*=fric;if(e.bola.y<.03||e.bola.y>.97){e.bola.y=Math.max(.03,Math.min(.97,e.bola.y));e.bola.vy=-e.bola.vy*(e.campo==="society"?.9:.7);}
-if((e.bola.x<.015||e.bola.x>.985)&&e.bola.y>.38&&e.bola.y<.62){const team=e.bola.x<.5?1:0,keeper=e.goleiros[team];if(Math.abs(e.bola.y-keeper)<.1){e.bola.vx=-e.bola.vx*.65;}else{e.gols[team]++;for(const p of e.jogadores)if(p.time===team)p.pontos+=100;const golden=e.golDeOuro;e.bola={x:.5,y:.5,vx:0,vy:0,dono:null};if(golden){encerrar(e,team);return e;}}}
+if(((e.bola.x<.015&&e.bola.vx<0)||(e.bola.x>.985&&e.bola.vx>0))&&e.bola.y>.38&&e.bola.y<.62){const team=e.bola.x<.5?1:0,keeper=e.goleiros[team===0?1:0];if(Math.abs(e.bola.y-keeper)<.1){e.bola.x=team===0?.985:.015;e.bola.vx=-e.bola.vx*.65;}else{e.gols[team]++;for(const p of e.jogadores)if(p.time===team)p.pontos+=100;const golden=e.golDeOuro;e.bola={x:.5,y:.5,vx:0,vy:0,dono:null};if(golden){encerrar(e,team);return e;}}}
 if(e.bola.x<0||e.bola.x>1){e.bola.x=.5;e.bola.y=.5;e.bola.vx=0;e.bola.vy=0;}}
 if(e.restante<=0){if(e.gols[0]===e.gols[1]&&e.modo==="copa")e.golDeOuro=true;else encerrar(e,e.gols[0]===e.gols[1]?null:e.gols[0]>e.gols[1]?0:1);}
 return e;}

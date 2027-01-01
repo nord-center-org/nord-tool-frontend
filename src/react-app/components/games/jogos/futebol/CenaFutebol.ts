@@ -1,4 +1,5 @@
 import * as T from "three";
+import { criarNordRender } from "../../render/nordRender";
 import type { AtletaFut, CampoFut, EstadoFut } from "@/react-app/utils/games/futebolArcade";
 
 const L = 26, P = 15;
@@ -16,17 +17,14 @@ export function posFut(atual: {x:number;y:number}, anterior: {x:number;y:number}
 }
 
 export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,campo: CampoFut) {
-  let render:T.WebGLRenderer;
-  try { render=new T.WebGLRenderer({antialias:true,powerPreference:"low-power"}); }
-  catch { return null; }
-  const tela=render.domElement;
+  const renderer=criarNordRender({antialias:true,powerPreference:"low-power",sombras:false,exposicao:1.18,orcamentoPixels:1_130_000,escalaMaxima:1.65});
+  if(!renderer)return null;
+  const nord=renderer,tela=nord.tela;
   tela.style.cssText=hud.style.cssText;
   tela.setAttribute("aria-hidden","true");
   caixa.insertBefore(tela,hud);
   const pal=CAMPOS_FUT[campo], cena=new T.Scene();
   cena.background=new T.Color(pal.ceu);
-  render.toneMapping=T.ACESFilmicToneMapping;
-  render.toneMappingExposure=1.18;
   const cam=new T.OrthographicCamera(-19,19,12,-12,.1,150);
   cam.position.set(0,26,20); cam.lookAt(0,.2,-.7);
   const sol=new T.DirectionalLight("#fff1d9",2.35);
@@ -178,13 +176,10 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
     o.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),v);
   }
   const bSombra=mesh(disco,sombras,cena,0,.061,0,.34,.25,1);bSombra.rotation.x=-Math.PI/2;
-  let perdido=false,largura=1,altura=1,tempo=0;
+  let largura=1,altura=1,tempo=0;
   let flash=0;
   let ultimaBola:{x:number;y:number}|undefined;
   const point=new T.Vector3(),axis=new T.Vector3(),giro=new T.Quaternion();
-  const perdeu=(ev:Event)=>{ev.preventDefault();perdido=true;tela.style.visibility="hidden";};
-  const voltou=()=>{perdido=false;};
-  tela.addEventListener("webglcontextlost",perdeu);tela.addEventListener("webglcontextrestored",voltou);
   function animar(a:ReturnType<typeof personagem>,p:AtletaFut,prev:AtletaFut|undefined,alpha:number,dt:number,dono:boolean,chute:boolean){
     const q=posFut(p,prev,alpha),v=Math.min(1,Math.hypot(p.vx,p.vy)/.0034);
     const slider=p.recarga>=77?(p.recarga-77)/13:0;
@@ -205,11 +200,11 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
     a.joelhos.forEach((m,i)=>{m.rotation.x=Math.max(0,Math.sin(a.ciclo+(i===0?0:Math.PI))*v)*.56-slider*.69;});
   }
   return {
-    redimensionar(w:number,h:number,dpr:number){
+    redimensionar(w:number,h:number){
       largura=w; altura=h;
       const aspecto=w/h, vertical=Math.max(10.65,16.8/aspecto);
       cam.top=vertical;cam.bottom=-vertical;cam.left=-vertical*aspecto;cam.right=vertical*aspecto;
-      cam.updateProjectionMatrix();render.setPixelRatio(dpr);render.setSize(w,h);
+      cam.updateProjectionMatrix();tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido())nord.ajustar(w,h);
     },
     reset(){ultimaBola=undefined;flash=0;for(const a of todos)a.golpe=0;},
     gol(){flash=.66;},
@@ -218,7 +213,8 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
       return {x:(point.x+1)*largura/2,y:(1-point.y)*altura/2};
     },
     pintar(e:EstadoFut,antes:EstadoFut|null,alfa:number,dt:number){
-      if(perdido||render.getContext().isContextLost()) return false;
+      if(nord.contextoPerdido()){tela.style.visibility="hidden";return false;}
+      nord.ajustar(largura,altura,dt*1000);
       const d=Math.min(.05,Math.max(0,dt)); tempo+=d; flash=Math.max(0,flash-d);
       acento.emissiveIntensity=flash>.04?.35+flash*2:.35;
       for(const a of todos)a.raiz.visible=false;
@@ -238,12 +234,10 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
       if(dist>0&&dist<2){axis.set(dz,0,-dx).normalize();giro.setFromAxisAngle(axis,dist/.243);esportiva.quaternion.premultiply(giro);}
       ultimaBola={x,y:z};
       bRaiz.position.set(x,.26,z);bSombra.position.set(x,.061,z);
-      try{render.render(cena,cam);tela.style.visibility="";return true;}
-      catch{tela.style.visibility="hidden";return false;}
+      const ok=nord.desenhar(cena,cam);tela.style.visibility=ok?"":"hidden";return ok;
     },
     destruir(){
-      tela.removeEventListener("webglcontextlost",perdeu);tela.removeEventListener("webglcontextrestored",voltou);
-      textura.dispose();lotes.forEach(o=>o.dispose());geos.forEach(o=>o.dispose());mats.forEach(o=>o.dispose());render.dispose();tela.remove();
+      textura.dispose();lotes.forEach(o=>o.dispose());geos.forEach(o=>o.dispose());mats.forEach(o=>o.dispose());nord.destruir();
     },
   };
 }
