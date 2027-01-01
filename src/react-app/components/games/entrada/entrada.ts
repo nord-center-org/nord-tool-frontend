@@ -1,3 +1,4 @@
+import { NordInput, type Leitura } from "@/react-app/utils/games/nordInput";
 import { adaptadorCarregado, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
 import {AlternadorFonteEntrada,type FonteEntrada} from "@/react-app/utils/games/fonteEntrada";
 import { DIRECOES, type Direcao, type Entrada } from "@/react-app/utils/games/bombas";
@@ -52,6 +53,9 @@ export class Controles {
   private apertadas = new Map<string, number>();
   /** Botões tocados desde a última leitura: um toque rápido (apertar e soltar entre dois passos) não se perde. */
   private tocados = new Set<"a" | "b" | "pausa">();
+  private tocadosVirtuais = new Set<"a" | "b" | "pausa">();
+  private direcaoVirtualTocada: Direcao | null = null;
+  private mistura = new NordInput();
   /** Direção tocada desde a última leitura (puzzles contam cada toque na seta, mesmo se soltar antes do passo). */
   private direcaoTocada: Direcao | null = null;
   private vetorTocado: { eixoX: number; eixoY: number } | null = null;
@@ -90,18 +94,18 @@ export class Controles {
     if (!this.apertadas.has(e.code)) this.apertadas.set(e.code, ++this.ordem);
   };
   private aoSoltar = (e: KeyboardEvent) => this.apertadas.delete(e.code);
-  private aoSair = () => { this.apertadas.clear(); this.virtual = vazio(); this.tocados.clear(); this.direcaoTocada = null; this.vetorTocado = null; };
+  private aoSair = () => { this.apertadas.clear(); this.virtual = vazio(); this.tocados.clear(); this.tocadosVirtuais.clear(); this.direcaoVirtualTocada = null; this.direcaoTocada = null; this.vetorTocado = null; };
 
   get config(): ConfigControles { return this.cfg; }
 
   /** Toque de botão vindo do controle virtual (não se perde mesmo se soltar antes do próximo passo). */
   tocar(acao: "a" | "b" | "pausa") {
-    this.tocados.add(acao);
+    this.tocadosVirtuais.add(acao);
   }
 
   /** Toque no direcional do controle virtual. */
   tocarDirecao(d: Direcao) {
-    this.direcaoTocada = d;
+    this.direcaoVirtualTocada = d;
   }
   tocarVetor(eixoX: number, eixoY: number) { this.vetorTocado = { eixoX, eixoY }; }
 
@@ -133,7 +137,7 @@ export class Controles {
   }
 
   /** A última direção apertada vence (permite trocar de direção sem soltar a anterior). */
-  ler(): EstadoControle {
+  lerFontes(agora: number): Leitura[] {
     const s = vazio();
     let tecladoX = 0, tecladoY = 0;
     let maisRecente = -1;
@@ -148,27 +152,27 @@ export class Controles {
     }
     for (const t of this.tocados) s[t] = true;
     this.tocados.clear();
-    if (!s.direcao && !this.virtual.direcao && this.direcaoTocada) s.direcao = this.direcaoTocada;
+    if (!s.direcao && this.direcaoTocada) s.direcao = this.direcaoTocada;
     this.direcaoTocada = null;
     const indice = this.indiceDoGamepad();
     const pad = indice === null ? null : lerGamepad(indice, this.cfg);
-    // Pausa do gamepad conta só na borda (apertou agora), para não pausar e despausar sem parar.
     const pausaPad = !!pad?.pausa && (!this.padAntes?.pausa||this.indicePadAntes!==indice);
     this.fonteRastreador.pad(indice,pad,!!(this.virtual.direcao||this.virtual.a||this.virtual.b||this.virtual.pausa));
     this.padAntes = pad;this.indicePadAntes=indice;
-    const direcao = this.virtual.direcao ?? s.direcao ?? pad?.direcao ?? null;
-    const v = this.virtual.direcao ? { eixoX: this.virtual.eixoX ?? DIRECOES[this.virtual.direcao][0], eixoY: this.virtual.eixoY ?? DIRECOES[this.virtual.direcao][1] }
-      : maisRecente < 0 && this.vetorTocado ? this.vetorTocado
-      : s.direcao ? { eixoX: Math.sign(tecladoX) || DIRECOES[s.direcao][0], eixoY: Math.sign(tecladoY) || DIRECOES[s.direcao][1] }
-        : pad?.direcao ? { eixoX: pad.eixoX ?? DIRECOES[pad.direcao][0], eixoY: pad.eixoY ?? DIRECOES[pad.direcao][1] }
-          : this.vetorTocado ?? { eixoX: 0, eixoY: 0 };
-    this.vetorTocado = null;
-    return {
-      direcao, ...v,
-      a: s.a || this.virtual.a || !!pad?.a,
-      b: s.b || this.virtual.b || !!pad?.b,
-      pausa: s.pausa || this.virtual.pausa || pausaPad,
-    };
+    const tecla = s.direcao ? { eixoX: Math.sign(tecladoX) || DIRECOES[s.direcao][0], eixoY: Math.sign(tecladoY) || DIRECOES[s.direcao][1] } : { eixoX: 0, eixoY: 0 };
+    const virtual = {...this.virtual};
+    for(const t of this.tocadosVirtuais) virtual[t]=true;
+    this.tocadosVirtuais.clear();
+    virtual.direcao ??= this.direcaoVirtualTocada;
+    const toque= this.virtual.direcao ? {eixoX:this.virtual.eixoX??DIRECOES[this.virtual.direcao][0],eixoY:this.virtual.eixoY??DIRECOES[this.virtual.direcao][1]} : this.vetorTocado??(virtual.direcao?{eixoX:DIRECOES[virtual.direcao][0],eixoY:DIRECOES[virtual.direcao][1]}:{eixoX:0,eixoY:0});
+    this.direcaoVirtualTocada=null;this.vetorTocado=null;
+    const eixos=pad?.direcao ? {eixoX:pad.eixoX??DIRECOES[pad.direcao][0],eixoY:pad.eixoY??DIRECOES[pad.direcao][1]} : {eixoX:0,eixoY:0};
+    // As leituras pertencem ao mesmo quadro. Em empate preserva a prioridade toque, teclado, gamepad.
+    return [{meio:"toque",em:agora,...virtual,...toque,normalizada:true},{meio:"teclado",em:agora,...s,...tecla,normalizada:true},{meio:"controle",em:agora,...vazio(),...pad,...eixos,pausa:pausaPad,normalizada:true}];
+  }
+  ler(): EstadoControle {
+    const agora=performance.now();for(const l of this.lerFontes(agora))this.mistura.receber(0,l);
+    const {direcao,a,b,pausa,eixoX=0,eixoY=0}=this.mistura.ler(0,agora);return {direcao,a,b,pausa,eixoX,eixoY};
   }
 }
 
@@ -224,6 +228,7 @@ interface RemotasLeitura { vagaDesconectada?(vaga: number): boolean; ler(vaga: n
  */
 export class LeitorDaPartida {
   private pads = new Map<number, LeitorGamepad>();
+  private nordInput = new NordInput();
   constructor(private vagas: OrigemVaga[], private controles: Controles, private local: number) {
     vagas.forEach((v, i) => { if (v.gamepad !== undefined && !v.bot) this.pads.set(i, new LeitorGamepad(v.gamepad)); });
     controles.gamepadsDeOutros = vagas.filter(v => v.gamepad !== undefined).map(v => v.gamepad!);
@@ -231,27 +236,24 @@ export class LeitorDaPartida {
 
   ler(remotas?: RemotasLeitura): { entradas: Entrada[]; pausa: boolean; inicios: number[] } {
     this.controles.gamepadsDeOutros = this.vagas.filter(v => v.gamepad !== undefined).map(v => v.gamepad!);
-    const c = this.controles.ler();
-    let pausa = c.pausa;
-    const inicios: number[] = c.pausa && this.local >= 0 ? [this.local] : [];
-    const entradas = this.vagas.map((v, i) => {
-      if (v.bot) return { direcao: null, a: false, b: false };
-      if (v.controle !== undefined) {
-        const r = remotas?.ler(v.controle);
-        if (!r) return { direcao: null, a: false, b: false };
-        pausa ||= r.p;
-        if (r.p) inicios.push(i);
-        return { direcao: r.x, a: r.a, b: r.b, eixoX: r.eixoX, eixoY: r.eixoY, ...(r.domino ? { domino: r.domino } : {}), ...(remotas?.vagaDesconectada?.(v.controle) ? { desconectado: true as const } : {}) };
-      }
-      if (v.gamepad !== undefined && !this.pads.has(i)) this.pads.set(i, new LeitorGamepad(v.gamepad));
-      const pad = this.pads.get(i);
-      if (pad) {
-        const p = pad.ler();
-        pausa ||= p.pausa;
-        if (p.pausa) inicios.push(i);
-        return { direcao: p.direcao, a: p.a, b: p.b, eixoX: p.eixoX, eixoY: p.eixoY };
-      }
-      return i === this.local ? { direcao: c.direcao, a: c.a, b: c.b, eixoX: c.eixoX, eixoY: c.eixoY } : { direcao: null, a: false, b: false };
+    const agora=performance.now(), fontes=this.controles.lerFontes(agora);
+    let pausa=false; const inicios:number[]=[];
+    const entradas=this.vagas.map((v,i)=>{
+      if(v.bot)return {direcao:null,a:false,b:false};
+      let domino:Entrada["domino"];
+      // Uma vaga que troca de origem nao herda o ultimo estado de outra origem.
+      const ativos=v.controle!==undefined?["celular"]:v.gamepad!==undefined?["controle"]:i===this.local?["toque","teclado","controle"]:[];
+      for(const meio of ["toque","teclado","controle","celular"] as const)if(!ativos.includes(meio))this.nordInput.esquecer(i,meio);
+      if(v.controle!==undefined){
+        const r=remotas?.ler(v.controle);domino=r?.domino;
+        this.nordInput.receber(i,{meio:"celular",em:agora,direcao:r?.x??null,a:!!r?.a,b:!!r?.b,pausa:!!r?.p,eixoX:r?.eixoX,eixoY:r?.eixoY,normalizada:true});
+      }else if(v.gamepad!==undefined){
+        if(this.pads.get(i)?.indice!==v.gamepad)this.pads.set(i,new LeitorGamepad(v.gamepad));
+        this.nordInput.receber(i,{...this.pads.get(i)!.ler(),meio:"controle",em:agora,normalizada:true});
+      }else if(i===this.local){for(const l of fontes)this.nordInput.receber(i,l);}
+      const {direcao,a,b,pausa:p,eixoX,eixoY}=this.nordInput.ler(i,agora);
+      pausa ||= p;if(p)inicios.push(i);
+      return {direcao,a,b,eixoX,eixoY,...(domino?{domino}:{}),...(v.controle!==undefined&&remotas?.vagaDesconectada?.(v.controle)?{desconectado:true as const}:{})};
     });
     return { entradas, pausa, inicios };
   }

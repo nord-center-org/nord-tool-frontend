@@ -63,6 +63,7 @@ export class EntradasRemotas {
   // Metadado local do host, nunca aceito do payload da rede.
   private desconectados = new Set<number>();
   private vigenciaWilddraw=new Map<number,number>();
+  private ultimaEntrada = new Map<number,number>();
   private comandosDomino = new Map<number, ComandoDomino>();
   private atual = new Map<number, EntradaControle>();
   private apertados = new Map<number, Set<"a" | "b" | "p">>();
@@ -70,7 +71,8 @@ export class EntradasRemotas {
   private vetorTocado = new Map<number, { eixoX: number; eixoY: number }>();
   private direcaoTocada = new Map<number, Direcao>();
 
-  receber(vaga: number, d: unknown, wilddrawValidado=false, agora=performance.now()) {
+  receber(vaga: number, d: unknown, wilddrawValidado=false, agora=performance.now(), nordInputValidado=false) {
+    this.expirarGenerico(vaga,agora);
     const nova = lerEntrada(d);
     if(this.desconectados.has(vaga)){
       if(!d || typeof d !== "object" || typeof (d as EntradaControle).a !== "boolean" || typeof (d as EntradaControle).b !== "boolean" || typeof (d as EntradaControle).p !== "boolean") return;
@@ -84,12 +86,18 @@ export class EntradasRemotas {
     if (nova.x && nova.eixoX !== undefined && nova.eixoY !== undefined) this.vetorTocado.set(vaga, { eixoX: nova.eixoX, eixoY: nova.eixoY });
     this.apertados.set(vaga, trinco);
     if (nova.domino) { this.comandosDomino.set(vaga, nova.domino); return; }
+    if(nordInputValidado&&!wilddrawValidado)this.ultimaEntrada.set(vaga,agora);
     this.atual.set(vaga, nova);
   }
 
+  /** Só os demais jogos têm validade de 1200ms; Wilddraw mantém os 1600ms validados pelo host. */
+  private expirarGenerico(vaga:number,agora:number){
+    if(!this.vigenciaWilddraw.has(vaga)&&agora-(this.ultimaEntrada.get(vaga)??agora)>1200){this.soltar(vaga);this.desconectados.delete(vaga);}
+  }
   /** O estado da vaga neste passo; limpa o trinco. */
   ler(vaga: number, agora=performance.now()): EntradaControle {
     const ult=this.vigenciaWilddraw.get(vaga);if(ult!==undefined&&agora-ult>1600)this.soltar(vaga);
+    this.expirarGenerico(vaga,agora);
     const e = this.atual.get(vaga) ?? CONTROLE_SOLTO;
     const t = this.apertados.get(vaga);
     const vetor = e.x && e.eixoX !== undefined ? { eixoX: e.eixoX, eixoY: e.eixoY } : this.vetorTocado.get(vaga);
@@ -108,6 +116,7 @@ export class EntradasRemotas {
   /** Quem caiu solta tudo (não fica andando sozinho). */
   soltar(vaga: number) {
     this.desconectados.add(vaga);this.vigenciaWilddraw.delete(vaga);
+    this.ultimaEntrada.delete(vaga);
     this.comandosDomino.delete(vaga);
     this.atual.delete(vaga);
     this.apertados.delete(vaga);

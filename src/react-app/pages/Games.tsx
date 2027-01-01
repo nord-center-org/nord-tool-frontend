@@ -461,7 +461,7 @@ export default function GamesPage() {
           }).catch(()=>{if(clienteSala.current===origemCheckpoint)falhouRetomada();});
           return;
         }
-        if (m.t === "entrada") remotas.receber(Number(m.vaga), m.d,m.wd===true);
+        if (m.t === "entrada") remotas.receber(Number(m.vaga), m.d,m.wd===true,performance.now(),jogo!=="limiar");
         else if (m.t === "sinal") void transmissor.current?.receberSinal(Number(m.vaga), m.d);
         else if (m.t === "sala" || m.t === "jogadores") {
           const lista = (m.jogadores as JogadorSala[]) ?? [];

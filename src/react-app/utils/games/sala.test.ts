@@ -130,3 +130,29 @@ test("somente acoes e identificadores validos sao aceitos no domino", () => {
   assert.equal(lerEntrada({ domino: { peca: "7-1", ponta: "esquerda" } }).domino, undefined);
   assert.equal(lerEntrada({ domino: { peca: "0-1", ponta: "meio" } }).domino, undefined);
 });
+
+test("controle remoto sem heartbeat solta a vaga sem afetar as outras",()=>{
+ const r=new EntradasRemotas();r.receber(1,{x:"direita",a:true},false,0,true);r.receber(2,{x:"cima",b:true},false,1000,true);
+ assert.equal(r.ler(1,1200).a,true);assert.deepEqual(r.ler(1,1201),CONTROLE_SOLTO);assert.equal(r.ler(2,1201).b,true);
+ r.receber(1,{x:"esquerda"},false,1250,true);assert.equal(r.ler(1,1251).x,"esquerda");r.soltar(1);assert.deepEqual(r.ler(1,1260),CONTROLE_SOLTO);
+});
+test("comando domino novo apos silencio nao reativa input antigo nem se perde",()=>{
+ const r=new EntradasRemotas();r.receber(3,{x:"direita",a:true},false,0,true);r.receber(3,{domino:"passar"},false,1300,true);
+ assert.deepEqual(r.ler(3,1301),{...CONTROLE_SOLTO,domino:"passar"});assert.deepEqual(r.ler(3,1302),CONTROLE_SOLTO);
+});test("NordInput preserva 1600ms de Wilddraw, tombstone e isolamento do heartbeat genérico",()=>{
+ const r=new EntradasRemotas();
+ r.receber(0,{...CONTROLE_SOLTO,x:"direita",a:true},true,0);
+ r.receber(1,{...CONTROLE_SOLTO,x:"cima"},false,100,true);
+ assert.equal(r.ler(0,1201).x,"direita");
+ assert.deepEqual(r.ler(1,1301),CONTROLE_SOLTO);
+ assert.equal(r.vagaDesconectada(1),false);
+ assert.equal(r.ler(0,1600).a,true);
+ assert.deepEqual(r.ler(0,1601),CONTROLE_SOLTO);
+ assert.equal(r.vagaDesconectada(0),true);
+ r.receber(0,{domino:"passar"},false,1602,true);
+ assert.deepEqual(r.ler(0,1603),CONTROLE_SOLTO);
+ assert.equal(r.vagaDesconectada(0),true);
+ r.receber(0,{...CONTROLE_SOLTO,x:"esquerda"},true,1604);
+ assert.equal(r.vagaDesconectada(0),false);
+ assert.equal(r.ler(0,1605).x,"esquerda");
+});
