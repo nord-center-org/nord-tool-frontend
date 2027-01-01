@@ -6,7 +6,8 @@
     "paleta": { "etapa": "E016", "nome": "Paleta de comandos (Alt+Espaço)", "permissoes": ["atalho", "sistema.ler", "processos"] },
     "arquivos": { "etapa": "E017", "nome": "Busca de arquivos na paleta", "permissoes": ["arq.ler", "processos"] },
     "explorador": { "etapa": "E019", "nome": "Explorador de arquivos", "permissoes": ["arq.ler", "arq.escrever", "arq.lixeira"] },
-    "compactados": { "etapa": "E020", "nome": "Arquivos compactados (ZIP, 7z, RAR e TAR)", "permissoes": ["arq.ler", "arq.escrever", "sistema.alterar"] }
+    "compactados": { "etapa": "E020", "nome": "Arquivos compactados (ZIP, 7z, RAR e TAR)", "permissoes": ["arq.ler", "arq.escrever", "sistema.alterar"] },
+    "analisador": { "etapa": "E024", "nome": "Analisador de disco", "permissoes": ["arq.ler"] }
   },
   "motores": []
 }
