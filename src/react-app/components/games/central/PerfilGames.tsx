@@ -6,6 +6,7 @@ import {JOGOS_DA_VITRINE} from "@/react-app/utils/games/catalogo";
 import {gamesService} from "@/react-app/services/GamesService";
 import {totaisPerfilGames,type AvatarContaGames,type TotaisPerfilGames} from "@/react-app/utils/games/perfilGames";
 import AvatarCorpo from "./AvatarCorpo";
+import ProgressoPerfil from "./ProgressoPerfil";
 import {avatarDaVaga} from "./sprites";
 
 const JOGOS_PERFIL=JOGOS_DA_VITRINE.filter(j=>j.disponivel);
@@ -29,6 +30,7 @@ function PerfilDialogo({nome,avatar,fechar}:{nome:string;avatar:AvatarContaGames
       <div className="grid min-h-36 place-items-end justify-center rounded-xl" style={{background:`radial-gradient(ellipse at bottom,${FUNDOS[config.fundo]} 0%,#1e293b 80%)`}}><AvatarCorpo config={config} altura={132} rotulo="Avatar da minha conta"/></div>
       <div className="min-w-0"><p className="break-words text-xl font-black leading-tight">{nome}</p><p className="mt-2 flex items-center gap-2 text-sm text-white/70"><span aria-hidden className="h-5 w-5 shrink-0 rounded-full border border-white/30" style={{background:FUNDOS[config.fundo]}}/>Cor: {config.fundo}</p><Link onClick={fechar} to="/conta/avatar" className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-sm font-bold text-cyan-100"><Pencil className="h-4 w-4" aria-hidden/>Editar avatar</Link><p className="mt-2 text-xs text-white/55">Identidade da sua conta NordTool.</p></div>
     </section>
+    <ProgressoPerfil/>
     <section aria-labelledby="stats-perfil" className="mt-5 space-y-3">
       <h3 id="stats-perfil" className="flex items-center gap-2 text-lg font-black"><Trophy className="h-5 w-5 text-amber-300" aria-hidden/>Vitórias por jogo</h3>
       <label className="block text-xs font-bold text-white/70">Escolher jogo<select value={jogo} onChange={e=>mudar(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-slate-900 px-3 text-sm font-bold text-white">{JOGOS_PERFIL.map(j=><option key={j.id} value={j.id}>{j.nome}</option>)}</select></label>
