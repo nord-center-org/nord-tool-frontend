@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { HardDrive, Download, Upload } from "lucide-react";
 import { gravarSlot, listarSlots, QUANTIDADE_SLOTS, type SaveSlot } from "@/react-app/utils/games/slotsPartida";
 
@@ -11,12 +11,30 @@ interface Props {
   restaurar(dados:unknown):boolean;
 }
 
-export default function PainelSlots({conta,jogo,config,bloqueio,capturar,restaurar}:Props) {
+// Identidades são também a fronteira da sessão visual: jamais reaproveitar slots/confirmações de outra conta ou modo.
+export default function PainelSlots(props:Props) {
+  const chave=JSON.stringify([props.conta,props.jogo,props.config,props.bloqueio]);
+  return <PainelSlotsSessao key={chave} {...props}/>;
+}
+
+function PainelSlotsSessao({conta,jogo,config,bloqueio,capturar,restaurar}:Props) {
   const id=useId();
   const [slots,setSlots]=useState<(SaveSlot|null)[]|null>(null);
   const [pendente,setPendente]=useState<{slot:number;acao:"salvar"|"carregar"}|null>(null);
   const [ocupado,setOcupado]=useState(false);
   const [aviso,setAviso]=useState("");
+  const ativa=useRef(false);
+  const executando=useRef(false);
+  useLayoutEffect(()=>{
+    ativa.current=true;
+    return ()=>{ativa.current=false;};
+  },[]);
+  const [offline,setOffline]=useState(()=>typeof navigator!=="undefined"&&!navigator.onLine);
+  useEffect(()=>{
+    const atualizar=()=>setOffline(!navigator.onLine);
+    window.addEventListener("online",atualizar);window.addEventListener("offline",atualizar);atualizar();
+    return ()=>{window.removeEventListener("online",atualizar);window.removeEventListener("offline",atualizar);};
+  },[]);
   useEffect(()=>{
     if(!conta||!jogo)return;
     let ativo=true;
@@ -25,30 +43,36 @@ export default function PainelSlots({conta,jogo,config,bloqueio,capturar,restaur
   },[conta,jogo]);
   if(!conta||!jogo||!config) return <p role="status" className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-slate-200">{bloqueio??"Este jogo ainda não oferece saves por slot."}</p>;
   const executar=async(slot:number,acao:"salvar"|"carregar")=>{
-    if(ocupado||bloqueio||!slots)return;
+    if(!ativa.current||executando.current||ocupado||bloqueio||!slots)return;
     const salva=slots[slot-1];
     if((salva||acao==="carregar") && (pendente?.slot!==slot||pendente.acao!==acao)){setPendente({slot,acao});return;}
-    setPendente(null);setOcupado(true);setAviso("");
+    executando.current=true;setPendente(null);setOcupado(true);setAviso("");
     try{
       if(acao==="salvar"){
         const dados=capturar();
         if(dados===null||dados===undefined)throw new Error("O jogo não conseguiu criar um save neste momento.");
         await gravarSlot({conta,jogo},{slot,salvoEm:new Date().toISOString(),config,dados},salva);
-        setSlots(await listarSlots({conta,jogo}));
+        const atualizados=await listarSlots({conta,jogo});
+        if(!ativa.current)return;
+        setSlots(atualizados);
         setAviso("Partida salva no Slot "+slot+".");
       }else{
         const registro=(await listarSlots({conta,jogo}))[slot-1];
-        if(!registro||registro.config!==config||!restaurar(registro.dados))throw new Error("Não deu para carregar esse save. A partida não foi substituída.");
+        // Uma leitura que termina após sair, trocar conta/modo ou fechar o painel não pode restaurar um motor novo.
+        if(!ativa.current)return;
+        if(!registro||registro.salvoEm!==salva?.salvoEm||registro.config!==config||!restaurar(registro.dados))throw new Error("Não deu para carregar esse save. A partida não foi substituída.");
         setAviso("Slot "+slot+" carregado. Feche as configurações para jogar.");
       }
     }catch(e){
+      if(!ativa.current)return;
       setAviso(e instanceof Error&&e.name==="Error"?e.message:"Não foi possível acessar o armazenamento local.");
-      void listarSlots({conta,jogo}).then(setSlots,()=>{});
+      void listarSlots({conta,jogo}).then(x=>{if(ativa.current)setSlots(x);},()=>{});
     }
-    finally{setOcupado(false);}
+    finally{executando.current=false;if(ativa.current)setOcupado(false);}
   };
   return <section className="space-y-2" aria-label="Slots da partida">
     <p className="text-xs text-slate-400">Por jogo e por conta, neste navegador. Partidas retomadas não entram no ranking. Limpar os dados do site remove estes saves.</p>
+    {offline&&<p role="status" className="rounded-lg bg-amber-300/10 p-2 text-xs text-amber-100">Sem conexão. Os saves locais continuam disponíveis neste navegador; não são sincronizados com outros aparelhos.</p>}
     {bloqueio&&<p role="status" className="rounded-lg bg-amber-300/10 p-2 text-xs text-amber-100">{bloqueio}</p>}
     <ol className="grid gap-2" aria-describedby={id}>
       {Array.from({length:QUANTIDADE_SLOTS},(_,i)=>i+1).map(i=>{
