@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-aviso-sem-internet",
+    data: "2027-01-01",
+    titulo: "Aviso de sem internet",
+    texto: "Quando a internet cai, uma faixa no topo avisa que as mudanças não vão ser gravadas até a conexão voltar, e outra avisa quando ela volta.",
+    onde: { rotulo: "Início", caminho: "/" },
+  },
+  {
     id: "2027-01-01-obras-na-paleta",
     data: "2027-01-01",
     titulo: "Obras na paleta",

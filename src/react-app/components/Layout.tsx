@@ -21,6 +21,7 @@ import { alternarGrupo, grupoDaRota, lerGruposAbertos, rotaFavorita, salvarGrupo
 import { alternarFavorito, itensFavoritos, lerFavoritosLocais, limparFavoritos, salvarFavoritosLocais } from "@/react-app/utils/menuFavoritos";
 import { GRUPOS_NAVEGACAO, buscarNoMenu, gruposPermitidos, type ItemNavegacao } from "@/react-app/utils/navegacao";
 import PaletaComandos from "@/react-app/components/PaletaComandos";
+import AvisoConexao from "@/react-app/components/conexao/AvisoConexao";
 import AberturaCompactado from "@/react-app/components/appExe/AberturaCompactado";
 import { abertoComoApp, mostrarGuiaIphone } from "@/react-app/utils/appAndroid";
 import BotaoDownloadApps from "@/react-app/components/appAndroid/BotaoDownloadApps";
@@ -347,6 +348,7 @@ export default function Layout() {
       </aside>
 
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+        <AvisoConexao />
         {!sidebarOpen && (
           <div className="absolute left-3 top-3 z-30 flex items-center gap-4 md:left-6 md:top-6">
             <button
