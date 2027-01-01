@@ -9,7 +9,7 @@ import {lerPreferenciasSomWilddraw,observarPreferenciasSomWilddraw,escalarVibrac
 import {lerMudoArena} from "../audio/preferenciaAudioArena";
 import {avatarComBiotipoWilddraw,biotipoDeAvatarSerializadoWilddraw} from "../jogos/limiar/perfilAvatarWilddraw";
 import { useEffect, useRef, useState } from "react";
-import type { Dificuldade } from "@/react-app/utils/games/bombas";
+import type { Dificuldade, Direcao } from "@/react-app/utils/games/bombas";
 import type { MetaEspelho, PartidaEspelho, QuadroEspelho } from "@/react-app/utils/games/espelho";
 import { lerAvatar } from "@/react-app/utils/avatar";
 import type { MotorJogo, VagaJogo } from "../comum/MolduraPartida";
@@ -22,8 +22,9 @@ import { CORES_JOGADORES } from "../central/sprites";
  * O jogo inteiro no celular: monta o mesmo motor da tela e desenha cada quadro que chega (com os sons e efeitos dos
  * eventos). Entre dois quadros, o motor interpola o movimento. Mostra o placar, a contagem e as telas de fim.
  */
-export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false, perfil, idUsuarioDescobertas, onResumoWilddraw,entradaVisualWilddraw }: { onResumoWilddraw?:(r:ResumoPausaWilddraw|undefined)=>void; entradaVisualWilddraw?:()=>import("@/react-app/utils/games/previsaoRedeWilddraw").EntradaVisualWilddraw; idUsuarioDescobertas?:number; partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; perfil?:PerfilArena; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
+export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false, direcaoLocal, perfil, idUsuarioDescobertas, onResumoWilddraw,entradaVisualWilddraw }: { onResumoWilddraw?:(r:ResumoPausaWilddraw|undefined)=>void; entradaVisualWilddraw?:()=>import("@/react-app/utils/games/previsaoRedeWilddraw").EntradaVisualWilddraw; idUsuarioDescobertas?:number; partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; direcaoLocal?:Direcao|null; perfil?:PerfilArena; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
+  const direcaoRef=useRef(direcaoLocal);direcaoRef.current=direcaoLocal;
   const perfilRef=useRef(perfil);perfilRef.current=perfil;
   const [meta, setMeta] = useState<MetaEspelho | null>(null);
   const [falhou, setFalhou] = useState(false);
@@ -58,6 +59,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
       morte: (i: number) => { if (i === eu) vibrarPartida([60, 40, 120]); },
       vibrarLocal: (i: number, p: number | number[]) => { if (i === eu) vibrarPartida(p); },
       privado: () => undefined,
+      direcaoVisual:()=>direcaoRef.current,
       acessibilidade:()=>reduzirEfeitos(perfilRef.current??PADRAO_PERFIL,window.matchMedia("(prefers-reduced-motion: reduce)").matches),
       jogarDomino,
       idUsuarioDescobertas,entradaVisualWilddraw,

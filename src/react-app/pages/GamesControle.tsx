@@ -295,7 +295,7 @@ export default function GamesControlePage() {
       <main className={`flex min-h-0 flex-1 flex-col items-center justify-center text-center ${vistaCheia ? "" : "gap-3 px-4"}`}>
         {conexao !== "fechada" && !resultado && verJogo && partidaEsp && fase !== "lobby" ? (
           <div className="flex h-full w-full flex-col">
-            <TelaEspelho key={partidaEsp.numero} partida={partidaEsp} assinar={assinar} jogarDomino={jogarDomino} idUsuarioDescobertas={usuario?.id} onResumoWilddraw={setResumoWilddraw} entradaVisualWilddraw={lerEntradaVisualWilddraw} perfil={perfil} telaCheia />
+            <TelaEspelho key={partidaEsp.numero} partida={partidaEsp} assinar={assinar} jogarDomino={jogarDomino} idUsuarioDescobertas={usuario?.id} onResumoWilddraw={setResumoWilddraw} entradaVisualWilddraw={lerEntradaVisualWilddraw} direcaoLocal={conexao==="conectado"&&!painel?sinal.x:undefined} perfil={perfil} telaCheia />
           </div>
         ) : conexao === "fechada" ? (
           <>

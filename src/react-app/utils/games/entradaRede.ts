@@ -1,5 +1,6 @@
+import {JOGAVEIS} from "./registroJogos.ts";
 import { CONTROLE_SOLTO, lerEntrada, type EntradaControle, type EntradasRemotas } from "./sala.ts";
-export function permiteEntradaDireta(jogo:unknown):boolean{return typeof jogo==="string"&&jogo.length>0&&jogo!=="limiar"&&!jogo.startsWith("snes");}
+export function permiteEntradaDireta(jogo:unknown):boolean{return typeof jogo==="string"&&jogo!=="limiar"&&Object.hasOwn(JOGAVEIS,jogo);}
 const botoes=["a","b","p"] as const;
 type Botao=typeof botoes[number];
 type Contadores=Record<Botao,number>;
