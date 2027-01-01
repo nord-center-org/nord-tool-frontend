@@ -1,0 +1,17 @@
+@media (prefers-reduced-motion: no-preference) {
+  .tutorial-curto-animar .tutorial-curto-kart { animation: tutorial-curto-curva 2.2s ease-in-out infinite alternate; }
+  .tutorial-curto-animar .tutorial-curto-faisca { animation: tutorial-curto-faisca 1s ease-in-out infinite alternate; }
+  .tutorial-curto-animar .tutorial-curto-carta { animation: tutorial-curto-carta 2.4s ease-in-out infinite alternate; }
+  .tutorial-curto-animar .tutorial-curto-ultima { animation: tutorial-curto-ultima 1.6s ease-in-out infinite alternate; }
+}
+@keyframes tutorial-curto-curva { from { transform: translate(-8px, 3px); } to { transform: translate(12px, -3px); } }
+@keyframes tutorial-curto-faisca { from { opacity: .35; } to { opacity: 1; } }
+@keyframes tutorial-curto-carta { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+@keyframes tutorial-curto-ultima { from { opacity: .75; } to { opacity: 1; } }
+/* Em paisagem curta, a lição e os comandos ficam lado a lado; só a área de leitura rola. */
+.tutorial-curto-conteudo { display:grid; gap: .75rem; }
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
+  dialog.tutorial-curto-dialog { max-width: 760px; padding: .75rem; }
+  .tutorial-curto-conteudo { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; }
+  .tutorial-curto-dados > div:first-child { min-height: auto; }
+}

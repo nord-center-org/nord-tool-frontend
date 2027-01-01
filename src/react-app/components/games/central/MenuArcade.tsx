@@ -87,12 +87,15 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
     if (tela !== "titulo") { painel.current?.focus({ preventScroll: true }); return; }
     botoes.current[atual.current]?.focus({ preventScroll: true });
     let anterior: number | null = null;
+    let bloqueadoModal=false;
     const timer = window.setInterval(() => {
       const controle = Array.from(navigator.getGamepads?.() ?? []).find(p => p?.connected && p.mapping === "standard");
+      if (document.querySelector("dialog[open]")) { bloqueadoModal=true;anterior=null;return; }
       if (!controle || !document.hasFocus()) { anterior = null; return; }
       const tecla = controle.buttons[12]?.pressed || (controle.axes[1] ?? 0) < -0.6 ? 1
         : controle.buttons[13]?.pressed || (controle.axes[1] ?? 0) > 0.6 ? 2
         : controle.buttons[0]?.pressed || controle.buttons[9]?.pressed ? 3 : 0;
+      if(bloqueadoModal){ if(tecla===0){bloqueadoModal=false;anterior=0;} return; }
       if (anterior !== null && tecla !== anterior && tecla) {
         if (tecla === 3) botoes.current[atual.current]?.click();
         else botoes.current[(atual.current + (tecla === 1 ? -1 : 1) + opcoesMenu.length) % opcoesMenu.length]?.focus();

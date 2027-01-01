@@ -149,8 +149,10 @@ export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnl
     if (tela !== "titulo") painel.current?.focus({ preventScroll: true });
     else botoes.current[atual.current]?.focus({ preventScroll: true });
     let anterior: number | null = null;
+    let bloqueadoModal=false;
     const timer = window.setInterval(() => {
       const controle = Array.from(navigator.getGamepads?.() ?? []).find(p => p?.connected && p.mapping === "standard");
+      if (document.querySelector("dialog[open]")) { bloqueadoModal=true;anterior=null;return; }
       if (!controle || !document.hasFocus()) { anterior = null; return; }
       const tecla = controle.buttons[1]?.pressed ? 4
         : controle.buttons[12]?.pressed || (controle.axes[1] ?? 0) < -0.6 ? 1
@@ -158,6 +160,7 @@ export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnl
         : controle.buttons[0]?.pressed || controle.buttons[9]?.pressed ? 3
         : controle.buttons[14]?.pressed || (controle.axes[0] ?? 0) < -0.6 ? 5
         : controle.buttons[15]?.pressed || (controle.axes[0] ?? 0) > 0.6 ? 6 : 0;
+      if(bloqueadoModal){ if(tecla===0){bloqueadoModal=false;anterior=0;} return; }
       if (anterior !== null && tecla !== anterior && tecla) {
         if (tecla === 4) {
           if (tela !== "titulo") { acoes.current.cancelarOnline(); setTela("titulo"); }

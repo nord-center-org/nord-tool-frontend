@@ -25,6 +25,8 @@ import PainelControles from "@/react-app/components/games/entrada/PainelControle
 import Avatar from "@/react-app/components/avatar/Avatar";
 import AvatarCorpo from "@/react-app/components/games/central/AvatarCorpo";
 import ControleVirtual from "@/react-app/components/games/entrada/ControleVirtual";
+import TutorialCurtoAcesso from "@/react-app/components/games/central/TutorialCurto";
+import {filtrarEntradaTutorial} from "@/react-app/utils/games/tutorialCurto";
 import { Controles, vibrar } from "@/react-app/components/games/entrada/entrada";
 import { ClienteSala, type EstadoConexao, type MensagemSala } from "@/react-app/components/games/rede/ClienteSala";
 import { CORES_JOGADORES } from "@/react-app/components/games/central/sprites";
@@ -207,10 +209,14 @@ export default function GamesControlePage() {
     let anterior: EntradaControle = CONTROLE_SOLTO;
     let ultimoEnvio = 0,ultimoViaSala=0;
     let quadro = 0, pausaAntes=false;
+    let bloqueadoTutorial=false;
     const ler = () => {
+      const tutorialAberto=!!document.querySelector("dialog[data-tutorial-curto][open]");
+      if(tutorialAberto&&!bloqueadoTutorial)controles.limparEntrada();
       const c = controles.ler();
       const menu=estadoMenuRef.current;if(menu.wilddraw&&c.pausa&&!pausaAntes&&!menu.aberto)setPainel(true);pausaAntes=c.pausa;
-      const agora: EntradaControle = menu.wilddraw&&(menu.aberto||c.pausa||document.hidden)?CONTROLE_SOLTO:{ x: c.direcao, eixoX: c.eixoX, eixoY: c.eixoY, a: c.a, b: c.b, p: c.pausa };
+      const bruto: EntradaControle = menu.wilddraw&&(menu.aberto||c.pausa||document.hidden)?CONTROLE_SOLTO:{ x: c.direcao, eixoX: c.eixoX, eixoY: c.eixoY, a: c.a, b: c.b, p: c.pausa };
+      const filtrado=filtrarEntradaTutorial(bruto,tutorialAberto,bloqueadoTutorial);bloqueadoTutorial=filtrado.bloqueado;const agora=filtrado.entrada;
       entradaVisualRef.current.entrada=agora;
       const instante = performance.now();
       const mudou=!mesmaEntrada(agora,anterior),e=emissor.current,habilitado=!!e&&confirmado.current===e.geracao;
@@ -302,6 +308,7 @@ export default function GamesControlePage() {
         <button type="button" onClick={mudarSom} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
+        {!espectador&&!painel&&(fase==="lobby"||fase==="fimRodada"||fase==="fimPartida")&&conexao==="conectado"&&<TutorialCurtoAcesso key={conta+":"+jogoAtual} jogo={jogoAtual} compacto reduzirMovimento={perfil.reduzirMovimento}/>}
         <BotaoConfigGames onClick={() => setPainel(true)} />
         <button disabled={espectador} type="button" onClick={() => { if(jogo==="limiar")setPainel(true);else controles.tocar("pausa"); }} aria-label={jogo==="limiar"?"Menu pessoal":"Pausar"} className="rounded-xl bg-white/10 p-2"><Pause className="h-5 w-5" /></button>
         <button type="button" onClick={sair} aria-label="Sair da sala" className="rounded-xl bg-white/10 p-2"><LogOut className="h-5 w-5" /></button>

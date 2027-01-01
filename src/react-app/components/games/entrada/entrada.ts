@@ -97,7 +97,8 @@ export class Controles {
   private aoApertar = (e: KeyboardEvent) => {
     const acao = this.teclas.get(e.code);
     if (!acao) return;
-    if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [data-sem-atalho]")) return;
+    if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [data-sem-atalho]") || document.querySelector("dialog[data-tutorial-curto][open]")) return;
+    if(e.repeat&&!this.apertadas.has(e.code))return;
     e.preventDefault();
     this.fonteRastreador.teclado();
     if ((acao === "a" || acao === "b" || acao === "pausa") && !e.repeat) this.tocados.add(acao);
@@ -106,6 +107,9 @@ export class Controles {
   };
   private aoSoltar = (e: KeyboardEvent) => this.apertadas.delete(e.code);
   private aoSair = () => { this.apertadas.clear(); this.virtual = vazio(); this.tocados.clear(); this.tocadosVirtuais.clear(); this.direcaoVirtualTocada = null; this.direcaoTocada = null; this.vetorTocado = null; };
+
+  /** Limpa toques e o misturador; o leitor continua observando o gamepad físico para exigir soltura. */
+  limparEntrada(){this.aoSair();this.mistura=new NordInput();}
 
   get config(): ConfigControles { return this.cfg; }
 
