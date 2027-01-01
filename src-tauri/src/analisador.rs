@@ -7,6 +7,7 @@
 //! (contando também os ignorados), de profundidade e de tempo, e Parar preso ao pedido.
 
 use std::{
+    io,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -39,23 +40,14 @@ pub const PADRAO: Limites = Limites { itens: 500_000, tempo: Duration::from_secs
 
 /// Um bloco do mapa: arquivo, pasta (com os maiores filhos) ou "outros" (os menores juntos, `caminho` vazio).
 #[derive(Serialize, Clone, Debug, PartialEq)]
-pub struct Bloco {
-    pub nome: String,
-    pub caminho: String,
-    pub pasta: bool,
-    pub tamanho: u64,
-    pub filhos: Vec<Bloco>,
-}
+pub struct Bloco { pub nome: String, pub caminho: String, pub pasta: bool, pub tamanho: u64, pub filhos: Vec<Bloco> }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Arquivo { pub nome: String, pub caminho: String, pub tamanho: u64 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Analise {
-    pub raiz: Bloco,
-    pub maiores: Vec<Arquivo>,
-    pub itens: u64,
-    pub sem_acesso: u64,
+    pub raiz: Bloco, pub maiores: Vec<Arquivo>, pub itens: u64, pub sem_acesso: u64,
     /// Parou antes de ler tudo (teto de itens, de profundidade ou de tempo, ou Parar): os tamanhos são o mínimo.
     pub cortada: bool,
 }
@@ -75,11 +67,9 @@ mod sistema {
     /// Abre a pasta sem seguir ponto de nova análise; recusa o que não é pasta comum. Devolve (volume, índice).
     pub fn abrir(p: &Path) -> io::Result<(Pasta, (u64, u64))> {
         use std::os::windows::fs::OpenOptionsExt;
-        let f = std::fs::OpenOptions::new()
-            .access_mode(FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES)
-            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(p)?;
+        let mut o = std::fs::OpenOptions::new();
+        o.access_mode(FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES).share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE);
+        let f = o.custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).open(p)?;
         let pasta = Pasta(f);
         // SAFETY: estrutura de saída simples, preenchida pela chamada com o handle aberto acima.
         let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
@@ -311,17 +301,39 @@ fn juntar(filhos: &mut Vec<Bloco>, max: usize, outros: &mut (usize, u64)) {
     }
 }
 
+/// Abre `real` a partir da raiz autorizada, um nome por vez: cada pasta do caminho precisa aparecer na lista da de
+/// cima como pasta comum, e o objeto aberto precisa ser esse mesmo. Um ancestral trocado por atalho ou por outra pasta
+/// no caminho faz a abertura falhar, em vez de levar para fora da raiz.
+fn abrir_autorizada(real: &Path, raiz: &Path) -> io::Result<(sistema::Pasta, u64)> {
+    let recusa = || io::Error::other("o caminho saiu da pasta autorizada");
+    let (mut atual, (volume, _)) = sistema::abrir(raiz)?;
+    let mut caminho = raiz.to_path_buf();
+    for parte in real.strip_prefix(raiz).map_err(|_| recusa())?.components() {
+        let std::path::Component::Normal(nome) = parte else { return Err(recusa()) };
+        let nome = nome.to_string_lossy().into_owned();
+        let mut achado = None;
+        sistema::listar(&atual, &caminho, |e| { if e.nome == nome { achado = Some((e.id, e.pasta && !e.especial)) } achado.is_none() })?;
+        let Some((id, true)) = achado else { return Err(recusa()) };
+        let (sub, visto) = sistema::abrir_filho(&atual, &caminho, &nome)?;
+        if visto != (volume, id) {
+            return Err(recusa());
+        }
+        (atual, caminho) = (sub, caminho.join(&nome));
+    }
+    Ok((atual, volume))
+}
+
 fn analisar_com(caminho: &str, pastas: &[PathBuf], lim: &Limites, pedido: u64, antes_de_abrir: Gancho) -> Result<Analise, String> {
     let vez = Vez::pegar(pedido)?;
-    let (real, _) = explorador::conferir_pasta(caminho, pastas)?;
-    let (raiz, (volume, _)) = sistema::abrir(&real).map_err(|_| "o Windows não deixou ler esta pasta".to_string())?;
+    let (real, raiz) = explorador::conferir_pasta(caminho, pastas)?;
+    let mut antes_de_abrir = antes_de_abrir;
+    if let Some(g) = antes_de_abrir.as_mut() {
+        g(&real);
+    }
+    let (raiz, volume) = abrir_autorizada(&real, &raiz).map_err(|_| "o Windows não deixou ler esta pasta".to_string())?;
     let mut conta = Conta { inicio: Instant::now(), lim: *lim, parar: vez.0.clone(), itens: 0, sem_acesso: 0, cortada: false, rasa: false, maiores: Vec::new(), antes_de_abrir };
     let raiz = percorrer(&raiz, volume, &real, 0, &mut conta);
     Ok(Analise { raiz, maiores: conta.maiores, itens: conta.itens, sem_acesso: conta.sem_acesso, cortada: conta.cortada || conta.rasa })
-}
-
-pub fn analisar(caminho: &str, pastas: &[PathBuf], lim: &Limites, pedido: u64) -> Result<Analise, String> {
-    analisar_com(caminho, pastas, lim, pedido, None)
 }
 
 /// As pastas da pessoa que dá para analisar, com o nome amigável do explorador (permissão `arq.ler`).
@@ -337,7 +349,7 @@ pub fn analisador_raizes(app: AppHandle) -> Result<Vec<explorador::Raiz>, String
 pub async fn analisador_analisar(app: AppHandle, caminho: String, pedido: u64) -> Result<Analise, String> {
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
     ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "arq.ler")?;
-    tauri::async_runtime::spawn_blocking(move || analisar(&caminho, &arquivos::pastas_da_pessoa(), &PADRAO, pedido)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || analisar_com(&caminho, &arquivos::pastas_da_pessoa(), &PADRAO, pedido, None)).await.map_err(|e| e.to_string())?
 }
 
 /// Para a análise do pedido dado; o que já foi lido volta marcado como cortado.
@@ -365,7 +377,7 @@ mod testes {
     }
 
     fn analisar_em(p: &Path, lim: &Limites) -> Analise {
-        analisar(&p.to_string_lossy(), &[p.to_path_buf()], lim, 1).unwrap()
+        analisar_com(&p.to_string_lossy(), &[p.to_path_buf()], lim, 1, None).unwrap()
     }
 
     /// Atalho para `alvo` em `em`: no Windows, ponto de junção (não pede administrador).
@@ -436,7 +448,7 @@ mod testes {
         let p = pasta("fora");
         let fora = pasta("fora-alvo");
         fs::write(fora.join("segredo.bin"), vec![0u8; 5000]).unwrap();
-        assert!(analisar(&fora.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1).is_err());
+        assert!(analisar_com(&fora.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1, None).is_err());
         atalho(&fora, &p.join("atalho"));
         let a = analisar_em(&p, &PADRAO);
         assert_eq!((a.raiz.tamanho, a.itens), (0, 1), "o atalho conta como item, mas o que está do outro lado não");
@@ -468,6 +480,17 @@ mod testes {
         };
         let t = analisar_com(&p.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1, Some(&mut para_pasta)).unwrap();
         assert!(t.maiores.iter().all(|m| m.nome != "grande.bin"), "a pasta trocada não é lida");
+        // Troca entre a conferência e a abertura: o ancestral "Obra" da pasta pedida vira atalho para fora.
+        fs::create_dir_all(fora.join("Next")).unwrap();
+        fs::create_dir_all(obra.join("Next")).unwrap();
+        let pedida = obra.join("Next");
+        let mut ancestral = |c: &Path| {
+            if c == pedida {
+                fs::rename(&obra, p.join("Obra-antiga")).unwrap();
+                atalho(&fora, &obra);
+            }
+        };
+        assert!(analisar_com(&pedida.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1, Some(&mut ancestral)).is_err(), "o ancestral trocado não leva para fora");
         let _ = fs::remove_dir_all(&p);
         let _ = fs::remove_dir_all(&fora);
         let _ = fs::remove_dir_all(outra.parent().unwrap());
