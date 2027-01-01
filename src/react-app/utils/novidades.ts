@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-auto-click",
+    data: "2027-01-01",
+    titulo: "Auto click no app Android",
+    texto: "No app Android, um roteiro de toques, deslizes e esperas roda sozinho na tela, com repetições, variação de posição e tempo e um botão Parar sempre visível.",
+    onde: { rotulo: "Auto click", caminho: "/ferramentas/auto-click" },
+  },
+  {
     id: "2027-01-01-velocidade-disco",
     data: "2027-01-01",
     titulo: "Velocidade do disco",
