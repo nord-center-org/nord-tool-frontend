@@ -81,6 +81,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/processos": "No NordTool para Windows, os programas abertos com uma frase do que cada um é, a memória e o processador, só olhando.",
   "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, só olhando.",
   "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
+  "/ferramentas/so-nordtool": "Os programas do seu PC e o que o NordTool já faz no lugar deles, com o porquê de cada um.",
   "/ferramentas/projetos": "Os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, juntos por projeto.",
   "/ferramentas/widgets": "A hora daqui e de outros lugares e, no NordTool para Windows, o uso do processador, da memória e do disco.",
   "/ferramentas/clipboard": "Guarde o que copiou para achar depois, cifrado neste aparelho, com prazo e sem senhas.",
@@ -799,6 +800,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
       ajudaNoCanto("Editor de código"),
+    ],
+  },
+  "/ferramentas/so-nordtool": {
+    titulo: "Só NordTool",
+    passos: [
+      { titulo: "O que é", texto: "A revisão dos programas do seu PC: os que o NordTool já substitui, os que estão em andamento, os que continuam externos e por quê." },
+      { titulo: "Aposentar", texto: "Aposentado quer dizer que o NordTool faz o mesmo. O NordTool não desinstala nada: tirar o programa do PC fica com você, quando quiser." },
+      { titulo: "Abrir", texto: "Abrir no NordTool leva à tela que faz a função. No NordTool para Windows, Abrir o programa chama o que está instalado." },
+      ajudaNoCanto("Só NordTool"),
     ],
   },
   "/ferramentas/projetos": {
