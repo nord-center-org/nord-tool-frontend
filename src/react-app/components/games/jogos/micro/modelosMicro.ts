@@ -32,6 +32,20 @@ function unir(partes: T.BufferGeometry[]) {
   if(!m)throw Error("Família de malha Micro incompatível");m.computeBoundingBox();return m;
 }
 const eixos=[-.017,.015] as const, lados=[-1,1] as const;
+export const POS_RODAS_MICRO=eixos.flatMap(x=>lados.map(l=>({x,y:.0092,z:l*.014,frente:x>0})));
+export function geometriaRodaMicro(){
+  const perfil=[[.005,-.0041],[.0081,-.0041],[.0092,-.0029],[.0092,.0029],[.0081,.0041],[.005,.0041],[.005,-.0041]];
+  // Aro aberto com cinco raios em cada face: a rotação fica visível, não só matemática.
+  const faces:T.BufferGeometry[]=[new T.CylinderGeometry(.0016,.0016,.0087,10).rotateX(Math.PI/2)];
+  for(const lado of [-1,1]){
+    const z=lado*.00435;faces.push(new T.RingGeometry(.0038,.0052,12).translate(0,0,z));
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5;
+      faces.push(new T.PlaneGeometry(.0035,.00094).rotateZ(a).translate(Math.cos(a)*.0029,Math.sin(a)*.0029,z));
+    }
+  }
+  return {pneu:new T.LatheGeometry(perfil.map(([r,y])=>new T.Vector2(r,y)),14).rotateX(Math.PI/2),aro:unir(faces)};
+}
 export function geometriaMonopostoMicro() {
   const casco=loft([[-.027,.008,.005,.011,.015,.004],[-.020,.012,.004,.016,.021,.007],[-.010,.013,.004,.017,.024,.007],[.002,.011,.004,.014,.019,.006],[.010,.007,.004,.010,.014,.004],[.023,.0045,.004,.008,.011,.0035],[.028,.003,.005,.0075,.009,.0024]]);
   const frente=placa([[.020,-.018],[.028,-.018],[.032,-.012],[.028,0],[.032,.012],[.028,.018],[.020,.018],[.023,0]],.0045,.003);
@@ -46,11 +60,9 @@ export function geometriaMonopostoMicro() {
   ]);
   const escuro=unir([laterais,cockpit,...suspensao,placa([[-.026,-.003],[-.021,-.003],[-.021,.003],[-.026,.003]],.025,.003)]);
   const capacete=unir([new T.SphereGeometry(.0045,10,7).scale(1,.86,.96).translate(-.006,.027,0)]);
-  const perfil=[[.005,-.0041],[.0081,-.0041],[.0092,-.0029],[.0092,.0029],[.0081,.0041],[.005,.0041],[.005,-.0041]];
-  const basePneu=new T.LatheGeometry(perfil.map(([r,y])=>new T.Vector2(r,y)),14).rotateX(Math.PI/2);
-  const baseAro=new T.CylinderGeometry(.0052,.0052,.0085,12).rotateX(Math.PI/2);
+  const {pneu:basePneu,aro:baseAro}=geometriaRodaMicro();
   const rodas: T.BufferGeometry[]=[], aros: T.BufferGeometry[]=[];
-  for(const x of eixos)for(const l of lados){rodas.push(basePneu.clone().translate(x,.0092,l*.014));aros.push(baseAro.clone().translate(x,.0092,l*.014));}
+  for(const p of POS_RODAS_MICRO){rodas.push(basePneu.clone().translate(p.x,p.y,p.z));aros.push(baseAro.clone().translate(p.x,p.y,p.z));}
   basePneu.dispose();baseAro.dispose();
   return {corpo,escuro,capacete,pneus:unir(rodas),aros:unir(aros)};
 }

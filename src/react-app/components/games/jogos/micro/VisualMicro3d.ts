@@ -4,7 +4,9 @@ import { ControleQualidade, PERFIS, chaveAparelho, type NivelQualidade } from ".
 import { criarPosNordRender, type PosNordRender } from "../../render/posNordRender";
 import { LUZ_MICRO } from "./luzMicro";
 import { criarMaterialNord, type MaterialNord, type MaterialNordHandle } from "../../render/materiais/materialNordRender";
-import { FAMILIA_MICRO, geometriaMonopostoMicro, geometriaBoxMicro, geometriaCopaMicro, geometriaMarcoMicro, locaisDecorMicro, uvFaixaMicro, geometriaPainelBoxMicro } from "./modelosMicro";
+import { FAMILIA_MICRO, geometriaMonopostoMicro, geometriaBoxMicro, geometriaCopaMicro, geometriaMarcoMicro, locaisDecorMicro, uvFaixaMicro, geometriaPainelBoxMicro, geometriaRodaMicro, POS_RODAS_MICRO } from "./modelosMicro";
+import { INCLINACAO_MICRO, pontosCircuitoMicro, orientacaoMicro, enquadramentoMicro, suavizarEnquadramentoMicro } from "./cameraMicro";
+import { atualizarMovimentoMicro, type MovimentoMicro } from "./movimentoMicro";
 import { MICRO_LARGADA, MICRO_MEIA_PISTA, PISTAS_MICRO, alturaVisualMicro, desvioPistaMicro, pontoPistaMicro, trechoMicro, type PistaMicro } from "@/react-app/utils/games/microCorrida";
 
 const TAU = Math.PI * 2;
@@ -26,9 +28,17 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
   const tema = PISTAS_MICRO[pista];
   scene.background = new T.Color(tema.externo);
   const camera = new T.OrthographicCamera(-.55, .55, .55, -.55, .03, 8);
-  // Sem perspectiva: o tamanho na tela não muda com a distância. A leve inclinação revela as laterais.
-  camera.position.set(0, 2.8, .50);
-  camera.lookAt(0, 0, 0);
+  // Câmera partilhada 2.5D, orienta a pista pelo formato da tela sem alterar o controle.
+  const limitesCircuito = pontosCircuitoMicro(pista);
+  const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let yaw = 0, meiaAltura = 0;
+  function orientar(novoYaw: number) {
+    yaw = novoYaw;
+    const r = 2.8 * Math.tan(INCLINACAO_MICRO);
+    camera.position.set(Math.sin(yaw)*r, 2.8, Math.cos(yaw)*r);
+    camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+  }
+  orientar(0);
   const sol = new T.DirectionalLight(luz.sol, luz.forca);
   sol.position.set(...luz.posicao);
   const fill = new T.DirectionalLight(luz.adicional, luz.preenchimento);
@@ -281,14 +291,32 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
   const pneu = mat(0x111820, .94), aro = painel("metal", 0x818c96, .45), cockpit = mat(0x172639, .75), capacete = mat(0xd5e5ef, .42);
   const sombra = basico(0x04090a, .30), turbo = basico(0x7dd3fc, .68), poeira = basico(0xcbb991, .47);
   const sombraGeo = geom(new T.CircleGeometry(1, 16));
-  const monoposto = geometriaMonopostoMicro(); Object.values(monoposto).forEach(geom);
+  // Props são cenográficos e o arcade permite sair da pista. A câmera nunca omite a vaga sob um deles.
+  const obstaculos = scene.children.flatMap(obj=>{
+    if (obj instanceof T.Light) return [];
+    const caixa = new T.Box3().setFromObject(obj);
+    return !caixa.isEmpty() && caixa.max.y>.012 ? [{obj,caixa}] : [];
+  });
+  const raioCamera=new T.Raycaster(), ndc=new T.Vector2(), alvoCamera=new T.Vector3(), pontaCamera=new T.Vector3();
+  let ocultos: {id:number;x:number;y:number;angulo:number}[]=[];
+  const monoposto = geometriaMonopostoMicro();
+  geom(monoposto.corpo); geom(monoposto.escuro); geom(monoposto.capacete);
+  // As quatro rodas agora são instâncias independentemente orientadas, sem duplicar a geometria.
+  monoposto.pneus.dispose(); monoposto.aros.dispose();
+  const roda = geometriaRodaMicro(), pneus = new T.InstancedMesh(geom(roda.pneu), pneu, cores.length*4), aros = new T.InstancedMesh(geom(roda.aro), aro, cores.length*4);
+  for (const lote of [pneus, aros]) {
+    lote.instanceMatrix.setUsage(T.DynamicDrawUsage); lote.frustumCulled = false; lote.castShadow = true; lote.receiveShadow = true;
+    scene.add(lote); instancias.add(lote);
+  }
+  const rodaObj = new T.Object3D(), matrizRoda = new T.Matrix4();
+  const movimentos: (MovimentoMicro|undefined)[] = Array(cores.length).fill(undefined);
   const carros = cores.map(cor => {
     const porta = new T.Group(); scene.add(porta);
     const modelo = new T.Group(); porta.add(modelo);
     const corpo = painel("metal", cor, .55, false);
     const disco = mesh(sombraGeo, sombra, porta, -.002, .0045, .004);
     disco.scale.set(.028, .017, 1); disco.rotation.x = -Math.PI / 2;
-    for (const [g, m] of [[monoposto.corpo, corpo], [monoposto.escuro, cockpit], [monoposto.capacete, capacete], [monoposto.pneus, pneu], [monoposto.aros, aro]] as const) {
+    for (const [g, m] of [[monoposto.corpo, corpo], [monoposto.escuro, cockpit], [monoposto.capacete, capacete]] as const) {
       const o = mesh(g, m, modelo, 0, 0, 0); o.castShadow = true;
     }
     const fogo = mesh(cone, turbo, porta, -.039, .007, 0);
@@ -299,6 +327,15 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
   });
 
   let w = 1, h = 1, ultimoQuadro = 0, morto = false;
+  function enquadrar(poses: Pose[], dt: number) {
+    const alvo = enquadramentoMicro(limitesCircuito, poses, w, h, yaw);
+    const nova = suavizarEnquadramentoMicro(meiaAltura, alvo, dt, reduzir.matches);
+    if (meiaAltura === nova) return;
+    meiaAltura = nova;
+    camera.left = -nova*w/h; camera.right = nova*w/h;
+    camera.top = nova; camera.bottom = -nova;
+    camera.updateProjectionMatrix();
+  }
   let pos: PosNordRender | null = null, armazenamento: Storage | null = null;
   // A vitrine roda propositalmente a 30 FPS; nunca usar essa cadência para medir o aparelho.
   if (!previa) try { armazenamento = window.localStorage; } catch { /* modo privado: qualidade só nesta partida */ }
@@ -331,30 +368,57 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
   const proj = new T.Vector3();
   const alturaCarro = (x: number, y: number) =>
     Math.abs(desvioPistaMicro(pista, x, y)) <= b + .003 ? alturaVisualMicro(pista, Math.atan2(y - .5, x - .5)) : 0;
+  function detectarOcultos(poses: Pose[]) {
+    ocultos=[];
+    for(const [id,p] of poses.entries()){
+      const altura=alturaCarro(p.x,p.y)+.022;
+      alvoCamera.set(p.x-.5,altura,p.y-.5); proj.copy(alvoCamera).project(camera);
+      ndc.set(proj.x,proj.y); raioCamera.setFromCamera(ndc,camera);
+      raioCamera.far=alvoCamera.clone().sub(raioCamera.ray.origin).dot(raioCamera.ray.direction)-.003;
+      if(raioCamera.far<=0 || !obstaculos.some(({obj,caixa})=>raioCamera.ray.intersectsBox(caixa)&&raioCamera.intersectObject(obj,true).length>0))continue;
+      const x=(ndc.x+1)*w/2,y=(1-ndc.y)*h/2;
+      pontaCamera.set(p.x-.5+Math.cos(p.angulo)*.015,altura,p.y-.5+Math.sin(p.angulo)*.015).project(camera);
+      ocultos.push({id,x,y,angulo:Math.atan2((ndc.y-pontaCamera.y)*h,(pontaCamera.x-ndc.x)*w)});
+    }
+    tela.dataset.ocultos=String(ocultos.length);
+  }
   return {
     redimensionar(largura: number, altura: number) {
-      w = largura; h = altura;
-      const unidade = Math.min(w, h), escala = .53;
-      camera.left = -escala * w / unidade; camera.right = escala * w / unidade;
-      camera.top = escala * h / unidade; camera.bottom = -escala * h / unidade;
-      camera.updateProjectionMatrix();
+      w = Math.max(1, largura); h = Math.max(1, altura);
+      orientar(orientacaoMicro(limitesCircuito,w,h)); meiaAltura = 0; enquadrar([],0);
       ajustarBuffer();
     },
-    desenhar(poses: Pose[]) {
+    reiniciarMovimento() { movimentos.fill(undefined); meiaAltura = 0; ocultos=[]; },
+    sinalizarOcultos() { return ocultos; },
+    escalaTela() { return h/(2*Math.max(.20,meiaAltura)); },
+    desenhar(poses: Pose[], ativo = true) {
       if (morto || nord.contextoPerdido() || renderer.getContext().isContextLost()) { tela.hidden = true; return false; }
+      const agora = performance.now(), dtMs = ultimoQuadro && !document.hidden ? agora - ultimoQuadro : 0;
+      ultimoQuadro = document.hidden ? 0 : agora;
+      const dt = Math.min(.1,dtMs/1000), animar = ativo && !document.hidden;
+      enquadrar(poses, animar ? dt : 0);
       poses.forEach((p, i) => {
         const model = carros[i]; if (!model) return;
+        const mov = atualizarMovimentoMicro(movimentos[i],p,dt,animar,reduzir.matches); movimentos[i] = mov;
         model.porta.position.set(p.x - .5, alturaCarro(p.x, p.y), p.y - .5);
         model.porta.rotation.y = -p.angulo;
+        model.modelo.rotation.set(mov.rolagem,0,mov.arfagem);
+        model.porta.updateMatrixWorld(true);
+        POS_RODAS_MICRO.forEach((r,j)=>{
+          rodaObj.position.set(r.x,r.y,r.z);
+          rodaObj.rotation.set(0,r.frente?mov.esterco:0,mov.fase,"YXZ"); rodaObj.updateMatrix();
+          matrizRoda.multiplyMatrices(model.porta.matrixWorld,rodaObj.matrix);
+          pneus.setMatrixAt(i*4+j,matrizRoda); aros.setMatrixAt(i*4+j,matrizRoda);
+        });
         model.corpo.emissive.setHex(p.impacto > 5 ? 0x8e2215 : 0x000000);
         model.fogo.visible = p.turbo; model.rastro.visible = p.fora && !p.turbo;
       });
-      const agora = performance.now(), dtMs = ultimoQuadro && !document.hidden ? agora - ultimoQuadro : 0;
-      ultimoQuadro = document.hidden ? 0 : agora;
-      qualidade?.registrar(dtMs, !document.hidden); ajustarBuffer(dtMs || undefined);
+      pneus.instanceMatrix.needsUpdate=true; aros.instanceMatrix.needsUpdate=true;
+      qualidade?.registrar(dtMs, animar); ajustarBuffer(animar ? dtMs || undefined : undefined);
       // O pós já faz fallback direto recuperando o framebuffer; não tente renderizar novamente se falhar.
       const desenhou = pos ? pos.desenhar() : nord.desenhar(scene, camera);
       tela.hidden = !desenhou;
+      if(desenhou)detectarOcultos(poses);
       return desenhou;
     },
     telaPara(x: number, y: number) {
