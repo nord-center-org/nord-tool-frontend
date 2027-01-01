@@ -1,9 +1,14 @@
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
 import { criarHudCaos } from "./hudCaos";
+import {criarDesenhoCaos2D,criarMotorCaos2D,placarCaos,vagaCaos} from "./fallbackCaos";
+import { AREA_LUZ_CAOS, LUZ_CAOS, criarIluminacaoRuas, criarJanelasCaos } from "./luzCaos";
+import { criarNordRender } from "../../render/nordRender";
+import { ControleQualidade, PERFIS, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { criarPosNordRender, type PosNordRender } from "../../render/posNordRender";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
-  ENTREGAS_SOLO, PASSO_QUADRA, POSTOS, QUADRAS, RAIO_DERBY, RUA, TAMANHO, centro, novaPartidaCaos, passoCaos, pontosCaos,
+  PASSO_QUADRA, POSTOS, QUADRAS, RAIO_DERBY, RUA, TAMANHO, centro, novaPartidaCaos, passoCaos, pontosCaos,
   type Carro, type CidadeCaos, type EstadoCaos, type EventoCaos, type ModoCaos,
 } from "@/react-app/utils/games/caos";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -21,51 +26,60 @@ const ALTURA_FOLHA = 48 * 7;
 
 /** Motor do Fast and Furious (three.js): cidade em grade com prédios, praças, carros, viaturas, encomendas e postos. */
 export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCaos, cidade: CidadeCaos, ganchos: GanchosMotor): MotorJogo {
-  const tema = CIDADES_CAOS[cidade];
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const tema = CIDADES_CAOS[cidade], luz = LUZ_CAOS[cidade];
+  const criado = criarNordRender({ sombras: true, exposicao: 1.0, antialias: true });
+  if(!criado)return criarMotorCaos2D(caixa,vagas,modo,cidade,ganchos);
+  const nord = criado;
+  const renderer = nord.renderer;
   renderer.domElement.setAttribute("aria-label", "Cidade do Fast and Furious");
+  renderer.domElement.setAttribute("data-caos-render","3d");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);
   const cena = new THREE.Scene();
-  cena.background = new THREE.Color(tema.ceu);
-  cena.fog = new THREE.Fog(tema.ceu, 80, 260);
+  cena.background = new THREE.Color(luz.ceu);
+  const nevoa=new THREE.Fog(luz.nevoa,60,230);cena.fog=nevoa;
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 600);
-  cena.add(new THREE.HemisphereLight(tema.noite ? 0x6366f1 : 0xffffff, 0x334155, tema.noite ? 0.7 : 1.15));
-  const sol = new THREE.DirectionalLight(0xffffff, tema.noite ? 0.4 : 1.2);
-  sol.position.set(60, 120, 40);
+  cena.add(new THREE.HemisphereLight(tema.noite ? 0xcbdcff : 0xffffff, 0x526176, luz.ambiente));
+  const sol = new THREE.DirectionalLight(luz.corSol, luz.sol);
+  sol.position.set(TAMANHO / 2 + 45, 120, TAMANHO / 2 + 35);
+  sol.target.position.set(TAMANHO / 2, 0, TAMANHO / 2); cena.add(sol.target);
+  nord.sombrear(sol, AREA_LUZ_CAOS, 1024);
   cena.add(sol);
   const descartaveis: { dispose(): void }[] = [];
   const guardar = <T extends { dispose(): void }>(x: T) => { descartaveis.push(x); return x; };
 
   // Chão (calçadas), ruas e prédios/praças são montados por rodada (a cidade é sorteada).
-  const chao = new THREE.Mesh(guardar(new THREE.PlaneGeometry(TAMANHO + 80, TAMANHO + 80)), guardar(new THREE.MeshStandardMaterial({ color: tema.chao, roughness: 1 })));
+  const chao = new THREE.Mesh(guardar(new THREE.PlaneGeometry(TAMANHO + 80, TAMANHO + 80)), guardar(new THREE.MeshStandardMaterial({ color: luz.chao, roughness: 1 })));
   chao.rotation.x = -Math.PI / 2; chao.position.set(TAMANHO / 2, -0.01, TAMANHO / 2);
-  cena.add(chao);
-  const matRua = guardar(new THREE.MeshStandardMaterial({ color: tema.asfalto, roughness: 0.95 }));
+  chao.receiveShadow = true; cena.add(chao);
+  const matRua = guardar(new THREE.MeshStandardMaterial({ color: luz.asfalto, roughness: luz.molhado ? .3 : .85, metalness: luz.molhado ? .15 : 0 }));
   for (let k = 0; k <= QUADRAS; k++) {
     for (const vertical of [true, false]) {
       const r = new THREE.Mesh(guardar(new THREE.PlaneGeometry(vertical ? RUA : TAMANHO + RUA, vertical ? TAMANHO + RUA : RUA)), matRua);
       r.rotation.x = -Math.PI / 2;
       r.position.set(vertical ? k * PASSO_QUADRA : TAMANHO / 2, 0.01, vertical ? TAMANHO / 2 : k * PASSO_QUADRA);
-      cena.add(r);
+      r.receiveShadow = true; cena.add(r);
     }
   }
+  const iluminacao = criarIluminacaoRuas(cidade); cena.add(iluminacao.grupo);
+  let janelas: ReturnType<typeof criarJanelasCaos> | null = null;
   const grupoCidade = new THREE.Group();
   cena.add(grupoCidade);
   const geoCaixa = guardar(new THREE.BoxGeometry(1, 1, 1));
-  const matsPredio = tema.predios.map(c => guardar(new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, emissive: tema.noite ? "#fde68a" : "#000000", emissiveIntensity: tema.noite ? 0.08 : 0 })));
+  const matsPredio = tema.predios.map(c => guardar(new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, emissive: tema.noite ? "#172c44" : "#000000", emissiveIntensity: tema.noite ? 0.12 : 0 })));
   const matPraca = guardar(new THREE.MeshStandardMaterial({ color: "#4d7c0f", roughness: 1 }));
   const matArvore = guardar(new THREE.MeshStandardMaterial({ color: "#166534" }));
   const geoArvore = guardar(new THREE.ConeGeometry(1.2, 3.5, 7));
+  const anelArena=modo==="derby"?new THREE.Mesh(guardar(new THREE.TorusGeometry(RAIO_DERBY+1,.8,8,64)),guardar(new THREE.MeshStandardMaterial({color:"#f59e0b",emissive:"#b45309"}))):null;
+  if(anelArena){anelArena.rotation.x=-Math.PI/2;anelArena.position.set(centro.x,.6,centro.z);}
   function montarCidade(e: EstadoCaos) {
-    grupoCidade.clear();
+    janelas?.destruir(); grupoCidade.clear();
+    janelas = criarJanelasCaos(e.predios, cidade); grupoCidade.add(janelas.malha);
     e.predios.forEach((p, k) => {
       const m = new THREE.Mesh(geoCaixa, matsPredio[k % matsPredio.length]);
       m.scale.set(p.x1 - p.x0, p.altura, p.z1 - p.z0);
       m.position.set((p.x0 + p.x1) / 2, p.altura / 2, (p.z0 + p.z1) / 2);
-      grupoCidade.add(m);
+      m.castShadow = true; m.receiveShadow = true; grupoCidade.add(m);
     });
     e.pracas.forEach((praca, k) => {
       if (!praca) return;
@@ -73,14 +87,10 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
       const m = new THREE.Mesh(geoCaixa, matPraca);
       m.scale.set(PASSO_QUADRA - RUA, 0.1, PASSO_QUADRA - RUA);
       m.position.set(i * PASSO_QUADRA + PASSO_QUADRA / 2, 0.03, j * PASSO_QUADRA + PASSO_QUADRA / 2);
-      grupoCidade.add(m);
+      m.castShadow = true; m.receiveShadow = true; grupoCidade.add(m);
       if (modo !== "derby") for (const [dx, dz] of [[-4, -4], [4, 4], [4, -4]]) { const a = new THREE.Mesh(geoArvore, matArvore); a.position.set(m.position.x + dx, 1.75, m.position.z + dz); grupoCidade.add(a); }
     });
-    if (modo === "derby") {
-      const anel = new THREE.Mesh(guardar(new THREE.TorusGeometry(RAIO_DERBY + 1, 0.8, 8, 64)), guardar(new THREE.MeshStandardMaterial({ color: "#f59e0b", emissive: "#b45309" })));
-      anel.rotation.x = Math.PI / 2; anel.position.set(centro.x, 0.6, centro.z);
-      grupoCidade.add(anel);
-    }
+    if(anelArena)grupoCidade.add(anelArena);
   }
 
   // Carros: carroceria e cabine; jogadores na cor da vaga com o avatar, viatura com sirene, sucata enferrujada.
@@ -93,6 +103,7 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     const g = new THREE.Group();
     const corpo = new THREE.Mesh(geoCorpo, mat); corpo.position.y = 0.55;
     const cabine = new THREE.Mesh(geoCabine, matVidro); cabine.position.set(-0.2, 1.15, 0);
+    corpo.castShadow = cabine.castShadow = true; corpo.receiveShadow = cabine.receiveShadow = true;
     g.add(corpo, cabine);
     cena.add(g);
     return g;
@@ -132,11 +143,10 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
   };
 
   // Câmera: atrás do próprio carro no celular ou com uma pessoa só; senão, a cidade (ou a arena do derby) de cima.
-  const minhas = vagas.map((v, i) => ({ v, i })).filter(({ v }) => v.privada);
-  const humanos = vagas.map((v, i) => ({ v, i })).filter(({ v }) => !v.bot && v.controle === undefined);
-  const seguir = minhas.length === 1 ? minhas[0].i : humanos.length === 1 && vagas.filter(v => !v.bot).length === 1 ? humanos[0].i : -1;
+  const seguir=vagaCaos(vagas);
   const posCamera = new THREE.Vector3(), olhar = new THREE.Vector3();
   const hud = seguir >= 0 ? criarHudCaos(caixa, seguir) : null;
+  let fallback:ReturnType<typeof criarDesenhoCaos2D>|null=null;
 
   let estado: EstadoCaos | null = null;
   let pendentes: unknown[] = [];
@@ -157,11 +167,31 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     }
   }
 
-  function redimensionar() {
+  let pos: PosNordRender | null = null, ultimoQuadro = 0;
+  const reiniciarMedicao = () => { ultimoQuadro = 0; };
+  document.addEventListener("visibilitychange", reiniciarMedicao);
+  let armazenamento: Storage | null = null;
+  try { armazenamento = window.localStorage; } catch { /* ambiente privado */ }
+  const ajustarPerfil = (nivel: NivelQualidade) => {
+    nord.definirPerfil(PERFIS[nivel], cena);
+    iluminacao.definirBrilho(nivel !== "baixa");
+    try { pos?.definirNivel(nivel); } catch { pos?.destruir(); pos = null; }
+  };
+  const qualidade = new ControleQualidade(armazenamento,
+    chaveAparelho(navigator.userAgent, screen.width, screen.height, window.devicePixelRatio || 1), ajustarPerfil);
+  ajustarPerfil(qualidade.nivel);
+  try { pos = criarPosNordRender(nord, cena, camera, qualidade.nivel, { cor: luz.cor, bloom: { forca: .23, raio: .22, limiar: 1.05 }, vinheta: { forca: .12, suavidade: .35 } }); }
+  catch { pos = null; }
+  function atualizarTamanho(dtMs?: number) {
     const w = Math.max(1, caixa.clientWidth - 8), h = Math.max(1, caixa.clientHeight - 8);
-    renderer.setSize(w, h);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    fallback?.redimensionar();
+    if (!nord.contextoPerdido()&&nord.ajustar(w, h, dtMs)) {
+      renderer.domElement.style.width = w + "px"; renderer.domElement.style.height = h + "px";
+      camera.aspect = w / h; camera.updateProjectionMatrix(); pos?.redimensionar(w, h);
+    }
+  }
+  function redimensionar() {
+    atualizarTamanho();
   }
   redimensionar();
   const guardarAnteriores = (e: EstadoCaos) => e.carros.forEach((c, i) => Object.assign(jogadores[i], { x: c.x, z: c.z, ang: c.ang }));
@@ -172,7 +202,7 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
   };
 
   return {
-    slot: criarSlotNativo("caos", [modo, cidade], vagas, () => ({ estado, tempo, tremor }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; pendentes = []; }),
+    slot: criarSlotNativo("caos", [modo, cidade], vagas, () => ({ estado, tempo, tremor }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; pendentes = []; if(estado){montarCidade(estado);guardarAnteriores(estado);outros.forEach(o=>cena.remove(o.g));outros.clear();} }),
     iniciarRodada() {
       estado = novaPartidaCaos({ modo, cidade, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = [];
@@ -243,6 +273,10 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
       } else {
         const ext = modo === "derby" ? RAIO_DERBY * 2.3 : TAMANHO + 10, alvo = modo === "derby" ? centro : { x: TAMANHO / 2, z: TAMANHO / 2 };
         const d = (ext / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, camera.aspect))) * 0.8;
+        // O enquadramento geral é mais distante em retrato: névoa acompanha a câmera, não esconde o campo inteiro.
+        nevoa.near=d+80;nevoa.far=d+250;
+        const far=Math.max(600,d+ext*3);
+        if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
         camera.position.set(alvo.x, d * 0.85, alvo.z + d * 0.5);
         camera.lookAt(alvo.x, 0, alvo.z + 3);
       }
@@ -253,26 +287,23 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
         (f.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.8 - f.t);
         if (f.t > 0.8) { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); fumacas.splice(k, 1); }
       }
-      renderer.render(cena, camera);
+      const agora = performance.now(), dtMs = ultimoQuadro && !document.hidden ? Math.max(0, agora - ultimoQuadro) : 0;
+      ultimoQuadro = document.hidden ? 0 : agora;
+      qualidade.registrar(dtMs, !document.hidden); atualizarTamanho(dtMs || undefined);
+      let visivel=false;
+      if(!nord.contextoPerdido()){
+        try{visivel=pos?.desenhar()??false;}catch{pos?.destruir();pos=null;}
+        if(!visivel)visivel=nord.desenhar(cena,camera);
+      }
+      if(visivel){renderer.domElement.style.display="";if(fallback)fallback.tela.style.display="none";}
+      else{
+        renderer.domElement.style.display="none";
+        fallback??=criarDesenhoCaos2D(caixa,cidade,seguir);
+        fallback.tela.style.display="";fallback.desenhar(e,tempo);
+      }
       hud?.desenhar(e, fase === "jogando" || fase === "contagem");
     },
-    placar() {
-      const e = estado;
-      if (!e) return { tempo: 0, jogadores: [] };
-      const solo = e.carros.length === 1;
-      const restante = modo === "corrida" ? Math.floor(e.passo / 60) : Math.max(0, Math.ceil((e.meta - e.passo) / 60));
-      return {
-        tempo: restante,
-        alerta: modo !== "corrida" && e.meta - e.passo < 20 * 60,
-        jogadores: e.carros.map(c => ({
-          vivo: !c.fora,
-          texto: modo === "fuga" ? (c.fora ? "preso" : `${"⭐".repeat(e.estrelas)} · ${Math.round(c.pontos)} pts`)
-            : modo === "entregas" ? `📦 ${c.entregas}${solo ? `/${ENTREGAS_SOLO}` : ""}${c.carga !== null ? " · levando" : ""} · ${Math.round(c.pontos)} pts`
-            : modo === "derby" ? (c.fora ? "destruído" : `🔧 ${Math.round(c.lataria)}%`)
-            : c.tempo !== null ? `🏁 ${Math.floor(c.tempo / 60)}s` : `posto ${c.posto + 1}/${POSTOS}`,
-        })),
-      };
-    },
+    placar(){return placarCaos(estado);},
     redimensionar,
     quadro() { return estado ? serializar({ ...estado, eventos: [] }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
@@ -289,9 +320,9 @@ export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: M
     destruir() {
       fumacas.forEach(f => (f.m.material as THREE.Material).dispose());
       descartaveis.forEach(d => d.dispose());
-      renderer.dispose();
-      renderer.domElement.remove();
-      hud?.destruir();
+      document.removeEventListener("visibilitychange", reiniciarMedicao);
+      pos?.destruir(); janelas?.destruir(); iluminacao.destruir(); sol.shadow.dispose(); nord.destruir();
+      fallback?.destruir();hud?.destruir();
     },
   };
 }
