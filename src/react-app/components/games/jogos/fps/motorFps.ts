@@ -1,3 +1,4 @@
+import {AntecipacaoGiro} from "@/react-app/utils/games/antecipacaoGiro";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
 import type { Entrada } from "@/react-app/utils/games/bombas";
@@ -72,6 +73,7 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
   // Mira no centro (só na primeira pessoa).
   const mira = document.createElement("div");
   mira.setAttribute("aria-hidden", "true");
+  mira.dataset.miraCanonica="true";
   mira.style.cssText = "position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;pointer-events:none;border:2px solid rgba(255,255,255,.85);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.4);display:none";
   if (getComputedStyle(caixa).position === "static") caixa.style.position = "relative";
   caixa.appendChild(mira);
@@ -181,6 +183,7 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
   // Câmera: primeira pessoa quando esta tela é de uma pessoa só (o celular dela ou só um humano aqui).
   const minhas = vagas.map((v, i) => ({ v, i })).filter(({ v }) => v.privada);
   const humanos = vagas.map((v, i) => ({ v, i })).filter(({ v }) => !v.bot && v.controle === undefined);
+  const antecipacao = new AntecipacaoGiro();
   const seguir = minhas.length === 1 ? minhas[0].i : humanos.length === 1 && vagas.filter(v => !v.bot).length === 1 ? humanos[0].i : -1;
 
   let estado: EstadoFps | null = null;
@@ -251,8 +254,9 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
   const lerpAng = (a: number, b: number, f: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
 
   return {
-    slot: criarSlotNativo("fps", [modo, mapa], vagas, () => ({ estado, tempo, tremor, coice, dano }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; coice = novo.coice; dano = novo.dano; pendentes = []; }),
+    slot: criarSlotNativo("fps", [modo, mapa], vagas, () => ({ estado, tempo, tremor, coice, dano }), novo => { antecipacao.zerar();estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; coice = novo.coice; dano = novo.dano; pendentes = []; }),
     iniciarRodada() {
+      antecipacao.zerar();
       estado = novaPartidaFps({ modo, mapa, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = [];
       faiscas.splice(0).forEach(f => { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); });
@@ -273,6 +277,8 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
       if (!e) return;
       tempo += dt;
       const primeira = seguir >= 0 && e.soldados[seguir]?.vivo;
+      const giroVisual=antecipacao.atualizar(ganchos.direcaoVisual?.(),dt,.055,!!primeira&&minhas.length===1&&fase==="jogando"&&!e.terminado&&!ganchos.acessibilidade?.().movimento&&(ganchos.entradaAtiva?.()??true));
+      mira.dataset.giroVisual=String(giroVisual);
       e.soldados.forEach((s, i) => {
         const v = visualDe(i, e);
         v.g.visible = s.vivo && !(primeira && i === seguir);
@@ -302,12 +308,21 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
       if (primeira) {
         const s = e.soldados[seguir], v = visuais[seguir];
         const x = v.x + (s.x - v.x) * alfa, y = v.y + (s.y - v.y) * alfa, z = v.z + (s.z - v.z) * alfa;
-        const ang = lerpAng(v.ang, s.ang, alfa);
+        const ang = lerpAng(v.ang, s.ang, alfa)+giroVisual;
         const olho = s.deslizaAte > e.passo ? 0.8 : 1.5;
         const balanco = s.noChao ? Math.sin(tempo * 10) * 0.03 : 0;
         camera.position.set(x + (Math.random() - 0.5) * tremor, y + olho + balanco, z + (Math.random() - 0.5) * tremor);
         camera.rotation.set(0, 0, 0);
         camera.lookAt(x + Math.cos(ang) * 10, y + olho + Math.sin(s.pitch) * 3 * Math.max(0, coice), z + Math.sin(ang) * 10);
+        if(minhas.length===1){
+          // A câmera pode antecipar o giro, mas o retículo aponta para a orientação do último quadro autoritativo.
+          // Não promete o ponto exato do tiro (o motor tem assistência e dispersão) nem muda o estado do soldado.
+          camera.updateMatrixWorld();
+          const alvoCanonico=new THREE.Vector3(camera.position.x+Math.cos(s.ang)*20,camera.position.y,camera.position.z+Math.sin(s.ang)*20).project(camera);
+          const visivel=Number.isFinite(alvoCanonico.x)&&Number.isFinite(alvoCanonico.y)&&Math.abs(alvoCanonico.x)<=1&&Math.abs(alvoCanonico.y)<=1&&alvoCanonico.z>=-1&&alvoCanonico.z<=1;
+          mira.style.display=visivel?"block":"none";
+          if(visivel){mira.style.left=`${50+alvoCanonico.x*50}%`;mira.style.top=`${50-alvoCanonico.y*50}%`;}
+        }else{mira.style.left="50%";mira.style.top="50%";}
         armaFp.material = matArma[s.arma];
         armaFp.position.z = -0.5 + coice * 0.06;
         armaFp.scale.set(1, 1, s.arma === "sniper" ? 1.6 : s.arma === "rifle" ? 1.3 : 1);
@@ -366,6 +381,7 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
       if (!e || !Array.isArray(e.soldados) || !Array.isArray(e.alturas)) return;
       if (estado) guardarAnteriores(estado); else guardarAnteriores(e);
       const novo = !estado || estado.alturas.join() !== e.alturas.join();
+      if(novo||estado&&e.passo<estado.passo)antecipacao.zerar();
       estado = e;
       e.eventos = eventos.map(x => desserializar(x)) as EventoFps[];
       if (novo) { montarArena(e); montarObjetos(e); }
