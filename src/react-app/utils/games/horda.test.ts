@@ -156,3 +156,36 @@ test("Infinito: colosso em cada quinta onda sem encerrar a partida na meta clás
   passoHorda(e,[P]);
   assert.equal(e.onda,10);assert.equal(e.zumbis[0]?.tipo,"chefe");
 });
+
+
+test("Horda: sessão nova escolhe regras FPS antes da apresentação; partida legada não muda", () => {
+  const jogadores = [{ bot: null }, { bot: null }];
+  const legado = novaPartidaHorda({ modo: "ondas", semente: 93, jogadores });
+  const fps = novaPartidaHorda({ modo: "ondas", semente: 93, jogadores, regrasFps: true });
+  assert.equal(legado.suprimentos, undefined);
+  assert.deepEqual(fps.suprimentos, []);
+  const semRng = (e: EstadoHorda) => ({ ...e, sorteio: null });
+  assert.deepEqual({ ...semRng(fps), suprimentos: undefined }, { ...semRng(legado), suprimentos: undefined });
+  const mapa = novaPartidaHorda({ modo: "ondas", semente: 93, jogadores, regrasFps: true });
+  for (let i = 0; i < 120; i++) {
+    passoHorda(fps, [{ ...P, fps: { rumo: 0, elevação: 0 } }, P]);
+    passoHorda(mapa, [{ ...P, fps: { rumo: 0, elevação: 0, tatico: true } }, P]);
+  }
+  assert.deepEqual(semRng(fps), semRng(mapa));
+});
+
+test("Last Horde: três climas originais, névoa controlada e clarão só por evento", async () => {
+  const {LUZ_HORDA,quadroLuzHorda,pixelsBrumaHorda,BRUMA_W,BRUMA_H}=await import("../../components/games/jogos/horda/luzHorda.ts");
+  assert.equal(new Set(Object.values(LUZ_HORDA).map(x=>x.clima)).size,3);
+  assert.equal(new Set(Object.values(LUZ_HORDA).map(x=>x.densidade)).size,3);
+  for(const clima of ["bairro","fazenda","hospital"] as const){
+    const q=quadroLuzHorda(clima,false,0,0),onda=quadroLuzHorda(clima,true,0,0);
+    assert.ok(onda.densidade>q.densidade);
+    assert.ok(q.interior>0&&q.lanterna>0);
+    assert.ok(quadroLuzHorda(clima,true,0,1).lanterna>onda.lanterna);
+    assert.deepEqual(quadroLuzHorda(clima,false,NaN,NaN),q);
+    const a=pixelsBrumaHorda(clima,0),b=pixelsBrumaHorda(clima,1);
+    assert.equal(a.length,BRUMA_W*BRUMA_H*4); assert.equal(a[3],0);
+    assert.deepEqual(a,pixelsBrumaHorda(clima,0)); assert.notDeepEqual(a,b);
+  }
+});
