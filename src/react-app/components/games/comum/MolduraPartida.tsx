@@ -23,6 +23,8 @@ import PainelControles from "../entrada/PainelControles";
 import PainelVagasGamepad from "../entrada/PainelVagasGamepad";
 import ControleVirtual from "../entrada/ControleVirtual";
 import { CORES_JOGADORES } from "../central/sprites";
+import HudVagasNord from "./HudVagasNord";
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 
 /** Uma vaga da partida: bot, quem está na tela (teclado/toque) ou um celular da sala ({@code controle} = vaga na sala). */
 export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Identidade interna da vaga remota, nunca enviada no espelho. */ idRemoto?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; gamepadToken?:string; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
@@ -117,6 +119,8 @@ interface Props {
   umaRodada?: boolean;
   telaLimpa?: boolean;
   placarSobreposto?: boolean;
+  /** HUD compacto de oito vagas, opt-in por jogo. */
+  hudVagasCompacto?: boolean;
   contagemNoMotor?: boolean;
   controlesNaMesa?: boolean;
 }
@@ -126,7 +130,7 @@ interface Props {
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, criarMotor, onSair, onFim, avisoFim, acaoFim,
   subtitulo, remotas, botTemporario, slotsBloqueados, slotsMotivo, latencias=[], onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
-  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, contagemNoMotor = false, controlesNaMesa = false,
+  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, hudVagasCompacto = false, contagemNoMotor = false, controlesNaMesa = false,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorJogo | null>(null);
@@ -357,7 +361,7 @@ export default function MolduraPartida({
     if (pausadoRef.current) som.pararMusica(); else if (bpm > 0) som.tocarMusica(bpm);
   };
   const tempo = placar ? `${Math.floor(placar.tempo / 60)}:${String(placar.tempo % 60).padStart(2, "0")}` : "--:--";
-  const nomeVencedor = ultimo ? (ultimo.time !== null && ultimo.time !== undefined ? `Time ${ultimo.time === 0 ? "Ímpar (P1, P3…)" : "Par (P2, P4…)"}` : ultimo.vencedor !== null ? `P${ultimo.vencedor + 1} · ${vagas[ultimo.vencedor].nome}` : "Empate") : "";
+  const nomeVencedor = ultimo ? (ultimo.time !== null && ultimo.time !== undefined ? `Time ${ultimo.time === 0 ? "Ímpar (P1, P3…)" : "Par (P2, P4…)"}` : ultimo.vencedor !== null ? (hudVagasCompacto?nomeDaVagaJogo(vagas,ultimo.vencedor):`P${ultimo.vencedor + 1} · ${vagas[ultimo.vencedor].nome}`) : "Empate") : "";
   const campeao = vitorias.findIndex(v => v >= metaVitorias);
 
   const adaptador = motor.current?.slot;
@@ -406,6 +410,7 @@ export default function MolduraPartida({
         </button>
       </header>
 
+      {hudVagasCompacto?<HudVagasNord vagas={vagas} placar={placar?.jogadores} vitorias={vitorias} mostrarVitorias={!solo&&!cooperativoContinuo}/>:<>
       <ul className="flex gap-1.5 overflow-x-auto px-3 pb-2 sm:px-4" aria-label="Jogadores">
         {vagas.map((v, i) => {
           const j = placar?.jogadores[i];
@@ -419,7 +424,7 @@ export default function MolduraPartida({
             </li>
           );
         })}
-      </ul></>}
+      </ul></>}</>}
       {telaLimpa && <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog"
         onClick={abrirAjustes}
         className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-950/55 text-white hover:bg-slate-900 focus-visible:ring-2 focus-visible:ring-rose-300">
@@ -427,9 +432,10 @@ export default function MolduraPartida({
       </button>}
       {telaLimpa && placarSobreposto && <div data-games-placar className="pointer-events-none absolute left-2 right-16 top-[max(.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-1 text-xs">
         <span className="rounded-md bg-slate-950/80 px-2 py-1 font-mono font-bold tabular-nums" aria-label="Tempo restante">{tempo}</span>
+        {hudVagasCompacto?<HudVagasNord sobreposto vagas={vagas} placar={placar?.jogadores} vitorias={vitorias} mostrarVitorias={!solo&&!cooperativoContinuo}/>:<>
         {placar?.jogadores.map((j, i) => j?.texto && <span key={i} className="rounded-md bg-slate-950/80 px-2 py-1 font-semibold" style={{ borderBottom: "2px solid " + CORES_JOGADORES[i] }}>
           P{i + 1}: {j.texto}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}
-        </span>)}
+        </span>)}</>}
       </div>}
       <div className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${telaLimpa ? "" : "px-2"}`}>
         <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: `${tamanho}%`, height: `${tamanho}%` }} />
@@ -457,7 +463,7 @@ export default function MolduraPartida({
                   <div className="mx-auto mt-3 w-24 rounded-2xl p-1" style={{ background: CORES_JOGADORES[campeao] }}>
                     <Avatar config={vagas[campeao].avatar} tamanho={88} />
                   </div>
-                  <p className="mt-3 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.venceu : `🏆 P${campeao + 1} venceu!`}</p>
+                  <p className="mt-3 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.venceu : (hudVagasCompacto?`🏆 ${nomeDaVagaJogo(vagas,campeao)} venceu!`:`🏆 P${campeao + 1} venceu!`)}</p>
                   <p className="text-sm text-slate-500">{vagas[campeao].nome}</p>
                 </>
               ) : (
@@ -473,7 +479,7 @@ export default function MolduraPartida({
                   {vagas.map((v, i) => ({ v, i })).sort((a, b) => vitorias[b.i] - vitorias[a.i]).map(({ v, i }) => (
                     <li key={i} className="flex items-center gap-2">
                       <span className="h-3 w-3 rounded-full" style={{ background: CORES_JOGADORES[i] }} />
-                      <span className="font-bold">P{i + 1}</span><span className="truncate text-slate-500">{v.nome}</span>
+                      {hudVagasCompacto?<span className="min-w-0 truncate font-bold" title={nomeDaVagaJogo(vagas,i)}>{nomeDaVagaJogo(vagas,i)}</span>:<><span className="font-bold">P{i + 1}</span><span className="truncate text-slate-500">{v.nome}</span></>}
                       <span className="ml-auto font-black tabular-nums">{"★".repeat(vitorias[i]) || "–"}</span>
                     </li>
                   ))}

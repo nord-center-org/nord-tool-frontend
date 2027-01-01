@@ -207,18 +207,31 @@ function colidirCenario(e: EstadoCaos, c: Carro): number {
   return batida;
 }
 
+/** O mesmo volante por teclado, gamepad e celular; eixos independentes permitem frear virando.
+ * A direção discreta continua valendo para bots, clientes antigos e toque rápido.
+ */
+export function entradaCaos(ent:Entrada):{vira:number;freio:boolean}{
+  const digitalX=ent.direcao==="esquerda"?-1:ent.direcao==="direita"?1:0;
+  const digitalY=ent.direcao==="baixo"?1:ent.direcao==="cima"?-1:0;
+  const par=typeof ent.eixoX==="number"&&Number.isFinite(ent.eixoX)&&typeof ent.eixoY==="number"&&Number.isFinite(ent.eixoY);
+  const usar=par; // Um vetor zero explícito é neutro, não reativa uma direção envelhecida.
+  const x=usar?Math.max(-1,Math.min(1,ent.eixoX!)):digitalX;
+  const y=usar?Math.max(-1,Math.min(1,ent.eixoY!)):digitalY;
+  return {vira:x,freio:y>.4};
+}
 function dirigir(e: EstadoCaos, c: Carro, ent: Entrada) {
   if (c.fora) return;
-  const nitro = ent.a && c.nitro > 0.02 && ent.direcao !== "baixo";
+  const {vira,freio}=entradaCaos(ent);
+  const nitro = ent.a && c.nitro > 0.02 && !freio;
   c.derrapando = ent.b && Math.abs(c.vel) > VEL_MAX * 0.4;
   if (nitro) { c.nitro = Math.max(0, c.nitro - 1 / 150); if (e.passo % 20 === 0 && c.papel === "jogador") e.eventos.push({ tipo: "nitro", jogador: c.id }); }
   else c.nitro = Math.min(1, c.nitro + 1 / 900);
   const max = VEL_MAX * (nitro ? 1.5 : 1) * (c.papel === "policia" ? [0, 0.8, 0.87, 0.93, 0.98, 1.02][e.estrelas] : 1);
-  // Acelera sozinho (a entrada tem uma direção por vez: virar não pode impedir de acelerar); ↓ freia e dá ré.
-  if (ent.direcao === "baixo") c.vel = Math.max(-VEL_MAX * 0.4, c.vel - 0.012);
+  // Acelera sozinho; freio/ré e esterço são independentes.
+  if (freio) c.vel = Math.max(-VEL_MAX * 0.4, c.vel - 0.012);
   else c.vel += (max - c.vel) * (nitro ? 0.05 : 0.025);
   if (c.derrapando) c.vel *= 0.985;
-  const vira = ent.direcao === "esquerda" ? -1 : ent.direcao === "direita" ? 1 : 0;
+
   c.ang = angulo(c.ang + vira * (c.derrapando ? 0.09 : 0.06) * Math.min(1, Math.abs(c.vel) / (VEL_MAX * 0.5)) * Math.sign(c.vel || 1));
   c.x += Math.cos(c.ang) * c.vel; c.z += Math.sin(c.ang) * c.vel;
   const b = colidirCenario(e, c);
