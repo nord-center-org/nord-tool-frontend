@@ -1,3 +1,4 @@
+import {contratoConfere,mesmaIdentidadeSala,ERRO_CONTRATO,type ContratoSala} from "@/react-app/utils/games/contratoSala";
 import {criarMedidorLatenciaWilddraw} from "@/react-app/utils/games/previsaoRedeWilddraw";
 import { API_BASE } from "@/react-app/config/api";
 import { salasService, type GameSala } from "@/react-app/services/GamesService";
@@ -19,6 +20,9 @@ export class ClienteSala {
   private ws: WebSocket | null = null;
   private tentativas = 0;
   private ping: number | undefined;
+  private saudacao: number | undefined;
+  private pronto=false;
+  private contratoConhecido:ContratoSala|undefined;
   private sequenciaWilddraw=0;
   private readonly medidorWilddraw=criarMedidorLatenciaWilddraw();
   private espera: number | undefined;
@@ -36,37 +40,44 @@ export class ClienteSala {
   }
 
   private abrir() {
+    if(!mesmaIdentidadeSala(this.ingresso,this.ingresso)||!contratoConfere(this.contratoConhecido,this.ingresso.contrato,this.ingresso.jogo)){this.fechar();this.aoEstado("fechada",ERRO_CONTRATO);return;}
     this.aoEstado(this.tentativas ? "reconectando" : "conectando");
     const ws = new WebSocket(urlDoSocket(API_BASE, window.location.origin, this.ingresso.bilhete));
-    this.ws = ws;
-    ws.onopen = () => {
+    this.ws=ws;this.pronto=false;
+    ws.onopen=()=>{
       if(this.ws!==ws||this.encerrado)return;
-      this.tentativas = 0;
-      this.aoEstado("conectado");
-      window.clearInterval(this.ping);
-      this.sequenciaWilddraw=0;this.medidorWilddraw.limpar();this.aoLatenciaWilddraw?.(null);
-      if(this.ingresso.jogo==="limiar"){
-        const medir=()=>{const agora=performance.now();this.aoLatenciaWilddraw?.(this.medidorWilddraw.valor(agora));this.enviar({t:"ping",n:this.medidorWilddraw.solicitar(agora)});};
-        medir();this.ping=window.setInterval(medir,5000);
-      }else this.ping = window.setInterval(() => this.enviar({ t: "ping" }), PING_MS);
+      window.clearTimeout(this.saudacao);
+      this.saudacao=window.setTimeout(()=>{if(this.ws===ws&&!this.pronto&&!this.encerrado)ws.close();},8000);
     };
     ws.onmessage = ev => {
       if(this.ws!==ws||this.encerrado)return;
       let m: MensagemSala | null = null;
       try { m = JSON.parse(String(ev.data)) as MensagemSala; } catch { /* mensagem estragada: ignora */ }
       if (!m || typeof m.t !== "string" || this.ws!==ws || this.encerrado) return;
-      if (m.t==="sala" && m.anfitriao===true && this.ingresso.anfitriao && this.ingresso.jogo==="limiar") salaAnfitriaoWilddraw.confirmar(this.donoWilddraw,this.ingresso.codigo);
+      if(m.t==="sala"){
+        if(!mesmaIdentidadeSala(this.ingresso,{codigo:m.codigo,jogo:m.jogo,vaga:m.vaga})||!contratoConfere(this.ingresso.contrato,m.contrato,this.ingresso.jogo)){this.fechar();this.aoEstado("fechada",ERRO_CONTRATO);return;}
+        if(this.pronto)return;
+        this.contratoConhecido=(m.contrato??this.ingresso.contrato) as ContratoSala|undefined;
+        this.pronto=true;this.tentativas=0;window.clearTimeout(this.saudacao);window.clearInterval(this.ping);
+        this.sequenciaWilddraw=0;this.medidorWilddraw.limpar();this.aoLatenciaWilddraw?.(null);
+        if(m.anfitriao===true&&this.ingresso.anfitriao&&this.ingresso.jogo==="limiar")salaAnfitriaoWilddraw.confirmar(this.donoWilddraw,this.ingresso.codigo);
+        this.aoEstado("conectado");
+        if(this.ingresso.jogo==="limiar"){
+          const medir=()=>{const agora=performance.now();this.aoLatenciaWilddraw?.(this.medidorWilddraw.valor(agora));this.enviar({t:"ping",n:this.medidorWilddraw.solicitar(agora)});};
+          medir();this.ping=window.setInterval(medir,5000);
+        }else this.ping=window.setInterval(()=>this.enviar({t:"ping"}),PING_MS);
+      }else if(!this.pronto&&m.t!=="fechada")return;
       if(m.t==="pong"&&this.ingresso.jogo==="limiar"&&this.medidorWilddraw.receber(m.n,performance.now()))this.aoLatenciaWilddraw?.(this.medidorWilddraw.valor(performance.now()));
       if (m.t === "fechada") {
         salaAnfitriaoWilddraw.liberar(this.donoWilddraw);
-        this.encerrado = true;window.clearInterval(this.ping);window.clearTimeout(this.espera);
+        this.encerrado=true;this.pronto=false;window.clearInterval(this.ping);window.clearTimeout(this.espera);window.clearTimeout(this.saudacao);
         this.aoEstado("fechada", typeof m.motivo === "string" ? m.motivo : undefined);
       }
       this.aoMensagem(m);
     };
     ws.onclose = ev => {
       if (this.ws !== ws || this.encerrado) return;
-      window.clearInterval(this.ping);this.medidorWilddraw.limpar();this.aoLatenciaWilddraw?.(null);
+      this.pronto=false;window.clearTimeout(this.saudacao);window.clearInterval(this.ping);this.medidorWilddraw.limpar();this.aoLatenciaWilddraw?.(null);
       salaAnfitriaoWilddraw.liberar(this.donoWilddraw);
       if (ev.reason === "Conectado em outro aparelho" || ev.reason === "Saiu da sala") {
         this.encerrado = true;
@@ -89,8 +100,9 @@ export class ClienteSala {
       try {
         const novo = await salasService.entrar(this.ingresso.codigo);
         if (!novo) throw new Error("sem ingresso");
-        this.ingresso = novo;
-        if (!this.encerrado) this.abrir();
+        if(this.encerrado)return;
+        if(!mesmaIdentidadeSala(this.ingresso,novo)||!contratoConfere(this.contratoConhecido,novo.contrato,novo.jogo)){this.fechar();this.aoEstado("fechada",ERRO_CONTRATO);return;}
+        this.ingresso=novo;this.abrir();
       } catch (e) {
         // Sala que não existe mais não volta.
         if (String((e as Error)?.message ?? "").includes("não encontrada")) {
@@ -104,12 +116,12 @@ export class ClienteSala {
   }
 
   enviar(m: MensagemSala) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(this.ingresso.jogo==="limiar"&&m.t==="entrada"?{...m,n:this.sequenciaWilddraw++}:m));
+    if (!this.encerrado&&this.pronto&&this.ws?.readyState===WebSocket.OPEN) this.ws.send(JSON.stringify(this.ingresso.jogo==="limiar"&&m.t==="entrada"?{...m,n:this.sequenciaWilddraw++}:m));
   }
 
   /** Checkpoint casual em fragmentos pequenos; pula se o socket estiver congestionado. */
   enviarCheckpointWilddraw(mensagens:readonly MensagemSala[]){
-    const ws=this.ws;if(this.encerrado||this.ingresso.jogo!=="limiar"||!this.ingresso.anfitriao||ws?.readyState!==WebSocket.OPEN||ws.bufferedAmount>64*1024||mensagens.length>46)return false;
+    const ws=this.ws;if(this.encerrado||!this.pronto||this.ingresso.jogo!=="limiar"||!this.ingresso.anfitriao||ws?.readyState!==WebSocket.OPEN||ws.bufferedAmount>64*1024||mensagens.length>46)return false;
     const textos=mensagens.map(m=>JSON.stringify(m));
     if(textos.some(t=>t.length>48*1024)||textos.reduce((n,t)=>n+t.length,0)>1_200_000)return false;
     try{for(const t of textos)ws.send(t);return true;}catch{return false;}
@@ -120,7 +132,7 @@ export class ClienteSala {
     if (avisar) this.enviar(avisar);
     this.encerrado = true;
     window.clearInterval(this.ping);
-    window.clearTimeout(this.espera);
+    window.clearTimeout(this.espera);window.clearTimeout(this.saudacao);this.pronto=false;
     this.ws?.close();
     this.ws = null;
   }
