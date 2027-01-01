@@ -29,7 +29,7 @@ export const gamesService = {
   salvarFavoritos: (jogos: string[], signal?: AbortSignal) => apiFetch<string[]>("/games/favoritos", { method: "PUT", body: JSON.stringify({ jogos }), signal }),
   registrarCopa: (nrRodadas: number, nrColocacao: number, resultado: unknown) =>
     apiFetch<GameCopa>("/games/copas", { method: "POST", body: JSON.stringify({ nrRodadas, nrColocacao, txResultado: JSON.stringify(resultado) }) }),
-  copas: async () => (await apiFetch<GameCopa[]>("/games/copas")) ?? [],
+  copas: (signal?:AbortSignal) => apiFetch<GameCopa[]>("/games/copas",{signal,cache:"no-store"}),
 };
 
 export interface GameSala { codigo: string; jogo: string; vaga: number; anfitriao: boolean; bilhete: string; espectador?: boolean; contrato?:ContratoSala }
