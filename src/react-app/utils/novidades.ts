@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-projetos-modelos",
+    data: "2027-01-01",
+    titulo: "Projetos e modelos",
+    texto: "No NordTool para Windows, uma tela junta por projeto os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, marca a última revisão e abre no programa.",
+    onde: { rotulo: "Projetos e modelos", caminho: "/ferramentas/projetos" },
+  },
+  {
     id: "2027-01-01-widgets",
     data: "2027-01-01",
     titulo: "Widgets: relógio e uso do computador",
