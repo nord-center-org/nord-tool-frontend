@@ -88,3 +88,21 @@ test("bots: o Difícil saca mais rápido que o Fácil", () => {
   };
   assert.ok(media("dificil") < media("facil") - 100);
 });
+
+test("HUD do reflexo limita aviso, indicador e nomes aos limites do viewport",async()=>{
+  const {layoutHudDuelo,centroTextoDuelo}=await import("./layoutDuelo.ts");
+  for(const [w,h] of [[240,800],[360,800],[382,836],[800,360],[1024,640],[1920,1080],[1,1]]){
+    const hud=layoutHudDuelo(w,h);
+    for(const item of [hud.aviso,hud.vento]){
+      assert.ok(item.max>0&&item.max<=w);
+      assert.ok(item.x-item.max/2>=-1e-6&&item.x+item.max/2<=w+1e-6);
+      assert.ok(item.y>=0&&item.y<=h);
+    }
+    assert.ok(hud.treino.largura<=w&&hud.avatarAtivo<=Math.max(1,w*.4));
+    const max=w*.4;
+    for(const x of [-w,0,w/2,w,w*2]){
+      const p=centroTextoDuelo(x,w,max);
+      assert.ok(p-max/2>=-1e-6&&p+max/2<=w+1e-6);
+    }
+  }
+});
