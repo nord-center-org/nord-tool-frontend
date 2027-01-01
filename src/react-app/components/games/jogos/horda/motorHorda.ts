@@ -1,3 +1,4 @@
+import { escalaPorOrcamento } from "../../render/nordRender";
 import { nomeCompactoVagaJogo, nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarCenaFpsHorda } from "./CenaFpsHorda";
 import { controlesFpsHorda } from "./controlesFpsHorda";
@@ -87,8 +88,8 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   let faixa: { texto: string; cor: string; t: number } | null = null;
 
   function redimensionar() {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
     fw = Math.max(1, caixa.clientWidth - 8); fh = Math.max(1, caixa.clientHeight - 8);
+    dpr = escalaPorOrcamento(fw,fh,window.devicePixelRatio||1,2_000_000,2);
     palco.style.width = fw + "px"; palco.style.height = fh + "px";
     hud.width = Math.round(fw * dpr); hud.height = Math.round(fh * dpr);
     hc.setTransform(dpr, 0, 0, dpr, 0, 0);

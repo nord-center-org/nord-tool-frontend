@@ -1,6 +1,10 @@
 import * as T from "three";
 import { ALTURA_ALVO, BANCADAS, OLHOS_HORDA, PAREDES, PORTAS, TABUAS_MAX, type EstadoHorda } from "@/react-app/utils/games/horda";
 import type { CenarioHorda } from "./motorHorda";
+import { criarNordRender } from "../../render/nordRender";
+import { ControleQualidade, chaveAparelho, PERFIS, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { criarPosNordRender } from "../../render/posNordRender";
+import { LUZ_HORDA, quadroLuzHorda, pixelsBrumaHorda, BRUMA_W, BRUMA_H } from "./luzHorda";
 
 const TEMAS = {
   bairro: { céu: "#263c5a", névoa: "#253545", solo: "#394835", piso: "#514738", parede: "#655748", teto: "#353537", acento: "#ffc176" },
@@ -13,28 +17,56 @@ const FIBRA = { normal: "#314451", corredor: "#295b58", bruto: "#604354", chefe:
 type Pos = { x: number; y: number };
 
 export function criarCenaFpsHorda(pai: HTMLElement, antesDe: HTMLCanvasElement, cenario: CenarioHorda, cores: readonly string[]) {
-  let gl: T.WebGLRenderer;
-  try { gl = new T.WebGLRenderer({ powerPreference: "low-power", antialias: true }); }
-  catch { return null; }
-  const tela = gl.domElement;
+  const clima=LUZ_HORDA[cenario];
+  const nord=criarNordRender({powerPreference:"low-power",antialias:true,exposicao:clima.exposicao,sombras:true});
+  if(!nord)return null;
+  const tela = nord.tela;
+  tela.dataset.clima=clima.clima;
   tela.setAttribute("aria-hidden", "true");
   tela.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden";
   pai.insertBefore(tela, antesDe);
   const tema = TEMAS[cenario], mundo = new T.Scene();
-  mundo.background = new T.Color(tema.céu);
-  mundo.fog = new T.FogExp2(tema.névoa, .062);
+  mundo.background = new T.Color(clima.ceu);
+  const nevoa=new T.FogExp2(clima.nevoa,clima.densidade); mundo.fog=nevoa;
   const cam = new T.PerspectiveCamera(64, 1, .055, 66);
-  const céu = new T.HemisphereLight("#bbcfff", "#726153", 1.9);
-  const lua = new T.DirectionalLight("#a8bbff", 1.9); lua.position.set(-9, 13, -12);
-  mundo.add(céu, lua);
-  const luz = new T.SpotLight("#fff0ce", 61, 13, .47, .63, 1.8);
-  const alvo = new T.Object3D(), dentro = new T.PointLight(tema.acento, 32, 11, 1.8);
+  const céu = new T.HemisphereLight(clima.ambiente,clima.terra,clima.ambienteForca);
+  const lua = new T.DirectionalLight(clima.lua,clima.luaForca);
+  lua.position.set(9,18,-3); lua.target.position.set(18,0,11);
+  nord.sombrear(lua,42,1024); lua.shadow.normalBias=.035;
+  const recorte = new T.DirectionalLight(clima.recorte,.64);recorte.position.set(29,8,21);recorte.target.position.set(18,1,11);
+  mundo.add(céu,lua,lua.target,recorte,recorte.target);
+  const luz = new T.SpotLight(clima.lanterna,46,16,.50,.68,1.8);
+  const alvo = new T.Object3D(), dentro = new T.PointLight(clima.interior,clima.interiorForca,12,1.8);
   dentro.position.set(18, 2.30, 11); luz.target = alvo;
   mundo.add(luz, alvo, dentro);
-  gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.06;
-  const geos = [new T.BoxGeometry(), new T.DodecahedronGeometry(1), new T.SphereGeometry(1, 12, 8), new T.CylinderGeometry(1, 1, 1, 12), new T.TorusGeometry(1, .045, 6, 32), new T.ConeGeometry(1, 1, 8)];
+  let armazenamento:Storage|null=null;
+  try{armazenamento=window.localStorage;}catch{/* perfil local opcional */}
+  const pos=criarPosNordRender(nord,mundo,cam,"media",{cor:"neutro",vinheta:{forca:.09,suavidade:.44},bloom:{forca:.19,raio:.28,limiar:.94}});
+  let w0=1,h0=1;
+  const aplicarNivel=(nivel:NivelQualidade)=>{
+    const p=PERFIS[nivel];
+    // Limitar custo do pós e mapa de sombras desta cena; sombras dinâmicas ficam no contato procedural.
+    nord.definirPerfil({...p,orcamentoPixels:Math.min(p.orcamentoPixels,1_130_000),mapaSombra:Math.min(p.mapaSombra,1024)},mundo);
+    pos.definirNivel(nivel);tela.dataset.qualidade=nivel;
+  };
+  const qualidade=new ControleQualidade(armazenamento,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
+  aplicarNivel(qualidade.nivel);
+  const geos: T.BufferGeometry[] = [new T.BoxGeometry(), new T.DodecahedronGeometry(1), new T.SphereGeometry(1, 12, 8), new T.CylinderGeometry(1, 1, 1, 12), new T.TorusGeometry(1, .045, 6, 32), new T.ConeGeometry(1, 1, 8)];
   const [box, poly, sp, cil, ring, cone] = geos;
   const mats: T.Material[] = [], textures: T.Texture[] = [], letreiros: T.Sprite[] = [];
+  // Bruma rente ao chão, fora da casa: textura própria criada uma vez, dois recortes e quatro faixas baixas.
+  const geoBruma=new T.PlaneGeometry(1,1);geos.push(geoBruma);
+  const matsBruma=([0,1] as const).map(v=>{
+    const tex=new T.DataTexture(pixelsBrumaHorda(cenario,v),BRUMA_W,BRUMA_H,T.RGBAFormat);
+    tex.colorSpace=T.SRGBColorSpace;tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true;textures.push(tex);
+    const mat=new T.MeshBasicMaterial({map:tex,transparent:true,opacity:cenario==="fazenda"?.36:.24,depthWrite:false,side:T.DoubleSide});
+    mats.push(mat);return mat;
+  });
+  const brumas=[[6,4],[29,17],[5,16],[29,4]].map(([x,z],i)=>{
+    const b=new T.Mesh(geoBruma,matsBruma[i%2]);b.position.set(x,.18+i*.04,z);
+    b.rotation.x=-Math.PI/2;b.rotation.z=i*.71;
+    b.scale.set(cenario==="fazenda"?13:10,cenario==="hospital"?3.5:6,1);mundo.add(b);return {b,x,z};
+  });
   const dummy = new T.Object3D(), col = new T.Color();
   function metal(color: string, luz = 0, metalness = .18) {
     const m = new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: luz, metalness, roughness: .68 });
@@ -45,7 +77,10 @@ export function criarCenaFpsHorda(pai: HTMLElement, antesDe: HTMLCanvasElement, 
   const alum = metal("#aeb5b4", 0, .60), tábua = metal("#94704d"), luzFria = metal("#75e5e4", 1.45), luzQuente = metal(tema.acento, 1.2);
   const sombra = new T.MeshBasicMaterial({ color: "#14151e", transparent: true, opacity: .26, depthWrite: false }); mats.push(sombra);
   function mesh(g: T.BufferGeometry, m: T.Material, x: number, y: number, z: number, a: number, b: number, c: number, parent = mundo as T.Object3D) {
-    const o = new T.Mesh(g, m); parent.add(o); o.position.set(x, y, z); o.scale.set(a, b, c); return o;
+    const o = new T.Mesh(g, m); parent.add(o); o.position.set(x, y, z); o.scale.set(a, b, c);
+    // Sombra direcional só da estrutura estática; piso/parede recebem sem multiplicar o custo da horda.
+    if(parent===mundo){o.receiveShadow=true;o.castShadow=b>1.4&&a<18&&c<18;}
+    return o;
   }
   const grupos: T.InstancedMesh[] = [];
   function lote(g: T.BufferGeometry, m: T.Material, n: number) {
@@ -227,15 +262,14 @@ export function criarCenaFpsHorda(pai: HTMLElement, antesDe: HTMLCanvasElement, 
   mesh(ring, borda, .02, .11, -.63, .45, .42, .55, corpo);
   mesh(poly, escuro, .52, -.36, -.49, .22, .115, .24, auxiliares);
   mesh(poly, escuro, .12, -.35, -.57, .17, .097, .18, auxiliares);
-  let perdido = false, morto = false, w0 = 0, h0 = 0, d0 = 0, altura = OLHOS_HORDA;
-  const perdeu = (e: Event) => { e.preventDefault(); perdido = true; esconder(); };
-  const voltou = () => { perdido = false; };
+  let morto = false, altura = OLHOS_HORDA, ultimoT=0;
   function esconder() { tela.style.visibility = "hidden"; }
-  tela.addEventListener("webglcontextlost", perdeu); tela.addEventListener("webglcontextrestored", voltou);
-  function desenhar(e: EstadoHorda, vaga: number, t: number, a: number, w: number, h: number, dpr: number, disparo: number, ferido: number) {
-    if (perdido || morto || !e.jogadores.length || w < 2 || h < 2 || gl.getContext().isContextLost()) { esconder(); return false; }
-    const d = Math.min(1.45, dpr, Math.sqrt(1_180_000 / (w * h)));
-    if (w0 !== w || h0 !== h || d !== d0) { w0 = w; h0 = h; d0 = d; cam.aspect = w / h; cam.fov = w < h ? 77 : 63; cam.updateProjectionMatrix(); gl.setPixelRatio(d); gl.setSize(w,h,false); }
+  function desenhar(e: EstadoHorda, vaga: number, t: number, a: number, w: number, h: number, _dpr: number, disparo: number, ferido: number) {
+    if (morto || nord!.contextoPerdido() || !e.jogadores.length || w < 2 || h < 2) { esconder(); return false; }
+    const dt=Math.max(0,Math.min(1000,(t-ultimoT)*1000)); ultimoT=t;
+    qualidade.registrar(dt,!document.hidden);
+    if(w0!==w||h0!==h){w0=w;h0=h;cam.aspect=w/h;cam.fov=w<h?77:63;cam.updateProjectionMatrix();}
+    if(nord!.ajustar(w,h,dt))pos.redimensionar(w,h);
     guardar(e);
     const j = e.jogadores[vaga] ?? e.jogadores[0];
     const o = interp(j, posJ.get(j.id), a);
@@ -247,8 +281,12 @@ export function criarCenaFpsHorda(pai: HTMLElement, antesDe: HTMLCanvasElement, 
     cam.position.set(o.x, altura + Math.sin(t * 14) * .026 * marcha, o.y);
     cam.lookAt(cam.position.x + xi, cam.position.y + Math.tan(pitch), cam.position.z + yi);
     luz.position.copy(cam.position); alvo.position.set(o.x + xi * 5, cam.position.y + Math.tan(pitch) * 5, o.y + yi * 5);
-    luz.intensity = 57 + disparo * 110;
-    dentro.intensity = (30 + 1.8 * Math.sin(t * 6) + .8 * Math.cos(t * 13)) * (e.fase === "onda" ? .87 : 1);
+    const q=quadroLuzHorda(cenario,e.fase==="onda",t,disparo);
+    nevoa.density=q.densidade; luz.intensity=q.lanterna; dentro.intensity=q.interior; recorte.intensity=q.recorte;
+    brumas.forEach(({b,x,z},i)=>{
+      b.visible=qualidade.nivel!=="baixa";
+      b.position.x=x+Math.sin(t*.14+i*2)*1.1;b.position.z=z+Math.cos(t*.10+i)*.65;
+    });
     auxiliares.visible = j.estado === "vivo";
     auxiliares.position.set(Math.sin(t * 9) * .018 * marcha, Math.cos(t * 15) * .022 * marcha - (j.energia?.recarregaAte ? .16 : 0), disparo*.060);
     auxiliares.rotation.set(disparo * .09, 0, ferido * .046);
@@ -279,14 +317,13 @@ export function criarCenaFpsHorda(pai: HTMLElement, antesDe: HTMLCanvasElement, 
     portas.forEach((tábuas,i)=>tábuas.forEach((m,k)=>m.visible=k < e.tabuas[i]));
     letreiros.forEach(placa => placa.visible = Math.hypot(placa.position.x-o.x, placa.position.z-o.y) > .80);
     dinâmicos.forEach(aplicar);
-    try { gl.render(mundo, cam); tela.style.visibility = ""; return true; }
-    catch { esconder(); return false; }
+    if(pos.desenhar()){tela.style.visibility="";return true;}
+    esconder();return false;
   }
   return { desenhar, esconder, destruir() {
     if (morto) return;
     morto = true;
-    tela.removeEventListener("webglcontextlost", perdeu); tela.removeEventListener("webglcontextrestored", voltou);
-    grupos.forEach(g=>g.dispose()); geos.forEach(g=>g.dispose()); mats.forEach(m=>m.dispose()); textures.forEach(t=>t.dispose()); gl.dispose(); gl.forceContextLoss(); tela.remove();
+    pos.destruir(); grupos.forEach(g=>g.dispose()); geos.forEach(g=>g.dispose()); mats.forEach(m=>m.dispose()); textures.forEach(t=>t.dispose()); nord.destruir();
   } };
 }
 
