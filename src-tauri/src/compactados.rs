@@ -484,6 +484,7 @@ mod testes {
     #[cfg(windows)]
     #[ignore = "usa o tar do Windows; roda no job do exe"]
     fn compacta_em_zip_e_7z_e_testa() {
+        let _s = tar_seguro::testes::serie();
         let raiz = std::env::temp_dir().join(format!("nordtool-compactar-{}", std::process::id()));
         let _ = fs::remove_dir_all(&raiz);
         fs::create_dir_all(raiz.join("Obra").join("Next")).unwrap();
@@ -495,6 +496,10 @@ mod testes {
             let alvo = compactar(&obra, formato, &pastas).unwrap();
             assert_eq!(alvo, raiz.join(format!("Obra.{formato}")));
             assert!(testar(&alvo.to_string_lossy(), &pastas).unwrap() >= 2);
+            // Extrai pela cópia travada, lida pela entrada padrão (o 7z precisa voltar no arquivo).
+            let pasta = extrair(&alvo.to_string_lossy(), &pastas).unwrap();
+            assert_eq!(fs::read(pasta.join("Obra").join("Next").join("planta.txt")).unwrap(), "x".repeat(5000).as_bytes());
+            fs::remove_dir_all(&pasta).unwrap();
         }
         assert_eq!(compactar(&obra, "zip", &pastas).unwrap(), raiz.join("Obra (2).zip"), "não sobrescreve");
         let ruim = raiz.join("ruim.zip");
@@ -645,6 +650,7 @@ mod testes {
     #[test]
     #[ignore = "usa o tar do sistema; roda no job do exe"]
     fn lista_e_extrai_numa_pasta_nova() {
+        let _s = tar_seguro::testes::serie();
         let raiz = std::env::temp_dir().join(format!("nordtool-compactados-{}", std::process::id()));
         let _ = fs::remove_dir_all(&raiz);
         fs::create_dir_all(raiz.join("fonte")).unwrap();
