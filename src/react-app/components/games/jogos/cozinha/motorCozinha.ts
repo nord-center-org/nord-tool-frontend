@@ -1,9 +1,12 @@
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
+import { criarNordRender, escalaPorOrcamento } from "../../render/nordRender";
+import { COR_TIPO, COR_ING, CORES_TIME, desenharCozinha2D, rotulosCozinha } from "./visualCozinha";
+import { enquadrarCozinha, layoutCozinha, posicaoCozinhaVisual } from "./cameraCozinha";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
-  ALTURA, RECEITAS, TEMPO, estrelas, novaPartidaCozinha, passoCozinha, pontosCozinha,
-  type Componente, type EstadoCozinha, type EventoCozinha, type Item, type ModoCozinha, type TemaCozinha, type TipoCelula,
+  ALTURA, LARGURA, RECEITAS, TEMPO, estrelas, novaPartidaCozinha, passoCozinha, pontosCozinha,
+  type Componente, type EstadoCozinha, type EventoCozinha, type Item, type ModoCozinha, type TemaCozinha,
 } from "@/react-app/utils/games/cozinha";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
@@ -15,9 +18,6 @@ export const TEMAS_COZINHA: Record<TemaCozinha, { nome: string; fundo: string; p
   food: { nome: "Food truck", fundo: "#0c4a6e", piso: ["#fde68a", "#fcd34d"], balcao: "#0369a1", tampo: "#e2e8f0" },
   navio: { nome: "Navio", fundo: "#082f49", piso: ["#a16207", "#854d0e"], balcao: "#475569", tampo: "#cbd5e1" },
 };
-const COR_TIPO: Partial<Record<TipoCelula, string>> = { tabua: "#d97706", fogao: "#111827", pia: "#38bdf8", retorno: "#64748b", pilha: "#f8fafc", entrega: "#16a34a", lixeira: "#374151" };
-const COR_ING: Record<string, string> = { tomate: "#dc2626", alface: "#22c55e", carne: "#b45309", pao: "#f59e0b", sopa: "#ef4444" };
-const CORES_TIME = ["#ef4444", "#3b82f6"];
 const LARGURA_FOLHA = 128;
 const ALTURA_FOLHA = 48 * 7;
 const ALT_BALCAO = 0.9;
@@ -25,16 +25,18 @@ const ALT_BALCAO = 0.9;
 /** Motor da Chaotic Kitchen (three.js): cozinha vista do alto em ângulo, com balcões, fogões, pia, comida e fogo. */
 export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCozinha, tema: TemaCozinha, ganchos: GanchosMotor): MotorJogo {
   const t = TEMAS_COZINHA[tema];
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Chaotic Kitchen");
-  renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
-  caixa.appendChild(renderer.domElement);
+  const nord = criarNordRender({ sombras:false });
   if (getComputedStyle(caixa).position === "static") caixa.style.position = "relative";
+  const overlay = document.createElement("canvas");
+  overlay.setAttribute("aria-label", "Chaotic Kitchen");
+  const ctx = overlay.getContext("2d")!;
+  const estilo = "position:absolute;left:4px;pointer-events:none;border-radius:8px";
+  if(nord){nord.tela.style.cssText=estilo;caixa.appendChild(nord.tela);}
+  overlay.style.cssText=estilo;caixa.appendChild(overlay);
+  const folhas=vagas.map(v=>folhaDoCorpo(v.avatar,`corpo-${JSON.stringify(v.avatar)}`));
   const cena = new THREE.Scene();
   cena.background = new THREE.Color(t.fundo);
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+  const camera = new THREE.OrthographicCamera(-1,1,1,-1,0.1,200);
   cena.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2));
   const sol = new THREE.DirectionalLight(0xffffff, 1.2);
   sol.position.set(5, 20, 10);
@@ -45,47 +47,50 @@ export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo
 
   // Pedidos: lista no canto de cima (uma coluna por cozinha no Duelo).
   const painel = document.createElement("div");
-  painel.style.cssText = "position:absolute;left:8px;right:8px;top:8px;display:flex;gap:12px;justify-content:space-between;pointer-events:none;font:600 12px system-ui,sans-serif";
+  painel.style.cssText = "position:absolute;left:8px;right:8px;top:4px;display:flex;gap:8px;justify-content:space-between;pointer-events:none;font:600 11px system-ui,sans-serif;max-height:36%;overflow:auto";
   caixa.appendChild(painel);
 
   const fixos = new THREE.Group();
   cena.add(fixos);
+  const fixosPorTime=[new THREE.Group(),new THREE.Group()];
+  let divisoria:THREE.Mesh|null=null;
   let montado = "";
   function montarCozinha(e: EstadoCozinha) {
     const chave = `${e.largura}`;
     if (chave === montado) return;
     montado = chave;
-    fixos.clear();
+    fixos.clear();fixosPorTime.forEach(g=>{g.clear();fixos.add(g);});divisoria=null;
     const geoPiso = guardar(new THREE.PlaneGeometry(1, 1)), m0 = mat(t.piso[0]), m1 = mat(t.piso[1]);
     const geoBalcao = guardar(new THREE.BoxGeometry(0.98, ALT_BALCAO, 0.98)), mBalcao = mat(t.balcao), mTampo = mat(t.tampo);
     const geoTampo = guardar(new THREE.BoxGeometry(1, 0.06, 1));
     e.celulas.forEach((c, i) => {
+      const grupo=fixosPorTime[c.cozinha];
       const x = i % e.largura + 0.5, z = Math.floor(i / e.largura) + 0.5;
       if (c.tipo === "chao") {
         const p = new THREE.Mesh(geoPiso, (Math.floor(x) + Math.floor(z)) % 2 ? m0 : m1);
-        p.rotation.x = -Math.PI / 2; p.position.set(x, 0, z); fixos.add(p);
+        p.rotation.x = -Math.PI / 2; p.position.set(x, 0, z); grupo.add(p);
         return;
       }
-      const b = new THREE.Mesh(geoBalcao, mBalcao); b.position.set(x, ALT_BALCAO / 2, z); fixos.add(b);
+      const b = new THREE.Mesh(geoBalcao, mBalcao); b.position.set(x, ALT_BALCAO / 2, z); grupo.add(b);
       const tampo = new THREE.Mesh(geoTampo, COR_TIPO[c.tipo] ? mat(COR_TIPO[c.tipo]!) : c.tipo === "caixa" ? mat("#a16207") : mTampo);
-      tampo.position.set(x, ALT_BALCAO + 0.03, z); fixos.add(tampo);
+      tampo.position.set(x, ALT_BALCAO + 0.03, z); grupo.add(tampo);
       if (c.tipo === "caixa") {
         // Caixa aberta com o ingrediente desenhado na tampa.
-        const ic = new THREE.Mesh(geoIng[c.caixa!], matIng[c.caixa!]); ic.position.set(x, ALT_BALCAO + 0.2, z); ic.scale.setScalar(1.3); fixos.add(ic);
+        const ic = new THREE.Mesh(geoIng[c.caixa!], matIng[c.caixa!]); ic.position.set(x, ALT_BALCAO + 0.2, z); ic.scale.setScalar(1.3); grupo.add(ic);
       } else if (c.tipo === "fogao") {
-        const boca = new THREE.Mesh(guardar(new THREE.TorusGeometry(0.28, 0.04, 6, 20)), mat("#9ca3af")); boca.rotation.x = Math.PI / 2; boca.position.set(x, ALT_BALCAO + 0.08, z); fixos.add(boca);
+        const boca = new THREE.Mesh(guardar(new THREE.TorusGeometry(0.28, 0.04, 6, 20)), mat("#9ca3af")); boca.rotation.x = Math.PI / 2; boca.position.set(x, ALT_BALCAO + 0.08, z); grupo.add(boca);
       } else if (c.tipo === "pia") {
-        const agua = new THREE.Mesh(guardar(new THREE.BoxGeometry(0.7, 0.05, 0.7)), mat("#0ea5e9", { metalness: 0.4 })); agua.position.set(x, ALT_BALCAO + 0.07, z); fixos.add(agua);
+        const agua = new THREE.Mesh(guardar(new THREE.BoxGeometry(0.7, 0.05, 0.7)), mat("#0ea5e9", { metalness: 0.4 })); agua.position.set(x, ALT_BALCAO + 0.07, z); grupo.add(agua);
       } else if (c.tipo === "entrega") {
-        const seta = new THREE.Mesh(guardar(new THREE.ConeGeometry(0.25, 0.4, 4)), mat("#bbf7d0", { emissive: "#16a34a" })); seta.position.set(x, ALT_BALCAO + 0.5, z); seta.rotation.x = Math.PI; fixos.add(seta);
+        const seta = new THREE.Mesh(guardar(new THREE.ConeGeometry(0.25, 0.4, 4)), mat("#bbf7d0", { emissive: "#16a34a" })); seta.position.set(x, ALT_BALCAO + 0.5, z); seta.rotation.x = Math.PI; grupo.add(seta);
       } else if (c.tipo === "lixeira") {
-        const l = new THREE.Mesh(guardar(new THREE.CylinderGeometry(0.3, 0.25, 0.3, 14)), mat("#111827")); l.position.set(x, ALT_BALCAO + 0.15, z); fixos.add(l);
+        const l = new THREE.Mesh(guardar(new THREE.CylinderGeometry(0.3, 0.25, 0.3, 14)), mat("#111827")); l.position.set(x, ALT_BALCAO + 0.15, z); grupo.add(l);
       }
     });
     // Divisória do Duelo.
     if (e.cozinhas === 2) {
       const d = new THREE.Mesh(guardar(new THREE.BoxGeometry(0.1, 1.6, ALTURA)), mat("#f8fafc", { emissive: "#64748b" }));
-      d.position.set(e.largura / 2, 0.8, ALTURA / 2); fixos.add(d);
+      d.position.set(e.largura / 2, 0.8, ALTURA / 2); fixos.add(d);divisoria=d;
     }
   }
 
@@ -161,8 +166,8 @@ export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo
   // Cozinheiros: avatar de corpo inteiro com touca branca, anel da cor (no Duelo, do time).
   const geoTouca = guardar(new THREE.CylinderGeometry(0.22, 0.18, 0.3, 12)), matTouca = mat("#ffffff");
   const geoAnel = guardar(new THREE.RingGeometry(0.32, 0.42, 20));
-  const cozinheiros = vagas.map((v, i) => {
-    const textura = guardar(new THREE.CanvasTexture(folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`)));
+  const cozinheiros = vagas.map((_, i) => {
+    const textura = guardar(new THREE.CanvasTexture(folhas[i]));
     textura.magFilter = textura.minFilter = THREE.NearestFilter; textura.colorSpace = THREE.SRGBColorSpace;
     const corpo = new THREE.Mesh(guardar(new THREE.PlaneGeometry(0.9, 1.35)), guardar(new THREE.MeshBasicMaterial({ map: textura, transparent: true, alphaTest: 0.5 })));
     const touca = new THREE.Mesh(geoTouca, matTouca);
@@ -173,18 +178,22 @@ export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo
   });
 
   const geoFaisca = guardar(new THREE.BoxGeometry(0.08, 0.08, 0.08));
-  const faiscas: { m: THREE.Mesh; v: THREE.Vector3; t: number }[] = [];
+  const faiscas: { m: THREE.Mesh; p: THREE.Vector3; time:number; v: THREE.Vector3; t: number }[] = [];
   const faisca = (x: number, y: number, z: number, cor: string, n: number, forca: number) => {
+    if(!nord || nord.contextoPerdido()) return;
+    while(faiscas.length+n>160){const f=faiscas.shift()!;cena.remove(f.m);(f.m.material as THREE.Material).dispose();}
     for (let k = 0; k < n; k++) {
       const m = new THREE.Mesh(geoFaisca, new THREE.MeshBasicMaterial({ color: cor }));
       m.position.set(x, y, z); cena.add(m);
-      faiscas.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * forca, Math.random() * forca, (Math.random() - 0.5) * forca), t: 0 });
+      faiscas.push({ m, p:m.position.clone(),time:x>=LARGURA?1:0, v: new THREE.Vector3((Math.random() - 0.5) * forca, Math.random() * forca, (Math.random() - 0.5) * forca), t: 0 });
     }
   };
 
+  const limparFaiscas=()=>faiscas.splice(0).forEach(f=>{cena.remove(f.m);(f.m.material as THREE.Material).dispose();});
   let estado: EstadoCozinha | null = null;
   let pendentes: unknown[] = [];
   let tempo = 0;
+  const entregasVisuais:{x:number;z:number;pontos:number;gorjeta:number;t:number}[]=[];
 
   function efeitosDoPasso(e: EstadoCozinha) {
     for (const ev of e.eventos as EventoCozinha[]) {
@@ -193,7 +202,12 @@ export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo
       else if (ev.tipo === "juntou") { som.colocar(); faisca(ev.x, ALT_BALCAO + 0.3, ev.z, "#fef3c7", 4, 1.5); }
       else if (ev.tipo === "corte") { if (humano && Math.random() < 0.5) som.bloco(); if (ev.pronto) faisca(ev.x, ALT_BALCAO + 0.3, ev.z, "#bbf7d0", 6, 2); }
       else if (ev.tipo === "lavou") { som.moeda(); faisca(ev.x, ALT_BALCAO + 0.3, ev.z, "#7dd3fc", 8, 2); }
-      else if (ev.tipo === "entrega") { som.powerup(); if (humano) ganchos.vibrarLocal(ev.jogador, 60); }
+      else if (ev.tipo === "entrega") {
+        som.powerup(); if (humano) ganchos.vibrarLocal(ev.jogador, 60);
+        const chef=e.cozinheiros[ev.jogador];
+        if(chef){if(entregasVisuais.length>=12)entregasVisuais.shift();
+          entregasVisuais.push({x:chef.x,z:chef.z,pontos:ev.pontos,gorjeta:Math.max(0,ev.pontos-RECEITAS[ev.receita].base),t:0});}
+      }
       else if (ev.tipo === "errado") { som.morte(); if (humano) ganchos.vibrarLocal(ev.jogador, 150); }
       else if (ev.tipo === "venceu") som.alerta();
       else if (ev.tipo === "pedido") som.contagem(false);
@@ -211,32 +225,44 @@ export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo
       const cartoes = e.pedidos.filter(p => p.cozinha === k).sort((a, b) => a.prazo - b.prazo).map(p => {
         const r = RECEITAS[p.receita], f = Math.max(0, (p.prazo - e.passo) / r.prazo);
         const cor = f > 0.5 ? "#22c55e" : f > 0.25 ? "#eab308" : "#ef4444";
-        const pontinhos = r.itens.map(c => `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:2px;background:${COR_ING[c]}"></span>`).join("");
-        return `<div style="background:rgba(15,23,42,.85);color:#fff;border-radius:8px;padding:4px 8px;min-width:96px"><div>${r.nome}</div><div>${pontinhos}</div><div style="height:4px;background:#334155;border-radius:2px;margin-top:3px"><div style="height:4px;width:${Math.round(f * 100)}%;background:${cor};border-radius:2px"></div></div></div>`;
+        const pontinhos = r.itens.map(c => `<span title="${c}" aria-label="${c}" style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:2px;background:${COR_ING[c]}"></span>`).join("");
+        return `<div style="background:rgba(15,23,42,.85);color:#fff;border-radius:6px;padding:3px 5px;min-width:0;flex:1 1 64px;max-width:130px"><div>${r.nome}</div><div>${pontinhos}</div><div style="height:4px;background:#334155;border-radius:2px;margin-top:3px"><div style="height:4px;width:${Math.round(f * 100)}%;background:${cor};border-radius:2px"></div></div></div>`;
       }).join("");
       const titulo = e.cozinhas === 2 ? `<div style="color:${CORES_TIME[k]};text-shadow:0 1px 2px #000">${k ? "Azul" : "Vermelho"} · ${e.pontos[k]} pts${e.combo[k] > 1 ? ` · combo ×${e.combo[k]}` : ""}</div>` : `<div style="color:#fff;text-shadow:0 1px 2px #000">${e.pontos[0]} / ${e.meta} pts · ${"★".repeat(estrelas(e))}${"☆".repeat(3 - estrelas(e))}${e.combo[0] > 1 ? ` · combo ×${e.combo[0]}` : ""}</div>`;
-      colunas.push(`<div style="display:flex;flex-direction:column;gap:4px;${k ? "align-items:flex-end" : ""}">${titulo}<div style="display:flex;gap:4px;flex-wrap:wrap">${cartoes}</div></div>`);
+      colunas.push(`<div style="display:flex;flex:1;min-width:0;flex-direction:column;gap:3px;${k ? "align-items:flex-end" : ""}">${titulo}<div style="display:flex;gap:4px;flex-wrap:wrap;width:100%">${cartoes}</div></div>`);
     }
     const html = colunas.join("");
     if (painel.innerHTML !== html) painel.innerHTML = html;
   }
 
+  let w=1,h=1, enquadramento="",empilhado=false;
   function redimensionar() {
-    const w = Math.max(1, caixa.clientWidth - 8), h = Math.max(1, caixa.clientHeight - 8);
-    renderer.setSize(w, h);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    const topo=Math.min(Math.round(caixa.clientHeight*.36),painel.offsetHeight)+8;
+    w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-topo-4);
+    const dpr=escalaPorOrcamento(w,h,window.devicePixelRatio||1);
+    const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
+    if(overlay.width!==cw)overlay.width=cw;if(overlay.height!==ch)overlay.height=ch;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    for(const tela of [overlay,nord?.tela])if(tela){tela.style.top=`${topo}px`;tela.style.width=`${w}px`;tela.style.height=`${h}px`;}
+    nord?.ajustar(w,h);
+    const chave=estado?`${estado.largura}/${w}/${h}`:"";
+    if(estado && chave!==enquadramento){
+      const l=layoutCozinha(estado.largura,w,h);empilhado=l.empilhado;
+      enquadrarCozinha(camera,l.largura,w/h,l.altura);enquadramento=chave;
+    }
+    painel.style.pointerEvents=painel.scrollHeight>painel.clientHeight?"auto":"none";
   }
   redimensionar();
+  const observador=new ResizeObserver(redimensionar);observador.observe(caixa);
   const guardarAnteriores = (e: EstadoCozinha) => e.cozinheiros.forEach((c, i) => { if (cozinheiros[i]) { cozinheiros[i].x = c.x; cozinheiros[i].z = c.z; } });
   const DIR: Record<string, [number, number]> = { cima: [0, -1], baixo: [0, 1], esquerda: [-1, 0], direita: [1, 0] };
 
   return {
-    slot: criarSlotNativo("cozinha", [modo, tema], vagas, () => ({ estado, tempo }), novo => { estado = novo.estado; tempo = novo.tempo; pendentes = []; }),
+    slot: criarSlotNativo("cozinha", [modo==="solo"?"coop":modo, tema], vagas, () => ({ estado, tempo }), novo => { estado = novo.estado; tempo = novo.tempo; pendentes = []; limparFaiscas(); entregasVisuais.length=0; if(estado){montarCozinha(estado);guardarAnteriores(estado);} }),
     iniciarRodada() {
       estado = novaPartidaCozinha({ modo, tema, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = [];
-      faiscas.splice(0).forEach(f => { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); });
+      limparFaiscas();entregasVisuais.length=0;
       montarCozinha(estado);
       guardarAnteriores(estado);
     },
@@ -251,12 +277,18 @@ export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo
       const e = estado;
       if (!e) return;
       tempo += dt;
-      // Câmera: a cozinha inteira, de cima e um pouco de frente.
-      const meioX = e.largura / 2, meioZ = ALTURA / 2;
-      const ext = Math.max(e.largura / Math.max(0.6, camera.aspect), ALTURA * 1.5);
-      const dist = ext / (2 * Math.tan((camera.fov * Math.PI) / 360)) * 1.05;
-      camera.position.set(meioX, dist * 0.85, meioZ + dist * 0.55);
-      camera.lookAt(meioX, 0, meioZ + 0.3);
+      atualizarPainel(e);
+      redimensionar();
+      nord?.ajustar(w,h,dt*1000);
+      const pos=e.cozinheiros.map((s,i)=>{
+        const o=cozinheiros[i],a=fase==="jogando"?alfa:1;
+        return {x:o?o.x+(s.x-o.x)*a:s.x,z:o?o.z+(s.z-o.z)*a:s.z,andando:!!o&&Math.hypot(s.x-o.x,s.z-o.z)>.001};
+      });
+      ctx.clearRect(0,0,w,h);
+      fixosPorTime[1].position.set(empilhado?-LARGURA:0,0,empilhado?ALTURA+.6:0);
+      if(divisoria)divisoria.visible=!empilhado;
+      const moverVisual=(m:THREE.Object3D)=>{const p=posicaoCozinhaVisual(m.position.x,m.position.z,empilhado);m.position.x=p.x;m.position.z=p.z;};
+      if(nord&&!nord.contextoPerdido()){
       for (const p of piscinas.values()) p.usados = 0;
       e.celulas.forEach((c, i) => {
         const x = i % e.largura + 0.5, z = Math.floor(i / e.largura) + 0.5, y = ALT_BALCAO + 0.06;
@@ -278,26 +310,43 @@ export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo
       e.cozinheiros.forEach((s, i) => {
         const o = cozinheiros[i];
         if (!o) return;
-        const x = o.x + (s.x - o.x) * alfa, z = o.z + (s.z - o.z) * alfa;
+        const {x,z,andando}=pos[i];
         const comemora = fase !== "jogando" && fase !== "contagem" && (vencedor === i || (modo !== "duelo" && vencedor !== null));
         const pulo = comemora ? Math.abs(Math.sin(tempo * 7 + i)) * 0.35 : 0;
         o.corpo.position.set(x, 0.7 + pulo, z); o.corpo.quaternion.copy(camera.quaternion);
         o.touca.position.set(x, 1.5 + pulo, z);
         o.anel.position.set(x, 0.02, z);
-        const dir = s.bot ? "baixo" : s.dir;
-        const r = quadroDoCorpo(dir === "cima" ? "cima" : dir === "baixo" ? "baixo" : "lado", "parado", tempo);
+        moverVisual(o.corpo);moverVisual(o.touca);moverVisual(o.anel);
+        const dir = s.dir;
+        o.corpo.scale.x=dir==="esquerda"?-1:1;
+        const r = quadroDoCorpo(dir === "cima" ? "cima" : dir === "baixo" ? "baixo" : "lado", andando?"andando":"parado", tempo);
         o.textura.offset.set(r.sx / LARGURA_FOLHA, 1 - (r.sy + r.h) / ALTURA_FOLHA);
         o.textura.repeat.set(r.w / LARGURA_FOLHA, r.h / ALTURA_FOLHA);
         if (s.mao) { const [dx, dz] = DIR[s.dir]; desenharItem(s.mao, x + dx * 0.35, 0.85, z + dz * 0.35 + 0.05); }
       });
-      for (const p of piscinas.values()) for (let k = p.usados; k < p.lista.length; k++) p.lista[k].visible = false;
+      for (const p of piscinas.values()) {for(let k=0;k<p.usados;k++)moverVisual(p.lista[k]);for(let k=p.usados;k<p.lista.length;k++)p.lista[k].visible=false;}
+      }
       for (let k = faiscas.length - 1; k >= 0; k--) {
         const f = faiscas[k];
-        f.t += dt; f.v.y -= 6 * dt; f.m.position.addScaledVector(f.v, dt);
+        f.t += dt; f.v.y -= 6 * dt; f.p.addScaledVector(f.v, dt);f.m.position.copy(f.p);if(empilhado&&f.time===1){f.m.position.x-=LARGURA;f.m.position.z+=ALTURA+.6;}
         if (f.t > 0.6) { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); faiscas.splice(k, 1); }
       }
-      atualizarPainel(e);
-      renderer.render(cena, camera);
+      const visual=!!nord?.desenhar(cena,camera);
+      if(nord)nord.tela.style.visibility=visual?"visible":"hidden";
+      overlay.dataset.visual=visual?"3d":"2d";overlay.dataset.cozinheiros=String(e.cozinheiros.length);overlay.dataset.layout=empilhado?"empilhado":"lado";
+      const proj=visual?(x:number,z:number)=>{
+        const pos=posicaoCozinhaVisual(x,z,empilhado);const p=new THREE.Vector3(pos.x,1.93,pos.z).project(camera);
+        return{x:(p.x+1)*w/2,y:(1-p.y)*h/2};
+      }:desenharCozinha2D(ctx,e,t,folhas,pos,w,h,tempo);
+      rotulosCozinha(ctx,e,vagas,pos,w,h,proj);
+      ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold 12px system-ui,sans-serif";
+      for(let i=entregasVisuais.length-1;i>=0;i--){
+        const m=entregasVisuais[i];m.t+=dt;if(m.t>1.5){entregasVisuais.splice(i,1);continue;}
+        const p=proj(m.x,m.z),x=Math.max(40,Math.min(w-40,p.x)),y=Math.max(8,p.y-14-m.t*14);
+        ctx.globalAlpha=Math.min(1,(1.5-m.t)*3);ctx.lineWidth=3;ctx.strokeStyle="#111827";
+        const texto=`+${m.pontos} pts${m.gorjeta? ` (+${m.gorjeta} bônus)`:""}`;
+        ctx.strokeText(texto,x,y,Math.min(w-4,130));ctx.fillStyle="#fef08a";ctx.fillText(texto,x,y,Math.min(w-4,130));
+      }ctx.restore();
     },
     placar() {
       const e = estado;
@@ -324,10 +373,11 @@ export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo
       efeitosDoPasso(e);
     },
     destruir() {
-      faiscas.forEach(f => (f.m.material as THREE.Material).dispose());
+      limparFaiscas();
       descartaveis.forEach(d => d.dispose());
-      renderer.dispose();
-      renderer.domElement.remove();
+      observador.disconnect();
+      nord?.destruir();
+      overlay.remove();
       painel.remove();
     },
   };

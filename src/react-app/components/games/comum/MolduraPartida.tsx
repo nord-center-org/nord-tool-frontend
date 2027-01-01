@@ -7,6 +7,7 @@ import type { AdaptadorSlotNativo } from "./estadoSlotNativo";
 import Avatar from "@/react-app/components/avatar/Avatar";
 import type { AvatarConfig } from "@/react-app/utils/avatar";
 import type { Dificuldade, Entrada } from "@/react-app/utils/games/bombas";
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import type { EntradasRemotas, MaoPrivada } from "@/react-app/utils/games/sala";
 import type { MetaEspelho } from "@/react-app/utils/games/espelho";
 import { iniciarLaco } from "../motor2d/laco";
@@ -409,7 +410,7 @@ export default function MolduraPartida({
             <li key={i} className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-1 ${j && !j.vivo ? "opacity-40" : ""}`} style={{ background: `${CORES_JOGADORES[i]}26`, boxShadow: `inset 0 0 0 2px ${CORES_JOGADORES[i]}` }}>
               <Avatar config={v.avatar} tamanho={28} semFundo className="[image-rendering:pixelated]" />
               <div className="leading-tight">
-                <p className="text-xs font-black" style={{ color: CORES_JOGADORES[i] }}>P{i + 1}{v.bot ? " 🤖" : (v.controle ?? 100) < 100 ? " 📱" : ""}</p>
+                <p className="text-xs font-black" style={{ color: CORES_JOGADORES[i] }} title={nomeDaVagaJogo(vagas,i)}>{nomeDaVagaJogo(vagas,i)}{v.bot ? " 🤖" : (v.controle ?? 100) < 100 ? " 📱" : ""}</p>
                 <p className="text-[11px] tabular-nums text-white/80">{j?.texto ?? ""}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}</p>
               </div>
             </li>
@@ -424,7 +425,7 @@ export default function MolduraPartida({
       {telaLimpa && placarSobreposto && <div className="pointer-events-none absolute left-2 right-16 top-[max(.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-1 text-xs">
         <span className="rounded-md bg-slate-950/80 px-2 py-1 font-mono font-bold tabular-nums" aria-label="Tempo restante">{tempo}</span>
         {placar?.jogadores.map((j, i) => j?.texto && <span key={i} className="rounded-md bg-slate-950/80 px-2 py-1 font-semibold" style={{ borderBottom: "2px solid " + CORES_JOGADORES[i] }}>
-          P{i + 1}: {j.texto}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}
+          {nomeDaVagaJogo(vagas,i)}: {j.texto}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}
         </span>)}
       </div>}
       <div className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${telaLimpa ? "" : "px-2"}`}>

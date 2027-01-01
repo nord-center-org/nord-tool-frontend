@@ -39,3 +39,17 @@ test("Hot Potato anuncia somente Dash, mantendo os dois modos e a Copa",()=>{
   assert.deepEqual(JOGAVEIS.batata.modos.map(m=>m.valor),["pegapega","copa"]);
   assert.deepEqual(JOGAVEIS.batata.botoes,{a:"Dash",b:"—"});
 });
+
+test("Chaotic Kitchen registra o Solo existente sem duplicar a opção ou alterar grupos",()=>{
+  const modos=JOGAVEIS.cozinha.modos;
+  assert.deepEqual(modos.map(m=>m.valor),["coop","duelo","solo"]);
+  assert.deepEqual(modos.filter(m=>m.rotuloSolo).map(m=>m.valor),["solo"]);
+  assert.deepEqual(modos.filter(m=>!m.somenteSolo).map(m=>m.valor),["coop","duelo"]);
+  assert.equal(modoEfetivo("cozinha","coop",1),"solo");
+  assert.equal(modoEfetivo("cozinha","duelo",1),"solo");
+  assert.equal(modoEfetivo("cozinha","solo",1),"solo");
+  assert.equal(modoEfetivo("cozinha","solo",2),"coop");
+  assert.equal(modoEfetivo("cozinha","duelo",3),"coop");
+  assert.equal(modoEfetivo("cozinha","duelo",8),"duelo");
+  assert.equal(rotuloDoModo("cozinha","coop",1),"Desafio Solo");
+});
