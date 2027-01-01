@@ -197,91 +197,125 @@ pub fn chaves() -> Vec<String> {
     EXTENSOES.iter().map(|e| format!(r"Software\Classes\SystemFileAssociations\.{e}\shell\{VERBO}")).collect()
 }
 
-/// O registro do Windows (HKCU) visto pelo menu; uma versão em memória testa a lógica com falhas no meio.
+/// O registro do Windows (HKCU) visto pelo menu; uma versão em memória testa a lógica com falhas no meio. `ler`
+/// só devolve `Ok(None)` quando o valor não existe: acesso negado ou tipo errado é erro, e o menu falha fechado.
 pub trait Registro {
-    fn ler(&self, chave: &str, nome: &str) -> Option<String>;
+    fn ler(&self, chave: &str, nome: &str) -> Result<Option<String>, String>;
     fn gravar(&mut self, chave: &str, nome: &str, valor: &str) -> Result<(), String>;
-    fn apagar(&mut self, chave: &str) -> Result<(), String>;
+    /// Apaga um valor; ausente já é o que se quer.
+    fn apagar_valor(&mut self, chave: &str, nome: &str) -> Result<(), String>;
+    /// Apaga a chave só se ela não tiver mais nenhum valor nem subchave; ausente já é o que se quer.
+    fn apagar_se_vazia(&mut self, chave: &str) -> Result<(), String>;
 }
 
-/// O que há numa chave do menu: rótulo, ícone e comando (ou nada).
-type Foto = Option<(String, Option<String>, Option<String>)>;
+/// Os valores que o NordTool grava em cada chave: (subchave relativa, nome do valor). Só estes são lidos, gravados
+/// e apagados; o que mais houver na chave fica como está.
+const VALORES: [(&str, &str); 4] = [("", ""), ("", "Icon"), ("", MARCADOR), (r"\command", "")];
+const MARCADOR: &str = "NordTool.Instalacao";
+pub const PARCIAL: &str = "o menu de contexto ficou pela metade e não deu para voltar tudo ao que era";
 
-fn foto(reg: &impl Registro, c: &str) -> Foto {
-    let rotulo = reg.ler(c, "");
-    let comando = reg.ler(&format!(r"{c}\command"), "");
-    if rotulo.is_none() && comando.is_none() && reg.ler(c, "Icon").is_none() {
-        return None;
+/// Os nossos quatro valores numa chave, como estavam.
+type Foto = [Option<String>; 4];
+
+fn foto(reg: &impl Registro, c: &str) -> Result<Foto, String> {
+    let mut f: Foto = Default::default();
+    for (i, (sub, nome)) in VALORES.iter().enumerate() {
+        f[i] = reg.ler(&format!("{c}{sub}"), nome)?;
     }
-    Some((rotulo.unwrap_or_default(), reg.ler(c, "Icon"), comando))
+    Ok(f)
 }
 
-/// Uma entrada é do NordTool quando tem o nosso rótulo e um comando com `--compactado "%1"` (de qualquer versão).
-fn e_nossa(f: &Foto) -> bool {
-    matches!(f, Some((r, _, Some(c))) if r == ROTULO && c.ends_with(&format!("{ARG_COMPACTADO} \"%1\"")))
+/// É nossa só se tem o marcador desta instalação; rótulo e comando parecidos não bastam.
+fn e_nossa(f: &Foto, instalacao: &str) -> bool {
+    f[2].as_deref() == Some(instalacao)
 }
 
 fn comando(exe: &str) -> String {
     format!("\"{exe}\" {ARG_COMPACTADO} \"%1\"")
 }
 
-fn repor(reg: &mut impl Registro, c: &str, f: &Foto) {
-    let _ = reg.apagar(c);
-    if let Some((rotulo, icone, cmd)) = f {
-        let _ = reg.gravar(c, "", rotulo);
-        if let Some(i) = icone {
-            let _ = reg.gravar(c, "Icon", i);
-        }
-        if let Some(x) = cmd {
-            let _ = reg.gravar(&format!(r"{c}\command"), "", x);
+fn gravar_foto(reg: &mut impl Registro, c: &str, f: &Foto) -> Result<(), String> {
+    for (i, (sub, nome)) in VALORES.iter().enumerate() {
+        let chave = format!("{c}{sub}");
+        match &f[i] {
+            Some(v) => reg.gravar(&chave, nome, v)?,
+            None => reg.apagar_valor(&chave, nome)?,
         }
     }
+    reg.apagar_se_vazia(&format!(r"{c}\command"))?;
+    reg.apagar_se_vazia(c)
 }
 
-/// Ligado só quando todas as chaves apontam para este exe; desligado quando nenhuma chave nossa existe.
-pub fn menu_ligado_em(reg: &impl Registro, exe: &str) -> bool {
-    chaves().iter().all(|c| matches!(foto(reg, c), Some((r, _, Some(x))) if r == ROTULO && x == comando(exe)))
-}
-
-/// Liga ou desliga o menu em todas as chaves, do jeito que for, sem mexer em entrada de outro programa. Ligar
-/// recusa antes de gravar se alguma chave com o nosso nome não for nossa. Se algo falhar no meio, volta cada chave
-/// já mexida ao que era (compensação), e o menu fica como estava.
-pub fn definir_menu_em(reg: &mut impl Registro, exe: &str, ligar: bool) -> Result<(), String> {
-    let fotos: Vec<(String, Foto)> = chaves().into_iter().map(|c| { let f = foto(reg, &c); (c, f) }).collect();
-    if ligar && fotos.iter().any(|(_, f)| f.is_some() && !e_nossa(f)) {
-        return Err("já existe uma entrada com o mesmo nome de outro programa no menu do Windows; nada foi mudado".into());
-    }
-    let mut mexidas: Vec<&(String, Foto)> = Vec::new();
-    for item in &fotos {
-        let (c, f) = item;
-        if !ligar && !e_nossa(f) {
-            continue; // desligar não mexe no que não é nosso
+/// Ligado só quando todas as chaves são desta instalação e apontam para este exe.
+pub fn menu_ligado_em(reg: &impl Registro, exe: &str, instalacao: &str) -> Result<bool, String> {
+    for c in chaves() {
+        let f = foto(reg, &c)?;
+        if !e_nossa(&f, instalacao) || f[3].as_deref() != Some(comando(exe).as_str()) {
+            return Ok(false);
         }
-        mexidas.push(item);
-        let feito = if ligar {
-            reg.gravar(c, "", ROTULO)
-                .and_then(|_| reg.gravar(c, "Icon", &format!("\"{exe}\",0")))
-                .and_then(|_| reg.gravar(&format!(r"{c}\command"), "", &comando(exe)))
-        } else {
-            reg.apagar(c)
-        };
+    }
+    Ok(true)
+}
+
+/// Liga ou desliga o menu em todas as chaves, mexendo só nos nossos quatro valores. Lê tudo antes, e qualquer erro
+/// de leitura para sem gravar nada. Ligar recusa se alguma chave tiver valores nossos sem o marcador desta
+/// instalação; desligar só mexe nas chaves com o marcador. Se algo falhar no meio, cada chave já mexida volta ao
+/// que era; se até isso falhar, o erro diz que ficou pela metade (`PARCIAL`).
+pub fn definir_menu_em(reg: &mut impl Registro, exe: &str, instalacao: &str, ligar: bool) -> Result<(), String> {
+    let mut fotos = Vec::new();
+    for c in chaves() {
+        let f = foto(reg, &c)?;
+        fotos.push((c, f));
+    }
+    if ligar && fotos.iter().any(|(_, f)| f.iter().any(Option::is_some) && !e_nossa(f, instalacao)) {
+        return Err("já existe uma entrada com o mesmo nome de outro programa ou de outra instalação no menu do Windows; nada foi mudado".into());
+    }
+    let novo: Foto = [Some(ROTULO.into()), Some(format!("\"{exe}\",0")), Some(instalacao.into()), Some(comando(exe))];
+    let mut mexidas = Vec::new();
+    for (c, f) in &fotos {
+        if !ligar && !e_nossa(f, instalacao) {
+            continue;
+        }
+        mexidas.push((c, f));
+        let feito = if ligar { gravar_foto(reg, c, &novo) } else { gravar_foto(reg, c, &Default::default()) };
         if let Err(e) = feito {
-            for (c, f) in mexidas.iter().rev().map(|m| (&m.0, &m.1)) {
-                repor(reg, c, f);
-            }
-            return Err(e);
+            let falhas = mexidas.iter().rev().filter(|(c, f)| gravar_foto(reg, c, f).is_err()).count();
+            return Err(if falhas > 0 { format!("{PARCIAL} ({falhas} de {} chaves)", chaves().len()) } else { e });
         }
     }
     Ok(())
 }
 
+/// Identidade desta instalação do NordTool, gerada uma vez e guardada na pasta de configuração: é o marcador que
+/// prova que uma entrada do menu é nossa.
+pub fn instalacao(pasta: &Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    let arquivo = pasta.join("menu-instalacao.txt");
+    if let Ok(t) = std::fs::read_to_string(&arquivo) {
+        if t.trim().len() == 32 {
+            return Ok(t.trim().to_string());
+        }
+    }
+    let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let semente = format!("{}-{agora}-{:?}", std::process::id(), std::env::current_exe().ok());
+    let id: String = Sha256::digest(semente.as_bytes()).iter().take(16).map(|b| format!("{b:02x}")).collect();
+    std::fs::create_dir_all(pasta).map_err(|e| e.to_string())?;
+    std::fs::write(&arquivo, &id).map_err(|_| "não deu para guardar a identidade da instalação".to_string())?;
+    Ok(id)
+}
+
 #[cfg(windows)]
 mod registro {
-    use std::{ffi::OsStr, os::windows::ffi::OsStrExt, ptr::null};
+    use std::{ffi::OsStr, os::windows::ffi::OsStrExt, ptr::null, ptr::null_mut};
     use windows_sys::Win32::{
-        System::Registry::{RegDeleteTreeW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ},
+        System::Registry::{
+            RegCloseKey, RegDeleteKeyValueW, RegDeleteKeyW, RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW, RegSetKeyValueW, HKEY, HKEY_CURRENT_USER, KEY_READ, REG_SZ,
+            RRF_RT_REG_SZ,
+        },
         UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST},
     };
+
+    const NAO_EXISTE: u32 = 2; // ERROR_FILE_NOT_FOUND
 
     fn largo(s: &str) -> Vec<u16> {
         OsStr::new(s).encode_wide().chain(Some(0)).collect()
@@ -290,39 +324,72 @@ mod registro {
     pub struct Hkcu;
 
     impl super::Registro for Hkcu {
-        fn ler(&self, chave: &str, nome: &str) -> Option<String> {
+        fn ler(&self, chave: &str, nome: &str) -> Result<Option<String>, String> {
             let (c, n) = (largo(chave), largo(nome));
             let pn = if nome.is_empty() { null() } else { n.as_ptr() };
+            let erro = || "o Windows não deixou ler o menu de contexto; nada foi mudado".to_string();
             let mut bytes = 0u32;
             // SAFETY: primeira chamada só mede; vetores terminados em zero vivem até o fim.
-            if unsafe { RegGetValueW(HKEY_CURRENT_USER, c.as_ptr(), pn, RRF_RT_REG_SZ, std::ptr::null_mut(), std::ptr::null_mut(), &mut bytes) } != 0 {
-                return None;
+            let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, c.as_ptr(), pn, RRF_RT_REG_SZ, null_mut(), null_mut(), &mut bytes) };
+            if r == NAO_EXISTE {
+                return Ok(None);
+            }
+            if r != 0 {
+                return Err(erro());
             }
             let mut buf = vec![0u16; (bytes as usize).div_ceil(2) + 1];
             let mut tam = (buf.len() * 2) as u32;
             // SAFETY: `buf` tem `tam` bytes.
-            if unsafe { RegGetValueW(HKEY_CURRENT_USER, c.as_ptr(), pn, RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr().cast(), &mut tam) } != 0 {
-                return None;
+            if unsafe { RegGetValueW(HKEY_CURRENT_USER, c.as_ptr(), pn, RRF_RT_REG_SZ, null_mut(), buf.as_mut_ptr().cast(), &mut tam) } != 0 {
+                return Err(erro());
             }
             let fim = buf.iter().position(|&x| x == 0).unwrap_or(buf.len());
-            Some(String::from_utf16_lossy(&buf[..fim]))
+            Ok(Some(String::from_utf16_lossy(&buf[..fim])))
         }
 
         fn gravar(&mut self, chave: &str, nome: &str, valor: &str) -> Result<(), String> {
-            let (c, v) = (largo(chave), largo(valor));
-            let n = (!nome.is_empty()).then(|| largo(nome));
-            let pn = n.as_ref().map_or(null(), |x| x.as_ptr());
+            let (c, v, n) = (largo(chave), largo(valor), largo(nome));
+            let pn = if nome.is_empty() { null() } else { n.as_ptr() };
             // SAFETY: vetores terminados em zero que vivem até o fim da chamada; tamanho em bytes com o zero final.
             let r = unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, c.as_ptr(), pn, REG_SZ, v.as_ptr().cast(), (v.len() * 2) as u32) };
             if r == 0 { Ok(()) } else { Err("o Windows não deixou gravar o menu de contexto".into()) }
         }
 
-        fn apagar(&mut self, chave: &str) -> Result<(), String> {
+        fn apagar_valor(&mut self, chave: &str, nome: &str) -> Result<(), String> {
+            let (c, n) = (largo(chave), largo(nome));
+            let pn = if nome.is_empty() { null() } else { n.as_ptr() };
+            // SAFETY: vetores terminados em zero que vivem até o fim da chamada.
+            let r = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, c.as_ptr(), pn) };
+            if r == 0 || r == NAO_EXISTE { Ok(()) } else { Err("o Windows não deixou tirar o menu de contexto".into()) }
+        }
+
+        fn apagar_se_vazia(&mut self, chave: &str) -> Result<(), String> {
             let c = largo(chave);
+            let mut h: HKEY = null_mut();
+            // SAFETY: abre só para ler a contagem; `h` é fechado logo depois.
+            let r = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, c.as_ptr(), 0, KEY_READ, &mut h) };
+            if r == NAO_EXISTE {
+                return Ok(());
+            }
+            if r != 0 {
+                return Err("o Windows não deixou conferir o menu de contexto".into());
+            }
+            let (mut subchaves, mut valores) = (0u32, 0u32);
+            // SAFETY: só os contadores pedidos; os outros ponteiros de saída nulos são aceitos.
+            let r = unsafe {
+                RegQueryInfoKeyW(h, null_mut(), null_mut(), null(), &mut subchaves, null_mut(), null_mut(), &mut valores, null_mut(), null_mut(), null_mut(), null_mut())
+            };
+            // SAFETY: `h` foi aberto acima.
+            unsafe { RegCloseKey(h) };
+            if r != 0 {
+                return Err("o Windows não deixou conferir o menu de contexto".into());
+            }
+            if subchaves > 0 || valores > 0 {
+                return Ok(()); // tem coisa que não é nossa: a chave fica
+            }
             // SAFETY: vetor terminado em zero que vive até o fim da chamada.
-            let r = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, c.as_ptr()) };
-            // 2 = a chave não existia, o que já é o que se quer.
-            if r == 0 || r == 2 { Ok(()) } else { Err("o Windows não deixou tirar o menu de contexto".into()) }
+            let r = unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, c.as_ptr()) };
+            if r == 0 || r == NAO_EXISTE { Ok(()) } else { Err("o Windows não deixou tirar o menu de contexto".into()) }
         }
     }
 
@@ -339,42 +406,48 @@ fn exe_atual() -> Result<String, String> {
 }
 
 #[cfg(windows)]
-pub fn menu_ligado() -> bool {
-    exe_atual().is_ok_and(|exe| menu_ligado_em(&registro::Hkcu, &exe))
+pub fn menu_ligado(pasta: &Path) -> bool {
+    matches!((exe_atual(), instalacao(pasta)), (Ok(exe), Ok(id)) if menu_ligado_em(&registro::Hkcu, &exe, &id) == Ok(true))
 }
 
 /// Liga ou desliga "Abrir com o NordTool" no menu de contexto dos compactados.
 #[cfg(windows)]
-pub fn definir_menu(ligar: bool) -> Result<(), String> {
+pub fn definir_menu(ligar: bool, pasta: &Path) -> Result<(), String> {
     crate::explorador_acoes::exigir_escrita_segura()?;
-    let feito = definir_menu_em(&mut registro::Hkcu, &exe_atual()?, ligar);
+    let feito = definir_menu_em(&mut registro::Hkcu, &exe_atual()?, &instalacao(pasta)?, ligar);
     registro::avisar();
     feito
 }
 
 #[cfg(not(windows))]
-pub fn menu_ligado() -> bool {
+pub fn menu_ligado(_pasta: &Path) -> bool {
     false
 }
 
 #[cfg(not(windows))]
-pub fn definir_menu(_ligar: bool) -> Result<(), String> {
+pub fn definir_menu(_ligar: bool, _pasta: &Path) -> Result<(), String> {
     Err("o menu de contexto só existe no Windows".into())
 }
 
 #[tauri::command]
-pub fn compactados_menu_ligado() -> bool {
-    menu_ligado()
+pub fn compactados_menu_ligado(app: AppHandle) -> bool {
+    app.path().app_config_dir().is_ok_and(|p| menu_ligado(&p))
 }
 
-/// Liga ou desliga o menu de contexto (permissão `sistema.alterar`); desfazer volta como estava.
+/// Liga ou desliga o menu de contexto (permissão `sistema.alterar`); desfazer volta como estava. Se ficar pela
+/// metade, isso também entra no registro, para a pessoa saber.
 #[tauri::command]
 pub fn compactados_menu(app: AppHandle, ligar: bool) -> Result<Entrada, String> {
     crate::explorador_acoes::exigir_escrita_segura()?;
     let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
     ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "sistema.alterar")?;
-    let anterior = menu_ligado();
-    definir_menu(ligar)?;
+    let anterior = menu_ligado(&pasta);
+    if let Err(e) = definir_menu(ligar, &pasta) {
+        if e.starts_with(PARCIAL) {
+            let _ = ponte::registrar(&pasta, MODULO, "sistema.alterar", format!("O menu de contexto ficou pela metade: {e}"), None);
+        }
+        return Err(e);
+    }
     let resumo = if ligar { "Pôs \"Abrir com o NordTool\" no menu de contexto dos compactados" } else { "Tirou \"Abrir com o NordTool\" do menu de contexto" };
     ponte::registrar(&pasta, MODULO, "sistema.alterar", resumo.into(), Some(Desfazer::Menu { anterior }))
 }
@@ -430,76 +503,119 @@ mod testes {
         let _ = fs::remove_dir_all(&raiz);
     }
 
-    /// Registro em memória que falha na escrita número `falhar_em` (contando gravar e apagar).
+    /// Registro em memória: valores por (chave, nome); chaves "criadas" existem enquanto têm valor ou subchave.
+    /// `falhar_desde`: a partir da escrita número N, toda escrita falha (para testar a compensação falhando também).
     #[derive(Default)]
     struct Memoria {
         v: std::collections::BTreeMap<(String, String), String>,
+        vazias: std::collections::BTreeSet<String>,
+        negadas: std::collections::BTreeSet<String>,
         escritas: usize,
         falhar_em: Option<usize>,
+        falhar_desde: Option<usize>,
     }
 
     impl Memoria {
         fn conta(&mut self) -> Result<(), String> {
             self.escritas += 1;
-            if Some(self.escritas) == self.falhar_em { Err("falha simulada".into()) } else { Ok(()) }
+            if Some(self.escritas) == self.falhar_em || self.falhar_desde.is_some_and(|n| self.escritas >= n) { Err("falha simulada".into()) } else { Ok(()) }
         }
     }
 
     impl Registro for Memoria {
-        fn ler(&self, chave: &str, nome: &str) -> Option<String> {
-            self.v.get(&(chave.to_string(), nome.to_string())).cloned()
+        fn ler(&self, chave: &str, nome: &str) -> Result<Option<String>, String> {
+            if self.negadas.contains(chave) {
+                return Err("acesso negado".into());
+            }
+            Ok(self.v.get(&(chave.to_string(), nome.to_string())).cloned())
         }
         fn gravar(&mut self, chave: &str, nome: &str, valor: &str) -> Result<(), String> {
             self.conta()?;
             self.v.insert((chave.to_string(), nome.to_string()), valor.to_string());
             Ok(())
         }
-        fn apagar(&mut self, chave: &str) -> Result<(), String> {
+        fn apagar_valor(&mut self, chave: &str, nome: &str) -> Result<(), String> {
             self.conta()?;
-            self.v.retain(|(c, _), _| c != chave && !c.starts_with(&format!("{chave}\\")));
+            self.v.remove(&(chave.to_string(), nome.to_string()));
+            Ok(())
+        }
+        fn apagar_se_vazia(&mut self, chave: &str) -> Result<(), String> {
+            self.conta()?;
+            self.vazias.insert(chave.to_string());
             Ok(())
         }
     }
 
     const EXE: &str = r"C:\Programas\NordTool\nordtool.exe";
+    const EU: &str = "0123456789abcdef0123456789abcdef";
 
     #[test]
     fn menu_liga_desliga_e_compensa_falha_no_meio() {
         let mut r = Memoria::default();
-        definir_menu_em(&mut r, EXE, true).unwrap();
-        assert!(menu_ligado_em(&r, EXE));
+        definir_menu_em(&mut r, EXE, EU, true).unwrap();
+        assert_eq!(menu_ligado_em(&r, EXE, EU), Ok(true));
         let ligado = r.v.clone();
-        definir_menu_em(&mut r, EXE, true).unwrap();
+        definir_menu_em(&mut r, EXE, EU, true).unwrap();
         assert_eq!(r.v, ligado, "ligar de novo não muda nada");
 
-        let mut r = Memoria { falhar_em: Some(14), ..Default::default() };
-        assert!(definir_menu_em(&mut r, EXE, true).is_err());
+        let mut r = Memoria { falhar_em: Some(20), ..Default::default() };
+        assert!(definir_menu_em(&mut r, EXE, EU, true).is_err());
         assert!(r.v.is_empty(), "falha no meio de ligar volta tudo ao que era: nada");
 
-        let mut r = Memoria { v: ligado.clone(), falhar_em: Some(5), ..Default::default() };
-        assert!(definir_menu_em(&mut r, EXE, false).is_err());
+        let mut r = Memoria { v: ligado.clone(), falhar_em: Some(8), ..Default::default() };
+        assert!(definir_menu_em(&mut r, EXE, EU, false).is_err());
         assert_eq!(r.v, ligado, "falha no meio de desligar recria o que já tinha tirado");
         r.falhar_em = None;
-        definir_menu_em(&mut r, EXE, false).unwrap();
-        assert!(r.v.is_empty() && !menu_ligado_em(&r, EXE));
+        definir_menu_em(&mut r, EXE, EU, false).unwrap();
+        assert!(r.v.is_empty());
+        assert_eq!(menu_ligado_em(&r, EXE, EU), Ok(false));
     }
 
     #[test]
-    fn menu_nao_mexe_em_entrada_de_outro_programa() {
+    fn menu_avisa_quando_nem_a_compensacao_deu_certo() {
+        let mut r = Memoria { falhar_desde: Some(20), ..Default::default() };
+        let e = definir_menu_em(&mut r, EXE, EU, true).unwrap_err();
+        assert!(e.starts_with(PARCIAL), "{e}");
+    }
+
+    #[test]
+    fn menu_falha_fechado_e_nao_mexe_no_que_nao_e_seu() {
+        // Leitura negada numa chave: nada é gravado.
+        let mut r = Memoria::default();
+        r.negadas.insert(chaves()[5].clone());
+        assert!(definir_menu_em(&mut r, EXE, EU, true).is_err());
+        assert!(r.v.is_empty() && r.escritas == 0);
+
+        // Comando alheio com o mesmo rótulo e o mesmo sufixo, sem o nosso marcador: ligar recusa, desligar não mexe.
         let alheia = chaves()[3].clone();
         let mut r = Memoria::default();
-        r.v.insert((alheia.clone(), String::new()), "Outro programa".into());
-        r.v.insert((format!(r"{alheia}\command"), String::new()), "outro.exe %1".into());
+        r.v.insert((alheia.clone(), String::new()), ROTULO.into());
+        r.v.insert((format!(r"{alheia}\command"), String::new()), comando(r"C:\outro\falso.exe"));
         let antes = r.v.clone();
-        assert!(definir_menu_em(&mut r, EXE, true).unwrap_err().contains("outro programa"));
-        assert_eq!(r.v, antes, "ligar recusa sem gravar nada");
-        assert!(!menu_ligado_em(&r, EXE));
-        // Uma versão antiga do NordTool em outra pasta é nossa: ligar atualiza, desligar tira, e a alheia fica.
-        let velha = chaves()[0].clone();
-        r.v.insert((velha.clone(), String::new()), ROTULO.into());
-        r.v.insert((format!(r"{velha}\command"), String::new()), comando(r"D:\velho\nordtool.exe"));
-        definir_menu_em(&mut r, EXE, false).unwrap();
-        assert_eq!(r.v, antes, "desligar tira só o que é do NordTool");
+        assert!(definir_menu_em(&mut r, EXE, EU, true).unwrap_err().contains("outro programa"));
+        assert_eq!(r.v, antes);
+        definir_menu_em(&mut r, EXE, EU, false).unwrap();
+        assert_eq!(r.v, antes, "desligar não tira o que não tem o nosso marcador");
+
+        // Chave nossa com um valor extra de outro programa: desligar tira só os nossos valores.
+        let mut r = Memoria::default();
+        definir_menu_em(&mut r, EXE, EU, true).unwrap();
+        let c = chaves()[0].clone();
+        r.v.insert((c.clone(), "Extra".into()), "de outro".into());
+        r.v.insert((format!(r"{c}\outra"), String::new()), "subchave de outro".into());
+        definir_menu_em(&mut r, EXE, EU, false).unwrap();
+        let sobrou: Vec<_> = r.v.keys().cloned().collect();
+        assert_eq!(sobrou, vec![(c.clone(), "Extra".to_string()), (format!(r"{c}\outra"), String::new())]);
+    }
+
+    #[test]
+    fn identidade_da_instalacao_e_estavel() {
+        let p = std::env::temp_dir().join(format!("nordtool-instalacao-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        let a = instalacao(&p).unwrap();
+        assert_eq!(a.len(), 32);
+        assert_eq!(instalacao(&p).unwrap(), a);
+        let _ = fs::remove_dir_all(&p);
     }
 
     #[test]
