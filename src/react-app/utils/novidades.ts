@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-widgets",
+    data: "2027-01-01",
+    titulo: "Widgets: relógio e uso do computador",
+    texto: "Uma tela com a hora daqui e de até quatro outros lugares e, no NordTool para Windows, o uso do processador, da memória e do disco.",
+    onde: { rotulo: "Widgets", caminho: "/ferramentas/widgets" },
+  },
+  {
     id: "2027-01-01-historico-clipboard",
     data: "2027-01-01",
     titulo: "Histórico do clipboard",
