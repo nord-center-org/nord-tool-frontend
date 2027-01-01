@@ -1,0 +1,250 @@
+//! Fixar janela no topo (SPEC-40 E042): Win+Ctrl+T deixa a janela da frente sempre por cima das outras, e o mesmo
+//! atalho solta. Passa pela ponte da E007 (módulo `topo`, permissões `atalho` e `janelas`) e cada troca entra no
+//! registro. Nada é gravado no programa da janela: ela só fica por cima enquanto estiver aberta ou até ser solta.
+
+use std::sync::Mutex;
+
+use serde::Serialize;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+
+use crate::ponte;
+
+pub const MODULO: &str = "topo";
+/// Janelas do próprio Windows que não se fixam: a área de trabalho e as barras de tarefas.
+const DO_WINDOWS: [&str; 4] = ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
+const MAX_TITULO: usize = 60;
+
+pub fn atalho() -> Shortcut {
+    "Super+Control+KeyT".parse().expect("atalho interno do fixar no topo")
+}
+
+pub fn e_do_topo(apertado: &Shortcut) -> bool {
+    *apertado == atalho()
+}
+
+pub fn pode_fixar(classe: &str) -> bool {
+    !classe.is_empty() && !DO_WINDOWS.contains(&classe)
+}
+
+/// O título como aparece na tela e no registro: no máximo 60 letras, e um nome quando a janela não tem título.
+pub fn titulo_curto(t: &str) -> String {
+    let t = t.trim();
+    if t.is_empty() {
+        return "janela sem título".into();
+    }
+    let mut curto: String = t.chars().take(MAX_TITULO).collect();
+    if t.chars().count() > MAX_TITULO {
+        curto.push('…');
+    }
+    curto
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Fixada {
+    /// Identificador da janela no Windows, só enquanto ela existe.
+    pub id: i64,
+    pub titulo: String,
+}
+
+/// As janelas que o NordTool fixou, para a tela listar e soltar. O atalho em si funciona em qualquer janela.
+#[derive(Default)]
+pub struct Fixadas {
+    janelas: Mutex<Vec<Fixada>>,
+    atalho: Mutex<bool>,
+}
+
+/// Troca a lista depois de fixar (`fixou`) ou soltar a janela `id`.
+pub fn anotar(lista: &mut Vec<Fixada>, id: i64, titulo: &str, fixou: bool) {
+    lista.retain(|f| f.id != id);
+    if fixou {
+        lista.push(Fixada { id, titulo: titulo_curto(titulo) });
+    }
+}
+
+fn pasta(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path().app_config_dir().map_err(|e| e.to_string())
+}
+
+/// Registra o Win+Ctrl+T quando a permissão `atalho` do módulo está ligada; outro programa com o mesmo atalho (o
+/// PowerToys, por exemplo) fica com ele, e a tela avisa.
+pub fn registrar(app: &AppHandle) {
+    let ligado = pasta(app).is_ok_and(|p| ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho").is_ok())
+        && app.global_shortcut().register(atalho()).is_ok();
+    app.manage(Fixadas::default());
+    if let Some(f) = app.try_state::<Fixadas>() {
+        if let Ok(mut a) = f.atalho.lock() {
+            *a = ligado;
+        }
+    }
+}
+
+/// Fixa ou solta a janela `id` e anota no registro da ponte.
+fn trocar(app: &AppHandle, id: i64, fixar: bool) -> Result<(), String> {
+    let p = pasta(app)?;
+    ponte::exigir(&ponte::CATALOGO, &p, MODULO, "janelas")?;
+    let titulo = sistema::titulo(id);
+    if !sistema::fixar(id, fixar) {
+        return Err("o Windows não deixou mudar essa janela".into());
+    }
+    if let Some(f) = app.try_state::<Fixadas>() {
+        if let Ok(mut l) = f.janelas.lock() {
+            anotar(&mut l, id, &titulo, fixar);
+        }
+    }
+    let acao = if fixar { "Fixou no topo" } else { "Soltou do topo" };
+    ponte::registrar(&p, MODULO, "janelas", format!("{acao}: {}", titulo_curto(&titulo)), None)?;
+    Ok(())
+}
+
+/// O que o atalho faz: a janela da frente troca de estado (fixa se estava solta, solta se estava fixa).
+pub fn alternar(app: &AppHandle) {
+    let Some(id) = sistema::frente() else { return };
+    if pode_fixar(&sistema::classe(id)) {
+        let _ = trocar(app, id, !sistema::no_topo(id));
+    }
+}
+
+#[derive(Serialize)]
+pub struct EstadoTopo {
+    pub atalho: bool,
+    pub janelas: Vec<Fixada>,
+}
+
+/// Se o atalho está valendo e as janelas que o NordTool fixou e que ainda estão abertas e por cima.
+#[tauri::command]
+pub fn topo_estado(estado: State<'_, Fixadas>) -> Result<EstadoTopo, String> {
+    let atalho = *estado.atalho.lock().map_err(|_| "estado travado")?;
+    let mut l = estado.janelas.lock().map_err(|_| "estado travado")?;
+    l.retain(|f| sistema::existe(f.id) && sistema::no_topo(f.id));
+    Ok(EstadoTopo { atalho, janelas: l.clone() })
+}
+
+/// Solta uma janela que o NordTool fixou. Outras janelas não são mexidas por aqui.
+#[tauri::command]
+pub fn topo_soltar(app: AppHandle, estado: State<'_, Fixadas>, id: i64) -> Result<(), String> {
+    let nossa = estado.janelas.lock().map_err(|_| "estado travado")?.iter().any(|f| f.id == id);
+    if !nossa {
+        return Err("essa janela não foi fixada pelo NordTool".into());
+    }
+    if !sistema::existe(id) {
+        estado.janelas.lock().map_err(|_| "estado travado")?.retain(|f| f.id != id);
+        return Ok(());
+    }
+    trocar(&app, id, false)
+}
+
+#[cfg(windows)]
+mod sistema {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW, IsWindow, SetWindowPos, GWL_EXSTYLE,
+        HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOPMOST,
+    };
+
+    fn h(id: i64) -> HWND {
+        id as isize as HWND
+    }
+
+    pub fn frente() -> Option<i64> {
+        let j = unsafe { GetForegroundWindow() };
+        (!j.is_null()).then_some(j as isize as i64)
+    }
+
+    fn texto(ler: impl Fn(&mut [u16]) -> i32) -> String {
+        let mut b = [0u16; 256];
+        let n = ler(&mut b).clamp(0, b.len() as i32) as usize;
+        String::from_utf16_lossy(&b[..n])
+    }
+
+    pub fn classe(id: i64) -> String {
+        texto(|b| unsafe { GetClassNameW(h(id), b.as_mut_ptr(), b.len() as i32) })
+    }
+
+    pub fn titulo(id: i64) -> String {
+        texto(|b| unsafe { GetWindowTextW(h(id), b.as_mut_ptr(), b.len() as i32) })
+    }
+
+    pub fn existe(id: i64) -> bool {
+        unsafe { IsWindow(h(id)) != 0 }
+    }
+
+    pub fn no_topo(id: i64) -> bool {
+        (unsafe { GetWindowLongPtrW(h(id), GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST) != 0
+    }
+
+    pub fn fixar(id: i64, sim: bool) -> bool {
+        let depois = if sim { HWND_TOPMOST } else { HWND_NOTOPMOST };
+        unsafe { SetWindowPos(h(id), depois, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) != 0 }
+    }
+}
+
+/// Fora do Windows não há janela para fixar; o resto do módulo compila igual para os testes.
+#[cfg(not(windows))]
+mod sistema {
+    pub fn frente() -> Option<i64> {
+        None
+    }
+    pub fn classe(_: i64) -> String {
+        String::new()
+    }
+    pub fn titulo(_: i64) -> String {
+        String::new()
+    }
+    pub fn existe(_: i64) -> bool {
+        false
+    }
+    pub fn no_topo(_: i64) -> bool {
+        false
+    }
+    pub fn fixar(_: i64, _: bool) -> bool {
+        false
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn area_de_trabalho_e_barra_nao_se_fixam() {
+        assert!(!pode_fixar("Progman"));
+        assert!(!pode_fixar("Shell_TrayWnd"));
+        assert!(!pode_fixar(""));
+        assert!(pode_fixar("Notepad"));
+    }
+
+    #[test]
+    fn titulo_curto_corta_e_nomeia() {
+        assert_eq!(titulo_curto("  "), "janela sem título");
+        assert_eq!(titulo_curto("Planilha"), "Planilha");
+        let longo = "á".repeat(70);
+        assert_eq!(titulo_curto(&longo).chars().count(), 61);
+        assert!(titulo_curto(&longo).ends_with('…'));
+    }
+
+    #[test]
+    fn anotar_troca_sem_repetir() {
+        let mut l = Vec::new();
+        anotar(&mut l, 7, "A", true);
+        anotar(&mut l, 7, "A de novo", true);
+        anotar(&mut l, 9, "B", true);
+        assert_eq!(l.len(), 2);
+        assert_eq!(l[0].titulo, "A de novo");
+        anotar(&mut l, 7, "", false);
+        assert_eq!(l, vec![Fixada { id: 9, titulo: "B".into() }]);
+    }
+
+    #[test]
+    fn atalho_e_do_modulo() {
+        assert!(e_do_topo(&atalho()));
+        assert!(!e_do_topo(&"Alt+Space".parse().unwrap()));
+    }
+
+    #[test]
+    fn modulo_registrado_na_ponte() {
+        let m = &ponte::CATALOGO.modulos[MODULO];
+        assert_eq!(m.etapa, "E042");
+        assert_eq!(m.permissoes, vec!["atalho", "janelas"]);
+    }
+}
