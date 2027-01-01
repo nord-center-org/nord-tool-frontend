@@ -67,34 +67,34 @@ pub struct Ponto {
     pub privacidade: bool,
 }
 
-/// A segurança de um ponto: aberta se ele não anuncia privacidade; senão a do nome, quando as entradas do Windows
-/// para esse nome concordam, e "Não confirmada" quando discordam (dois roteadores com o mesmo nome e segurança diferente).
-pub fn seguranca_do_ponto(privacidade: bool, do_nome: &[&'static str]) -> &'static str {
-    if !privacidade {
-        return "Aberta";
-    }
+/// A segurança de um ponto. Certa só em dois casos: aberta (o ponto não anuncia privacidade) ou a do ponto em que o
+/// computador está conectado (`confirmada`, dos atributos da conexão). Nos outros, a do nome é só estimativa: a
+/// lista do Windows agrega por nome e não prova que cada roteador com esse nome usa a mesma.
+pub fn seguranca_do_ponto(privacidade: bool, do_nome: &[&'static str], confirmada: Option<&'static str>) -> String {
     let mut tipos: Vec<&'static str> = do_nome.iter().copied().filter(|s| *s != "Aberta").collect();
     tipos.sort_unstable();
     tipos.dedup();
-    match (tipos.as_slice(), do_nome.is_empty()) {
-        ([um], _) => um,
-        ([], true) => "Protegida",
-        _ => "Não confirmada",
+    match (privacidade, confirmada, tipos.as_slice()) {
+        (false, ..) => "Aberta".into(),
+        (_, Some(c), _) => c.into(),
+        (_, _, [um]) => format!("{um} (estimada pelo nome)"),
+        _ => "Protegida, não confirmada".into(),
     }
 }
 
 /// Junta a lista BSS com a segurança por nome e marca como conectado só o ponto cujo BSSID é o da conexão atual.
-pub fn juntar(pontos: &[Ponto], por_nome: &[(Vec<u8>, &'static str)], conectado: Option<[u8; 6]>) -> Vec<Rede> {
+pub fn juntar(pontos: &[Ponto], por_nome: &[(Vec<u8>, &'static str)], conectado: Option<([u8; 6], &'static str)>) -> Vec<Rede> {
     pontos.iter().filter_map(|p| {
         let (faixa, canal) = canal(p.khz)?;
         let do_nome: Vec<&'static str> = por_nome.iter().filter(|x| x.0 == p.ssid).map(|x| x.1).collect();
+        let minha = conectado.filter(|c| c.0 == p.bssid);
         Some(Rede {
             nome: String::from_utf8_lossy(&p.ssid).into_owned(),
             bssid: p.bssid.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":"),
             dbm: p.dbm, sinal: p.sinal.min(100), canal,
             faixa: faixa.into(),
-            seguranca: seguranca_do_ponto(p.privacidade, &do_nome).into(),
-            conectada: conectado == Some(p.bssid),
+            seguranca: seguranca_do_ponto(p.privacidade, &do_nome, minha.map(|c| c.1)),
+            conectada: minha.is_some(),
         })
     }).collect()
 }
@@ -124,19 +124,25 @@ mod sistema {
 
     fn ssid(s: DOT11_SSID) -> Vec<u8> { s.ucSSID[..(s.uSSIDLength as usize).min(32)].to_vec() }
 
-    /// O BSSID em que a interface está conectada agora, ou nada quando não está.
-    fn conectado(h: HANDLE, guid: &windows_sys::core::GUID) -> Option<[u8; 6]> {
+    /// O BSSID em que a interface está conectada agora e a segurança dessa conexão, ou nada quando não está.
+    fn conectado(h: HANDLE, guid: &windows_sys::core::GUID) -> Option<([u8; 6], &'static str)> {
         let (mut tam, mut dados, mut tipo) = (0u32, null_mut(), 0);
         // SAFETY: a API aloca os atributos da conexão; liberados com WlanFreeMemory logo depois de lidos.
         unsafe {
             if WlanQueryInterface(h, guid, wlan_intf_opcode_current_connection, null(), &mut tam, &mut dados, &mut tipo) != 0 {
                 return None;
             }
+            // Resposta menor que a estrutura (ou sem ponteiro) não é lida.
+            if dados.is_null() || (tam as usize) < std::mem::size_of::<WLAN_CONNECTION_ATTRIBUTES>() {
+                if !dados.is_null() { WlanFreeMemory(dados) }
+                return None;
+            }
             let c = dados.cast::<WLAN_CONNECTION_ATTRIBUTES>();
             let ligada = addr_of!((*c).isState).read() == wlan_interface_state_connected;
             let mac = addr_of!((*c).wlanAssociationAttributes.dot11Bssid).read();
+            let seg = addr_of!((*c).wlanSecurityAttributes).read();
             WlanFreeMemory(dados);
-            ligada.then_some(mac)
+            ligada.then_some((mac, super::seguranca(seg.bSecurityEnabled != 0, seg.dot11AuthAlgorithm)))
         }
     }
 
@@ -263,18 +269,20 @@ mod testes {
     #[test]
     fn dois_pontos_com_o_mesmo_nome_so_um_conectado() {
         let pontos = [ponto("Casa", 1, 2_412_000, true), ponto("Casa", 2, 5_180_000, true)];
-        let redes = juntar(&pontos, &[(b"Casa".to_vec(), "WPA2")], Some([0, 1, 2, 3, 4, 2]));
+        let redes = juntar(&pontos, &[(b"Casa".to_vec(), "WPA2")], Some(([0, 1, 2, 3, 4, 2], "WPA3")));
         assert_eq!(redes.iter().map(|r| (r.canal, r.conectada)).collect::<Vec<_>>(), vec![(1, false), (36, true)]);
-        assert!(redes.iter().all(|r| r.seguranca == "WPA2"));
-        assert!(juntar(&pontos, &[], None).iter().all(|r| !r.conectada && r.seguranca == "Protegida"));
+        // Só o ponto conectado tem a segurança certa; o outro, com o mesmo nome, fica estimado.
+        assert_eq!(redes.iter().map(|r| r.seguranca.as_str()).collect::<Vec<_>>(), vec!["WPA2 (estimada pelo nome)", "WPA3"]);
+        assert!(juntar(&pontos, &[], None).iter().all(|r| !r.conectada && r.seguranca == "Protegida, não confirmada"));
     }
 
     #[test]
     fn seguranca_por_ponto_ou_nao_confirmada() {
-        assert_eq!(seguranca_do_ponto(false, &["WPA2"]), "Aberta");
-        assert_eq!(seguranca_do_ponto(true, &["WPA2", "WPA3"]), "Não confirmada");
-        assert_eq!(seguranca_do_ponto(true, &["Aberta"]), "Não confirmada");
-        assert_eq!(seguranca_do_ponto(true, &["WPA3", "WPA3"]), "WPA3");
+        assert_eq!(seguranca_do_ponto(false, &["WPA2"], Some("WPA2")), "Aberta");
+        assert_eq!(seguranca_do_ponto(true, &["WPA2", "WPA3"], None), "Protegida, não confirmada");
+        assert_eq!(seguranca_do_ponto(true, &["Aberta"], None), "Protegida, não confirmada");
+        assert_eq!(seguranca_do_ponto(true, &["WPA3", "WPA3"], None), "WPA3 (estimada pelo nome)");
+        assert_eq!(seguranca_do_ponto(true, &["WPA2", "WPA3"], Some("WPA3")), "WPA3");
     }
 
     #[test]
