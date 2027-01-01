@@ -40,23 +40,14 @@ pub const PADRAO: Limites = Limites { itens: 500_000, tempo: Duration::from_secs
 
 /// Um bloco do mapa: arquivo, pasta (com os maiores filhos) ou "outros" (os menores juntos, `caminho` vazio).
 #[derive(Serialize, Clone, Debug, PartialEq)]
-pub struct Bloco {
-    pub nome: String,
-    pub caminho: String,
-    pub pasta: bool,
-    pub tamanho: u64,
-    pub filhos: Vec<Bloco>,
-}
+pub struct Bloco { pub nome: String, pub caminho: String, pub pasta: bool, pub tamanho: u64, pub filhos: Vec<Bloco> }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Arquivo { pub nome: String, pub caminho: String, pub tamanho: u64 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Analise {
-    pub raiz: Bloco,
-    pub maiores: Vec<Arquivo>,
-    pub itens: u64,
-    pub sem_acesso: u64,
+    pub raiz: Bloco, pub maiores: Vec<Arquivo>, pub itens: u64, pub sem_acesso: u64,
     /// Parou antes de ler tudo (teto de itens, de profundidade ou de tempo, ou Parar): os tamanhos são o mínimo.
     pub cortada: bool,
 }
@@ -76,11 +67,9 @@ mod sistema {
     /// Abre a pasta sem seguir ponto de nova análise; recusa o que não é pasta comum. Devolve (volume, índice).
     pub fn abrir(p: &Path) -> io::Result<(Pasta, (u64, u64))> {
         use std::os::windows::fs::OpenOptionsExt;
-        let f = std::fs::OpenOptions::new()
-            .access_mode(FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES)
-            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(p)?;
+        let mut o = std::fs::OpenOptions::new();
+        o.access_mode(FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES).share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE);
+        let f = o.custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).open(p)?;
         let pasta = Pasta(f);
         // SAFETY: estrutura de saída simples, preenchida pela chamada com o handle aberto acima.
         let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
@@ -323,13 +312,7 @@ fn abrir_autorizada(real: &Path, raiz: &Path) -> io::Result<(sistema::Pasta, u64
         let std::path::Component::Normal(nome) = parte else { return Err(recusa()) };
         let nome = nome.to_string_lossy().into_owned();
         let mut achado = None;
-        sistema::listar(&atual, &caminho, |e| {
-            if e.nome != nome {
-                return true;
-            }
-            achado = Some((e.id, e.pasta && !e.especial));
-            false
-        })?;
+        sistema::listar(&atual, &caminho, |e| { if e.nome == nome { achado = Some((e.id, e.pasta && !e.especial)) } achado.is_none() })?;
         let Some((id, true)) = achado else { return Err(recusa()) };
         let (sub, visto) = sistema::abrir_filho(&atual, &caminho, &nome)?;
         if visto != (volume, id) {
