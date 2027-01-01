@@ -50,7 +50,7 @@ test("mesa inteira cabe em retrato, paisagem e desktop sem fog ocultar a cidade"
     const camera=new T.PerspectiveCamera(55,w/h,.1,600),fog=enquadrarMesaCaos(camera,77,77,ext,ext===69?4:28.65);
     for(const x of [77-ext/2,77+ext/2])for(const z of [77-ext/2,77+ext/2])for(const y of [0,ext===69?4:28.65]){
       const p=new T.Vector3(x,y,z),v=p.clone().project(camera);
-      assert.ok(Math.abs(v.x)<=.95&&Math.abs(v.y)<=.95&&v.z<1);
+      assert.ok(Math.abs(v.x)<=.95&&Math.abs(v.y)<=.95&&v.z>-1&&v.z<1);
       assert.ok(camera.position.distanceTo(p)<fog.longe);
     }
   }
@@ -79,4 +79,14 @@ test("slot e espelho diferenciam sementes com a mesma quantidade de prédios",()
   assert.equal(mesmaCidadeCaos(a,b),false);
   assert.equal(mesmaCidadeCaos(a,nova(93)),true);
   assert.equal(mesmaCidadeCaos(null,b),false);
+});
+
+test("mesa conserva precisão de profundidade entre chão e asfalto visíveis",()=>{
+  const camera=new T.PerspectiveCamera(55,390/844,.1,600);
+  enquadrarMesaCaos(camera,77,77,164,28.65);
+  // A separação de 2 cm deve ocupar mais de dois níveis no depth buffer de 24 bits.
+  for(const x of [0,77,154])for(const z of [0,77,154]){
+    const a=new T.Vector3(x,-.01,z).project(camera),b=new T.Vector3(x,.01,z).project(camera);
+    assert.ok(Math.abs(a.z-b.z)*((2**24-1)/2)>2,"pavimento não disputa profundidade com o chão");
+  }
 });

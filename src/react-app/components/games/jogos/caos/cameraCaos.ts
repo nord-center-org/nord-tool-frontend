@@ -100,7 +100,9 @@ export function enquadrarMesaCaos(camera:T.PerspectiveCamera, x:number,z:number,
   const cantos=[];
   for(const dx of [-ext/2,ext/2])for(const dz of [-ext/2,ext/2])for(const y of [0,alturaMaxima])cantos.push(new T.Vector3(x+dx,y,z+dz));
   for(let i=0;i<16;i++){
-    camera.position.set(x,d*.92,z+d*.42);camera.lookAt(foco);camera.far=Math.max(600,d*2.2);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    camera.position.set(x,d*.92,z+d*.42);camera.lookAt(foco);// A mesa está longe: o plano próximo proporcional elimina a perda de precisão do
+    // depth buffer entre calçadas, pista e marcas, sem recortar os oito cantos.
+    camera.near=Math.max(.1,d*.15);camera.far=Math.max(600,d*2.2);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     if(cantos.every(c=>{const p=c.clone().project(camera);return Math.abs(p.x)<=.94&&Math.abs(p.y)<=.94&&p.z>=-1&&p.z<=1;}))break;
     d*=1.13;
   }
