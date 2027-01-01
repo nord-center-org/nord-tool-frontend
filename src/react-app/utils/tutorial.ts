@@ -74,6 +74,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/gravacao-tela": "Grava a tela, uma janela ou uma aba por pouco tempo, em vídeo MP4 ou em GIF, sem enviar nada.",
   "/ferramentas/caixa-pdf": "Junta PDFs, separa páginas, transforma fotos em PDF e PDF em imagens, tudo no aparelho.",
   "/ferramentas/colar-limpo": "Limpa o texto colado de PDF, e-mail ou site e guarda atalhos de texto que viram frases prontas.",
+  "/ferramentas/editor-codigo": "Abre arquivos de código e texto do aparelho, com achar e trocar, e grava na mesma codificação em que vieram.",
   "/ferramentas/perifericos": "No NordTool para Windows, os mouses, teclados e aparelhos de som ligados, por onde e se cada um funciona, só olhando.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
@@ -760,6 +761,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Copiar", texto: "Copiar limpo leva só o texto. Copiar formatado aparece quando o texto veio com negrito, listas e cores, e leva a formatação junto." },
       { titulo: "Atalhos de texto", texto: "Guarde frases prontas com um atalho, como ;end para o endereço da obra. Escrito no texto colado, o atalho vira a frase; um clique no atalho copia a frase. Ficam só neste aparelho." },
       ajudaNoCanto("Colar limpo"),
+    ],
+  },
+  "/ferramentas/editor-codigo": {
+    titulo: "Editor de código",
+    passos: [
+      { titulo: "Abrir", texto: "Abrir arquivo pega um arquivo de texto ou código de até 5 MB. O editor descobre a codificação (UTF-8 ou a dos arquivos antigos do Windows) e o fim de linha, e grava igual." },
+      { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
+      { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
+      ajudaNoCanto("Editor de código"),
     ],
   },
   "/ferramentas/perifericos": {

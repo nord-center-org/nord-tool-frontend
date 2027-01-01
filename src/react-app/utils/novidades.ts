@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-editor-de-codigo",
+    data: "2027-01-01",
+    titulo: "Editor de código",
+    texto: "Ferramentas → Editor de código abre arquivos de texto e código do aparelho, com números de linha, achar e trocar, e grava na mesma codificação e fim de linha.",
+    onde: { rotulo: "Ferramentas → Editor de código", caminho: "/ferramentas/editor-codigo" },
+  },
+  {
     id: "2027-01-01-colar-limpo",
     data: "2027-01-01",
     titulo: "Colar limpo e atalhos de texto",
