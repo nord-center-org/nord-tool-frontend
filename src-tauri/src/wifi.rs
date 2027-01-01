@@ -51,10 +51,7 @@ pub fn seguranca(protegida: bool, algoritmo: i32) -> &'static str {
 
 /// O que a busca devolve: as redes e, quando o Windows não deixou varrer de novo, o aviso de que a lista é a última.
 #[derive(Serialize, Clone, Debug, PartialEq)]
-pub struct Leitura {
-    pub redes: Vec<Rede>,
-    pub aviso: Option<String>,
-}
+pub struct Leitura { pub redes: Vec<Rede>, pub aviso: Option<String> }
 
 /// Um ponto de acesso como a lista BSS do Windows informa, antes de virar `Rede`.
 pub struct Ponto {
@@ -108,10 +105,8 @@ mod sistema {
     /// Fecha o handle da WLAN e libera as listas, aconteça o que acontecer.
     struct Sessao(HANDLE);
     impl Drop for Sessao {
-        fn drop(&mut self) {
-            // SAFETY: handle aberto por WlanOpenHandle e fechado uma vez só.
-            unsafe { WlanCloseHandle(self.0, null()) };
-        }
+        // SAFETY: handle aberto por WlanOpenHandle e fechado uma vez só.
+        fn drop(&mut self) { unsafe { WlanCloseHandle(self.0, null()) }; }
     }
 
     fn erro(codigo: u32) -> String {
@@ -134,8 +129,7 @@ mod sistema {
             }
             // Resposta menor que a estrutura (ou sem ponteiro) não é lida.
             if dados.is_null() || (tam as usize) < std::mem::size_of::<WLAN_CONNECTION_ATTRIBUTES>() {
-                if !dados.is_null() { WlanFreeMemory(dados) }
-                return None;
+                return { if !dados.is_null() { WlanFreeMemory(dados) }; None };
             }
             let c = dados.cast::<WLAN_CONNECTION_ATTRIBUTES>();
             let ligada = addr_of!((*c).isState).read() == wlan_interface_state_connected;
