@@ -250,8 +250,12 @@ export default function GamesControlePage() {
 
   return (
     <div {...dadosAcessibilidade} className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-denso style={{ touchAction: "none", "--ng-opacidade":perfil.opacidade/100 } as CSSProperties} onPointerDown={() => som.destravar()} onTouchStart={() => som.destravar()}>
-      {espectador&&<div role="status" className="absolute z-30 left-2 top-2 rounded bg-slate-950/90 px-3 py-2 text-xs font-bold">Espectador · {permiteEspelhoEspectador(jogo)?"aguardando vaga":"aguardando vaga (sem espelho neste jogo)"}</div>}
-      {!vistaCheia && <header className="flex items-center gap-3 px-4 py-3" style={{ boxShadow: `inset 0 -3px 0 ${cor}` }}>
+      {espectador&&<header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-white/10 bg-slate-950 px-3 pt-[env(safe-area-inset-top)]">
+        <p role="status" className="min-w-0 flex-1 py-1 text-left text-xs font-bold">Espectador · {permiteEspelhoEspectador(jogo)?"aguardando vaga":"aguardando vaga (sem espelho neste jogo)"}</p>
+        <BotaoConfigGames onClick={() => setPainel(true)} />
+        <button type="button" onClick={sair} aria-label="Sair da sala" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10"><LogOut className="h-5 w-5" /></button>
+      </header>}
+      {!espectador && !vistaCheia && <header className="flex items-center gap-3 px-4 py-3" style={{ boxShadow: `inset 0 -3px 0 ${cor}` }}>
         {eu && <AvatarCorpo config={lerAvatar(eu.avatar, eu.idUsuario)} altura={48} acao={resultado?.venceu ? "vitoria" : "parado"} />}
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-black" style={{ color: cor }}>{lugar ? `P${lugar.indice + 1}` : `Vaga ${minhaVaga ?? "-"}`} · {eu?.nome.split(" ")[0] ?? ""}</p>
@@ -272,7 +276,7 @@ export default function GamesControlePage() {
         <button disabled={espectador} type="button" onClick={() => { controles.tocar("pausa"); }} aria-label="Pausar" className="rounded-xl bg-white/10 p-2"><Pause className="h-5 w-5" /></button>
         <button type="button" onClick={sair} aria-label="Sair da sala" className="rounded-xl bg-white/10 p-2"><LogOut className="h-5 w-5" /></button>
       </header>}
-      {vistaCheia && <div className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20"><BotaoConfigGames onClick={() => setPainel(true)} /></div>}
+      {!espectador && vistaCheia && <div className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20"><BotaoConfigGames onClick={() => setPainel(true)} /></div>}
 
       {!espectador&&partidaEsp?.jogo === "bombas" && partidaEsp.modo === "campanha" && <button type="button" onClick={() => controles.tocar("pausa")} className={`rounded-xl bg-amber-300 px-3 py-2 font-black text-slate-950 ${vistaCheia ? "absolute left-3 top-14 z-20" : "mx-4"}`}>START · Entrar na campanha (1 vida extra)</button>}
       <main className={`flex min-h-0 flex-1 flex-col items-center justify-center text-center ${vistaCheia ? "" : "gap-3 px-4"}`}>
