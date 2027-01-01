@@ -1,3 +1,4 @@
+import {pertenceAVaga,entradaDaIdentidade,mapaElenco,vagaRedeValida} from "@/react-app/utils/games/presenca";
 import "@/react-app/components/games/central/CentralGamesFixa.css";
 import { armazenamentoJogos, lerPreferenciasJogos, salvarPreferenciasJogos } from "@/react-app/utils/games/preferenciasJogos";
 import { sortearSerieFormula } from "@/react-app/utils/games/microSerie";
@@ -224,6 +225,7 @@ export default function GamesPage() {
   const [aberto, setAberto] = useState<Jogo | null>(null);
   const [meuAvatar, setMeuAvatar] = useState<{ dsConfig: string | null; idUsuario: number } | null>(null);
   const [partida, setPartida] = useState<Partida | null>(null);
+  const partidaAtualRef=useRef(partida);partidaAtualRef.current=partida;
   // Jogo em preparação e a preparação de cada jogo (cada um guarda a sua).
   const [jogoSelecionado, setJogoAtual] = useState("bombas");
   const jogoAtual = menuDoJogo?.id ?? jogoSelecionado;
@@ -289,6 +291,19 @@ export default function GamesPage() {
   const remotas = useMemo(() => new EntradasRemotas(), []);
   const recebedorEntrada=useMemo(()=>new RecebedorEntradaRede(remotas),[remotas]);
   const identidadesRede=useRef(new Map<number,number>());
+  const jogoRedeAtivo=useRef<string|null>(null);
+  const elencoRedeAtivo=useRef<Map<number,number>|null>(null);
+  const vagasAvisadas=useRef(new Map<number,number>());
+  const faseRedeRef=useRef<FaseBombas>("contagem");
+  const pertence=useCallback((jogo:string,v:VagaBombas)=>!permiteEntradaDireta(jogo)||
+    (jogoRedeAtivo.current===jogo&&pertenceAVaga(v,identidadesRede.current)&&entradaDaIdentidade(v.controle!,identidadesRede.current,elencoRedeAtivo.current)),[]);
+  const entradaDaPessoa=useCallback((vaga:number)=>entradaDaIdentidade(vaga,identidadesRede.current,elencoRedeAtivo.current),[]);
+  const redefinirElenco=(lista:VagaBombas[]|null)=>{
+    const novo=lista?mapaElenco(lista):null;
+    for(const [v,id] of elencoRedeAtivo.current??[])if(novo?.get(v)!==id)remotas.soltar(v);
+    for(const [v,id] of novo??[])if(elencoRedeAtivo.current?.get(v)!==id)remotas.soltar(v);
+    elencoRedeAtivo.current=novo;vagasAvisadas.current.clear();
+  };
   const jogoDiretoAtivo=useRef(false);
   useEffect(()=>{
     if(!sala||sala.estado!=="conectado"||!permiteEntradaDireta(sala.jogo))return;
@@ -337,13 +352,13 @@ export default function GamesPage() {
     if (euNaArena) lista.push({ nome: usuario?.nome?.split(" ")[0] ?? "Você", bot: null, avatar: avatarDaVaga(0, meuAvatar) });
     padsJogando.flatMap(t=>pads.filter(p=>p.token===t)).slice(0,8-lista.length).forEach(p=>lista.push({nome:`Controle ${p.indice+1}`,bot:null,avatar:avatarDaVaga(lista.length,null),gamepad:p.indice,gamepadToken:p.token}));
     if (comSala && sala) {
-      sala.jogadores.filter(j => j.vaga > 0 && j.conectado).slice(0, 8 - lista.length)
-        .forEach(j => lista.push({ nome: j.nome.split(" ")[0], bot: null, avatar: lerAvatar(j.avatar, j.idUsuario), controle: j.vaga }));
+      sala.jogadores.filter(j => j.vaga > 0 && j.conectado && (!permiteEntradaDireta(jogoAtual)||identidadesRede.current.get(j.vaga)===j.idUsuario)).slice(0, 8 - lista.length)
+        .forEach(j => lista.push({ nome: j.nome.split(" ")[0], bot: null, avatar: lerAvatar(j.avatar, j.idUsuario), controle: j.vaga, ...(permiteEntradaDireta(jogoAtual)?{idRemoto:j.idUsuario}:{}) }));
     }
     const bots = Math.min(cfg.bots, 8 - lista.length);
     for (let n = 1; n <= bots; n++) lista.push({ nome: `Bot ${n}`, bot: cfg.dificuldade, avatar: avatarDaVaga(lista.length, null) });
     return lista;
-  }, [cfg.bots, cfg.dificuldade, meuAvatar, usuario, comSala, sala, euNaArena, padsJogando,pads]);
+  }, [cfg.bots, cfg.dificuldade, meuAvatar, usuario, comSala, sala, euNaArena, padsJogando,pads,jogoAtual]);
   const humanos = vagas.filter(v => !v.bot).length;
 
   // Avisos para os celulares (a tela é quem manda).
@@ -363,18 +378,20 @@ export default function GamesPage() {
       transmissor.current?.fechar();
       conectadosEspelho.current.clear();
       if(jogoDiretoAtivo.current||permiteEntradaDireta(jogo))recebedorEntrada.limpar();identidadesRede.current.clear();jogoDiretoAtivo.current=permiteEntradaDireta(jogo);
-      transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg),(vaga,d)=>{if(permiteEntradaDireta(jogo)&&identidadesRede.current.has(vaga))recebedorEntrada.receber(vaga,d,"direto");});
+      vagasAvisadas.current.clear();jogoRedeAtivo.current=jogo;
+      elencoRedeAtivo.current=permiteEntradaDireta(jogo)&&partidaAtualRef.current?.jogo===jogo?mapaElenco(partidaAtualRef.current.vagas):null;
+      transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg),(vaga,d)=>{if(permiteEntradaDireta(jogo)&&entradaDaPessoa(vaga))recebedorEntrada.receber(vaga,d,"direto");});
       diagnosticoSala.current=new DiagnosticoSala();setLatencias([]);
       setSala({ codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
       clienteSala.current = new ClienteSala(ingresso, m => {
-        if (m.t === "entrada") {const vaga=Number(m.vaga);if(ehEcoLatencia(m.d)){if(permiteEntradaDireta(jogo))diagnosticoSala.current.receber(vaga,m.d,performance.now());return;}if(!permiteEntradaDireta(jogo)){remotas.receber(vaga,m.d);}else{const r=recebedorEntrada.receber(vaga,m.d,"sala");if(r.confirmar)clienteSala.current?.enviar({t:"para",vaga,d:{k:"entradaDiretaOk",geracao:r.confirmar}});}}
-        else if (m.t === "sinal") void transmissor.current?.receberSinal(Number(m.vaga), m.d);
+        if (m.t === "entrada") {const vaga=Number(m.vaga);if(ehEcoLatencia(m.d)){if(permiteEntradaDireta(jogo))diagnosticoSala.current.receber(vaga,m.d,performance.now());return;}if(!permiteEntradaDireta(jogo)){remotas.receber(vaga,m.d);}else{if(!entradaDaPessoa(vaga))return;const r=recebedorEntrada.receber(vaga,m.d,"sala");if(r.confirmar)clienteSala.current?.enviar({t:"para",vaga,d:{k:"entradaDiretaOk",geracao:r.confirmar}});}}
+        else if (m.t === "sinal" && (!permiteEntradaDireta(jogo)||identidadesRede.current.has(Number(m.vaga)))) void transmissor.current?.receberSinal(Number(m.vaga), m.d);
         else if (m.t === "sala" || m.t === "jogadores") {
           const lista = (m.jogadores as JogadorSala[]) ?? [];
           if(permiteEntradaDireta(jogo)){diagnosticoSala.current.atualizarVagas(lista.filter(j=>j.conectado));setLatencias(diagnosticoSala.current.leituras(performance.now()));}
           if(permiteEntradaDireta(jogo)){
-          const identidadeNova=new Map(lista.filter(j=>j.conectado).map(j=>[j.vaga,j.idUsuario]));
-          for(const [v,id] of identidadesRede.current)if(identidadeNova.get(v)!==id){recebedorEntrada.esquecer(v);transmissor.current?.desconectar(v);conectadosEspelho.current.delete(v);}
+          const identidadeNova=mapaElenco(lista.filter(j=>j.conectado).map(j=>({controle:j.vaga,idRemoto:j.idUsuario})));
+          for(const [v,id] of identidadesRede.current)if(identidadeNova.get(v)!==id){recebedorEntrada.esquecer(v);transmissor.current?.desconectar(v);conectadosEspelho.current.delete(v);vagasAvisadas.current.delete(v);}
           identidadesRede.current=identidadeNova;
           lista.filter(j=>!j.conectado).forEach(j=>recebedorEntrada.esquecer(j.vaga));
           }else lista.filter(j => !j.conectado).forEach(j => remotas.soltar(j.vaga));
@@ -386,7 +403,10 @@ export default function GamesPage() {
           setSala(atual => atual && { ...atual, aceita: atual.aceita || (m.t === "sala" && m.anfitriao === true), jogadores: lista });
         }
       }, (estado, motivo) => {
-        if(estado!=="conectado"){diagnosticoSala.current.atualizarVagas([]);setLatencias([]);}
+        if(estado!=="conectado"){
+          diagnosticoSala.current.atualizarVagas([]);setLatencias([]);
+          if(permiteEntradaDireta(jogo)){recebedorEntrada.limpar();identidadesRede.current.clear();vagasAvisadas.current.clear();conectadosEspelho.current.forEach(v=>transmissor.current?.desconectar(v));conectadosEspelho.current.clear();}
+        }
         setSala(atual => atual && { ...atual, estado });
         if (estado === "fechada") setErroSala(motivo ?? "A sala foi fechada");
       });
@@ -402,7 +422,7 @@ export default function GamesPage() {
     abrindoSala.current = null;
     transmissor.current?.fechar();
     transmissor.current = null;
-    conectadosEspelho.current.clear();if(jogoDiretoAtivo.current)recebedorEntrada.limpar();identidadesRede.current.clear();jogoDiretoAtivo.current=false;
+    conectadosEspelho.current.clear();if(jogoDiretoAtivo.current)recebedorEntrada.limpar();identidadesRede.current.clear();vagasAvisadas.current.clear();jogoDiretoAtivo.current=false;jogoRedeAtivo.current=null;
     clienteSala.current?.fechar({ t: "fechar" });
     clienteSala.current = null;
     setSala(null);diagnosticoSala.current=new DiagnosticoSala();setLatencias([]);
@@ -417,6 +437,7 @@ export default function GamesPage() {
   // Modo Tela: esta tela vira o servidor; por padrão ninguém joga nela (todos pelos celulares).
   const entrarModoTela = (jogo = jogoAtual) => {
     som.destravar();
+    redefinirElenco(null);
     setJogoAtual(jogo);
     setAberto(null);
     setPartida(null);
@@ -494,12 +515,16 @@ export default function GamesPage() {
     if (rapido && (!cenario || numero <= provaFormulaIniciada.current)) return;
     if (rapido) provaFormulaIniciada.current = numero;
     const modo = rapido ? "voltas" : modoEfetivo(jogo, modoPedido, n);
-    daPartida.forEach((v, i) => { if (v.controle !== undefined) paraVaga(v.controle, { k: "lugar", indice: i, cor: CORES_JOGADORES[i], jogo, modo }); });
+    redefinirElenco(permiteEntradaDireta(jogo)?daPartida:null);faseRedeRef.current="contagem";
+    daPartida.forEach((v, i) => { if (v.controle !== undefined&&pertence(jogo,v)) paraVaga(v.controle, { k: "lugar", indice: i, cor: CORES_JOGADORES[i], jogo, modo }); });
     const vitorias = rapido || n === 1 ? 1 : cfg.vitorias;
     // Cada celular recebe o que precisa para desenhar o mesmo jogo (nome, avatar e se é bot; nada da conta).
     const vagasEspelho = daPartida.map(v => ({ nome: v.nome, bot: v.bot, avatar: v.avatar }));
     daPartida.forEach((v, i) => {
-      if (v.controle !== undefined) transmissor.current?.partida(v.controle, { jogo, modo, cenario, vagas: vagasEspelho, eu: i, vitoriasParaVencer: vitorias, numero, soControle: modoTela && jogo !== "arkanoid" });
+      if (v.controle !== undefined&&pertence(jogo,v)){
+        transmissor.current?.partida(v.controle, { jogo, modo, cenario, vagas: vagasEspelho, eu: i, vitoriasParaVencer: vitorias, numero, soControle: modoTela && jogo !== "arkanoid" });
+        if(v.idRemoto!==undefined)vagasAvisadas.current.set(v.controle,v.idRemoto);
+      }
     });
     // Sozinho: cada tentativa é uma partida; Times só com número par.
     clienteSala.current?.enviar({ t: "fase", emPartida: true, modo });
@@ -596,6 +621,7 @@ export default function GamesPage() {
   };
 
   const sair = () => {
+    redefinirElenco(null);
     setAberturaCopa(null);
     setVinhetaCopa(null);
     setSerieFormula(null);
@@ -628,7 +654,7 @@ export default function GamesPage() {
     if (copa) setCopa(atual => atual && atual.partidas.length === partida.numero - 1 ? registrarPartida(atual, lugares) : atual);
     // Cada celular registra a própria partida na própria conta.
     partida.vagas.forEach((v, i) => {
-      if (v.controle === undefined || v.reserva) return;
+      if (v.controle === undefined || v.reserva || !pertence(partida.jogo,v)) return;
       const res = resultadoDe(i);
       paraVaga(v.controle, { k: "fim", jogo: partida.jogo, modo: partida.modo, ...res, jogadores: participantes, bots: nrBots, dificuldade: nrBots ? partida.dificuldade : null, duracao });
     });
@@ -642,9 +668,10 @@ export default function GamesPage() {
     }).then(res => {
       setRegistro(res ? { estado: "salvo", pontos, r: res } : { estado: "erro" });
     }).catch(() => setRegistro({ estado: "erro" }));
-  }, [partida, copa]);
+  }, [partida, copa, pertence]);
 
   const encerrarCopa = (final: Copa) => {
+    redefinirElenco(null);
     setPartida(null);
     const eu = vagasDaCopa.current.findIndex(v => !v.bot && v.controle === undefined);
     if (eu < 0) {
@@ -661,7 +688,7 @@ export default function GamesPage() {
   // Só Bombardeio oferece entrada durante a campanha; as demais partidas mantêm vagas fixas.
   useEffect(() => {
     if (partida?.jogo !== "bombas") return;
-    const candidatos: VagaBombas[] = (partida.modo === "campanha" ? sala?.jogadores ?? [] : []).filter(j => j.vaga > 0 && j.conectado).map(j => ({ nome: j.nome.split(" ")[0], bot: null, avatar: lerAvatar(j.avatar, j.idUsuario), controle: j.vaga }));
+    const candidatos: VagaBombas[] = (partida.modo === "campanha" ? sala?.jogadores ?? [] : []).filter(j => vagaRedeValida(j.vaga) && j.conectado && identidadesRede.current.get(j.vaga)===j.idUsuario).map(j => ({ nome: j.nome.split(" ")[0], bot: null, avatar: lerAvatar(j.avatar, j.idUsuario), controle: j.vaga, idRemoto:j.idUsuario }));
     const temLocal = partida.vagas.some(v => !v.reserva && v.controle === undefined && v.gamepad === undefined);
     const livresPads = pads.filter(p=>!p.ocupado&&!p.pendente&&!p.aguardandoRetorno&&!partida.vagas.some(v=>v.gamepadToken?v.gamepadToken===p.token:v.gamepad===p.indice));
     (partida.modo === "campanha" ? livresPads.slice(temLocal&&!pads.some(p=>p.automatico)?1:0) : []).forEach(p => candidatos.push({ nome: `Controle ${p.indice + 1}`, bot: null, avatar: avatarDaVaga(p.indice, null), gamepad: p.indice, gamepadToken:p.token }));
@@ -669,16 +696,29 @@ export default function GamesPage() {
     candidatos.forEach(v => {
       if (partida.vagas.some(o => v.controle !== undefined ? o.controle === v.controle : (v.gamepadToken?o.gamepadToken===v.gamepadToken:o.gamepad===v.gamepad))) return;
       const indice = partida.vagas.findIndex(o => o.reserva && (o.controle ?? 100) >= 100 && o.gamepad === undefined);
-      if (indice >= 0) { if (v.gamepad !== undefined) delete partida.vagas[indice].controle; Object.assign(partida.vagas[indice], v, { reserva: true }); mudou = true; }
+      if (indice >= 0) { if (v.gamepad !== undefined) delete partida.vagas[indice].controle; Object.assign(partida.vagas[indice], v, { reserva: true }); if(vagaRedeValida(v.controle)&&v.idRemoto!==undefined){remotas.soltar(v.controle);elencoRedeAtivo.current?.set(v.controle,v.idRemoto);vagasAvisadas.current.delete(v.controle);} mudou = true; }
     });
     partida.vagas.forEach((v, i) => {
-      if (v.controle === undefined || v.controle >= 100) return;
+      if (v.controle === undefined || v.controle >= 100 || !pertence(partida.jogo,v)) return;
       clienteSala.current?.enviar({ t: "para", vaga: v.controle, d: { k: "lugar", indice: i, cor: CORES_JOGADORES[i], jogo: "bombas", modo: partida.modo } });
       transmissor.current?.partida(v.controle, { jogo: "bombas", modo: partida.modo, cenario: partida.cenario, vagas: partida.vagas.map(o => ({ nome: o.nome, bot: o.bot, avatar: o.avatar })), eu: i, vitoriasParaVencer: partida.vitorias, numero: partida.numero, soControle: modoTela });
-      clienteSala.current?.enviar({ t: "para", vaga: v.controle, d: { k: "fase", fase: "jogando" } });
+      clienteSala.current?.enviar({ t: "para", vaga: v.controle, d: { k: "fase", fase: faseRedeRef.current } });
     });
     if (mudou) setPartida(p => p ? { ...p } : p);
-  }, [partida, sala?.jogadores, pads, modoTela]);
+  }, [partida, sala?.jogadores, pads, modoTela, pertence, remotas]);
+
+  // Retomada dos demais jogos nativos: apenas a mesma conta já admitida, sem reiniciar host.
+  useEffect(()=>{
+    if(!partida||partida.jogo==="bombas"||!permiteEntradaDireta(partida.jogo)||sala?.estado!=="conectado")return;
+    const elenco=partida.vagas.map(v=>({nome:v.nome,bot:v.bot,avatar:v.avatar}));
+    partida.vagas.forEach((v,i)=>{
+      if(!vagaRedeValida(v.controle)||v.idRemoto===undefined||!pertence(partida.jogo,v)||vagasAvisadas.current.get(v.controle)===v.idRemoto)return;
+      clienteSala.current?.enviar({t:"para",vaga:v.controle,d:{k:"lugar",indice:i,cor:CORES_JOGADORES[i],jogo:partida.jogo,modo:partida.modo}});
+      transmissor.current?.partida(v.controle,{jogo:partida.jogo,modo:partida.modo,cenario:partida.cenario,vagas:elenco,eu:i,vitoriasParaVencer:partida.vitorias,numero:partida.numero,soControle:modoTela&&partida.jogo!=="arkanoid"});
+      clienteSala.current?.enviar({t:"para",vaga:v.controle,d:{k:"fase",fase:faseRedeRef.current}});
+      vagasAvisadas.current.set(v.controle,v.idRemoto);
+    });
+  },[partida,sala?.estado,sala?.jogadores,modoTela,pertence]);
 
   if (aberturaCopa) {
     const { opcoes, repetir } = aberturaCopa;
@@ -732,15 +772,16 @@ export default function GamesPage() {
       onCoopLocal: !sala && !copaMista ? () => entrarModoTela(partida.jogo) : undefined,
       onFim: aoTerminar,
       remotas: sala ? remotas : undefined,
+      botTemporario:(i:number)=>{const v=partida.vagas[i];return partida.jogo==="bombas"&&vagaRedeValida(v?.controle)&&v.idRemoto!==undefined&&!pertence(partida.jogo,v);},
       latencias,
       slotsMotivo: (["cartas","naval","truco"].includes(partida.jogo)&&partida.vagas.some(v=>v.controle!==undefined&&v.controle>=0&&v.controle<8))?"Uma partida privada online não gera slot local, mesmo após a saída dos convidados.":copa || serieFormula ? "Os slots salvam uma partida avulsa, não a sequência da Copa." : undefined,
       slotsBloqueados: sala ? sala.estado !== "conectado" || sala.jogadores.some(j=>j.vaga>0&&j.conectado) : undefined,
-      onFase: (f: FaseBombas) => paraTodos({ k: "fase", fase: f }),
+      onFase: (f: FaseBombas) => {faseRedeRef.current=f;paraTodos({ k: "fase", fase: f });},
       onQuadros: sala ? (q: { n: number; eventos: unknown[]; meta: MetaEspelho; quadro: (i: number) => unknown }) => {
-        partida.vagas.forEach((v, i) => { if (v.controle !== undefined) transmissor.current?.quadro(v.controle, { n: q.n, s: q.quadro(i), ev: q.eventos, m: q.meta }); });
+        partida.vagas.forEach((v, i) => { if (v.controle !== undefined&&pertence(partida.jogo,v)) transmissor.current?.quadro(v.controle, { n: q.n, s: q.quadro(i), ev: q.eventos, m: q.meta }); });
       } : undefined,
-      onPrivado: (i: number, d: MaoPrivada) => { const v = partida.vagas[i]; if (v?.controle !== undefined) paraVaga(v.controle, { k: "mao", ...d }); },
-      onMorte: (i: number) => { const v = partida.vagas[i]; if (v?.controle !== undefined) paraVaga(v.controle, { k: "vibrar", ms: 300, texto: "Você caiu!" }); },
+      onPrivado: (i: number, d: MaoPrivada) => { const v = partida.vagas[i]; if (v?.controle !== undefined&&pertence(partida.jogo,v)) paraVaga(v.controle, { k: "mao", ...d }); },
+      onMorte: (i: number) => { const v = partida.vagas[i]; if (v?.controle !== undefined&&pertence(partida.jogo,v)) paraVaga(v.controle, { k: "vibrar", ms: 300, texto: "Você caiu!" }); },
       subtitulo: serieFormula ? `Modo rápido · circuito ${partida.numero}/3` : copa ? `Copa · partida ${Math.min(copa.rodadas, partida.numero)} de ${copa.rodadas}` : undefined,
       avisoFim: <><AvisoRegistro registro={registro} />{proximaPistaFormula && copa?.partidas.length === partida.numero && <ProximoGrandePremio key={partida.numero} nome={PISTAS_MICRO[proximaPistaFormula].nome} avancar={() => comecar(partida.numero + 1)} />}{copa && copa.partidas.length > 0 && <TabelaCopa copa={copa} />}{copaMista?.opcoes.automatico && proximoNome && copa?.partidas.length === partida.numero && <ProximaCopa key={partida.numero} nome={proximoNome} avancar={() => comecar(partida.numero + 1)} />}</>,
       acaoFim: copa ? (copaAcabou
@@ -888,6 +929,7 @@ export default function GamesPage() {
               const humanos = lista.filter(v => !v.bot && !v.reserva);
               lista = Array.from({ length: 8 }, (_, i) => humanos[i] ?? { nome: "Aperte Start", bot: null, avatar: avatarDaVaga(i, null), reserva: true, controle: 100 + i });
             } else { vagasDaArenaBombas.current = [...lista]; if (partida.numero === 1) setCopa(cfg.formato === "unica" ? null : novaCopa(cfg.formato, lista.map((v, i) => `P${i + 1} · ${v.nome}`))); }
+            redefinirElenco(permiteEntradaDireta(partida.jogo)?lista:null);
             setPartida(p => p ? { ...p, modo: m, cenario: cfg.cenario, vagas: lista, vitorias: m === "campanha" ? 1 : cfg.vitorias } : p);
           }} /></Suspense>
       )

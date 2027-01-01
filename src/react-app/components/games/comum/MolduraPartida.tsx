@@ -25,7 +25,7 @@ import ControleVirtual from "../entrada/ControleVirtual";
 import { CORES_JOGADORES } from "../central/sprites";
 
 /** Uma vaga da partida: bot, quem está na tela (teclado/toque) ou um celular da sala ({@code controle} = vaga na sala). */
-export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; gamepadToken?:string; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
+export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Identidade interna da vaga remota, nunca enviada no espelho. */ idRemoto?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; gamepadToken?:string; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
 
 export type FasePartida = "contagem" | "jogando" | "fimRodada" | "fimPartida";
 
@@ -64,6 +64,7 @@ export interface GanchosMotor {
   morte(indice: number): void;
   jogarDomino?(acao: import("@/react-app/utils/games/sala").ComandoDomino): void;
   entradaAtiva?(): boolean;
+  botTemporario?(indice: number): boolean;
   direcaoVisual?(): import("@/react-app/utils/games/bombas").Direcao|null|undefined;
   acessibilidade?(): {movimento:boolean;flash:boolean};
   /** Vibração curta para quem está na tela (ex.: pegou item). */
@@ -91,6 +92,7 @@ interface Props {
   acaoFim?: { rotulo: string; aoClicar: () => void };
   subtitulo?: string;
   remotas?: EntradasRemotas;
+  botTemporario?: (indice:number)=>boolean;
   /** O host pode retomar um slot somente antes de outros jogadores conectarem. */
   slotsBloqueados?: boolean;
   slotsMotivo?: string;
@@ -123,7 +125,7 @@ interface Props {
 /** Moldura comum das partidas: placar, contagem, rodadas, pausa, fim e controles (teclado, toque e celulares). */
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, criarMotor, onSair, onFim, avisoFim, acaoFim,
-  subtitulo, remotas, slotsBloqueados, slotsMotivo, latencias=[], onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
+  subtitulo, remotas, botTemporario, slotsBloqueados, slotsMotivo, latencias=[], onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
   guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, contagemNoMotor = false, controlesNaMesa = false,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
@@ -166,6 +168,8 @@ export default function MolduraPartida({
   onFimRef.current = onFim;
   const onFaseRef = useRef(onFase);
   onFaseRef.current = onFase;
+  const botTemporarioRef = useRef(botTemporario);
+  botTemporarioRef.current = botTemporario;
   const onMorteRef = useRef(onMorte);
   onMorteRef.current = onMorte;
   const onPrivadoRef = useRef(onPrivado);
@@ -219,6 +223,7 @@ export default function MolduraPartida({
       morte: i => { controles.vibrarVaga(i,local,[60,40,120],perfilRef.current.vibracao); onMorteRef.current?.(i); },
       vibrarLocal: (i, p) => { controles.vibrarVaga(i,local,p,perfilRef.current.vibracao); },
       privado: (i, d) => onPrivadoRef.current?.(i, d),
+      botTemporario: i => botTemporarioRef.current?.(i) ?? false,
       acessibilidade:()=>reduzirEfeitos(perfilRef.current,window.matchMedia("(prefers-reduced-motion: reduce)").matches),
       entradaAtiva: () => faseRef.current === "jogando" && !pausadoRef.current && !guiaAbertoRef.current && !suspensoPorAjustes(),
     });
