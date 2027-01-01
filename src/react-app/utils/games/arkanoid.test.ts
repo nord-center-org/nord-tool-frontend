@@ -38,3 +38,57 @@ test("Arkanoid: celular recebe somente sua pista e preserva a vaga original",()=
   assert.equal(visaoArk(atualizado,3).jogadores[0].blocos[1].hp,0);
   assert.equal(visaoArk(e,-1).jogadores.length,8);
 });
+
+test("Copa mantém relógio após limpar o campo; bônus único, vidas e placar congelados",()=>{
+  let e=criarEstadoArk({jogadores:2,modo:"copa"});
+  const p=e.jogadores[0],b=p.blocos.find(b=>!b.indestrutivel)!;
+  for(const outro of p.blocos)if(!outro.indestrutivel)outro.hp=0;
+  b.hp=1;
+  p.bolas=[{x:b.x,y:b.y+.022,vx:0,vy:-.009,presa:false,perfurante:false}];
+  e=passoArk(e,[]);
+  assert.equal(e.terminou,false);assert.equal(e.restante,7199);assert.equal(e.jogadores[0].pontos,260);
+  const limpo=JSON.stringify(e.jogadores[0]);
+  for(let i=0;i<20;i++)e=passoArk(e,[{x:1,acao:true}]);
+  assert.equal(JSON.stringify(e.jogadores[0]),limpo);
+  e.restante=1;
+  e=passoArk(e,[]);assert.equal(e.terminou,true);assert.equal(e.vencedor,0);assert.equal(e.jogadores[0].pontos,260);
+});
+
+test("Duelo encerra ao limpar e Muralha preserva formação sincronizada",()=>{
+  for(const modo of ["duelo","muralha"] as const){
+    let e=criarEstadoArk({jogadores:2,modo});
+    const p=e.jogadores[0],b=p.blocos.find(b=>!b.indestrutivel)!;
+    for(const outro of p.blocos)if(!outro.indestrutivel)outro.hp=0;
+    b.hp=1;p.bolas=[{x:b.x,y:b.y+.022,vx:0,vy:-.009,presa:false,perfurante:false}];
+    e=passoArk(e,[]);assert.equal(e.terminou,true);assert.equal(e.jogadores[0].pontos,260);assert.equal(e.jogadores[1].pontos,0);
+    if(modo==="muralha")assert.ok(e.jogadores[1].blocos.every(b=>b.indestrutivel||b.hp===0));
+  }
+});
+
+test("Copa desempata por vidas no relógio e encerra se todos ficam sem esferas",()=>{
+  let e=criarEstadoArk({jogadores:2,modo:"copa"});e.restante=1;e.jogadores[0].vidas=1;
+  e=passoArk(e,[]);assert.equal(e.vencedor,1);
+  e=criarEstadoArk({jogadores:2,modo:"copa"});
+  for(const p of e.jogadores){p.vidas=1;p.bolas=[];}
+  e=passoArk(e,[]);assert.equal(e.terminou,true);assert.ok(e.jogadores.every(p=>!p.vivo));
+});
+
+test("eixo não finito não corrompe raquete e mantém fallback de teclado",async()=>{
+  const {entradaArk}=await import("./arkanoid.ts");
+  assert.equal(entradaArk("direita",NaN,true).x,1);
+  assert.equal(entradaArk(null,Infinity,false).x,0);
+  const e=criarEstadoArk({jogadores:2,modo:"muralha"});
+  const a=passoArk(e,[{x:NaN,acao:false},{x:-Infinity,acao:false}]);
+  assert.deepEqual(a.jogadores.map(p=>p.paddle),[.5,.5]);
+});
+
+test("telefone mantém uma pista; TV e múltiplos controles locais mostram todos",async()=>{
+  const {indiceVisaoArk}=await import("./visaoArk.ts");
+  const local={bot:null},pad={bot:null,gamepad:1},remoto={bot:null,controle:1},npc={bot:"medio"};
+  assert.equal(indiceVisaoArk([local,npc,remoto],false),0);
+  assert.equal(indiceVisaoArk([local,pad,remoto],false),-1);
+  assert.equal(indiceVisaoArk([local,remoto,npc],true),-1);
+  assert.equal(indiceVisaoArk([{...local,privada:true},pad],true),0);
+  assert.equal(indiceVisaoArk([npc,{...remoto,privada:true}],false),1);
+  assert.equal(indiceVisaoArk([npc,pad],false),1);
+});
