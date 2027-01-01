@@ -3,6 +3,7 @@ import { CORES_CABELO, PELES } from "@/react-app/utils/avatar";
 import type { EstadoBatata } from "@/react-app/utils/games/batataQuente";
 import type { VagaJogo } from "../../comum/MolduraPartida";
 import { CORES_JOGADORES } from "../../central/sprites";
+import { criarNordRender } from "../../render/nordRender";
 
 type Pos = { x: number; y: number };
 type Cor = T.ColorRepresentation;
@@ -17,13 +18,9 @@ export function medidaArena(w: number, h: number) {
 }
 
 export function criarArenaBatata(caixa: HTMLElement, vagas: VagaJogo[], hud: HTMLCanvasElement) {
-  let render: T.WebGLRenderer;
-  try {
-    render = new T.WebGLRenderer({ alpha: false, antialias: true, powerPreference: "low-power" });
-  } catch {
-    return null;
-  }
-  const tela = render.domElement;
+  const nord = criarNordRender({ alpha: false, antialias: true, powerPreference: "low-power", sombras: false, exposicao: 1.28, orcamentoPixels: 1_130_000 });
+  if (!nord) return null;
+  const tela = nord.tela;
   tela.setAttribute("aria-hidden", "true");
   tela.style.cssText = hud.style.cssText;
   caixa.insertBefore(tela, hud);
@@ -32,9 +29,6 @@ export function criarArenaBatata(caixa: HTMLElement, vagas: VagaJogo[], hud: HTM
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 150);
   camera.position.set(0, VISTA * 60, incl * 60);
   camera.lookAt(0, 0, 0);
-  render.outputColorSpace = T.SRGBColorSpace;
-  render.toneMapping = T.ACESFilmicToneMapping;
-  render.toneMappingExposure = 1.28;
   const luz = new T.DirectionalLight("#ffe0b1", 2.8);
   luz.position.set(-9, 17, 7);
   const recorte = new T.DirectionalLight("#66d9ff", 1.65);
@@ -176,12 +170,10 @@ export function criarArenaBatata(caixa: HTMLElement, vagas: VagaJogo[], hud: HTM
   const ondaMat = new T.MeshBasicMaterial({ color: "#ffb954", opacity: .6, transparent: true, depthWrite: false });
   const onda = forma(aro, ondaMat, cena, 0, .09, 0, 1, 1, 1);
   onda.rotation.x = -Math.PI / 2;
-  let largura = 20, prof = 14, falhou = false, ultimoPortador: number | null = null;
+  let largura = 20, prof = 14, wCss = 1, hCss = 1, ultimoPortador: number | null = null;
   let anteriorQueda = 0, efeito = 0, de: Pos = {x: .5, y: .5};
-  const perda = (e: Event) => { e.preventDefault(); falhou = true; tela.style.display = "none"; };
-  tela.addEventListener("webglcontextlost", perda);
   function redimensionar(w: number, h: number) {
-    if (falhou) return;
+    wCss=w; hCss=h; tela.style.width=w+"px"; tela.style.height=h+"px";
     const { escala, margemX, margemY } = medidaArena(w, h);
     largura = (w - 2 * margemX) / escala;
     prof = (h - 2 * margemY) / (VISTA * escala);
@@ -189,8 +181,7 @@ export function criarArenaBatata(caixa: HTMLElement, vagas: VagaJogo[], hud: HTM
     camera.left = -w / (2 * escala); camera.right = -camera.left;
     camera.top = h / (2 * escala); camera.bottom = -camera.top;
     camera.updateProjectionMatrix();
-    render.setPixelRatio(Math.min(w < 570 ? 1.25 : 1.55, window.devicePixelRatio || 1));
-    render.setSize(w, h);
+    if(!nord.contextoPerdido()) nord.ajustar(w,h);
   }
   function zerar(estado: EstadoBatata | null) {
     efeito = 0; anteriorQueda = estado?.explosoes ?? 0;
@@ -201,7 +192,8 @@ export function criarArenaBatata(caixa: HTMLElement, vagas: VagaJogo[], hud: HTM
     });
   }
   function desenhar(e: EstadoBatata, antes: Pos[], alfa: number, dt: number, tempo: number) {
-    if (falhou) return false;
+    if (nord.contextoPerdido()) { tela.style.display="none"; return false; }
+    nord.ajustar(wCss,hCss,dt*1000);
     const delta = Math.min(.06, Math.max(0, dt));
     const norm = (a: Pos, b: Pos) => ({ x: T.MathUtils.lerp(a.x, b.x, alfa), y: T.MathUtils.lerp(a.y, b.y, alfa) });
     pessoas.forEach((p,i) => {
@@ -262,13 +254,11 @@ export function criarArenaBatata(caixa: HTMLElement, vagas: VagaJogo[], hud: HTM
       batata.rotation.y = tempo * 1.7;
       indicador.scale.setScalar(.52 + Math.sin(tempo*(critico ? 18 : 7))*.055);
     }
-    render.render(cena,camera);
-    return true;
+    const ok=nord.desenhar(cena,camera);tela.style.display=ok?"block":"none";return ok;
   }
   return { redimensionar, desenhar, zerar, destruir() {
-    tela.removeEventListener("webglcontextlost", perda);
     lotes.forEach(o => o.dispose()); geometria.forEach(o => o.dispose()); materiais.forEach(o => o.dispose());
     sombra.dispose(); ondaMat.dispose();
-    render.dispose(); render.forceContextLoss(); tela.remove();
+    nord.destruir(); nord.renderer.forceContextLoss();
   } };
 }
