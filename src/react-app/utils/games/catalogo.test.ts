@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CAPAS_JOGOS } from "./capasJogos.ts";
+import { arteComVersao, CAPAS_JOGOS, HASH_ARTE_JOGOS } from "./capasJogos.ts";
 import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, nomeJogo } from "./catalogo.ts";
 
 test("33 jogos, ids únicos, 1 a 8 jogadores", () => {
@@ -127,4 +127,16 @@ test("nome oficial é o mesmo no catálogo e no título da partida", () => {
   assert.equal(nomeJogo("inexistente"), "Jogo");
   const f = { ...FILTROS_CENTRAL, busca: "1945" };
   assert.deepEqual(filtrarJogos(JOGOS, f, new Set()).map(jogo => jogo.id), ["run"]);
+});
+
+test("capas e selos usam versão derivada dos bytes distribuídos", () => {
+  for (const caminho of [...Object.values(CAPAS_JOGOS), "/games-player/recomp-gold.jpg", "/games-player/nord-edition.jpg"]) {
+    assert.ok(caminho);
+    const bytes = readFileSync(new URL("../../../../public" + caminho, import.meta.url));
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    assert.equal(HASH_ARTE_JOGOS[caminho], hash);
+    assert.equal(arteComVersao(caminho), `${caminho}?v=${hash}`);
+  }
+  assert.equal(arteComVersao(undefined), undefined);
+  assert.equal(arteComVersao("/não-registrado.jpg"), undefined);
 });

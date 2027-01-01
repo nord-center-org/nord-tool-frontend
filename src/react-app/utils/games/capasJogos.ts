@@ -32,3 +32,46 @@ export const CAPAS_JOGOS: Readonly<Partial<Record<string, string>>> = {
   hexagonos: "/games-player/capas/hexagonos.jpg",
   fighter: "/games-player/capas/fighter.jpg",
 };
+
+/** Versão por conteúdo para capas/selos locais, sem mudar os arquivos aprovados. */
+export const HASH_ARTE_JOGOS: Readonly<Partial<Record<string, string>>> = {
+  "/games-player/capas/arkanoid.jpg": "453210599b284849b341aa492c8936af8801c3096146eb76d7c7fe63ac530f1a",
+  "/games-player/capas/batata.jpg": "5fe17ddc9980aca69b0cb8d7d562d731a053da635a46a3032608fb2acf736835",
+  "/games-player/capas/bombas.jpg": "723279f50b71c32ab0e489cfa91e7f4d2d0ff98bcbce0dc196d671a51d70db17",
+  "/games-player/capas/caos.jpg": "0f6b84c49e68555d1c396997c4602f12b07ba025f732ab2f0f49fbaac8642bb8",
+  "/games-player/capas/cartas.jpg": "2fa76b26e61fd21accdb2967c83dd3b3c583f92313f1ff6e0df050a450312f26",
+  "/games-player/capas/chefao.jpg": "8cc2b592851dbea39e156b1acabb7e4c5da2436ca84ef881a02adf70fc660e5c",
+  "/games-player/capas/coroa.jpg": "e503616033b58f6e579229663ecdfb37b0a48ea788ac0cbc0bde4a872b8a80ba",
+  "/games-player/capas/cozinha.jpg": "c0fd7d44814714ec65e87f531244b056d46dfc2da55318a3445b8585087c7756",
+  "/games-player/capas/defesa.jpg": "1415a38a8c7383e6f8c16322d42dfe8ebc89dabeec1149fa73abdd9512bdb0d7",
+  "/games-player/capas/domino.jpg": "e11604b7b344b640b25b8c38675e2e174951d729bae8c1802f060eac463f1edf",
+  "/games-player/capas/encaixe.jpg": "fa5a700123a1777ce2eb8dd1443891f667d4dc31a56770a6a0034dc822ea9270",
+  "/games-player/capas/espacial.jpg": "55c1894be99a119c8ed86ea15ac4788d2cd754a761bbe3d2304cacf2109a6fb4",
+  "/games-player/capas/fighter.jpg": "93b8a9afbdfe8247265c5b01962c260e3776d137358ea863f35d6e03ff43aaf6",
+  "/games-player/capas/fps.jpg": "07863c1960fc8a445c6391177ec6471e80779421b63813eda29de0904a3ac526",
+  "/games-player/capas/futebol.jpg": "54d16bd974e1603781dc88c29c01d4d23b3a5bf0aade52989615f65700745f2c",
+  "/games-player/capas/hexagonos.jpg": "77577b629016f9c99289d4cc277a8504ed96090ff092a78eaea16d6671e846f0",
+  "/games-player/capas/horda.jpg": "b1110836c16516e0f099449747616cb766decba724bcddd781ce523655adcaf7",
+  "/games-player/capas/kart.jpg": "49e2d205018608ea34bb9847f4c0733fca0acffaf5514325f3d6a9c6437c35b2",
+  "/games-player/capas/masmorra.jpg": "ed433aa264da11fac1d9e72a688f6cb430a60ec9b13ff1e813fc9b7688ce85b0",
+  "/games-player/capas/micro.jpg": "930edfb9d8d8de74a94787cf13cfa567f5ceb376443a6cf3b280fb8b65c9be01",
+  "/games-player/capas/mineracao.jpg": "127b7e341a9e632bffc06ef579aeae32c26a5d329b01d6a4c220063d8750b4e3",
+  "/games-player/capas/naval.jpg": "f7b49c97efe4900e37c9a387a80bdf15fdc145988c68001ba9ae811408332bb2",
+  "/games-player/capas/parkour.jpg": "e3fa216fee3a320f3a8764a852d90364e4e760ed59dd84c1ff130b89ad61bf07",
+  "/games-player/capas/pescaria.jpg": "3c709369765595e98ffabc141e1c6c92bc21f6b105b7fb3652b28efea4749248",
+  "/games-player/capas/ritmo.jpg": "3bc5cd8c22c7dbc4905098e26474338344186bef8111746022e534d9f693ce4b",
+  "/games-player/capas/run.jpg": "12ab5c04a9ad076ceb5ecdf977f74830de674dc0ce826e9c0adf5df5d4954923",
+  "/games-player/capas/tanques.jpg": "c32ca17911baabbd9be57eeb1c513cd8cecb18cdc3d49235a41397a52946662e",
+  "/games-player/capas/torres.jpg": "0d34f4d418116052fbbe6019c5d9c3e3d6346409787ee30a112c581f1435248d",
+  "/games-player/capas/truco.jpg": "f0beaa80523c050606609df990335c266628235b2fb6c134f63578dd30718489",
+  "/games-player/capas/tycoon.jpg": "5481980c165d09f3ff430de4eb2d3ab3b0d5ea70ce9301a0e2b9e2418465ea59",
+  "/games-player/capas/wilddraw-portal.jpg": "e9c2466eb5b9a198b5ae48c0ea11de2c7e281722b9c1cc67923f33cdcfda668c",
+  "/games-player/nord-edition.jpg": "e9c5caaa14e289774ed44f653107dc9a80b77ece5b45c5719dd1af38b7e400c9",
+  "/games-player/recomp-gold.jpg": "5490be7509bf28afc883f9c6cffe865c5453148d0e9e970bf062325b56a85ad7",
+};
+
+export function arteComVersao(caminho: string | undefined): string | undefined {
+  if (!caminho) return undefined;
+  const hash = HASH_ARTE_JOGOS[caminho];
+  return hash ? `${caminho}?v=${hash}` : undefined;
+}

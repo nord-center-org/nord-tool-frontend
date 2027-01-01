@@ -6,7 +6,7 @@ import "./unoMesa.css";
 import "./bombasArcade.css";
 import "./aviacaoArcade.css";
 import "./temaArcade.css";
-import { CAPAS_JOGOS } from "@/react-app/utils/games/capasJogos";
+import { arteComVersao, CAPAS_JOGOS } from "@/react-app/utils/games/capasJogos";
 import { JOGOS } from "@/react-app/utils/games/catalogo";
 import { CapaProcedural } from "./CapaJogo";
 import { temaDaEntrada } from "@/react-app/utils/games/temasEntrada";
@@ -179,7 +179,7 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
             <strong>Esquadrão dos céus</strong>
           </header>
           <figure className="aviacao-arcade__arte">
-            {CAPAS_JOGOS.run && !capaVooFalhou ? <img src={CAPAS_JOGOS.run} width={1529} height={2048} alt="Capa de 1945" onError={() => setCapaVooFalhou(true)} /> : <CapaProcedural jogo={JOGOS.find(j => j.id === "run")!} />}
+            {CAPAS_JOGOS.run && !capaVooFalhou ? <img src={arteComVersao(CAPAS_JOGOS.run)} width={1529} height={2048} alt="Capa de 1945" onError={() => setCapaVooFalhou(true)} /> : <CapaProcedural jogo={JOGOS.find(j => j.id === "run")!} />}
             <figcaption><span>HANGAR • ESQUADRÃO 01</span><span>ATÉ 8 PILOTOS</span></figcaption>
           </figure>
           <nav aria-label="Comandos do hangar" className="aviacao-arcade__menu" onKeyDown={navegarTeclado}>
