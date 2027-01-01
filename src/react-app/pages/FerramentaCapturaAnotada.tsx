@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as EventoPonteiro } from "react";
-import { ArrowUpRight, ClipboardPaste, Copy, Crop, Download, FolderOpen, Hash, Highlighter, ImagePlus, Monitor, Redo2, Square, Type, Undo2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, ClipboardPaste, Copy, Crop, Download, FolderOpen, Hash, Highlighter, ImagePlus, Monitor, Redo2, Square, Type, Undo2 } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import PainelCapturas from "@/react-app/components/captura/PainelCapturas";
 import { enviarCapturaAoDiario } from "@/react-app/components/captura/enviarCapturaAoDiario";
+import { abrirPendenciaComCaptura } from "@/react-app/components/captura/enviarCapturaPendencia";
+import { juntarEmbaixo } from "@/react-app/components/captura/juntarCaptura";
 import { guardarCaptura } from "@/react-app/components/captura/guardarCaptura";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { useObra } from "@/react-app/hooks/useObra";
@@ -65,8 +67,20 @@ export default function FerramentaCapturaAnotada() {
   const conta = usuario?.id ?? 0;
   const banco = useMemo(() => (conta > 0 ? historicoCapturasLocais(conta) : null), [conta]);
   const podeDiario = !!obra && podeAcessar(usuario?.permissoes, "DIARIO_OBRA", "ESCRITA");
+  const podePendencia = !!obra && podeAcessar(usuario?.permissoes, "MAPEAMENTOS", "ESCRITA");
+  const [juntar, setJuntar] = useState(false);
+  const juntarAgora = useRef(false);
+  useEffect(() => { juntarAgora.current = juntar; }, [juntar]);
 
   const usarImagem = useCallback((fonte: CanvasImageSource, w: number, h: number) => {
+    const atual = tela.current;
+    if (juntarAgora.current && atual && atual.width > 0) {
+      const r = juntarEmbaixo(atual, fonte, w, h);
+      if (!r) { setAviso("A imagem juntada ficaria alta demais. Baixe esta parte e comece outra captura."); return; }
+      setBase(r.canvas); setAnotacoes([]); historico.current = new Historico();
+      setAviso(r.repetidas ? `Juntei embaixo, sem repetir ${r.repetidas} linhas que apareciam nas duas.` : "Não achei trecho igual nas duas, então a captura entrou inteira embaixo.");
+      return;
+    }
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
     c.getContext("2d")?.drawImage(fonte, 0, 0, w, h);
@@ -187,6 +201,15 @@ export default function FerramentaCapturaAnotada() {
       noHistorico(await emArquivo());
     },
   } : null;
+  const pendencia = podePendencia && obra ? {
+    obra: obra.nmObra,
+    enviar: async (local: string, descricao: string) => {
+      const jpeg = await emArquivo("image/jpeg");
+      if (!jpeg) throw new Error("Sem imagem.");
+      await abrirPendenciaComCaptura(jpeg, jpeg.name, local, descricao);
+      noHistorico(await emArquivo());
+    },
+  } : null;
   const copiar = async () => {
     const f = await emArquivo();
     try { if (!f) throw new Error(); await navigator.clipboard.write([new ClipboardItem({ "image/png": f })]); setAviso("Imagem copiada. Cole onde quiser com Ctrl+V."); noHistorico(f); }
@@ -220,6 +243,7 @@ export default function FerramentaCapturaAnotada() {
               {CORES.map(c => <button key={c} type="button" aria-label={`Cor ${c}`} aria-pressed={cor === c} onClick={() => setCor(c)} className={`h-6 w-6 rounded-full border-2 ${cor === c ? "border-slate-800" : "border-white"}`} style={{ background: c }} />)}
             </span>
             {modo === "texto" && <input value={texto} onChange={e => setTexto(e.target.value.slice(0, 120))} placeholder="Texto, depois clique na imagem" className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />}
+            <button type="button" aria-pressed={juntar} onClick={() => setJuntar(j => !j)} title="Role a página, capture de novo e a próxima entra embaixo, sem repetir o trecho igual" className={`${botao} ${juntar ? "border-blue-600 bg-blue-600 text-white" : ""}`}><ArrowDownToLine className="h-4 w-4" />Juntar a próxima embaixo</button>
             <button type="button" className={botao} disabled={!historico.current.podeDesfazer} onClick={desfazer} aria-label="Desfazer"><Undo2 className="h-4 w-4" /></button>
             <button type="button" className={botao} disabled={!historico.current.podeRefazer} onClick={refazer} aria-label="Refazer"><Redo2 className="h-4 w-4" /></button>
           </div>
@@ -235,7 +259,7 @@ export default function FerramentaCapturaAnotada() {
           </div>
         </>
       )}
-      <PainelCapturas banco={banco} versao={versao} aoReabrir={b => void abrirArquivo(b)} diario={diario} temImagem={!!base} criadoEm={criadoEm} />
+      <PainelCapturas banco={banco} versao={versao} aoReabrir={b => void abrirArquivo(b)} diario={diario} pendencia={pendencia} temImagem={!!base} criadoEm={criadoEm} />
     </div>
   );
 }
