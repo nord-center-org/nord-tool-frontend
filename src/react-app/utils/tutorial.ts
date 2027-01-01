@@ -81,6 +81,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/processos": "No NordTool para Windows, os programas abertos com uma frase do que cada um é, a memória e o processador, só olhando.",
   "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, só olhando.",
   "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
+  "/ferramentas/widgets": "A hora daqui e de outros lugares e, no NordTool para Windows, o uso do processador, da memória e do disco.",
   "/ferramentas/clipboard": "Guarde o que copiou para achar depois, cifrado neste aparelho, com prazo e sem senhas.",
   "/ferramentas/perfis": "Modo Engenharia, Dev e Edição: cada perfil junta as telas do NordTool e os programas do Windows que você usa juntos.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
@@ -797,6 +798,14 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
       ajudaNoCanto("Editor de código"),
+    ],
+  },
+  "/ferramentas/widgets": {
+    titulo: "Widgets",
+    passos: [
+      { titulo: "Relógio", texto: "A hora e a data daqui ficam em destaque. Adicione até quatro lugares para ver a hora de lá e quantas horas estão à frente ou atrás." },
+      { titulo: "Uso do computador", texto: "No NordTool para Windows aparecem o uso do processador, da memória e do disco principal. As barras ficam amarelas acima de 80% e vermelhas acima de 95%." },
+      ajudaNoCanto("Widgets"),
     ],
   },
   "/ferramentas/clipboard": {
