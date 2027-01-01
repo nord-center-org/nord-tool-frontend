@@ -44,6 +44,7 @@ src/react-app/utils/games/registroJogos.test.ts
 src/react-app/utils/games/encaixe.test.ts
 src/react-app/utils/games/duelo.test.ts
 src/react-app/utils/games/naval.test.ts
+src/react-app/utils/games/navalJogabilidade.test.ts
 src/react-app/utils/games/cartas.test.ts
 src/react-app/utils/games/configControles.test.ts
 src/react-app/utils/games/espelho.test.ts

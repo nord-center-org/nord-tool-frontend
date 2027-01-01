@@ -2,8 +2,9 @@ import { arranjarGradesNaval, criarMesaNaval3D, type GradeNavalVisual } from "./
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
+import { quadroNavalPrivado, sorteioNavalSeguro } from "@/react-app/utils/games/navalPrivacidade";
 import {
-  LIMITE_BATALHA, LIMITE_CACADA, N, TEMPO_VEZ, casasDaCruz, coordenadas, naviosDePe, novaPartidaNaval, passoNaval, pontosNaval,
+  LIMITE_BATALHA, LIMITE_CACADA, N, TEMPO_VEZ, casasDaCruz, coordenadas, naviosDePe, novaPartidaNaval, passoNaval, pontosNaval, selecionarCasaNaval,
   type EstadoNaval, type ModoNaval,
 } from "@/react-app/utils/games/naval";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
@@ -35,6 +36,22 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   let pendentes: unknown[] = [];
   /** No celular de quem joga, a própria frota aparece (em nenhum outro lugar). */
   const minha = vagas.findIndex(v => v.privada);
+  const remoto = vagas.some(v => v.controle !== undefined && v.controle >= 0 && v.controle < 8);
+  const local = minha >= 0 ? -1 : vagas.findIndex(v => v.bot === null && v.controle === undefined && v.gamepad === undefined);
+  let espelho = false, faseAtual: FasePartida = "contagem";
+  if (local >= 0) { canvas.style.pointerEvents = "auto"; canvas.style.touchAction = "manipulation"; }
+  function apontar(ev: PointerEvent) {
+    const e = estado;
+    if (!e || espelho || local < 0 || e.vez !== local || faseAtual !== "jogando" || ganchos.entradaAtiva?.() === false || ev.button !== 0 || !ev.isPrimary) return;
+    const r = canvas.getBoundingClientRect(), px = ev.clientX-r.left, py = ev.clientY-r.top;
+    for (const [fi, g] of layout(e).entries()) {
+      if (g.cel <= 0 || px < g.x || py < g.y || px >= g.x+g.gw || py >= g.y+g.gw) continue;
+      const x = Math.floor((px-g.x)/g.cel), y = Math.floor((py-g.y)/g.cel);
+      selecionarCasaNaval(e, local, fi, y*N+x);
+      break;
+    }
+  }
+  canvas.addEventListener("pointerup", apontar);
   let w = 0, h = 0, tempo = 0, tremor = 0;
   const parts: Particula[] = [];
   const avisos: { texto: string; cor: string; t: number; frota: number }[] = [];
@@ -261,9 +278,10 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
-    slot: criarSlotNativo("naval", [modo, tema], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; parts.length=0; avisos.length = 0; pendentes = []; }),
+    slot: remoto || minha >= 0 ? undefined : criarSlotNativo("naval", [modo, tema], vagas, () => ({ estado, tempo, tremor, faixa }), novo => { estado = novo.estado; tempo = novo.tempo; tremor = novo.tremor; faixa = novo.faixa; parts.length=0; avisos.length = 0; pendentes = []; espelho = false; }),
     iniciarRodada() {
-      estado = novaPartidaNaval({ modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
+      espelho = minha >= 0;
+      estado = novaPartidaNaval({ modo, semente: (Math.random() * 1e9) | 0, sorteioPrivado: remoto && minha < 0 ? sorteioNavalSeguro() : undefined, jogadores: vagas.map(v => ({ bot: v.bot })) });
       parts.length = 0;
       avisos.length = 0;
       faixa = null;
@@ -272,6 +290,7 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     },
     passo(entradas: Entrada[]) {
       const e = estado;
+      if (espelho) return null;
       if (!e || e.terminado) return e?.terminado ? { vencedor: e.vencedor, pontos: e.jogadores.map(j => pontosNaval(e, j)) } : null;
       passoNaval(e, entradas);
       tratarEventos(e);
@@ -281,6 +300,7 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     },
     desenhar(_alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const e = estado;
+      faseAtual = fase;
       if (!e) return;
       tempo += dt;
       tremor = Math.max(0, tremor - dt);
@@ -390,10 +410,7 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     quadro(para: number) {
       const e = estado;
       if (!e) return null;
-      // A frota própria só vai à vaga autorizada; rivais inteiros não são enviados nem no encerramento.
-      const frotas = e.frotas.map(f => (para>=0 && f.dono === para ? f
-        : { ...f, navios: f.navios.map(n => (n.afundado ? n : { ...n, casas: [] })) }));
-      return serializar({ ...e, frotas, eventos: [] });
+      return serializar(quadroNavalPrivado(e, para));
     },
     tirarEventos() {
       const l = pendentes.map(x => serializar(x));
@@ -404,10 +421,11 @@ export function criarMotorNaval(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       const e = desserializar(s) as EstadoNaval | null;
       if (!e || !Array.isArray(e.frotas)) return;
       if (estado && e.passo < estado.passo) { parts.length = 0; avisos.length = 0; faixa = null; }
+      espelho = true;
       estado = e;
       e.eventos = eventos.map(x => desserializar(x)) as EstadoNaval["eventos"];
       tratarEventos(e);
     },
-    destruir() { observador.disconnect();mesa?.destruir();canvas.remove(); },
+    destruir() { canvas.removeEventListener("pointerup", apontar);observador.disconnect();mesa?.destruir();canvas.remove(); },
   };
 }
