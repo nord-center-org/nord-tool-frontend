@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-inventario-do-computador",
+    data: "2027-01-01",
+    titulo: "Inventário do computador em HTML e CSV",
+    texto: "No Painel de hardware do NordTool para Windows agora aparecem também a versão do Windows, os discos e os programas instalados, e dá para exportar tudo em HTML ou CSV. O arquivo fica só com você.",
+    onde: { rotulo: "Ferramentas → Painel de hardware", caminho: "/ferramentas/hardware" },
+  },
+  {
     id: "2027-01-01-painel-de-hardware",
     data: "2027-01-01",
     titulo: "Painel de hardware no Windows",
