@@ -65,6 +65,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/mapas-mentais": "Seus mapas mentais: nó central e ramos, em mapa, árvore, organograma ou linha do tempo, com cores, ícones, notas e links; baixe em PNG ou PDF.",
   "/ferramentas/design": "Monte placas, avisos e artes do zero: textos, formas, ícones de segurança e imagens soltos na folha, com camadas, grupos e cores; baixe em PNG ou PDF.",
   "/ferramentas/explorador": "No NordTool para Windows, as pastas do computador em abas e em dois painéis lado a lado: filtre pelo nome e abra os arquivos.",
+  "/ferramentas/analisador-disco": "No NordTool para Windows, o que ocupa espaço numa pasta: mapa por tamanho e a lista dos maiores arquivos, só lendo.",
   "/ferramentas/editor-pdf": "Abre PDFs do aparelho para reorganizar páginas, inserir imagens de assinatura e baixar uma cópia.",
   "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
@@ -672,6 +673,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Pré-visualização", texto: "Com Pré-visualização ligada, um clique num arquivo mostra embaixo a imagem ou o começo do texto, com o tamanho e a data. Outros tipos mostram só o nome, o tamanho e a data." },
       { titulo: "Abrir arquivos", texto: "Duplo clique ou Enter abre documentos, desenhos, imagens, áudio e vídeo. Ctrl+Enter mostra o arquivo na pasta do Windows; programas e outros tipos só aparecem na pasta, por segurança." },
       ajudaNoCanto("Explorador de arquivos"),
+    ],
+  },
+  "/ferramentas/analisador-disco": {
+    titulo: "Analisador de disco",
+    passos: [
+      { titulo: "Medir uma pasta", texto: "Escolha uma das suas pastas e aperte Analisar. Numa pasta grande leva alguns minutos, e Parar mostra o que já foi medido. Funciona só no NordTool para Windows." },
+      { titulo: "Mapa e maiores arquivos", texto: "Cada bloco do mapa tem o tamanho do que ocupa. Clique numa pasta para abrir dentro dela e use o caminho em cima para voltar. Ao lado ficam os maiores arquivos." },
+      { titulo: "Só lê", texto: "O analisador não apaga, não move e não abre nada. Atalhos e pastas que o Windows não deixa ler ficam de fora da conta." },
+      ajudaNoCanto("Analisador de disco"),
     ],
   },
   "/ferramentas/design": {
