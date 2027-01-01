@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-csv-e-sql",
+    data: "2027-01-01",
+    titulo: "CSV e SQL",
+    texto: "Ferramentas → CSV e SQL monta o SQL de importar um CSV para PostgreSQL ou MySQL, desenha o diagrama das tabelas de um SQL e prepara o SQL de criar usuário, tudo com prévia e sem conectar em banco.",
+    onde: { rotulo: "Ferramentas → CSV e SQL", caminho: "/ferramentas/csv-sql" },
+  },
+  {
     id: "2027-01-01-captura-historico-diario",
     data: "2027-01-01",
     titulo: "Histórico da captura e envio ao diário",

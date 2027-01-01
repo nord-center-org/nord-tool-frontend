@@ -76,6 +76,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/caixa-pdf": "Junta PDFs, separa páginas, transforma fotos em PDF e PDF em imagens, tudo no aparelho.",
   "/ferramentas/colar-limpo": "Limpa o texto colado de PDF, e-mail ou site e guarda atalhos de texto que viram frases prontas.",
   "/ferramentas/editor-codigo": "Abre arquivos de código e texto do aparelho, com achar e trocar, e grava na mesma codificação em que vieram.",
+  "/ferramentas/csv-sql": "Monta o SQL de um CSV, o diagrama das tabelas de um SQL e o SQL de criar usuário, tudo com prévia e sem conectar em banco.",
   "/ferramentas/perifericos": "No NordTool para Windows, os mouses, teclados e aparelhos de som ligados, por onde e se cada um funciona, só olhando.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
@@ -772,6 +773,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Copiar", texto: "Copiar limpo leva só o texto. Copiar formatado aparece quando o texto veio com negrito, listas e cores, e leva a formatação junto." },
       { titulo: "Atalhos de texto", texto: "Guarde frases prontas com um atalho, como ;end para o endereço da obra. Escrito no texto colado, o atalho vira a frase; um clique no atalho copia a frase. Ficam só neste aparelho." },
       ajudaNoCanto("Colar limpo"),
+    ],
+  },
+  "/ferramentas/csv-sql": {
+    titulo: "CSV e SQL",
+    passos: [
+      { titulo: "CSV para SQL", texto: "Abra um CSV. O tipo de cada coluna vem deduzido (inteiro, decimal com vírgula, data, sim ou não) e dá para trocar. A prévia mostra o CREATE TABLE e os INSERT para PostgreSQL ou MySQL, prontos para copiar ou baixar." },
+      { titulo: "Diagrama", texto: "Cole um SQL com CREATE TABLE ou abra um .sql. As tabelas aparecem com as chaves (PK e FK) e as ligações entre elas, e o diagrama baixa em SVG." },
+      { titulo: "Usuário", texto: "Escolha o nome, o banco e a permissão (só ler, ler e gravar ou tudo). A senha sai como TROQUE_PELA_SENHA, para você trocar na hora de rodar. Nada aqui conecta em banco." },
+      ajudaNoCanto("CSV e SQL"),
     ],
   },
   "/ferramentas/editor-codigo": {
