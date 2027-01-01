@@ -1,7 +1,7 @@
 import {
   Activity, AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, CirclePlay, ClipboardCheck, Code2, Database, Dumbbell,
   FileCheck, FileSpreadsheet, FileStack, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
-  Cpu, Disc3, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, Ruler, Shapes, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
+  Cpu, Disc3, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, MonitorSmartphone, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, PlugZap, Ruler, Shapes, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -49,6 +49,8 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/hardware", label: "Painel de hardware", icon: Cpu, busca: "processador cpu memória ram placa-mãe bios gpu vídeo peças computador inventário programas instalados discos exportar windows exe" },
       { path: "/ferramentas/perifericos", label: "Periféricos", icon: Usb, busca: "periféricos mouse teclado headset fone microfone caixa de som usb bluetooth driver não funciona windows exe" },
       { path: "/ferramentas/processos", label: "Processos", icon: Activity, busca: "processos programas abertos gerenciador de tarefas memória ram processador cpu travando lento o que está rodando" },
+      { path: "/ferramentas/monitores", label: "Monitores", icon: MonitorSmartphone, busca: "monitor tela resolução frequência hz escala dpi segundo monitor borrado imagem" },
+      { path: "/ferramentas/integracoes", label: "Integrações", icon: PlugZap, busca: "integrações defender antivírus cofre senha acesso guardado link gemini chatgpt assistente contas conectadas token revogar" },
       { path: "/ferramentas/saude-pc", label: "Saúde do PC", icon: HeartPulse, busca: "saúde computador lento disco cheio smart ssd hd backup temperatura inicialização atualizações windows update defender antivírus exe" },
       { path: "/ferramentas/wifi", label: "Analisador de Wi-Fi", icon: Wifi, busca: "wifi wi-fi rede sem fio sinal canal interferência roteador internet lenta windows exe" },
       { path: "/ferramentas/fixar-topo", label: "Fixar no topo", icon: Pin, busca: "fixar janela no topo sempre visível por cima atalho win ctrl t exe" },

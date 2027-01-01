@@ -118,7 +118,7 @@ export async function fabricaDoMotor(jogo: string): Promise<FabricaMotor | null>
     }
     case "truco": {
       const m = await import("./truco/motorTruco");
-      return (c, v, modo, _cen, g) => m.criarMotorTruco(c, v, modo as "paulista" | "mineiro", g);
+      return (c, v, modo, cen, g) => m.criarMotorTruco(c, v, modo as "paulista" | "mineiro" | "rapido", g, cen);
     }
     case "domino": {
       const m = await import("./domino/motorDomino");

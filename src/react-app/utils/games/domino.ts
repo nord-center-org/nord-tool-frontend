@@ -41,9 +41,21 @@ function quemComeca(maos: PecaDomino[][]): number {
   maos.forEach((mao, i) => mao.forEach(p => { if (p.a + p.b > maior) { jogador = i; maior = p.a + p.b; } }));
   return jogador;
 }
-export function criarEstadoDomino(op: { semente: number; jogadores?: 2 | 4 | 6 | 8; alvo?: number; placar?: [number, number] }): EstadoDomino {
+/** Host com controles remotos: Fisher-Yates com CSPRNG, sem semente de relógio previsível.
+ * Rejeita a sobra do intervalo de 32 bits para evitar viés do módulo. Não é autoridade do servidor. */
+export function sortearIndiceDominoSeguro(limite: number): number {
+  if (!Number.isSafeInteger(limite) || limite < 1 || limite > 28) throw new RangeError("Limite de sorteio inválido.");
+  const faixa = 2 ** 32 - ((2 ** 32) % limite), u = new Uint32Array(1);
+  do { crypto.getRandomValues(u); } while (u[0] >= faixa);
+  return u[0] % limite;
+}
+export function criarEstadoDomino(op: { semente: number; jogadores?: 2 | 4 | 6 | 8; alvo?: number; placar?: [number, number]; sortearIndice?: (limite: number) => number }): EstadoDomino {
   const jogadores = op.jogadores ?? 4, rand = rng(op.semente), pecas = criarConjuntoDomino();
-  for (let i = pecas.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pecas[i], pecas[j]] = [pecas[j], pecas[i]]; }
+  for (let i = pecas.length - 1; i > 0; i--) {
+    const j = op.sortearIndice ? op.sortearIndice(i + 1) : Math.floor(rand() * (i + 1));
+    if (!Number.isInteger(j) || j < 0 || j > i) throw new RangeError("Índice de sorteio inválido.");
+    [pecas[i], pecas[j]] = [pecas[j], pecas[i]];
+  }
   const porJogador = jogadores <= 4 ? 7 : Math.floor(pecas.length / jogadores);
   const maos = Array.from({ length: jogadores }, (_, i) => pecas.slice(i * porJogador, (i + 1) * porJogador));
   const inicial = quemComeca(maos);
@@ -61,6 +73,35 @@ function trancar(e: EstadoDomino) {
   const t: TimeDomino = pontos[0] <= pontos[1] ? 0 : 1;
   fechar(e, t, Math.abs(pontos[0] - pontos[1]), "Jogo trancado; vence quem tinha menos pontos");
 }
+/** Valida o mesmo encaixe para humano, bot e feedback, sem mudar as regras da mesa. */
+export function podeEncaixarDomino(e: EstadoDomino, jogador: number, indice: number, ponta: PontaDomino): boolean {
+  if (e.rodadaFechada || e.partidaFechada || jogador !== e.proximo || (ponta !== "esquerda" && ponta !== "direita")) return false;
+  if (!Number.isInteger(indice) || indice < 0 || !e.maos[jogador]?.[indice]) return false;
+  const p = e.maos[jogador][indice];
+  if (e.pontas) return encaixa(p, e.pontas[ponta === "esquerda" ? 0 : 1]);
+  if (jogador !== e.inicial) return false;
+  const mao = e.maos[jogador];
+  // A primeira peça é a maior bucha; na ausência de bucha, a maior soma.
+  const melhor = mao.map((x, i) => ({ i, bucha: x.a === x.b ? 1 : 0, soma: x.a + x.b }))
+    .sort((a, b) => b.bucha - a.bucha || b.soma - a.soma)[0];
+  return indice === melhor?.i;
+}
+
+/** Mantém heurística e atraso anteriores, apenas exclui peças que não cabem.
+ * Se há duas pontas possíveis prioriza a esquerda, como no motor legado. */
+export function escolherJogadaBotDomino(e: EstadoDomino, jogador: number): AcaoDomino | null {
+  if (e.rodadaFechada || e.partidaFechada || e.proximo !== jogador || !e.maos[jogador]) return null;
+  const ordem = e.maos[jogador].map((p, indice) => ({ indice, pontos: p.a + p.b, bucha: p.a === p.b ? 1 : 0 }))
+    .sort((a, b) => b.bucha - a.bucha || b.pontos - a.pontos);
+  for (const { indice } of ordem) {
+    for (const ponta of ["esquerda", "direita"] as const) {
+      if (podeEncaixarDomino(e, jogador, indice, ponta)) return { tipo: "jogar", jogador, indice, ponta };
+    }
+  }
+  if (temJogadaDomino(e.maos[jogador], e.pontas)) return null;
+  return { tipo: e.monte.length ? "comprar" : "passar", jogador };
+}
+
 /** Ação inválida retorna o mesmo estado; ação válida cria cópia para manter transições reproduzíveis. */
 export function aplicarAcaoDomino(s: EstadoDomino, a: AcaoDomino): EstadoDomino {
   if (s.rodadaFechada || s.partidaFechada || a.jogador !== s.proximo) return s;
@@ -78,16 +119,8 @@ export function aplicarAcaoDomino(s: EstadoDomino, a: AcaoDomino): EstadoDomino 
     if (e.passesSeguidos >= e.jogadores) trancar(e); else e.proximo = (e.proximo + 1) % e.jogadores;
     return e;
   }
-  if (!Number.isInteger(a.indice) || a.indice < 0 || a.indice >= e.maos[a.jogador].length) return s;
+  if (!podeEncaixarDomino(s, a.jogador, a.indice, a.ponta)) return s;
   const p = e.maos[a.jogador][a.indice], lado = a.ponta === "esquerda" ? 0 : 1;
-  if (!e.pontas) {
-    if (a.jogador !== e.inicial) return s;
-    const maoInicial = e.maos[e.inicial];
-    const buchas = maoInicial.map((x, i) => ({ i, n: x.a === x.b ? x.a : -1 })).filter(x => x.n >= 0).sort((x, y) => y.n - x.n);
-    const indiceInicial = buchas.length ? buchas[0].i : maoInicial.map((x, i) => ({ i, n: x.a + x.b })).sort((x, y) => y.n - x.n)[0]?.i;
-    if (a.indice !== indiceInicial) return s;
-  }
-  if (e.pontas && !encaixa(p, e.pontas[lado])) return s;
   e.maos[a.jogador].splice(a.indice, 1);
   let invertida = false;
   if (!e.pontas) e.pontas = [p.a, p.b];
@@ -101,7 +134,22 @@ export function aplicarAcaoDomino(s: EstadoDomino, a: AcaoDomino): EstadoDomino 
   } else e.proximo = (e.proximo + 1) % e.jogadores;
   return e;
 }
-export function proximaRodadaDomino(s: EstadoDomino, semente: number): EstadoDomino {
+export function proximaRodadaDomino(s: EstadoDomino, semente: number, sortearIndice?: (limite: number) => number): EstadoDomino {
   if (!s.rodadaFechada || s.partidaFechada) return s;
-  return criarEstadoDomino({ semente, jogadores: s.jogadores, alvo: s.alvo, placar: [...s.placar] });
+  return criarEstadoDomino({ semente, jogadores: s.jogadores, alvo: s.alvo, placar: [...s.placar], sortearIndice });
+}
+
+
+/** Projeção explícita: a TV recebe só mesa/contagem; cada vaga recebe só a sua mão.
+ * Não propaga campos extras do estado, da peça ou do histórico. */
+export function quadroDominoPrivado(e: EstadoDomino, para: number) {
+  const peca = (p: PecaDomino): PecaDomino => ({ id: p.id, a: p.a, b: p.b });
+  return {
+    jogadores: e.jogadores, alvo: e.alvo, placar: [...e.placar],
+    maos: e.maos.map((m, i) => i === para ? m.map(peca) : []), monte: [],
+    mesa: e.mesa.map(peca), jogadas: e.jogadas.map(j => ({ jogador: j.jogador, peca: peca(j.peca), ponta: j.ponta, invertida: j.invertida })),
+    pontas: e.pontas ? [...e.pontas] : null, proximo: e.proximo, inicial: e.inicial, passesSeguidos: e.passesSeguidos,
+    rodadaFechada: e.rodadaFechada, partidaFechada: e.partidaFechada, vencedor: e.vencedor, ultimaAcao: e.ultimaAcao,
+    contagem: e.maos.map(m => m.length), contagemMonte: e.monte.length,
+  };
 }

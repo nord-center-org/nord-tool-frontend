@@ -7,12 +7,12 @@ import type { FimRodada, GanchosMotor, InfoPlacar, MotorJogo, VagaJogo } from ".
 
 const TEMPO_LIMITE = 180 * 60;
 
-export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: VarianteTruco | "rapido", ganchos: GanchosMotor): MotorJogo {
+export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: VarianteTruco | "rapido", ganchos: GanchosMotor, tema?: string): MotorJogo {
   const variante: VarianteTruco = modo === "mineiro" ? "mineiro" : "paulista";
   const alvo = modo === "rapido" ? 6 : 12;
   const privada=vagas.findIndex(v=>v.privada);
   const local=privada>=0?privada:vagas.findIndex(v=>v.bot===null&&v.controle===undefined&&v.gamepad===undefined);
-  const visual=criarMesaVisualTruco(caixa,local,nome,bot);
+  const visual=criarMesaVisualTruco(caixa,local,nome,bot,tema);
   let passo=0,semente=(Date.now()>>>0)||1,rand=rng(semente);
   let estado = criarEstadoTruco({ semente, variante, jogadores: seats(vagas.length), alvo });
   let selecionadas = Array.from({ length: 8 }, () => 0), fimMaoEm = 0, terminou: FimRodada | null = null;

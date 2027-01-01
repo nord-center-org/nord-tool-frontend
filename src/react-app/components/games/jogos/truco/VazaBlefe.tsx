@@ -10,9 +10,9 @@ type PropsComuns = Omit<ComponentProps<typeof MolduraPartida>,
 const ROTULO: Record<VarianteTruco | "rapido", string> = { paulista: "Paulista", mineiro: "Mineiro", rapido: "Corrida a 6 tentos" };
 
 /** Truco Nord: vaza de três cartas e blefe em 1v1 ou duplas, com a mão privada no celular. */
-export default function VazaBlefe({ vagas, modo, ...resto }: PropsComuns & { vagas: VagaJogo[]; modo: VarianteTruco | "rapido" }) {
+export default function VazaBlefe({ vagas, modo, tema, ...resto }: PropsComuns & { vagas: VagaJogo[]; modo: VarianteTruco | "rapido"; tema?: string }) {
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(
-    (caixa, ganchos) => criarMotorTruco(caixa, vagas, modo, ganchos), [vagas, modo]);
+    (caixa, ganchos) => criarMotorTruco(caixa, vagas, modo, ganchos, tema), [vagas, modo, tema]);
   return (
     <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={0}
       titulo={nomeJogo("truco")} modoRotulo={"Truco " + ROTULO[modo]}
