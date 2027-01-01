@@ -1,8 +1,12 @@
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
-import { criarEstadoParkour, entradaParkour, passoParkour, PARKOUR_TPS, type EstadoParkour, type CursoParkour, type ModoParkour } from "@/react-app/utils/games/parkour";
+import { criarEstadoParkour, entradaParkour, passoParkour, resultadoParkour, PARKOUR_TPS, type EstadoParkour, type CursoParkour, type ModoParkour } from "@/react-app/utils/games/parkour";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { CORES_JOGADORES, desenharCorpo, folhaDoCorpo } from "../../central/sprites";
+import { escalaPorOrcamento } from "../../render/nordRender";
+import { nomeParkour, caixaSeloParkour, sobreposicoesParkour, type CaixaParkour } from "./visualParkour";
+import { CLIMA_PARKOUR, alturaCorpoParkour, sombraParkour } from "./luzParkour";
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { CORES_CURSO, MARCAS_PARKOUR, criarCenaParkour, interpolarParkour, molduraParkour } from "./CenaParkour";
 
 export function criarMotorParkour(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoParkour,curso:CursoParkour,g:GanchosMotor):MotorJogo{
@@ -16,12 +20,12 @@ export function criarMotorParkour(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
   let w=1,h=1,e:EstadoParkour|null=null, antes:EstadoParkour|null=null;
   let penalidades=Array<number>(vagas.length).fill(0);
   function redimensionar(){
-    const dpr=Math.min(1.75,window.devicePixelRatio||1);
     w=Math.max(1,caixa.clientWidth-8);
     const altura=Math.max(1,caixa.clientHeight-8);
     // A pista de uma vaga não precisa ocupar a altura inteira de um celular em retrato.
     h=Math.round(Math.min(altura, Math.max(w*.60,vagas.length*Math.min(w*.38,250))));
-    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    const dpr=escalaPorOrcamento(w,h,window.devicePixelRatio||1,2_000_000,1.75);
+    canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);
     canvas.style.width=w+"px";canvas.style.height=h+"px";
     ctx.setTransform(dpr,0,0,dpr,0,0);cena?.redimensionar(w,h);
   }
@@ -47,7 +51,7 @@ export function criarMotorParkour(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
         if(p.penalidade>penalidades[i])g.vibrarLocal(i,80);
         penalidades[i]=p.penalidade;
       });
-      return e.terminou?{vencedor:e.vencedor,vencedores:modo==="coop"?e.jogadores.map((_,i)=>i):undefined,pontos:e.jogadores.map(p=>p.pontos)}:null;
+      return resultadoParkour(e);
     },
     placar(){
       return{tempo:e?Math.ceil(e.restante/PARKOUR_TPS):120,
@@ -61,12 +65,13 @@ export function criarMotorParkour(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
       ctx.clearRect(0,0,w,h);
       const {faixa,esq,percurso,piso}=molduraParkour(w,h,estado.jogadores.length);
       const fonte=faixa<87?10:w<520?11:12;
-      function selo(str:string,x:number,y:number,cor:string,align:"left"|"center"|"right"="left",tam=fonte){
-        ctx.font="700 "+tam+"px system-ui";ctx.textAlign=align;ctx.textBaseline="middle";
-        const largura=ctx.measureText(str).width+12;
-        const left=align==="right"?x-largura+6:align==="center"?x-largura/2:x-6;
-        ctx.fillStyle="#07141eeb";ctx.fillRect(left,y-tam*.68,largura,tam+5);
-        ctx.fillStyle=cor;ctx.fillText(str,x,y,Math.max(20,w-12));
+      const caixas:CaixaParkour[]=[];
+      function selo(str:string,x:number,y:number,cor:string,align:"left"|"center"|"right"="left",tam=fonte,maximo=w*.38,registrar=true){
+        ctx.font="700 "+tam+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";
+        const r=caixaSeloParkour(x,y,ctx.measureText(str).width,maximo,tam,w,h,align);
+        ctx.fillStyle="#07141eeb";ctx.fillRect(r.x,r.y,r.largura,r.altura);
+        ctx.fillStyle=cor;ctx.fillText(str,r.x+r.largura/2,r.y+r.altura/2,Math.max(1,r.largura-6));
+        if(registrar)caixas.push(r);
       }
       const sprites=vis?undefined:(folhas??=vagas.map(v=>folhaDoCorpo(v.avatar,"parkour-"+JSON.stringify(v.avatar))));
       if(!vis){
@@ -99,24 +104,31 @@ export function criarMotorParkour(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
             ctx.fillRect(sx-1,floor-faixa*.28,2,faixa*.28);ctx.fillRect(sx-3,floor-faixa*.29,6,4);
           }
           if(sprites && (!p.penalidade||p.penalidade%10<7)){
-            const esc=Math.max(.32,Math.min(1.15,faixa/102));
+            const esc=alturaCorpoParkour(faixa,w),s=sombraParkour(pos.altura);
+            if(!estado.obstaculos.some(o=>o.tipo==="fosso"&&Math.abs(o.x-pos.x)<.014)){
+              ctx.save();ctx.globalAlpha=s.opacidade;const grad=ctx.createRadialGradient(x,floor,0,x,floor,Math.max(2,esc*.32*s.largura));grad.addColorStop(0,CLIMA_PARKOUR[curso].sombra);grad.addColorStop(1,"transparent");
+              ctx.translate(x,floor);ctx.scale(1,.25);ctx.translate(-x,-floor);ctx.fillStyle=grad;ctx.fillRect(x-esc,floor-esc,esc*2,esc*2);ctx.restore();
+            }
             desenharCorpo(ctx,sprites[i],p.velocidade>=0?"direita":"esquerda",p.terminou?"vitoria":p.altura||Math.abs(p.velocidade)>.0002?"andando":"parado",estado.passo/PARKOUR_TPS,x,y,esc);
           }
         }
         const prog=y0+faixa*.926;
         ctx.fillStyle="#a6c1d140";ctx.fillRect(esq,prog,percurso,3);
         ctx.fillStyle=cor;ctx.fillRect(esq,prog,percurso*pos.x,3);
-        const rotulo="P"+(i+1)+"  ·  "+Math.floor(p.x*100)+"%";
+        const rotulo=nomeParkour(vagas,i)+" · "+Math.floor(p.x*100)+"%";
         selo(rotulo,esq,y0+Math.max(9,faixa*.113),p.terminou?"#94f4bb":"#eff9fd");
-        if(p.penalidade && faixa>=55)selo("RETOMADA",esq+77,y0+Math.max(9,faixa*.113),"#ffd299","left",10);
-        if(p.terminou && (coop&&vivos || fase==="jogando") && faixa>=56)selo("CHEGOU",esq+percurso-14,floor-faixa*.29,"#8df2bd","right",10);
+        if(p.penalidade && faixa>=55)selo("RETOMADA",w*.58,y0+Math.max(9,faixa*.113),"#ffd299","center",10,w*.25);
+        if(p.terminou && (coop&&vivos || fase==="jogando") && faixa>=56)selo("CHEGOU",w-esq,floor-faixa*.29,"#8df2bd","right",10,w*.20);
       });
       const y0=Math.max(9,faixa*.113);
-      selo(Math.ceil(estado.restante/PARKOUR_TPS)+" s",w-esq,y0,"#edfaff","right");
-      if(w>490&&faixa>60)selo(c.titulo,w/2,y0,"#bedbef","center");
+      selo(Math.ceil(estado.restante/PARKOUR_TPS)+" s",w-esq,y0,"#edfaff","right",fonte,w*.20);
+      if(w>490&&faixa>60&&!estado.jogadores[0]?.penalidade)selo(c.titulo,w*.58,y0,"#bedbef","center",fonte,w*.25);
+      canvas.dataset.rotulos=String(estado.jogadores.length);
+      canvas.dataset.fora=String(caixas.filter(r=>r.x<0||r.y<0||r.x+r.largura>w||r.y+r.altura>h).length);
+      canvas.dataset.sobreposicoes=String(sobreposicoesParkour(caixas));
       if(fase==="fimRodada"||fase==="fimPartida"){
         ctx.fillStyle="#0b1422a8";ctx.fillRect(0,0,w,h);
-        selo(vencedor===null?"Fim do percurso":(vagas[vencedor]?.nome||"Jogador")+" venceu!",w/2,h/2,"#fff3d3","center",w<430?17:24);
+        selo(vencedor===null?"Tempo acabou":coop?"Equipe concluiu!":nomeDaVagaJogo(vagas,vencedor)+" venceu!",w/2,h/2,"#fff3d3","center",w<430?17:24,w*.8,false);
       }
     },
     destruir(){ro.disconnect();cena?.destruir();canvas.remove();},

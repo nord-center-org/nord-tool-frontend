@@ -1,5 +1,7 @@
+import {faíscaPavio,luzDoPavio,pixelsLuzBatata,TAM_LUZ_BATATA} from "../../components/games/jogos/batata/luzBatata.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { encaixarBatata, nomeBatata, sobreposicoesBatata } from "../../components/games/jogos/batata/visualBatata.ts";
 import { BATATA_DASH_RECARGA, BATATA_DURACAO, BATATA_TRANSFERENCIA_BLOQUEIO, criarEstadoBatata, direcaoBotBatata, passoBatata } from "./batataQuente.ts";
 
 test("seed reproduz posicionamento e portador inicial", () => {
@@ -91,4 +93,44 @@ test("bot em fuga descola da parede e não toma controle humano", () => {
   assert.ok(fuga.x < .3, "evita insistir contra a parede");
   assert.ok(Math.abs(fuga.y) > .45, "encontra saída pela lateral");
   assert.deepEqual(direcaoBotBatata(e, a.id, 5), { x: 0, y: 0, dash: false });
+});
+
+test("eixos inválidos não contaminam posições, cronômetro ou slot", () => {
+  const e = criarEstadoBatata({ semente: 7, bots: [null] });
+  const r = passoBatata(e, [{x: NaN, y: Infinity, dash: false},{x:-Infinity,y:1,dash:false}]).estado;
+  assert.equal(r.jogadores[0].x,e.jogadores[0].x);
+  assert.equal(r.jogadores[0].y,e.jogadores[0].y);
+  assert.equal(r.jogadores[1].x,e.jogadores[1].x);
+  assert.ok(r.jogadores[1].y>e.jogadores[1].y);
+  assert.equal(r.restante,e.restante-1);
+});
+
+test("HUD usa nomes reais seguros, incluindo homônimos e login rejeitado",()=>{
+  const vagas=[{nome:"Nicolas Muito Longo"},{nome:"Helena Silva"},{nome:"Helena Silva"},{nome:"a@b.invalid",bot:"medio"},{nome:"P5"}];
+  assert.deepEqual(vagas.map((_,i)=>nomeBatata(vagas,i)),["Nicolas","Helena Silva · 1","Helena Silva · 2","Computador","Jogador"]);
+});
+test("oito etiquetas coincidentes na borda não se sobrepõem nem cobrem o cabeçalho",()=>{
+  for(const [w,h] of [[312,346],[382,424],[1272,792],[844,382]]){
+    const cabecalho={x:w/2,y:17,largura:w,altura:32};
+    const caixas=[cabecalho];
+    for(let i=0;i<8;i++) caixas.push(encaixarBatata(w*.53,h*.98,120,w,h,caixas));
+    assert.equal(sobreposicoesBatata(caixas),0);
+    assert.ok(caixas.slice(1).every(r=>r.x-r.largura/2>=0&&r.x+r.largura/2<=w&&r.y-r.altura/2>=0&&r.y+r.altura/2<=h));
+  }
+});
+
+test("E179: luz do pavio cresce com urgência, reduz movimento sem apagar aviso",()=>{
+ const a=luzDoPavio(420,0.13,false),b=luzDoPavio(90,0.13,false),c=luzDoPavio(90,0.13,true);
+ assert.equal(a.urgencia,0);assert.ok(b.urgencia>a.urgencia&&b.brilho>a.brilho);
+ assert.equal(b.cor,"#ff8752");assert.equal(c.cor,b.cor);assert.equal(c.tremor,0);
+ assert.ok(Math.abs(b.tremor)<=.065);assert.equal(luzDoPavio(0,1,false).spark,false);
+ assert.equal(luzDoPavio(NaN,Infinity,false).spark,false);
+});
+test("E179: luz de piso e faíscas são determinísticas e não tocam RNG",()=>{
+ const original=Math.random;Math.random=()=>{throw new Error("RNG consumido")};
+ try{
+  const p=pixelsLuzBatata();assert.deepEqual(p,pixelsLuzBatata());assert.equal(p.length,TAM_LUZ_BATATA**2*4);
+  const centro=(48*TAM_LUZ_BATATA+48)*4;assert.ok(p[3]>p[centro+3]);
+  const s=faíscaPavio(4,2.1,.8);assert.deepEqual(s,faíscaPavio(4,2.1,.8));assert.ok(Math.hypot(s.x,s.z)<=.42&&s.y>=0);
+ } finally {Math.random=original;}
 });

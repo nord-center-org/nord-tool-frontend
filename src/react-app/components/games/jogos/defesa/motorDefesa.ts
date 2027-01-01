@@ -1,13 +1,16 @@
+import { LUZ_DEFESA, pulsoLuzDefesa } from "./luzDefesa";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
-  ALTURA, BASE, ESTRADA, LARGURA, PONTOS_OBRA, TORRES, VIDA_BASE, atributos, novaPartidaDefesa, passoDefesa, precoMelhoria,
+  ALTURA, BASE, ESTRADA, LARGURA, PONTOS_OBRA, TORRES, VIDA_BASE, atributos, novaPartidaDefesa, passoDefesa, precoMelhoria, previsaoDefesa,
   type EstadoDefesa, type EventoDefesa, type ModoDefesa, type TipoInimigo, type TipoTorre,
 } from "@/react-app/utils/games/defesa";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { criarCenaTowerDefense, posicaoDefesa } from "./CenaTowerDefense";
 import { som } from "../../audio/sintetizador";
+import { escalaPorOrcamento } from "../../render/nordRender";
+import { caixaDefesa, desenharRotulosDefesa, type CaixaDefesa, type MarcaDefesa } from "./visualDefesa";
 import { CORES_JOGADORES, desenharCorpo, folhaDoCorpo } from "../../central/sprites";
 
 export const MAPAS_DEFESA = {
@@ -41,7 +44,7 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   }
   let estado: EstadoDefesa | null = null;
   let pendentes: unknown[] = [];
-  let w = 0, h = 0, t = 20, tempo = 0;
+  let w = 0, h = 0, t = 20, tempo = 0, dpr = 1;
   const parts: { x: number; y: number; vx: number; vy: number; t: number; vida: number; cor: string }[] = [];
   const raios: { x: number; y: number; ax: number; ay: number; t: number; cor: string; grosso: boolean }[] = [];
   const textos: { x: number; y: number; texto: string; cor: string; t: number }[] = [];
@@ -49,11 +52,11 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   let fundo: HTMLCanvasElement | null = null;
 
   function redimensionar() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(1, caixa.clientWidth - 8), ch = Math.max(1, caixa.clientHeight - 8);
     t = Math.max(1, Math.min(cw / LARGURA, ch / ALTURA));
     w = t * LARGURA; h = t * ALTURA;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    dpr=escalaPorOrcamento(w,h,window.devicePixelRatio||1,2_000_000,1.75);
+    canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fundo = null;
@@ -65,7 +68,6 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
 
   /** Chão, estrada e pontos de obra não mudam: desenha uma vez num canvas à parte. */
   function desenharFundo() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const f = document.createElement("canvas");
     f.width = canvas.width; f.height = canvas.height;
     const c = f.getContext("2d")!;
@@ -136,7 +138,13 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       canvas.dataset.visual = visual ? "3d" : "2d";
       if (!visual && !fundo) desenharFundo();
       ctx.clearRect(0, 0, w, h);
-      if (!visual && fundo) ctx.drawImage(fundo, 0, 0, w, h);
+      if (!visual && fundo) {
+        ctx.drawImage(fundo,0,0,w,h);
+        const clima=LUZ_DEFESA[mapa],c=clima.nevoa.join(","),ch=clima.halo.join(",");
+        const borda=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.31,w/2,h/2,Math.hypot(w,h)*.51);
+        borda.addColorStop(0,"rgba("+c+",0)");borda.addColorStop(1,"rgba("+c+",.13)");ctx.fillStyle=borda;ctx.fillRect(0,0,w,h);
+        for(const p of [...PONTOS_OBRA,BASE]){const x=p.x*t,y=p.y*t,r=t*(p===BASE?2.4:1.22),g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,"rgba("+ch+","+.20*pulsoLuzDefesa(tempo,p.x)+")");g.addColorStop(1,"rgba("+ch+",0)");ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);}
+      }
       // Base.
       const bx = BASE.x * t, by = BASE.y * t;
       if (!visual) {
@@ -177,18 +185,33 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           ctx.fillStyle = "#4ade80"; ctx.fillRect((p.x - r) * t, (p.y - r - 0.25) * t, (t * r * 2 * Math.max(0, i.hp)) / i.hpMax, 3);
         }
       }
+      const marcas:MarcaDefesa[]=[],bloqueios:CaixaDefesa[]=[];
+      const onda=e.fase==="intervalo"?`próxima onda em ${Math.ceil((e.faseAte-e.passo)/60)}s`:`onda ${e.onda}${e.modo==="cooperativo"?`/${e.meta}`:""}`;
+      const resumo=`💰 ${e.ouro} · 🏰 ${e.vidaBase}/${VIDA_BASE} · ${onda}`;
+      const fonteHud="800 "+(w<430?11:13)+"px system-ui";
+      const previa=previsaoDefesa(e,e.fase==="intervalo"?e.onda+1:e.onda);
+      const tipos={normal:"comuns",rapido:"rápidos",blindado:"blindados",chefe:"CHEFE"};
+      const detalhe=e.fase==="intervalo"?`Onda ${previa.onda} · ${previa.quantidade+(previa.chefe?1:0)} inimigos · ${previa.tipos.map(x=>tipos[x]).join(", ")}`:`Restam ${e.inimigos.length+e.paraSurgir+(e.chefePendente?1:0)} · ${previa.tipos.map(x=>tipos[x]).join(", ")}`;
+      const fonteDetalhe="700 "+(w<430?9:11)+"px system-ui";ctx.font=fonteHud;
+      const larguraResumo=ctx.measureText(resumo).width;ctx.font=fonteDetalhe;
+      const hw=Math.min(w-6,Math.max(larguraResumo,ctx.measureText(detalhe).width)+20);
+      bloqueios.push({x:w/2,y:24,largura:hw,altura:37},{x:bx,y:by+t*1.05+2.5,largura:t*2.2,altura:5});
+      if(faixa&&faixa.t+dt<=2.2){ctx.font=`900 ${Math.max(16,t*1.1)}px system-ui`;bloqueios.push({x:w/2,y:h*.42,largura:Math.min(w-12,ctx.measureText(faixa.texto).width+12),altura:Math.max(22,t*1.2)});}
+      const precosFeitos=new Set<number>();
       // Engenheiros, com a torre escolhida em cima e o alcance dela quando está num ponto de obra.
       e.jogadores.forEach((j, k) => {
         const ponto = PONTOS_OBRA.findIndex(p => Math.hypot(p.x - j.x, p.y - j.y) < 0.9);
-        if (ponto >= 0 && !vagas[k]?.bot) {
+        if (ponto >= 0 && !vagas[k]?.bot && !precosFeitos.has(ponto)) {
+          precosFeitos.add(ponto);
           const tr = e.torres.find(x => x.ponto === ponto);
           const alcance = tr ? atributos({ ...tr, nivel: Math.min(3, tr.nivel + 1) }).alcance : TORRES[j.escolha].alcance;
           const p = PONTOS_OBRA[ponto];
           ctx.strokeStyle = "rgba(250,204,21,.6)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x * t, p.y * t, alcance * t, 0, Math.PI * 2); ctx.stroke();
           ctx.fillStyle = "#0f172a"; ctx.font = `800 ${Math.max(10, t * 0.45)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
           const preco = tr ? (tr.nivel >= 3 ? "máximo" : `melhorar ${precoMelhoria(tr.nivel)}`) : `${TORRES[j.escolha].nome} ${TORRES[j.escolha].preco}`;
-          ctx.fillStyle = "rgba(15,23,42,.8)"; const tw = ctx.measureText(preco).width + 10; ctx.fillRect(p.x * t - tw / 2, (p.y - 2.1) * t - 9, tw, 18);
-          ctx.fillStyle = "#fde68a"; ctx.fillText(preco, p.x * t, (p.y - 2.1) * t);
+          const r=caixaDefesa(p.x*t,(p.y-2.1)*t,ctx.measureText(preco).width+10,18,w,h,bloqueios);bloqueios.push(r);
+          ctx.fillStyle="rgba(15,23,42,.88)";ctx.fillRect(r.x-r.largura/2,r.y-r.altura/2,r.largura,r.altura);
+          ctx.fillStyle="#fde68a";ctx.fillText(preco,r.x,r.y,Math.max(1,r.largura-6));
         }
         const onde = posicaoDefesa(j, anteriores[k], lerp);
         const comemora = fim && vencedor === k;
@@ -196,8 +219,9 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           folhas ??= vagas.map(v => folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`));
           desenharCorpo(ctx, folhas[k], j.mira.x < 0 ? "esquerda" : "direita", comemora ? "vitoria" : Math.abs(j.x - (anteriores[k]?.x ?? j.x)) + Math.abs(j.y - (anteriores[k]?.y ?? j.y)) > .001 ? "andando" : "parado", tempo + k * 0.3, onde.x * t, (onde.y + 0.5) * t, t * 1.3);
         }
-        ctx.fillStyle = CORES_JOGADORES[k % 8]; ctx.beginPath(); ctx.arc(onde.x * t, (onde.y - 1.1) * t, t * 0.3, 0, Math.PI * 2); ctx.fill();
-        ctx.font = `${Math.max(9, t * 0.36)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(ICONE_TORRE[j.escolha], onde.x * t, (onde.y - 1.1) * t);
+        const cor=CORES_JOGADORES[k%8];
+        ctx.fillStyle=cor;ctx.beginPath();ctx.arc(onde.x*t,(onde.y-1.02)*t,Math.max(2,t*.15),0,Math.PI*2);ctx.fill();
+        marcas.push({id:j.id,x:onde.x*t,y:(onde.y-1.42)*t,icone:ICONE_TORRE[j.escolha],cor});
       });
       ctx.fillStyle = "#fef08a";
       if (!visual) for (const b of e.balas) { ctx.beginPath(); ctx.arc(b.x * t, b.y * t, t * 0.1, 0, Math.PI * 2); ctx.fill(); }
@@ -221,18 +245,17 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         ctx.globalAlpha = 1 - x.t; ctx.fillStyle = x.cor; ctx.fillText(x.texto, x.x * t, (x.y - x.t * 0.8) * t);
       }
       ctx.globalAlpha = 1;
+      const rotulos=desenharRotulosDefesa(ctx,marcas,vagas,w,h,bloqueios);
+      canvas.dataset.rotulos=String(rotulos.caixas.length);canvas.dataset.sobreposicoes=String(rotulos.sobreposicoes);canvas.dataset.fora=String(rotulos.caixas.filter(c=>c.x-c.largura/2<0||c.x+c.largura/2>w||c.y-c.altura/2<0||c.y+c.altura/2>h).length);
       // Ouro, onda e vida da base.
-      ctx.font = "800 " + (w < 430 ? 11 : 13) + "px system-ui";
-      const onda = e.fase === "intervalo" ? `próxima onda em ${Math.ceil((e.faseAte - e.passo) / 60)}s` : `onda ${e.onda}${e.modo === "cooperativo" ? `/${e.meta}` : ""}`;
-      const resumo = `💰 ${e.ouro} · 🏰 ${e.vidaBase}/${VIDA_BASE} · ${onda}`;
-      const hw=Math.min(w-6,ctx.measureText(resumo).width+20);
-      ctx.fillStyle="#0b1526df";ctx.fillRect((w-hw)/2,6,hw,25);
+      ctx.font=fonteHud;ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillStyle="#0b1526df";ctx.fillRect((w-hw)/2,6,hw,37);
       ctx.fillStyle="#e2e8f0";
-      ctx.fillText(resumo,w/2,18,Math.max(1,hw-7));
+      ctx.fillText(resumo,w/2,17,Math.max(1,hw-7));ctx.font=fonteDetalhe;ctx.fillStyle=previa.chefe?"#fbbf24":"#d2e7fa";ctx.fillText(detalhe,w/2,31,Math.max(1,hw-7));
       if (faixa) {
         faixa.t += dt;
         if (faixa.t > 2.2) faixa = null;
-        else { ctx.globalAlpha = Math.min(1, (2.2 - faixa.t) * 2); ctx.font = `900 ${Math.max(16, t * 1.1)}px system-ui`; ctx.lineWidth = 5; ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.strokeText(faixa.texto, w / 2, h * 0.42); ctx.fillStyle = faixa.cor; ctx.fillText(faixa.texto, w / 2, h * 0.42); ctx.globalAlpha = 1; }
+        else { ctx.globalAlpha = Math.min(1, (2.2 - faixa.t) * 2); ctx.font = `900 ${Math.max(16, t * 1.1)}px system-ui`; ctx.lineWidth = 5; ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.strokeText(faixa.texto,w/2,h*.42,Math.max(1,w-12)); ctx.fillStyle = faixa.cor; ctx.fillText(faixa.texto,w/2,h*.42,Math.max(1,w-12)); ctx.globalAlpha = 1; }
       }
     },
     placar() {

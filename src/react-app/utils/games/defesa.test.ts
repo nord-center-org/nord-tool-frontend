@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BASE, ESTRADA, PONTOS_OBRA, TORRES, VIDA_BASE, distEstrada, novaPartidaDefesa, passoDefesa, pontosDefesa, precoMelhoria, usar, type EstadoDefesa } from "./defesa.ts";
+import { BASE, ESTRADA, PONTOS_OBRA, TORRES, VIDA_BASE, distEstrada, novaPartidaDefesa, passoDefesa, pontosDefesa, precoMelhoria, previsaoDefesa, usar, type EstadoDefesa } from "./defesa.ts";
 
 const P = { direcao: null, a: false, b: false } as const;
 const parado = (e: EstadoDefesa) => e.jogadores.map(() => P);
@@ -83,4 +83,42 @@ test("Infinito: a cada 5 ondas vem um chefão e o fim fica com quem mais pontuou
   assert.ok(chefe, "veio chefão");
   assert.ok(e.onda >= 5);
   assert.notEqual(e.vencedor, null);
+});
+
+
+test("oito confirmações simultâneas no mesmo ponto: uma torre nível 1 e um débito; melhoria posterior deliberada",()=>{
+ const e=novaPartidaDefesa({modo:"cooperativo",semente:6,jogadores:Array.from({length:8},()=>({bot:null}))});
+ e.jogadores.forEach(j=>{Object.assign(j,PONTOS_OBRA[0]);j.escolha="flecha";});const ouro=e.ouro;
+ passoDefesa(e,e.jogadores.map(()=>({...P,b:true})));
+ assert.equal(e.torres.length,1);assert.equal(e.torres[0].nivel,1);assert.equal(e.ouro,ouro-100);
+ assert.equal(e.eventos.filter(ev=>ev.tipo==="obra").length,1);
+ passoDefesa(e,e.jogadores.map(()=>({...P,b:true})));assert.equal(e.torres[0].nivel,1);
+ passoDefesa(e,parado(e));passoDefesa(e,e.jogadores.map(()=>({...P,b:true})));assert.equal(e.torres[0].nivel,2);assert.equal(e.ouro,ouro-180);
+});
+test("dois pontos diferentes continuam simultâneos; tentativa sem saldo não bloqueia concorrente válido",()=>{
+ const e=novaPartidaDefesa({modo:"cooperativo",semente:6,jogadores:Array.from({length:4},()=>({bot:null}))});
+ e.jogadores.forEach((j,i)=>{Object.assign(j,PONTOS_OBRA[i<2?0:1]);j.escolha=i===0?"canhao":"flecha";});e.ouro=200;
+ // Uma tentativa mais cara pode ser válida, mas não autoriza gastar além do saldo.
+ passoDefesa(e,e.jogadores.map(()=>({...P,b:true})));assert.equal(e.torres.length,1);assert.equal(e.ouro,50);
+ const a=novaPartidaDefesa({modo:"cooperativo",semente:6,jogadores:Array.from({length:4},()=>({bot:null}))});
+ a.jogadores.forEach((j,i)=>{Object.assign(j,PONTOS_OBRA[i<2?0:1]);j.escolha=i===0?"canhao":"flecha";});a.ouro=100;
+ passoDefesa(a,a.jogadores.map(()=>({...P,b:true})));assert.equal(a.torres.length,1);assert.equal(a.torres[0].dono,1);assert.equal(a.ouro,0);
+ const b=novaPartidaDefesa({modo:"cooperativo",semente:6,jogadores:Array.from({length:4},()=>({bot:null}))});
+ b.jogadores.forEach((j,i)=>{Object.assign(j,PONTOS_OBRA[i<2?0:1]);j.escolha="flecha";});b.ouro=200;
+ passoDefesa(b,b.jogadores.map(()=>({...P,b:true})));assert.equal(b.torres.length,2);assert.ok(b.torres.every(t=>t.nivel===1));assert.equal(b.ouro,0);
+});
+test("analógico contínuo, diagonal normalizada e direção de mira unitária",()=>{
+ const e=novaPartidaDefesa({modo:"cooperativo",semente:6,jogadores:[{bot:null}]});const j=e.jogadores[0],x=j.x,y=j.y;
+ passoDefesa(e,[{...P,eixoX:.5,eixoY:0}]);assert.ok(Math.abs(j.x-x-.045)<1e-9);assert.equal(j.y,y);assert.deepEqual(j.mira,{x:1,y:0});
+ const a=j.x,b=j.y;passoDefesa(e,[{...P,eixoX:1,eixoY:1}]);assert.ok(Math.abs(Math.hypot(j.x-a,j.y-b)-.09)<1e-9);assert.ok(Math.abs(Math.hypot(j.mira.x,j.mira.y)-1)<1e-9);
+ const c=j.x,d=j.y;passoDefesa(e,[{...P,eixoX:NaN,eixoY:Infinity}]);assert.equal(j.x,c);assert.equal(j.y,d);
+});
+
+
+test("prévia de onda é derivada sem consumir RNG, coincide com a onda real e sinaliza chefes",()=>{
+ const e=novaPartidaDefesa({modo:"cooperativo",semente:6,jogadores:[{bot:null}]});
+ assert.deepEqual(previsaoDefesa(e),{onda:1,quantidade:9,chefe:false,tipos:["normal"]});
+ const f=previsaoDefesa(e,e.meta);assert.ok(f.chefe);assert.deepEqual(f.tipos,["normal","rapido","blindado","chefe"]);
+ const i=novaPartidaDefesa({modo:"infinito",semente:6,jogadores:[{bot:null}]});assert.equal(previsaoDefesa(i,5).chefe,true);assert.equal(previsaoDefesa(i,4).chefe,false);
+ const antes=e.sorteio;previsaoDefesa(e,4);assert.equal(e.sorteio,antes);ate(e,()=>e.fase==="onda",610);assert.equal(e.paraSurgir,9);
 });

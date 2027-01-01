@@ -113,7 +113,7 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     id: "chefao",
     modos: [
       { valor: "coop", rotulo: "Cooperativo", rotuloSolo: "Cooperativo (3 vidas)", regraSolo: "derrube o chefe com 3 vidas antes de 6 minutos." },
-      { valor: "competitivo", rotulo: "Competitivo (mais dano vence)" },
+      { valor: "competitivo", rotulo: "Competitivo (mais pontos vence)" },
       { valor: "rush", rotulo: "Boss Rush (três chefes)", rotuloSolo: "Boss Rush (três chefes)", regraSolo: "derrube os três chefes seguidos com 3 vidas." },
     ],
     cenarios: [{ valor: "golem", rotulo: "Golem de Pedra" }, { valor: "hidra", rotulo: "Hidra do Pântano" }, { valor: "maquina", rotulo: "Máquina de Guerra" }],
@@ -292,7 +292,7 @@ export const JOGAVEIS: Record<string, DefJogo> = {
       { valor: "copa", rotulo: "Copa (90 segundos)", rotuloSolo: "Copa contra bots", regraSolo: "sobreviva e pontue no limite de 90 segundos." },
     ],
     cenarios: [{ valor: "arena", rotulo: "Arena Neon" }],
-    rotuloCenario: "Arena", botoes: { a: "Dash", b: "Finta" },
+    rotuloCenario: "Arena", botoes: { a: "Dash", b: "—" },
   },
   arkanoid: {
     id: "arkanoid",

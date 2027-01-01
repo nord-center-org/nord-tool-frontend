@@ -187,8 +187,9 @@ export function passoCoroa(e: EstadoCoroa, entradas: Entrada[]) {
   if (e.modo === "moedas") {
     const j = e.jogadores[0];
     for (const m of e.moedas) if (Math.abs(m.x - j.x) < 0.6 && Math.abs(m.y - (j.y - 0.5)) < 0.8) {
-      j.moedas++; m.x = -99;
+      j.moedas++;
       e.eventos.push({ tipo: "moeda", jogador: j.id, x: m.x, y: m.y });
+      m.x = -99;
     }
     e.moedas = e.moedas.filter(m => m.x > -50);
     while (e.moedas.length < 3) novaMoeda(e);
@@ -241,3 +242,7 @@ function terminar(e: EstadoCoroa, vencedor: number | null) {
 /** Pontos: 10 por segundo com a coroa (ou vivo no Pega-Pega), +300 para quem vence; sozinho, 50 por moeda. */
 export const pontosCoroa = (e: EstadoCoroa, j: JogadorC) =>
   e.modo === "moedas" ? j.moedas * 50 + (e.vencedor === 0 ? 300 : 0) : Math.round(j.tempoCoroa / 6) + (e.vencedor === j.id ? 300 : 0);
+
+/** Pega-Pega pode durar mais de 90 s: o relógio é sempre o da próxima bomba. */
+export const segundosRestantesCoroa = (e: EstadoCoroa) =>
+  e.modo === "pegapega" && e.terminado ? 0 : Math.max(0, Math.ceil(((e.modo === "pegapega" ? e.bombaAte : e.duracao) - e.passo) / 60));

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { O2_MAX, PEIXES, SUPERFICIE, TEMPO, novaPartidaPescaria, passoPescaria, type EstadoPescaria } from "./pescaria.ts";
+import { O2_MAX, PEIXES, SUPERFICIE, TEMPO, fundoEm, novaPartidaPescaria, passoPescaria, type EstadoPescaria } from "./pescaria.ts";
 
 const P = { direcao: null, a: false, b: false } as const;
 const parado = (e: EstadoPescaria) => e.jogadores.map(() => P);
@@ -77,4 +77,30 @@ test("só bots, de 1 a 8, nos dois modos: pontuam e a partida acaba no tempo", (
     const total = e.jogadores.reduce((s, j) => s + j.pontos, 0);
     assert.ok(total > 50 * n, `${modo} ${n}: ${total} pontos`);
   }
+});
+
+
+test("linha se liga ao peixe na mesma fisgada, sem lag no anzol; barco raso respeita fundo",()=>{
+ const e=novaPartidaPescaria({modo:"pescaria",semente:6,jogadores:[{bot:null}]});const j=e.jogadores[0];
+ e.peixes=[{id:900,tipo:"sardinha",x:j.x+.2,y:j.anzolY+.24,dir:1,alvoY:j.anzolY+.24,fisgado:null,puxaAte:0,proximaBriga:0,hp:1,mordeEm:0}];
+ passoPescaria(e,[P]);const f=e.peixes.find(p=>p.id===j.peixe)!;assert.equal(f.fisgado,j.id);assert.equal(j.anzolY,f.y);
+ e.peixes=[];e.fundo=e.fundo.map((_,i)=>i<20?22.5:19);Object.assign(j,{x:19.95,anzolY:22});passoPescaria(e,[{...P,direcao:"direita"}]);assert.ok(j.anzolY<=fundoEm(e,j.x)-.4);
+});
+test("peixes inicializados ou atraídos não passam pelo fundo",()=>{
+ for(let seed=1;seed<=50;seed++){const e=novaPartidaPescaria({modo:"pescaria",semente:seed,jogadores:[{bot:null}]});assert.ok(e.peixes.every(p=>p.y<=fundoEm(e,p.x)-.5));}
+ const e=novaPartidaPescaria({modo:"pescaria",semente:6,jogadores:[{bot:null}]});e.fundo=e.fundo.map((_,i)=>i<20?22.5:19);Object.assign(e.jogadores[0],{x:20.5,anzolY:18.6});
+ e.peixes=[{id:500,tipo:"tubarao",x:19.99,y:20,dir:1,alvoY:20,fisgado:null,puxaAte:0,proximaBriga:0,hp:4,mordeEm:0}];passoPescaria(e,[P]);assert.ok(e.peixes[0].y<=fundoEm(e,e.peixes[0].x)-.4);
+});
+test("eixos contínuos em ambos modos, inválidos neutros e diagonal limitada",()=>{
+ for(const modo of ["pescaria","mergulho"] as const){const e=novaPartidaPescaria({modo,semente:6,jogadores:[{bot:null}]});e.peixes=[];const j=e.jogadores[0],x=j.x;passoPescaria(e,[{...P,eixoX:.5,eixoY:0}]);assert.ok(j.x>x);assert.ok(Math.abs(j.x-x)<.1);const a=j.x;passoPescaria(e,[{...P,eixoX:NaN,eixoY:Infinity}]);assert.ok(Number.isFinite(j.x)&&Number.isFinite(j.y));if(modo==="pescaria")assert.equal(j.x,a);}
+});
+test("impulso custa ar uma vez, decai mesmo com B segurado e carga limita velocidade",()=>{
+ const e=novaPartidaPescaria({modo:"mergulho",semente:6,jogadores:[{bot:null}]});e.peixes=[];e.tesouros=[];const j=e.jogadores[0];Object.assign(j,{x:15,y:14,carga:400});let impulsos=0;
+ for(let i=0;i<60;i++){passoPescaria(e,[{...P,direcao:"direita",b:true}]);impulsos+=e.eventos.filter(ev=>ev.tipo==="impulso").length;}
+ assert.equal(impulsos,1);assert.ok(Math.hypot(j.vx,j.vy)<=.16/(1+j.carga/200)+1e-8);assert.ok(j.oxigenio>80&&j.oxigenio<92);
+});
+test("dano fatal afoga na mesma atualização, perde carga e encerra arpões antigos",()=>{
+ const e=novaPartidaPescaria({modo:"mergulho",semente:6,jogadores:[{bot:null}]});const j=e.jogadores[0];Object.assign(j,{x:12,y:10,oxigenio:5,carga:50});
+ e.peixes=[{id:500,tipo:"aguaviva",x:j.x,y:j.y,dir:1,alvoY:j.y,fisgado:null,puxaAte:0,proximaBriga:0,hp:1,mordeEm:0}];e.arpoes=[{x:11,y:10,vx:.4,dono:0,vida:20}];
+ passoPescaria(e,[]);assert.equal(j.oxigenio,O2_MAX);assert.equal(j.carga,0);assert.equal(j.y,SUPERFICIE);assert.ok(j.voltaEm>e.passo);assert.equal(e.arpoes.length,0);assert.equal(e.eventos.filter(ev=>ev.tipo==="afogou").length,1);
 });

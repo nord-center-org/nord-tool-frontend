@@ -65,7 +65,8 @@ export function passoBatata(estado: EstadoBatata, entradas: EntradaBatata[]): { 
   for (const p of e.jogadores) {
     if (!p.vivo) continue;
     const input = entradas[p.id] ?? { x: 0, y: 0, dash: false };
-    let dx = Math.max(-1, Math.min(1, input.x)), dy = Math.max(-1, Math.min(1, input.y));
+    let dx = Number.isFinite(input.x) ? Math.max(-1, Math.min(1, input.x)) : 0;
+    let dy = Number.isFinite(input.y) ? Math.max(-1, Math.min(1, input.y)) : 0;
     const mag = Math.hypot(dx, dy);
     if (mag > 1) { dx /= mag; dy /= mag; }
     const correndo = input.dash && e.passo >= p.dashAte;

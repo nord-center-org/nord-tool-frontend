@@ -29,3 +29,25 @@ test("CPU fácil e difícil mantêm velocidades distintas; nenhuma mudança na e
   assert.ok(n.jogadores[1].x>e.jogadores[1].x);
   assert.deepEqual(passoFut(e,ins),n);
 });
+
+test("goleiro defensor bloqueia nos dois lados, com rebote dentro do campo",()=>{
+ for(const lado of [0,1] as const){
+  const e=criarEstadoFut({jogadores:2,modo:"copa",campo:"gramado"});e.golDeOuro=true;
+  e.goleiros=lado===0?[.48,.62]:[.62,.48];
+  e.bola={x:lado===0?.011:.989,y:.48,vx:lado===0?-.015:.015,vy:0,dono:null};
+  const n=passoFut(e,[]);assert.deepEqual(n.gols,[0,0]);assert.equal(n.terminou,false);
+  assert.ok(n.bola.x>=.015&&n.bola.x<=.985);assert.ok(lado===0?n.bola.vx>0:n.bola.vx<0);
+  assert.deepEqual(passoFut(n,[]).gols,[0,0]);
+  e.goleiros=lado===0?[.62,.48]:[.48,.62];const gol=passoFut(e,[]);
+  assert.equal(gol.gols[1-lado],1);assert.ok(gol.terminou);assert.deepEqual(passoFut(gol,[]),gol);
+ }
+});
+test("bola que retorna do limite não marca gol",()=>{
+ const e=criarEstadoFut({jogadores:2,modo:"partida",campo:"society"});e.goleiros=[.62,.62];e.bola={x:.005,y:.48,vx:.002,vy:0,dono:null};assert.deepEqual(passoFut(e,[]).gols,[0,0]);
+});
+test("spawn único em todas as modalidades e eixos não finitos neutros",()=>{
+ for(const modo of ["partida","copa","coop"] as const)for(let jogadores=1;jogadores<=8;jogadores++){
+  const e=criarEstadoFut({jogadores,modo,campo:"gramado"});assert.equal(new Set(e.jogadores.map(p=>[p.x,p.y].join("/"))).size,e.jogadores.length);
+  const n=passoFut(e,[{x:NaN,y:Infinity,chute:false,carrinho:false}]);assert.equal(n.jogadores[0].x,e.jogadores[0].x);assert.equal(n.jogadores[0].y,e.jogadores[0].y);
+ }
+});

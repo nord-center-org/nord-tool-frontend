@@ -1,4 +1,8 @@
 import * as T from "three";
+import { criarNordRender } from "../../render/nordRender";
+import { criarPosNordRender } from "../../render/posNordRender";
+import { ControleQualidade, PERFIS, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { CLIMA_PARKOUR, pixelsCeuParkour, pixelsSombraParkour, TAM_CEU_PARKOUR, TAM_SOMBRA_PARKOUR, sombraParkour } from "./luzParkour";
 import { CORES_CABELO, PELES } from "@/react-app/utils/avatar";
 import type { CursoParkour, EstadoParkour } from "@/react-app/utils/games/parkour";
 import { CORES_JOGADORES } from "../../central/sprites";
@@ -23,11 +27,10 @@ export function interpolarParkour(p: {x: number; altura: number; penalidade: num
 }
 
 export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, vagas: VagaJogo[], curso: CursoParkour) {
-  let render: T.WebGLRenderer;
-  try { render = new T.WebGLRenderer({ antialias: true, powerPreference: "low-power" }); }
-  catch { return null; }
-
-  const tela = render.domElement;
+  const clima=CLIMA_PARKOUR[curso];
+  const renderer=criarNordRender({antialias:true,powerPreference:"low-power",sombras:false,exposicao:clima.exposicao,orcamentoPixels:1_130_000,escalaMaxima:1.6});
+  if(!renderer)return null;
+  const nord=renderer,render=nord.renderer,tela=nord.tela;
   tela.style.cssText = canvas.style.cssText;
   tela.setAttribute("aria-hidden","true");
   caixa.insertBefore(tela, canvas);
@@ -36,15 +39,24 @@ export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, 
   // A projeção permanece frontal: donos de vagas veem exatamente o mesmo X e a mesma altura em 2D e 3D.
   const camera = new T.OrthographicCamera(0,1,0,-1,.1,4000);
   camera.position.z = 2000;
-  render.outputColorSpace = T.SRGBColorSpace;
-  render.toneMapping = T.ACESFilmicToneMapping;
-  render.toneMappingExposure = 1.1;
-  const sol = new T.DirectionalLight("#ffdebc", 2.65);
+  const sol = new T.DirectionalLight(clima.chave, clima.intensidade);
   sol.position.set(-2,4,7);
-  const fill = new T.DirectionalLight("#7dd8ff", .9);
+  const fill = new T.DirectionalLight(clima.recorte, clima.preenchimento);
   fill.position.set(2,1,-4);
-  cena.add(sol,fill,new T.HemisphereLight("#d8ecff","#2a2331",1.9));
+  cena.add(sol,fill,new T.HemisphereLight(clima.ambiente,clima.sombra,1.55));
 
+  const posRender=criarPosNordRender(nord,cena,camera,"media",{cor:clima.cor,vinheta:{forca:.08,suavidade:.55},bloom:{forca:.14,raio:.20,limiar:1.1}});
+  let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* opcional */}
+  let nivel:NivelQualidade="media";
+  const aplicarNivel=(n:NivelQualidade)=>{nivel=n;const p=PERFIS[n];nord.definirPerfil({...p,sombras:false,orcamentoPixels:Math.min(1_130_000,p.orcamentoPixels)},cena);posRender.definirNivel(n);tela.dataset.qualidade=n;};
+  const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
+  const textura=(dados:Uint8Array,tam:readonly [number,number],cor:boolean)=>{
+    const t=new T.DataTexture(dados,tam[0],tam[1]);if(cor)t.colorSpace=T.SRGBColorSpace;
+    t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;return t;
+  };
+  const ceu=textura(pixelsCeuParkour(curso),TAM_CEU_PARKOUR,true),sombra=textura(pixelsSombraParkour(),TAM_SOMBRA_PARKOUR,false);
+  const matCeu=new T.MeshBasicMaterial({map:ceu,toneMapped:false});
+  const sombras:T.MeshBasicMaterial[]=[];
   const caixaGeo = new T.BoxGeometry(1,1,1);
   // Cisalhamento somente no volume: a aresta frontal coincide com o ponto de contato.
   const lajeGeo = new T.BoxGeometry(1,1,1);
@@ -110,13 +122,15 @@ export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, 
       rot.add(braco,perna);
       return { braco,cot,perna,joelho };
     });
+    const sombraMat=new T.MeshBasicMaterial({map:sombra,transparent:true,opacity:.68,depthWrite:false,toneMapped:false});sombras.push(sombraMat);
+    const contato=item(placaGeo,sombraMat,efeitos,0,0,20,1,1,1);
     const rastros = Array.from({length: 3}, () => item(caixaGeo,tom,efeitos,0,0,4,1,1,1));
     const aterrissagem = Array.from({length: 4}, () => item(esferaGeo,branco,efeitos,0,0,5,1,1,1));
-    return { raiz,pista,ator,rot,juntas,rastros,aterrissagem, serra: [] as T.Mesh[], checks: [] as T.Mesh[],
+    return { raiz,pista,ator,rot,juntas,rastros,aterrissagem,contato,sombraMat, serra: [] as T.Mesh[], checks: [] as T.Mesh[],
       anterior: 0, toque: 0, ciclo: i*.65, giro: Math.PI*.41 };
   });
   const lotes: T.InstancedMesh[] = [];
-  let w=1,h=1, falhou=false, fase=0, pistaRef="";
+  let w=1,h=1, fase=0, pistaRef="";
   function descartarPistas() {
     for (const lote of lotes.splice(0)) {
       lote.removeFromParent(); lote.dispose();
@@ -129,7 +143,7 @@ export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, 
     grupos.forEach((g,i)=>{
       g.raiz.position.y=-(i*faixa+piso);
       const p=g.pista;
-      const bg1 = material(c.ceu,0,0,true), bg2=material(c.fundo,.1), bg3=material(c.profundo,0,0,true);
+      const bg1 = matCeu, bg2=material(c.fundo,.1), bg3=material(c.profundo,0,0,true);
       item(placaGeo,bg1,p,w*.5,piso-faixa/2,-120,w,faixa,1);
       item(placaGeo,bg3,p,w*.5,-faixa*.18,-118,w,faixa*.12,1);
       item(esferaGeo,brilho,p,w*(curso==="templo"?.76:.83),faixa*.52,-84,faixa*.085,faixa*.085,1);
@@ -230,21 +244,22 @@ export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, 
       }
     });
   }
-  const perda=(ev:Event)=>{ev.preventDefault();falhou=true;tela.style.display="none";};
-  tela.addEventListener("webglcontextlost",perda);
+  aplicarNivel(qualidade.nivel);
   return {
     redimensionar(largura:number,altura:number){
-      if(falhou)return;w=largura;h=altura;pistaRef="";
+      w=largura;h=altura;pistaRef="";
       camera.right=w;camera.bottom=-h;camera.updateProjectionMatrix();
-      render.setPixelRatio(Math.min(w<570?1.25:1.6,window.devicePixelRatio||1));
-      render.setSize(w,h);
+      tela.style.width=w+"px";tela.style.height=h+"px";
+      if(!nord.contextoPerdido()){nord.ajustar(w,h);posRender.redimensionar(w,h);}
     },
     zerar(e:EstadoParkour|null){
       fase=0;
       grupos.forEach((g,i)=>{g.anterior=e?.jogadores[i]?.altura??0;g.toque=0;g.ciclo=i*.65;g.giro=Math.PI*.41;});
     },
     desenhar(e:EstadoParkour,antes:EstadoParkour|null,alfa:number,dt:number){
-      if(falhou)return false;
+      if(nord.contextoPerdido()){tela.style.display="none";return false;}
+      qualidade.registrar(dt*1000,document.visibilityState==="visible");
+      if(nord.ajustar(w,h,dt*1000))posRender.redimensionar(w,h);
       const ref=e.obstaculos.map(o=>o.x+o.tipo).join("/");
       if(pistaRef!==ref){encaixar(e);pistaRef=ref;}
       const delta=Math.max(0,Math.min(.05,dt));fase+=delta;
@@ -255,6 +270,11 @@ export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, 
         const dash=p.dashAte>e.passo && !p.penalidade && !p.terminou;
         const movendo=Math.abs(p.velocidade)>.0002 && !p.penalidade && !p.terminou;
         const x=esq+pos.x*percurso, y=pos.altura*faixa*1.25;
+        const s=sombraParkour(pos.altura);
+        g.contato.visible=!e.obstaculos.some(o=>o.tipo==="fosso"&&Math.abs(o.x-pos.x)<.014);
+        g.contato.position.set(x,-Math.max(1,faixa*.014),22);
+        g.contato.scale.set(escal*s.largura*1.08,Math.max(2,escal*.24),1);
+        g.sombraMat.opacity=s.opacidade*(nivel==="baixa"?.78:1);
         g.ator.position.set(x,y,24);g.ator.scale.setScalar(escal);
         g.ator.visible=!p.penalidade||p.penalidade%10<7;
         const ang=p.velocidade<0?-Math.PI*.41:Math.PI*.41;
@@ -287,12 +307,12 @@ export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, 
         for(const roda of g.serra) if(roda.parent)roda.parent.rotation.z=-fase*4.8;
         g.checks.forEach((o,k)=>{o.material=p.checkpoint>=MARCAS_PARKOUR[k]?pousado:brilho;});
       });
-      render.render(cena,camera);return true;
+      const ok=posRender.desenhar();tela.style.display=ok?"block":"none";return ok;
     },
     destruir(){
-      tela.removeEventListener("webglcontextlost",perda);
       descartarPistas();geometrias.forEach(o=>o.dispose());mats.forEach(m=>m.dispose());
-      render.dispose();render.forceContextLoss();tela.remove();
+      sombras.forEach(o=>o.dispose());matCeu.dispose();ceu.dispose();sombra.dispose();posRender.destruir();
+      nord.destruir();render.forceContextLoss();
     },
   };
 }

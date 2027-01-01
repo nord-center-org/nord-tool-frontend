@@ -34,3 +34,8 @@ test("preparação padrão por jogo", () => {
 test("nenhum jogo nativo preenche a sala com bots por padrão", () => {
   for (const id of Object.keys(JOGAVEIS)) assert.equal(configPadrao(id).bots, 0, id);
 });
+
+test("Hot Potato anuncia somente Dash, mantendo os dois modos e a Copa",()=>{
+  assert.deepEqual(JOGAVEIS.batata.modos.map(m=>m.valor),["pegapega","copa"]);
+  assert.deepEqual(JOGAVEIS.batata.botoes,{a:"Dash",b:"—"});
+});
