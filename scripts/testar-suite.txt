@@ -325,3 +325,4 @@ src/react-app/utils/croqui.test.ts
 src/react-app/utils/ifc.test.ts
 src/react-app/utils/playerEstudo.test.ts
 src/react-app/utils/catalogoIso.test.ts
+src/react-app/utils/capturaAnotada.test.ts

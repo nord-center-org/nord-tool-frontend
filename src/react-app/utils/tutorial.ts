@@ -70,6 +70,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/fixar-topo": "No NordTool para Windows, Win + Ctrl + T deixa a janela da frente sempre por cima das outras, e o mesmo atalho solta.",
   "/ferramentas/saude-pc": "No NordTool para Windows, disco, saúde dos discos, inicialização, atualizações e Defender numa tela, com o que pede atenção e o que fazer, só olhando.",
   "/ferramentas/player-estudo": "Toca vídeo e áudio do aparelho com velocidade fina, repetição de trecho, marcadores e captura de quadro.",
+  "/ferramentas/captura-anotada": "Captura a tela ou uma janela, recorta a região e anota com seta, retângulo, destaque, texto e números.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
   "/ferramentas/visualizador-dxf": "Abre plantas em DXF aqui mesmo, com camadas, zoom e medição de distância e área.",
@@ -719,6 +720,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Velocidade e trecho", texto: "A velocidade vai de 0,25x a 3x, e [ e ] mudam de 0,05 em 0,05. Marque o início e o fim de um trecho para repetir sem fim ou o número de vezes que escolher." },
       { titulo: "Marcadores e quadro", texto: "Marque pontos com nome e volte a eles com um clique; eles ficam neste aparelho e saem em CSV. Capturar quadro baixa a imagem do vídeo naquele ponto." },
       ajudaNoCanto("Player de estudo"),
+    ],
+  },
+  "/ferramentas/captura-anotada": {
+    titulo: "Captura anotada",
+    passos: [
+      { titulo: "Capturar", texto: "Capturar tela ou janela abre o seletor do sistema. Também dá para colar um print (Win+Shift+S e Ctrl+V) ou abrir uma imagem. Nada é enviado." },
+      { titulo: "Recortar e anotar", texto: "Recortar pega só a região que você arrastar. Seta, retângulo, destaque, texto e números marcam o que importa, em cinco cores; Ctrl+Z desfaz." },
+      { titulo: "Guardar", texto: "Baixe em PNG, copie para colar em outro programa ou abra no editor de imagem para ajustes maiores." },
+      ajudaNoCanto("Captura anotada"),
     ],
   },
   "/ferramentas/catalogo-iso": {

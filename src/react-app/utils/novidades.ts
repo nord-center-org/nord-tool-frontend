@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-captura-anotada",
+    data: "2027-01-01",
+    titulo: "Captura anotada",
+    texto: "Ferramentas → Captura anotada pega a tela ou uma janela, recorta a região e marca com seta, destaque, texto e números, para baixar ou copiar.",
+    onde: { rotulo: "Ferramentas → Captura anotada", caminho: "/ferramentas/captura-anotada" },
+  },
+  {
     id: "2027-01-01-catalogo-de-isos",
     data: "2027-01-01",
     titulo: "Catálogo de ISOs",
