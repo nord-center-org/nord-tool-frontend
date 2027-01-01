@@ -95,7 +95,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
   const time = meta?.ultimo?.time ?? null;
   return (
     <div data-games-arena className="relative flex h-full w-full flex-col">
-      {(!telaCheia || !["run", "domino", "cartas", "micro"].includes(partida.jogo)) && (partida.jogo==="caos"?<div data-games-placar className={`shrink-0 px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`} aria-label="Placar">
+      {(!telaCheia || !["run", "domino", "cartas", "micro"].includes(partida.jogo)) && (["caos", "espacial"].includes(partida.jogo)?<div data-games-placar className={`shrink-0 px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`} aria-label="Placar">
         {placar&&<p className="rounded-lg bg-black/70 px-2 py-1 font-mono text-xs font-black tabular-nums text-white" aria-label="Tempo restante">{Math.floor(placar.tempo / 60)}:{String(placar.tempo % 60).padStart(2,"0")}</p>}
         <HudVagasNord sobreposto origensConhecidas={false} eu={partida.eu} vagas={partida.vagas.map(v=>({nome:v.nome,bot:v.bot}))} placar={placar?.jogadores} vitorias={meta?.vitorias??[]} mostrarVitorias={partida.vagas.length>1}/>
       </div>:<ul data-games-placar className={`flex shrink-0 gap-1 overflow-x-auto px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`} aria-label="Placar">
@@ -122,7 +122,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
           <div className="absolute inset-x-4 z-10 rounded-2xl bg-black/75 p-4 text-center">
             <p className="text-xs font-black uppercase tracking-widest text-white/60">{meta.fase === "fimPartida" ? "Fim da partida" : `Fim da rodada ${meta.rodada}`}</p>
             <p className="mt-1 text-xl font-black">
-              {time !== null ? `Time ${time === 0 ? "Ímpar" : "Par"} venceu` : vencedor === null ? "Empate!" : vencedor === partida.eu ? "🏆 Você venceu!" : (partida.jogo==="caos"?`${nomeDaVagaJogo(partida.vagas,vencedor)} venceu`:`P${vencedor + 1} · ${partida.vagas[vencedor]?.nome ?? ""} venceu`)}
+              {time !== null ? `Time ${time === 0 ? "Ímpar" : "Par"} venceu` : vencedor === null ? "Empate!" : vencedor === partida.eu ? "🏆 Você venceu!" : (["caos", "espacial"].includes(partida.jogo)?`${nomeDaVagaJogo(partida.vagas,vencedor)} venceu`:`P${vencedor + 1} · ${partida.vagas[vencedor]?.nome ?? ""} venceu`)}
             </p>
             {meta.fase === "fimRodada" && <p className="mt-1 text-xs text-white/60">A próxima rodada começa pela tela de quem hospeda.</p>}
           </div>
