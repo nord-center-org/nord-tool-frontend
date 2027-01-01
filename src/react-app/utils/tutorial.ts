@@ -81,6 +81,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/processos": "No NordTool para Windows, os programas abertos com uma frase do que cada um é, a memória e o processador, só olhando.",
   "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, só olhando.",
   "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
+  "/ferramentas/perfis": "Modo Engenharia, Dev e Edição: cada perfil junta as telas do NordTool e os programas do Windows que você usa juntos.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
   "/ferramentas/visualizador-dxf": "Abre plantas em DXF aqui mesmo, com camadas, zoom e medição de distância e área.",
@@ -795,6 +796,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
       ajudaNoCanto("Editor de código"),
+    ],
+  },
+  "/ferramentas/perfis": {
+    titulo: "Perfis de trabalho",
+    passos: [
+      { titulo: "Perfis prontos", texto: "Modo Engenharia, Dev e Edição já vêm com telas sugeridas. Marque e desmarque as telas, troque o nome ou crie um perfil novo. Tudo fica só neste aparelho, na sua conta." },
+      { titulo: "Programas", texto: "No NordTool para Windows, o perfil também junta programas do menu Iniciar. As sugestões vêm dos programas instalados, e a busca acha os outros." },
+      { titulo: "Abrir", texto: "Abrir este perfil mostra antes o que vai abrir. Os programas abrem, a primeira tela aparece e as outras ficam nos atalhos do perfil." },
+      ajudaNoCanto("Perfis de trabalho"),
     ],
   },
   "/ferramentas/integracoes": {
