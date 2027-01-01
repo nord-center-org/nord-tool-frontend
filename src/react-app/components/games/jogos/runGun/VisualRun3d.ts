@@ -1,4 +1,8 @@
 import * as T from "three";
+import { criarNordRender } from "../../render/nordRender";
+import { ControleQualidade, chaveAparelho, PERFIS, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { CLIMAS_RUN } from "./climaRun";
+import type { FaseRun } from "@/react-app/utils/games/runGun";
 import type { EstadoRun } from "@/react-app/utils/games/runGun";
 import { CORES_JOGADORES } from "../../central/sprites";
 
@@ -7,19 +11,29 @@ export const ASA_HOSTIL = [[0,-.86],[.25,-.43],[.85,-.72],[1,-.23],[.68,.59],[.4
 export const NAU = [[0,-.9],[.34,-.66],[.44,-.32],[.69,-.58],[1,-.3],[.91,.65],[.61,.76],[.37,.52],[0,.92],[-.37,.52],[-.61,.76],[-.91,.65],[-1,-.3],[-.69,-.58],[-.44,-.32],[-.34,-.66]] as const;
 
 export function criarVisualRun3d(caixa: HTMLElement, vagas: number) {
-  let r: T.WebGLRenderer;
-  try { r = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" }); } catch { return null; }
-  const canvas = r.domElement;
+  // Naves não tocam o solo: sem mapa de sombra do terreno, preserva leitura e custo.
+  const nord=criarNordRender({alpha:true,sombras:false,powerPreference:"low-power"}); if(!nord)return null;
+  const r=nord.renderer,canvas=nord.tela;
   canvas.setAttribute("aria-hidden", "true");
   canvas.style.cssText = "position:absolute;inset:0;margin:auto;z-index:1;pointer-events:none";
   caixa.appendChild(canvas);
-  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
   r.setClearColor(0x000000, 0);
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-5,5,6.67,-6.67,.02,50);
   camera.position.set(0,0,24);
-  const luz = new T.DirectionalLight(0xffecc7, 3.1);
-  luz.position.set(-3,5,8); scene.add(luz, new T.HemisphereLight(0xdcefff,0x283043,1.7));
+  const luz=new T.DirectionalLight(),recorte=new T.DirectionalLight(),ambiente=new T.HemisphereLight();
+  recorte.position.set(4,-3,3);scene.add(luz,recorte,ambiente);
+  let faseAtual:FaseRun|null=null,w=1,h=1;
+  function iluminar(fase:FaseRun){
+    if(faseAtual===fase)return;faseAtual=fase;const c=CLIMAS_RUN[fase];
+    luz.color.set(c.sol);luz.intensity=c.intensidade;luz.position.set(c.posicao[0],c.posicao[1],c.posicao[2]);
+    ambiente.color.set(c.ceu);ambiente.groundColor.set(c.terra);ambiente.intensity=c.ambiente;
+    recorte.color.set(c.recorte);recorte.intensity=c.preenchimento;r.toneMappingExposure=c.exposicao;
+  }
+  let armazenamento:Storage|null=null;try{armazenamento=window.localStorage;}catch{/* sem armazenamento */}
+  const aplicarNivel=(nivel:NivelQualidade)=>{nord.definirPerfil({...PERFIS[nivel],sombras:false},scene);canvas.dataset.qualidade=nivel;};
+  const qualidade=new ControleQualidade(armazenamento,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
+  aplicarNivel(qualidade.nivel);
   const disposaveis = new Set<T.Material | T.BufferGeometry>();
   const mat = (color: T.ColorRepresentation, brilho = false) => {
     const m = brilho ? new T.MeshBasicMaterial({color}) : new T.MeshStandardMaterial({color, metalness: .42, roughness: .45});
@@ -57,10 +71,6 @@ export function criarVisualRun3d(caixa: HTMLElement, vagas: number) {
   const pilotos = Array.from({length:vagas},(_,i)=>nave(mat(CORES_JOGADORES[i % CORES_JOGADORES.length]),0));
   const pool: Array<ReturnType<typeof nave> & {tipo:1|2}> = [];
   const hostis = [mat("#f5714f"),mat("#ffd184")];
-  let perdido = false;
-  function perder(e: Event) { e.preventDefault(); perdido = true; canvas.style.visibility = "hidden"; }
-  function voltar() { perdido = false; }
-  canvas.addEventListener("webglcontextlost",perder); canvas.addEventListener("webglcontextrestored",voltar);
   const anteriores = new Map<number, EstadoRun["inimigos"][number]>();
   const lerp = T.MathUtils.lerp;
   function posicionar(obj: ReturnType<typeof nave>, x:number,y:number, escala:number, giro:number, t:number) {
@@ -72,9 +82,13 @@ export function criarVisualRun3d(caixa: HTMLElement, vagas: number) {
     obj.g.visible = true;
   }
   return {
-    redimensionar(w:number,h:number) { r.setSize(w,h); },
-    desenhar(e:EstadoRun, anterior:EstadoRun|null, a:number) {
-      if (perdido) return false;
+    redimensionar(largura:number,altura:number) { w=largura;h=altura;canvas.style.width=w+"px";canvas.style.height=h+"px";nord.ajustar(w,h); },
+    desenhar(e:EstadoRun, anterior:EstadoRun|null, a:number,dt=0) {
+      if(nord.contextoPerdido()){canvas.style.visibility="hidden";return false;}
+      iluminar(e.fase);
+      const dtMs=Number.isFinite(dt)&&dt>0?dt*1000:undefined;
+      if(dtMs!==undefined&&!document.hidden)qualidade.registrar(dtMs);
+      nord.ajustar(w,h,document.hidden?undefined:dtMs);
       const t = e.passo+a;
       for (const p of e.jogadores) {
         const obj = pilotos[p.id]; if (!obj) continue;
@@ -95,13 +109,11 @@ export function criarVisualRun3d(caixa: HTMLElement, vagas: number) {
         posicionar(obj,lerp(v.x,n.x,a),lerp(v.y,n.y,a),n.tipo==="nau"?1.03:n.tipo==="interceptor"?.52:.38,(n.x-v.x)*60,t);
         obj.g.rotation.z += Math.PI;
       }
-      try { r.render(scene,camera); canvas.style.visibility = "visible"; return true; }
-      catch { canvas.style.visibility = "hidden"; return false; }
+      const ok=nord.desenhar(scene,camera);canvas.style.visibility=ok?"visible":"hidden";return ok;
     },
     destruir() {
-      canvas.removeEventListener("webglcontextlost",perder); canvas.removeEventListener("webglcontextrestored",voltar);
       for (const d of disposaveis) d.dispose();
-      r.dispose(); r.forceContextLoss(); canvas.remove();
+      nord.destruir(); canvas.remove();
     },
   };
 }

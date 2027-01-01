@@ -152,7 +152,8 @@ function andar(e: EstadoHorda, ent: { x: number; y: number }, dx: number, dy: nu
   if (!bate(ent.x, ny, RAIO, caixas)) ent.y = ny;
 }
 
-export function novaPartidaHorda(o: { modo: ModoHorda; semente: number; jogadores: { bot: Dificuldade | null }[] }): EstadoHorda {
+/** A escolha das regras é do jogo, nunca da disponibilidade do renderer. Legado sem opção continua intacto. */
+export function novaPartidaHorda(o: { modo: ModoHorda; semente: number; jogadores: { bot: Dificuldade | null }[]; regrasFps?: boolean }): EstadoHorda {
   const sorteio = rng(o.semente);
   const n = o.jogadores.length;
   const jogadores: JogadorH[] = o.jogadores.map((j, i) => {
@@ -167,6 +168,7 @@ export function novaPartidaHorda(o: { modo: ModoHorda; semente: number; jogadore
     faseAte: 3 * 60, paraSurgir: 0, proximoSurgir: 0, meta: n === 1 ? META_ONDAS_SOLO : META_ONDAS, passo: 0, proximoId: 1, sorteio,
     eventos: [], terminado: false, venceram: false, vencedor: null,
   };
+  if (o.regrasFps) e.suprimentos = [];
   if (o.modo === "resgate") {
     e.civis = [[2, 2], [LARGURA - 2, ALTURA - 2], [LARGURA - 2, 2]].map(([x, y]) => ({ id: e.proximoId++, x, y, hp: 3, salvo: false }));
   }

@@ -156,3 +156,20 @@ test("Infinito: colosso em cada quinta onda sem encerrar a partida na meta clás
   passoHorda(e,[P]);
   assert.equal(e.onda,10);assert.equal(e.zumbis[0]?.tipo,"chefe");
 });
+
+
+test("Horda: sessão nova escolhe regras FPS antes da apresentação; partida legada não muda", () => {
+  const jogadores = [{ bot: null }, { bot: null }];
+  const legado = novaPartidaHorda({ modo: "ondas", semente: 93, jogadores });
+  const fps = novaPartidaHorda({ modo: "ondas", semente: 93, jogadores, regrasFps: true });
+  assert.equal(legado.suprimentos, undefined);
+  assert.deepEqual(fps.suprimentos, []);
+  const semRng = (e: EstadoHorda) => ({ ...e, sorteio: null });
+  assert.deepEqual({ ...semRng(fps), suprimentos: undefined }, { ...semRng(legado), suprimentos: undefined });
+  const mapa = novaPartidaHorda({ modo: "ondas", semente: 93, jogadores, regrasFps: true });
+  for (let i = 0; i < 120; i++) {
+    passoHorda(fps, [{ ...P, fps: { rumo: 0, elevação: 0 } }, P]);
+    passoHorda(mapa, [{ ...P, fps: { rumo: 0, elevação: 0, tatico: true } }, P]);
+  }
+  assert.deepEqual(semRng(fps), semRng(mapa));
+});

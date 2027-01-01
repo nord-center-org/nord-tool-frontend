@@ -8,6 +8,9 @@ import {
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { som } from "../../audio/sintetizador";
+import { criarNordRender, escalaPorOrcamento } from "../../render/nordRender";
+import { ControleQualidade, chaveAparelho, PERFIS, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { LUZ_TANQUES, nevoaTanques } from "./luzTanques";
 import { CORES_JOGADORES, folhaDoCorpo, quadroDoCorpo } from "../../central/sprites";
 
 export const ARENAS_TANQUES: Record<ArenaTanques, { nome: string; ceu: string; chao: string; pedra: string; caixote: string }> = {
@@ -22,29 +25,49 @@ const ALTURA_FOLHA = 48 * 7;
 /** Motor dos Tank war (three.js): arena em grade vista do alto, tanques com torre, tiros, minas e explosões. */
 export function criarMotorTanques(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoTanques, arena: ArenaTanques, ganchos: GanchosMotor): MotorJogo {
   const tema = ARENAS_TANQUES[arena];
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Arena dos Tank war");
-  renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
-  caixa.appendChild(renderer.domElement);
+  const luz = LUZ_TANQUES[arena];
+  const nord = criarNordRender({ antialias: true, exposicao: luz.exposicao, sombras: true, powerPreference: "low-power" });
+  const tela = nord?.tela;
+  const plano = document.createElement("canvas"), ctxPlano = plano.getContext("2d");
+  const estiloTela = "rounded-lg shadow-2xl ring-1 ring-white/10";
+  plano.className = estiloTela; plano.setAttribute("aria-label", "Arena dos Tank war (visual 2D)");
+  plano.hidden = !!tela; caixa.append(plano);
+  if (tela) {
+    tela.setAttribute("aria-label", "Arena dos Tank war");
+    tela.className = estiloTela; tela.dataset.clima = luz.clima; caixa.append(tela);
+  }
   const cena = new THREE.Scene();
-  cena.background = new THREE.Color(tema.ceu);
+  cena.background = new THREE.Color(luz.fundo);
+  const fog = new THREE.Fog(luz.fundo, 100, 180); cena.fog = fog;
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
-  cena.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.1));
-  const sol = new THREE.DirectionalLight(0xffffff, 1.3);
-  sol.position.set(20, 50, 30);
-  cena.add(sol);
+  cena.add(new THREE.HemisphereLight(luz.ceu, luz.terra, luz.ambiente));
+  const sol = new THREE.DirectionalLight(luz.sol, luz.intensidade);
+  const recorte = new THREE.DirectionalLight(luz.recorte, luz.preenchimento);
+  sol.position.set(TAMANHO / 2 + luz.posicao[0], luz.posicao[1], TAMANHO / 2 + luz.posicao[2]);
+  sol.target.position.set(TAMANHO / 2, 0, TAMANHO / 2);
+  recorte.position.set(TAMANHO / 2 - luz.posicao[0], 26, TAMANHO / 2 - luz.posicao[2]);
+  recorte.target.position.copy(sol.target.position);
+  nord?.sombrear(sol, TAMANHO * 1.5);
+  sol.shadow.normalBias = .045;
+  cena.add(sol, sol.target, recorte, recorte.target);
+  let armazenamento: Storage | null = null;
+  try { armazenamento = window.localStorage; } catch { /* ambiente sem armazenamento */ }
+  const aplicarNivel = (nivel: NivelQualidade) => { nord?.definirPerfil(PERFIS[nivel], cena); if (tela) tela.dataset.qualidade = nivel; };
+  const qualidade = new ControleQualidade(armazenamento, chaveAparelho(navigator.userAgent, screen.width, screen.height, window.devicePixelRatio || 1), aplicarNivel);
+  aplicarNivel(qualidade.nivel);
   const descartaveis: { dispose(): void }[] = [];
   const guardar = <T extends { dispose(): void }>(x: T) => { descartaveis.push(x); return x; };
   const meio = TAMANHO / 2;
+  const centroNevoa = new THREE.Vector3(meio, 0, meio);
 
   const chao = new THREE.Mesh(guardar(new THREE.PlaneGeometry(TAMANHO + 30, TAMANHO + 30)), guardar(new THREE.MeshStandardMaterial({ color: tema.chao, roughness: 1 })));
   chao.rotation.x = -Math.PI / 2; chao.position.set(meio, 0, meio);
-  cena.add(chao);
+  chao.receiveShadow = true; cena.add(chao);
   const geoBloco = guardar(new THREE.BoxGeometry(CELULA, CELULA * 0.9, CELULA));
   const pedras = new THREE.InstancedMesh(geoBloco, guardar(new THREE.MeshStandardMaterial({ color: tema.pedra, roughness: 0.9 })), GRADE * GRADE);
   const caixotes = new THREE.InstancedMesh(guardar(new THREE.BoxGeometry(CELULA * 0.92, CELULA * 0.8, CELULA * 0.92)), guardar(new THREE.MeshStandardMaterial({ color: tema.caixote, roughness: 0.8 })), GRADE * GRADE);
+  pedras.castShadow = caixotes.castShadow = true;
+  pedras.receiveShadow = caixotes.receiveShadow = true;
   cena.add(pedras, caixotes);
   const matriz = new THREE.Matrix4(), corCaixote = new THREE.Color(tema.caixote), corRachado = new THREE.Color(tema.caixote).multiplyScalar(0.6);
   function montarGrade(e: EstadoTanques) {
@@ -73,6 +96,7 @@ export function criarMotorTanques(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     const chassi = new THREE.Mesh(geoChassi, mat); chassi.position.y = 0.45;
     const e1 = new THREE.Mesh(geoEsteira, matEsteira); e1.position.set(0, 0.25, 0.65);
     const e2 = new THREE.Mesh(geoEsteira, matEsteira); e2.position.set(0, 0.25, -0.65);
+    for (const m of [chassi, e1, e2]) { m.castShadow = true; m.receiveShadow = true; }
     corpo.add(chassi, e1, e2);
     if (modo === "times") {
       const faixa = new THREE.Mesh(guardar(new THREE.BoxGeometry(1.72, 0.1, 1.32)), guardar(new THREE.MeshBasicMaterial({ color: CORES_TIME[i % 2] })));
@@ -81,6 +105,7 @@ export function criarMotorTanques(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     const torre = new THREE.Group();
     const cabeca = new THREE.Mesh(geoTorre, mat); cabeca.position.y = 0.95;
     const cano = new THREE.Mesh(geoCano, mat); cano.rotation.z = -Math.PI / 2; cano.position.set(0.7, 0.95, 0);
+    cabeca.castShadow = cano.castShadow = true; cabeca.receiveShadow = cano.receiveShadow = true;
     torre.add(cabeca, cano);
     const textura = guardar(new THREE.CanvasTexture(folhaDoCorpo(v.avatar, `corpo-${JSON.stringify(v.avatar)}`)));
     textura.magFilter = textura.minFilter = THREE.NearestFilter; textura.colorSpace = THREE.SRGBColorSpace;
@@ -129,11 +154,44 @@ export function criarMotorTanques(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     if (grade) montarGrade(e);
   }
 
+  let largura = 1, altura = 1;
   function redimensionar() {
-    const w = Math.max(1, caixa.clientWidth - 8), h = Math.max(1, caixa.clientHeight - 8);
-    renderer.setSize(w, h);
-    camera.aspect = w / h;
+    largura = Math.max(1, caixa.clientWidth - 8); altura = Math.max(1, caixa.clientHeight - 8);
+    nord?.ajustar(largura, altura);
+    if (tela) { tela.style.width = `${largura}px`; tela.style.height = `${altura}px`; }
+    const d = escalaPorOrcamento(largura, altura, window.devicePixelRatio || 1);
+    plano.width = Math.max(1, Math.round(largura * d)); plano.height = Math.max(1, Math.round(altura * d));
+    plano.style.width = `${largura}px`; plano.style.height = `${altura}px`;
+    camera.aspect = largura / altura;
     camera.updateProjectionMatrix();
+  }
+  /** Fallback legível usa somente o estado autoritativo, sem alterar colisões ou entradas. */
+  function desenharPlano(e: EstadoTanques) {
+    if (!ctxPlano) return;
+    const c = ctxPlano, w = plano.width, h = plano.height, k = Math.min(w, h) / TAMANHO;
+    const ox = (w - k * TAMANHO) / 2, oz = (h - k * TAMANHO) / 2;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = luz.fundo; c.fillRect(0, 0, w, h);
+    c.translate(ox, oz); c.scale(k, k); c.fillStyle = tema.chao; c.fillRect(0, 0, TAMANHO, TAMANHO);
+    for (let z = 0; z < GRADE; z++) for (let x = 0; x < GRADE; x++) {
+      const v = celula(e, x, z); if (!v) continue;
+      c.fillStyle = v === 1 ? tema.pedra : v === 3 ? "#713f12" : tema.caixote;
+      c.fillRect(x * CELULA + .06, z * CELULA + .06, CELULA - .12, CELULA - .12);
+    }
+    const ponto = (x: number, z: number, raio: number, cor: string) => {
+      c.fillStyle = cor; c.beginPath(); c.arc(x, z, raio, 0, Math.PI * 2); c.fill();
+    };
+    for (const a of e.alvos) if (a.vida > 0) ponto(a.x, a.z, .7, "#dc2626");
+    for (const m of e.minas) ponto(m.x, m.z, .4, e.passo >= m.armaEm ? "#ef4444" : "#334155");
+    for (const t of e.tiros) ponto(t.x, t.z, .21, "#fde047");
+    e.tanques.forEach((t, i) => {
+      if (!t.vivo) return;
+      c.save(); c.translate(t.x, t.z); c.rotate(t.ang);
+      c.fillStyle = "#111827"; c.fillRect(-.95,-.74,1.9,1.48);
+      c.fillStyle = CORES_JOGADORES[i % 8]; c.fillRect(-.77,-.55,1.54,1.1); c.restore();
+      c.save(); c.translate(t.x,t.z); c.rotate(t.torre);
+      c.fillStyle = "#111827"; c.fillRect(0,-.13,1.4,.26); ponto(0,0,.45,CORES_JOGADORES[i % 8]); c.restore();
+    });
+    c.setTransform(1, 0, 0, 1, 0, 0);
   }
   redimensionar();
   const guardarAnteriores = (e: EstadoTanques) => e.tanques.forEach((t, i) => Object.assign(tanques[i], { x: t.x, z: t.z, ang: t.ang, torreAng: t.torre }));
@@ -144,7 +202,7 @@ export function criarMotorTanques(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     iniciarRodada() {
       estado = novaPartidaTanques({ modo, arena, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       pendentes = [];
-      faiscas.splice(0).forEach(f => cena.remove(f.m));
+      faiscas.splice(0).forEach(f => { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); });
       montarGrade(estado);
       guardarAnteriores(estado);
     },
@@ -191,7 +249,15 @@ export function criarMotorTanques(caixa: HTMLDivElement, vagas: VagaJogo[], modo
         f.t += dt; f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt);
         if (f.t > 0.9) { cena.remove(f.m); (f.m.material as THREE.Material).dispose(); faiscas.splice(k, 1); }
       }
-      renderer.render(cena, camera);
+      const n = nevoaTanques(camera.position.distanceTo(centroNevoa), TAMANHO);
+      fog.near = n.perto; fog.far = n.longe;
+      const dtMs = Number.isFinite(dt) && dt > 0 ? dt * 1000 : undefined;
+      if (nord && dtMs !== undefined) qualidade.registrar(dtMs, !document.hidden);
+      nord?.ajustar(largura, altura, document.hidden ? undefined : dtMs);
+      const ok = nord?.desenhar(cena, camera) ?? false;
+      if (tela) tela.hidden = !ok;
+      plano.hidden = ok;
+      if (!ok) desenharPlano(e);
     },
     placar() {
       const e = estado;
@@ -224,8 +290,7 @@ export function criarMotorTanques(caixa: HTMLDivElement, vagas: VagaJogo[], modo
       reserva.minas.forEach(m => (m.material as THREE.Material).dispose());
       pedras.dispose(); caixotes.dispose();
       descartaveis.forEach(d => d.dispose());
-      renderer.dispose();
-      renderer.domElement.remove();
+      sol.shadow.dispose(); nord?.destruir(); plano.remove();
     },
   };
 }

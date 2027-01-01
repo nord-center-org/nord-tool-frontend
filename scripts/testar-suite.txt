@@ -60,6 +60,7 @@ src/react-app/utils/games/mineracao.test.ts
 src/react-app/utils/games/kart.test.ts
 src/react-app/utils/games/nomesPartida.test.ts
 src/react-app/utils/games/tanques.test.ts
+src/react-app/components/games/jogos/tanques/luzTanques.test.ts
 src/react-app/utils/games/caos.test.ts
 src/react-app/utils/games/fps.test.ts
 src/react-app/utils/games/cozinha.test.ts
@@ -215,6 +216,8 @@ src/react-app/components/games/jogos/micro/movimentoMicro.test.ts
 src/react-app/utils/games/parkour.test.ts
 src/react-app/utils/games/futebolArcade.test.ts
 src/react-app/utils/games/runGun.test.ts
+src/react-app/components/games/jogos/runGun/hudRun.test.ts
+src/react-app/components/games/jogos/runGun/climaRun.test.ts
 src/react-app/utils/games/reliquia.test.ts
 src/react-app/utils/games/tycoon.test.ts
 src/react-app/utils/games/arenaFighter.test.ts
