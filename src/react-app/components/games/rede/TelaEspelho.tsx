@@ -97,7 +97,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
     <div data-games-arena className="relative flex h-full w-full flex-col">
       {(!telaCheia || !["run", "domino", "cartas", "micro"].includes(partida.jogo)) && (partida.jogo==="caos"?<div data-games-placar className={`shrink-0 px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`} aria-label="Placar">
         {placar&&<p className="rounded-lg bg-black/70 px-2 py-1 font-mono text-xs font-black tabular-nums text-white" aria-label="Tempo restante">{Math.floor(placar.tempo / 60)}:{String(placar.tempo % 60).padStart(2,"0")}</p>}
-        <HudVagasNord sobreposto origensConhecidas={false} eu={partida.eu} vagas={partida.vagas} placar={placar?.jogadores} vitorias={meta?.vitorias??[]} mostrarVitorias={partida.vagas.length>1}/>
+        <HudVagasNord sobreposto origensConhecidas={false} eu={partida.eu} vagas={partida.vagas.map(v=>({nome:v.nome,bot:v.bot}))} placar={placar?.jogadores} vitorias={meta?.vitorias??[]} mostrarVitorias={partida.vagas.length>1}/>
       </div>:<ul data-games-placar className={`flex shrink-0 gap-1 overflow-x-auto px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`} aria-label="Placar">
         {partida.vagas.map((v, i) => {
           const j = placar?.jogadores[i];
