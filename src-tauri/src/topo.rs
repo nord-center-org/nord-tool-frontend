@@ -46,11 +46,27 @@ pub fn titulo_curto(t: &str) -> String {
     curto
 }
 
+/// Quem é dono da janela: o Windows pode reaproveitar o identificador de uma janela fechada para outra, e o
+/// processo, o fio e a classe separam uma da outra.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Dono {
+    pub processo: u32,
+    pub fio: u32,
+    pub classe: String,
+}
+
+/// A janela de agora é a mesma que foi fixada: sem dono (fechou) ou com outro dono (identificador reaproveitado), não é.
+pub fn e_a_mesma(guardado: &Dono, agora: Option<&Dono>) -> bool {
+    agora.is_some_and(|a| a.processo != 0 && a == guardado)
+}
+
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Fixada {
     /// Identificador da janela no Windows, só enquanto ela existe.
     pub id: i64,
     pub titulo: String,
+    #[serde(skip)]
+    pub dono: Dono,
 }
 
 /// As janelas que o NordTool fixou, para a tela listar e soltar. O atalho em si funciona em qualquer janela.
@@ -61,10 +77,10 @@ pub struct Fixadas {
 }
 
 /// Troca a lista depois de fixar (`fixou`) ou soltar a janela `id`.
-pub fn anotar(lista: &mut Vec<Fixada>, id: i64, titulo: &str, fixou: bool) {
+pub fn anotar(lista: &mut Vec<Fixada>, id: i64, titulo: &str, dono: Option<Dono>, fixou: bool) {
     lista.retain(|f| f.id != id);
-    if fixou {
-        lista.push(Fixada { id, titulo: titulo_curto(titulo) });
+    if let (true, Some(dono)) = (fixou, dono) {
+        lista.push(Fixada { id, titulo: titulo_curto(titulo), dono });
     }
 }
 
@@ -93,17 +109,24 @@ pub fn aplicar(app: &AppHandle, ligar: bool) {
 }
 
 /// Fixa ou solta a janela `id` e anota no registro da ponte.
-fn trocar(app: &AppHandle, id: i64, fixar: bool) -> Result<(), String> {
+/// Com `esperado`, confere logo antes de mexer que a janela ainda é a que o NordTool fixou; se não for, tira da lista.
+fn trocar(app: &AppHandle, id: i64, fixar: bool, esperado: Option<&Dono>) -> Result<(), String> {
     let p = pasta(app)?;
     ponte::exigir(&ponte::CATALOGO, &p, MODULO, "janelas")?;
+    let dono = sistema::dono(id);
+    let lista = app.try_state::<Fixadas>();
+    if esperado.is_some_and(|e| !e_a_mesma(e, dono.as_ref())) {
+        if let Some(l) = lista.as_ref().and_then(|f| f.janelas.lock().ok()).as_mut() {
+            l.retain(|f| f.id != id);
+        }
+        return Err("essa janela já foi fechada; a lista foi atualizada".into());
+    }
     let titulo = sistema::titulo(id);
     if !sistema::fixar(id, fixar) {
         return Err("o Windows não deixou mudar essa janela".into());
     }
-    if let Some(f) = app.try_state::<Fixadas>() {
-        if let Ok(mut l) = f.janelas.lock() {
-            anotar(&mut l, id, &titulo, fixar);
-        }
+    if let Some(l) = lista.as_ref().and_then(|f| f.janelas.lock().ok()).as_mut() {
+        anotar(l, id, &titulo, dono, fixar);
     }
     let acao = if fixar { "Fixou no topo" } else { "Soltou do topo" };
     ponte::registrar(&p, MODULO, "janelas", format!("{acao}: {}", titulo_curto(&titulo)), None)?;
@@ -118,7 +141,7 @@ pub fn alternar(app: &AppHandle) {
     }
     let Some(id) = sistema::frente() else { return };
     if pode_fixar(&sistema::classe(id)) {
-        let _ = trocar(app, id, !sistema::no_topo(id));
+        let _ = trocar(app, id, !sistema::no_topo(id), None);
     }
 }
 
@@ -128,34 +151,32 @@ pub struct EstadoTopo {
     pub janelas: Vec<Fixada>,
 }
 
-/// Se o atalho está valendo e as janelas que o NordTool fixou e que ainda estão abertas e por cima.
+/// Se o atalho está valendo e as janelas que o NordTool fixou e que ainda estão abertas e por cima. Sem a permissão
+/// `janelas`, não lê nenhum título.
 #[tauri::command]
-pub fn topo_estado(estado: State<'_, Fixadas>) -> Result<EstadoTopo, String> {
+pub fn topo_estado(app: AppHandle, estado: State<'_, Fixadas>) -> Result<EstadoTopo, String> {
     let atalho = *estado.atalho.lock().map_err(|_| "estado travado")?;
+    if pasta(&app).map_or(true, |p| ponte::exigir(&ponte::CATALOGO, &p, MODULO, "janelas").is_err()) {
+        return Ok(EstadoTopo { atalho, janelas: Vec::new() });
+    }
     let mut l = estado.janelas.lock().map_err(|_| "estado travado")?;
-    l.retain(|f| sistema::existe(f.id) && sistema::no_topo(f.id));
+    l.retain(|f| e_a_mesma(&f.dono, sistema::dono(f.id).as_ref()) && sistema::no_topo(f.id));
     Ok(EstadoTopo { atalho, janelas: l.clone() })
 }
 
-/// Solta uma janela que o NordTool fixou. Outras janelas não são mexidas por aqui.
+/// Solta uma janela que o NordTool fixou. Outras janelas, e identificador reaproveitado, não são mexidos por aqui.
 #[tauri::command]
 pub fn topo_soltar(app: AppHandle, estado: State<'_, Fixadas>, id: i64) -> Result<(), String> {
-    let nossa = estado.janelas.lock().map_err(|_| "estado travado")?.iter().any(|f| f.id == id);
-    if !nossa {
-        return Err("essa janela não foi fixada pelo NordTool".into());
-    }
-    if !sistema::existe(id) {
-        estado.janelas.lock().map_err(|_| "estado travado")?.retain(|f| f.id != id);
-        return Ok(());
-    }
-    trocar(&app, id, false)
+    let dono = estado.janelas.lock().map_err(|_| "estado travado")?.iter().find(|f| f.id == id).map(|f| f.dono.clone());
+    let dono = dono.ok_or("essa janela não foi fixada pelo NordTool")?;
+    trocar(&app, id, false, Some(&dono))
 }
 
 #[cfg(windows)]
 mod sistema {
     use windows_sys::Win32::Foundation::HWND;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW, IsWindow, SetWindowPos, GWL_EXSTYLE,
+        GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId, IsWindow, SetWindowPos, GWL_EXSTYLE,
         HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOPMOST,
     };
 
@@ -182,8 +203,11 @@ mod sistema {
         texto(|b| unsafe { GetWindowTextW(h(id), b.as_mut_ptr(), b.len() as i32) })
     }
 
-    pub fn existe(id: i64) -> bool {
-        unsafe { IsWindow(h(id)) != 0 }
+    pub fn dono(id: i64) -> Option<super::Dono> {
+        let mut processo = 0u32;
+        // SAFETY: só lê o dono da janela; identificador inválido devolve 0.
+        let fio = unsafe { if IsWindow(h(id)) == 0 { 0 } else { GetWindowThreadProcessId(h(id), &mut processo) } };
+        (fio != 0).then(|| super::Dono { processo, fio, classe: classe(id) })
     }
 
     pub fn no_topo(id: i64) -> bool {
@@ -208,8 +232,8 @@ mod sistema {
     pub fn titulo(_: i64) -> String {
         String::new()
     }
-    pub fn existe(_: i64) -> bool {
-        false
+    pub fn dono(_: i64) -> Option<super::Dono> {
+        None
     }
     pub fn no_topo(_: i64) -> bool {
         false
@@ -242,14 +266,28 @@ mod testes {
 
     #[test]
     fn anotar_troca_sem_repetir() {
+        let d = || Some(Dono { processo: 1, fio: 2, classe: "Notepad".into() });
         let mut l = Vec::new();
-        anotar(&mut l, 7, "A", true);
-        anotar(&mut l, 7, "A de novo", true);
-        anotar(&mut l, 9, "B", true);
+        anotar(&mut l, 7, "A", d(), true);
+        anotar(&mut l, 7, "A de novo", d(), true);
+        anotar(&mut l, 9, "B", d(), true);
+        anotar(&mut l, 11, "sem dono", None, true);
         assert_eq!(l.len(), 2);
         assert_eq!(l[0].titulo, "A de novo");
-        anotar(&mut l, 7, "", false);
-        assert_eq!(l, vec![Fixada { id: 9, titulo: "B".into() }]);
+        anotar(&mut l, 7, "", None, false);
+        assert_eq!(l.iter().map(|f| f.id).collect::<Vec<_>>(), vec![9]);
+    }
+
+    #[test]
+    fn identificador_reaproveitado_nao_e_a_mesma_janela() {
+        let fixada = Dono { processo: 40, fio: 41, classe: "Notepad".into() };
+        assert!(e_a_mesma(&fixada, Some(&fixada.clone())));
+        // Fechou e o Windows deu o mesmo número para a janela de outro programa, de outro fio ou de outra classe.
+        assert!(!e_a_mesma(&fixada, Some(&Dono { processo: 77, ..fixada.clone() })));
+        assert!(!e_a_mesma(&fixada, Some(&Dono { fio: 78, ..fixada.clone() })));
+        assert!(!e_a_mesma(&fixada, Some(&Dono { classe: "Chrome_WidgetWin_1".into(), ..fixada.clone() })));
+        assert!(!e_a_mesma(&fixada, None));
+        assert!(!e_a_mesma(&Dono::default(), Some(&Dono::default())));
     }
 
     #[test]
