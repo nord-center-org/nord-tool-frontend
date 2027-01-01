@@ -5,6 +5,7 @@ import { LIMITE_AVISO_MS, textoLatencia, type Leitura } from "../rede/latencia";
 import type { EstadoConexao } from "../rede/ClienteSala";
 import AvatarCorpo from "./AvatarCorpo";
 import QrCode from "./QrCode";
+import ConviteSala from "./ConviteSala";
 
 /** Sala aberta (no painel do jogo): QR Code, código e quem já entrou pelo celular. */
 export default function SalaPainel({ codigo, estado, jogadores, latencias=[], euJogo, onEuJogo, onFechar }: {
@@ -32,6 +33,7 @@ export default function SalaPainel({ codigo, estado, jogadores, latencias=[], eu
           </p>
         </div>
       </div>
+      {estado==="conectado"&&<ConviteSala key={codigo} codigo={codigo} nomeJogo="Bombardeio"/>}
       <ul className="flex flex-wrap gap-2" aria-label="Celulares na sala">
         {celulares.length === 0 && <li className="text-xs text-white/50">Ninguém entrou ainda.</li>}
         {celulares.map(j => (

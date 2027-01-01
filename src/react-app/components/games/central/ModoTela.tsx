@@ -11,6 +11,7 @@ import { JOGOS } from "@/react-app/utils/games/catalogo";
 import { Pilulas } from "./ConfigPartida";
 import FundoGamer from "./FundoGamer";
 import QrCode from "./QrCode";
+import ConviteSala from "./ConviteSala";
 import ConviteSalaNativa from "./ConviteSalaNativa";
 import { CORES_JOGADORES } from "./sprites";
 
@@ -51,6 +52,7 @@ export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCf
                 <p className="text-xs font-black uppercase tracking-[0.4em] text-cyan-300/80">Código da sala</p>
                 <p className="font-mono text-6xl font-black tracking-[0.3em] text-white drop-shadow-[0_0_24px_rgba(34,211,238,.7)] sm:text-7xl" aria-label="Código da sala">{sala.codigo}</p>
                 <p className="text-center text-sm text-white/60">Leia o QR Code com a câmera, ou abra <b className="text-white">Games → Controle</b> no celular e digite o código.</p>
+                {sala.estado==="conectado"&&<ConviteSala key={sala.codigo} codigo={sala.codigo} nomeJogo={JOGOS.find(j=>j.id===jogo)?.nome??"NordGames"}/>}
                 </>}
                 <p className={`flex items-center gap-1.5 text-sm font-bold ${sala.estado === "conectado" ? "text-lime-300" : "text-amber-300"}`} aria-live="polite">
                   {sala.estado === "conectado" ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
