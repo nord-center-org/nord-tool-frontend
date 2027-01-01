@@ -20,7 +20,7 @@ export default function GuerraNaval({ vagas, modo, tema, ...resto }: Comum & { v
       titulo={nomeJogo("naval")} modoRotulo={ROTULOS[efetivo]}
       detalhe={`${TEMAS_NAVAL[tema].nome} · ${regra}`}
       botoes={{ a: "Atirar", b: "Trocar" }}
-      ajudaTeclado="Setas miram (passam para a próxima frota na borda) · Espaço/Z atira · X troca arma ou frota · Esc pausa"
+      ajudaTeclado="Toque/clique na grade ou setas para mirar · Espaço/Z confirma o disparo · X troca arma ou frota · Esc pausa"
       textosSolo={{ venceu: "⚓ Frota inimiga no fundo do mar!", perdeu: "A munição acabou…" }} />
   );
 }
