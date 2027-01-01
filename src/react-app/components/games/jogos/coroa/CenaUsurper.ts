@@ -1,4 +1,5 @@
 import * as T from "three";
+import { criarNordRender } from "../../render/nordRender";
 import { CORES_CABELO, PELES } from "@/react-app/utils/avatar";
 import { ALT, ARENAS, LARG, type Arena, type EstadoCoroa } from "@/react-app/utils/games/coroa";
 import { CORES_JOGADORES } from "../../central/sprites";
@@ -12,14 +13,12 @@ const PALETA = {
 } as const;
 
 export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas:VagaJogo[],arena:Arena){
-  let render:T.WebGLRenderer;
-  try { render=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:"low-power"}); }
-  catch { return null; }
-  const tela=render.domElement,c=PALETA[arena];
+  const nord=criarNordRender({alpha:false,antialias:true,powerPreference:"low-power",sombras:false,exposicao:1.18,orcamentoPixels:1_130_000});
+  if(!nord)return null;
+  const render=nord.renderer,tela=nord.tela,c=PALETA[arena];
   tela.style.cssText=hud.style.cssText;tela.setAttribute("aria-hidden","true");caixa.insertBefore(tela,hud);
   const cena=new T.Scene(),camera=new T.OrthographicCamera(0,LARG,0,-ALT,.1,150);
   camera.position.z=55;
-  render.outputColorSpace=T.SRGBColorSpace;render.toneMapping=T.ACESFilmicToneMapping;render.toneMappingExposure=1.18;
   const principal=new T.DirectionalLight("#ffdfc5",2.1), recorte=new T.DirectionalLight(c.luz,1.7);
   principal.position.set(-7,14,14);recorte.position.set(12,7,-4);
   cena.add(principal,recorte,new T.HemisphereLight("#dfedfa","#323146",1.56));
@@ -175,20 +174,19 @@ export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas
   solido(losango,coral,bomba,0,.249,0,.092,.089,.088);
   const perigo=solido(aro,coral,bomba,0,.041,-.021,.31,.31,.67);
   const moedas:T.Group[]=[];
-  let falhou=false;
-  const perdeu=(ev:Event)=>{ev.preventDefault();falhou=true;tela.style.display="none";};
-  tela.addEventListener("webglcontextlost",perdeu);
+  let wAtual=1,hAtual=1;
   function novo(){
     personagens.forEach((p,i)=>{p.virada=.84;p.ciclo=i*.78;p.ritmo=0;});
   }
   return {
     redimensionar(w:number,h:number){
-      if(falhou)return;
-      render.setPixelRatio(Math.min(w<550?1.35:1.55,window.devicePixelRatio||1));render.setSize(w,h);
+      wAtual=w;hAtual=h;tela.style.width=`${w}px`;tela.style.height=`${h}px`;
+      if(!nord.contextoPerdido())nord.ajustar(w,h);
     },
     novo,
     desenhar(e:EstadoCoroa,antes:Pos[],alfa:number,dt:number,tempo:number,fim:boolean,vencedor:number|null){
-      if(falhou)return false;
+      if(nord.contextoPerdido()){tela.style.display="none";return false;}
+      nord.ajustar(wAtual,hAtual,dt*1000);
       const delta=Math.min(.06,Math.max(0,dt));
       nuvens.forEach((o,i)=>{o.position.x=((i*2.7+tempo*.41)%(LARG+4))-2;});
       poeira.forEach((o,i)=>{
@@ -253,12 +251,11 @@ export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas
         moeda.visible=true;moeda.position.set(m.x,-m.y+Math.sin(tempo*4+i)*.062,2.38);moeda.rotation.y=tempo*3.3+i;
       });
       for(let i=e.moedas.length;i<moedas.length;i++)moedas[i].visible=false;
-      render.render(cena,camera);return true;
+      const ok=nord.desenhar(cena,camera);tela.style.display=ok?"block":"none";return ok;
     },
     destruir(){
-      tela.removeEventListener("webglcontextlost",perdeu);
       lotes.forEach(o=>o.dispose());geos.forEach(o=>o.dispose());refs.forEach(o=>o.dispose());fundo.dispose();
-      render.dispose();render.forceContextLoss();tela.remove();
+      nord.destruir();render.forceContextLoss();
     },
   };
 }

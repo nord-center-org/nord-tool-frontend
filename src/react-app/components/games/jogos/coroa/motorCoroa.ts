@@ -1,11 +1,14 @@
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
-import { ALT, ARENAS, LARG, META_MOEDAS, novaPartidaCoroa, passoCoroa, pontosCoroa, type Arena, type EstadoCoroa, type EventoCoroa, type ModoCoroa } from "@/react-app/utils/games/coroa";
+import { ALT, ARENAS, LARG, META_MOEDAS, novaPartidaCoroa, passoCoroa, pontosCoroa, segundosRestantesCoroa, type Arena, type EstadoCoroa, type EventoCoroa, type ModoCoroa } from "@/react-app/utils/games/coroa";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { criarCenaUsurper } from "./CenaUsurper";
 import { som } from "../../audio/sintetizador";
 import { CORES_JOGADORES, desenharCorpo, folhaDoCorpo } from "../../central/sprites";
+import { nomeDaVagaJogo, nomeExibicaoJogo } from "@/react-app/utils/games/nomesPartida";
+import { escalaPorOrcamento } from "../../render/nordRender";
+import { desenharRotulosUsurper, sobreposicoesUsurper, type MarcaUsurper } from "./visualUsurper";
 
 export const VISUAL_ARENA: Record<Arena, { nome: string; ceu: [string, string]; plataforma: string; borda: string }> = {
   castelo: { nome: "Castelo", ceu: ["#312e81", "#0f172a"], plataforma: "#78716c", borda: "#a8a29e" },
@@ -31,10 +34,10 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   let faixa: { texto: string; cor: string; t: number } | null = null;
 
   function redimensionar() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(1, caixa.clientWidth - 8), ch = Math.max(1, caixa.clientHeight - 8);
     t = Math.max(1, Math.min(cw / LARG, ch / ALT));
     w = t * LARG; h = t * ALT;
+    const dpr = escalaPorOrcamento(w,h,window.devicePixelRatio||1,2_000_000,2);
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -45,7 +48,7 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   tamanho.observe(caixa);
 
   function faiscas(x: number, y: number, cor: string, n = 12) {
-    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2; brilhos.push({ x, y, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3 - 2, t: 0, cor }); }
+    for (let i = 0; i < n && brilhos.length < 180; i++) { const a = Math.random() * Math.PI * 2; brilhos.push({ x, y, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3 - 2, t: 0, cor }); }
   }
 
   function efeitosDoPasso(e: EstadoCoroa) {
@@ -62,8 +65,10 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       } else if (ev.tipo === "explodiu") {
         const j = e.jogadores[ev.jogador];
         faiscas(j.x, j.y - 0.6, "#f97316", 40); som.explosao(2); ganchos.morte(ev.jogador);
-        faixa = { texto: `BUM! ${vagas[ev.jogador].nome} está fora`, cor: "#f97316", t: 0 };
-      } else if (ev.tipo === "moeda") { som.moeda(); faiscas(e.jogadores[0].x, e.jogadores[0].y - 0.6, "#fde047", 8); }
+        faixa = { texto: `BUM! ${nomeDaVagaJogo(vagas,ev.jogador)} está fora`, cor: "#f97316", t: 0 };
+      } else if (ev.tipo === "moeda") { som.moeda(); const j=e.jogadores[ev.jogador];
+        // Espelhos anteriores enviavam a moeda descartada em x=-99.
+        if(j)faiscas(ev.x>=0&&ev.x<=LARG&&ev.y>=0&&ev.y<=ALT?ev.x:j.x,ev.x>=0&&ev.x<=LARG&&ev.y>=0&&ev.y<=ALT?ev.y:j.y-.5,"#fde047",8); }
     }
   }
 
@@ -88,7 +93,7 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   }
 
   return {
-    slot: criarSlotNativo("coroa", [modo, arena], vagas, () => ({ estado, anteriores, tempo, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; faixa = novo.faixa; pendentes = []; palco?.novo(); brilhos.length = 0; }),
+    slot: criarSlotNativo("coroa", [modo, arena], vagas, () => ({ estado, anteriores, tempo, faixa }), novo => { estado = novo.estado; anteriores = novo.anteriores; tempo = novo.tempo; faixa = novo.faixa && nomeExibicaoJogo(novo.faixa.texto,"")===novo.faixa.texto ? novo.faixa : null; pendentes = []; palco?.novo(); brilhos.length = 0; }),
     iniciarRodada() {
       estado = novaPartidaCoroa({ modo, arena, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot })) });
       anteriores = estado.jogadores.map(j => ({ x: j.x, y: j.y }));
@@ -134,6 +139,7 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
         }
         if (e.dono === null && e.modo === "coroa") coroaDesenho(e.coroa.x * t, (e.coroa.y + Math.sin(tempo * 3) * 0.15) * t, t * 0.4);
       }
+      const marcas:MarcaUsurper[]=[];
       e.jogadores.forEach((j, i) => {
         if (j.fora) return;
         const a = anteriores[i] ?? j;
@@ -156,15 +162,7 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
             else bombaDesenho(px, py - t * 1.9, t * 0.28, (e.bombaAte - e.passo) / 60);
           }
         }
-        ctx.font = `800 ${Math.max(9, t * 0.32)}px system-ui`; ctx.textAlign = "center";
-        const etiqueta = "P" + (i + 1);
-        const ly = Math.max(13, py - t * (e.dono === i ? 2.4 : 1.68));
-        ctx.strokeStyle = "#101523";
-        ctx.lineWidth = 3;
-        const lx = Math.max(11, Math.min(w - 11, px));
-        ctx.strokeText(etiqueta, lx, ly);
-        ctx.fillStyle = CORES_JOGADORES[i % 8];
-        ctx.fillText(etiqueta, lx, ly);
+        marcas.push({id:i,x:px,y:py-t*(e.dono===i?2.4:1.68)-8,alvoY:py-t*1.1,dono:e.dono===i,acima:py-t*1.65<0});
       });
       for (let k = brilhos.length - 1; k >= 0; k--) {
         const b = brilhos[k]; b.t += dt;
@@ -175,28 +173,32 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       ctx.globalAlpha = 1;
       // Topo: tempo e, no Pega-Pega, a contagem da bomba.
       ctx.font = `900 ${Math.max(12, t * 0.55)}px system-ui`; ctx.textAlign = "center"; ctx.fillStyle = "#fff";
-      const resto = Math.max(0, Math.ceil(((e.modo === "pegapega" ? e.bombaAte : e.duracao) - e.passo) / 60));
+      const resto = segundosRestantesCoroa(e);
       const etiquetaTopo = e.modo === "pegapega" ? `💣 explode em ${resto} s` : e.modo === "moedas" ? `🪙 ${e.jogadores[0].moedas}/${META_MOEDAS} · ${resto} s` : `👑 ${resto} s`;
-      const plate = ctx.measureText(etiquetaTopo).width + 18;
+      const plate = Math.min(w-4,ctx.measureText(etiquetaTopo).width + 18),topo=Math.max(0,t*.15),alturaTopo=Math.max(20,t*.75);
+      const rotulos=desenharRotulosUsurper(ctx,marcas,w,h,vagas,CORES_JOGADORES,{x:w/2,y:topo+alturaTopo/2,largura:plate,altura:alturaTopo});
+      canvas.dataset.rotulos=String(rotulos.length);canvas.dataset.vivos=String(marcas.length);canvas.dataset.acima=String(marcas.filter(m=>m.acima).length);
+      canvas.dataset.sobreposicoes=String(sobreposicoesUsurper(rotulos));
+      canvas.dataset.fora=String(rotulos.filter(r=>r.x-r.largura/2<0||r.x+r.largura/2>w||r.y-r.altura/2<0||r.y+r.altura/2>h).length);
       ctx.fillStyle = "#0b1424de";
-      ctx.fillRect(w / 2 - plate / 2, Math.max(0, t * .15), plate, Math.max(18, t * .75));
+      ctx.fillRect(w / 2 - plate / 2, topo, plate, alturaTopo);
       ctx.fillStyle = "#fff";
-      ctx.fillText(etiquetaTopo, w / 2, Math.max(13, t * .75));
+      ctx.fillText(etiquetaTopo, w / 2, topo+alturaTopo*.76,Math.max(1,plate-8));
       if (faixa) {
         faixa.t += dt;
         if (faixa.t > 2) faixa = null;
-        else { ctx.globalAlpha = Math.min(1, (2 - faixa.t) * 2); ctx.font = `900 ${Math.max(16, t * 0.8)}px system-ui`; ctx.fillStyle = faixa.cor; ctx.fillText(faixa.texto, w / 2, h * 0.3); ctx.globalAlpha = 1; }
+        else { ctx.globalAlpha = Math.min(1, (2 - faixa.t) * 2); ctx.font = `900 ${Math.max(16, t * 0.8)}px system-ui`; ctx.fillStyle = faixa.cor; ctx.fillText(faixa.texto, w / 2, h * 0.3,Math.max(1,w-12)); ctx.globalAlpha = 1; }
       }
     },
     placar() {
       const e = estado;
       if (!e) return { tempo: 0, jogadores: [] };
       return {
-        tempo: Math.max(0, Math.ceil((e.duracao - e.passo) / 60)),
+        tempo: segundosRestantesCoroa(e),
         alerta: e.modo === "pegapega" && e.bombaAte - e.passo < 300,
         jogadores: e.jogadores.map((j, i) => ({
           vivo: !j.fora,
-          texto: e.modo === "moedas" ? `🪙 ${j.moedas}` : j.fora ? "fora" : e.modo === "pegapega" ? (e.dono === i ? "💣 com a bomba" : `${Math.floor(j.tempoCoroa / 60)} s vivo`) : `👑 ${(j.tempoCoroa / 60).toFixed(1)} s${e.dono === i ? " ★" : ""}`,
+          texto: e.modo === "moedas" ? `🪙 ${j.moedas}` : j.fora ? "fora" : e.modo === "pegapega" ? (e.dono === i ? "💣 com a bomba" : `${Math.floor(j.tempoCoroa / 60)} s sem bomba`) : `👑 ${(j.tempoCoroa / 60).toFixed(1)} s${e.dono === i ? " ★" : ""}`,
         })),
       };
     },
