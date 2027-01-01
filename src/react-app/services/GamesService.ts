@@ -60,7 +60,7 @@ export const salasService = {
   quadrosSnes: (codigo: string, desde: number, signal?: AbortSignal) => apiFetch<ReplaySnes>(`/games/salas/snes/${encodeURIComponent(codigo)}/quadros?desde=${desde}`, { cache: "no-store", signal, headers: cabecalhoDispositivoSnes() }),
   encerrarSnes: (codigo: string, signal?: AbortSignal) => apiFetch<void>(`/games/salas/snes/${encodeURIComponent(codigo)}`, { method: "DELETE", signal, headers: cabecalhoDispositivoSnes() }),
   entrarSnes: (codigo: string) => apiFetch<GameSala>(`/games/salas/snes/${encodeURIComponent(codigo)}/entrar`, { method: "POST", headers: cabecalhoDispositivoSnes() }),
-  entrar: (codigo: string, convite?: string) => apiFetch<GameSala>(`/games/salas/${encodeURIComponent(codigo)}/entrar`, {
+  entrar: (codigo: string, convite?: string, assistir=false) => apiFetch<GameSala>(`/games/salas/${encodeURIComponent(codigo)}/entrar${assistir?"?assistir=true":""}`, {
     method: "POST", ...(convite ? { body: JSON.stringify({ convite }) } : {}),
   }),
   privacidade: (codigo: string, signal?: AbortSignal) => apiFetch<PrivacidadeSalaNativa>(`/games/salas/${encodeURIComponent(codigo)}/privacidade`, { cache: "no-store", signal }),

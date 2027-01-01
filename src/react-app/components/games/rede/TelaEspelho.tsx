@@ -59,11 +59,11 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
       morte: (i: number) => { if (i === eu) vibrarPartida([60, 40, 120]); },
       vibrarLocal: (i: number, p: number | number[]) => { if (i === eu) vibrarPartida(p); },
       privado: () => undefined,
-      direcaoVisual:()=>direcaoRef.current,
+      direcaoVisual:()=>eu>=0?direcaoRef.current:undefined,
       acessibilidade:()=>reduzirEfeitos(perfilRef.current??PADRAO_PERFIL,window.matchMedia("(prefers-reduced-motion: reduce)").matches),
-      jogarDomino,
+      jogarDomino:eu>=0?jogarDomino:undefined,
       idUsuarioDescobertas,entradaVisualWilddraw,
-      entradaAtiva: () => metaAtual?.fase === "jogando" && !metaAtual.pausado,
+      entradaAtiva: () => eu>=0&&metaAtual?.fase === "jogando" && !metaAtual.pausado,
     };
     const desassinar = assinar(q => {
       // Quadro velho (chegou fora de ordem) é descartado; um número bem menor indica que a tela recomeçou a contagem.

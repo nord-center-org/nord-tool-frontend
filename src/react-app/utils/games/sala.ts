@@ -28,9 +28,9 @@ export const lerConviteSala = (fragmento: string): string | undefined => {
   return m?.[1];
 };
 /** O segredo fica no fragmento; não sai no GET da página nem no Referer. */
-export const linkDoControle = (origem: string, codigo: string, convite?: string) => {
+export const linkDoControle = (origem: string, codigo: string, convite?: string, assistir=false) => {
   if (convite !== undefined && !conviteSalaValido(convite)) throw new TypeError("Convite inválido");
-  return origem + "/gestao/games/controle?sala=" + encodeURIComponent(codigo) + (convite ? "#convite=" + convite : "");
+  return origem + "/gestao/games/controle?sala=" + encodeURIComponent(codigo) + (assistir?"&assistir=true":"") + (convite ? "#convite=" + convite : "");
 };
 
 /** Entrada que o celular manda (só quando muda). */

@@ -1,3 +1,4 @@
+import {permiteEspelhoEspectador,promocaoValida,vagaEspectadora} from "@/react-app/utils/games/espectador";
 import AjustesMixagemJogo from "@/react-app/components/games/audio/AjustesMixagemJogo";
 import {aplicarVolumesDaConta} from "@/react-app/components/games/audio/volumesConta";
 import {usePerfilArena} from "@/react-app/components/games/entrada/usePerfilArena";
@@ -56,6 +57,8 @@ export default function GamesControlePage() {
   const [motivo, setMotivo] = useState<string | undefined>();
   const [jogadores, setJogadores] = useState<JogadorSala[]>([]);
   const [minhaVaga, setMinhaVaga] = useState<number | null>(null);
+  const [espectador,setEspectador]=useState(false),espectadorRef=useRef(false);
+  const espelhoPublicoRef=useRef(false);
   const [jogo, setJogo] = useState("");
   const [lugar, setLugar] = useState<{ indice: number; cor: string; jogo: string; modo?: string } | null>(null);
   const [fase, setFase] = useState("lobby");
@@ -64,7 +67,7 @@ export default function GamesControlePage() {
   const [mao, setMao] = useState<MaoPrivada | null>(null);
   /** O que o controle está mandando agora (mostrado na tela, para conferir que o toque chegou). */
   const jogarDomino = useCallback((domino: import("@/react-app/utils/games/sala").ComandoDomino) => {
-    cliente.current?.enviar({ t: "entrada", d: { domino } });
+    if(!espectadorRef.current)cliente.current?.enviar({ t: "entrada", d: { domino } });
   }, []);
   const [sinal, setSinal] = useState<EntradaControle>(CONTROLE_SOLTO);
   const [painel, setPainel] = useState(false);
@@ -91,7 +94,7 @@ export default function GamesControlePage() {
   const partidaSaldoRef=useRef<PartidaEspelho|null>(null);
   const creditoAnterior=useRef("");
   const entregarQuadro = useCallback((d: unknown) => {
-    const q=lerQuadro(d);if(!q)return;
+    if(espectadorRef.current&&!espelhoPublicoRef.current)return;const q=lerQuadro(d);if(!q)return;
     const p=partidaSaldoRef.current;
     if(p?.jogo==="limiar"&&usuario?.id&&p.eu>=0&&p.vagas[p.eu]&&!p.vagas[p.eu].bot&&q.s&&typeof q.s==="object"){
       const s=q.s as {idPartidaSaldo?:unknown;jogadores?:unknown};
@@ -108,26 +111,36 @@ export default function GamesControlePage() {
 
   const aoMensagem = useCallback((m: MensagemSala) => {
     if (m.t === "sala") {
+      const assistindo=m.espectador===true||vagaEspectadora(m.vaga);
+      if(espectadorRef.current!==assistindo){espelhoPublicoRef.current=false;setPartidaEsp(null);setLugar(null);setMao(null);setResultado(null);setFase("lobby");setAviso(null);partidaSaldoRef.current=null;creditoAnterior.current="";}
+      espectadorRef.current=assistindo;setEspectador(assistindo);if(assistindo)setVerJogo(true);
       setMinhaVaga(Number(m.vaga));
       setRodadaEmCurso(m.emPartida === true);
       setJogo(String(m.jogo ?? ""));
       setJogadores((m.jogadores as JogadorSala[]) ?? []);
+    } else if(espectadorRef.current&&promocaoValida(m)){
+      espectadorRef.current=false;espelhoPublicoRef.current=false;setEspectador(false);setMinhaVaga(Number(m.vaga));
+      setPartidaEsp(null);setLugar(null);setMao(null);setResultado(null);setAviso(null);setFase("lobby");setRodadaEmCurso(false);
+      partidaSaldoRef.current=null;creditoAnterior.current="";
+      confirmado.current=null;
+      if(modoDireto.current){const novo=new EmissorEntradaRede();emissor.current=novo;cliente.current?.enviar({t:"entrada",d:novo.criar(CONTROLE_SOLTO,true)});}
     } else if (m.t === "jogadores") {
       setJogadores((m.jogadores as JogadorSala[]) ?? []);
     } else if (m.t === "host") {
       const d = (m.d && typeof m.d === "object" ? m.d : {}) as Record<string, unknown>;
       if(d.k==="entradaDiretaOk"){const atual=modoDireto.current?emissor.current:null;if(atual&&d.geracao===atual.geracao)confirmado.current=atual.geracao;return;}
-      const eco=ecoLatenciaDoCelular(d);if(eco){if(modoDireto.current)cliente.current?.enviar(eco);return;}
-      if (d.k === "rtc") { void receptor.current?.receberSinal(d); return; }
+      const eco=ecoLatenciaDoCelular(d);if(eco){if(modoDireto.current&&!espectadorRef.current)cliente.current?.enviar(eco);return;}
+      if (d.k === "rtc") { if(!espectadorRef.current)void receptor.current?.receberSinal(d); return; }
       if (d.k === "quadro") { entregarQuadro(d); return; }
-      if (d.k === "partida") { const p = lerPartida(d); if (p) { const anterior=partidaSaldoRef.current,mesma=!!anterior&&mesmaPartidaEspelhoWilddraw(anterior,p); if(mesma&&anterior&&!elencoEstendidoWilddraw(anterior,p))return; partidaSaldoRef.current=p; setRodadaEmCurso(false); if(!mesma)setResumoWilddraw(undefined);if(!mesma||p.vagas.length!==anterior?.vagas.length)setPartidaEsp(p); if (p.jogo === "arkanoid") setVerJogo(true); else if (!mesma && p.soControle) setVerJogo(false); } return; }
+      if (d.k === "partida") { const p = lerPartida(d); if (p&&(espectadorRef.current?(d.eu===-1&&p.eu===-1&&permiteEspelhoEspectador(p.jogo)):p.eu>=0&&Number.isInteger(p.eu))) {
+        espelhoPublicoRef.current=espectadorRef.current;if(espectadorRef.current)setFase("contagem"); const anterior=partidaSaldoRef.current,mesma=!!anterior&&mesmaPartidaEspelhoWilddraw(anterior,p); if(mesma&&anterior&&!elencoEstendidoWilddraw(anterior,p))return; partidaSaldoRef.current=p; setRodadaEmCurso(false); if(!mesma)setResumoWilddraw(undefined);if(!mesma||p.vagas.length!==anterior?.vagas.length)setPartidaEsp(p); if (p.jogo === "arkanoid") setVerJogo(true); else if (!mesma && p.soControle&&!espectadorRef.current) setVerJogo(false); } return; }
       const a = lerAviso(m.d);
-      if (!a) return;
+      if (!a||espectadorRef.current&&a.k!=="fase") return;
       if (a.k === "lugar") setLugar({ indice: a.indice, cor: a.cor, jogo: a.jogo, modo: a.modo });
       else if (a.k === "fase") {
         setFase(a.fase);
         if (a.fase === "contagem" || a.fase === "lobby") { setResultado(null); setMao(null); }
-        if (a.fase === "lobby") { partidaSaldoRef.current=null; setPartidaEsp(null); setRodadaEmCurso(false); }
+        if (a.fase === "lobby") { espelhoPublicoRef.current=false; partidaSaldoRef.current=null; setPartidaEsp(null); setRodadaEmCurso(false); }
       } else if (a.k === "mao") {
         const { k: _k, ...resto } = a;
         void _k;
@@ -156,8 +169,11 @@ export default function GamesControlePage() {
     setEntrando(true);
     try {
       const comConvite = conviteInicial.current.codigo === cod ? conviteInicial.current.token : undefined;
-      const ingresso = await salasService.entrar(cod, comConvite);
+      const ingresso = await salasService.entrar(cod, comConvite,params.get("assistir")==="true"&&normalizarCodigo(params.get("sala")??"")===cod);
       if (!ingresso) throw new Error("Sala não encontrada");
+      espectadorRef.current=ingresso.espectador===true||vagaEspectadora(ingresso.vaga);
+      espelhoPublicoRef.current=false;setEspectador(espectadorRef.current);
+      if(espectadorRef.current)setVerJogo(true);
       if (comConvite) {
         conviteInicial.current.token = undefined;
         // Não manter o segredo na URL depois de entrar: a vaga reservada já permite reconexão.
@@ -168,7 +184,7 @@ export default function GamesControlePage() {
       receptor.current?.fechar();
       modoDireto.current=permiteEntradaDireta(ingresso.jogo);
       receptor.current = new ReceptorEspelho(msg => cliente.current?.enviar(msg), entregarQuadro, setCaminho);
-      cliente.current = new ClienteSala(ingresso, aoMensagem, (e, mot) => { setConexao(e); setMotivo(mot);confirmado.current=null;if(e==="conectado"&&modoDireto.current){const novo=new EmissorEntradaRede();emissor.current=novo;cliente.current?.enviar({t:"entrada",d:novo.criar(CONTROLE_SOLTO,true)});}else emissor.current=null;entradaVisualRef.current.conectado=e==="conectado";if(e!=="conectado"){entradaVisualRef.current.entrada=CONTROLE_SOLTO;entradaVisualRef.current.latencia=null;setLatenciaWilddraw(null);} },ms=>{entradaVisualRef.current.latencia=ms;setLatenciaWilddraw(ms);});
+      cliente.current = new ClienteSala(ingresso, aoMensagem, (e, mot) => { setConexao(e); setMotivo(mot);confirmado.current=null;if(e==="conectado"&&modoDireto.current&&!espectadorRef.current){const novo=new EmissorEntradaRede();emissor.current=novo;cliente.current?.enviar({t:"entrada",d:novo.criar(CONTROLE_SOLTO,true)});}else emissor.current=null;if(e!=="conectado")espelhoPublicoRef.current=false;entradaVisualRef.current.conectado=e==="conectado";if(e!=="conectado"){entradaVisualRef.current.entrada=CONTROLE_SOLTO;entradaVisualRef.current.latencia=null;setLatenciaWilddraw(null);} },ms=>{entradaVisualRef.current.latencia=ms;setLatenciaWilddraw(ms);});
     } catch (e) {
       setErro((e as Error).message || "Não deu para entrar na sala");
     } finally {
@@ -198,8 +214,8 @@ export default function GamesControlePage() {
       entradaVisualRef.current.entrada=agora;
       const instante = performance.now();
       const mudou=!mesmaEntrada(agora,anterior),e=emissor.current,habilitado=!!e&&confirmado.current===e.geracao;
-      if(!modoDireto.current&&(mudou||instante-ultimoEnvio>REENVIO_MS)){cliente.current?.enviar({t:"entrada",d:agora});ultimoEnvio=instante;}
-      else if(e&&(mudou||instante-ultimoEnvio>(habilitado?80:REENVIO_MS))){const d=e.criar(agora,!habilitado);const direto=habilitado&&receptor.current?.enviarDireto(d);if(!direto||instante-ultimoViaSala>REENVIO_MS){cliente.current?.enviar({t:"entrada",d});ultimoViaSala=instante;}ultimoEnvio=instante;}
+      if(!espectadorRef.current&&!modoDireto.current&&(mudou||instante-ultimoEnvio>REENVIO_MS)){cliente.current?.enviar({t:"entrada",d:agora});ultimoEnvio=instante;}
+      else if(!espectadorRef.current&&e&&(mudou||instante-ultimoEnvio>(habilitado?80:REENVIO_MS))){const d=e.criar(agora,!habilitado);const direto=habilitado&&receptor.current?.enviarDireto(d);if(!direto||instante-ultimoViaSala>REENVIO_MS){cliente.current?.enviar({t:"entrada",d});ultimoViaSala=instante;}ultimoEnvio=instante;}
       if(mudou){anterior=agora;setSinal(agora);}
       quadro = requestAnimationFrame(ler);
     };
@@ -227,7 +243,7 @@ export default function GamesControlePage() {
   };
 
   const eu = jogadores.find(j => j.vaga === minhaVaga);
-  const cor = lugar?.cor ?? CORES_JOGADORES[minhaVaga ?? 0];
+  const cor = lugar?.cor ?? CORES_JOGADORES[(minhaVaga ?? 0)%8];
   const jogoAtual = lugar?.jogo || jogo;
   const nomeDoJogo = JOGOS.find(j => j.id === jogoAtual)?.nome ?? "Games";
   const def = JOGAVEIS[jogoAtual];
@@ -235,6 +251,7 @@ export default function GamesControlePage() {
 
   const vistaCheia = conexao !== "fechada" && !resultado && verJogo && !!partidaEsp && fase !== "lobby";
   const mudarVista = () => {
+    if(espectadorRef.current)return;
     const v = !verJogo;
     setVerJogo(v);
     try { localStorage.setItem("nord-games-ver-jogo", v ? "1" : "0"); } catch { /* sem armazenamento */ }
@@ -268,6 +285,7 @@ export default function GamesControlePage() {
 
   return (
     <div {...dadosAcessibilidade} className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-denso style={{ touchAction: "none", "--ng-opacidade":perfil.opacidade/100 } as CSSProperties} onPointerDown={() => som.destravar()} onTouchStart={() => som.destravar()}>
+      {espectador&&<div role="status" className="absolute z-30 left-2 top-2 rounded bg-slate-950/90 px-3 py-2 text-xs font-bold">Espectador · {permiteEspelhoEspectador(jogo)?"aguardando vaga":"aguardando vaga (sem espelho neste jogo)"}</div>}
       {!vistaCheia && <header className="flex items-center gap-3 px-4 py-3" style={{ boxShadow: `inset 0 -3px 0 ${cor}` }}>
         {eu && <AvatarCorpo config={lerAvatar(eu.avatar, eu.idUsuario)} altura={48} acao={resultado?.venceu ? "vitoria" : "parado"} />}
         <div className="min-w-0 flex-1">
@@ -278,24 +296,24 @@ export default function GamesControlePage() {
           {conexao === "conectado" ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
           {conexao === "conectado" ? "Conectado" : conexao === "fechada" ? "Sala fechada" : "Reconectando…"}
         </span>
-        <button type="button" aria-pressed={verJogo} aria-label={verJogo ? "Ver só o controle" : "Ver o jogo aqui"} title={verJogo ? "Ver só o controle" : "Ver o jogo aqui"}
+        <button disabled={espectador} type="button" aria-pressed={verJogo} aria-label={verJogo ? "Ver só o controle" : "Ver o jogo aqui"} title={verJogo ? "Ver só o controle" : "Ver o jogo aqui"}
           onClick={mudarVista}
           className={`rounded-xl p-2 ${verJogo ? "bg-cyan-500/30" : "bg-white/10"}`}>{verJogo ? <Monitor className="h-5 w-5" /> : <MonitorOff className="h-5 w-5" />}</button>
         <button type="button" onClick={mudarSom} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
         <BotaoConfigGames onClick={() => setPainel(true)} />
-        <button type="button" onClick={() => { if(jogo==="limiar")setPainel(true);else controles.tocar("pausa"); }} aria-label={jogo==="limiar"?"Menu pessoal":"Pausar"} className="rounded-xl bg-white/10 p-2"><Pause className="h-5 w-5" /></button>
+        <button disabled={espectador} type="button" onClick={() => { if(jogo==="limiar")setPainel(true);else controles.tocar("pausa"); }} aria-label={jogo==="limiar"?"Menu pessoal":"Pausar"} className="rounded-xl bg-white/10 p-2"><Pause className="h-5 w-5" /></button>
         <button type="button" onClick={sair} aria-label="Sair da sala" className="rounded-xl bg-white/10 p-2"><LogOut className="h-5 w-5" /></button>
       </header>}
       {vistaCheia && <div className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20"><BotaoConfigGames onClick={() => setPainel(true)} /></div>}
 
       {vistaCheia&&partidaEsp?.jogo==="limiar"&&<div data-latencia-wilddraw={latenciaWilddraw??""} aria-label={conexao==="reconectando"?"Reconectando":latenciaWilddraw===null?"Medindo latência":"Latência "+latenciaWilddraw+" milissegundos"} className="pointer-events-none absolute bottom-[max(.25rem,env(safe-area-inset-bottom))] left-1/2 z-20 -translate-x-1/2 rounded-full border border-amber-200/40 bg-slate-950/75 px-2 py-1 text-[11px] text-amber-100">{conexao==="reconectando"?"Reconectando":latenciaWilddraw===null?"— ms":latenciaWilddraw+" ms"}</div>}
-      {partidaEsp?.jogo === "bombas" && partidaEsp.modo === "campanha" && <button type="button" onClick={() => controles.tocar("pausa")} className={`rounded-xl bg-amber-300 px-3 py-2 font-black text-slate-950 ${vistaCheia ? "absolute left-3 top-14 z-20" : "mx-4"}`}>START · Entrar na campanha (1 vida extra)</button>}
+      {!espectador&&partidaEsp?.jogo === "bombas" && partidaEsp.modo === "campanha" && <button type="button" onClick={() => controles.tocar("pausa")} className={`rounded-xl bg-amber-300 px-3 py-2 font-black text-slate-950 ${vistaCheia ? "absolute left-3 top-14 z-20" : "mx-4"}`}>START · Entrar na campanha (1 vida extra)</button>}
       <main className={`flex min-h-0 flex-1 flex-col items-center justify-center text-center ${vistaCheia ? "" : "gap-3 px-4"}`}>
         {conexao !== "fechada" && !resultado && verJogo && partidaEsp && fase !== "lobby" ? (
           <div className="flex h-full w-full flex-col">
-            <TelaEspelho key={partidaEsp.numero} partida={partidaEsp} assinar={assinar} jogarDomino={jogarDomino} idUsuarioDescobertas={usuario?.id} onResumoWilddraw={setResumoWilddraw} entradaVisualWilddraw={lerEntradaVisualWilddraw} direcaoLocal={conexao==="conectado"&&!painel?sinal.x:undefined} perfil={perfil} telaCheia />
+            <TelaEspelho key={partidaEsp.numero} partida={partidaEsp} assinar={assinar} jogarDomino={jogarDomino} idUsuarioDescobertas={usuario?.id} onResumoWilddraw={setResumoWilddraw} entradaVisualWilddraw={lerEntradaVisualWilddraw} direcaoLocal={!espectador&&conexao==="conectado"&&!painel?sinal.x:undefined} perfil={perfil} telaCheia />
           </div>
         ) : conexao === "fechada" ? (
           <>
@@ -325,7 +343,7 @@ export default function GamesControlePage() {
         )}
       </main>
 
-      {conexao !== "fechada" && !(partidaEsp?.jogo === "domino" && verJogo && fase !== "lobby") && (
+      {!espectador&&conexao !== "fechada" && !(partidaEsp?.jogo === "domino" && verJogo && fase !== "lobby") && (
         <div className={vistaCheia ? "ng-overlay pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-10" : undefined}>
           {!vistaCheia && <p className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-white/50" aria-label="O que o controle está mandando">
             Mandando:
@@ -341,9 +359,9 @@ export default function GamesControlePage() {
       {painel && <PainelControles soToque semVibracao={jogo!=="limiar"} ajustesVideo={jogo==="limiar"?undefined:ajustesVideo} ajustesAudio={jogo==="limiar"?undefined:ajustesAudio} temaWilddraw={jogo=="limiar"} onFechar={() => setPainel(false)} acoesGerais={vistaCheia||jogo==="limiar" ? <section className="space-y-3">
         <p role="status">{conexao === "reconectando" ? "Reconectando…" : caminho === "direto" ? "Conexão direta pelo Wi-Fi" : "Jogo pela internet"} · sala {cliente.current?.ingresso.codigo}{jogo==="limiar"&&latenciaWilddraw!==null?" · "+latenciaWilddraw+" ms":""}</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="min-h-11 rounded-lg bg-white/10 px-3" onClick={() => { mudarVista(); setPainel(false); }}>{verJogo?"Ver só o controle":"Ver o jogo aqui"}</button>
+          <button disabled={espectador} type="button" className="min-h-11 rounded-lg bg-white/10 px-3" onClick={() => { mudarVista(); setPainel(false); }}>{verJogo?"Ver só o controle":"Ver o jogo aqui"}</button>
           <button type="button" className="min-h-11 rounded-lg bg-white/10 px-3" onClick={mudarSom}>{mudo ? "Ligar som" : "Desligar som"}</button>
-          {jogo==="limiar"?<button type="button" className="min-h-11 rounded-lg bg-white/10 px-3" onClick={()=>setPainel(false)}>Voltar à partida</button>:<button type="button" className="min-h-11 rounded-lg bg-white/10 px-3" onClick={() => { controles.tocar("pausa"); setPainel(false); }}>Pausar / continuar</button>}
+          {jogo==="limiar"?<button type="button" className="min-h-11 rounded-lg bg-white/10 px-3" onClick={()=>setPainel(false)}>Voltar à partida</button>:<button disabled={espectador} type="button" className="min-h-11 rounded-lg bg-white/10 px-3" onClick={() => { controles.tocar("pausa"); setPainel(false); }}>Pausar / continuar</button>}
           <button type="button" className="min-h-11 rounded-lg bg-rose-900 px-3" onClick={sair}>Sair da sala</button>
         </div>{jogo==="limiar"&&<><p className="rounded-lg bg-amber-100/10 p-2" role="status">Menu pessoal. A partida continua para os aliados; sua entrada fica suspensa até fechar.</p>{resumoWilddraw?<FichaPausaWilddraw resumoPausa={resumoWilddraw}/>:<p>Ative a visualização do jogo para consultar a ficha da sua vaga.</p>}<details><summary>Preferências visuais do Wilddraw</summary><ConteudoConfiguracoesWilddraw secao="visual" idUsuario={usuario?.id} durantePartida/></details><details><summary>Som e vibração do Wilddraw</summary><ConteudoConfiguracoesWilddraw secao="som" idUsuario={usuario?.id} durantePartida/></details></>}
       </section> : undefined} />}

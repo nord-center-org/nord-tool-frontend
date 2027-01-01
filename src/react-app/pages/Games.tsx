@@ -1,3 +1,4 @@
+import {destinosEspectadores,permiteEspelhoEspectador,type DestinoEspectador} from "@/react-app/utils/games/espectador";
 import {pertenceAVaga,entradaDaIdentidade,mapaElenco,vagaRedeValida} from "@/react-app/utils/games/presenca";
 import {criarRecebedorCheckpointSalaWilddraw,mensagensCheckpointSalaWilddraw} from "@/react-app/components/games/jogos/limiar/checkpointSalaWilddraw";
 import {pacoteCheckpointSalaWilddraw,validarCheckpointSalaWilddraw} from "@/react-app/components/games/jogos/limiar/configCheckpointSalaWilddraw";
@@ -384,6 +385,8 @@ export default function GamesPage() {
   const jogoRedeAtivo=useRef<string|null>(null);
   const elencoRedeAtivo=useRef<Map<number,number>|null>(null);
   const vagasAvisadas=useRef(new Map<number,number>());
+  const espectadoresAtuais=useRef<DestinoEspectador[]>([]);
+  const espelhosPublicos=useRef(new Set<string>());
   const faseRedeRef=useRef<FaseBombas>("contagem");
   const pertence=useCallback((jogo:string,v:VagaBombas)=>!permiteEntradaDireta(jogo)||
     (jogoRedeAtivo.current===jogo&&pertenceAVaga(v,identidadesRede.current)&&entradaDaIdentidade(v.controle!,identidadesRede.current,elencoRedeAtivo.current)),[]);
@@ -392,7 +395,7 @@ export default function GamesPage() {
     const novo=lista?mapaElenco(lista):null;
     for(const [v,id] of elencoRedeAtivo.current??[])if(novo?.get(v)!==id)remotas.soltar(v);
     for(const [v,id] of novo??[])if(elencoRedeAtivo.current?.get(v)!==id)remotas.soltar(v);
-    elencoRedeAtivo.current=novo;vagasAvisadas.current.clear();
+    elencoRedeAtivo.current=novo;vagasAvisadas.current.clear();espelhosPublicos.current.clear();
   };
   const jogoDiretoAtivo=useRef(false);
   useEffect(()=>{
@@ -469,7 +472,7 @@ export default function GamesPage() {
       transmissor.current?.fechar();
       conectadosEspelho.current.clear();
       if(jogoDiretoAtivo.current||permiteEntradaDireta(jogo))recebedorEntrada.limpar();identidadesRede.current.clear();jogoDiretoAtivo.current=permiteEntradaDireta(jogo);
-      vagasAvisadas.current.clear();jogoRedeAtivo.current=jogo;
+      vagasAvisadas.current.clear();espectadoresAtuais.current=[];espelhosPublicos.current.clear();jogoRedeAtivo.current=jogo;
       elencoRedeAtivo.current=permiteEntradaDireta(jogo)&&partidaAtualRef.current?.jogo===jogo?mapaElenco(partidaAtualRef.current.vagas):null;
       transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg),(vaga,d)=>{if(permiteEntradaDireta(jogo)&&entradaDaPessoa(vaga))recebedorEntrada.receber(vaga,d,"direto");});
       diagnosticoSala.current=new DiagnosticoSala();setLatencias([]);
@@ -499,6 +502,7 @@ export default function GamesPage() {
         else if (m.t === "sinal" && (!permiteEntradaDireta(jogo)||identidadesRede.current.has(Number(m.vaga)))) void transmissor.current?.receberSinal(Number(m.vaga), m.d);
         else if (m.t === "sala" || m.t === "jogadores") {
           const lista = (m.jogadores as JogadorSala[]) ?? [];
+          espectadoresAtuais.current=permiteEspelhoEspectador(jogo)?destinosEspectadores(m.espectadoresVagas):[];
           if(permiteEntradaDireta(jogo)){diagnosticoSala.current.atualizarVagas(lista.filter(j=>j.conectado));setLatencias(diagnosticoSala.current.leituras(performance.now()));}
           elencoCheckpoint=lista;
           if(jogo==="limiar"&&m.t==="sala"&&m.anfitriao===true&&m.emPartida===true&&
@@ -523,6 +527,7 @@ export default function GamesPage() {
         }
       }, (estado, motivo) => {
         if(estado!=="conectado"){
+          espectadoresAtuais.current=[];espelhosPublicos.current.clear();
           diagnosticoSala.current.atualizarVagas([]);setLatencias([]);
           if(permiteEntradaDireta(jogo)){recebedorEntrada.limpar();identidadesRede.current.clear();vagasAvisadas.current.clear();conectadosEspelho.current.forEach(v=>transmissor.current?.desconectar(v));conectadosEspelho.current.clear();}
         }
@@ -549,7 +554,7 @@ export default function GamesPage() {
     abrindoSala.current = null;
     transmissor.current?.fechar();
     transmissor.current = null;
-    conectadosEspelho.current.clear();if(jogoDiretoAtivo.current)recebedorEntrada.limpar();identidadesRede.current.clear();vagasAvisadas.current.clear();jogoDiretoAtivo.current=false;jogoRedeAtivo.current=null;
+    conectadosEspelho.current.clear();if(jogoDiretoAtivo.current)recebedorEntrada.limpar();identidadesRede.current.clear();vagasAvisadas.current.clear();espectadoresAtuais.current=[];espelhosPublicos.current.clear();jogoDiretoAtivo.current=false;jogoRedeAtivo.current=null;
     clienteSala.current?.fechar({ t: "fechar" });
     clienteSala.current = null;
     setSala(null);diagnosticoSala.current=new DiagnosticoSala();setLatencias([]);
@@ -981,6 +986,22 @@ export default function GamesPage() {
       onFase: (f: FaseBombas) => { if(partida.jogo==="limiar")faseWilddrawRef.current=f;else faseRedeRef.current=f;paraTodos({ k: "fase", fase: f }); },
       onQuadros: sala ? (q: { n: number; eventos: unknown[]; meta: MetaEspelho; quadro: (i: number) => unknown }) => {
         partida.vagas.forEach((v, i) => { if (v.controle !== undefined&&pertence(partida.jogo,v)) transmissor.current?.quadro(v.controle, { n: q.n, s: q.quadro(i), ev: q.eventos, m: q.meta }); });
+        // Não distribui nenhuma mão, frota ou checkpoint privado. Espectador não tem canal de entrada.
+        if(permiteEspelhoEspectador(partida.jogo)&&jogoRedeAtivo.current===partida.jogo){
+          const destinos=espectadoresAtuais.current;
+          const chave=(v:DestinoEspectador)=>`${partida.inicio}:${partida.numero}:${partida.jogo}:${v.vaga}:${v.ordem}:${v.conexao}`;
+          const ativos=new Set(destinos.map(chave));
+          for(const k of espelhosPublicos.current)if(!ativos.has(k))espelhosPublicos.current.delete(k);
+          const publico=destinos.length&&(q.n%6===0||q.meta.fase!=="jogando")?q.quadro(-1):undefined;
+          for(const v of destinos){
+            const k=chave(v);
+            if(!espelhosPublicos.current.has(k)){
+              transmissor.current?.partida(v.vaga,{jogo:partida.jogo,modo:partida.modo,cenario:partida.cenario,vagas:partida.vagas.map(o=>({nome:o.nome,bot:o.bot,avatar:o.avatar})),eu:-1,vitoriasParaVencer:partida.vitorias,numero:partida.numero,soControle:false});
+              espelhosPublicos.current.add(k);
+            }
+            if(publico!==undefined)transmissor.current?.quadro(v.vaga,{n:q.n,s:publico,ev:q.eventos,m:q.meta},6);
+          }
+        }
       } : undefined,
       onPrivado: (i: number, d: MaoPrivada) => { const v = partida.vagas[i]; if (v?.controle !== undefined&&pertence(partida.jogo,v)) paraVaga(v.controle, { k: "mao", ...d }); },
       onMorte: (i: number) => { const v = partida.vagas[i]; if (v?.controle !== undefined&&pertence(partida.jogo,v)) paraVaga(v.controle, { k: "vibrar", ms: 300, texto: "Você caiu!" }); },
