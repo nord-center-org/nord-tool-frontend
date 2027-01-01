@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { createHash } from "node:crypto";
+import { CLIMAS_USURPER, pixelsCeuUsurper, pixelsHaloUsurper, TAM_CEU_USURPER } from "../../components/games/jogos/coroa/luzUsurper.ts";
 import assert from "node:assert/strict";
 import {encaixarRotuloUsurper,nomeUsurper,sobreposicoesUsurper,type CaixaUsurper} from "../../components/games/jogos/coroa/visualUsurper.ts";
 import { ALT, META_MOEDAS, novaPartidaCoroa, passoCoroa, pontosCoroa, segundosRestantesCoroa, type EstadoCoroa } from "./coroa.ts";
@@ -87,4 +89,24 @@ test("oito nomes coincidentes ficam dentro do retrato sem sobrepor relógio",()=
  assert.equal(sobreposicoesUsurper(caixas),0);
  assert.ok(caixas.slice(1).every(r=>r.x-r.largura/2>=0&&r.x+r.largura/2<=w&&r.y-r.altura/2>=0&&r.y+r.altura/2<=h));
  }
+});
+
+test("E171: cada arena tem céu procedural único e estável sem consumir o sorteio da partida", () => {
+ const hashes=new Set<string>(),random=Math.random;
+ Math.random=()=>{throw new Error("RNG de jogo consumido")};
+ try {
+  for(const arena of ["castelo","floresta","nuvens"] as const){
+   const px=pixelsCeuUsurper(arena);assert.equal(px.length,TAM_CEU_USURPER**2*4);
+   assert.deepEqual(px,pixelsCeuUsurper(arena));hashes.add(createHash("sha256").update(px).digest("hex"));
+   assert.ok(px.every((v,i)=>i%4!==3||v===255));assert.ok(CLIMAS_USURPER[arena].exposicao<=1.1);
+   assert.notEqual(px[0],px[(TAM_CEU_USURPER-1)*TAM_CEU_USURPER*4]);
+  }
+ } finally {Math.random=random;}
+ assert.equal(hashes.size,3);
+});
+test("E171: aura da coroa tem borda transparente e brilho localizado sem pixels saturados opacos",()=>{
+ const px=pixelsHaloUsurper(),centro=(32*64+32)*4;
+ assert.equal(px.length,64*64*4);assert.equal(px[3],0);assert.equal(px[63*4+3],0);
+ assert.ok(px[centro+3]>150&&px[centro+3]<180);
+ assert.ok(px[(32*64+8)*4+3]<px[centro+3]);
 });

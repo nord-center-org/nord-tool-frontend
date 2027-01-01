@@ -1,5 +1,8 @@
 import * as T from "three";
 import { criarNordRender } from "../../render/nordRender";
+import { criarPosNordRender } from "../../render/posNordRender";
+import { ControleQualidade, PERFIS, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { CLIMAS_USURPER, pintarCeuUsurper, pixelsHaloUsurper } from "./luzUsurper";
 import { CORES_CABELO, PELES } from "@/react-app/utils/avatar";
 import { ALT, ARENAS, LARG, type Arena, type EstadoCoroa } from "@/react-app/utils/games/coroa";
 import { CORES_JOGADORES } from "../../central/sprites";
@@ -7,21 +10,29 @@ import type { VagaJogo } from "../../comum/MolduraPartida";
 
 type Pos = { x:number; y:number };
 const PALETA = {
-  castelo: { alto:"#11142c", baixo:"#73536d", nevoa:"#302846", longe:"#51445c", piso:"#57546a", friso:"#c09276", forro:"#312d49", brilho:"#ffd497", luz:"#8fc9f0" },
-  floresta: { alto:"#092033", baixo:"#617465", nevoa:"#283f46", longe:"#395956", piso:"#514b43", friso:"#8bab64", forro:"#252c39", brilho:"#b7e986", luz:"#91debf" },
-  nuvens: { alto:"#234472", baixo:"#ffb094", nevoa:"#846d9c", longe:"#bb97b4", piso:"#9e94ad", friso:"#ffe3c8", forro:"#535979", brilho:"#fff1bb", luz:"#baebff" },
+  castelo: { piso:"#57546a", friso:"#c09276", forro:"#312d49", brilho:"#ffd497" },
+  floresta: { piso:"#514b43", friso:"#8bab64", forro:"#252c39", brilho:"#b7e986" },
+  nuvens: { piso:"#9e94ad", friso:"#ffe3c8", forro:"#535979", brilho:"#fff1bb" },
 } as const;
 
 export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas:VagaJogo[],arena:Arena){
-  const nord=criarNordRender({alpha:false,antialias:true,powerPreference:"low-power",sombras:false,exposicao:1.18,orcamentoPixels:1_130_000});
+  const clima=CLIMAS_USURPER[arena];
+  const nord=criarNordRender({alpha:false,antialias:true,powerPreference:"low-power",sombras:true,exposicao:clima.exposicao,orcamentoPixels:1_130_000});
   if(!nord)return null;
   const render=nord.renderer,tela=nord.tela,c=PALETA[arena];
   tela.style.cssText=hud.style.cssText;tela.setAttribute("aria-hidden","true");caixa.insertBefore(tela,hud);
   const cena=new T.Scene(),camera=new T.OrthographicCamera(0,LARG,0,-ALT,.1,150);
   camera.position.z=55;
-  const principal=new T.DirectionalLight("#ffdfc5",2.1), recorte=new T.DirectionalLight(c.luz,1.7);
-  principal.position.set(-7,14,14);recorte.position.set(12,7,-4);
-  cena.add(principal,recorte,new T.HemisphereLight("#dfedfa","#323146",1.56));
+  const principal=new T.DirectionalLight(clima.sol,clima.forca), recorte=new T.DirectionalLight(clima.recorte,1.28);
+  principal.position.set(4,7,18);principal.target.position.set(LARG/2,-ALT/2,0);recorte.position.set(18,4,-6);
+  nord.sombrear(principal,30,1024);
+  cena.add(principal,principal.target,recorte,new T.HemisphereLight(clima.ambiente,clima.terra,clima.preenchimento));
+  const posRender=criarPosNordRender(nord,cena,camera,"media",{cor:"neutro",vinheta:{forca:.045,suavidade:.48},bloom:{forca:.085,raio:.18,limiar:1.05}});
+  let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* opcional */}
+  let nivel:NivelQualidade="media";
+  const aplicarNivel=(n:NivelQualidade)=>{nivel=n;const p=PERFIS[n];nord.definirPerfil({...p,sombras:n==="alta"||n==="ultra",mapaSombra:Math.min(1024,p.mapaSombra),orcamentoPixels:Math.min(1_130_000,p.orcamentoPixels)},cena);posRender.definirNivel(n);tela.dataset.qualidade=n;tela.dataset.clima=clima.nome;};
+  const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
+  const reduzir=window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const box=new T.BoxGeometry(1,1,1), oval=new T.SphereGeometry(1,16,10), cone=new T.ConeGeometry(1,1,6);
   const cilindro=new T.CylinderGeometry(1,1,1,22), losango=new T.OctahedronGeometry(1), capsula=new T.CapsuleGeometry(.5,.55,3,9);
@@ -37,48 +48,21 @@ export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas
   function solido(geo:T.BufferGeometry,m:T.Material,p:T.Object3D,x:number,y:number,z:number,sx:number,sy:number,sz:number){
     const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o;
   }
-  const fundo=new T.ShaderMaterial({
-    uniforms:{topo:{value:new T.Color(c.alto)},base:{value:new T.Color(c.baixo)}},
-    vertexShader:"varying vec2 q; void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:"varying vec2 q; uniform vec3 topo; uniform vec3 base; void main(){float d=pow(q.y, .76);gl_FragColor=vec4(mix(base,topo,d),1.); #include <colorspace_fragment>\n}".replace("; #include",";\n#include"),
-  });
+  const textura=(dados:Uint8Array,n:number)=>{const t=new T.DataTexture(dados,n,n,T.RGBAFormat);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.needsUpdate=true;return t;};
+  const ceu=new T.CanvasTexture(pintarCeuUsurper(arena)),halo=textura(pixelsHaloUsurper(),64);
+  ceu.colorSpace=T.SRGBColorSpace;ceu.magFilter=T.LinearFilter;ceu.minFilter=T.LinearFilter;ceu.generateMipmaps=false;
+  const fundo=new T.MeshBasicMaterial({map:ceu,toneMapped:false});
   solido(placa,fundo,cena,LARG/2,-ALT/2,-42,LARG,ALT,1);
-  const arte=new T.Group(), plataformas=new T.Group(), objetos=new T.Group();
-  cena.add(arte,plataformas,objetos);
-  const dist=mat(c.longe,.08,.13),nevoa=mat(c.nevoa,.06,.10),luz=mat(c.brilho,.12,.72);
+  const bordaCor=new T.Color(c.friso),bordaRGB=new Uint8Array(4*8);
+  for(let y=0;y<8;y++){const cor=bordaCor.clone().multiplyScalar(.30+y*.10).convertLinearToSRGB();bordaRGB.set([Math.round(cor.r*255),Math.round(cor.g*255),Math.round(cor.b*255),255],y*4);}
+  const bordaTex=new T.DataTexture(bordaRGB,1,8,T.RGBAFormat);bordaTex.colorSpace=T.SRGBColorSpace;bordaTex.magFilter=T.LinearFilter;bordaTex.minFilter=T.LinearFilter;bordaTex.needsUpdate=true;
+  const bordaMat=new T.MeshBasicMaterial({map:bordaTex,toneMapped:false});
+  const plataformas=new T.Group(), objetos=new T.Group();
+  cena.add(plataformas,objetos);
+  const luz=mat(c.brilho,.12,.72);
   const friso=mat(c.friso,.29,.23),chao=mat(c.piso,.21),base=mat(c.forro,.22);
   const metal=mat("#b9c9de",.56), sombra=mat("#20213a",.28), ouro=mat("#f4b639",.48,.43);
   const coral=mat("#fa685a",.21,.55), vemelho=mat("#5a243c",.19);
-  const lua=arena==="floresta"?"#ffe3ac":arena==="castelo"?"#d9defb":"#ffeabe";
-  solido(disco,mat(lua,0,.95),arte,arena==="floresta"?5.7:18,-2.6,-35,1.12,1.12,1);
-  const nuvens:T.Object3D[]=[];
-  if(arena==="castelo"){
-    solido(box,nevoa,arte,LARG/2,-13.35,-24,LARG+2,2.84,.9);
-    for(let i=0;i<20;i++)solido(box,nevoa,arte,i*1.23,-11.87,-23.8,.52,.63,.9);
-  }
-  for(let i=0;i<10;i++){
-    const a=i*2.7-1.5, y=-10.2+((i*23)%7)*.53;
-    if(arena==="castelo"){
-      const chao=-14.55, topo=y+((i*31)%5)*.37;
-      const alt=topo-chao;
-      solido(cilindro,dist,arte,a,chao+alt*.5,-21,1.02,alt,1.1);
-      solido(cone,nevoa,arte,a,topo+.52,-20.7,1.26,1.52,1.15);
-      for(const cy of [chao+alt*.37,chao+alt*.73])solido(box,mat(c.brilho,0,.36),arte,a,cy,-19.8,.17,.42,.08);
-      solido(cilindro,nevoa,arte,a,topo,-20.5,1.06,.24,1.11);
-    }else if(arena==="floresta"){
-      const alt=3.4+(i%4)*1.29;
-      solido(cilindro,nevoa,arte,a,-ALT+alt*.37,-19,.13,alt*.86,.21);
-      for(let k=0;k<3;k++)solido(cone,k===2?nevoa:dist,arte,a,-ALT+alt*(.42+k*.24),-17+k*.2,1.25-k*.155,alt*(.71-k*.12),1.1);
-    }else{
-      const grupo=new T.Group();arte.add(grupo);grupo.position.set(a,y+(i%2?1:3),-22);
-      for(let k=-2;k<=2;k++)solido(oval,k%2?nevoa:dist,grupo,k*.51,(k%2)*.14,0,.91,.34+Math.abs(k)*.11,.74);
-      nuvens.push(grupo);
-    }
-    if(arena!=="nuvens"){
-      const fend=solido(cone,nevoa,arte,a+1,-13.6,-30,2.3,4.4+(i%3)*1.18,1.4);
-      fend.rotation.z=(i%3-1)*.15;
-    }
-  }
   const poeira:T.Mesh[]=[];
   for(let i=0;i<22;i++){
     const q=solido(losango,luz,cena,(i*11.37)%LARG,-1.1-((i*17)%111)*.105,-9,.035,.041,.031);
@@ -90,6 +74,7 @@ export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas
     const x=p.x+p.w/2,y=-p.y;
     solido(box,chao,plataformas,x,y-.242,0,p.w,.484,1.19);
     solido(box,friso,plataformas,x,y-.049,.025,p.w,.098,1.25);
+    solido(placa,bordaMat,cena,x,y-.045,.82,p.w,.09,1);
     solido(box,base,plataformas,x,y-.458,.12,p.w,.126,1.04);
     const segmentos=Math.max(2,Math.round(p.w/1.18)),w=p.w/segmentos;
     for(let i=0;i<segmentos;i++){
@@ -122,7 +107,8 @@ export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas
       i.instanceMatrix.needsUpdate=true;p.add(i);lotes.push(i);
     }
   }
-  agrupar(arte);agrupar(plataformas);
+  agrupar(plataformas);
+  plataformas.traverse(o=>{if(o instanceof T.Mesh)o.receiveShadow=true;});
   const personagens=vagas.map(({avatar},i)=>{
     const ancora=new T.Group(),giro=new T.Group(),tronco=new T.Group();cena.add(ancora);ancora.add(giro);giro.add(tronco);
     const tom=mat(CORES_JOGADORES[i%8],.31);
@@ -159,9 +145,12 @@ export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas
     });
     const rastro=Array.from({length:3},()=>solido(losango,tom,objetos,0,0,1.9,.2,.055,.065));
     const estrelas=Array.from({length:3},()=>solido(losango,ouro,ancora,0,1.58,.45,.05,.065,.05));
+    tronco.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true;});
     return {ancora,giro,tronco,capa,membros,rastro,estrelas,virada:.84,ciclo:i*.78,ritmo:0};
   });
   const coroa=new T.Group(),bomba=new T.Group();objetos.add(coroa,bomba);
+  const haloMat=new T.MeshBasicMaterial({map:halo,transparent:true,depthWrite:false,toneMapped:false,opacity:.8});
+  const aura=solido(placa,haloMat,objetos,0,0,2.18,2.00,2.00,1);
   solido(cilindro,ouro,coroa,0,.004,0,.315,.155,.315);
   for(let k=0;k<5;k++){
     const a=k*Math.PI*2/5,x=Math.sin(a)*.255,z=Math.cos(a)*.255;
@@ -174,6 +163,7 @@ export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas
   solido(losango,coral,bomba,0,.249,0,.092,.089,.088);
   const perigo=solido(aro,coral,bomba,0,.041,-.021,.31,.31,.67);
   const moedas:T.Group[]=[];
+  aplicarNivel(qualidade.nivel);
   let wAtual=1,hAtual=1;
   function novo(){
     personagens.forEach((p,i)=>{p.virada=.84;p.ciclo=i*.78;p.ritmo=0;});
@@ -181,17 +171,19 @@ export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas
   return {
     redimensionar(w:number,h:number){
       wAtual=w;hAtual=h;tela.style.width=`${w}px`;tela.style.height=`${h}px`;
-      if(!nord.contextoPerdido())nord.ajustar(w,h);
+      if(!nord.contextoPerdido()){nord.ajustar(w,h);posRender.redimensionar(w,h);}
     },
     novo,
     desenhar(e:EstadoCoroa,antes:Pos[],alfa:number,dt:number,tempo:number,fim:boolean,vencedor:number|null){
       if(nord.contextoPerdido()){tela.style.display="none";return false;}
-      nord.ajustar(wAtual,hAtual,dt*1000);
+      qualidade.registrar(dt*1000,document.visibilityState==="visible");
+      if(nord.ajustar(wAtual,hAtual,dt*1000))posRender.redimensionar(wAtual,hAtual);
       const delta=Math.min(.06,Math.max(0,dt));
-      nuvens.forEach((o,i)=>{o.position.x=((i*2.7+tempo*.41)%(LARG+4))-2;});
+      const climaTempo=reduzir.matches?0:tempo;
       poeira.forEach((o,i)=>{
-        const a=tempo*(arena==="nuvens"?1.6:.67)+i*.68;
-        o.position.x=(i*11.37+tempo*.09)%LARG;o.rotation.z=a;
+        o.visible=nivel!=="baixa"&&!reduzir.matches;
+        const a=climaTempo*(arena==="nuvens"?1.6:.67)+i*.68;
+        o.position.x=(i*11.37+climaTempo*.09)%LARG;o.rotation.z=a;
         o.scale.setScalar(.026+.014*(1+Math.sin(a)));
       });
       personagens.forEach((p,i)=>{
@@ -230,10 +222,12 @@ export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas
         });
       });
       const dono=e.dono===null?null:personagens[e.dono]?.ancora;
-      coroa.visible=e.modo==="coroa";
+      coroa.visible=e.modo==="coroa";aura.visible=coroa.visible;
       if(coroa.visible){
         coroa.position.set(dono?.position.x??e.coroa.x,(dono?dono.position.y+1.88:-e.coroa.y)+Math.sin(tempo*4.7)*.077,2.45);
         coroa.rotation.y=tempo*1.9;
+        aura.position.set(coroa.position.x,coroa.position.y+.12,2.18);
+        haloMat.opacity=reduzir.matches?.68:.68+.10*Math.sin(climaTempo*1.7);
       }
       bomba.visible=e.modo==="pegapega"&&!!dono?.visible;
       if(bomba.visible&&dono){
@@ -251,10 +245,10 @@ export function criarCenaUsurper(caixa: HTMLElement, hud:HTMLCanvasElement,vagas
         moeda.visible=true;moeda.position.set(m.x,-m.y+Math.sin(tempo*4+i)*.062,2.38);moeda.rotation.y=tempo*3.3+i;
       });
       for(let i=e.moedas.length;i<moedas.length;i++)moedas[i].visible=false;
-      const ok=nord.desenhar(cena,camera);tela.style.display=ok?"block":"none";return ok;
+      const ok=posRender.desenhar();tela.style.display=ok?"block":"none";return ok;
     },
     destruir(){
-      lotes.forEach(o=>o.dispose());geos.forEach(o=>o.dispose());refs.forEach(o=>o.dispose());fundo.dispose();
+      posRender.destruir();principal.shadow.dispose();lotes.forEach(o=>o.dispose());geos.forEach(o=>o.dispose());refs.forEach(o=>o.dispose());fundo.dispose();haloMat.dispose();bordaMat.dispose();bordaTex.dispose();ceu.dispose();halo.dispose();
       nord.destruir();render.forceContextLoss();
     },
   };
