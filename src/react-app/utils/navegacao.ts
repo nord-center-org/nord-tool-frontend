@@ -1,5 +1,5 @@
 import {
-  Activity, AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, CirclePlay, ClipboardCheck, Code2, Database, Dumbbell,
+  Activity, AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, CirclePlay, ClipboardCheck, ClipboardList, Code2, Database, Dumbbell,
   FileCheck, FileSpreadsheet, FileStack, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LayoutGrid, LifeBuoy, Map, Megaphone,
   Cpu, Disc3, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, MonitorSmartphone, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, PlugZap, Ruler, Shapes, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
@@ -31,6 +31,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/editor-pdf", label: "Editor de PDF", icon: FileText },
       { path: "/ferramentas/caixa-pdf", label: "Caixa de PDF", icon: FileStack, busca: "pdf juntar unir mesclar combinar separar dividir extrair páginas imagem para pdf foto em pdf jpg png pdf para imagem converter" },
       { path: "/ferramentas/colar-limpo", label: "Colar limpo", icon: ClipboardCheck, busca: "colar sem formatação texto limpo tirar espaços quebra de linha pdf copiar maiúsculas minúsculas aspas atalho de texto expandir modelo resposta pronta" },
+      { path: "/ferramentas/clipboard", label: "Histórico do clipboard", icon: ClipboardList, busca: "clipboard área de transferência histórico copiado copiar colar guardar fixar etiqueta busca" },
       { path: "/ferramentas/editor-codigo", label: "Editor de código", icon: Code2, busca: "editor de código texto txt json sql script bat ps1 lisp ini config notepad bloco de notas programação utf-8 ansi" },
       { path: "/ferramentas/csv-sql", label: "CSV e SQL", icon: Database, busca: "csv sql banco de dados mysql postgresql postgres importar insert create table diagrama tabelas chave estrangeira usuário permissão grant" },
       { path: "/ferramentas/visualizador-office", label: "Visualizador de Office", icon: FileSpreadsheet, busca: "abrir word excel powerpoint docx xlsx xls ods csv pptx documento planilha apresentação slides ler" },
