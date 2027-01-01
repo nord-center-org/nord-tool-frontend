@@ -81,6 +81,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/processos": "No NordTool para Windows, os programas abertos com uma frase do que cada um é, a memória e o processador, só olhando.",
   "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, só olhando.",
   "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
+  "/ferramentas/velocidade-disco": "Mede quanto o disco grava e lê por segundo, com um arquivo de teste que some no fim.",
   "/ferramentas/so-nordtool": "Os programas do seu PC e o que o NordTool já faz no lugar deles, com o porquê de cada um.",
   "/ferramentas/projetos": "Os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, juntos por projeto.",
   "/ferramentas/widgets": "A hora daqui e de outros lugares e, no NordTool para Windows, o uso do processador, da memória e do disco.",
@@ -800,6 +801,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
       ajudaNoCanto("Editor de código"),
+    ],
+  },
+  "/ferramentas/velocidade-disco": {
+    titulo: "Velocidade do disco",
+    passos: [
+      { titulo: "Escolher", texto: "Escolha o disco e o perfil: Rápido (64 MB), Padrão (256 MB) ou Completo (1 GB). O disco precisa ter o dobro do arquivo e mais 2 GB livres." },
+      { titulo: "Testar", texto: "O NordTool grava um arquivo de teste na pasta NordTool-teste-velocidade do disco, lê de volta sem o cache do Windows e apaga tudo no fim. Nenhum outro arquivo é tocado." },
+      { titulo: "Entender", texto: "Gravar e ler em sequência mostram a velocidade de copiar arquivos grandes. Blocos de 4 KB mostram a de abrir programas e muitos arquivos pequenos." },
+      ajudaNoCanto("Velocidade do disco"),
     ],
   },
   "/ferramentas/so-nordtool": {
