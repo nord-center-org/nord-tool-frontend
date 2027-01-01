@@ -217,6 +217,7 @@ src/react-app/utils/games/domino.test.ts
 src/react-app/utils/games/dominoJogabilidade.test.ts
 src/react-app/utils/games/truco.test.ts
 src/react-app/components/games/jogos/truco/climaTruco.test.ts
+src/react-app/components/games/jogos/domino/climaDomino.test.ts
 src/react-app/utils/games/batataQuente.test.ts
 src/react-app/utils/games/arkanoid.test.ts
 src/react-app/utils/games/microCorrida.test.ts

@@ -744,7 +744,7 @@ export default function GamesPage() {
         </Suspense>
       ) : partida.jogo === "domino" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}>
-          <MesaDomino key={partida.numero} vagas={partida.vagas} modo={partida.modo as "individual" | "duplas" | "rapido"} {...comuns} />
+          <MesaDomino key={partida.numero} vagas={partida.vagas} tema={partida.cenario} modo={partida.modo as "individual" | "duplas" | "rapido"} {...comuns} />
         </Suspense>
       ) : partida.jogo === "reliquia" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando…</div>}><ArenaReliquia key={partida.numero} vagas={partida.vagas} modo={partida.modo as "versus"|"coop"|"copa"} arena={partida.cenario as "templo"|"canyon"|"ponte"} {...comuns}/></Suspense>
