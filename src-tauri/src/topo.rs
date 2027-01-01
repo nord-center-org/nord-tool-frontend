@@ -46,18 +46,28 @@ pub fn titulo_curto(t: &str) -> String {
     curto
 }
 
-/// Quem é dono da janela: o Windows pode reaproveitar o identificador de uma janela fechada para outra, e o
-/// processo, o fio e a classe separam uma da outra.
+/// Quem é a janela: o Windows pode reaproveitar o identificador de uma janela fechada para outra, até do mesmo
+/// programa, do mesmo fio e da mesma classe. Por isso, ao fixar, o NordTool põe na janela uma marca única
+/// (propriedade `NordToolTopo`, tirada ao soltar): janela nova nasce sem ela.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Dono {
     pub processo: u32,
     pub fio: u32,
     pub classe: String,
+    /// 0 quando a janela não tem a marca (não foi fixada pelo NordTool ou o Windows não deixou marcar).
+    pub marca: u64,
 }
 
-/// A janela de agora é a mesma que foi fixada: sem dono (fechou) ou com outro dono (identificador reaproveitado), não é.
+/// A janela de agora é a mesma que foi fixada: precisa ter a mesma marca e o mesmo dono. Sem marca, nunca é.
 pub fn e_a_mesma(guardado: &Dono, agora: Option<&Dono>) -> bool {
-    agora.is_some_and(|a| a.processo != 0 && a == guardado)
+    agora.is_some_and(|a| a.marca != 0 && a.processo != 0 && a == guardado)
+}
+
+/// Uma marca nova e diferente de zero para cada janela fixada.
+fn nova_marca() -> u64 {
+    static CONTA: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
+    (agora ^ CONTA.fetch_add(1, std::sync::atomic::Ordering::Relaxed).rotate_left(48)) | 1
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -79,7 +89,8 @@ pub struct Fixadas {
 /// Troca a lista depois de fixar (`fixou`) ou soltar a janela `id`.
 pub fn anotar(lista: &mut Vec<Fixada>, id: i64, titulo: &str, dono: Option<Dono>, fixou: bool) {
     lista.retain(|f| f.id != id);
-    if let (true, Some(dono)) = (fixou, dono) {
+    // Sem marca a janela não entra na lista: Soltar por identificador antigo nunca fica liberado.
+    if let (true, Some(dono)) = (fixou, dono.filter(|d| d.marca != 0)) {
         lista.push(Fixada { id, titulo: titulo_curto(titulo), dono });
     }
 }
@@ -113,7 +124,7 @@ pub fn aplicar(app: &AppHandle, ligar: bool) {
 fn trocar(app: &AppHandle, id: i64, fixar: bool, esperado: Option<&Dono>) -> Result<(), String> {
     let p = pasta(app)?;
     ponte::exigir(&ponte::CATALOGO, &p, MODULO, "janelas")?;
-    let dono = sistema::dono(id);
+    let mut dono = sistema::dono(id);
     let lista = app.try_state::<Fixadas>();
     if esperado.is_some_and(|e| !e_a_mesma(e, dono.as_ref())) {
         if let Some(l) = lista.as_ref().and_then(|f| f.janelas.lock().ok()).as_mut() {
@@ -124,6 +135,9 @@ fn trocar(app: &AppHandle, id: i64, fixar: bool, esperado: Option<&Dono>) -> Res
     let titulo = sistema::titulo(id);
     if !sistema::fixar(id, fixar) {
         return Err("o Windows não deixou mudar essa janela".into());
+    }
+    if let Some(d) = dono.as_mut() {
+        d.marca = if fixar { let m = nova_marca(); if sistema::marcar(id, m) { m } else { 0 } } else { sistema::desmarcar(id); 0 };
     }
     if let Some(l) = lista.as_ref().and_then(|f| f.janelas.lock().ok()).as_mut() {
         anotar(l, id, &titulo, dono, fixar);
@@ -174,9 +188,10 @@ pub fn topo_soltar(app: AppHandle, estado: State<'_, Fixadas>, id: i64) -> Resul
 
 #[cfg(windows)]
 mod sistema {
-    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::Foundation::{HANDLE, HWND};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId, IsWindow, SetWindowPos, GWL_EXSTYLE,
+        GetClassNameW, GetForegroundWindow, GetPropW, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId, IsWindow, RemovePropW,
+        SetPropW, SetWindowPos, GWL_EXSTYLE,
         HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOPMOST,
     };
 
@@ -207,7 +222,22 @@ mod sistema {
         let mut processo = 0u32;
         // SAFETY: só lê o dono da janela; identificador inválido devolve 0.
         let fio = unsafe { if IsWindow(h(id)) == 0 { 0 } else { GetWindowThreadProcessId(h(id), &mut processo) } };
-        (fio != 0).then(|| super::Dono { processo, fio, classe: classe(id) })
+        // SAFETY: lê a marca do próprio NordTool; sem ela, GetPropW devolve nulo.
+        let marca = unsafe { GetPropW(h(id), MARCA.as_ptr()) } as usize as u64;
+        (fio != 0).then(|| super::Dono { processo, fio, classe: classe(id), marca })
+    }
+
+    /// "NordToolTopo" em UTF-16, com o zero do fim.
+    const MARCA: [u16; 13] = [78, 111, 114, 100, 84, 111, 111, 108, 84, 111, 112, 111, 0];
+
+    pub fn marcar(id: i64, m: u64) -> bool {
+        // SAFETY: guarda só um número na propriedade; o Windows a apaga junto com a janela.
+        unsafe { SetPropW(h(id), MARCA.as_ptr(), m as usize as HANDLE) != 0 }
+    }
+
+    pub fn desmarcar(id: i64) {
+        // SAFETY: tira só a propriedade posta por `marcar`.
+        unsafe { RemovePropW(h(id), MARCA.as_ptr()) };
     }
 
     pub fn no_topo(id: i64) -> bool {
@@ -223,24 +253,14 @@ mod sistema {
 /// Fora do Windows não há janela para fixar; o resto do módulo compila igual para os testes.
 #[cfg(not(windows))]
 mod sistema {
-    pub fn frente() -> Option<i64> {
-        None
-    }
-    pub fn classe(_: i64) -> String {
-        String::new()
-    }
-    pub fn titulo(_: i64) -> String {
-        String::new()
-    }
-    pub fn dono(_: i64) -> Option<super::Dono> {
-        None
-    }
-    pub fn no_topo(_: i64) -> bool {
-        false
-    }
-    pub fn fixar(_: i64, _: bool) -> bool {
-        false
-    }
+    pub fn frente() -> Option<i64> { None }
+    pub fn classe(_: i64) -> String { String::new() }
+    pub fn titulo(_: i64) -> String { String::new() }
+    pub fn dono(_: i64) -> Option<super::Dono> { None }
+    pub fn marcar(_: i64, _: u64) -> bool { false }
+    pub fn desmarcar(_: i64) {}
+    pub fn no_topo(_: i64) -> bool { false }
+    pub fn fixar(_: i64, _: bool) -> bool { false }
 }
 
 #[cfg(test)]
@@ -266,12 +286,13 @@ mod testes {
 
     #[test]
     fn anotar_troca_sem_repetir() {
-        let d = || Some(Dono { processo: 1, fio: 2, classe: "Notepad".into() });
+        let d = || Some(Dono { processo: 1, fio: 2, classe: "Notepad".into(), marca: 5 });
         let mut l = Vec::new();
         anotar(&mut l, 7, "A", d(), true);
         anotar(&mut l, 7, "A de novo", d(), true);
         anotar(&mut l, 9, "B", d(), true);
         anotar(&mut l, 11, "sem dono", None, true);
+        anotar(&mut l, 12, "sem marca", Some(Dono { marca: 0, ..d().unwrap() }), true);
         assert_eq!(l.len(), 2);
         assert_eq!(l[0].titulo, "A de novo");
         anotar(&mut l, 7, "", None, false);
@@ -280,8 +301,15 @@ mod testes {
 
     #[test]
     fn identificador_reaproveitado_nao_e_a_mesma_janela() {
-        let fixada = Dono { processo: 40, fio: 41, classe: "Notepad".into() };
+        let fixada = Dono { processo: 40, fio: 41, classe: "Notepad".into(), marca: 900 };
         assert!(e_a_mesma(&fixada, Some(&fixada.clone())));
+        // O próprio programa fechou a janela e abriu outra igual no mesmo fio, com o mesmo identificador: sem a marca
+        // (janela nova) ou com outra marca, não é a mesma.
+        assert!(!e_a_mesma(&fixada, Some(&Dono { marca: 0, ..fixada.clone() })));
+        assert!(!e_a_mesma(&fixada, Some(&Dono { marca: 901, ..fixada.clone() })));
+        assert!(!e_a_mesma(&Dono { marca: 0, ..fixada.clone() }, Some(&Dono { marca: 0, ..fixada.clone() })));
+        assert_ne!(nova_marca(), nova_marca());
+        assert_ne!(nova_marca(), 0);
         // Fechou e o Windows deu o mesmo número para a janela de outro programa, de outro fio ou de outra classe.
         assert!(!e_a_mesma(&fixada, Some(&Dono { processo: 77, ..fixada.clone() })));
         assert!(!e_a_mesma(&fixada, Some(&Dono { fio: 78, ..fixada.clone() })));
