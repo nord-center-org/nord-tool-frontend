@@ -17,6 +17,7 @@ mod ponte;
 mod rede;
 mod saude;
 mod smart;
+mod perifericos;
 mod wifi;
 mod topo;
 
@@ -108,7 +109,8 @@ pub fn run() {
             topo::topo_estado,
             topo::topo_soltar,
             rede::rede_diagnosticar,
-            smart::smart_ler
+            smart::smart_ler,
+            perifericos::perifericos_ler
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

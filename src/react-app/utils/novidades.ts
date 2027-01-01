@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-perifericos",
+    data: "2027-01-01",
+    titulo: "Periféricos",
+    texto: "No NordTool para Windows, Ferramentas → Periféricos mostra os mouses, teclados e aparelhos de som ligados, por onde estão ligados e se cada um está funcionando.",
+    onde: { rotulo: "Ferramentas → Periféricos", caminho: "/ferramentas/perifericos" },
+  },
+  {
     id: "2027-01-01-caixa-de-pdf",
     data: "2027-01-01",
     titulo: "Caixa de PDF",

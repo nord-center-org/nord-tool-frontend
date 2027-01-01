@@ -146,3 +146,10 @@ commands.allow = ["rede_diagnosticar"]
 identifier = "allow-smart"
 description = "Pergunta ao Windows, sem administrador e sem ler nem gravar os discos, o modelo, a ligação e a saúde SMART de cada disco físico. O número de série não é lido."
 commands.allow = ["smart_ler"]
+
+# Painel de periféricos (SPEC-40 E066): mouses, teclados e áudio que o Windows vê, só para ler.
+
+[[permission]]
+identifier = "allow-perifericos"
+description = "Pergunta ao Windows quais mouses, teclados e saídas e entradas de áudio estão ligados, por onde e se algum tem problema. Não troca, instala nem desliga nada."
+commands.allow = ["perifericos_ler"]

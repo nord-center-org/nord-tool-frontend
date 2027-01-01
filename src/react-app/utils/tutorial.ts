@@ -73,6 +73,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/captura-anotada": "Captura a tela ou uma janela, recorta a região e anota com seta, retângulo, destaque, texto e números.",
   "/ferramentas/gravacao-tela": "Grava a tela, uma janela ou uma aba por pouco tempo, em vídeo MP4 ou em GIF, sem enviar nada.",
   "/ferramentas/caixa-pdf": "Junta PDFs, separa páginas, transforma fotos em PDF e PDF em imagens, tudo no aparelho.",
+  "/ferramentas/perifericos": "No NordTool para Windows, os mouses, teclados e aparelhos de som ligados, por onde e se cada um funciona, só olhando.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
   "/ferramentas/visualizador-dxf": "Abre plantas em DXF aqui mesmo, com camadas, zoom e medição de distância e área.",
@@ -749,6 +750,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Imagens e PDF", texto: "Imagens em PDF põe cada foto numa página, em A4 com margem ou no tamanho da foto, já na orientação certa. PDF em imagens gera um PNG por página." },
       { titulo: "No aparelho", texto: "Nada é enviado e os originais não mudam. PDF com senha não abre aqui. Para reorganizar páginas e assinar, use o Editor de PDF." },
       ajudaNoCanto("Caixa de PDF"),
+    ],
+  },
+  "/ferramentas/perifericos": {
+    titulo: "Periféricos",
+    passos: [
+      { titulo: "O que está ligado", texto: "Mouses, teclados e o som (fones, headsets, caixas e microfones) que o Windows vê, com o fabricante e se estão por USB, Bluetooth ou por dentro." },
+      { titulo: "Funciona?", texto: "Cada um diz se está funcionando ou qual é o problema, como sem driver ou desativado. Os repetidos que o Windows conta mais de uma vez aparecem juntos." },
+      { titulo: "Só olhando", texto: "Nada é trocado, instalado nem desligado. Ligou ou tirou um aparelho? Use Ler de novo." },
+      ajudaNoCanto("Periféricos"),
     ],
   },
   "/ferramentas/catalogo-iso": {
