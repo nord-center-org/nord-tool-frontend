@@ -6,6 +6,7 @@ import type { VagaJogo } from "../../comum/MolduraPartida";
 import { criarNordRender } from "../../render/nordRender";
 import { ControleQualidade, chaveAparelho, PERFIS, type NivelQualidade } from "../../render/qualidadeNordRender";
 import { criarPosNordRender, type PosNordRender } from "../../render/posNordRender";
+import { amostrarMovimentoEspacial, deltaAngularEspacial } from "./movimentoSpaceRun";
 
 type QuadroNave = { x:number; y:number };
 const TEMAS = {
@@ -13,14 +14,13 @@ const TEMAS = {
   aneis:{fundo:"#03101b",nuvem:"#287d91",luz:"#bd8e6c",estrelas:"#c1eeff", sol:"#fff0ca", recorte:"#60d8ff", semente:43, angulo:-.29},
   binario:{fundo:"#0a061a",nuvem:"#5256ba",luz:"#bd426f",estrelas:"#ffd9cf", sol:"#ffcfb3", recorte:"#92a9ff", semente:71, angulo:.79},
 } as const;
-const giro=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const PAUSA_LIMITADA=.06;
 
 export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:VagaJogo[],setor:Setor){
   const nord=criarNordRender({alpha:false,antialias:true,powerPreference:"low-power",exposicao:1.13,sombras:false});
   if(!nord)return null;
   const tela=nord.tela;
-  tela.style.cssText=hud.style.cssText;tela.setAttribute("aria-hidden","true");caixa.insertBefore(tela,hud);
+  tela.style.cssText=hud.style.cssText;tela.style.zIndex="0";tela.setAttribute("aria-hidden","true");caixa.insertBefore(tela,hud);
   const setorDados=SETORES[setor], tema=TEMAS[setor];
   const cena=new T.Scene(),camera=new T.OrthographicCamera(0,W,0,-H,.1,150);
   camera.position.z=48;
@@ -225,11 +225,11 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
     });
     const escudo=forma(aro,ciano,navesPlano,0,0,1.16,.77,.77,.4);
     const esteira=Array.from({length:9},(_,k)=>forma(joia,motor,navesPlano,0,0,.41-k*.009,.065,.045,.055));
-    return {g,piloto,fulgor,escudo,esteira,pontos:[] as QuadroNave[],angulo:0,vel:0,acum:0,amostra:0};
+    return {g,piloto,fulgor,escudo,esteira,pontos:[] as QuadroNave[],angulo:0,vel:0,acum:0,amostra:0,inclinacao:0,orientada:false};
   });
   const rochas=new Map<number,T.Group>(),cristais=new Map<number,T.Group>(),tiros:T.Mesh[]=[];
   function reiniciar(){
-    naves.forEach(a=>{a.pontos.length=0;a.acum=0;a.amostra=0;a.vel=0;});
+    naves.forEach(a=>{a.pontos.length=0;a.acum=0;a.amostra=0;a.vel=0;a.inclinacao=0;a.orientada=false;});
     obstaculos.clear();rochas.clear();cristais.clear();tiros.length=0;
   }
   // Reaplica perfil após montar todos os objetos; fallback permanece independente da apresentação.
@@ -271,16 +271,20 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
         const n=e.naves[i];
         const ativo=!!n&&e.passo>=n.explodidaAte&&!(e.modo==="corrida"&&n.terminouEm!==null&&e.passo-n.terminouEm>60);
         a.g.visible=ativo;a.escudo.visible=false;
-        if(!n||!ativo){a.esteira.forEach(x=>{x.visible=false;});a.pontos.length=0;a.amostra=0;return;}
+        if(!n||!ativo){a.esteira.forEach(x=>{x.visible=false;});a.pontos.length=0;a.amostra=0;a.vel=0;a.inclinacao=0;a.orientada=false;return;}
         const ant=antes[i]??n;
-        const salto=Math.abs(n.x-ant.x)>3||Math.abs(n.y-ant.y)>3||a.pontos.length>0&&Math.hypot(n.x-a.pontos[0].x,n.y-a.pontos[0].y)>3;
-        if(salto){a.pontos.length=0;a.amostra=0;a.angulo=n.ang;}
-        const x=salto?n.x:T.MathUtils.lerp(ant.x,n.x,alfa),y=salto?n.y:T.MathUtils.lerp(ant.y,n.y,alfa);
+        const {x,y,salto,borda}=amostrarMovimentoEspacial(ant,n,alfa);
+        const cortouRastro=a.pontos.length>0&&Math.hypot(x-a.pontos[0].x,y-a.pontos[0].y)>3;
+        if(salto||borda||cortouRastro){a.pontos.length=0;a.amostra=0;}
+        if(!a.orientada||salto){a.angulo=n.ang;a.inclinacao=0;a.orientada=true;}
         a.g.position.set(x,-y,1.58);
-        a.angulo+=giro(a.angulo,n.ang)*(1-Math.exp(-delta*28));
+        const diferenca=deltaAngularEspacial(a.angulo,n.ang);
+        a.angulo+=diferenca*(1-Math.exp(-delta*28));
         a.g.rotation.z=-a.angulo;
         const vel=Math.hypot(n.vx,n.vy);a.vel=T.MathUtils.damp(a.vel,vel,13,delta);
-        a.g.rotation.x=Math.sin(tempo*4+i)*Math.min(.13,vel*.5);
+        // Banking responds to a real change of heading, not an arbitrary oscillation.
+        a.inclinacao=T.MathUtils.damp(a.inclinacao,T.MathUtils.clamp(-diferenca*.9,-.30,.30),12,delta);
+        a.g.rotation.x=a.inclinacao;
         a.piloto.rotation.z=a.angulo;
         a.fulgor.forEach((o,k)=>{
           o.scale.y=.17+a.vel*1.55+.042*Math.sin(tempo*27+k*2.1);
@@ -290,7 +294,7 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
         a.escudo.position.set(x,-y,1.19);
         a.escudo.scale.setScalar(.76+.07*Math.sin(tempo*11));
         a.acum+=delta;
-        if(a.acum>.026&&vel>.046){
+        if(a.acum>.026&&vel>.046&&!salto&&!borda){
           a.pontos.unshift({x:x-.58*Math.cos(n.ang),y:y-.58*Math.sin(n.ang)});
           a.pontos.length=Math.min(a.esteira.length,a.pontos.length);
           a.acum=0;a.amostra=.30;
