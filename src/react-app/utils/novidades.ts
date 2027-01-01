@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-velocidade-da-internet",
+    data: "2027-01-01",
+    titulo: "Medir a velocidade da internet",
+    texto: "Em Ferramentas → Teste de rede, Medir velocidade mostra o download e o upload e diz o que a sua internet aguenta. Usa o teste gratuito da Cloudflare e funciona no site, no app e no Windows.",
+    onde: { rotulo: "Ferramentas → Teste de rede", caminho: "/ferramentas/teste-rede" },
+  },
+  {
     id: "2027-01-01-teste-de-rede",
     data: "2027-01-01",
     titulo: "Teste de rede no Windows",
