@@ -10,7 +10,7 @@ export default function AberturaUno({ mesa }: { mesa: MesaCartas }) {
     if (!el) return;
     const slots = ["Norte", "Oeste", "Sul", "Leste"].map((nome, i) => ({ nome, bot: "medio" as const, avatar: avatarPadrao(9010 + i) }));
     const vazio = () => {};
-    const motor = criarMotorCartas(el, slots, "classico", mesa, { morte: vazio, privado: vazio, vibrarLocal: vazio });
+    const motor = criarMotorCartas(el, slots, "classico", mesa, { morte: vazio, privado: vazio, vibrarLocal: vazio },false,true);
     motor.iniciarRodada();
     const obs = new ResizeObserver(() => { motor.redimensionar(); motor.desenhar(1, 0, "jogando", null); });
     obs.observe(el);

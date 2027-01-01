@@ -331,3 +331,4 @@ src/react-app/utils/games/sorteioPrivado.test.ts
 src/react-app/utils/games/antecipacaoGiro.test.ts
 src/react-app/utils/games/presenca.test.ts
 src/react-app/utils/games/espectador.test.ts
+src/react-app/components/games/jogos/cartas/luzMesaCartas.test.ts
