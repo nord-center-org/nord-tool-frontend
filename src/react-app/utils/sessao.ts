@@ -143,6 +143,8 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/ferramentas/explorador", "BLOCO_NOTAS"],
   // Analisador de disco (SPEC-40 E024): só lê as pastas do próprio computador, no Exe.
   ["/ferramentas/analisador-disco", "BLOCO_NOTAS"],
+  // Painel de hardware (SPEC-40 E051): só lê as peças do próprio computador, no Exe.
+  ["/ferramentas/hardware", "BLOCO_NOTAS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],
   ["/organizacional/rte", "TELAS_EM_CONSTRUCAO"],
