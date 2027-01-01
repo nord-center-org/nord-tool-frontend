@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pertenceAVaga,entradaDaIdentidade,mapaElenco } from "./presenca.ts";
+import { pertenceAVaga,entradaDaIdentidade,mapaElenco,enderecarMensagemSala } from "./presenca.ts";
 
 test("ocupante novo não recebe mão, quadro ou controle do elenco anterior",()=>{
  const vaga={controle:1,idRemoto:7},elenco=mapaElenco([vaga]);
@@ -24,4 +24,21 @@ test("reserva, espectador e identidade inválida ou ambígua ficam bloqueados",(
  assert.deepEqual([...mapa],[[2,5]]);
  for(const vaga of [0,8,100,-1,NaN,1.5])assert.equal(entradaDaIdentidade(vaga,new Map([[vaga,7]]),null),false);
  assert.equal(pertenceAVaga({controle:1,idRemoto:0},new Map([[1,0]])),false);
+});
+
+
+test("envelope privado carrega identidade observada sem alterar payload",()=>{
+ const m={t:"para",vaga:1,d:{k:"mao",cartas:["segredo"]}};
+ assert.deepEqual(enderecarMensagemSala(m,new Map([[1,7]]),[]),{...m,destinoUsuario:7});
+ assert.equal(enderecarMensagemSala(m,new Map(),[]),null);
+ assert.equal(enderecarMensagemSala(m,new Map([[1,NaN]]),[]),null);
+ assert.ok(!Object.hasOwn(m,"destinoUsuario"));
+ assert.deepEqual(enderecarMensagemSala({t:"todos",d:{k:"fase"}},new Map(),[]),{t:"todos",d:{k:"fase"}});
+});
+test("espelho público é endereçado à geração do espectador; ambíguo é descartado",()=>{
+ const m={t:"para",vaga:8,d:{k:"quadro"}};const v={vaga:8,ordem:2,conexao:1};
+ assert.deepEqual(enderecarMensagemSala(m,new Map(),[v]),{...m,destinoOrdem:2,destinoConexao:1});
+ assert.equal(enderecarMensagemSala(m,new Map(),[v,{...v,conexao:2}]),null);
+ assert.equal(enderecarMensagemSala(m,new Map(),[]),null);
+ assert.equal(enderecarMensagemSala(m,new Map(),[{...v,conexao:0}]),null);
 });

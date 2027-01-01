@@ -1,6 +1,6 @@
 import { useFavoritosGames } from "@/react-app/hooks/useFavoritosGames";
 import {destinosEspectadores,permiteEspelhoEspectador,type DestinoEspectador} from "@/react-app/utils/games/espectador";
-import {pertenceAVaga,entradaDaIdentidade,mapaElenco,vagaRedeValida} from "@/react-app/utils/games/presenca";
+import {pertenceAVaga,entradaDaIdentidade,mapaElenco,vagaRedeValida,enderecarMensagemSala} from "@/react-app/utils/games/presenca";
 import "@/react-app/components/games/central/CentralGamesFixa.css";
 import { armazenamentoJogos, lerPreferenciasJogos, salvarPreferenciasJogos } from "@/react-app/utils/games/preferenciasJogos";
 import { sortearSerieFormula } from "@/react-app/utils/games/microSerie";
@@ -36,7 +36,7 @@ import AvatarCorpo from "@/react-app/components/games/central/AvatarCorpo";
 import ConfigPartida from "@/react-app/components/games/central/ConfigPartida";
 import MenuArcade, { BotaoPaddock } from "@/react-app/components/games/central/MenuArcade";
 import { configPadrao, ehJogavel, modoEfetivo, MODOS_COPA_RAPIDA, type ConfigJogo } from "@/react-app/utils/games/registroJogos";
-import { ClienteSala, type EstadoConexao } from "@/react-app/components/games/rede/ClienteSala";
+import { ClienteSala, type EstadoConexao,type MensagemSala } from "@/react-app/components/games/rede/ClienteSala";
 import type { FaseBombas, ResultadoBombas, VagaBombas } from "@/react-app/components/games/jogos/bombas/BombasTaticas";
 import { som } from "@/react-app/components/games/audio/sintetizador";
 import { useAuth } from "@/react-app/hooks/useAuth";
@@ -298,6 +298,12 @@ export default function GamesPage() {
   const espectadoresAtuais=useRef<DestinoEspectador[]>([]);
   const espelhosPublicos=useRef(new Set<string>());
   const faseRedeRef=useRef<FaseBombas>("contagem");
+  const enviarParaIdentidade=useCallback((msg:MensagemSala)=>{
+    if(donoSalaRender.current!==dono||donoSalaAtivo.current!==dono)return;
+    const envelope=permiteEntradaDireta(jogoRedeAtivo.current)
+      ?enderecarMensagemSala(msg,identidadesRede.current,espectadoresAtuais.current):msg;
+    if(envelope)clienteSala.current?.enviar(envelope);
+  },[dono]);
   const pertence=useCallback((jogo:string,v:VagaBombas)=>!permiteEntradaDireta(jogo)||
     (jogoRedeAtivo.current===jogo&&pertenceAVaga(v,identidadesRede.current)&&entradaDaIdentidade(v.controle!,identidadesRede.current,elencoRedeAtivo.current)),[]);
   const entradaDaPessoa=useCallback((vaga:number)=>entradaDaIdentidade(vaga,identidadesRede.current,elencoRedeAtivo.current),[]);
@@ -310,9 +316,9 @@ export default function GamesPage() {
   const jogoDiretoAtivo=useRef(false);
   useEffect(()=>{
     if(!sala||sala.estado!=="conectado"||!permiteEntradaDireta(sala.jogo))return;
-    const medir=()=>{const vagas=sala.jogadores.filter(j=>j.conectado);setLatencias(diagnosticoSala.current.tick(vagas,performance.now(),(vaga,d)=>clienteSala.current?.enviar({t:"para",vaga,d})));};
+    const medir=()=>{const vagas=sala.jogadores.filter(j=>j.conectado);setLatencias(diagnosticoSala.current.tick(vagas,performance.now(),(vaga,d)=>enviarParaIdentidade({t:"para",vaga,d})));};
     const primeiro=window.setTimeout(medir,0),timer=window.setInterval(medir,1000);return()=>{window.clearTimeout(primeiro);window.clearInterval(timer);};
-  },[sala]);
+  },[sala,enviarParaIdentidade]);
   const vagasDaCopa = useRef<VagaBombas[]>([]);
   const vagasDaArenaBombas = useRef<VagaBombas[]>([]);
 
@@ -344,7 +350,7 @@ export default function GamesPage() {
 
   // Avisos para os celulares (a tela é quem manda).
   const paraTodos = (d: unknown) => clienteSala.current?.enviar({ t: "todos", d });
-  const paraVaga = (vaga: number, d: unknown) => clienteSala.current?.enviar({ t: "para", vaga, d });
+  const paraVaga = (vaga: number, d: unknown) => enviarParaIdentidade({ t: "para", vaga, d });
 
   const abrirSala = async (jogo = jogoAtual) => {
     if (!dono||donoSalaRender.current!==dono||donoSalaAtivo.current!==dono||abrindoSala.current) return;
@@ -364,12 +370,12 @@ export default function GamesPage() {
       if(jogoDiretoAtivo.current||permiteEntradaDireta(jogo))recebedorEntrada.limpar();identidadesRede.current.clear();jogoDiretoAtivo.current=permiteEntradaDireta(jogo);remotas.limpar();
       vagasAvisadas.current.clear();espectadoresAtuais.current=[];espelhosPublicos.current.clear();jogoRedeAtivo.current=jogo;
       elencoRedeAtivo.current=permiteEntradaDireta(jogo)&&partidaAtualRef.current?.jogo===jogo?mapaElenco(partidaAtualRef.current.vagas):null;
-      transmissor.current = new TransmissorEspelho(msg => {if(atual())clienteSala.current?.enviar(msg)},(vaga,d)=>{if(atual()&&permiteEntradaDireta(jogo)&&entradaDaPessoa(vaga))recebedorEntrada.receber(vaga,d,"direto");});
+      transmissor.current = new TransmissorEspelho(msg => {if(atual())enviarParaIdentidade(msg)},(vaga,d)=>{if(atual()&&permiteEntradaDireta(jogo)&&entradaDaPessoa(vaga))recebedorEntrada.receber(vaga,d,"direto");});
       diagnosticoSala.current=new DiagnosticoSala();setLatencias([]);
       setSala({ dono, codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
       clienteSala.current = new ClienteSala(ingresso, m => {
         if(!atual())return;
-        if (m.t === "entrada") {const vaga=Number(m.vaga);if(ehEcoLatencia(m.d)){if(permiteEntradaDireta(jogo))diagnosticoSala.current.receber(vaga,m.d,performance.now());return;}if(!permiteEntradaDireta(jogo)){remotas.receber(vaga,m.d);}else{if(!entradaDaPessoa(vaga))return;const r=recebedorEntrada.receber(vaga,m.d,"sala");if(r.confirmar)clienteSala.current?.enviar({t:"para",vaga,d:{k:"entradaDiretaOk",geracao:r.confirmar}});}}
+        if (m.t === "entrada") {const vaga=Number(m.vaga);if(ehEcoLatencia(m.d)){if(permiteEntradaDireta(jogo))diagnosticoSala.current.receber(vaga,m.d,performance.now());return;}if(!permiteEntradaDireta(jogo)){remotas.receber(vaga,m.d);}else{if(!entradaDaPessoa(vaga))return;const r=recebedorEntrada.receber(vaga,m.d,"sala");if(r.confirmar)enviarParaIdentidade({t:"para",vaga,d:{k:"entradaDiretaOk",geracao:r.confirmar}});}}
         else if (m.t === "sinal" && (!permiteEntradaDireta(jogo)||identidadesRede.current.has(Number(m.vaga)))) void transmissor.current?.receberSinal(Number(m.vaga), m.d);
         else if (m.t === "sala" || m.t === "jogadores") {
           const lista = (m.jogadores as JogadorSala[]) ?? [];
@@ -750,9 +756,9 @@ export default function GamesPage() {
     });
     partida.vagas.forEach((v, i) => {
       if (v.controle === undefined || v.controle >= 100 || !pertence(partida.jogo,v)) return;
-      clienteSala.current?.enviar({ t: "para", vaga: v.controle, d: { k: "lugar", indice: i, cor: CORES_JOGADORES[i], jogo: "bombas", modo: partida.modo } });
+      enviarParaIdentidade({ t: "para", vaga: v.controle, d: { k: "lugar", indice: i, cor: CORES_JOGADORES[i], jogo: "bombas", modo: partida.modo } });
       transmissor.current?.partida(v.controle, { jogo: "bombas", modo: partida.modo, cenario: partida.cenario, vagas: partida.vagas.map(o => ({ nome: o.nome, bot: o.bot, avatar: o.avatar })), eu: i, vitoriasParaVencer: partida.vitorias, numero: partida.numero, soControle: modoTela });
-      clienteSala.current?.enviar({ t: "para", vaga: v.controle, d: { k: "fase", fase: faseRedeRef.current } });
+      enviarParaIdentidade({ t: "para", vaga: v.controle, d: { k: "fase", fase: faseRedeRef.current } });
     });
     if (mudou) setPartida(p => p ? { ...p } : p);
   }, [partida, sala?.jogadores, pads, modoTela, pertence, remotas]);
@@ -763,9 +769,9 @@ export default function GamesPage() {
     const elenco=partida.vagas.map(v=>({nome:v.nome,bot:v.bot,avatar:v.avatar}));
     partida.vagas.forEach((v,i)=>{
       if(!vagaRedeValida(v.controle)||v.idRemoto===undefined||!pertence(partida.jogo,v)||vagasAvisadas.current.get(v.controle)===v.idRemoto)return;
-      clienteSala.current?.enviar({t:"para",vaga:v.controle,d:{k:"lugar",indice:i,cor:CORES_JOGADORES[i],jogo:partida.jogo,modo:partida.modo}});
+      enviarParaIdentidade({t:"para",vaga:v.controle,d:{k:"lugar",indice:i,cor:CORES_JOGADORES[i],jogo:partida.jogo,modo:partida.modo}});
       transmissor.current?.partida(v.controle,{jogo:partida.jogo,modo:partida.modo,cenario:partida.cenario,vagas:elenco,eu:i,vitoriasParaVencer:partida.vitorias,numero:partida.numero,soControle:modoTela&&partida.jogo!=="arkanoid"});
-      clienteSala.current?.enviar({t:"para",vaga:v.controle,d:{k:"fase",fase:faseRedeRef.current}});
+      enviarParaIdentidade({t:"para",vaga:v.controle,d:{k:"fase",fase:faseRedeRef.current}});
       vagasAvisadas.current.set(v.controle,v.idRemoto);
     });
   },[partida,sala?.estado,sala?.jogadores,modoTela,pertence]);
