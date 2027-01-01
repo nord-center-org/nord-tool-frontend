@@ -130,8 +130,8 @@ function novaFrota(dono: number | null, sorteio: () => number, reduzida = false)
   return { dono, navios: sortearFrota(sorteio, reduzida), tiros: Array<Casa>(N * N).fill(0), sonar: [], viva: true };
 }
 
-export function novaPartidaNaval(o: { modo: ModoNaval; semente: number; jogadores: { bot: Dificuldade | null }[]; sorteioPrivado?:()=>number }): EstadoNaval {
-  const sorteio = o.sorteioPrivado??rng(o.semente);
+export function novaPartidaNaval(o: { modo: ModoNaval; semente: number; jogadores: { bot: Dificuldade | null }[]; sorteioPrivado?: () => number }): EstadoNaval {
+  const sorteio = o.sorteioPrivado ?? rng(o.semente);
   const modo: ModoNaval = o.jogadores.length === 1 ? "cacada" : o.modo === "cacada" ? "classico" : o.modo;
   const frotas: Frota[] = modo === "cacada" ? [novaFrota(null, sorteio)] : o.jogadores.map((_j, i) => novaFrota(i, sorteio, o.jogadores.length >= 5));
   const especiais = modo === "especiais" ? { sonar: 1, cruz: 1 } : { sonar: 0, cruz: 0 };
@@ -153,7 +153,9 @@ export const naviosDePe = (f: Frota) => f.navios.filter(n => !n.afundado).length
 
 /** Frotas em que o jogador pode atirar, na ordem da tela. */
 export function alvosDe(e: EstadoNaval, jogador: number): number[] {
-  const propria = e.jogadores[jogador].frota;
+  const j = e.jogadores[jogador];
+  if (!j || (j.frota !== null && !e.frotas[j.frota]?.viva)) return [];
+  const propria = j.frota;
   return e.frotas.map((_f, i) => i).filter(i => i !== propria && e.frotas[i].viva);
 }
 
@@ -224,9 +226,21 @@ export const casasDaCruz = (c: number) => {
   return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => dentro(x + dx, y + dy)).map(([dx, dy]) => ci(x + dx, y + dy));
 };
 
+/** A mesma janela de turno vale para seleção na grade e confirmação. */
+export function podeMirarNaval(e: EstadoNaval, quem: number, fi: number, c: number): boolean {
+  return !e.terminado && quem === e.vez && e.tirosNaVez > 0 && e.passo >= e.esperaAte
+    && Number.isInteger(fi) && Number.isInteger(c) && c >= 0 && c < N*N && alvosDe(e, quem).includes(fi);
+}
+export function selecionarCasaNaval(e: EstadoNaval, quem: number, fi: number, c: number): boolean {
+  if (e.jogadores[quem]?.bot || !podeMirarNaval(e, quem, fi, c)) return false;
+  const [x,y] = xy(c);
+  e.cursor = { frota: fi, x, y };
+  return true;
+}
+
 /** Dispara a arma escolhida; devolve se a jogada valeu (gasta tiro/vez). */
 export function disparar(e: EstadoNaval, quem: number, fi: number, c: number, arma: Arma): boolean {
-  if (e.terminado || quem !== e.vez || !alvosDe(e, quem).includes(fi)) return false;
+  if (!podeMirarNaval(e, quem, fi, c)) return false;
   const j = e.jogadores[quem];
   const f = e.frotas[fi];
   let valeu = false;
@@ -247,7 +261,11 @@ export function disparar(e: EstadoNaval, quem: number, fi: number, c: number, ar
   e.tirosNaVez = arma === "tiro" ? e.tirosNaVez - 1 : 0;
   e.planoBot = null;
   verificarFim(e);
-  if (!e.terminado && (e.tirosNaVez <= 0 || alvosDe(e, quem).length === 0)) e.tirosNaVez = 0;
+  if (!e.terminado) {
+    const alvos = alvosDe(e, quem);
+    if (e.tirosNaVez <= 0 || alvos.length === 0) e.tirosNaVez = 0;
+    else if (!alvos.includes(e.cursor.frota)) e.cursor = { frota: alvos[0], x: 4, y: 4 };
+  }
   return true;
 }
 
@@ -449,7 +467,7 @@ export function passoNaval(e: EstadoNaval, entradas: Entrada[]) {
   if (ent.a && !e.aAnterior) disparar(e, e.vez, e.cursor.frota, ci(e.cursor.x, e.cursor.y), e.arma);
   e.aAnterior = ent.a;
   // Tempo da vez estourou: tiro automático numa casa livre.
-  if (!e.terminado && e.tirosNaVez > 0 && e.passo - e.inicioVez >= TEMPO_VEZ * (e.modo === "salva" ? 2 : 1)) {
+  if (!e.terminado && e.tirosNaVez > 0 && e.passo >= e.esperaAte && e.passo - e.inicioVez >= TEMPO_VEZ * (e.modo === "salva" ? 2 : 1)) {
     const f = e.frotas[e.cursor.frota];
     const livres = f.tiros.map((t, c) => (t === 0 ? c : -1)).filter(c => c >= 0);
     disparar(e, e.vez, e.cursor.frota, livres[Math.floor(e.sorteio() * livres.length)], "tiro");
