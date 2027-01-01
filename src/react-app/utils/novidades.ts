@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-analisador-de-wifi",
+    data: "2027-01-01",
+    titulo: "Analisador de Wi-Fi no Windows",
+    texto: "No NordTool para Windows, Ferramentas → Analisador de Wi-Fi mostra as redes ao redor com sinal, canal e segurança, e diz qual canal está menos disputado para o seu roteador. Ele só olha: não conecta nem muda nada.",
+    onde: { rotulo: "Ferramentas → Analisador de Wi-Fi", caminho: "/ferramentas/wifi" },
+  },
+  {
     id: "2027-01-01-saude-do-pc",
     data: "2027-01-01",
     titulo: "Saúde do PC no Windows",
