@@ -1,3 +1,4 @@
+import { cameraCompartilhadaHex, projetarHex, encaixarRotuloHex, sobreposicoesHex, type RotuloHex } from "../../components/games/jogos/hexagonos/visualHexagonos.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -107,4 +108,24 @@ test("bots disputam até sobrar um, sem travar", () => {
   assert.equal(dashes("facil"), 0);
   assert.ok(dashes("dificil") > 0);
   assert.ok(dashes("medio") > 0);
+});
+
+test("Splef: contato coincidente separa dois jogadores sem NaN",()=>{
+ const e=novaPartidaHex(config(2,"sumo"));e.jogadores.forEach(j=>{j.x=0;j.z=0;});passoHex(e,[ENTRADA_PARADA,ENTRADA_PARADA]);
+ const [a,b]=e.jogadores;assert.ok([a.x,a.z,b.x,b.z].every(Number.isFinite));assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=.76-1e-9);
+});
+
+
+test("Splef: câmera compartilhada enquadra oito vivos nas três camadas em todos os aspectos",()=>{
+ const e=novaPartidaHex(config(8));const spots=[[-5,0],[5,0],[0,-5],[0,5],[-4,2],[4,-2],[-2,-2],[2,2]];
+ e.jogadores.forEach((j,i)=>{Object.assign(j,posicaoDoHex(...(spots[i] as [number,number])),{y:-ALTURA_CAMADA*(i%3)});});
+ for(const aspect of [390/844,844/390,700/700,1280/800]){
+  for(const alvo of [undefined,-6,0]){
+   const fit=cameraCompartilhadaHex(e,aspect,alvo);
+   for(const j of e.jogadores){for(const y of [j.y,j.y+2.5]){const p=projetarHex({...j,y},alvo??fit.alvo,fit.dist,aspect);assert.ok(Math.abs(p.x)<.9&&Math.abs(p.y)<.9,JSON.stringify(p));}}
+  }
+ }
+});
+test("Splef: oito rótulos juntos ficam separados e dentro de retrato/paisagem",()=>{
+ for(const [w,h] of [[390,844],[844,390],[1280,800]]){const rs:RotuloHex[]=[];for(let i=0;i<8;i++)rs.push(encaixarRotuloHex(w/2,20,100,w,h,rs));assert.equal(sobreposicoesHex(rs),0);assert.ok(rs.every(r=>r.x-r.largura/2>=0&&r.x+r.largura/2<=w&&r.y>=0&&r.y<=h));}
 });

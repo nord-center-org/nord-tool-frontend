@@ -224,8 +224,13 @@ function colisoes(e: EstadoHex) {
       if (Math.abs(p.y - o.y) > 1.2) continue;
       const dx = o.x - p.x, dz = o.z - p.z;
       const d = Math.hypot(dx, dz);
-      if (d >= RAIO_JOGADOR * 2 || d === 0) continue;
-      const nx = dx / d, nz = dz / d;
+      if (d >= RAIO_JOGADOR * 2) continue;
+      // Coincidência exata não deixa um jogador atravessar o outro: normal
+      // pelo movimento relativo ou direção determinística, sem dividir por zero.
+      const relX=p.vx-o.vx,relZ=p.vz-o.vz,relD=Math.hypot(relX,relZ);
+      const ang=(p.id*137+o.id*73)*Math.PI/180;
+      const nx=d>1e-9?dx/d:relD>1e-9?relX/relD:Math.cos(ang);
+      const nz=d>1e-9?dz/d:relD>1e-9?relZ/relD:Math.sin(ang);
       const sobra = RAIO_JOGADOR * 2 - d;
       p.x -= nx * sobra / 2; p.z -= nz * sobra / 2;
       o.x += nx * sobra / 2; o.z += nz * sobra / 2;
