@@ -1,9 +1,9 @@
 {
   "versao": 1,
-  "baseGitObservada": "69a75252f48927d1349dd8e512cb5a4a34cf163b",
+  "baseGitObservada": "d6bf060a83202cc60af6bd26b0227a6cbc56834b",
   "diagnostico": true,
   "notas": [
-    "Diagnóstico do build 69a7525: 48 mídias, 4.017.542 bytes canônicos; zero erros de descoberta observados, não prova de cobertura dinâmica completa.",
+    "Diagnóstico do build d6bf060: 48 mídias, 4.017.542 bytes canônicos; zero erros de descoberta observados, não prova de cobertura dinâmica completa.",
     "34 JPEGs ainda sem prova completa RN-01; 14 registros com origem identificada, nenhum promovido a comprovado. Não liberar mídia nem mudar gate vigente."
   ],
   "fontesNaoDistribuidas": [

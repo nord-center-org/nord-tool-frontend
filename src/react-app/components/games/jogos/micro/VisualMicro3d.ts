@@ -3,6 +3,8 @@ import { criarNordRender } from "../../render/nordRender";
 import { ControleQualidade, PERFIS, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
 import { criarPosNordRender, type PosNordRender } from "../../render/posNordRender";
 import { LUZ_MICRO } from "./luzMicro";
+import { criarMaterialNord, type MaterialNord, type MaterialNordHandle } from "../../render/materiais/materialNordRender";
+import { FAMILIA_MICRO, geometriaMonopostoMicro, geometriaBoxMicro, geometriaCopaMicro, geometriaMarcoMicro, locaisDecorMicro, uvFaixaMicro, geometriaPainelBoxMicro } from "./modelosMicro";
 import { MICRO_LARGADA, MICRO_MEIA_PISTA, PISTAS_MICRO, alturaVisualMicro, desvioPistaMicro, pontoPistaMicro, trechoMicro, type PistaMicro } from "@/react-app/utils/games/microCorrida";
 
 const TAU = Math.PI * 2;
@@ -38,11 +40,43 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
 
   const geometrias = new Set<T.BufferGeometry>();
   const materiais = new Set<T.Material>();
+  const instancias = new Set<T.InstancedMesh>();
   const geom = <G extends T.BufferGeometry>(g: G) => { geometrias.add(g); return g; };
   const mat = (color: string | number, roughness = .8) => {
     const m = new T.MeshStandardMaterial({ color, roughness, side: T.DoubleSide, shadowSide: T.FrontSide });
     materiais.add(m); return m;
   };
+  // Banco de superfícies original Material Maker; mapas pequenos e compartilhados.
+  // Os alvos GPU são refeitos ao restaurar o contexto, mantendo os materiais usados nas malhas.
+  const banco = new Map<MaterialNord, { handle: MaterialNordHandle; seed: number; usos: { material: T.MeshStandardMaterial; cor: boolean }[] }>();
+  const sementes = { pedra: 41, metal: 17, vidro: 23 };
+  const painel = (tipo: keyof typeof sementes, color: string | number, roughness: number, cor = true) => {
+    let entrada = banco.get(tipo);
+    if (!entrada) {
+      const seed = sementes[tipo];
+      entrada = { handle: criarMaterialNord(renderer, tipo, previa ? 0 : 1, seed), seed, usos: [] };
+      banco.set(tipo, entrada);
+    }
+    const m = entrada.handle.material.clone();
+    m.color.set(color); m.roughness = roughness; m.metalness = tipo === "metal" ? .25 : 0;
+    m.side = T.DoubleSide; m.shadowSide = T.FrontSide;
+    m.bumpScale = .0004; m.normalScale.setScalar(.24);
+    if (!cor) m.map = null;
+    materiais.add(m); entrada.usos.push({ material: m, cor });
+    tela.dataset.materiais = [...banco.values()].map(e => e.handle.via).join(",");
+    return m;
+  };
+  function renovarMapas() {
+    for (const [tipo, entrada] of banco) {
+      const novo = criarMaterialNord(renderer, tipo, previa ? 0 : 1, entrada.seed);
+      for (const { material: m, cor } of entrada.usos) {
+        m.map = cor ? novo.material.map : null; m.roughnessMap = novo.material.roughnessMap;
+        m.normalMap = novo.material.normalMap; m.bumpMap = novo.material.bumpMap; m.needsUpdate = true;
+      }
+      entrada.handle.destruir(); entrada.handle = novo;
+    }
+    tela.dataset.materiais = [...banco.values()].map(e => e.handle.via).join(",");
+  }
   const basico = (color: string | number, opacity = 1) => {
     const m = new T.MeshBasicMaterial({ color, opacity, transparent: opacity < 1, depthWrite: opacity === 1, side: T.DoubleSide });
     materiais.add(m); return m;
@@ -67,7 +101,8 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
   const ang = (i: number) => MICRO_LARGADA + i / N * TAU;
   function quads(data: number[], material: T.Material) {
     const g = geom(new T.BufferGeometry());
-    g.setAttribute("position", new T.Float32BufferAttribute(data, 3)); g.computeVertexNormals();
+    g.setAttribute("position", new T.Float32BufferAttribute(data, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(uvFaixaMicro(data), 2)); g.computeVertexNormals();
     mesh(g, material, scene, 0, 0, 0);
   }
   function faixa(a: number, b: number, h: number, m: T.Material, filtro: (i: number) => boolean = () => true) {
@@ -76,8 +111,8 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
     if (vertices.length) quads(vertices, m);
   }
 
-  const terra = mat(tema.externo);
-  const verde = mat(tema.grama);
+  const terra = painel("pedra", tema.externo, .94, false);
+  const verde = painel("pedra", tema.grama, .94, false);
   const branco = mat(0xf8fafc);
   const escuro = mat(0x14212b);
   const grama = mesh(geom(new T.PlaneGeometry(6, 6)), terra, scene, 0, -.013, 0);
@@ -88,11 +123,11 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
   const b = MICRO_MEIA_PISTA;
   faixa(-b - .011, b + .027, -.003, mat(pista === "cafe" ? 0xcfaf76 : pista === "oficina" ? 0x526d5b : 0x365e78));
   const tipoEm = (i: number) => trechoMicro(pista, ang(i + .5))?.tipo;
-  faixa(-b, b, .001, mat(tema.asfalto), i => !tipoEm(i));
-  faixa(-b, b, .001, mat(0xba8a4c), i => tipoEm(i) === "areia");
+  faixa(-b, b, .001, painel("pedra", tema.asfalto, .88, false), i => !tipoEm(i));
+  faixa(-b, b, .001, painel("pedra", 0xba8a4c, .96, false), i => tipoEm(i) === "areia");
   faixa(-b, b, .001, mat(0x202837), i => tipoEm(i) === "tunel");
-  faixa(-b, b, .001, mat(0x557180), i => tipoEm(i) === "ponte");
-  const agua = mat(0x247e9c), parede = mat(0x596271), ferragem = mat(0xf4c76b);
+  faixa(-b, b, .001, painel("metal", 0x557180, .72, false), i => tipoEm(i) === "ponte");
+  const agua = mat(0x247e9c, .36), parede = painel("pedra", 0x7a8791, .94), ferragem = painel("metal", 0xe0b96f, .68);
   for (const trecho of tema.trechos ?? []) {
     const e = ang(trecho.inicio * N), f = ang(trecho.fim * N), meio = (e + f) / 2;
     if (trecho.tipo === "ponte") {
@@ -151,44 +186,84 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
   }
   quads(linhaClara, branco); quads(linhaEscura, escuro);
 
-  // Decoração no miolo, longe da faixa compartilhada com a simulação.
-  const bordaPaisagem = mat(pista === "oficina" ? 0x7c8992 : pista === "cafe" ? 0xba8050 : 0x357297);
-  const telhado = mat(pista === "oficina" ? 0xe76d51 : pista === "cafe" ? 0xe4c98a : 0x68c0dd);
-  const arvore = mat(pista === "cafe" ? 0x7b9639 : 0x3b7a55);
+  // Pavilhões moldados; cinco famílias de cenário, sem alargar o traçado nem cobrir a faixa.
+  const familia = FAMILIA_MICRO[pista];
+  const coresFamilia = {
+    garagem: [0x7f8d8c, 0xd65d42, 0x4d814d], deserto: [0xbca17f, 0x8f664a, 0xa78c65],
+    costa: [0xa1adb0, 0x40889a, 0x447e64], urbano: [0x8792a9, 0x6d61a8, 0x557365], frio: [0xbac7d3, 0x6b90bf, 0x93b3d3],
+  } as const;
+  const [corParede, corTeto, corCopa] = coresFamilia[familia];
+  const bordaPaisagem = painel("pedra", corParede, .88), telhado = painel("metal", corTeto, .72, false);
+  const arvore = mat(corCopa, .91), tronco = mat(0x6a5240, .95);
   const cone = geom(new T.ConeGeometry(1, 1, 6));
-  for (let i = 0; i < 12; i++) {
-    const p = vertice(ang(i * N / 12), -b - .064 - .012 * (i % 3), 0);
-    if (i % 4 === 0) {
-      const base = new T.Group(); base.position.set(p[0], 0, p[2]); base.rotation.y = i * .14; scene.add(base);
-      cubo(base, bordaPaisagem, 0, .013, 0, .082, .032, .033);
-      for (let j = 0; j < 3; j++) cubo(base, telhado, 0, .021 + j * .006, -.014 + j * .012, .076, .006, .011);
-    } else {
-      cubo(scene, bordaPaisagem, p[0], .007, p[2], .009, .019, .009);
-      const copa = mesh(cone, arvore, scene, p[0], .026, p[2]); copa.scale.set(.018, .044, .018);
+  const boxGeo = geometriaBoxMicro(familia), tr = geom(boxGeo.tronco), tel = geom(boxGeo.cobertura);
+  const copaGeo = geom(geometriaCopaMicro(familia));
+  const vidro = painel("vidro", 0xa6d4e4, .28, false);
+  const portaBox = geom(geometriaPainelBoxMicro(-.36,.36,.04,.31));
+  const janelasBox = [-1,1].map(l=>geom(geometriaPainelBoxMicro(l*.31-.10,l*.31+.10,.35,.47)));
+  function box(grupo: T.Object3D, x: number, z: number, largura: number, profundidade: number, altura: number, angulo = 0, apoio = 0) {
+    const base = new T.Group(); base.position.set(x, apoio, z); base.rotation.y = angulo; grupo.add(base);
+    for (const [geo, material] of [[tr, bordaPaisagem], [tel, telhado]] as const) {
+      const m = mesh(geo, material, base, 0, 0, 0); m.scale.set(largura, altura, profundidade); m.castShadow = true;
+    }
+    for (const [geo, material] of [[portaBox, escuro], ...janelasBox.map(g=>[g,vidro] as const)] as const) {
+      const painel = mesh(geo, material, base, 0, 0, 0); painel.scale.set(largura, altura, profundidade);
     }
   }
+  for (const { x, z, raio, indice: i } of locaisDecorMicro(pista)) {
+    if (i % 4 === 0 && raio >= .023) box(scene, x, z, raio*1.50, raio*.78, raio*1.04, i*.14, -.004);
+    else {
+      const alturaTronco = familia === "deserto" || familia === "frio" ? 0 : raio*.66;
+      if (alturaTronco) cubo(scene, tronco, x, -.004 + alturaTronco/2, z, raio*.25, alturaTronco, raio*.25);
+      const copa = mesh(copaGeo, arvore, scene, x, -.004 + alturaTronco, z);
+      copa.scale.set(raio*.70, raio*(1.25+.15*(i%2)), raio*.70); copa.castShadow = true;
+    }
+  }
+  // Paisagem além do campo jogável (.035–.965), enquadra também telas altas/largas.
+  // Malhas instanciadas: todos os circuitos continuam compartilhados, sem criar obstáculos novos.
+  const borda: { x:number; z:number; rot:number; escala:number }[] = [];
+  for (let i = 0; i < 8; i++) for (const lado of [-1,1]) {
+    const t = -.48 + i * .138 + ((i * 7 % 5) - 2) * .009, variar = (i % 3) * .018;
+    borda.push({ x: lado*(.585+variar), z:t, rot:i*.52, escala: .024+(i%3)*.006 });
+    borda.push({ x:t, z:lado*(.585+variar), rot:-i*.47, escala:.024+(i%3)*.006 });
+  }
+  function instanciar(g:T.BufferGeometry, m:T.Material, altura:number, perfil:number, troncos=false) {
+    const grupo=new T.InstancedMesh(g,m,borda.length), obj=new T.Object3D();
+    borda.forEach((p,i)=>{
+      obj.position.set(p.x, -.010 + (troncos ? p.escala*altura/2 : p.escala*altura), p.z);
+      obj.rotation.set(0,p.rot,0);
+      obj.scale.set(p.escala*(troncos ? .25 : 1), p.escala*perfil, p.escala*(troncos ? .25 : 1));
+      obj.updateMatrix();grupo.setMatrixAt(i,obj.matrix);
+    });grupo.instanceMatrix.needsUpdate=true;grupo.computeBoundingSphere();grupo.castShadow=true;grupo.receiveShadow=true;
+    scene.add(grupo);instancias.add(grupo);
+  }
+  // Uma base contínua ancora a paisagem até no perfil sem sombras; não são ilhas flutuantes.
+  const margem = mat(new T.Color(tema.externo).lerp(new T.Color(tema.grama), .32).getHex(), .95);
+  for (const lado of [-1,1]) {
+    const vertical=mesh(geom(new T.PlaneGeometry(.16,1.38)),margem,scene,lado*.616,-.010,0);
+    vertical.rotation.x=-Math.PI/2;
+    const horizontal=mesh(geom(new T.PlaneGeometry(1.07,.16)),margem,scene,0,-.010,lado*.616);
+    horizontal.rotation.x=-Math.PI/2;
+  }
+  if (familia === "urbano") {
+    instanciar(tr,bordaPaisagem,0,2.1);instanciar(tel,telhado,0,2.1);
+  } else if (familia === "deserto" || familia === "frio") instanciar(copaGeo,arvore,0,1.65);
+  else { instanciar(caixaBase,tronco,.48,.48,true);instanciar(copaGeo,arvore,.48,1.4); }
+
   const centro = new T.Group(); scene.add(centro);
-  const concreto = mat(pista === "cafe" ? 0xaf8d66 : pista === "brinquedo" ? 0x376f8b : 0x687d75);
-  cubo(centro, concreto, 0, -.001, 0, .245, .003, .122);
-  if (pista === "oficina") {
-    // Boxes alinhados com a reta, portas escuras e coberturas contrastantes.
-    for (let i = -1; i <= 1; i++) {
-      cubo(centro, escuro, i * .067, .014, .015, .054, .029, .065);
-      cubo(centro, telhado, i * .067, .031, .015, .057, .008, .072);
-      cubo(centro, branco, i * .067, .013, -.018, .037, .020, .002);
-    }
-  } else if (pista === "cafe") {
-    const toldoVermelho = mat(0xb7562d);
-    for (const x of [-.071, .071]) {
-      cubo(centro, bordaPaisagem, x, .014, 0, .056, .028, .077);
-      for (let i = -2; i <= 2; i++) cubo(centro, i % 2 ? telhado : toldoVermelho, x + .014*i, .031, 0, .014, .008, .090);
-    }
-  } else {
-    const azul = mat(0x1f8ac1), magenta = mat(0xda587d);
-    for (let i = -2; i <= 2; i++) {
-      const altura = .018 + .008 * (2 - Math.abs(i));
-      const bloco = cubo(centro, i % 2 ? azul : magenta, i * .046, altura / 2, .017 * (i % 2), .039, altura, .051);
-      bloco.rotation.y = i * .16;
+  const concreto = painel("pedra", corParede, .92, false);
+  cubo(centro, concreto, 0, -.001, 0, .225, .003, .125);
+  // Pit lane cenográfica dentro do miolo; não cria outra pista ou regra de pneu.
+  const boxPista = mesh(geom(new T.PlaneGeometry(.214, .038)), painel("pedra", 0x39444d, .88, false), centro, 0, .001, -.039);
+  boxPista.rotation.x = -Math.PI / 2;
+  for (const lado of [-1,1]) cubo(centro, branco, 0, .002, -.039 + lado*.016, .207, .001, .0018);
+  for (let i = -1; i <= 1; i++) {
+    if (familia !== "garagem" && i === 1) {
+      const marco = mesh(geom(geometriaMarcoMicro(familia)), telhado, centro, .069, 0, .025);
+      marco.scale.set(.040, .067, .040); marco.castShadow = true;
+    } else {
+      box(centro, i * .069, .025, .055, .049, familia === "urbano" ? .050 : .041);
+      cubo(centro, branco, i*.069, .003, -.013, .045, .001, .002);
     }
   }
   // Três placas dão referência de setor sem colocar HUD em cima da pista.
@@ -199,35 +274,22 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
   }
   const grid = new T.Group();
   const pgrid = vertice(MICRO_LARGADA + .105, -b - .037, 0);
-  grid.position.set(pgrid[0], 0, pgrid[2]); scene.add(grid);
+  grid.position.set(pgrid[0], -.004, pgrid[2]); scene.add(grid);
   cubo(grid, escuro, 0, .015, 0, .050, .033, .018);
   cubo(grid, telhado, 0, .034, 0, .064, .007, .023);
 
-  const pneu = mat(0x111820, .94), aro = mat(0x677783, .38), cockpit = mat(0x172639, .4);
-  const motor = mat(0x354355, .55), faixo = mat(0xffffff, .42);
+  const pneu = mat(0x111820, .94), aro = painel("metal", 0x818c96, .45), cockpit = mat(0x172639, .75), capacete = mat(0xd5e5ef, .42);
   const sombra = basico(0x04090a, .30), turbo = basico(0x7dd3fc, .68), poeira = basico(0xcbb991, .47);
-  const pneuGeo = geom(new T.CylinderGeometry(1, 1, 1, 12));
   const sombraGeo = geom(new T.CircleGeometry(1, 16));
+  const monoposto = geometriaMonopostoMicro(); Object.values(monoposto).forEach(geom);
   const carros = cores.map(cor => {
     const porta = new T.Group(); scene.add(porta);
     const modelo = new T.Group(); porta.add(modelo);
-    const corpo = mat(cor, .42);
+    const corpo = painel("metal", cor, .55, false);
     const disco = mesh(sombraGeo, sombra, porta, -.002, .0045, .004);
     disco.scale.set(.028, .017, 1); disco.rotation.x = -Math.PI / 2;
-    cubo(modelo, motor, -.004, .008, 0, .036, .011, .019);
-    cubo(modelo, corpo, -.006, .0165, 0, .024, .013, .019);
-    const nariz = mesh(cone, corpo, modelo, .012, .014, 0);
-    nariz.rotation.z = -Math.PI / 2; nariz.scale.set(.009, .027, .009);
-    cubo(modelo, cockpit, -.003, .023, 0, .013, .011, .010);
-    cubo(modelo, faixo, -.003, .029, 0, .004, .003, .004);
-    cubo(modelo, corpo, -.025, .021, 0, .009, .006, .034);
-    cubo(modelo, corpo, .024, .009, 0, .008, .005, .033);
-    for (const eixo of [-.016, .013]) for (const lado of [-1, 1]) {
-      const z = lado * .014;
-      const roda = mesh(pneuGeo, pneu, modelo, eixo, .009, z);
-      roda.scale.set(.009, .008, .009); roda.rotation.x = Math.PI / 2;
-      const tampo = mesh(pneuGeo, aro, modelo, eixo, .009, z + lado * .0041);
-      tampo.scale.set(.0045, .0012, .0045); tampo.rotation.x = Math.PI / 2;
+    for (const [g, m] of [[monoposto.corpo, corpo], [monoposto.escuro, cockpit], [monoposto.capacete, capacete], [monoposto.pneus, pneu], [monoposto.aros, aro]] as const) {
+      const o = mesh(g, m, modelo, 0, 0, 0); o.castShadow = true;
     }
     const fogo = mesh(cone, turbo, porta, -.039, .007, 0);
     fogo.rotation.z = Math.PI / 2; fogo.scale.set(.006, .027, .006);
@@ -256,7 +318,7 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
   }); } catch { pos = null; }
   const reiniciarMedicao = () => { ultimoQuadro = 0; };
   const perder = () => { tela.hidden = true; reiniciarMedicao(); };
-  const voltar = () => { reiniciarMedicao(); };
+  const voltar = () => { reiniciarMedicao(); if (!morto) renovarMapas(); };
   tela.addEventListener("webglcontextlost", perder);
   tela.addEventListener("webglcontextrestored", voltar);
   document.addEventListener("visibilitychange", reiniciarMedicao);
@@ -306,7 +368,9 @@ export function criarVisualMicro3d(caixa: HTMLElement, pista: PistaMicro, cores:
       tela.removeEventListener("webglcontextrestored", voltar);
       document.removeEventListener("visibilitychange", reiniciarMedicao);
       pos?.destruir(); sol.shadow.dispose();
+      instancias.forEach(m => m.dispose()); instancias.clear();
       geometrias.forEach(g => g.dispose()); materiais.forEach(m => m.dispose());
+      banco.forEach(e => e.handle.destruir()); banco.clear();
       nord.destruir();
     },
   };

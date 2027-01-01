@@ -1,6 +1,6 @@
 # RN-01 / SPEC-41 E005 — Inventário dos ativos Games
 
-**Preparação, não gate liberado.** `manifesto.json` é diagnóstico de 48 artefatos observados no build da base `69a7525`, 4.017.542 bytes canônicos. 34 JPEGs ainda não têm origem demonstrada; 14 entradas têm origem identificada (marca própria, SVG 1945 e fonte OFL), não completaram todos os campos de aceite. O atlas fonte de Wilddraw é pinado no teste vigente, mas não apareceu como mídia distribuída neste build. Nenhum arquivo novo de arte foi adicionado. O gate de catálogo e JS/CSS não foi modificado.
+**Preparação, não gate liberado.** `manifesto.json` é diagnóstico de 48 artefatos observados no build do candidato equivalente à base `d6bf060`, 4.017.542 bytes canônicos. 34 JPEGs ainda não têm origem demonstrada; 14 entradas têm origem identificada (marca própria, SVG 1945 e fonte OFL), não completaram todos os campos de aceite. O atlas fonte de Wilddraw é pinado no teste vigente, mas não apareceu como mídia distribuída neste build. Nenhum arquivo novo de arte foi adicionado. O gate de catálogo e JS/CSS não foi modificado.
 
 ## Reproduzir
 
