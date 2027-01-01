@@ -153,3 +153,10 @@ commands.allow = ["smart_ler"]
 identifier = "allow-perifericos"
 description = "Pergunta ao Windows quais mouses, teclados e saídas e entradas de áudio estão ligados, por onde e se algum tem problema. Não troca, instala nem desliga nada."
 commands.allow = ["perifericos_ler"]
+
+# Gerenciador de processos, parte 1 (SPEC-40 E035): os processos abertos, só para ler.
+
+[[permission]]
+identifier = "allow-processos"
+description = "Pergunta ao Windows quais processos estão abertos, a memória e o tempo de processador de cada um. Não encerra nem muda nada."
+commands.allow = ["processos_ler"]

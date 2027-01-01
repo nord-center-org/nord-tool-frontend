@@ -15,7 +15,8 @@
     "topo": { "etapa": "E042", "nome": "Fixar janela no topo", "permissoes": ["atalho", "janelas"] },
     "rede": { "etapa": "E092", "nome": "Teste de rede", "permissoes": ["rede"] },
     "smart": { "etapa": "E053", "nome": "Saúde dos discos", "permissoes": ["sistema.ler"] },
-    "perifericos": { "etapa": "E066", "nome": "Periféricos", "permissoes": ["sistema.ler"] }
+    "perifericos": { "etapa": "E066", "nome": "Periféricos", "permissoes": ["sistema.ler"] },
+    "processos": { "etapa": "E035", "nome": "Processos", "permissoes": ["sistema.ler"] }
   },
   "motores": []
 }

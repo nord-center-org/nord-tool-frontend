@@ -334,6 +334,7 @@ src/react-app/utils/notasPlanta.test.ts
 src/react-app/utils/capasImagem.test.ts
 src/react-app/utils/caixaPdf.test.ts
 src/react-app/utils/perifericos.test.ts
+src/react-app/utils/processos.test.ts
 src/react-app/utils/textoLimpo.test.ts
 src/react-app/utils/editorCodigo.test.ts
 src/react-app/utils/csvSql.test.ts
