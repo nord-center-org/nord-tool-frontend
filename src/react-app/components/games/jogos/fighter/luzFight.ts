@@ -36,3 +36,40 @@ export function deslocamentoFight(posicoes:readonly number[],camada:1|2){
  const validas=posicoes.filter(Number.isFinite),media=validas.length?validas.reduce((s,x)=>s+Math.max(-1,Math.min(1,x)),0)/validas.length:0;
  return -media*(camada===1?.34:.69);
 }
+
+/** Chão de suporte das decorações: centro opaco, bordas esmaecidas e desenho próprio.
+ * A máscara só tem função visual; não participa de colisão nem do ring-out. */
+export function pixelsChaoFight(arena:ArenaFight){
+ const c=CLIMAS_FIGHT[arena],[w,h]=TAM_CLIMA_FIGHT,r=criarRuido(c.semente+301,.064,4),p=new Uint8Array(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const u=x/(w-1)*2-1,v=y/(h-1)*2-1,d=Math.hypot(u,v),n=r(x,y),i=(y*w+x)*4;
+  // Centros da arquitetura e pedras ficam no interior opaco, transição gradual sem recorte retangular.
+  const a=clamp((1-d)/.34),mascara=a*a*(3-2*a),ondula=Math.sin(x*.21+y*.14+n*3);
+  const detalhe=arena==="industria"?Math.sin(x*.36)*Math.sin(y*.31):arena==="glaciar"?Math.abs(ondula)*.6:ondula*.3;
+  const veia=arena==="vulcao"&&Math.abs(ondula)<.05?16:0;
+  for(let k=0;k<3;k++){p[i+k]=byte(c.perto[k]*(.94+n*.11)+c.longe[k]*.22+detalhe*7+veia*(c.halo[k]/255));}
+  p[i+3]=byte(mascara*255);
+ }
+ return p;
+}
+export const TAM_FACHO_FIGHT=72;
+/** Iluminação de contato projetada no piso; baixa opacidade para não cobrir linhas. */
+export function pixelsFachoFight(arena:ArenaFight){
+ const c=CLIMAS_FIGHT[arena],n=TAM_FACHO_FIGHT,p=new Uint8Array(n*n*4);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const u=x/(n-1),v=y/(n-1),i=(y*n+x)*4;
+  const foco=(a:number,b:number)=>Math.exp(-((u-a)**2*18+(v-b)**2*12));
+  const l=foco(.25,.70),r=foco(.76,.25),borda=clamp(Math.min(u,v,1-u,1-v)*8);
+  for(let k=0;k<3;k++)p[i+k]=byte((c.halo[k]*l+c.horizonte[k]*r)/Math.max(.001,l+r));
+  p[i+3]=byte(Math.min(.24,(l*.17+r*.19)*borda)*255);
+ }
+ return p;
+}
+
+export const TAM_SOMBRA_FIGHT=48;
+/** Contato difuso: exclusivamente decorativo, reutilizado por toda a arquitetura. */
+export function pixelsSombraFight(){
+ const n=TAM_SOMBRA_FIGHT,p=new Uint8Array(n*n*4);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const d=Math.hypot(x/(n-1)*2-1,y/(n-1)*2-1),i=(y*n+x)*4;p[i+3]=byte(Math.pow(clamp(1-d),1.6)*175);}
+ return p;
+}

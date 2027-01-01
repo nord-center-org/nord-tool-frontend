@@ -1,0 +1,5 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {caixaDungeon,nomeDungeon,sobreposicoesDungeon,type CaixaDungeon} from "./visualDungeon.ts";
+test("nomes compactos e homônimos sem Pn/login",()=>{const v=[{nome:"Helena Silva"},{nome:"Helena Silva"},{nome:"example@invalid"},{nome:"P4"}];assert.equal(nomeDungeon(v,0),"Helena Silva · 1");assert.equal(nomeDungeon(v,1),"Helena Silva · 2");assert.equal(nomeDungeon(v,2),"Jogador · 1");assert.equal(nomeDungeon(v,3),"Jogador · 2");});
+test("oito marcas próximas cabem na sala e respeitam minimapa, faixa e cabeçalho",()=>{for(const [w,h]of [[382,247],[560,362],[1224,792]]){const b:CaixaDungeon[]=[{x:w-44,y:31,largura:80,altura:58},{x:60,y:14,largura:112,altura:24},{x:w/2,y:h*.22,largura:w*.65,altura:26}],cs:CaixaDungeon[]=[];for(let i=0;i<8;i++){const c=caixaDungeon(w/2,h/2,136,w,h,[...b,...cs]);assert.ok(c.x-c.largura/2>=0&&c.x+c.largura/2<=w&&c.y-c.altura/2>=0&&c.y+c.altura/2<=h);cs.push(c);}assert.equal(sobreposicoesDungeon(cs,b),0);}});

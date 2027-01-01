@@ -2,7 +2,7 @@ import * as T from "three";
 import { criarNordRender } from "../../render/nordRender";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { ArenaFight, EstadoFight, Lutador } from "@/react-app/utils/games/arenaFighter";
-import { CLIMAS_FIGHT, TAM_CLIMA_FIGHT, pixelsClimaFight, deslocamentoFight } from "./luzFight";
+import { CLIMAS_FIGHT, TAM_CLIMA_FIGHT, pixelsClimaFight, deslocamentoFight, pixelsChaoFight, pixelsFachoFight, TAM_FACHO_FIGHT, pixelsSombraFight, TAM_SOMBRA_FIGHT } from "./luzFight";
 import { CORES_JOGADORES } from "../../central/sprites";
 
 const TEMAS = {
@@ -114,7 +114,7 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
 
   // Cenários com geometria própria, fora da área útil: não simulam colisões.
   const fundo = grupo(cena);
-  malha(fundo,box,pedra,0,-2.35,-7,46,.5,24);
+  // O plano de suporte recebe máscara de névoa própria abaixo, sem o antigo retângulo sólido.
   for (let i=0;i<11;i++) {
     const x = (i-5)*2.1;
     const h = 1.4 + ((i*7)%8)*.31;
@@ -177,10 +177,23 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
   // Paisagem em três planos atrás da arquitetura. Parallax óptico sem alterar câmera ou hitbox.
   const texturas:T.DataTexture[]=[],camadas:T.Mesh[]=[];
   const fundoQuadro=g(new T.PlaneGeometry(1,1));
+  function texturaProcedural(px:Uint8Array,w:number,h:number){
+    const tex=new T.DataTexture(px,w,h,T.RGBAFormat);tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;texturas.push(tex);return tex;
+  }
+  const suporteMat=new T.MeshBasicMaterial({map:texturaProcedural(pixelsChaoFight(arena),...TAM_CLIMA_FIGHT),transparent:true,depthWrite:false,fog:false,toneMapped:false});materiais.add(suporteMat);
+  // Mesma cota de apoio das decorações; a névoa faz desaparecer o retângulo distante.
+  const suporte=malha(cena,fundoQuadro,suporteMat,0,-1.82,-1.6,27,22,1);suporte.rotation.x=-Math.PI/2;suporte.renderOrder=-2;
+  const contatoMat=new T.MeshBasicMaterial({map:texturaProcedural(pixelsSombraFight(),TAM_SOMBRA_FIGHT,TAM_SOMBRA_FIGHT),transparent:true,depthWrite:false,fog:false,toneMapped:false});materiais.add(contatoMat);
+  const contato=(x:number,z:number,sx:number,sz:number)=>{const m=malha(cena,fundoQuadro,contatoMat,x,-1.81,z,sx,sz,1);m.rotation.x=-Math.PI/2;m.renderOrder=-1;};
+  contato(0,0,13,10);
+  for(const lado of [-1,1])contato(lado*5.45,-4.6,1.7,1.6);
+  for(let i=0;i<11;i++)contato((i-5)*2.1,-7.5,2.6,1.9);
+  for(let i=0;i<14;i++){const lado=i%2===0?-1:1;contato(lado*(5.8+(i%4)*.49),(i-6.5)*.86,.97,.83);}
+  const fachoMat=new T.MeshBasicMaterial({map:texturaProcedural(pixelsFachoFight(arena),TAM_FACHO_FIGHT,TAM_FACHO_FIGHT),transparent:true,depthWrite:false,fog:false,toneMapped:false});materiais.add(fachoMat);
+  const facho=malha(cena,fundoQuadro,fachoMat,0,.004,0,10.1,7.5,1);facho.rotation.x=-Math.PI/2;facho.renderOrder=-1;
   const visada=new T.Vector3();camera.getWorldDirection(visada);
   for(const i of [0,1,2] as const){
-    const tex=new T.DataTexture(pixelsClimaFight(arena,i),...TAM_CLIMA_FIGHT,T.RGBAFormat);
-    tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;texturas.push(tex);
+    const tex=texturaProcedural(pixelsClimaFight(arena,i),...TAM_CLIMA_FIGHT);
     const m=new T.MeshBasicMaterial({map:tex,alphaTest:i===0?0:.3,depthWrite:true,fog:false,toneMapped:false});materiais.add(m);
     const obj=new T.Mesh(fundoQuadro,m);obj.quaternion.copy(camera.quaternion);obj.position.copy(camera.position).addScaledVector(visada,53-i*5);obj.scale.set(40,24,1);obj.renderOrder=-5+i;cena.add(obj);camadas.push(obj);
   }
