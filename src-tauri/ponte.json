@@ -14,7 +14,8 @@
     "wifi": { "etapa": "E091", "nome": "Analisador de Wi-Fi", "permissoes": ["sistema.ler"] },
     "topo": { "etapa": "E042", "nome": "Fixar janela no topo", "permissoes": ["atalho", "janelas"] },
     "rede": { "etapa": "E092", "nome": "Teste de rede", "permissoes": ["rede"] },
-    "smart": { "etapa": "E053", "nome": "Saúde dos discos", "permissoes": ["sistema.ler"] }
+    "smart": { "etapa": "E053", "nome": "Saúde dos discos", "permissoes": ["sistema.ler"] },
+    "perifericos": { "etapa": "E066", "nome": "Periféricos", "permissoes": ["sistema.ler"] }
   },
   "motores": []
 }
