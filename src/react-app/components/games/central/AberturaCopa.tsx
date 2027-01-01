@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bot, Gamepad2, Trophy, User } from "lucide-react";
 import { som } from "@/react-app/components/games/audio/sintetizador";
-import { CAPAS_JOGOS } from "@/react-app/utils/games/capasJogos";
+import { arteComVersao, CAPAS_JOGOS } from "@/react-app/utils/games/capasJogos";
+import { JOGOS } from "@/react-app/utils/games/catalogo";
+import { CapaProcedural } from "./CapaJogo";
 import { usePadsDaCopa } from "./padsDaCopa";
 import { carregarConfigCache, lerGamepad, gamepadDoP1 } from "@/react-app/components/games/entrada/entrada";
 import type { PadConectado } from "./ConfigCopa";
@@ -33,9 +35,11 @@ const ESTILO = `
 const fundo = "fixed inset-0 z-[110] overflow-hidden bg-[radial-gradient(circle_at_50%_0%,#78350f_0%,#0f172a_55%,#020617_100%)] text-white";
 
 function Capa({ id, nome, className = "" }: { id: string; nome: string; className?: string }) {
-  const url = CAPAS_JOGOS[id];
+  const url = arteComVersao(CAPAS_JOGOS[id]);
+  const [falhou, setFalhou] = useState<string | null>(null);
+  const jogo = JOGOS.find(j => j.id === id);
   return <div className={"relative overflow-hidden rounded-xl border border-amber-200/30 bg-slate-800 " + className}>
-    {url && <img src={url} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+    {url && falhou !== url ? <img src={url} onError={() => setFalhou(url)} alt="" className="absolute inset-0 h-full w-full object-cover" /> : jogo && <CapaProcedural jogo={jogo} className="absolute inset-0 h-full w-full" />}
     <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2 pb-1.5 pt-6 text-left text-xs font-black uppercase leading-tight sm:text-sm">{nome}</span>
   </div>;
 }

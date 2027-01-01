@@ -87,8 +87,9 @@
 @keyframes mk-trilho{to{translate:-50% 0}}
 @keyframes mk-nome-kart{from{opacity:0;translate:0 8px;scale:1.2}to{opacity:1;translate:0 0;scale:1}}
 
-.mk-vitrine__cena img{display:none;width:100%;height:100%;object-fit:contain}
-.mk-vitrine__cena[data-fallback=true] img{display:block}
+.mk-vitrine__capa{display:none;width:100%;height:100%}
+.mk-vitrine__capa img,.mk-vitrine__capa canvas{display:block;width:100%;height:100%;object-fit:contain}
+.mk-vitrine__cena[data-fallback=true] .mk-vitrine__capa{display:block}
 @media(prefers-reduced-motion:reduce){
   .mk-intro,.mk-velocidade{display:none}
   .mk-selo,.mk-titulo h1 span,.mk-xadrez,.mk-chamada,.mk-posicao,.mk-rodape,.mk-vitrine,.mk-ficha strong,.mk-pistas,.mk-pistas__trilho{animation:none;opacity:1;translate:none;rotate:none;scale:1}

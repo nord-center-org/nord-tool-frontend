@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import * as THREE from "three";
 import { ArrowLeftToLine, Radio, Settings2, UsersRound } from "lucide-react";
 import { DESEMPENHO_KART, PISTAS_KART_IDS } from "@/react-app/utils/games/kart";
-import { CAPAS_JOGOS } from "@/react-app/utils/games/capasJogos";
+import { arteComVersao, CAPAS_JOGOS } from "@/react-app/utils/games/capasJogos";
+import { JOGOS } from "@/react-app/utils/games/catalogo";
+import { CapaProcedural } from "../../central/CapaJogo";
 import { CORES_JOGADORES } from "../../central/sprites";
 import { MODELOS_KART, criarFabricaKarts } from "./modelosKart";
 import { DESCRICAO_PISTA, PISTAS_KART, miniaturaPista, texturaCaixa } from "./motorKart";
@@ -23,6 +25,7 @@ const RISCOS = Array.from({ length: 14 }, (_v, i) => ({ "--y": `${(i * 37) % 100
  */
 function Vitrine({ aoTrocar }: { aoTrocar: (indice: number) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
+  const [capaFalhou, setCapaFalhou] = useState(false);
   const trocar = useRef(aoTrocar);
   trocar.current = aoTrocar;
   useEffect(() => {
@@ -126,7 +129,7 @@ function Vitrine({ aoTrocar }: { aoTrocar: (indice: number) => void }) {
     if (!reduzido) quadro = requestAnimationFrame(laco);
     return () => { cancelAnimationFrame(quadro); obs.disconnect(); descartar.forEach(d => d.dispose()); renderer.dispose(); renderer.domElement.remove(); };
   }, []);
-  return <div ref={caixa} className="mk-vitrine__cena" aria-hidden="true"><img alt="" src={CAPAS_JOGOS.kart} /></div>;
+  return <div ref={caixa} className="mk-vitrine__cena" aria-hidden="true"><div className="mk-vitrine__capa">{CAPAS_JOGOS.kart && !capaFalhou ? <img alt="" src={arteComVersao(CAPAS_JOGOS.kart)} onError={() => setCapaFalhou(true)} /> : <CapaProcedural jogo={JOGOS.find(j => j.id === "kart")!} />}</div></div>;
 }
 
 /** Menu próprio do Nord Kart: grid de largada, vitrine 3D do kart, faixa de pistas e abertura com semáforo. */
