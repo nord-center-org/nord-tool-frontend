@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Bookmark, Camera, Download, FolderOpen, GraduationCap, Repeat, Trash2 } from "lucide-react";
 
 import { baixarArquivo, nomeDeArquivo } from "@/react-app/utils/baixarArquivo";
+import { tabelaEmPdf, type Coluna } from "@/react-app/utils/tabelaExportar";
 import {
   VELOCIDADE_MAX, VELOCIDADE_MIN, adicionarMarcador, ajustarVelocidade, chaveDoArquivo, formatarTempo, guardarMarcadores, lerMarcadores,
   marcadoresEmCsv, montarTrecho, passoDoTrecho, type Marcador, type Trecho,
 } from "@/react-app/utils/playerEstudo";
+
+const COLUNAS_MARCADORES: Coluna[] = [{ titulo: "Tempo", peso: 0.8 }, { titulo: "Segundos", tipo: "numero", peso: 0.8 }, { titulo: "Nome", peso: 4 }];
 
 /** Player de estudo (SPEC-40 E074): velocidade fina, trecho A-B, marcadores e captura de quadro, no próprio aparelho. */
 export default function FerramentaPlayerEstudo() {
@@ -75,6 +78,14 @@ export default function FerramentaPlayerEstudo() {
     return () => window.removeEventListener("keydown", tecla);
   }, []);
 
+  const baixarMarcadores = async (tipo: "pdf" | "xlsx" | "csv") => {
+    if (!arquivo) return;
+    const base = `${nomeDeArquivo(arquivo.nome.replace(/\.[^.]+$/, ""), "marcadores")}-marcadores`;
+    const linhas = marcadores.map(m => [formatarTempo(m.tempo), m.tempo, m.nome]);
+    if (tipo === "csv") baixarArquivo(new File([marcadoresEmCsv(marcadores)], `${base}.csv`, { type: "text/csv" }));
+    else if (tipo === "pdf") baixarArquivo(new File([(await tabelaEmPdf("Marcadores", arquivo.nome, COLUNAS_MARCADORES, linhas)) as Uint8Array<ArrayBuffer>], `${base}.pdf`, { type: "application/pdf" }));
+    else { const m = await import("@/react-app/utils/tabelaXlsx"); baixarArquivo(new File([m.tabelaEmXlsx("Marcadores", `Marcadores de ${arquivo.nome}`, COLUNAS_MARCADORES, linhas)], `${base}.xlsx`, { type: m.XLSX_MIME })); }
+  };
   const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40";
   return (
     <div className="flex flex-col gap-3 py-4">
@@ -127,9 +138,11 @@ export default function FerramentaPlayerEstudo() {
               ))}
             </ul>
             {marcadores.length > 0 && (
-              <button type="button" className={`${botao} mt-2`} onClick={() => baixarArquivo(new File([marcadoresEmCsv(marcadores)], `${nomeDeArquivo(arquivo.nome.replace(/\.[^.]+$/, ""), "marcadores")}-marcadores.csv`, { type: "text/csv" }))}>
-                <Download className="h-4 w-4" />Baixar marcadores (CSV)
-              </button>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {(["pdf", "xlsx", "csv"] as const).map(t => (
+                  <button key={t} type="button" className={botao} onClick={() => void baixarMarcadores(t)}><Download className="h-4 w-4" />{t.toUpperCase()}</button>
+                ))}
+              </div>
             )}
             <p className="mt-2 text-xs text-slate-400">Os marcadores ficam guardados só neste aparelho e voltam quando você abre o mesmo arquivo.</p>
           </section>
