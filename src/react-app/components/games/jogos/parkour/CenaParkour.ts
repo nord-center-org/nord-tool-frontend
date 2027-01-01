@@ -1,4 +1,5 @@
 import * as T from "three";
+import { criarNordRender } from "../../render/nordRender";
 import { CORES_CABELO, PELES } from "@/react-app/utils/avatar";
 import type { CursoParkour, EstadoParkour } from "@/react-app/utils/games/parkour";
 import { CORES_JOGADORES } from "../../central/sprites";
@@ -23,11 +24,9 @@ export function interpolarParkour(p: {x: number; altura: number; penalidade: num
 }
 
 export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, vagas: VagaJogo[], curso: CursoParkour) {
-  let render: T.WebGLRenderer;
-  try { render = new T.WebGLRenderer({ antialias: true, powerPreference: "low-power" }); }
-  catch { return null; }
-
-  const tela = render.domElement;
+  const renderer=criarNordRender({antialias:true,powerPreference:"low-power",sombras:false,exposicao:1.1,orcamentoPixels:1_130_000,escalaMaxima:1.6});
+  if(!renderer)return null;
+  const nord=renderer,render=nord.renderer,tela=nord.tela;
   tela.style.cssText = canvas.style.cssText;
   tela.setAttribute("aria-hidden","true");
   caixa.insertBefore(tela, canvas);
@@ -36,9 +35,6 @@ export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, 
   // A projeção permanece frontal: donos de vagas veem exatamente o mesmo X e a mesma altura em 2D e 3D.
   const camera = new T.OrthographicCamera(0,1,0,-1,.1,4000);
   camera.position.z = 2000;
-  render.outputColorSpace = T.SRGBColorSpace;
-  render.toneMapping = T.ACESFilmicToneMapping;
-  render.toneMappingExposure = 1.1;
   const sol = new T.DirectionalLight("#ffdebc", 2.65);
   sol.position.set(-2,4,7);
   const fill = new T.DirectionalLight("#7dd8ff", .9);
@@ -116,7 +112,7 @@ export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, 
       anterior: 0, toque: 0, ciclo: i*.65, giro: Math.PI*.41 };
   });
   const lotes: T.InstancedMesh[] = [];
-  let w=1,h=1, falhou=false, fase=0, pistaRef="";
+  let w=1,h=1, fase=0, pistaRef="";
   function descartarPistas() {
     for (const lote of lotes.splice(0)) {
       lote.removeFromParent(); lote.dispose();
@@ -230,21 +226,20 @@ export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, 
       }
     });
   }
-  const perda=(ev:Event)=>{ev.preventDefault();falhou=true;tela.style.display="none";};
-  tela.addEventListener("webglcontextlost",perda);
   return {
     redimensionar(largura:number,altura:number){
-      if(falhou)return;w=largura;h=altura;pistaRef="";
+      w=largura;h=altura;pistaRef="";
       camera.right=w;camera.bottom=-h;camera.updateProjectionMatrix();
-      render.setPixelRatio(Math.min(w<570?1.25:1.6,window.devicePixelRatio||1));
-      render.setSize(w,h);
+      tela.style.width=w+"px";tela.style.height=h+"px";
+      if(!nord.contextoPerdido())nord.ajustar(w,h);
     },
     zerar(e:EstadoParkour|null){
       fase=0;
       grupos.forEach((g,i)=>{g.anterior=e?.jogadores[i]?.altura??0;g.toque=0;g.ciclo=i*.65;g.giro=Math.PI*.41;});
     },
     desenhar(e:EstadoParkour,antes:EstadoParkour|null,alfa:number,dt:number){
-      if(falhou)return false;
+      if(nord.contextoPerdido()){tela.style.display="none";return false;}
+      nord.ajustar(w,h,dt*1000);
       const ref=e.obstaculos.map(o=>o.x+o.tipo).join("/");
       if(pistaRef!==ref){encaixar(e);pistaRef=ref;}
       const delta=Math.max(0,Math.min(.05,dt));fase+=delta;
@@ -287,12 +282,11 @@ export function criarCenaParkour(caixa: HTMLElement, canvas: HTMLCanvasElement, 
         for(const roda of g.serra) if(roda.parent)roda.parent.rotation.z=-fase*4.8;
         g.checks.forEach((o,k)=>{o.material=p.checkpoint>=MARCAS_PARKOUR[k]?pousado:brilho;});
       });
-      render.render(cena,camera);return true;
+      const ok=nord.desenhar(cena,camera);tela.style.display=ok?"block":"none";return ok;
     },
     destruir(){
-      tela.removeEventListener("webglcontextlost",perda);
       descartarPistas();geometrias.forEach(o=>o.dispose());mats.forEach(m=>m.dispose());
-      render.dispose();render.forceContextLoss();tela.remove();
+      nord.destruir();render.forceContextLoss();
     },
   };
 }

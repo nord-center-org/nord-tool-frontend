@@ -69,6 +69,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/hardware": "No NordTool para Windows, as peças do computador, os discos e os programas instalados, só lendo, com exportação em HTML e CSV.",
   "/ferramentas/fixar-topo": "No NordTool para Windows, Win + Ctrl + T deixa a janela da frente sempre por cima das outras, e o mesmo atalho solta.",
   "/ferramentas/saude-pc": "No NordTool para Windows, disco, inicialização, atualizações e Defender numa tela, com o que pede atenção e o que fazer, só olhando.",
+  "/ferramentas/wifi": "No NordTool para Windows, as redes Wi-Fi ao redor com sinal, canal e segurança, e o canal menos disputado, só olhando.",
   "/ferramentas/editor-pdf": "Abre PDFs do aparelho para reorganizar páginas, inserir imagens de assinatura e baixar uma cópia.",
   "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
   "/organizacional/controle-chaves": "Quem retirou cada chave ou ferramenta, o que está em campo e o histórico.",
@@ -702,6 +703,14 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Quatro áreas", texto: "Disco, inicialização, atualizações e Defender aparecem com Tudo certo, Atenção ou Sem dados, e uma frase do que fazer. Funciona só no NordTool para Windows." },
       { titulo: "Só olha", texto: "A tela não muda nada no computador. Conferir de novo lê tudo outra vez, por exemplo depois de reiniciar." },
       ajudaNoCanto("Saúde do PC"),
+    ],
+  },
+  "/ferramentas/wifi": {
+    titulo: "Analisador de Wi-Fi",
+    passos: [
+      { titulo: "Redes ao redor", texto: "A lista mostra cada rede com o sinal, o canal, a faixa e a segurança; a sua aparece em verde. Procurar de novo faz uma busca nova, que leva alguns segundos. Funciona só no NordTool para Windows." },
+      { titulo: "Canal menos disputado", texto: "O quadro ao lado mostra quanto cada canal está ocupado pelas redes vizinhas. Se valer a pena, a dica diz para qual canal trocar nas configurações do seu roteador." },
+      ajudaNoCanto("Analisador de Wi-Fi"),
     ],
   },
   "/ferramentas/fixar-topo": {

@@ -11,6 +11,7 @@
     "hardware": { "etapa": "E051", "nome": "Painel de hardware", "permissoes": ["sistema.ler"] },
     "inventario": { "etapa": "E055", "nome": "Inventário do computador", "permissoes": ["sistema.ler"] },
     "saude": { "etapa": "E034", "nome": "Saúde do PC", "permissoes": ["sistema.ler"] },
+    "wifi": { "etapa": "E091", "nome": "Analisador de Wi-Fi", "permissoes": ["sistema.ler"] },
     "topo": { "etapa": "E042", "nome": "Fixar janela no topo", "permissoes": ["atalho", "janelas"] }
   },
   "motores": []

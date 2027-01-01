@@ -9,7 +9,7 @@ export interface EstadoParkour{passo:number;restante:number;modo:ModoParkour;cur
 export interface EntradaParkour{x:number;jump:boolean;dash:boolean}
 const CHECKS=[.3,.62,.88],OBSTACULOS:ObstaculoParkour[]=[{x:.18,tipo:"fosso"},{x:.36,tipo:"muro"},{x:.52,tipo:"serra"},{x:.69,tipo:"fosso"},{x:.84,tipo:"muro"}];
 export function criarEstadoParkour(op:{jogadores:number;modo:ModoParkour;curso:CursoParkour;bots?:(Dificuldade|null)[]}):EstadoParkour{return{passo:0,restante:PARKOUR_TEMPO,modo:op.modo,curso:op.curso,terminou:false,vencedor:null,obstaculos:OBSTACULOS.map(x=>({...x})),jogadores:Array.from({length:Math.max(1,Math.min(8,op.jogadores))},(_,id)=>({id,bot:op.bots?.[id]??null,x:0,altura:0,vy:0,velocidade:0,checkpoint:0,ultimaTerra:0,bufferSalto:0,dashAte:0,dashRecarga:0,penalidade:0,terminou:false,tempoChegada:null,pontos:0}))}}
-export function entradaParkour(d:Direcao|null,x:number|undefined,a:boolean,b:boolean):EntradaParkour{return{x:x??(d==="direita"?1:d==="esquerda"?-1:0),jump:a||d==="cima",dash:b}}
+export function entradaParkour(d:Direcao|null,x:number|undefined,a:boolean,b:boolean):EntradaParkour{return{x:x===undefined?(d==="direita"?1:d==="esquerda"?-1:0):Number.isFinite(x)?x:0,jump:a||d==="cima",dash:b}}
 const PERFIL_PARKOUR: Record<Dificuldade, { ritmo: number; antecipa: number; erro: number }> = {
   facil: { ritmo: .81, antecipa: 12, erro: 3 },
   medio: { ritmo: .92, antecipa: 14, erro: 2 },
@@ -50,7 +50,7 @@ const noChao=p.altura<=0.0001;if(noChao){p.altura=0;p.vy=0;p.ultimaTerra=e.passo
 if(p.bufferSalto>0&&(noChao||e.passo-p.ultimaTerra<=6)){p.vy=.018;p.bufferSalto=0;}
 if(input.dash&&p.dashRecarga<=e.passo){p.dashAte=e.passo+18;p.dashRecarga=e.passo+90;}
 p.vy-=.00065;p.altura=Math.max(0,p.altura+p.vy);
-const speed=input.x===0?.0012:Math.max(-.0008,Math.min(.0035,input.x*.0022));p.velocidade=speed*(p.dashAte>e.passo?2.5:1);const antes=p.x;p.x=Math.max(0,p.x+p.velocidade);
+const eixo=Number.isFinite(input.x)?input.x:0;const speed=eixo===0?.0012:Math.max(-.0008,Math.min(.0035,eixo*.0022));p.velocidade=speed*(p.dashAte>e.passo?2.5:1);const antes=p.x;p.x=Math.max(0,p.x+p.velocidade);
 for(const o of e.obstaculos){if(antes<=o.x&&p.x>=o.x&&p.altura<alturaObstaculo(o)){p.x=Math.max(p.checkpoint,o.x-.07);p.altura=0;p.vy=0;p.penalidade=120;p.pontos=Math.max(0,p.pontos-50);break;}}
 for(const c of CHECKS)if(antes<c&&p.x>=c)p.checkpoint=c;
 p.pontos+=Math.round(Math.max(0,p.velocidade)*10000);if(p.x>=1){p.x=1;p.terminou=true;p.tempoChegada=e.passo;p.pontos+=500;}
@@ -60,3 +60,10 @@ if(e.modo==="coop"&&e.jogadores.every(p=>p.terminou)){e.terminou=true;e.vencedor
 else if(e.modo!=="coop"&&fin.length){e.terminou=true;e.vencedor=fin[0].id;}
 else if(e.restante<=0){e.terminou=true;e.vencedor=[...e.jogadores].sort((a,b)=>b.x-a.x||b.pontos-a.pontos)[0]?.id??null;}
 return e;}
+
+/** O placar de avanço da simulação permanece; solo e coop não ganham vitória sem concluir o percurso. */
+export function resultadoParkour(e:EstadoParkour){
+ if(!e.terminou)return null;
+ const todos=e.jogadores.every(j=>j.terminou),coop=e.modo==="coop",solo=e.jogadores.length===1;
+ return {vencedor:(coop||solo)&&!todos?null:e.vencedor,vencedores:coop?(todos?e.jogadores.map(j=>j.id):[]):undefined,pontos:e.jogadores.map(j=>j.pontos)};
+}

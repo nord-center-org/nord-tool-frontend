@@ -128,6 +128,11 @@ description = "Lê, só para mostrar, o espaço dos discos, os programas que abr
 commands.allow = ["saude_ler"]
 
 [[permission]]
+identifier = "allow-wifi"
+description = "Lê, só para mostrar, as redes Wi-Fi ao redor com sinal, canal e segurança, sem conectar nem mudar nada."
+commands.allow = ["wifi_ler"]
+
+[[permission]]
 identifier = "allow-topo"
 description = "Mostra se o atalho Win+Ctrl+T está valendo e solta uma janela que o NordTool fixou por cima das outras."
 commands.allow = ["topo_estado", "topo_soltar"]

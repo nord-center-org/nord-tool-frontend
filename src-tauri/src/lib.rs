@@ -15,6 +15,7 @@ mod inventario;
 mod paleta;
 mod ponte;
 mod saude;
+mod wifi;
 mod topo;
 
 pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
@@ -101,6 +102,7 @@ pub fn run() {
             hardware::hardware_ler,
             inventario::inventario_ler,
             saude::saude_ler,
+            wifi::wifi_ler,
             topo::topo_estado,
             topo::topo_soltar
         ])
