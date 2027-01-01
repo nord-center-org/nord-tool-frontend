@@ -1,3 +1,4 @@
+import {faíscaPavio,luzDoPavio,pixelsLuzBatata,TAM_LUZ_BATATA} from "../../components/games/jogos/batata/luzBatata.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { encaixarBatata, nomeBatata, sobreposicoesBatata } from "../../components/games/jogos/batata/visualBatata.ts";
@@ -116,4 +117,20 @@ test("oito etiquetas coincidentes na borda não se sobrepõem nem cobrem o cabe�
     assert.equal(sobreposicoesBatata(caixas),0);
     assert.ok(caixas.slice(1).every(r=>r.x-r.largura/2>=0&&r.x+r.largura/2<=w&&r.y-r.altura/2>=0&&r.y+r.altura/2<=h));
   }
+});
+
+test("E179: luz do pavio cresce com urgência, reduz movimento sem apagar aviso",()=>{
+ const a=luzDoPavio(420,0.13,false),b=luzDoPavio(90,0.13,false),c=luzDoPavio(90,0.13,true);
+ assert.equal(a.urgencia,0);assert.ok(b.urgencia>a.urgencia&&b.brilho>a.brilho);
+ assert.equal(b.cor,"#ff8752");assert.equal(c.cor,b.cor);assert.equal(c.tremor,0);
+ assert.ok(Math.abs(b.tremor)<=.065);assert.equal(luzDoPavio(0,1,false).spark,false);
+ assert.equal(luzDoPavio(NaN,Infinity,false).spark,false);
+});
+test("E179: luz de piso e faíscas são determinísticas e não tocam RNG",()=>{
+ const original=Math.random;Math.random=()=>{throw new Error("RNG consumido")};
+ try{
+  const p=pixelsLuzBatata();assert.deepEqual(p,pixelsLuzBatata());assert.equal(p.length,TAM_LUZ_BATATA**2*4);
+  const centro=(48*TAM_LUZ_BATATA+48)*4;assert.ok(p[3]>p[centro+3]);
+  const s=faíscaPavio(4,2.1,.8);assert.deepEqual(s,faíscaPavio(4,2.1,.8));assert.ok(Math.hypot(s.x,s.z)<=.42&&s.y>=0);
+ } finally {Math.random=original;}
 });

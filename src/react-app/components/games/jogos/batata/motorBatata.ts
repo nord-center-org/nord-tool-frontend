@@ -1,3 +1,4 @@
+import { faíscaPavio, luzDoPavio } from "./luzBatata";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { BATATA_DASH_RECARGA, BATATA_TPS, direcaoBotBatata, passoBatata, criarEstadoBatata, type EstadoBatata, type EntradaBatata } from "@/react-app/utils/games/batataQuente";
@@ -23,6 +24,7 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
   canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:8px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
+  const reduzMovimento=window.matchMedia("(prefers-reduced-motion: reduce)");
   const palco = criarArenaBatata(caixa, vagas, canvas);
   let folhas: HTMLCanvasElement[] | undefined;
   let w = 1, h = 1, tempo = 0, estado: EstadoBatata | null = null;
@@ -93,6 +95,8 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
         ctx.strokeStyle = "#51d5e5"; ctx.lineWidth = 2; ctx.strokeRect(margemX,margemY,aw,ah);
         ctx.fillStyle = "#234658";
         for (let i=0;i<8;i++) for(let k=0;k<6;k++) if ((i+k)%2) ctx.fillRect(margemX+i*aw/8,margemY+k*ah/6,aw/8,ah/6);
+        const luz=ctx.createRadialGradient(w/2,h/2,aw*.1,w/2,h/2,Math.hypot(aw,ah)*.52);
+        luz.addColorStop(0,"rgba(42,163,192,.17)");luz.addColorStop(1,"rgba(3,10,24,.38)");ctx.fillStyle=luz;ctx.fillRect(margemX+1,margemY+1,aw-2,ah-2);
       }
 
       const fonte = w < 460 ? 11 : 13;
@@ -127,7 +131,11 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
           ctx.fillStyle = cor; ctx.beginPath(); ctx.ellipse(x,y,escala*.54,escala*.29,0,0,Math.PI*2); ctx.fill();
           desenharCorpo(ctx,folhas[i],face,movendo?"andando":"parado",tempo,x,y,Math.max(26,escala*2.2));
           if (e.portador === i) {
-            ctx.fillStyle = "#f5a94c"; ctx.beginPath(); ctx.ellipse(x,y-escala*2.4,7,4.5,-.38,0,Math.PI*2); ctx.fill();
+            const pav=luzDoPavio(e.pavio,tempo,reduzMovimento.matches),bx=x+pav.tremor*escala,by=y-escala*2.4;
+            ctx.fillStyle="#f5a94c";ctx.beginPath();ctx.ellipse(bx,by,7,4.5,-.38,0,Math.PI*2);ctx.fill();
+            ctx.strokeStyle="#99602b";ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(bx+2,by-3);ctx.lineTo(bx+4,by-9);ctx.stroke();
+            ctx.fillStyle=pav.cor;ctx.beginPath();ctx.arc(bx+4,by-9,2.1+pav.urgencia,0,Math.PI*2);ctx.fill();
+            if(pav.spark&&!reduzMovimento.matches)for(let k=0;k<4;k++){const s=faíscaPavio(k,tempo,pav.urgencia);ctx.beginPath();ctx.arc(bx+4+s.x*11,by-9-s.y*12,Math.max(.65,s.tamanho*22),0,Math.PI*2);ctx.fill();}
           }
         }
         const carga = 1 - Math.max(0,j.dashAte-e.passo) / BATATA_DASH_RECARGA;
