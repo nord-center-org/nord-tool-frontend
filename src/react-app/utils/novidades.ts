@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-visualizador-de-office",
+    data: "2027-01-01",
+    titulo: "Visualizador de Word, Excel e PowerPoint",
+    texto: "Ferramentas → Visualizador de Office abre documentos, planilhas e apresentações no próprio aparelho, no site, no app e no Exe, sem enviar o arquivo para lugar nenhum. É só para ler.",
+    onde: { rotulo: "Ferramentas → Visualizador de Office", caminho: "/ferramentas/visualizador-office" },
+  },
+  {
     id: "2027-01-01-saude-dos-discos",
     data: "2027-01-01",
     titulo: "Saúde dos discos e alerta de backup",
