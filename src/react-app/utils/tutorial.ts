@@ -81,6 +81,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/processos": "No NordTool para Windows, os programas abertos com uma frase do que cada um é, a memória e o processador, só olhando.",
   "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, só olhando.",
   "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
+  "/ferramentas/clipboard": "Guarde o que copiou para achar depois, cifrado neste aparelho, com prazo e sem senhas.",
   "/ferramentas/perfis": "Modo Engenharia, Dev e Edição: cada perfil junta as telas do NordTool e os programas do Windows que você usa juntos.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
@@ -796,6 +797,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
       ajudaNoCanto("Editor de código"),
+    ],
+  },
+  "/ferramentas/clipboard": {
+    titulo: "Histórico do clipboard",
+    passos: [
+      { titulo: "Guardar", texto: "Toque em Guardar o que está copiado, ou cole no campo e toque em Guardar. O que parece senha, código de acesso, chave ou número de cartão não é guardado." },
+      { titulo: "Achar e reusar", texto: "Busque pelo texto ou pela etiqueta e toque em Copiar para colar onde quiser. Fixe o que usa sempre: os fixados não vencem." },
+      { titulo: "Prazo e privacidade", texto: "Cada item vence no prazo escolhido (1, 7 ou 30 dias). Tudo fica cifrado só neste aparelho, na sua conta, e Apagar todo o histórico tira até os fixados." },
+      ajudaNoCanto("Histórico do clipboard"),
     ],
   },
   "/ferramentas/perfis": {
