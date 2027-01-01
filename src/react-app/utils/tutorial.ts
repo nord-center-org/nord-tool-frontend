@@ -767,6 +767,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Croqui", texto: "Croqui: linha e Croqui: retângulo desenham por cima da planta com dois cliques e mostram a medida. Baixar croqui gera um DXF novo só com os traços, para abrir no CAD; a planta original não muda." },
       { titulo: "Comparar revisões", texto: "Com uma planta aberta, Comparar com outra revisão sobrepõe as duas: cinza não mudou, vermelho saiu e verde entrou. Dá para esconder cada grupo, e a medição segue funcionando." },
       { titulo: "Medir", texto: "Em Distância, clique nos pontos e a soma aparece em cima. Em Área, o polígono fecha sozinho. O clique encosta na ponta mais próxima, e a medida sai na unidade do desenho." },
+      { titulo: "Notas e PDF", texto: "Nota põe um número no ponto clicado, com comentário e foto no painel. Guardar medida leva a distância ou a área para as notas. Baixar PDF gera a vista da tela e a lista das notas com as fotos." },
       ajudaNoCanto("Visualizador DXF"),
     ],
   },

@@ -30,7 +30,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/mapas-mentais", label: "Mapas mentais", icon: Network },
       { path: "/ferramentas/editor-pdf", label: "Editor de PDF", icon: FileText },
       { path: "/ferramentas/visualizador-office", label: "Visualizador de Office", icon: FileSpreadsheet, busca: "abrir word excel powerpoint docx xlsx xls ods csv pptx documento planilha apresentação slides ler" },
-      { path: "/ferramentas/visualizador-dxf", label: "Visualizador DXF", icon: PenTool, busca: "dxf planta cad autocad zwcad desenho camadas medir distância área obra projeto comparar revisão diferença versão croqui rascunho esboço" },
+      { path: "/ferramentas/visualizador-dxf", label: "Visualizador DXF", icon: PenTool, busca: "dxf planta cad autocad zwcad desenho camadas medir distância área obra projeto comparar revisão diferença versão croqui rascunho esboço nota comentário foto anotar pdf" },
       { path: "/ferramentas/visualizador-ifc", label: "Visualizador IFC", icon: Boxes, busca: "ifc bim modelo revit archicad propriedades elementos paredes pavimentos quantitativo obra projeto" },
       { path: "/ferramentas/editor-imagem", label: "Editor de imagem", icon: ImagePlus },
       { path: "/ferramentas/captura-anotada", label: "Captura anotada", icon: Monitor, busca: "captura de tela print screenshot printscreen recortar região janela anotar seta destaque marcar número copiar imagem win shift s" },

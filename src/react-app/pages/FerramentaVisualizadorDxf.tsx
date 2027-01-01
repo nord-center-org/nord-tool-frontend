@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as EventoPonteiro } from "react";
-import { Download, FolderOpen, GitCompare, Maximize, Minus, PenTool, Plus, RectangleHorizontal, Ruler, Slash, Trash2, Undo2, X } from "lucide-react";
+import { BookmarkPlus, Download, FolderOpen, GitCompare, Maximize, MessageSquarePlus, Minus, PenTool, Plus, RectangleHorizontal, Ruler, Slash, Trash2, Undo2, X } from "lucide-react";
 
+import PainelNotas, { COR_NOTA } from "@/react-app/components/dxf/PainelNotas";
 import { tamanhoLegivel } from "@/react-app/utils/explorador";
+import { MAX_NOTAS, montarPdfPlanta, proximoNumero, type Nota } from "@/react-app/utils/notasPlanta";
 import { baixarArquivo, nomeDeArquivo } from "@/react-app/utils/baixarArquivo";
 import { comparar } from "@/react-app/utils/dxfComparar";
 import { croquiEmDxf, pontosDoTraco, rotulo, totais, type Traco } from "@/react-app/utils/croqui";
 import { area, corAci, distancia, encostar, lerDxf, limites, pontas, pontosDoArco, type Desenho, type Entidade, type Ponto } from "@/react-app/utils/dxf";
 
 const TAMANHO_MAXIMO = 60 * 1024 * 1024;
-type Modo = "ver" | "distancia" | "area" | "croqui-linha" | "croqui-ret";
+type Modo = "ver" | "distancia" | "area" | "croqui-linha" | "croqui-ret" | "nota";
 const COR_CROQUI = "#ea580c";
 interface Vista { x: number; y: number; w: number; h: number }
 type Grupo = "iguais" | "sairam" | "entraram";
@@ -50,6 +52,8 @@ export default function FerramentaVisualizadorDxf() {
   const [revisao, setRevisao] = useState<{ nome: string; desenho: Desenho } | null>(null);
   const [gruposOcultos, setGruposOcultos] = useState<Set<Grupo>>(new Set());
   const [croqui, setCroqui] = useState<Traco[]>([]);
+  const [notas, setNotas] = useState<Nota[]>([]);
+  const [baixandoPdf, setBaixandoPdf] = useState(false);
   const arrasto = useRef<{ x: number; y: number; vista: Vista } | null>(null);
 
   const diferenca = useMemo(() => desenho && revisao ? comparar(desenho.entidades, revisao.desenho.entidades) : null, [desenho, revisao]);
@@ -76,7 +80,7 @@ export default function FerramentaVisualizadorDxf() {
   };
 
   const abrir = async (f: File) => {
-    setNome(f.name); setErro(null); setDesenho(null); setMedida([]); setOcultas(new Set()); setRevisao(null); setCroqui([]);
+    setNome(f.name); setErro(null); setDesenho(null); setMedida([]); setOcultas(new Set()); setRevisao(null); setCroqui([]); setNotas([]);
     if (!/\.dxf$/i.test(f.name)) { setErro(/\.dwg$/i.test(f.name) ? "DWG ainda não abre aqui. Exporte como DXF no AutoCAD ou no ZWCad e abra de novo." : "Escolha um arquivo .dxf."); return; }
     if (f.size > TAMANHO_MAXIMO) { setErro(`O arquivo tem ${tamanhoLegivel(f.size)}, e o visualizador abre até ${tamanhoLegivel(TAMANHO_MAXIMO)}.`); return; }
     try { const d = lerDxf(await f.text()); setDesenho(d); enquadrar(d.entidades); }
@@ -120,6 +124,11 @@ export default function FerramentaVisualizadorDxf() {
     const p = noDesenho(ev.clientX, ev.clientY), r = svg.current?.getBoundingClientRect();
     if (!p || !r) return;
     const q = encostar(p, [...todasAsPontas, ...croqui.flatMap(pontosDoTraco)], (12 * vista.w) / r.width);
+    if (modo === "nota") {
+      if (notas.length >= MAX_NOTAS) { setErro(`A planta já tem ${MAX_NOTAS} notas, o limite desta tela.`); return; }
+      setNotas(n => [...n, { n: proximoNumero(n), ponto: q, texto: "" }]);
+      return;
+    }
     if (modo === "croqui-linha" || modo === "croqui-ret") {
       if (!medida.length) { setMedida([q]); return; }
       setCroqui(c => [...c, { tipo: modo === "croqui-linha" ? "linha" : "retangulo", a: medida[0], b: q }]);
@@ -134,6 +143,35 @@ export default function FerramentaVisualizadorDxf() {
     const altura = l ? Math.max(l.max.x - l.min.x, l.max.y - l.min.y) / 100 : 1;
     const base = nomeDeArquivo(nome.replace(/\.dxf$/i, ""), "planta");
     baixarArquivo(new File([croquiEmDxf(croqui, desenho?.unidade ?? "", altura || 1)], `${base}-croqui.dxf`, { type: "application/dxf" }));
+  };
+  /** A vista que está na tela vira PNG (2400 px de largura) e vai para o PDF com as notas. */
+  const baixarPdf = async () => {
+    const original = svg.current, r = original?.getBoundingClientRect();
+    if (!original || !r?.width) return;
+    setBaixandoPdf(true); setErro(null);
+    const w = 2400, h = Math.round((2400 * r.height) / r.width);
+    const copia = original.cloneNode(true) as SVGSVGElement;
+    copia.setAttribute("xmlns", "http://www.w3.org/2000/svg"); copia.setAttribute("width", String(w)); copia.setAttribute("height", String(h));
+    copia.style.background = "#ffffff";
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copia)], { type: "image/svg+xml" }));
+    try {
+      const img = new Image();
+      await new Promise<void>((ok, falha) => { img.onload = () => ok(); img.onerror = () => falha(new Error("imagem")); img.src = url; });
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const ctx = c.getContext("2d");
+      if (!ctx) throw new Error("canvas");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+      const png = await new Promise<Blob>((ok, falha) => c.toBlob(b => (b ? ok(b) : falha(new Error("png"))), "image/png"));
+      const bytes = await montarPdfPlanta(nome.replace(/\.dxf$/i, ""), { png: new Uint8Array(await png.arrayBuffer()), w, h }, notas, new Date());
+      baixarArquivo(new File([bytes as Uint8Array<ArrayBuffer>], `${nomeDeArquivo(nome.replace(/\.dxf$/i, ""), "planta")}-notas.pdf`, { type: "application/pdf" }));
+    } catch { setErro("Não consegui montar o PDF desta vista. Tente com menos zoom ou com menos camadas ligadas."); }
+    finally { URL.revokeObjectURL(url); setBaixandoPdf(false); }
+  };
+  const guardarMedida = () => {
+    if (!resultado || !medida.length || notas.length >= MAX_NOTAS) return;
+    setNotas(n => [...n, { n: proximoNumero(n), ponto: medida[medida.length - 1], texto: "", medida: resultado }]);
+    setMedida([]);
   };
   const mover = (ev: EventoPonteiro<SVGSVGElement>) => {
     const a = arrasto.current, r = svg.current?.getBoundingClientRect();
@@ -161,7 +199,7 @@ export default function FerramentaVisualizadorDxf() {
           <FolderOpen className="h-4 w-4" />Abrir DXF
         </button>
       </div>
-      <p className="text-xs text-slate-500">A planta abre aqui mesmo, sem sair do aparelho. Só para ver e medir: nada é alterado no arquivo.</p>
+      <p className="text-xs text-slate-500">A planta abre aqui mesmo, sem sair do aparelho. Dá para ver, medir, rascunhar e anotar: nada é alterado no arquivo.</p>
       {nome && <p className="truncate text-sm font-bold text-slate-700">{revisao ? `${nome} → ${revisao.nome}` : nome}</p>}
       {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
       {desenho && (
@@ -175,10 +213,13 @@ export default function FerramentaVisualizadorDxf() {
               <button type="button" className={`${botao} ${modo === "area" ? "bg-blue-600 text-white" : ""}`} onClick={() => trocarModo("area")} aria-pressed={modo === "area"}><PenTool className="h-4 w-4" />Área</button>
               <button type="button" className={`${botao} ${modo === "croqui-linha" ? "bg-orange-600 text-white" : ""}`} onClick={() => trocarModo("croqui-linha")} aria-pressed={modo === "croqui-linha"}><Slash className="h-4 w-4" />Croqui: linha</button>
               <button type="button" className={`${botao} ${modo === "croqui-ret" ? "bg-orange-600 text-white" : ""}`} onClick={() => trocarModo("croqui-ret")} aria-pressed={modo === "croqui-ret"}><RectangleHorizontal className="h-4 w-4" />Croqui: retângulo</button>
+              <button type="button" className={`${botao} ${modo === "nota" ? "bg-violet-600 text-white" : ""}`} onClick={() => trocarModo("nota")} aria-pressed={modo === "nota"}><MessageSquarePlus className="h-4 w-4" />Nota</button>
+              {resultado && <button type="button" className={botao} onClick={guardarMedida}><BookmarkPlus className="h-4 w-4" />Guardar medida</button>}
               {medida.length > 0 && <button type="button" className={botao} onClick={() => setMedida(m => m.slice(0, -1))}><Undo2 className="h-4 w-4" />Desfazer ponto</button>}
             </div>
             <p role="status" className="min-h-5 text-sm font-bold text-slate-700">
               {resultado || (modo === "ver" ? "Arraste para mover e use a roda para o zoom."
+                : modo === "nota" ? "Clique no ponto da planta para pôr uma nota; o texto e a foto vão no painel ao lado."
                 : modo.startsWith("croqui") ? (medida.length ? "Clique no segundo ponto." : "Clique no primeiro ponto do traço; o clique encosta na ponta mais próxima.")
                   : "Clique nos pontos; o clique encosta na ponta mais próxima.")}
             </p>
@@ -196,6 +237,12 @@ export default function FerramentaVisualizadorDxf() {
                       </g>
                     );
                   })}
+                  {notas.map(x => (
+                    <g key={`nota-${x.n}`} transform={`translate(${x.ponto.x} ${x.ponto.y}) scale(1 -1)`}>
+                      <circle r={vista.w / 90} fill={COR_NOTA} stroke="#ffffff" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                      <text fontSize={vista.w / 110} fill="#ffffff" textAnchor="middle" dominantBaseline="central" fontWeight="bold">{x.n}</text>
+                    </g>
+                  ))}
                   {medida.length > 0 && (
                     <polyline points={(modo === "area" && medida.length > 2 ? [...medida, medida[0]] : medida).map(p => `${p.x},${p.y}`).join(" ")}
                       fill={modo === "area" ? "rgba(37,99,235,0.15)" : "none"} stroke="#2563eb" strokeWidth={2} vectorEffect="non-scaling-stroke" />
@@ -226,6 +273,7 @@ export default function FerramentaVisualizadorDxf() {
               </ul>
             </section>
           )}
+          {(notas.length > 0 || modo === "nota") && <PainelNotas notas={notas} aoMudar={setNotas} aoBaixarPdf={() => void baixarPdf()} baixando={baixandoPdf} aoAvisar={setErro} />}
           {croqui.length > 0 && (
             <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
               <h2 className="text-sm font-bold text-slate-700">Croqui ({croqui.length})</h2>
