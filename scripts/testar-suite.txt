@@ -825,3 +825,4 @@ src/react-app/utils/games/espectador.test.ts
 src/react-app/components/games/jogos/cartas/luzMesaCartas.test.ts
 src/react-app/utils/games/favoritosConta.test.ts
 src/react-app/utils/games/previasGames.test.ts
+src/react-app/components/games/jogos/caos/luzCaos.test.ts
