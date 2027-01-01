@@ -53,3 +53,15 @@ test("Chaotic Kitchen registra o Solo existente sem duplicar a opção ou altera
   assert.equal(modoEfetivo("cozinha","duelo",8),"duelo");
   assert.equal(rotuloDoModo("cozinha","coop",1),"Desafio Solo");
 });
+
+test("Fire Pick explicita Solo, mantém alias legado e modalidades de grupo",()=>{
+  const modos=JOGAVEIS.ritmo.modos;
+  assert.deepEqual(modos.map(m=>m.valor),["duelo","banda","solo"]);
+  assert.deepEqual(modos.filter(m=>m.rotuloSolo).map(m=>m.valor),["solo"]);
+  assert.deepEqual(modos.filter(m=>!m.somenteSolo).map(m=>m.valor),["duelo","banda"]);
+  for(const modo of ["duelo","banda","solo"])assert.equal(modoEfetivo("ritmo",modo,1),"solo");
+  assert.equal(modoEfetivo("ritmo","solo",2),"duelo");
+  assert.equal(modoEfetivo("ritmo","banda",8),"banda");
+  assert.equal(rotuloDoModo("ritmo","duelo",1),"Solo");
+  assert.equal(configPadrao("ritmo").modo,"duelo");
+});

@@ -45,6 +45,8 @@ export interface Musico {
   efeito: Ataque | null; efeitoAte: number;
   dirAnterior: Direcao | null; bAnterior: boolean; aAnterior: boolean;
   segurando: number | null;
+  /** Grau do toque inicial durante a sustentação; ausente em saves legados. */
+  grauSustentacao?: number;
 }
 
 export type EventoRitmo =
@@ -122,6 +124,13 @@ export function novaPartidaRitmo(o: { modo: ModoRitmo; andamento: Andamento; sem
   };
 }
 
+/** Fim jogável da sustentação. Mantém a semente, os inícios e as notas originais,
+ * mas deixa a janela inteira da próxima nota disponível a um controle de uma direção. */
+export function fimSustentacaoRitmo(notas:readonly Nota[],i:number):number {
+  const n=notas[i],proxima=notas[i+1];
+  return n.d&&proxima?Math.min(n.t+n.d,Math.max(n.t+1,proxima.t-JANELAS[2]-1)):n.t+n.d;
+}
+
 export const multiplicador = (m: Musico) => Math.min(4, 1 + Math.floor(m.combo / 10)) * (m.show ? 2 : 1);
 const trilhaDe = (m: Musico, d: Direcao) => {
   const l = TRILHAS.indexOf(d);
@@ -145,8 +154,9 @@ function errar(e: EstadoRitmo, m: Musico, l: number | null, vazio = false) {
 
 function acertar(e: EstadoRitmo, m: Musico, i: number, grau: number) {
   const n = e.notas[i];
-  m.res[i] = n.d ? 5 : grau + 1;
-  if (n.d) m.segurando = i;
+  const sustenta=n.d>0&&e.passo<fimSustentacaoRitmo(e.notas,i);
+  m.res[i] = sustenta ? 5 : grau + 1;
+  if (sustenta) { m.segurando = i; m.grauSustentacao=grau+1; }
   m.combo++; m.acertos++;
   m.maiorCombo = Math.max(m.maiorCombo, m.combo);
   m.pontos += VALOR[grau] * multiplicador(m);
@@ -171,7 +181,7 @@ export function decisaoDoBot(e: EstadoRitmo, m: Musico): Entrada {
   // Segurando nota longa.
   if (m.segurando !== null) {
     const n = e.notas[m.segurando];
-    if (e.passo < n.t + n.d - 1) return { direcao: dirPara(m, n.l), a, b };
+    if (e.passo < fimSustentacaoRitmo(e.notas,m.segurando)) return { direcao: dirPara(m, n.l), a, b };
   }
   for (let i = m.proxima; i < e.notas.length && e.notas[i].t <= e.passo + 12; i++) {
     if (m.res[i] !== 0) continue;
@@ -212,8 +222,14 @@ export function passoRitmo(e: EstadoRitmo, entradas: Entrada[]) {
     if (m.segurando !== null) {
       const i = m.segurando, n = e.notas[i];
       const segura = ent.direcao !== null && trilhaDe(m, ent.direcao) === n.l;
-      if (segura && e.passo < n.t + n.d) m.pontos += 2 * multiplicador(m);
-      if (!segura || e.passo >= n.t + n.d) { m.res[i] = 1; m.segurando = null; }
+      const fim=fimSustentacaoRitmo(e.notas,i);
+      if (segura && e.passo < fim) m.pontos += 2 * multiplicador(m);
+      if (!segura || e.passo >= fim) {
+        // A soltura perde apenas os pontos restantes, sem promover um Bom/Ótimo a Perfeito.
+        const grau=m.grauSustentacao;
+        m.res[i] = grau===1||grau===2||grau===3?grau:1;
+        m.segurando = null; delete m.grauSustentacao;
+      }
     }
     // Toque novo (a direção mudou).
     if (ent.direcao && ent.direcao !== m.dirAnterior) {
