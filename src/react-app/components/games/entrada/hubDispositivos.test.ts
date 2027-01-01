@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { HubDispositivos, aplicarCurva, aplicarCurvaEixos } from "./hubDispositivos.ts";
+import { HubDispositivos, RoteadorDispositivos, aplicarCurva, aplicarCurvaEixos } from "./hubDispositivos.ts";
 
 const pad = (index: number, id = "Controle X", connected = true) => ({ index, id, connected });
 
@@ -81,4 +81,21 @@ test("eixo ou preferência inválida não vira NaN", () => {
   assert.equal(aplicarCurva(0.5, Number.NaN), aplicarCurva(0.5), "zona morta inválida volta ao padrão");
   assert.equal(aplicarCurva(0.5, 0.15, "turbo" as never), aplicarCurva(0.5, 0.15, "linear"), "curva desconhecida vira linear");
   assert.ok(Number.isFinite(aplicarCurvaEixos(0.8, 0.1, Infinity, "suave")[0]));
+});
+
+test("roteador nao troca as duas vagas nem entrega seus controles ao local automatico",()=>{
+ const r=new RoteadorDispositivos(),pad=(index:number,id:string)=>({index,id,connected:true}),pedidos=[{vaga:1,indice:0},{vaga:2,indice:1}];
+ r.atualizar([pad(0,"A"),pad(1,"B"),pad(2,"Local")],pedidos);assert.equal(r.escolherAutomatico("",i=>i[0]??null),2);assert.equal(r.indice(1),0);assert.equal(r.indice(2),1);
+ r.atualizar([pad(0,"B"),pad(1,"Local"),pad(2,"A")],pedidos);assert.equal(r.indice(1),2);assert.equal(r.indice(2),0);assert.equal(r.escolherAutomatico("",i=>i[0]??null),1);
+ r.atualizar([pad(0,"B"),pad(1,"Local"),pad(2,"Outro")],pedidos);assert.equal(r.indice(1),null);assert.equal(r.indice(2),0);assert.equal(r.escolherAutomatico("",i=>i[0]??null),1);assert.deepEqual(r.estado().desconectadas,[1]);
+ const t=r.estado().disponiveis[0].token;assert.equal(r.reatribuir(1,t),true);assert.equal(r.indice(1),2);assert.equal(r.reatribuir(2,t),false);
+});
+test("dois controles identicos depois de desconexao nunca ocupam vaga antiga automaticamente",()=>{
+ const r=new RoteadorDispositivos(),pedidos=[{vaga:1,indice:0},{vaga:2,indice:1}],pad=(index:number)=>({index,id:"Igual",connected:true});r.atualizar([pad(0),pad(1)],pedidos);r.atualizar([],pedidos);r.atualizar([pad(1),pad(0)],pedidos);
+ assert.equal(r.indice(1),null);assert.equal(r.indice(2),null);assert.equal(r.escolherAutomatico("",i=>i[0]??null),null);const [a,b]=r.estado().disponiveis;assert.ok(a.pendente&&b.pendente);assert.equal(r.reatribuir(1,a.token),true);assert.equal(r.reatribuir(2,a.token),false);assert.equal(r.reatribuir(2,b.token),true);
+});
+test("encerrar origem local libera controle automatico sem perder vagas dedicadas",()=>{const r=new RoteadorDispositivos();r.atualizar([{index:0,id:"A",connected:true},{index:1,id:"B",connected:true}],[{vaga:1,indice:1}]);assert.equal(r.escolherAutomatico("",i=>i[0]??null),0);r.liberarAutomatico();const a=r.hub.tokenDoIndice(0)!;assert.equal(r.tokenOcupado(a),false);assert.equal(r.indice(1),1);});
+
+test("evento de desconexao entre amostras impede heranca ambigua no mesmo indice",()=>{
+ const r=new RoteadorDispositivos(),p=[{vaga:1,indice:0},{vaga:2,indice:1}],a={index:0,id:"Igual",connected:true},b={index:1,id:"Igual",connected:true};r.atualizar([a,b],p);r.hub.desconectar(0,"Igual");r.atualizar([a,b],p);assert.equal(r.indice(1),null);assert.equal(r.indice(2),1);assert.equal(r.estado().disponiveis.length,1);assert.ok(r.estado().disponiveis[0].pendente);assert.equal(r.reatribuir(1,r.estado().disponiveis[0].token),true);assert.equal(r.indice(1),0);
 });

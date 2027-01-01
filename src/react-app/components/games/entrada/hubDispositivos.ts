@@ -72,6 +72,9 @@ export class HubDispositivos {
     }
   }
 
+  /** O evento de desconexão fecha o registro mesmo se a troca ocorrer entre duas amostras. */
+  desconectar(index:number,id:string){const r=this.registros.find(x=>x.conectado&&x.index===index&&x.id===id);if(r)r.conectado=false;}
+
   /** Token do controle que está agora no índice do navegador. */
   tokenDoIndice(index: number): string | null { return this.registros.find(r => r.conectado && r.index === index)?.token ?? null; }
   /** Índice atual do controle do token; null se ele está desconectado. */
@@ -91,4 +94,39 @@ export class HubDispositivos {
   }
   /** Controles que voltaram sem dúvida resolvida: esperam um botão apertado na escolha de vaga. */
   pendentes(): string[] { return this.registros.filter(r => r.conectado && r.pendente).map(r => r.token); }
+}
+
+/** Sessao da partida: os indices do navegador sao usados apenas na escolha inicial da vaga. */
+export class RoteadorDispositivos {
+  readonly hub:HubDispositivos;constructor(hub=new HubDispositivos()){this.hub=hub;}
+  private pedidos=new Map<number,{indice:number;pedidoToken?:string;token:string|null}>();
+  private automatico:string|null=null;
+  private preferencia:string|undefined;
+  atualizar(pads:readonly (PadVisto|null)[],pedidos:readonly {vaga:number;indice:number;token?:string}[]){
+    this.hub.atualizar(pads);
+    for(const [vaga,r] of this.pedidos){if(!pedidos.some(p=>p.vaga===vaga&&(p.token?p.token===r.pedidoToken:p.indice===r.indice&&!r.pedidoToken)))this.pedidos.delete(vaga);}
+    const usados=new Set([...this.pedidos.values()].map(p=>p.token).filter((t):t is string=>t!==null));
+    for(const p of pedidos){if(this.pedidos.has(p.vaga))continue;const t=p.token??this.hub.tokenDoIndice(p.indice);const token=t&&!usados.has(t)?t:null;this.pedidos.set(p.vaga,{indice:p.indice,pedidoToken:p.token,token});if(token){usados.add(token);if(this.automatico===token)this.automatico=null;this.hub.definirVaga(token,p.vaga);}}
+  }
+  indice(vaga:number){const t=this.pedidos.get(vaga)?.token;return t?this.hub.indiceDoToken(t):null;}
+  liberarAutomatico(){this.automatico=null;}
+  tokenAutomatico(t:string){return this.automatico===t;}
+  aguardandoRetorno(){return [...this.pedidos.keys()].some(v=>this.indice(v)===null);}
+  tokenOcupado(t:string){return this.automatico===t||[...this.pedidos.values()].some(p=>p.token===t);}
+  ocupados(){return [...this.pedidos.keys()].map(v=>this.indice(v)).filter((i):i is number=>i!==null);}
+  livres(){const ocupados=new Set([...this.pedidos.values()].map(p=>p.token));return this.hub.conectados().filter(p=>!ocupados.has(p.token)&&!p.pendente);}
+  escolherAutomatico(preferencia:string,escolher:(indices:number[])=>number|null){
+    if(this.preferencia!==preferencia){this.automatico=null;this.preferencia=preferencia;}
+    if(this.automatico)return this.hub.indiceDoToken(this.automatico);
+    if([...this.pedidos.keys()].some(v=>this.indice(v)===null))return null;
+    const livres=this.livres(),escolhido=escolher(livres.map(p=>p.index));const p=livres.find(p=>p.index===escolhido);
+    if(p)this.automatico=p.token;return p?.index??null;
+  }
+  /** Retorno ambiguo: so a escolha explicita de uma vaga desconectada permite associar outro controle. */
+  reatribuir(vaga:number,token:string){
+    const pedido=this.pedidos.get(vaga);if(!pedido||this.indice(vaga)!==null||this.hub.indiceDoToken(token)===null||token===this.automatico||[...this.pedidos.values()].some(p=>p.token===token))return false;
+    pedido.token=token;this.hub.definirVaga(token,vaga);return true;
+  }
+  reatribuirAutomatico(token:string){if(!this.automatico||this.hub.indiceDoToken(this.automatico)!==null||this.hub.indiceDoToken(token)===null||[...this.pedidos.values()].some(p=>p.token===token))return false;this.automatico=token;return true;}
+  estado(){const reservados=new Set([...this.pedidos.values()].map(p=>p.token));return {automaticoDesconectado:this.automatico!==null&&this.hub.indiceDoToken(this.automatico)===null,desconectadas:[...this.pedidos.keys()].filter(v=>this.indice(v)===null),disponiveis:this.hub.conectados().filter(p=>!reservados.has(p.token)&&p.token!==this.automatico)};}
 }

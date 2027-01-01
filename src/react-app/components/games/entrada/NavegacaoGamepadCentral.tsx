@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Gamepad2 } from "lucide-react";
-import { carregarConfigCache, gamepadDoP1, lerGamepad } from "./entrada";
+import { carregarConfigCache, gamepadDoP1, lerGamepad, gamepadsConectados, indicesGamepadsDosTokens } from "./entrada";
 import { disparoMenu, notaFoco, type DirecaoMenu, type SegurandoMenu } from "@/react-app/utils/games/navegacaoGamepadCentral";
 
 const FOCAVEIS = "a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex='-1'])";
@@ -62,12 +62,12 @@ function voltar(raiz: HTMLElement, onVoltar: () => void) {
   else onVoltar();
 }
 /** Apenas na biblioteca/central, sem disputar gamepad de menu próprio ou de partida. */
-export default function NavegacaoGamepadCentral({ outros, onVoltar }: { outros: number[]; onVoltar: () => void }) {
-  const atual = useRef({ outros, onVoltar });
-  useEffect(() => { atual.current = { outros, onVoltar }; }, [outros, onVoltar]);
+export default function NavegacaoGamepadCentral({ outros, tokensOutros, onVoltar }: { outros: number[]; tokensOutros?:readonly string[]; onVoltar: () => void }) {
+  const atual = useRef({ outros, tokensOutros, onVoltar });
+  useEffect(() => { atual.current = { outros, tokensOutros, onVoltar }; }, [outros, tokensOutros, onVoltar]);
   const [aviso, setAviso] = useState("");
   useEffect(() => {
-    let avisoTimer = 0, padAnterior: number | null = null, raizAnterior: HTMLElement | null = null;
+    let avisoTimer = 0, padAnterior: string | null = null, raizAnterior: HTMLElement | null = null;
     const segurando = new Map<Acao, SegurandoMenu>();
     const mudou = (e: GamepadEvent) => {
       setAviso(e.type === "gamepadconnected" ? `Controle ${e.gamepad.index + 1} conectado` : `Controle ${e.gamepad.index + 1} desconectado`);
@@ -78,12 +78,14 @@ export default function NavegacaoGamepadCentral({ outros, onVoltar }: { outros: 
     window.addEventListener("gamepaddisconnected", mudou);
     const t = window.setInterval(() => {
       if (document.hidden) { padAnterior = null; segurando.clear(); return; }
-      const id = gamepadDoP1(atual.current.outros), raiz = escopo();
+      const {tokensOutros,outros}=atual.current;
+      const id=gamepadDoP1(tokensOutros?indicesGamepadsDosTokens(tokensOutros):outros),raiz=escopo();
       const estado = id === null ? null : lerGamepad(id, carregarConfigCache());
       if (!estado || !raiz) { padAnterior = null; raizAnterior = null; segurando.clear(); return; }
       const agora = performance.now();
-      const novo = padAnterior !== id || raizAnterior !== raiz;
-      padAnterior = id; raizAnterior = raiz;
+      const token=gamepadsConectados().find(p=>p.indice===id)?.token??null;
+      const novo=padAnterior!==token||raizAnterior!==raiz;
+      padAnterior=token;raizAnterior=raiz;
       if (novo) segurando.clear();
       let primeira: Acao | undefined;
       for (const acao of ACOES) {

@@ -352,12 +352,14 @@ export default function GamesPage() {
   const [painelControles, setPainelControles] = useState(false);
   // Controles de videogame conectados nesta tela e quais entram como jogadores próprios (o 1º livre joga com você).
   const [pads, setPads] = useState(gamepadsConectados);
-  const [padsJogando, setPadsJogando] = useState<number[]>([]);
+  const [padsJogando, setPadsJogando] = useState<string[]>([]);
+  const padsSelecionados=padsJogando.flatMap(t=>pads.filter(p=>p.token===t));
+  const indicesPadsJogando=padsSelecionados.map(p=>p.indice);
   useEffect(() => {
     const atualizar = () => {
       const agora = gamepadsConectados();
-      setPads(p => (p.map(x => `${x.indice}:${x.nome}`).join() === agora.map(x => `${x.indice}:${x.nome}`).join() ? p : agora));
-      setPadsJogando(j => j.filter(i => agora.some(x => x.indice === i)));
+      setPads(p => (JSON.stringify(p)===JSON.stringify(agora) ? p : agora));
+      // Tokens permanecem na selecao durante uma reconexao inequívoca.
     };
     window.addEventListener("gamepadconnected", atualizar);
     window.addEventListener("gamepaddisconnected", atualizar);
@@ -411,7 +413,7 @@ export default function GamesPage() {
   const vagas: VagaBombas[] = useMemo(() => {
     const lista: VagaBombas[] = [];
     if (euNaArena) lista.push({ nome: nomeExibicaoJogo(usuario?.nome,"Você"), bot: null, avatar: jogoAtual==="limiar"?avatarEntradaWilddraw:avatarDaVaga(0, meuAvatar) });
-    padsJogando.slice(0, 8 - lista.length).forEach(i => lista.push({ nome: `Controle ${i + 1}`, bot: null, avatar: avatarDaVaga(lista.length, null), gamepad: i }));
+    padsJogando.flatMap(t=>pads.filter(p=>p.token===t)).slice(0,8-lista.length).forEach(p=>lista.push({nome:`Controle ${p.indice+1}`,bot:null,avatar:avatarDaVaga(lista.length,null),gamepad:p.indice,gamepadToken:p.token}));
     if (comSala && sala) {
       sala.jogadores.filter(j => j.vaga > 0 && j.conectado).slice(0, 8 - lista.length)
         .forEach(j => lista.push({ nome: nomeExibicaoJogo(j.nome), bot: null, avatar: jogoAtual==="limiar"?avatarComCosmeticoCristalinoWilddraw(avatarComEquipamentosWilddraw(avatarComBiotipoWilddraw(lerAvatar(j.avatar,j.idUsuario),biotipoDeAvatarSerializadoWilddraw(j.avatar)),equipamentosDeAvatarSerializadoWilddraw(j.avatar),aprimoramentosDeAvatarSerializadoWilddraw(j.avatar)),cosmeticoDeAvatarSerializadoWilddraw(j.avatar)):lerAvatar(j.avatar, j.idUsuario), controle: j.vaga }));
@@ -419,7 +421,7 @@ export default function GamesPage() {
     const bots = Math.min(cfg.bots, 8 - lista.length);
     for (let n = 1; n <= bots; n++) lista.push({ nome: nomeBotNordTool(lista,sementeBotPartida), bot: cfg.dificuldade, avatar: avatarDaVaga(lista.length, null) });
     return lista;
-  }, [cfg.bots, cfg.dificuldade, meuAvatar, usuario, comSala, sala, euNaArena, padsJogando,jogoAtual,avatarEntradaWilddraw]);
+  }, [cfg.bots, cfg.dificuldade, meuAvatar, usuario, comSala, sala, euNaArena, padsJogando,pads,jogoAtual,avatarEntradaWilddraw]);
   const humanos = vagas.filter(v => !v.bot).length;
 
   // Avisos para os celulares (a tela é quem manda).
@@ -547,8 +549,10 @@ export default function GamesPage() {
   };
 
   const alternarPadCopa = (i: number, entrar: boolean) => setPadsJogando(a => {
-    if (!entrar) return a.filter(x => x !== i);
-    return a.length < 7 && !a.includes(i) && i !== gamepadDoP1(a) && gamepadsConectados().some(p => p.indice === i) ? [...a, i] : a;
+    const vistos=gamepadsConectados(),p=vistos.find(x=>x.indice===i);if(!p)return a;
+    if (!entrar) return a.filter(x => x !== p.token);
+    const outros=vistos.filter(x=>a.includes(x.token)).map(x=>x.indice);
+    return outros.length<7&&!a.includes(p.token)&&i!==gamepadDoP1(outros)?[...a,p.token]:a;
   });
   const iniciarCopaMista = (opcoes: OpcoesCopaMista, repetir = false) => {
     som.destravar();
@@ -780,11 +784,11 @@ export default function GamesPage() {
     if (partida?.jogo !== "bombas") return;
     const candidatos: VagaBombas[] = (partida.modo === "campanha" ? sala?.jogadores ?? [] : []).filter(j => j.vaga > 0 && j.conectado).map(j => ({ nome: nomeExibicaoJogo(j.nome), bot: null, avatar: lerAvatar(j.avatar, j.idUsuario), controle: j.vaga }));
     const temLocal = partida.vagas.some(v => !v.reserva && v.controle === undefined && v.gamepad === undefined);
-    const livresPads = pads.filter(p => !partida.vagas.some(v => v.gamepad === p.indice));
-    (partida.modo === "campanha" ? livresPads.slice(temLocal ? 1 : 0) : []).forEach(p => candidatos.push({ nome: `Controle ${p.indice + 1}`, bot: null, avatar: avatarDaVaga(p.indice, null), gamepad: p.indice }));
+    const livresPads = pads.filter(p=>!p.ocupado&&!p.pendente&&!p.aguardandoRetorno&&!partida.vagas.some(v=>v.gamepadToken?v.gamepadToken===p.token:v.gamepad===p.indice));
+    (partida.modo === "campanha" ? livresPads.slice(temLocal&&!pads.some(p=>p.automatico)?1:0) : []).forEach(p => candidatos.push({ nome: `Controle ${p.indice + 1}`, bot: null, avatar: avatarDaVaga(p.indice, null), gamepad: p.indice, gamepadToken:p.token }));
     let mudou = false;
     candidatos.forEach(v => {
-      if (partida.vagas.some(o => v.controle !== undefined ? o.controle === v.controle : o.gamepad === v.gamepad)) return;
+      if (partida.vagas.some(o => v.controle !== undefined ? o.controle === v.controle : (v.gamepadToken?o.gamepadToken===v.gamepadToken:o.gamepad===v.gamepad))) return;
       const indice = partida.vagas.findIndex(o => o.reserva && (o.controle ?? 100) >= 100 && o.gamepad === undefined);
       if (indice >= 0) { if (v.gamepad !== undefined) delete partida.vagas[indice].controle; Object.assign(partida.vagas[indice], v, { reserva: true }); mudou = true; }
     });
@@ -832,7 +836,7 @@ export default function GamesPage() {
       const modulo=await carregarWilddraw();
       if(contextoOfflineWilddraw.current.dono!==origem.dono||contextoOfflineWilddraw.current.menuId!==origem.menuId)return;
       const elenco:VagaBombas[]=[{nome:nomeExibicaoJogo(usuario?.nome,"Você"),bot:null,avatar:avatarEntradaWilddraw}];
-      padsJogando.slice(0,7).forEach(i=>elenco.push({nome:"Controle "+(i+1),bot:null,avatar:avatarDaVaga(elenco.length,null),gamepad:i}));
+      padsSelecionados.slice(0,7).forEach(p=>elenco.push({nome:"Controle "+(p.indice+1),bot:null,avatar:avatarDaVaga(elenco.length,null),gamepad:p.indice,gamepadToken:p.token}));
       const totalBots=Math.min(cfg.bots,8-elenco.length);for(let n=0;n<totalBots;n++)elenco.push({nome:nomeBotNordTool(elenco,sementeBotPartida),bot:cfg.dificuldade,avatar:avatarDaVaga(elenco.length,null)});
       fecharSala();setPedidoOnline(null);setErroSala(null);setCopa(null);setCopaMista(null);setSerieFormula(null);
       setMotorWilddraw(()=>modulo.default);setModoTela(false);setEuJogo(true);setOndeJogar("tela");
@@ -858,13 +862,13 @@ export default function GamesPage() {
 
   if (aberturaCopa) {
     const { opcoes, repetir } = aberturaCopa;
-    const adicionais = padsJogando.filter(i => pads.some(p => p.indice === i)).slice(0, 7);
+    const adicionais = indicesPadsJogando.slice(0, 7);
     const bots = Math.max(adicionais.length === 0 ? 1 : 0, Math.min(7 - adicionais.length, opcoes.bots));
     const total = repetir ? vagasDaCopa.current.length : 1 + adicionais.length + bots;
     const elegiveis = JOGOS_COPA.filter(j => opcoes.jogos.includes(j.id) && total >= j.minJogadores && total <= j.maxJogadores);
     const elenco: VagaBombas[] = repetir ? vagasDaCopa.current : [
       { nome: nomeExibicaoJogo(usuario?.nome,"Você"), bot: null, avatar: avatarDaVaga(0, meuAvatar) },
-      ...adicionais.map((i, n) => ({ nome: "Controle " + (i + 1), bot: null, avatar: avatarDaVaga(n + 1, null), gamepad: i })),
+      ...padsSelecionados.slice(0,7).map((p,n)=>({nome:"Controle "+(p.indice+1),bot:null,avatar:avatarDaVaga(n+1,null),gamepad:p.indice,gamepadToken:p.token})),
     ];
     if (!repetir) for (let i=0;i<bots;i++) elenco.push({nome:nomeBotNordTool(elenco,sementeBotPartida),bot:opcoes.dificuldade,avatar:avatarDaVaga(elenco.length,null)});
     const vagasAbertura: VagaAbertura[] = elenco.map((v, i) => ({ nome: v.nome, tipo: v.bot ? "bot" : i === 0 ? "voce" : "pad" }));
@@ -873,7 +877,7 @@ export default function GamesPage() {
       if (ordem.length) sorteioCopa.current = { opcoes: { ...opcoes, bots }, elenco: [...elenco] };
       return ordem;
     };
-    return <AberturaCopa jogos={elegiveis} rodadas={opcoes.rodadas} vagas={vagasAbertura} pads={pads} padsJogando={adicionais}
+    return <AberturaCopa jogos={elegiveis} rodadas={opcoes.rodadas} vagas={vagasAbertura} pads={pads} padsJogando={adicionais} tokensJogando={padsJogando}
       alternarPad={alternarPadCopa} pularLobby={repetir}
       sortear={sortear}
       onComecar={comecarCopaMista} onCancelar={() => { sorteioCopa.current = null; setAberturaCopa(null); }} />;
@@ -1081,7 +1085,7 @@ export default function GamesPage() {
             <button onClick={() => { setOndeJogar("celulares"); if (!sala) void abrirSala("bombas"); }} className="w-full rounded-xl bg-cyan-400/20 p-3 font-bold">Conectar celulares como joystick</button>
             {sala && <SalaPainel codigo={sala.codigo} estado={sala.estado} jogadores={sala.jogadores} euJogo={euJogo} onEuJogo={setEuJogo} onFechar={() => { fecharSala(); setOndeJogar("tela"); }} />}
             {erroSala && <p role="alert" className="text-amber-200">{erroSala}</p>}
-            {pads.map(p => <button key={p.indice} onClick={() => setPadsJogando(a => a.includes(p.indice) ? a.filter(i => i !== p.indice) : [...a, p.indice])} className="mr-2 rounded-xl bg-white/10 p-3">Controle {p.indice + 1}: {padsJogando.includes(p.indice) ? "jogando" : "entrar"}</button>)}
+            {pads.map(p => <button key={p.token} onClick={() => setPadsJogando(a=>a.includes(p.token)?a.filter(t=>t!==p.token):a.filter(t=>pads.some(o=>o.token===t)).length<8?[...a,p.token]:a)} className="mr-2 rounded-xl bg-white/10 p-3">Controle {p.indice + 1}: {padsJogando.includes(p.token) ? "jogando" : "entrar"}</button>)}
           </>}
           onModo={m => {
             if (m === "campanha") setCopa(null);
@@ -1237,7 +1241,7 @@ export default function GamesPage() {
 
   return (
     <div className="ng-central-fixa relative isolate text-white">
-      <NavegacaoGamepadCentral outros={padsJogando} onVoltar={() => { if (aba !== "inicio") navegar(abaUrl("inicio")); }} />
+      <NavegacaoGamepadCentral outros={indicesPadsJogando} tokensOutros={padsJogando} onVoltar={() => { if (aba !== "inicio") navegar(abaUrl("inicio")); }} />
       <FundoGamer />
       <div className="ng-central-moldura relative">
         <header className="ng-central-cabeca flex flex-wrap items-center gap-4">
@@ -1269,8 +1273,8 @@ export default function GamesPage() {
             );
           })}
           <ControlesConectados itens={[
-            { chave: "p1", nome: usuario?.nome ?? "Você", tipo: pads.find(p => p.indice === gamepadDoP1(padsJogando))?.nome ?? "Teclado / toque", Icone: pads.some(p => p.indice === gamepadDoP1(padsJogando)) ? Gamepad2 : Keyboard },
-            ...pads.filter(p => p.indice !== gamepadDoP1(padsJogando)).map(p => ({ chave: `pad-${p.indice}`, nome: `Controle ${p.indice + 1}`, tipo: p.nome + (padsJogando.includes(p.indice) ? " · jogando" : " · disponível"), Icone: Gamepad2 })),
+            { chave: "p1", nome: usuario?.nome ?? "Você", tipo: pads.find(p => p.indice === gamepadDoP1(indicesPadsJogando))?.nome ?? "Teclado / toque", Icone: pads.some(p => p.indice === gamepadDoP1(indicesPadsJogando)) ? Gamepad2 : Keyboard },
+            ...pads.filter(p => p.indice !== gamepadDoP1(indicesPadsJogando)).map(p => ({ chave: `pad-${p.indice}`, nome: `Controle ${p.indice + 1}`, tipo: p.nome + (padsJogando.includes(p.token) ? " · jogando" : " · disponível"), Icone: Gamepad2 })),
             ...(sala?.jogadores ?? []).filter(j => j.vaga > 0 && j.conectado).map(j => ({ chave: `celular-${j.vaga}`, nome: j.nome, tipo: "Celular", Icone: Smartphone })),
           ]} />
         </nav>
@@ -1279,7 +1283,7 @@ export default function GamesPage() {
           role={aba === "biblioteca" ? undefined : "region"} aria-label={aba === "inicio" ? "Destaques e jogos recentes" : aba === "salas" ? "Lista de salas" : undefined}
           tabIndex={aba === "biblioteca" ? undefined : 0}>
         {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
-          <LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} pads={pads} padsJogando={padsJogando} alternarPad={alternarPadCopa} iniciar={iniciarCopaMista} />} />
+          <LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} pads={pads} padsJogando={indicesPadsJogando} tokensJogando={padsJogando} alternarPad={alternarPadCopa} iniciar={iniciarCopaMista} />} />
         ) : (
           <section aria-labelledby="games-biblioteca" className="ng-bib-secao">
             <BibliotecaImportada sessaoSnes={sessaoSnes} key={dono + ":" + podeEmular} dono={dono} podeEmular={podeEmular} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}

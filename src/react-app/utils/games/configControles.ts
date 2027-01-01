@@ -5,6 +5,7 @@
 import type { Direcao } from "./bombas.ts";
 import { lerSessao } from "../sessao.ts";
 import { LAYOUT_TOQUE_PADRAO, validarLayoutsToque, type LayoutsToque, type BaseAnalogicoToque } from "./layoutToque.ts";
+import { aplicarCurvaEixos, type CurvaResposta } from "../../components/games/entrada/hubDispositivos.ts";
 
 export type AcaoControle = Direcao | "a" | "b" | "pausa";
 export const ACOES: AcaoControle[] = ["cima", "baixo", "esquerda", "direita", "a", "b", "pausa"];
@@ -35,6 +36,7 @@ export interface ConfigControles {
   gamepadTrocarAB: boolean;
   /** Zona morta do analógico do gamepad (0,2 a 0,8). */
   zonaMorta: number;
+  curvaGamepad: CurvaResposta;
 }
 
 export const TECLAS_PADRAO: Record<AcaoControle, string[]> = {
@@ -48,7 +50,7 @@ export const TECLAS_PADRAO: Record<AcaoControle, string[]> = {
 };
 
 export const CONFIG_PADRAO: ConfigControles = {
-  teclas: TECLAS_PADRAO, naTela: "auto", estilo: "analogico", baseAnalogico: "fixa", versaoToque: 2, layoutPersonalizado: false, layoutsToque: LAYOUT_TOQUE_PADRAO, zonaMortaToque: .12, sensibilidadeToque: 1, canhoto: false, tamanho: "m", opacidade: 55, vibrar: true, gamepadTrocarAB: false, zonaMorta: 0.25,
+  teclas: TECLAS_PADRAO, naTela: "auto", estilo: "analogico", baseAnalogico: "fixa", versaoToque: 2, layoutPersonalizado: false, layoutsToque: LAYOUT_TOQUE_PADRAO, zonaMortaToque: .12, sensibilidadeToque: 1, canhoto: false, tamanho: "m", opacidade: 55, vibrar: true, gamepadTrocarAB: false, zonaMorta: 0.25, curvaGamepad: "linear",
 };
 
 const CHAVE = "nord-games-controles";
@@ -87,6 +89,7 @@ export function validarConfig(bruto: unknown): ConfigControles {
     vibrar: o.vibrar !== false,
     gamepadTrocarAB: o.gamepadTrocarAB === true,
     zonaMorta: zona,
+    curvaGamepad: um(o.curvaGamepad,["linear","suave","forte"] as const,"linear"),
   };
 }
 
@@ -176,18 +179,13 @@ export function eixoAnalogicoToque(x: number, y: number, zonaMorta = 0.12, sensi
   return { eixoX: quantizar(x * fator), eixoY: quantizar(y * fator) };
 }
 
-export function lerPad(p: { buttons: readonly { pressed: boolean }[]; axes: readonly number[] }, c: Pick<ConfigControles, "gamepadTrocarAB" | "zonaMorta">): LeituraGamepad {
+export function lerPad(p: { buttons: readonly { pressed: boolean }[]; axes: readonly number[] }, c: Pick<ConfigControles, "gamepadTrocarAB" | "zonaMorta"> & Partial<Pick<ConfigControles,"curvaGamepad">>): LeituraGamepad {
   const b = (i: number) => !!p.buttons[i]?.pressed;
   const [x = 0, y = 0] = p.axes;
-  let direcao: Direcao | null = null;
-  if (b(12)) direcao = "cima";
-  else if (b(13)) direcao = "baixo";
-  else if (b(14)) direcao = "esquerda";
-  else if (b(15)) direcao = "direita";
-  else if (Math.hypot(x, y) > c.zonaMorta) direcao = Math.abs(x) > Math.abs(y) ? (x > 0 ? "direita" : "esquerda") : (y > 0 ? "baixo" : "cima");
-  // Botões de baixo e da esquerda (A/X) fazem A; os de cima e da direita (B/Y) fazem B.
-  const a = b(0) || b(2), bb = b(1) || b(3);
-  const cruzX = Number(b(15)) - Number(b(14)), cruzY = Number(b(13)) - Number(b(12));
-  const eixos = cruzX || cruzY ? { eixoX: cruzX, eixoY: cruzY } : eixoAnalogicoToque(x, y, c.zonaMorta);
-  return { direcao, a: c.gamepadTrocarAB ? bb : a, b: c.gamepadTrocarAB ? a : bb, pausa: b(9), ...(direcao ? eixos : {}) };
+  const a=b(0)||b(2),bb=b(1)||b(3),digital=b(12)||b(13)||b(14)||b(15);
+  const cruzX=Number(b(15))-Number(b(14)),cruzY=Number(b(13))-Number(b(12));
+  const [eixoX,eixoY]=digital?[cruzX,cruzY]:Number.isFinite(x)&&Number.isFinite(y)?aplicarCurvaEixos(x,y,c.zonaMorta,c.curvaGamepad??"linear"):[0,0];
+  const direcao:Direcao|null=eixoX===0&&eixoY===0?null:digital&&eixoY!==0?eixoY>0?"baixo":"cima":Math.abs(eixoX)>Math.abs(eixoY)?eixoX>0?"direita":"esquerda":eixoY>0?"baixo":"cima";
+  const eixos={eixoX,eixoY};
+  return { direcao, a: c.gamepadTrocarAB ? bb : a, b: c.gamepadTrocarAB ? a : bb, pausa: b(9), ...(eixos.eixoX || eixos.eixoY ? eixos : {}) };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { carregarConfigCache, lerGamepad, gamepadDoP1 } from "@/react-app/components/games/entrada/entrada";
+import { carregarConfigCache, lerGamepad, gamepadDoP1, gamepadsConectados, indicesGamepadsDosTokens } from "@/react-app/components/games/entrada/entrada";
 
 /** O que o diálogo da Copa oferece aos gamepads enquanto está aberto. */
 export interface PadsDaCopa {
@@ -7,6 +7,7 @@ export interface PadsDaCopa {
   raiz: () => HTMLElement | null;
   /** Gamepads que já entraram como jogadores próprios (o 1º livre joga com você). */
   jogando: number[];
+  tokensJogando?: readonly string[];
   entrar: (indice: number) => void;
   sair: (indice: number) => void;
   iniciar: () => void;
@@ -46,7 +47,7 @@ export function usePadsDaCopa(opcoes: PadsDaCopa) {
   useEffect(() => { atual.current = opcoes; });
   useEffect(() => {
     if (!opcoes.aberto) return;
-    const antes = new Map<number, boolean[]>();
+    const antes = new Map<string, boolean[]>();
     let quadro = 0;
     const passo = () => {
       quadro = requestAnimationFrame(passo);
@@ -54,8 +55,11 @@ export function usePadsDaCopa(opcoes: PadsDaCopa) {
       const raiz = o.raiz();
       let lista: Gamepad[];
       try { lista = Array.from(navigator.getGamepads?.() ?? []).filter((p): p is Gamepad => !!p?.connected); } catch { return; }
-      for (const indice of antes.keys()) if (!lista.some(p => p.index === indice)) antes.delete(indice);
-      const seu = gamepadDoP1(o.jogando);
+      const vistos=gamepadsConectados();
+      const tokens=new Map(vistos.map(p=>[p.indice,p.token]));
+      for(const token of antes.keys())if(!vistos.some(p=>p.token===token))antes.delete(token);
+      const jogando=o.tokensJogando?indicesGamepadsDosTokens(o.tokensJogando):o.jogando;
+      const seu=gamepadDoP1(jogando);
       for (const p of lista) {
         // Leitura normalizada: vale para controles Bluetooth/USB fora do mapeamento padrão.
         const l = lerGamepad(p.index, carregarConfigCache());
@@ -63,8 +67,9 @@ export function usePadsDaCopa(opcoes: PadsDaCopa) {
         const agora: boolean[] = [];
         agora[A] = l.a; agora[B] = l.b; agora[START] = l.pausa;
         agora[CIMA] = l.direcao === "cima"; agora[BAIXO] = l.direcao === "baixo"; agora[ESQ] = l.direcao === "esquerda"; agora[DIR] = l.direcao === "direita";
-        const ant = antes.get(p.index);
-        antes.set(p.index, agora);
+        const token=tokens.get(p.index);if(!token)continue;
+        const ant=antes.get(token);
+        antes.set(token,agora);
         // A primeira leitura só guarda o estado: um botão já apertado ao abrir não conta.
         if (!ant) continue;
         const borda = (b: number) => !!agora[b] && !ant[b];
@@ -74,8 +79,8 @@ export function usePadsDaCopa(opcoes: PadsDaCopa) {
           else if (borda(A) && raiz?.contains(document.activeElement) && document.activeElement instanceof HTMLElement && !(document.activeElement instanceof HTMLSelectElement)) document.activeElement.click();
           else if (raiz && (borda(CIMA) || borda(BAIXO))) moverFoco(raiz, borda(CIMA) ? -1 : 1);
           else if (raiz?.contains(document.activeElement) && (borda(ESQ) || borda(DIR))) ajustarSelect(document.activeElement, borda(ESQ) ? -1 : 1);
-        } else if (borda(A) && !o.jogando.includes(p.index)) o.entrar(p.index);
-        else if (borda(B) && o.jogando.includes(p.index)) o.sair(p.index);
+        } else if (borda(A) && !jogando.includes(p.index)) o.entrar(p.index);
+        else if (borda(B) && jogando.includes(p.index)) o.sair(p.index);
       }
     };
     quadro = requestAnimationFrame(passo);

@@ -20,15 +20,16 @@ import type { MetaEspelho } from "@/react-app/utils/games/espelho";
 import { iniciarLaco } from "../motor2d/laco";
 import { som } from "../audio/sintetizador";
 import { chaveMudoArena,lerMudoArena } from "../audio/preferenciaAudioArena";
-import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../entrada/entrada";
+import { Controles, LeitorDaPartida, mostrarControleNaTela } from "../entrada/entrada";
 import PainelControles from "../entrada/PainelControles";
+import PainelVagasGamepad from "../entrada/PainelVagasGamepad";
 import ControleVirtual from "../entrada/ControleVirtual";
 import IndicadorGamepad,{useFonteEntrada} from "../entrada/IndicadorGamepad";
 import {useConfigControles} from "../entrada/useConfigControles";
 import { CORES_JOGADORES } from "../central/sprites";
 
 /** Uma vaga da partida: bot, quem está na tela (teclado/toque) ou um celular da sala ({@code controle} = vaga na sala). */
-export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
+export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; gamepadToken?:string; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
 
 export type FasePartida = "contagem" | "jogando" | "fimRodada" | "fimPartida";
 
@@ -274,10 +275,10 @@ export default function MolduraPartida({
     const el = caixa.current;
     if (!el) return;
     retomadaDeSlot.current=false;
-    const vibrarPartida=(p:number|number[])=>{if(!audioWilddraw){vibrar(p);return;}if(!limiteHaptico.current.permitir("vibracao"))return;const padrao=escalarVibracaoWilddraw(p,lerPreferenciasSomWilddraw(contaAudioRef.current).vibracao);if(padrao!==null)vibrar(padrao);};
+    const vibrarPartida=(i:number,p:number|number[])=>{if(!audioWilddraw){controles.vibrarVaga(i,local,p);return;}if(!limiteHaptico.current.permitir("vibracao"))return;const padrao=escalarVibracaoWilddraw(p,lerPreferenciasSomWilddraw(contaAudioRef.current).vibracao);if(padrao!==null)controles.vibrarVaga(i,local,padrao);};
     const m = criarRef.current(el, {
-      morte: i => { if (i === local) vibrarPartida([60, 40, 120]); onMorteRef.current?.(i); },
-      vibrarLocal: (i, p) => { if (i === local) vibrarPartida(p); },
+      morte: i => { vibrarPartida(i,[60, 40, 120]); onMorteRef.current?.(i); },
+      vibrarLocal: (i, p) => { vibrarPartida(i,p); },
       privado: (i, d) => onPrivadoRef.current?.(i, d),
       entradaAtiva: () => autoEstadoRef.current!=="lendo"&&autoEstadoRef.current!=="bloqueado"&&faseRef.current === "jogando" && !pausaGlobalAtiva() && !suspensoPorAjustes() && !menuPessoalAtivo(),
     });
@@ -294,7 +295,7 @@ export default function MolduraPartida({
     const obs = new ResizeObserver(() => m.redimensionar());
     obs.observe(el);
     return () => { cancelAnimationFrame(confirmarCheckpoint);void salvarAutoRef.current(); obs.disconnect(); m.destruir(); motor.current = null; };
-  }, [local,suspensoPorAjustes,pausaGlobalAtiva,menuPessoalAtivo,audioWilddraw]);
+  }, [local,suspensoPorAjustes,pausaGlobalAtiva,menuPessoalAtivo,audioWilddraw,controles]);
 
   useEffect(() => {
     contagemRef.current = contagem;
@@ -700,7 +701,7 @@ export default function MolduraPartida({
               <option value={100}>Preencher área disponível</option><option value={85}>85%</option><option value={65}>65%</option>
             </select></label>}
             {(abaAjustes==="controles"||abaAjustes==="toque")&&<>
-              {abaAjustes==="controles"&&<p className="text-xs text-white/70">{ajudaTeclado}</p>}
+              {abaAjustes==="controles"&&<><p className="text-xs text-white/70">{ajudaTeclado}</p><PainelVagasGamepad roteador={controles.roteadorDispositivos} nomes={vagas.map(v=>v.nome)} local={local}/></>}
               <PainelControles embutido abaEmbutida={abaAjustes} onFechar={()=>ajustes.current?.close()}/>
             </>}
             {abaAjustes==="slots"&&audioWilddraw&&<section className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3" aria-label="Save automático Wilddraw"><h3 className="font-bold">Save automático</h3><p className="text-sm text-slate-200">Um checkpoint de campanha por conta, neste navegador. Os slots antigos foram preservados. Eventos e partidas competitivas não são restaurados.</p><p role="status" className="text-sm text-amber-200">{autoAviso||(autoEstado==="desativado"?"Este modo não permite salvar uma partida.":autoEstado==="lendo"?"Lendo save…":"Salvamento automático ativo.")}</p>{autoSalvoEm&&<p className="text-xs text-slate-300">Último checkpoint: {new Date(autoSalvoEm).toLocaleString("pt-BR")}</p>}</section>}
