@@ -69,3 +69,8 @@ export function novoPerfil(nome: string, existentes: Perfil[]): Perfil | null {
 export function alternar<T>(lista: T[], item: T, igual: (a: T, b: T) => boolean = (a, b) => a === b): T[] {
   return lista.some(x => igual(x, item)) ? lista.filter(x => !igual(x, item)) : lista.length >= MAX_ITENS ? lista : [...lista, item];
 }
+
+/** O perfil que abre junto com uma obra (E050, parte 2): o de id engenharia, ou o primeiro com "engenharia" no nome. */
+export function perfilDaObra(perfis: Perfil[]): Perfil | null {
+  return perfis.find(p => p.id === "engenharia") ?? perfis.find(p => /engenharia/i.test(p.nome)) ?? null;
+}
