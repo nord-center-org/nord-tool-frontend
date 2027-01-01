@@ -11,3 +11,6 @@
 .domino-toque button[aria-pressed="true"] { background: #80e0c8; outline: 2px solid #142e29; outline-offset: -4px; }
 .domino-toque button:disabled { opacity: .55; }
 .domino-toque button:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
+
+.domino-arrasto { position: fixed; z-index: 5; transform: translate(-50%, -50%); pointer-events: none; min-width: 48px; padding: 7px; border-radius: 7px; background: #80e0c8; border: 2px solid #f3d88b; color: #132c2c; font: bold 15px system-ui; box-shadow: 0 4px 12px #071c20aa; }
+.domino-arrasto[hidden] { display: none; }
