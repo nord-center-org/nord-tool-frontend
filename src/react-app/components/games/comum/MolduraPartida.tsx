@@ -1,3 +1,7 @@
+import "../entrada/perfilArena.css";
+import AjustesAcessibilidade from "../entrada/AjustesAcessibilidade";
+import {usePerfilArena} from "../entrada/usePerfilArena";
+import {reduzirEfeitos,type PerfilArena} from "../entrada/perfilArena";
 import {audioOriginalWilddraw} from "../jogos/limiar/audioOriginalWilddraw";
 import {ConviteAnfitriaoWilddraw} from "../central/ConviteSalaNativa";
 import FichaPausaWilddraw from "../jogos/limiar/FichaPausaWilddraw";
@@ -5,7 +9,7 @@ import {entradaMenuWilddraw,permitePausaGlobalWilddraw,pausaLocalSolicitadaWildd
 import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import ConfiguracaoSomWilddraw from "../jogos/limiar/ConfiguracaoSomWilddraw";
 import {lerPreferenciasSomWilddraw,observarPreferenciasSomWilddraw,salvarPreferenciasSomWilddraw,escalarVibracaoWilddraw,criarLimitadorSomWilddraw} from "../jogos/limiar/preferenciasSomWilddraw";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { BookOpen, Pause, Play, RotateCcw, Settings, Smartphone, Volume2, VolumeX, X } from "lucide-react";
 import { AuthContext } from "@/react-app/hooks/useAuth";
 import { AbasEmulador, type AbaEmulador } from "../entrada/AbasEmulador";
@@ -20,7 +24,8 @@ import type { MetaEspelho } from "@/react-app/utils/games/espelho";
 import { textoLatencia, type Leitura as LeituraLatencia } from "../rede/latencia";
 import { iniciarLaco } from "../motor2d/laco";
 import { som } from "../audio/sintetizador";
-import { chaveMudoArena,lerMudoArena } from "../audio/preferenciaAudioArena";
+import AjustesMixagemJogo from "../audio/AjustesMixagemJogo";
+import {aplicarVolumesDaConta} from "../audio/volumesConta";
 import { Controles, LeitorDaPartida, mostrarControleNaTela } from "../entrada/entrada";
 import PainelControles from "../entrada/PainelControles";
 import PainelVagasGamepad from "../entrada/PainelVagasGamepad";
@@ -78,6 +83,7 @@ export interface GanchosMotor {
   morte(indice: number): void;
   jogarDomino?(acao: import("@/react-app/utils/games/sala").ComandoDomino): void;
   entradaAtiva?(): boolean;
+  acessibilidade?(): {movimento:boolean;flash:boolean};
   /** Vibração curta para quem está na tela (ex.: pegou item). */
   vibrarLocal(indice: number, padrao: number | number[]): void;
   /** Manda o que só esta vaga pode ver (a mão) para o celular dela; vagas sem celular ignoram. */
@@ -162,12 +168,17 @@ export default function MolduraPartida({
   const [contagem, setContagem] = useState(3);
   const [pausado, setPausado] = useState(false);
   const pausadoRef = useRef(false);
-  const chaveMudo=chaveMudoArena(chaveAudioJogo),audioWilddraw=chaveAudioJogo==="limiar";
+  const audioWilddraw=chaveAudioJogo==="limiar";
   const conta=useContext(AuthContext)?.usuario?.id;const contaAudioRef=useRef(conta);contaAudioRef.current=conta;const limiteHaptico=useRef(criarLimitadorSomWilddraw());
-  const [mudo,setMudo]=useState(()=>audioWilddraw?!lerPreferenciasSomWilddraw(conta).efeitosAtivos:lerMudoArena(chaveAudioJogo,undefined,som.mudo));
+  const {perfil,mudar}=usePerfilArena(conta);
+  const perfilRef=useRef<PerfilArena>(perfil);perfilRef.current=perfil;
+  const [mudoWilddraw,setMudoWilddraw]=useState(()=>!lerPreferenciasSomWilddraw(conta).efeitosAtivos);
+  const mudo=audioWilddraw?mudoWilddraw:perfil.mudo;
+  const setMudo=(v:boolean)=>audioWilddraw?setMudoWilddraw(v):mudar({mudo:v});
   const mudoAnterior=useRef(som.mudo);
-  useEffect(()=>{if(!audioWilddraw)som.definirMudo(mudo);},[mudo,audioWilddraw]);
-  useEffect(()=>()=>{if(chaveAudioJogo&&!audioWilddraw){som.definirMudo(mudoAnterior.current);try{som.definirVolume(Number(localStorage.getItem("@NordGames:arena:volume")??"100")/100);}catch{som.definirVolume(1);}}},[chaveAudioJogo,audioWilddraw]);
+  useEffect(()=>{if(!audioWilddraw){som.definirMudo(mudo);som.definirVolume(perfil.volume/100);}},[mudo,perfil.volume,audioWilddraw]);
+  useEffect(()=>{if(!audioWilddraw)aplicarVolumesDaConta(conta);},[conta,audioWilddraw]);
+  useEffect(()=>()=>{if(chaveAudioJogo&&!audioWilddraw){som.definirMudo(mudoAnterior.current);som.definirVolume(perfilRef.current.volume/100);}},[chaveAudioJogo,audioWilddraw]);
   const [placar, setPlacar] = useState<InfoPlacar | null>(null);
   const [vitorias, setVitorias] = useState<number[]>(() => vagas.map(() => 0));
   const vitoriasRef = useRef<number[]>(vagas.map(() => 0));
@@ -202,25 +213,9 @@ export default function MolduraPartida({
   const podePausarGlobal=useCallback(()=>permitePausaGlobalWilddraw(audioWilddraw,redeProtegidaRef.current),[audioWilddraw]);
   useEffect(()=>{if(redeWilddraw&&pausadoRef.current){pausadoRef.current=false;setPausado(false);}},[redeWilddraw]);
   const abrirAjustes=()=>{setAbaAjustes("sistema");ajustes.current?.showModal();void salvarAutoRef.current();};
-  const [tamanho, setTamanho] = useState(() => {
-    try {
-      const valor = Number(localStorage.getItem("@NordGames:arena:tamanho") ?? "100");
-      return [65, 85, 100].includes(valor) ? valor : 100;
-    } catch { return 100; }
-  });
-  const [volume, setVolume] = useState(() => {
-    if(audioWilddraw)return lerPreferenciasSomWilddraw(conta).volumeEfeitos;
-    try {
-      const valor = Number(localStorage.getItem("@NordGames:arena:volume") ?? "100");
-      return Number.isFinite(valor) && valor >= 0 && valor <= 100 ? valor : 100;
-    } catch { return 100; }
-  });
-  useEffect(() => { if(!audioWilddraw)som.definirVolume(volume / 100); }, [volume,audioWilddraw]);
-  useEffect(()=>{if(audioWilddraw)return observarPreferenciasSomWilddraw(p=>{setMudo(!p.efeitosAtivos);setVolume(p.volumeEfeitos);},conta);},[audioWilddraw,conta]);
-  const mudarMedida = (tipo: "tamanho" | "volume", valor: number) => {
-    if (tipo === "tamanho") setTamanho(valor); else setVolume(valor);
-    try { localStorage.setItem(`@NordGames:arena:${tipo}`, String(valor)); } catch { /* vale nesta sessão */ }
-  };
+  const tamanho=perfil.escala,volume=perfil.volume;
+  useEffect(()=>{if(audioWilddraw)return observarPreferenciasSomWilddraw(p=>{setMudoWilddraw(!p.efeitosAtivos);},conta);},[audioWilddraw,conta]);
+  const mudarMedida=(tipo:"tamanho"|"volume",valor:number)=>mudar(tipo==="tamanho"?{escala:valor===65||valor===85?valor:100}:{volume:valor});
   const onFimRef = useRef(onFim);
   onFimRef.current = onFim;
   const onFaseRef = useRef(onFase);
@@ -278,11 +273,12 @@ export default function MolduraPartida({
     const el = caixa.current;
     if (!el) return;
     retomadaDeSlot.current=false;
-    const vibrarPartida=(i:number,p:number|number[])=>{if(!audioWilddraw){controles.vibrarVaga(i,local,p);return;}if(!limiteHaptico.current.permitir("vibracao"))return;const padrao=escalarVibracaoWilddraw(p,lerPreferenciasSomWilddraw(contaAudioRef.current).vibracao);if(padrao!==null)controles.vibrarVaga(i,local,padrao);};
+    const vibrarPartida=(i:number,p:number|number[])=>{if(!audioWilddraw){controles.vibrarVaga(i,local,p,perfilRef.current.vibracao);return;}if(!limiteHaptico.current.permitir("vibracao"))return;const padrao=escalarVibracaoWilddraw(p,lerPreferenciasSomWilddraw(contaAudioRef.current).vibracao);if(padrao!==null)controles.vibrarVaga(i,local,padrao);};
     const m = criarRef.current(el, {
       morte: i => { vibrarPartida(i,[60, 40, 120]); onMorteRef.current?.(i); },
       vibrarLocal: (i, p) => { vibrarPartida(i,p); },
       privado: (i, d) => onPrivadoRef.current?.(i, d),
+      acessibilidade:()=>reduzirEfeitos(perfilRef.current,window.matchMedia("(prefers-reduced-motion: reduce)").matches),
       entradaAtiva: () => autoEstadoRef.current!=="lendo"&&autoEstadoRef.current!=="bloqueado"&&faseRef.current === "jogando" && !pausaGlobalAtiva() && !suspensoPorAjustes() && !menuPessoalAtivo(),
     });
     motor.current = m;
@@ -550,7 +546,7 @@ export default function MolduraPartida({
     }finally{saindoAuto.current=false;}
   };
   return (
-    <div className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-controle-sobreposto={controleSobreposto ? "sim" : undefined} onPointerDown={() => audioWilddraw?audioOriginalWilddraw.destravar():som.destravar()} onKeyDown={() => audioWilddraw?audioOriginalWilddraw.destravar():som.destravar()}>
+    <div data-nord-acessibilidade={audioWilddraw?undefined:true} data-texto={perfil.textoGrande?"grande":undefined} data-contraste={perfil.altoContraste?"alto":undefined} data-movimento={perfil.reduzirMovimento?"reduzido":undefined} data-flash={perfil.reduzirFlash?"reduzido":undefined} style={{"--ng-opacidade":perfil.opacidade/100} as CSSProperties} className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-controle-sobreposto={controleSobreposto ? "sim" : undefined} onPointerDown={() => audioWilddraw?audioOriginalWilddraw.destravar():som.destravar()} onKeyDown={() => audioWilddraw?audioOriginalWilddraw.destravar():som.destravar()}>
       {!telaLimpa && <><header className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
         <button type="button" onClick={sairComAutosave} aria-label="Sair do jogo" className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><X className="h-5 w-5" /></button>
         <div className="mr-auto min-w-0">
@@ -559,7 +555,7 @@ export default function MolduraPartida({
         </div>
         {!placar?.semCronometro && <span className={`rounded-xl px-3 py-1.5 font-mono text-lg font-black tabular-nums ${placar?.alerta ? "animate-pulse bg-red-600" : "bg-white/10"}`} aria-label="Tempo restante">{tempo}</span>}
         {guia && <button type="button" onClick={() => setGuiaAberto(true)} aria-label="Como jogar" className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><BookOpen className="h-5 w-5" /></button>}
-        <button type="button" onClick={() => { if(!audioWilddraw)som.definirMudo(!mudo); setMudo(!mudo); if(audioWilddraw){salvarPreferenciasSomWilddraw({efeitosAtivos:mudo},conta);audioOriginalWilddraw.destravar();}else try { localStorage.setItem(chaveMudo, String(!mudo)); } catch { /* vale nesta visita */ } if (mudo && fase === "jogando" && bpm > 0) som.tocarMusica(bpm); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2 hover:bg-white/20">
+        <button type="button" onClick={() => { if(!audioWilddraw)som.definirMudo(!mudo); setMudo(!mudo); if(audioWilddraw){salvarPreferenciasSomWilddraw({efeitosAtivos:mudo},conta);audioOriginalWilddraw.destravar();} if (mudo && fase === "jogando" && bpm > 0) som.tocarMusica(bpm); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2 hover:bg-white/20">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
         <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog" title="Configurações do jogo"
@@ -577,7 +573,7 @@ export default function MolduraPartida({
             <li key={i} className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-1 ${j && !j.vivo ? "opacity-40" : ""}`} style={{ background: `${CORES_JOGADORES[i]}26`, boxShadow: `inset 0 0 0 2px ${CORES_JOGADORES[i]}` }}>
               <Avatar config={v.avatar} tamanho={28} semFundo className="[image-rendering:pixelated]" />
               <div className="leading-tight">
-                <p className="text-xs font-black" style={{ color: CORES_JOGADORES[i] }} title={nomeDaVagaJogo(vagas,i)}>{nomeDaVagaJogo(vagas,i)}{v.bot ? " 🤖" : (v.controle ?? 100) < 100 ? " 📱" : ""}</p>
+                <p className="text-xs font-black" style={{ color: CORES_JOGADORES[i] }} title={nomeDaVagaJogo(vagas,i)}><span className="ng-identidade-acessivel" aria-hidden="true">{i+1} · </span>{nomeDaVagaJogo(vagas,i)}{v.bot ? " 🤖" : (v.controle ?? 100) < 100 ? " 📱" : ""}</p>
                 <p className="text-[11px] tabular-nums text-white/80">{j?.texto ?? ""}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}</p>
               </div>
             </li>
@@ -663,11 +659,11 @@ export default function MolduraPartida({
       </div>
 
       {controlesNaMesa ? null : telaLimpa ? (local >= 0 && (toqueAtivo||fonteEntrada==="gamepad") && <div className="pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-[9]">
-        {toqueAtivo?<ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto={controleSobreposto} />:<IndicadorGamepad controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} permitirToque={podeVoltarToque}/>}
+        {toqueAtivo?<ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto={controleSobreposto} vibracao={audioWilddraw?undefined:perfil.vibracao} />:<IndicadorGamepad controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} permitirToque={podeVoltarToque}/>}
       </div>) : local < 0 ? (
         <p className="px-4 py-2 text-center text-xs text-white/50">Todos jogam pelos celulares · Esc pausa</p>
       ) : toqueAtivo ? (
-        <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
+        <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} vibracao={audioWilddraw?undefined:perfil.vibracao} />
       ) : fonteEntrada==="gamepad" ? (
         <IndicadorGamepad controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} permitirToque={podeVoltarToque}/>
       ) : (
@@ -702,9 +698,10 @@ export default function MolduraPartida({
             </section>}
             {abaAjustes==="audio"&&audioWilddraw&&<ConfiguracaoSomWilddraw idUsuario={conta}/>}
             {abaAjustes==="audio"&&!audioWilddraw&&<section className="space-y-3 rounded-xl bg-white/5 p-3">
-              <label className="block">Volume · {volume}%<input className="block w-full accent-cyan-300" type="range" min="0" max="100" step="5" value={volume} onChange={e=>mudarMedida("volume",Number(e.target.value))}/></label>
-              <label className="flex gap-2"><input type="checkbox" checked={mudo} onChange={e=>{setMudo(e.target.checked);try{localStorage.setItem(chaveMudo,String(e.target.checked));}catch{/* só nesta sessão */}}}/>Silenciar</label>
+              <AjustesMixagemJogo key={conta??"anonimo"} conta={conta}/><label className="block">Volume · {volume}%<input className="block w-full accent-cyan-300" type="range" min="0" max="100" step="5" value={volume} onChange={e=>mudarMedida("volume",Number(e.target.value))}/></label>
+              <label className="flex gap-2"><input type="checkbox" checked={mudo} onChange={e=>setMudo(e.target.checked)}/>Silenciar</label>
             </section>}
+            {abaAjustes==="video"&&!audioWilddraw&&<AjustesAcessibilidade perfil={perfil} mudar={mudar}/>}
             {abaAjustes==="video"&&videoExtra}
             {abaAjustes==="video"&&controleSobreposto&&<p className="text-white/70">Este jogo usa toda a área disponível, sem moldura ou barras.</p>}
             {abaAjustes==="video"&&!controleSobreposto&&<label className="grid gap-2">Escala da tela<select className="rounded-lg bg-slate-900 p-2 ring-1 ring-white/15" value={tamanho} onChange={e=>mudarMedida("tamanho",Number(e.target.value))}>
@@ -712,7 +709,7 @@ export default function MolduraPartida({
             </select></label>}
             {(abaAjustes==="controles"||abaAjustes==="toque")&&<>
               {abaAjustes==="controles"&&<><p className="text-xs text-white/70">{ajudaTeclado}</p><PainelVagasGamepad roteador={controles.roteadorDispositivos} nomes={vagas.map(v=>v.nome)} local={local}/></>}
-              <PainelControles embutido abaEmbutida={abaAjustes} onFechar={()=>ajustes.current?.close()}/>
+              <PainelControles embutido semVibracao={!audioWilddraw} abaEmbutida={abaAjustes} onFechar={()=>ajustes.current?.close()}/>
             </>}
             {abaAjustes==="slots"&&audioWilddraw&&<section className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3" aria-label="Save automático Wilddraw"><h3 className="font-bold">Save automático</h3><p className="text-sm text-slate-200">Um checkpoint de campanha por conta, neste navegador. Os slots antigos foram preservados. Eventos e partidas competitivas não são restaurados.</p><p role="status" className="text-sm text-amber-200">{autoAviso||(autoEstado==="desativado"?"Este modo não permite salvar uma partida.":autoEstado==="lendo"?"Lendo save…":"Salvamento automático ativo.")}</p>{autoSalvoEm&&<p className="text-xs text-slate-300">Último checkpoint: {new Date(autoSalvoEm).toLocaleString("pt-BR")}</p>}</section>}
             {abaAjustes==="slots"&&!audioWilddraw&&<PainelSlots key={conta+"|"+adaptador?.id+"|"+configSlot} conta={conta} jogo={adaptador?.id} config={configSlot} bloqueio={bloqueioSlot} capturar={capturar} restaurar={restaurar}/>}

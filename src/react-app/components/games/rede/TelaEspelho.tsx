@@ -1,3 +1,5 @@
+import {aplicarVolumesDaConta} from "../audio/volumesConta";
+import {BARRAMENTOS} from "../audio/mixagem";
 import {elencoEstendidoWilddraw} from "@/react-app/utils/games/elencoEspelhoWilddraw";
 import type {ResumoPausaWilddraw} from "../jogos/limiar/pausaWilddraw";
 import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
@@ -13,14 +15,16 @@ import { lerAvatar } from "@/react-app/utils/avatar";
 import type { MotorJogo, VagaJogo } from "../comum/MolduraPartida";
 import { fabricaDoMotor } from "../jogos/fabricas";
 import { vibrar } from "../entrada/entrada";
+import {reduzirEfeitos,PADRAO_PERFIL,type PerfilArena} from "../entrada/perfilArena";
 import { CORES_JOGADORES } from "../central/sprites";
 
 /**
  * O jogo inteiro no celular: monta o mesmo motor da tela e desenha cada quadro que chega (com os sons e efeitos dos
  * eventos). Entre dois quadros, o motor interpola o movimento. Mostra o placar, a contagem e as telas de fim.
  */
-export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false, idUsuarioDescobertas, onResumoWilddraw,entradaVisualWilddraw }: { onResumoWilddraw?:(r:ResumoPausaWilddraw|undefined)=>void; entradaVisualWilddraw?:()=>import("@/react-app/utils/games/previsaoRedeWilddraw").EntradaVisualWilddraw; idUsuarioDescobertas?:number; partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
+export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false, perfil, idUsuarioDescobertas, onResumoWilddraw,entradaVisualWilddraw }: { onResumoWilddraw?:(r:ResumoPausaWilddraw|undefined)=>void; entradaVisualWilddraw?:()=>import("@/react-app/utils/games/previsaoRedeWilddraw").EntradaVisualWilddraw; idUsuarioDescobertas?:number; partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; perfil?:PerfilArena; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
+  const perfilRef=useRef(perfil);perfilRef.current=perfil;
   const [meta, setMeta] = useState<MetaEspelho | null>(null);
   const [falhou, setFalhou] = useState(false);
   const partidaAtual=useRef(partida);partidaAtual.current=partida;
@@ -47,12 +51,14 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
     });
     const vagas=partida.vagas.map(converterVaga);
     const ehWilddraw=partida.jogo==="limiar",limite=criarLimitadorSomWilddraw();
+    if(ehWilddraw)for(const b of BARRAMENTOS)som.definirVolumeBarramento(b,1);
     const pararSom=ehWilddraw?observarPreferenciasSomWilddraw(p=>{som.definirMudo(!p.efeitosAtivos);som.definirVolume(p.volumeEfeitos/100);},idUsuarioDescobertas):()=>{};
-    const vibrarPartida=(p:number|number[])=>{if(!ehWilddraw){vibrar(p);return;}if(!limite.permitir("vibracao"))return;const q=escalarVibracaoWilddraw(p,lerPreferenciasSomWilddraw(idUsuarioDescobertas).vibracao);if(q!==null)vibrar(q);};
+    const vibrarPartida=(p:number|number[])=>{if(!ehWilddraw){vibrar(p,perfilRef.current?.vibracao);return;}if(!limite.permitir("vibracao"))return;const q=escalarVibracaoWilddraw(p,lerPreferenciasSomWilddraw(idUsuarioDescobertas).vibracao);if(q!==null)vibrar(q);};
     const ganchos = {
       morte: (i: number) => { if (i === eu) vibrarPartida([60, 40, 120]); },
       vibrarLocal: (i: number, p: number | number[]) => { if (i === eu) vibrarPartida(p); },
       privado: () => undefined,
+      acessibilidade:()=>reduzirEfeitos(perfilRef.current??PADRAO_PERFIL,window.matchMedia("(prefers-reduced-motion: reduce)").matches),
       jogarDomino,
       idUsuarioDescobertas,entradaVisualWilddraw,
       entradaAtiva: () => metaAtual?.fase === "jogando" && !metaAtual.pausado,
@@ -100,7 +106,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
       vivo = false;
       cancelAnimationFrame(quadro);
       obs.disconnect();
-      desassinar();pararSom();if(ehWilddraw){som.definirMudo(lerMudoArena());try{som.definirVolume(Number(localStorage.getItem("@NordGames:arena:volume")??"100")/100);}catch{som.definirVolume(1);}}
+      desassinar();pararSom();if(ehWilddraw){som.definirMudo(perfilRef.current?.mudo??lerMudoArena());som.definirVolume((perfilRef.current?.volume??100)/100);aplicarVolumesDaConta(idUsuarioDescobertas);}
       motor?.destruir();
     };
   }, [chaveMotor, assinar, jogarDomino,idUsuarioDescobertas,onResumoWilddraw,entradaVisualWilddraw]);
@@ -116,7 +122,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
           return (
             <li key={i} className={`flex shrink-0 flex-col rounded-lg px-1.5 py-0.5 text-[10px] leading-tight ${j && !j.vivo ? "opacity-40" : ""}`}
               style={{ boxShadow: `inset 0 0 0 2px ${CORES_JOGADORES[i]}`, background: i === partida.eu ? `${CORES_JOGADORES[i]}40` : "rgba(255,255,255,.05)" }}>
-              <span className="font-black" style={{ color: CORES_JOGADORES[i] }} title={nomeDaVagaJogo(partida.vagas,i)}>{nomeDaVagaJogo(partida.vagas,i)}{i === partida.eu ? " (você)" : v.bot ? " 🤖" : ""}</span>
+              <span className="font-black" style={{ color: CORES_JOGADORES[i] }} title={nomeDaVagaJogo(partida.vagas,i)}><span className="ng-identidade-acessivel" aria-hidden="true">{i+1} · </span>{nomeDaVagaJogo(partida.vagas,i)}{i === partida.eu ? " (você)" : v.bot ? " 🤖" : ""}</span>
               <span className="tabular-nums text-white/80">{j?.texto ?? ""}{partida.vagas.length > 1 ? ` ★${meta?.vitorias[i] ?? 0}` : ""}</span>
             </li>
           );

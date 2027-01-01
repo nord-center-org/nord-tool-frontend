@@ -29,6 +29,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   const cenarioCtx = cenario.getContext("2d")!;
   let chaveCenario = "";
   const hud = document.createElement("div");
+  hud.dataset.ngHud="";
   hud.className = "pointer-events-none absolute inset-x-3 top-1 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-white/10 bg-slate-900/95 px-3 py-2 text-[11px] text-slate-200 sm:inset-x-6 sm:text-xs";
   const objetivo = document.createElement("span"), equipamento = document.createElement("span"), relogio = document.createElement("span");
   objetivo.className = "font-bold text-amber-200";
@@ -42,7 +43,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   if (!demonstracao) caixa.appendChild(hud);
   const tocar = (efeito: () => void) => { if (!demonstracao) efeito(); };
   const cena = criarCenaBombas3d(caixa, vagas);
-  const reduzirMovimento = false;
+
   const local = vagas.findIndex(v => v.privada) >= 0 ? vagas.findIndex(v => v.privada) : vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined);
   const indiceHud = local >= 0 ? local : vagas.findIndex(v => !v.bot && !v.reserva && v.controle === undefined);
   const passadas = vagas.map(() => new PassadaBombas());
@@ -202,6 +203,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       return e.terminado ? { vencedor: e.vencedor, time: e.campanha ? null : e.timeVencedor, definitiva: !!e.campanha, vencedores: e.campanha && e.vencedor !== null ? e.jogadores.filter(j => j.participando).map(j => j.id) : undefined, pontos: e.campanha ? e.jogadores.map(j => j.participando ? e.campanha!.pontos : 0) : undefined } : null;
     },
     desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
+      const acessibilidade=ganchos.acessibilidade?.();const reduzirMovimento=!!(acessibilidade?.movimento||acessibilidade?.flash);
       const e = estado;
       if (!e) return;
       const usar3d = !!cena?.disponivel();

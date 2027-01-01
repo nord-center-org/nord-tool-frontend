@@ -14,7 +14,7 @@ const SETAS: { d: Direcao; s: string }[] = [
 
 /** Controle comum aos jogos nativos e celulares remotos. Cada dedo tem seu
  * próprio identificador; não intercepta a metade de ação nem o HUD superior. */
-export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB = "Ação", sobreposto = false }: { controles: Controles; rotuloA?: string; rotuloB?: string; sobreposto?: boolean }) {
+export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB = "Ação", sobreposto = false, vibracao }: { controles: Controles; rotuloA?: string; rotuloB?: string; sobreposto?: boolean; vibracao?:boolean }) {
   const cfg = useConfigControles();
   const fonte=useFonteEntrada(controles);
   const oculto=fonte==="gamepad"&&cfg.naTela==="auto";
@@ -81,7 +81,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       const d:Direcao|null=!vetor.eixoX&&!vetor.eixoY?null:Math.abs(dx)>Math.abs(dy)?(dx>0?"direita":"esquerda"):(dy>0?"baixo":"cima");
       if(pino.current)pino.current.style.transform="translate(calc(-50% + "+pinoX+"px), calc(-50% + "+pinoY+"px))";
       if(vetor.eixoX!==controles.virtual.eixoX||vetor.eixoY!==controles.virtual.eixoY){
-        if(d&&d!==controles.virtual.direcao){vibrar(8);controles.tocarDirecao(d);}
+        if(d&&d!==controles.virtual.direcao){vibrar(8,vibracao);controles.tocarDirecao(d);}
         if(d)controles.tocarVetor(vetor.eixoX,vetor.eixoY);
         controles.virtual.direcao=d;Object.assign(controles.virtual,vetor);
         destacar(vetor.eixoX,vetor.eixoY);
@@ -123,7 +123,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       el.removeEventListener("pointerdown",pDown);el.removeEventListener("pointermove",pMove);el.removeEventListener("pointerup",pUp);el.removeEventListener("pointercancel",pUp);el.removeEventListener("lostpointercapture",pUp);
       window.removeEventListener("blur",soltar);window.removeEventListener("resize",soltar);document.removeEventListener("visibilitychange",visibilidade);soltar();
     };
-  },[controles,cfg.estilo,cfg.baseAnalogico,cfg.tamanho,cfg.canhoto,cfg.zonaMortaToque,cfg.sensibilidadeToque,dinamico,posicionado,oculto]);
+  },[controles,cfg.estilo,cfg.baseAnalogico,cfg.tamanho,cfg.canhoto,cfg.zonaMortaToque,cfg.sensibilidadeToque,dinamico,posicionado,oculto,vibracao]);
 
   useEffect(()=>{
     const pares:[HTMLButtonElement|null,"a"|"b"][]=[[botaoA.current,"a"],[botaoB.current,"b"]];
@@ -133,7 +133,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       const dedos=new Set<number>();let mouse:number|null=null,tecla=false;
       const sincronizar=()=>{
         const ativo=dedos.size>0||mouse!==null||tecla;
-        if(ativo&&!controles.virtual[k]){controles.usarToque();controles.tocar(k);vibrar(15);}
+        if(ativo&&!controles.virtual[k]){controles.usarToque();controles.tocar(k);vibrar(15,vibracao);}
         controles.virtual[k]=ativo;
         if(ativo)el.dataset.apertado="1";else delete el.dataset.apertado;
       };
@@ -158,7 +158,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       });
     }
     return()=>limpar.forEach(f=>f());
-  },[controles,cfg.tamanho,cfg.canhoto,posicionado,oculto]);
+  },[controles,cfg.tamanho,cfg.canhoto,posicionado,oculto,vibracao]);
 
   const botao=(ref:React.RefObject<HTMLButtonElement|null>,rotulo:string,letra:"A"|"B")=>(
     <button ref={ref} type="button" aria-label={rotulo} data-face={letra} className="ng-pad-face">
