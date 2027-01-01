@@ -85,7 +85,7 @@ export default function FerramentaTopo() {
               ))}
             </ul>
           </section>
-          <p className="text-xs text-slate-500">A janela só fica por cima enquanto estiver aberta ou até ser solta. Nada é mudado no programa dela.</p>
+          <p className="text-xs text-slate-500">A janela só fica por cima enquanto estiver aberta ou até ser solta. Janela que o Windows não deixa marcar (de programa aberto como administrador) fica fixa mas fora da lista: solte pelo atalho.</p>
         </>
       )}
     </div>
