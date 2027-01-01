@@ -2,7 +2,7 @@ import "./dominoToque.css";
 import { criarCenaDomino } from "./CenaDomino";
 import { arranjarDomino, cadeiaDomino, desenharPontosDomino, type PecaVisual, type Retangulo } from "./TabuleiroDomino";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
-import { aplicarAcaoDomino, criarEstadoDomino, proximaRodadaDomino, temJogadaDomino, type EstadoDomino, type PontaDomino } from "@/react-app/utils/games/domino";
+import { aplicarAcaoDomino, criarEstadoDomino, proximaRodadaDomino, temJogadaDomino, podeEncaixarDomino, escolherJogadaBotDomino, type EstadoDomino, type PontaDomino } from "@/react-app/utils/games/domino";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FimRodada, GanchosMotor, InfoPlacar, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
@@ -61,19 +61,13 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       if (privados.get(i) !== chave) { privados.set(i, chave); ganchos.privado(i, dados); }
     });
   }
-  function sortear(i: number) { const m = estado.maos[i]; return m.map((p, k) => ({ k, pontos: p.a + p.b, bucha: p.a === p.b ? 1 : 0 })).sort((a, b) => b.bucha - a.bucha || b.pontos - a.pontos)[0]?.k ?? 0; }
   function botStep(i: number) {
     const delay = vagas[i]?.bot === "dificil" ? 24 : vagas[i]?.bot === "facil" ? 72 : 45;
     if (!pensaEm[i]) pensaEm[i] = passo + delay;
     if (passo < pensaEm[i]) return;
     pensaEm[i] = 0;
-    const mao = estado.maos[i];
-    if (temJogadaDomino(mao, estado.pontas)) {
-      const idx = sortear(i), p = mao[idx];
-      const lado: PontaDomino = !estado.pontas || p.a === estado.pontas[0] || p.b === estado.pontas[0] ? "esquerda" : "direita";
-      estado = aplicarAcaoDomino(estado, { tipo: "jogar", jogador: i, indice: idx, ponta: lado });
-    } else if (estado.monte.length) estado = aplicarAcaoDomino(estado, { tipo: "comprar", jogador: i });
-    else estado = aplicarAcaoDomino(estado, { tipo: "passar", jogador: i });
+    const acao = escolherJogadaBotDomino(estado, i);
+    if (acao) estado = aplicarAcaoDomino(estado, acao);
   }
   function aplicarComando(i: number, acao: NonNullable<Entrada["domino"]>) {
     if (estado.proximo !== i || estado.rodadaFechada) return;
@@ -195,9 +189,9 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     if (pontas) {
       for (const [i, ponta] of (["esquerda", "direita"] as const).entries()) {
         const valor = pontas[i];
-        botao(acoes, `${i === 0 ? "Esquerda" : "Direita"} · ${valor}`, `Jogar na ponta ${ponta} (${valor})`, vez && !!peca && (peca.a === valor || peca.b === valor), () => jogar(ponta));
+        botao(acoes, `${i === 0 ? "Esquerda" : "Direita"} · ${valor}`, `Jogar na ponta ${ponta} (${valor})`, vez && podeEncaixarDomino(estado, vagaVisivel, sel, ponta), () => jogar(ponta));
       }
-    } else botao(acoes, "Jogar peça", "Jogar peça inicial", vez && !!peca, () => jogar("esquerda"));
+    } else botao(acoes, "Jogar peça", "Jogar peça inicial", vez && podeEncaixarDomino(estado, vagaVisivel, sel, "esquerda"), () => jogar("esquerda"));
     if (!tem) {
       const compra = (monteRemoto ?? estado.monte.length) > 0;
       botao(acoes, compra ? "Comprar" : "Passar", compra ? "Comprar do monte" : "Passar a vez", vez, () => {
@@ -269,7 +263,7 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     if(w<45||h<90)return;
     const bar={x:x0,y:topoBarra,w:painelW,h:alturaBarra};
     tarja(bar,"#0c2527e8","#9b804c");
-    texto("DOMINÓ",x0+bar.w*.15,bar.y+(baixo?11:14),(baixo||compacto)?9:12,"#e1bc7c",bar.w*.24);
+    texto("DOMINÓ · "+estado.alvo,x0+bar.w*.15,bar.y+(baixo?11:14),(baixo||compacto)?9:12,"#e1bc7c",bar.w*.24);
     texto(estado.placar[0]+" : "+estado.placar[1],w/2,bar.y+(baixo?12:15),baixo?15:compacto?17:22,"#fff5d8");
     texto("MONTE "+(monteRemoto??estado.monte.length),x0+bar.w*.84,bar.y+(baixo?11:14),(baixo||compacto)?9:12,"#c6e8df",bar.w*.23);
     texto(estado.ultimaAcao,w/2,bar.y+(baixo?27:37),(baixo||compacto)?9:13,"#d7f2e7",bar.w-14);
@@ -277,13 +271,14 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       const x=x0+(i%badgeCols)*badge,y=badgeY+Math.floor(i/badgeCols)*linhaBase;
       const vez=estado.proximo===i,cor=COR_TIME[i%2],quantidade=contagemRemota?.[i]??estado.maos[i]?.length??0;
       tarja({x:x+2,y,w:Math.max(1,badge-4),h:linhaBase-3},vez?"#153b37":"#0a292b86",vez?"#e0ba75":undefined);
-      texto("P"+(i+1)+" "+nome(i),x+badge*.42,y+(linhaBase-3)/2,compacto?8:10,vez?"#ffe2a9":cor,badge*.67);
+      texto(nome(i),x+badge*.42,y+(linhaBase-3)/2,compacto?8:10,vez?"#ffe2a9":cor,badge*.67);
       texto(String(quantidade),x+badge*.85,y+(linhaBase-3)/2,compacto?9:11,"#e1f8ef",badge*.2);
     }
     if(!pecas.length)texto("Maior bucha: "+nome(estado.inicial)+" começa",w/2,(mesaInicio+mesaFim)/2,compacto?12:15,"#f5e1ad",painelW-10);
     for(const [i,p]of pontasTela.entries()){
       const ativa=lados[vagaVisivel]===p.ponta,valor=estado.pontas?.[i];
-      tarja(p.alvo,ativa?"#135450":"#102c31",ativa?"#5dfff0":"#94b6a1");
+      const legal=vagaVisivel>=0&&podeEncaixarDomino(estado,vagaVisivel,sel,p.ponta);
+      tarja(p.alvo,legal?"#235b3e":ativa?"#135450":"#102c31",legal?"#f3d88b":ativa?"#5dfff0":"#94b6a1");
       texto((i===0?"E":"D")+" · "+valor,p.alvo.x+p.alvo.w/2,p.alvo.y+p.alvo.h/2,9,ativa?"#fff4cc":"#d4ebdf");
     }
     texto(vagaVisivel<0?"Mesa compartilhada":"Sua mão",w/2,h-base+2,compacto?9:11,"#e2c38d");
