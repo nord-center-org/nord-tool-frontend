@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-comparar-revisoes-de-planta",
+    data: "2027-01-01",
+    titulo: "Comparar revisões de planta",
+    texto: "No Visualizador DXF, Comparar com outra revisão sobrepõe duas versões da planta e pinta de vermelho o que saiu e de verde o que entrou, com a contagem de cada um.",
+    onde: { rotulo: "Ferramentas → Visualizador DXF", caminho: "/ferramentas/visualizador-dxf" },
+  },
+  {
     id: "2027-01-01-visualizador-dxf",
     data: "2027-01-01",
     titulo: "Visualizador de plantas DXF",
