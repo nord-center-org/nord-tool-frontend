@@ -8,8 +8,13 @@ if (!fixture) throw Error("Gere a ISO via gerar-diagnostico-ps2.py --estado e de
 const CSP="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; worker-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm','.png':'image/png'};
 async function servidor(w,runtime){
-const build=await require(path.join(w,"node_modules","esbuild")).build({absWorkingDir:w,entryPoints:["src/react-app/games-player/ps2Player.ts"],bundle:true,format:"esm",platform:"browser",write:false,external:["/games-player/*"],outdir:"ps2-qa-bundle"});
-const out=new Map(build.outputFiles.map(a=>[path.basename(a.path),Buffer.from(a.contents)]));
+// Reutiliza o bundler instalado pelo projeto; Vite 8 não depende de esbuild.
+const {build}=await import("vite");
+const resultado=await build({root:w,configFile:false,logLevel:"silent",
+ build:{write:false,lib:{entry:path.join(w,"src/react-app/games-player/ps2Player.ts"),formats:["es"],fileName:"ps2Player",cssFileName:"ps2Player"},
+ rolldownOptions:{external:[/^\/games-player\//]}}});
+const saidas=Array.isArray(resultado)?resultado:[resultado];
+const out=new Map(saidas.flatMap(r=>r.output.map(a=>[a.fileName,Buffer.from(a.type==="asset"?a.source:a.code)])));
 const index=fs.readFileSync(path.join(w,"games-player/ps2/index.html"),"utf8")
  .replace('src="/src/react-app/games-player/ps2Player.ts"','src="/ps2Player.js"')
  .replace('</head>','<link rel="stylesheet" href="/ps2Player.css"></head>');
@@ -60,7 +65,9 @@ function contador(bytes) {
  const servidorTeste=await servidor(worktree,runtime), base="http://localhost:"+servidorTeste.address().port;
  let browser;
  try {
-  browser=await chromium.launch({channel:"msedge",headless:true,args:["--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+  const executavel=process.env.QA_CHROMIUM;
+  browser=await chromium.launch({...(executavel?{executablePath:executavel}:{channel:"msedge"}),headless:true,
+   args:["--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
   const p=await browser.newPage({viewport:{width:1000,height:760}});
   const erros=[];
   p.on("pageerror",e=>erros.push(e.message));p.on("console",m=>{if(process.env.QA_LOG==='1')console.log(m.text());});
