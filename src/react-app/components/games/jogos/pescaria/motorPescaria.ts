@@ -1,3 +1,4 @@
+import { LUZ_PESCARIA,feixesPescaria,atenuacaoPescaria } from "./luzPescaria";
 import { escalaPorOrcamento } from "../../render/nordRender";
 import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { desenharRotulosPesca, adicionarMensagemPesca, type MarcaPesca, type CaixaPesca } from "./visualPescaria";
@@ -137,9 +138,13 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
         const agua = ctx.createLinearGradient(0, SUPERFICIE * t, 0, h);
         agua.addColorStop(0, M.agua[0]); agua.addColorStop(1, M.agua[1]);
         ctx.fillStyle = agua; ctx.fillRect(0, SUPERFICIE * t, w, h - SUPERFICIE * t);
-        // Raios de luz e ondas.
-        ctx.fillStyle = "rgba(255,255,255,.05)";
-        for (let k = 0; k < 5; k++) { const x = ((k * 9 + tempo * 0.6) % (LW + 8)) - 4; ctx.beginPath(); ctx.moveTo(x * t, SUPERFICIE * t); ctx.lineTo((x + 2) * t, SUPERFICIE * t); ctx.lineTo((x + 6) * t, h); ctx.lineTo((x + 3) * t, h); ctx.fill(); }
+        // Os mesmos feixes do shader, com gradiente suave no fallback 2D.
+        const corLuz=LUZ_PESCARIA[mar].raio.join(","),y0=SUPERFICIE*t;
+        for(const f of feixesPescaria(mar,tempo)){
+          const x0=f.origem*w,x1=(f.origem+f.inclina)*w,l0=f.largura*w,l1=l0*2.6,g=ctx.createLinearGradient(0,y0,0,h);
+          g.addColorStop(0,`rgba(${corLuz},${f.forca*.21})`);g.addColorStop(.35,`rgba(${corLuz},${f.forca*.21*atenuacaoPescaria(mar,.35)})`);g.addColorStop(1,`rgba(${corLuz},0)`);
+          ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(x0-l0,y0);ctx.lineTo(x0+l0,y0);ctx.lineTo(x1+l1,h);ctx.lineTo(x1-l1,h);ctx.closePath();ctx.fill();
+        }
         ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2; ctx.beginPath();
         for (let x = 0; x <= LW; x += 0.5) { const y = SUPERFICIE + Math.sin(x * 0.9 + tempo * 2) * 0.08; if (x === 0) ctx.moveTo(0, y * t); else ctx.lineTo(x * t, y * t); }
         ctx.stroke();

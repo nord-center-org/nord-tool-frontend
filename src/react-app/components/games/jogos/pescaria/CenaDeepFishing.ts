@@ -1,3 +1,6 @@
+import { criarPosNordRender } from "../../render/posNordRender";
+import { ControleQualidade, PERFIS, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { LUZ_PESCARIA,feixesPescaria } from "./luzPescaria";
 import * as T from "three";
 import { criarNordRender } from "../../render/nordRender";
 import { CORES_CABELO, PELES } from "@/react-app/utils/avatar";
@@ -32,9 +35,14 @@ export function criarCenaDeepFishing(caixa:HTMLElement,hud:HTMLCanvasElement,vag
   const nord=recurso,tela=nord.tela;tela.style.cssText=hud.style.cssText;tela.setAttribute("aria-hidden","true");caixa.insertBefore(tela,hud);
   const c=TEMAS[mar],cena=new T.Scene(),cam=new T.OrthographicCamera(0,LW,0,-LH,.1,120);
   cam.position.z=44;
-  const sol=new T.DirectionalLight(mar==="entardecer"?"#ffd6a5":"#defdec",2.45),reflexo=new T.DirectionalLight("#83bffe",1.52);
+  const clima=LUZ_PESCARIA[mar],sol=new T.DirectionalLight(clima.chave,2.26),reflexo=new T.DirectionalLight(clima.recorte,1.38);
   sol.position.set(-5,17,13);reflexo.position.set(LW,-8,3);
-  cena.add(sol,reflexo,new T.HemisphereLight("#d1edff","#173852",1.72));
+  cena.add(sol,reflexo,new T.HemisphereLight(clima.ambiente,clima.terra,1.58));
+  const posRender=criarPosNordRender(nord,cena,cam,"media",{cor:clima.cor,vinheta:{forca:.055,suavidade:.68},bloom:{forca:.075,raio:.14,limiar:1.16}});
+  let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* opcional */}
+  const aplicarNivel=(n:NivelQualidade)=>{const p=PERFIS[n];nord.definirPerfil({...p,sombras:false,orcamentoPixels:Math.min(1_130_000,p.orcamentoPixels)},cena);posRender.definirNivel(n);tela.dataset.qualidade=n;};
+  const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
+  const feixes=feixesPescaria(mar,0).map(f=>new T.Vector4(f.origem,f.largura,f.inclina,f.forca));
   const box=new T.BoxGeometry(1,1,1),oval=new T.SphereGeometry(1,18,11),cil=new T.CylinderGeometry(1,1,1,18);
   const cone=new T.ConeGeometry(1,1,6),tubo=new T.CapsuleGeometry(.5,.54,3,10),joia=new T.OctahedronGeometry(1);
   const aro=new T.TorusGeometry(1,.05,7,32),disco=new T.CircleGeometry(1,40),plano=new T.PlaneGeometry(1,1);
@@ -56,15 +64,17 @@ export function criarCenaDeepFishing(caixa:HTMLElement,hud:HTMLCanvasElement,vag
     const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(a,b,d);p.add(o);return o;
   }
   const fundoMat=new T.ShaderMaterial({
-    uniforms:{ceu:{value:new T.Color(c.ceu)},horizonte:{value:new T.Color(c.horizonte)},raso:{value:new T.Color(c.raso)},fundo:{value:new T.Color(c.fundo)},raio:{value:new T.Color(c.raio)},t:{value:0}},
+    uniforms:{ceu:{value:new T.Color(c.ceu)},horizonte:{value:new T.Color(c.horizonte)},raso:{value:new T.Color(c.raso)},fundo:{value:new T.Color(c.fundo)},raio:{value:new T.Color(c.raio)},t:{value:0},superficie:{value:1-SUPERFICIE/LH},atenua:{value:clima.atenua},feixes:{value:feixes}},
     vertexShader:"varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader:[
-      "varying vec2 p; uniform vec3 ceu,horizonte,raso,fundo,raio;uniform float t;",
-      "void main(){float prof=(.8333333-p.y)/.8333333;vec3 cor;",
+      "varying vec2 p; uniform vec3 ceu,horizonte,raso,fundo,raio;uniform float t,superficie,atenua;uniform vec4 feixes[6];",
+      "void main(){float prof=(superficie-p.y)/superficie;vec3 cor;",
       "if(prof<0.){cor=mix(horizonte,ceu,min(1.,-prof*6.));}",
-      "else{float v=p.x*70.+prof*6.+sin(t*.25+p.x*11.)*.57;float luz=pow(max(0.,cos(v)*.5+.5),5.);",
-      "cor=mix(raso,fundo,smoothstep(0.,1.,prof)) + raio*luz*.14*exp(-prof*3.6);",
-      "cor+=raio*.033*(.5+.5*sin(p.x*31.+prof*17.+t*.42))*exp(-prof*2.2);}",
+      "else{float d=clamp(prof,0.,1.),luz=0.;",
+      "for(int i=0;i<6;i++){vec4 f=feixes[i];float eixo=f.x+f.z*d+.012*sin(d*8.+t*.25+float(i));float largura=f.y*(1.+d*1.6);float v=abs(p.x-eixo)/largura;luz+=f.w*(1.-smoothstep(.12,1.,v));}",
+      "float a=exp(-d*atenua);float caustica=pow(.5+.5*sin(p.x*90.+sin(d*17.-t*.8)*2.+t*.5),3.)*pow(.5+.5*sin(p.x*71.-d*27.+t*.64),3.);",
+      "float penumbra=.024*(.5+.5*sin(p.x*22.+d*9.+t*.21));cor=mix(raso,fundo,smoothstep(0.,1.,d))+raio*(min(luz,1.)*.20*a+caustica*.095*a*a+penumbra*a);",
+      "float reflexo=pow(max(0.,1.-abs(d-.006)*90.),2.);cor+=raio*reflexo*.10*(.6+.4*sin(p.x*72.+t*.7));}",
       "gl_FragColor=vec4(cor,1.);",
       "#include <colorspace_fragment>",
       "}",
@@ -211,17 +221,20 @@ export function criarCenaDeepFishing(caixa:HTMLElement,hud:HTMLCanvasElement,vag
     assinatura="";dinamicos.clear();peixes.clear();tesouros.clear();arpoes.length=0;
     pescadores.forEach(a=>{a.giro=0;});
   }
+  aplicarNivel(qualidade.nivel);
   return {
     redimensionar(w:number,h:number){
-      wCss=w;hCss=h;tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido())nord.ajustar(w,h);
+      wCss=w;hCss=h;tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido()){nord.ajustar(w,h);posRender.redimensionar(w,h);}
     },
     zerar,
     desenhar(e:EstadoPescaria,antes:Pos[],peixesAntes:Map<number,Pos>,alfa:number,dt:number,tempo:number,fim:boolean,vencedor:number|null){
       if(nord.contextoPerdido()){tela.style.display="none";return false;}
-      nord.ajustar(wCss,hCss,dt*1000);
+      qualidade.registrar(dt*1000,document.visibilityState==="visible");
+      if(nord.ajustar(wCss,hCss,dt*1000))posRender.redimensionar(wCss,hCss);
       if(e.fundo.join("/")!==assinatura)montarLeito(e);
       const d=Math.min(.06,Math.max(0,dt));
       fundoMat.uniforms.t.value=tempo;
+      feixesPescaria(mar,tempo).forEach((f,i)=>feixes[i].set(f.origem,f.largura,f.inclina,f.forca));
       ondas.forEach((o,i)=>{
         const x=(i+.5)*LW/65;
         o.position.y=-SUPERFICIE+Math.sin(x*.90+tempo*2)*.072;
@@ -295,11 +308,11 @@ export function criarCenaDeepFishing(caixa:HTMLElement,hud:HTMLCanvasElement,vag
         arpoes[i].visible=true;arpoes[i].position.set(p.x,-p.y,1.52);
       });
       for(let k=e.arpoes.length;k<arpoes.length;k++)arpoes[k].visible=false;
-      const ok=nord.desenhar(cena,cam);tela.style.display=ok?"":"none";return ok;
+      const ok=posRender.desenhar();tela.style.display=ok?"":"none";return ok;
     },
     destruir(){
       geos.forEach(g=>g.dispose());
-      mats.forEach(m=>m.dispose());especiais.forEach(m=>m.dispose());nord.destruir();
+      mats.forEach(m=>m.dispose());especiais.forEach(m=>m.dispose());posRender.destruir();nord.destruir();
     },
   };
 }
