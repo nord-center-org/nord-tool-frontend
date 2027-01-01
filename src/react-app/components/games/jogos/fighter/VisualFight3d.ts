@@ -2,6 +2,7 @@ import * as T from "three";
 import { criarNordRender } from "../../render/nordRender";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { ArenaFight, EstadoFight, Lutador } from "@/react-app/utils/games/arenaFighter";
+import { CLIMAS_FIGHT, TAM_CLIMA_FIGHT, pixelsClimaFight, deslocamentoFight, pixelsChaoFight, pixelsFachoFight, TAM_FACHO_FIGHT, pixelsSombraFight, TAM_SOMBRA_FIGHT } from "./luzFight";
 import { CORES_JOGADORES } from "../../central/sprites";
 
 const TEMAS = {
@@ -23,13 +24,14 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
   const t = TEMAS[arena];
   const cena = new T.Scene();
   cena.background = new T.Color(t.fundo);
-  cena.fog = new T.FogExp2(t.fundo, .034);
+  const clima=CLIMAS_FIGHT[arena];
+  cena.fog = new T.FogExp2(t.fundo, clima.nevoa);
   const camera = new T.OrthographicCamera(-7,7,5,-5,.1,75);
   camera.position.set(0,12,16);
   camera.lookAt(0,0,.15);
-  const hemi = new T.HemisphereLight(t.ceu,0x37304b,1.65);
-  const chave = new T.DirectionalLight(0xfff3e2,2.55);
-  const recorte = new T.DirectionalLight(t.luz,2.3);
+  const hemi = new T.HemisphereLight(clima.ceu,clima.terra,1.65);
+  const chave = new T.DirectionalLight(clima.chave,clima.principal);
+  const recorte = new T.DirectionalLight(clima.recorte,clima.contraluz);
   chave.position.set(-5,9,6);
   recorte.position.set(2,5,-7);
   cena.add(hemi,chave,recorte);
@@ -112,7 +114,7 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
 
   // Cenários com geometria própria, fora da área útil: não simulam colisões.
   const fundo = grupo(cena);
-  malha(fundo,box,pedra,0,-2.35,-7,46,.5,24);
+  // O plano de suporte recebe máscara de névoa própria abaixo, sem o antigo retângulo sólido.
   for (let i=0;i<11;i++) {
     const x = (i-5)*2.1;
     const h = 1.4 + ((i*7)%8)*.31;
@@ -170,6 +172,30 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
     if(!unida) continue;
     for(const m of meshes) m.removeFromParent();
     cena.add(new T.Mesh(g(unida),mat));
+  }
+
+  // Paisagem em três planos atrás da arquitetura. Parallax óptico sem alterar câmera ou hitbox.
+  const texturas:T.DataTexture[]=[],camadas:T.Mesh[]=[];
+  const fundoQuadro=g(new T.PlaneGeometry(1,1));
+  function texturaProcedural(px:Uint8Array,w:number,h:number){
+    const tex=new T.DataTexture(px,w,h,T.RGBAFormat);tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;texturas.push(tex);return tex;
+  }
+  const suporteMat=new T.MeshBasicMaterial({map:texturaProcedural(pixelsChaoFight(arena),...TAM_CLIMA_FIGHT),transparent:true,depthWrite:false,fog:false,toneMapped:false});materiais.add(suporteMat);
+  // Mesma cota de apoio das decorações; a névoa faz desaparecer o retângulo distante.
+  const suporte=malha(cena,fundoQuadro,suporteMat,0,-1.82,-1.6,27,22,1);suporte.rotation.x=-Math.PI/2;suporte.renderOrder=-2;
+  const contatoMat=new T.MeshBasicMaterial({map:texturaProcedural(pixelsSombraFight(),TAM_SOMBRA_FIGHT,TAM_SOMBRA_FIGHT),transparent:true,depthWrite:false,fog:false,toneMapped:false});materiais.add(contatoMat);
+  const contato=(x:number,z:number,sx:number,sz:number)=>{const m=malha(cena,fundoQuadro,contatoMat,x,-1.81,z,sx,sz,1);m.rotation.x=-Math.PI/2;m.renderOrder=-1;};
+  contato(0,0,13,10);
+  for(const lado of [-1,1])contato(lado*5.45,-4.6,1.7,1.6);
+  for(let i=0;i<11;i++)contato((i-5)*2.1,-7.5,2.6,1.9);
+  for(let i=0;i<14;i++){const lado=i%2===0?-1:1;contato(lado*(5.8+(i%4)*.49),(i-6.5)*.86,.97,.83);}
+  const fachoMat=new T.MeshBasicMaterial({map:texturaProcedural(pixelsFachoFight(arena),TAM_FACHO_FIGHT,TAM_FACHO_FIGHT),transparent:true,depthWrite:false,fog:false,toneMapped:false});materiais.add(fachoMat);
+  const facho=malha(cena,fundoQuadro,fachoMat,0,.004,0,10.1,7.5,1);facho.rotation.x=-Math.PI/2;facho.renderOrder=-1;
+  const visada=new T.Vector3();camera.getWorldDirection(visada);
+  for(const i of [0,1,2] as const){
+    const tex=texturaProcedural(pixelsClimaFight(arena,i),...TAM_CLIMA_FIGHT);
+    const m=new T.MeshBasicMaterial({map:tex,alphaTest:i===0?0:.3,depthWrite:true,fog:false,toneMapped:false});materiais.add(m);
+    const obj=new T.Mesh(fundoQuadro,m);obj.quaternion.copy(camera.quaternion);obj.position.copy(camera.position).addScaledVector(visada,53-i*5);obj.scale.set(40,24,1);obj.renderOrder=-5+i;cena.add(obj);camadas.push(obj);
   }
 
   function lutador(i: number) {
@@ -241,6 +267,7 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
     camera.left=-metade*aspecto; camera.right=metade*aspecto;
     camera.top=metade; camera.bottom=-metade;
     camera.updateProjectionMatrix();
+    for(const obj of camadas)obj.scale.set((camera.right-camera.left)*1.18,(camera.top-camera.bottom)*1.06,1);
     // Limite de resolução evita renderizar 3–4× mais pixels em aparelhos de alta densidade.
     tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido())nord.ajustar(w,h);
   }
@@ -292,6 +319,8 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
     if(nord.contextoPerdido()){tela.style.display="none";return null;}
     nord.ajustar(w,h,dt*1000);
     const tick=lerp(anterior?.passo??estado.passo,estado.passo,alpha);
+    const posicoes=estado.jogadores.filter(p=>!p.fora).map(p=>p.x);
+    camadas[1].position.x=deslocamentoFight(posicoes,1);camadas[2].position.x=deslocamentoFight(posicoes,2);
     for (const p of estado.jogadores) atualizarAtor(p,anterior?.jogadores[p.id],alpha,tick);
     orbes.forEach((o,i)=>{const p=estado.orbes[i]; o.visible=!!p;
       if(p) { o.position.set(p.x*X,.26+.075*Math.sin(tick*.075+i),p.z*Z); o.rotation.y=tick*.032; }});
@@ -300,6 +329,7 @@ export function criarVisualFight3d(caixa: HTMLElement, arena: ArenaFight, jogado
     const ok=nord.desenhar(cena,camera);tela.style.display=ok?"":"none";return ok?pontos:null;
   }
   function destruir() {
+    for (const tex of texturas) tex.dispose();
     for (const geo of geometria) geo.dispose();
     for (const mat of materiais) mat.dispose();
     nord.destruir();

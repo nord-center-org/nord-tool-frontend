@@ -226,6 +226,7 @@ src/react-app/utils/games/reliquia.test.ts
 src/react-app/utils/games/tycoon.test.ts
 src/react-app/utils/games/arenaFighter.test.ts
 src/react-app/components/games/jogos/fighter/visualFight.test.ts
+src/react-app/components/games/jogos/fighter/luzFight.test.ts
 tests/gamepad-selection.test.mjs
 qa/games-emulacao/test-multitap-snes.mjs
 src/react-app/games-player/ps2MemoryCards.test.ts
