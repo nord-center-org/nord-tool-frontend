@@ -71,6 +71,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/saude-pc": "No NordTool para Windows, disco, saúde dos discos, inicialização, atualizações e Defender numa tela, com o que pede atenção e o que fazer, só olhando.",
   "/ferramentas/player-estudo": "Toca vídeo e áudio do aparelho com velocidade fina, repetição de trecho, marcadores e captura de quadro.",
   "/ferramentas/captura-anotada": "Captura a tela ou uma janela, recorta a região e anota com seta, retângulo, destaque, texto e números.",
+  "/ferramentas/gravacao-tela": "Grava a tela, uma janela ou uma aba por pouco tempo, em vídeo MP4 ou em GIF, sem enviar nada.",
   "/ferramentas/catalogo-iso": "Confere o SHA-256 das ISOs do aparelho com a soma que o site publicou e guarda o catálogo aqui.",
   "/ferramentas/visualizador-ifc": "Abre modelos IFC aqui mesmo, com a árvore do projeto e as propriedades de cada elemento.",
   "/ferramentas/visualizador-dxf": "Abre plantas em DXF aqui mesmo, com camadas, zoom e medição de distância e área.",
@@ -729,6 +730,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Recortar e anotar", texto: "Recortar pega só a região que você arrastar. Seta, retângulo, destaque, texto e números marcam o que importa, em cinco cores; Ctrl+Z desfaz." },
       { titulo: "Guardar", texto: "Baixe em PNG, copie para colar em outro programa ou abra no editor de imagem para ajustes maiores." },
       ajudaNoCanto("Captura anotada"),
+    ],
+  },
+  "/ferramentas/gravacao-tela": {
+    titulo: "Gravação de tela",
+    passos: [
+      { titulo: "Formato", texto: "Vídeo grava até 5 minutos, em MP4 quando o aparelho grava MP4 e em WebM nos outros, com o som da tela se você marcar. GIF grava até 20 segundos, sem som." },
+      { titulo: "Gravar", texto: "Gravar abre o seletor do sistema para escolher a tela, a janela ou a aba. Parar encerra; no limite a gravação para sozinha." },
+      { titulo: "Baixar", texto: "A prévia aparece aqui e o arquivo só sai do aparelho quando você baixa." },
+      ajudaNoCanto("Gravação de tela"),
     ],
   },
   "/ferramentas/catalogo-iso": {

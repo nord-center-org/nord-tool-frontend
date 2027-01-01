@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-gravacao-de-tela",
+    data: "2027-01-01",
+    titulo: "Gravação de tela",
+    texto: "Ferramentas → Gravação de tela grava a tela, uma janela ou uma aba em vídeo de até 5 minutos ou em GIF de até 20 segundos, e o arquivo fica no aparelho até você baixar.",
+    onde: { rotulo: "Ferramentas → Gravação de tela", caminho: "/ferramentas/gravacao-tela" },
+  },
+  {
     id: "2027-01-01-captura-anotada",
     data: "2027-01-01",
     titulo: "Captura anotada",

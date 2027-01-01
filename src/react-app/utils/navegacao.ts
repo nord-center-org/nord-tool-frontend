@@ -1,7 +1,7 @@
 import {
   AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
   FileCheck, FileSpreadsheet, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
-  Cpu, Disc3, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wifi, Wrench, type LucideIcon,
+  Cpu, Disc3, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -34,6 +34,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/visualizador-ifc", label: "Visualizador IFC", icon: Boxes, busca: "ifc bim modelo revit archicad propriedades elementos paredes pavimentos quantitativo obra projeto" },
       { path: "/ferramentas/editor-imagem", label: "Editor de imagem", icon: ImagePlus },
       { path: "/ferramentas/captura-anotada", label: "Captura anotada", icon: Monitor, busca: "captura de tela print screenshot printscreen recortar região janela anotar seta destaque marcar número copiar imagem win shift s" },
+      { path: "/ferramentas/gravacao-tela", label: "Gravação de tela", icon: Video, busca: "gravar tela gravação de tela vídeo mp4 gif webm janela aba tutorial mostrar erro screen recorder" },
       { path: "/ferramentas/editor-video", label: "Editor de vídeo", icon: Film },
       { path: "/ferramentas/editor-audio", label: "Editor de áudio", icon: AudioLines },
       { path: "/ferramentas/player-estudo", label: "Player de estudo", icon: GraduationCap, busca: "player vídeo áudio aula curso estudar velocidade repetir trecho loop marcador capturar quadro print" },
