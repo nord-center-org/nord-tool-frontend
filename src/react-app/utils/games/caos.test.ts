@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { serializar } from "./espelho.ts";
+import { codificarEstadoNativo, decodificarEstadoNativo } from "../../components/games/comum/estadoSlotNativo.ts";
 import { sementeDoRng } from "./rngEstado.ts";
 import { POSTOS, RUA, RAIO_DERBY, TAMANHO, PASSO_QUADRA, centro, cruzamento, entradaCaos, novaPartidaCaos, hudCaos, rotaHudCaos, passoCaos, pontosCaos, type EstadoCaos } from "./caos.ts";
 
@@ -252,3 +253,43 @@ test("quadro público de oito vagas em Fuga cabe no relay sem cortar eventos",()
  }
  assert.ok(max>0&&max<46*1024,"maior quadro bytes "+max);
 });
+test("slot Caos retoma RNG, carros, objetivos e continuidade em quatro modos",()=>{
+  for(const modo of ["fuga","entregas","derby","corrida"] as const){
+    const e=novaPartidaCaos({modo,cidade:"porto",semente:48,jogadores:Array.from({length:8},(_,i)=>({bot:i===0?null:"dificil" as const}))});
+    const entradas=(t:number)=>e.carros.map((_,i)=>({...P,direcao:i===0?(t%120<60?"direita" as const:"baixo" as const):null,eixoX:i===0?1:0,eixoY:i===0&&t%120>=60?1:0,a:i===0&&t%91<40,b:i===0&&t%113<15}));
+    for(let i=0;i<240&&!e.terminado;i++)passoCaos(e,entradas(i));
+    const slot=codificarEstadoNativo(e),restaurado=decodificarEstadoNativo(slot) as EstadoCaos;
+    assert.equal(JSON.stringify(restaurado),JSON.stringify(e),modo);
+    assert.equal(sementeDoRng(restaurado.sorteio),sementeDoRng(e.sorteio));
+    for(let i=240;i<1020&&!e.terminado;i++){
+      const v=entradas(i);passoCaos(e,v);passoCaos(restaurado,v);
+      if(i%120===0)assert.equal(JSON.stringify(restaurado),JSON.stringify(e),modo+" tick "+i);
+    }
+    assert.equal(JSON.stringify(restaurado),JSON.stringify(e),modo);
+    assert.equal(sementeDoRng(restaurado.sorteio),sementeDoRng(e.sorteio));
+  }
+});
+test("prova Caos: partidas completas de oito bots, retomadas e sem atravessar prédios",()=>{
+  for(const modo of ["fuga","entregas","derby","corrida"] as const)for(const cidade of ["centro","porto","noite"] as const){
+    const e=novaPartidaCaos({modo,cidade,semente:81,jogadores:Array.from({length:8},(_,i)=>({bot:(i%3===0?"facil":i%3===1?"medio":"dificil") as "facil"|"medio"|"dificil"}))});
+    const entradas=Array.from({length:8},()=>P);
+    let r:EstadoCaos|null=null,retomou=false;
+    while(!e.terminado&&e.passo<=e.meta+1){
+      passoCaos(e,entradas);
+      if(e.passo===60&&!e.terminado){r=decodificarEstadoNativo(codificarEstadoNativo(e)) as EstadoCaos;retomou=true;}
+      else if(r)passoCaos(r,entradas);
+      for(const c of e.carros){
+        assert.ok(Number.isFinite(c.x)&&Number.isFinite(c.z)&&Number.isFinite(c.vel)&&Number.isFinite(c.ang));
+        if(c.fora)continue;
+        for(const p of e.predios){const dx=c.x-Math.max(p.x0,Math.min(c.x,p.x1)),dz=c.z-Math.max(p.z0,Math.min(c.z,p.z1));assert.ok(Math.hypot(dx,dz)>=1-1e-6,modo+" "+cidade+" "+e.passo);}
+        assert.ok(c.x>=-RUA/2&&c.x<=TAMANHO+RUA/2&&c.z>=-RUA/2&&c.z<=TAMANHO+RUA/2);
+      }
+      if(r&&e.passo%600===0){assert.deepEqual(pontosCaos(r),pontosCaos(e));assert.equal(sementeDoRng(r.sorteio),sementeDoRng(e.sorteio));}
+    }
+    assert.ok(e.terminado,modo+" "+cidade+" não concluiu");
+    assert.ok(retomou&&r,"a partida precisa permitir o ponto de retomada");
+    assert.equal(JSON.stringify(r),JSON.stringify(e),modo+" "+cidade);
+    assert.equal(sementeDoRng(r.sorteio),sementeDoRng(e.sorteio));
+  }
+});
+
