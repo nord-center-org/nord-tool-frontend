@@ -147,6 +147,8 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   ["/ferramentas/hardware", "BLOCO_NOTAS"],
   // Saúde do PC (SPEC-40 E034): só olha o próprio computador, no Exe.
   ["/ferramentas/saude-pc", "BLOCO_NOTAS"],
+  // Analisador de Wi-Fi (SPEC-40 E091): só olha as redes ao redor, no Exe.
+  ["/ferramentas/wifi", "BLOCO_NOTAS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],
   ["/organizacional/rte", "TELAS_EM_CONSTRUCAO"],
