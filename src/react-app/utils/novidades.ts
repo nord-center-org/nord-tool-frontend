@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-perfis-de-trabalho",
+    data: "2027-01-01",
+    titulo: "Perfis de trabalho",
+    texto: "Ferramentas → Perfis de trabalho junta, em Modo Engenharia, Dev ou Edição, as telas do NordTool e, no Exe, os programas do Windows que você usa juntos, para abrir tudo de uma vez.",
+    onde: { rotulo: "Ferramentas → Perfis de trabalho", caminho: "/ferramentas/perfis" },
+  },
+  {
     id: "2027-01-01-captura-rolagem-pendencia",
     data: "2027-01-01",
     titulo: "Captura com rolagem e pendência",

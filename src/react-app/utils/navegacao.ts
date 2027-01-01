@@ -1,6 +1,6 @@
 import {
   Activity, AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, CirclePlay, ClipboardCheck, Code2, Database, Dumbbell,
-  FileCheck, FileSpreadsheet, FileStack, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
+  FileCheck, FileSpreadsheet, FileStack, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LayoutGrid, LifeBuoy, Map, Megaphone,
   Cpu, Disc3, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, MonitorSmartphone, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, PlugZap, Ruler, Shapes, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
 
@@ -51,6 +51,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/processos", label: "Processos", icon: Activity, busca: "processos programas abertos gerenciador de tarefas memória ram processador cpu travando lento o que está rodando" },
       { path: "/ferramentas/monitores", label: "Monitores", icon: MonitorSmartphone, busca: "monitor tela resolução frequência hz escala dpi segundo monitor borrado imagem" },
       { path: "/ferramentas/integracoes", label: "Integrações", icon: PlugZap, busca: "integrações defender antivírus cofre senha acesso guardado link gemini chatgpt assistente contas conectadas token revogar" },
+      { path: "/ferramentas/perfis", label: "Perfis de trabalho", icon: LayoutGrid, busca: "perfis modo engenharia dev edição abrir conjunto programas telas trabalho launcher" },
       { path: "/ferramentas/saude-pc", label: "Saúde do PC", icon: HeartPulse, busca: "saúde computador lento disco cheio smart ssd hd backup temperatura inicialização atualizações windows update defender antivírus exe" },
       { path: "/ferramentas/wifi", label: "Analisador de Wi-Fi", icon: Wifi, busca: "wifi wi-fi rede sem fio sinal canal interferência roteador internet lenta windows exe" },
       { path: "/ferramentas/fixar-topo", label: "Fixar no topo", icon: Pin, busca: "fixar janela no topo sempre visível por cima atalho win ctrl t exe" },
