@@ -1,5 +1,8 @@
 import type { EstadoTycoon } from "@/react-app/utils/games/tycoon";
 import { criarCidadeTycoon, type PeaoTy } from "./CidadeTycoon";
+import { CLIMA_TYCOON as clima, perfilLuzTycoon } from "./climaTycoon";
+import { ControleQualidade, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { escalaPorOrcamento } from "../../render/nordRender";
 import { animarTrajetoTy, BAIRROS_TY, centroTy, CORES_TY, plantaTy } from "./MapaTycoon";
 
 export function criarVisualTycoon(box:HTMLDivElement,canvas:HTMLCanvasElement,nome:(i:number)=>string=(i)=>"CPU "+(i+1)){
@@ -8,18 +11,21 @@ export function criarVisualTycoon(box:HTMLDivElement,canvas:HTMLCanvasElement,no
   box.appendChild(canvas);
   const ctx=canvas.getContext("2d")!;
   const cena=criarCidadeTycoon(box,canvas);
+  canvas.dataset.clima=clima.nome;let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* escolha desta partida */}
+  const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),alterarNivel);
+  function alterarNivel(nivel:NivelQualidade){canvas.dataset.qualidade=nivel;cena?.nivel(nivel);size();}
   let w=1,h=1,tempo=0,deslocamentos: {de:number;para:number;t:number}[]=[];
   let foco:number|null=null, tempoFoco=0;
   let p=plantaTy(w,h);
   let dados:{a:number;b:number;t:number}|null=null;
   function size(){
-    const dpr=Math.min(1.65,window.devicePixelRatio||1);
     w=Math.max(1,box.clientWidth-8);h=Math.max(1,box.clientHeight-8);
+    const cfg=perfilLuzTycoon(qualidade.nivel),dpr=escalaPorOrcamento(w,h,window.devicePixelRatio||1,cfg.pixels,cfg.dpr);
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
     canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);
-    p=plantaTy(w,h);cena?.redimensionar(w,h,dpr);
+    p=plantaTy(w,h);cena?.redimensionar(w,h);
   }
-  size();const ro=new ResizeObserver(size);ro.observe(box);
+  alterarNivel(qualidade.nivel);const ro=new ResizeObserver(size);ro.observe(box);
   function tarja(x:number,y:number,largura:number,altura:number,cor:string,borda?:string){
     ctx.fillStyle=cor;ctx.beginPath();ctx.roundRect(x,y,largura,altura,Math.min(9,altura/3));ctx.fill();
     if(borda){ctx.strokeStyle=borda;ctx.lineWidth=1;ctx.stroke();}
@@ -36,6 +42,7 @@ export function criarVisualTycoon(box:HTMLDivElement,canvas:HTMLCanvasElement,no
     }
   }
   function pintar(e:EstadoTycoon,dt:number){
+    qualidade.registrar(dt*1000,!document.hidden);
     const passo=Math.max(0,Math.min(.05,dt)),s=p.s;
     tempo+=passo;tempoFoco=Math.max(0,tempoFoco-passo);
     if(dados){dados.t+=passo;if(dados.t>1.55)dados=null;}
@@ -49,20 +56,22 @@ export function criarVisualTycoon(box:HTMLDivElement,canvas:HTMLCanvasElement,no
       return {...q,x:q.x+dx,y:q.y+dy,id:i,pos:j.pos,pulso:m.t<1&&m.de!==m.para?Math.sin(m.t*Math.PI)*s*.18:0,falido:j.falido};
     });
     ctx.clearRect(0,0,w,h);
-    const visual=cena?.pintar(p,e,peoes,atual,tempo)??false;
+    const visual=cena?.pintar(p,e,peoes,atual,tempo,dt)??false;
     canvas.dataset.visual=visual?"3d":"2d";
     canvas.dataset.lotes=String(e.lotes.length);
     if(!visual){
-      ctx.fillStyle="#0a1725";ctx.fillRect(0,0,w,h);
-      tarja(p.x-4,p.y-4,s*11+8,s*11+8,"#172b37","#49617a");
+      const g=ctx.createRadialGradient(w*clima.foco[0],h*(1-clima.foco[1]),0,w/2,h/2,Math.max(w,h));g.addColorStop(0,clima.fundo[1]);g.addColorStop(1,clima.fundo[0]);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+      tarja(p.x-4,p.y-1,s*11+9,s*11+9,clima.sombra);
+      tarja(p.x-4,p.y-4,s*11+8,s*11+8,clima.tabuleiro,"#778c91");
       for(let i=1;i<=9;i++)for(let j=1;j<=9;j++){
         if((i%3===2||j%3===2)||((i<4||i>6)&&(j<4||j>6))){
-          ctx.fillStyle=i%3===2||j%3===2?"#243e4f":"#35544d";
+          ctx.fillStyle=i%3===2||j%3===2?clima.rua:clima.parque;
           ctx.fillRect(p.x+i*s+s*.045,p.y+j*s+s*.045,s*.91,s*.91);
         }
       }
       for(const l of e.lotes){
         const q=centroTy(l.id,p),cor=l.hipotecado?"#9ca8b4":"#d9e8e6";
+        tarja(q.x-s*.45+1,q.y-s*.45+2,s*.9,s*.9,clima.sombra);
         tarja(q.x-s*.45,q.y-s*.45,s*.9,s*.9,cor,l.id===atual?"#f5c46c":undefined);
         ctx.fillStyle=l.dono===null?BAIRROS_TY[l.grupo%10]:CORES_TY[l.dono%8];
         ctx.fillRect(q.x-s*.40,q.y-s*.40,s*.80,s*.18);
