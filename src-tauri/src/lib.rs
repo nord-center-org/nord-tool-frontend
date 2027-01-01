@@ -16,6 +16,7 @@ mod paleta;
 mod ponte;
 mod saude;
 mod wifi;
+mod topo;
 
 pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
 use tauri::WindowEvent;
@@ -36,6 +37,8 @@ pub fn run() {
                     if ev.state() == ShortcutState::Pressed {
                         if paleta::e_da_paleta(atalho) {
                             paleta::abrir(app);
+                        } else if topo::e_do_topo(app, atalho) {
+                            topo::alternar(app);
                         } else {
                             bandeja::alternar(app);
                         }
@@ -47,6 +50,7 @@ pub fn run() {
             ponte::validar_catalogo(&ponte::CATALOGO)?;
             bandeja::montar(app.handle())?;
             paleta::registrar(app.handle());
+            topo::registrar(app.handle());
             // A janela nasce escondida (tauri.conf); só fica na bandeja quando o Windows abriu o NordTool sozinho.
             if !std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
                 bandeja::mostrar(app.handle());
@@ -98,7 +102,9 @@ pub fn run() {
             hardware::hardware_ler,
             inventario::inventario_ler,
             saude::saude_ler,
-            wifi::wifi_ler
+            wifi::wifi_ler,
+            topo::topo_estado,
+            topo::topo_soltar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

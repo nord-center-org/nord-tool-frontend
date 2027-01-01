@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-fixar-no-topo",
+    data: "2027-01-01",
+    titulo: "Fixar janela no topo",
+    texto: "No NordTool para Windows, Win + Ctrl + T deixa a janela da frente sempre por cima das outras, e o mesmo atalho solta. Ferramentas → Fixar no topo lista as janelas fixadas.",
+    onde: { rotulo: "Ferramentas → Fixar no topo", caminho: "/ferramentas/fixar-topo" },
+  },
+  {
     id: "2027-01-01-analisador-de-wifi",
     data: "2027-01-01",
     titulo: "Analisador de Wi-Fi no Windows",
