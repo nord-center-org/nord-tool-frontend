@@ -3,15 +3,7 @@
 //! Só lê (`arq.ler`). Anda só nas pastas da pessoa (E019), preso à identidade de cada pasta: abre sem seguir atalho,
 //! lista pelo handle e só desce no objeto que a pasta de cima listou. Uma análise por vez, com tetos e Parar por pedido.
 
-use std::{
-    io,
-    path::{Path, PathBuf},
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc, Mutex,
-    },
-    time::{Duration, Instant},
-};
+use std::{io, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex}, time::{Duration, Instant}};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -453,13 +445,13 @@ mod testes {
         fs::write(fora.join("Documents").join("fixture-fora.txt"), vec![0u8; 900]).unwrap();
         // Depois da conferência, o ancestral "perfil" vira atalho para fora; em seguida, a própria raiz é trocada.
         let (perfil, velho) = (p.join("perfil"), p.join("perfil-velho"));
-        let mut ancestral = |c: &Path| if c == docs { fs::rename(&perfil, &velho).unwrap(); atalho(&fora, &perfil) };
+        // (No Windows, renomear pasta com handle aberto dentro pode ser recusado: aí a troca nem acontece.)
+        let mut ancestral = |c: &Path| if c == docs && fs::rename(&perfil, &velho).is_ok() { atalho(&fora, &perfil) };
         let a = analisar_com(&docs.to_string_lossy(), std::slice::from_ref(&docs), &PADRAO, 1, Some(&mut ancestral)).unwrap();
         assert_eq!(a.maiores.iter().map(|m| m.nome.as_str()).collect::<Vec<_>>(), ["ok.txt"], "lê a raiz autorizada, não a de fora");
-        fs::remove_dir(&perfil).or_else(|_| fs::remove_file(&perfil)).unwrap();
-        fs::rename(&velho, &perfil).unwrap();
+        if velho.exists() { fs::remove_dir(&perfil).or_else(|_| fs::remove_file(&perfil)).unwrap(); fs::rename(&velho, &perfil).unwrap() }
         let outra = fora.join("Documents");
-        let mut propria = |c: &Path| if c == docs { fs::rename(&docs, p.join("docs-velho")).unwrap(); fs::rename(&outra, &docs).unwrap() };
+        let mut propria = |c: &Path| if c == docs && fs::rename(&docs, p.join("docs-velho")).is_ok() { fs::rename(&outra, &docs).unwrap() };
         let b = analisar_com(&docs.to_string_lossy(), std::slice::from_ref(&docs), &PADRAO, 1, Some(&mut propria)).unwrap();
         assert!(b.maiores.iter().all(|m| m.nome != "fixture-fora.txt"), "a raiz trocada não é lida");
         let _ = (fs::remove_dir_all(&p), fs::remove_dir_all(&fora));
@@ -480,12 +472,7 @@ mod testes {
         let (obra, velha) = (p.join("Obra"), p.join("Obra-velha"));
         fs::create_dir(&obra).unwrap();
         fs::write(obra.join("planta.dwg"), b"x").unwrap();
-        let mut para_atalho = |c: &Path| {
-            if c == obra {
-                fs::rename(&obra, &velha).unwrap();
-                atalho(&fora, &obra);
-            }
-        };
+        let mut para_atalho = |c: &Path| if c == obra { fs::rename(&obra, &velha).unwrap(); atalho(&fora, &obra) };
         let t = analisar_com(&p.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1, Some(&mut para_atalho)).unwrap();
         assert_eq!((t.raiz.tamanho, t.sem_acesso), (0, 1), "a troca é recusada, e nada de fora entra");
         assert!(t.maiores.iter().all(|m| m.nome != "segredo.bin"));
@@ -495,27 +482,15 @@ mod testes {
         let outra = pasta("fora-outra").join("Obra");
         fs::create_dir(&outra).unwrap();
         fs::write(outra.join("grande.bin"), vec![0u8; 900]).unwrap();
-        let mut para_pasta = |c: &Path| {
-            if c == obra {
-                fs::rename(&obra, &velha).unwrap();
-                fs::rename(&outra, &obra).unwrap();
-            }
-        };
+        let mut para_pasta = |c: &Path| if c == obra { fs::rename(&obra, &velha).unwrap(); fs::rename(&outra, &obra).unwrap() };
         let t = analisar_com(&p.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1, Some(&mut para_pasta)).unwrap();
         assert!(t.maiores.iter().all(|m| m.nome != "grande.bin"), "a pasta trocada não é lida");
         // Troca entre a conferência e a abertura: o ancestral "Obra" da pasta pedida vira atalho para fora.
         fs::create_dir_all(fora.join("Next")).unwrap();
         fs::create_dir_all(obra.join("Next")).unwrap();
         let pedida = obra.join("Next");
-        let mut ancestral = |c: &Path| {
-            if c == pedida {
-                fs::rename(&obra, p.join("Obra-antiga")).unwrap();
-                atalho(&fora, &obra);
-            }
-        };
+        let mut ancestral = |c: &Path| if c == pedida { fs::rename(&obra, p.join("Obra-antiga")).unwrap(); atalho(&fora, &obra) };
         assert!(analisar_com(&pedida.to_string_lossy(), std::slice::from_ref(&p), &PADRAO, 1, Some(&mut ancestral)).is_err(), "o ancestral trocado não leva para fora");
-        let _ = fs::remove_dir_all(&p);
-        let _ = fs::remove_dir_all(&fora);
-        let _ = fs::remove_dir_all(outra.parent().unwrap());
+        let _ = (fs::remove_dir_all(&p), fs::remove_dir_all(&fora), fs::remove_dir_all(outra.parent().unwrap()));
     }
 }
