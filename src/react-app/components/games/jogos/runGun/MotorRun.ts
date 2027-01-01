@@ -6,32 +6,28 @@ import { aplicarQuadroRun, quadroRun } from "@/react-app/utils/games/espelhoRun"
 import { CORES_JOGADORES } from "../../central/sprites";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
+import { escalaPorOrcamento } from "../../render/nordRender";
+import { CLIMAS_RUN, pixelsNuvemRun, NUVEM_LARGURA_RUN, NUVEM_ALTURA_RUN } from "./climaRun";
 import { AERONAVE, ASA_HOSTIL, NAU, criarVisualRun3d } from "./VisualRun3d";
 
-const TEMAS = {
-  costa: { alto:"#173c62", baixo:"#081d3b", brilho:"#64b8ce", nuvem:"#d8f5f1" },
-  ferrovia: { alto:"#552d46", baixo:"#22162e", brilho:"#e99465", nuvem:"#ffc59a" },
-  fortaleza: { alto:"#2f3962", baixo:"#17142d", brilho:"#a98beb", nuvem:"#c0baef" },
-};
 const lerp = (a:number,b:number,t:number) => a+(b-a)*t;
 const PONTOS = Array.from({length:82},(_,i)=>({x:((i*1217+73)%997)/997,y:((i*347+19)%991)/991,t:1+(i%4),a:.11+i%7*.048}));
-const nuvens = Array.from({length:26},(_,i)=>({x:((i*313+67)%887)/887,y:((i*151+53)%779)/779,s:.024+i%6*.017}));
+const nuvens = Array.from({length:24},(_,i)=>({x:((i*313+67)%887)/887,y:((i*151+53)%779)/779,s:.15+i%7*.073,camada:i<16?0:1,variante:i%4 as 0|1|2|3,espelho:i%3===0?-1:1,inclinacao:((i*7)%9-4)*.075}));
 
 export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoRun, faseRun: FaseRun, _g: GanchosMotor,nave?: NaveTipoRun): MotorJogo {
 
   const fundo = document.createElement("canvas"), tela = document.createElement("canvas");
   const bg = fundo.getContext("2d")!, ctx = tela.getContext("2d")!;
-  // Sprites procedurais em cache: brilho suave sem recriar gradientes a cada quadro.
-  const brumas = Object.fromEntries(Object.entries(TEMAS).map(([id,tema])=>{
-    const sprite=document.createElement("canvas");sprite.width=192;sprite.height=88;
-    const c=sprite.getContext("2d")!;
-    for (const [x,y,r] of [[58,51,42],[93,37,38],[123,51,42],[147,50,28],[38,52,28]]) {
-      const n=c.createRadialGradient(x,y,0,x,y,r);
-      n.addColorStop(0,tema.nuvem+"b8");n.addColorStop(.42,tema.nuvem+"58");n.addColorStop(1,tema.nuvem+"00");
-      c.fillStyle=n;c.fillRect(x-r,y-r,r*2,r*2);
-    }
-    return [id,sprite];
-  }));
+  const brumas = new Map<FaseRun, readonly HTMLCanvasElement[]>();
+  function atlas(fase: FaseRun) {
+    const cache = brumas.get(fase); if (cache) return cache;
+    const texturas = ([0, 1, 2, 3] as const).map(variante => {
+      const c=document.createElement("canvas"); c.width=NUVEM_LARGURA_RUN; c.height=NUVEM_ALTURA_RUN;
+      const g=c.getContext("2d")!, imagem=g.createImageData(c.width,c.height);
+      imagem.data.set(pixelsNuvemRun(fase,variante)); g.putImageData(imagem,0,0); return c;
+    });
+    brumas.set(fase,texturas); return texturas;
+  }
   const estilo = "position:absolute;inset:0;margin:auto;pointer-events:none;";
   fundo.style.cssText = estilo;
   fundo.setAttribute("aria-hidden","true");
@@ -40,41 +36,49 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
   caixa.append(fundo,tela);
   const visual = criarVisualRun3d(caixa,vagas.length);
   let w=1,h=1,estado:EstadoRun|null=null,anterior:EstadoRun|null=null;
-  let tinta:CanvasGradient | null = null, ultimaFase:FaseRun|null = null;
+  let tinta:CanvasGradient | null = null, halo:CanvasGradient | null = null, ultimaFase:FaseRun|null = null;
   const ro = new ResizeObserver(redimensionar); ro.observe(caixa);
   function redimensionar() {
     const maxH=Math.max(1,caixa.clientHeight), maxW=Math.max(1,caixa.clientWidth);
     // No celular a câmera usa toda a altura em retrato. Em paisagem, o corredor
     // continua vertical (sem esticar os modelos); o cenário se estende nas laterais.
     w=Math.min(maxW,maxH*.85); h=maxH;
-    const dpr=Math.min(2,window.devicePixelRatio||1);
     for (const [c,k] of [[fundo,bg],[tela,ctx]] as const) {
-      c.width=Math.round(w*dpr); c.height=Math.round(h*dpr);
+      // HUD mantém orçamento maior que o cenário, sem mudar a área lógica.
+      const dpr=escalaPorOrcamento(w,h,window.devicePixelRatio||1,c===fundo?1_130_000:2_000_000,c===fundo?1.5:2);
+      c.width=Math.max(1,Math.floor(w*dpr)); c.height=Math.max(1,Math.floor(h*dpr));
       c.style.width=w+"px"; c.style.height=h+"px";
-      k.setTransform(dpr,0,0,dpr,0,0);
+      k.setTransform(c.width/w,0,0,c.height/h,0,0);
     }
-    tinta=null; visual?.redimensionar(w,h);
+    tinta=null;halo=null; visual?.redimensionar(w,h);
   }
   function mapa(e:EstadoRun,t:number) {
-    const tema=TEMAS[e.fase];
+    const tema=CLIMAS_RUN[e.fase];
     if (!tinta || ultimaFase !== e.fase) {
       tinta=bg.createLinearGradient(w*.2,0,w*.85,h);
       caixa.style.background = `radial-gradient(ellipse at center, ${tema.alto}, ${tema.baixo} 75%)`;
-      tinta.addColorStop(0,tema.alto); tinta.addColorStop(1,tema.baixo); ultimaFase=e.fase;
+      tinta.addColorStop(0,tema.alto); tinta.addColorStop(.40,tema.meio); tinta.addColorStop(1,tema.baixo);
+      const hx=e.fase==="ferrovia"?w*.76:w*.24;
+      halo=bg.createRadialGradient(hx,h*.23,0,hx,h*.23,h*.75);
+      halo.addColorStop(0,tema.halo+"65");halo.addColorStop(.38,tema.halo+"24");halo.addColorStop(1,tema.halo+"00");
+      ultimaFase=e.fase;
     }
-    bg.fillStyle=tinta; bg.fillRect(0,0,w,h);
+    bg.fillStyle=tinta; bg.fillRect(0,0,w,h);if(halo){bg.fillStyle=halo;bg.fillRect(0,0,w,h);}
     if(e.fase==="ferrovia") {
-      for(const lado of [-1,1]){
-        bg.fillStyle="#211a31"; bg.beginPath(); const x=lado===-1?0:w;
+      for(const camada of [0,1]) for(const lado of [-1,1]){
+        bg.fillStyle=camada===0?"#724758":"#342337"; bg.beginPath(); const x=lado===-1?0:w;
         bg.moveTo(x,0);
-        for(let y=0;y<=h+16;y+=16) bg.lineTo(x-lado*w*(.15+.08*Math.sin((y/h-t*.0014)*9)+.035*Math.sin((y/h-t*.0014)*24)),y);
+        for(let y=0;y<=h+16;y+=16) bg.lineTo(x-lado*w*((camada===0?.19:.11)+.065*Math.sin((y/h-t*(.0007+camada*.0007))*9+camada)+.032*Math.sin((y/h-t*.0014)*24)),y);
         bg.lineTo(x,h+16); bg.fill();
       }
     }
     if(e.fase==="fortaleza") {
-      bg.fillStyle="#131f3d";bg.fillRect(w*.22,0,w*.56,h);
-      bg.fillStyle="#8291a3";bg.globalAlpha=.23;
+      bg.fillStyle="#202941";bg.fillRect(w*.18,0,w*.64,h);
+      bg.fillStyle="#303c57";bg.fillRect(w*.22,0,w*.56,h);
+      bg.fillStyle="#8291a3";bg.globalAlpha=.28;
       for(let i=0;i<9;i++){const y=((i/9+t*.0019)%1)*h;bg.fillRect(w*.23,y,w*.54,2);bg.fillRect(w*.49,y,w*.02,h*.039);}
+      bg.globalAlpha=.36;bg.fillStyle=tema.brilho;
+      for(const x of [.20,.80])for(let i=0;i<6;i++){const y=((i/6+t*.0019)%1)*h;bg.fillRect(w*x-1,y,3,Math.max(3,h*.018));}
       bg.globalAlpha=1;
     }
     bg.fillStyle=tema.brilho;
@@ -82,11 +86,13 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
       bg.globalAlpha=p.a; const y=((p.y+t*(.0011+p.t*.00022))%1)*h;
       bg.fillRect(p.x*w,y,Math.max(1,w*.003),Math.min(10,p.t*2));
     }
+    const texturas=atlas(e.fase);
     for(const [i,c] of nuvens.entries()){
-      const x=c.x*w,y=(((c.y+t*(.00043+i%3*.00009))%1.3)-.15)*h;
-      const largura=w*c.s*5.6,altura=largura*.34;
-      bg.globalAlpha=.16+(i%4)*.07;
-      bg.drawImage(brumas[e.fase],x-largura*.43,y-altura*.49,largura,altura);
+      const x=c.x*w,y=(((c.y+t*(c.camada?.00078:.00032))%1.45)-.23)*h;
+      const largura=w*c.s*(c.camada?1.24:1),altura=largura*.50;
+      bg.globalAlpha=(c.camada?.27:.21)+(i%4)*.025;
+      bg.save();bg.translate(x,y);bg.rotate(c.inclinacao);bg.scale(c.espelho,1);
+      bg.drawImage(texturas[c.variante],-largura*.5,-altura*.5,largura,altura);bg.restore();
     }
     bg.globalAlpha=1;
     bg.strokeStyle="#b9dfec55";bg.strokeRect(.5,.5,w-1,h-1);
@@ -177,11 +183,11 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
         jogadores:vagas.map((_,i)=>{const p=estado?.jogadores[i],combo=comboHudRun(p??{},estado?.passo??0);return {vivo:(p?.vidas??3)>0,texto:(p?.vidas??3)+" vidas · "+(p?.pulsos??3)+" pulsos · "+(p?.pontos??0)+" pts"+(combo.restante>0?" · ×"+combo.multiplicador+" "+combo.restante+"s":"")};})};
     },
     redimensionar,
-    desenhar(alfa:number,_dt:number,fase:FasePartida,vencedor:number|null){
+    desenhar(alfa:number,dt:number,fase:FasePartida,vencedor:number|null){
       if(!estado)return;
       const a=Math.max(0,Math.min(1,alfa));
       mapa(estado,estado.passo+a);ctx.clearRect(0,0,w,h);
-      const tridimensional=visual?.desenhar(estado,anterior,a)??false;
+      const tridimensional=visual?.desenhar(estado,anterior,a,dt)??false;
       tela.dataset.visual=tridimensional?"3d":"2d";
       if(!tridimensional)desenhar2d(estado,a);
       hud(estado,a);
@@ -198,6 +204,6 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
         }
       }
     },
-    destruir(){ro.disconnect();visual?.destruir();fundo.remove();tela.remove();},
+    destruir(){ro.disconnect();visual?.destruir();brumas.clear();fundo.remove();tela.remove();},
   };
 }
