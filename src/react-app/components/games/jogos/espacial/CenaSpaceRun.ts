@@ -2,29 +2,41 @@ import * as T from "three";
 import { H, SETORES, W, type EstadoEspacial, type Planeta, type Setor } from "@/react-app/utils/games/espacial";
 import { CORES_JOGADORES, spriteDoAvatar } from "../../central/sprites";
 import type { VagaJogo } from "../../comum/MolduraPartida";
+import { criarNordRender } from "../../render/nordRender";
+import { ControleQualidade, chaveAparelho, PERFIS, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { criarPosNordRender, type PosNordRender } from "../../render/posNordRender";
 
 type QuadroNave = { x:number; y:number };
 const TEMAS = {
-  nebulosa:{fundo:"#071025",nuvem:"#624091",luz:"#437fba",estrelas:"#c5a6ff"},
-  aneis:{fundo:"#07172a",nuvem:"#235a6e",luz:"#a87988",estrelas:"#c1eeff"},
-  binario:{fundo:"#100e23",nuvem:"#4353a4",luz:"#a84273",estrelas:"#ffd9cf"},
+  nebulosa:{fundo:"#03091a",nuvem:"#7653b0",luz:"#387fba",estrelas:"#c5a6ff", sol:"#e9dcff", recorte:"#74cfff", semente:17, angulo:.47},
+  aneis:{fundo:"#03101b",nuvem:"#287d91",luz:"#bd8e6c",estrelas:"#c1eeff", sol:"#fff0ca", recorte:"#60d8ff", semente:43, angulo:-.29},
+  binario:{fundo:"#0a061a",nuvem:"#5256ba",luz:"#bd426f",estrelas:"#ffd9cf", sol:"#ffcfb3", recorte:"#92a9ff", semente:71, angulo:.79},
 } as const;
 const giro=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const PAUSA_LIMITADA=.06;
 
 export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:VagaJogo[],setor:Setor){
-  let render:T.WebGLRenderer;
-  try{render=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:"low-power"});}
-  catch{return null;}
-  const tela=render.domElement;
+  const nord=criarNordRender({alpha:false,antialias:true,powerPreference:"low-power",exposicao:1.13,sombras:false});
+  if(!nord)return null;
+  const tela=nord.tela;
   tela.style.cssText=hud.style.cssText;tela.setAttribute("aria-hidden","true");caixa.insertBefore(tela,hud);
-  render.outputColorSpace=T.SRGBColorSpace;render.toneMapping=T.ACESFilmicToneMapping;render.toneMappingExposure=1.14;
   const setorDados=SETORES[setor], tema=TEMAS[setor];
   const cena=new T.Scene(),camera=new T.OrthographicCamera(0,W,0,-H,.1,150);
   camera.position.z=48;
-  const principal=new T.DirectionalLight("#ffdec7",3.05),recorte=new T.DirectionalLight("#74cfff",1.45);
-  principal.position.set(-9,14,20);recorte.position.set(13,-7,9);
-  cena.add(principal,recorte,new T.HemisphereLight("#cde9ff","#17233e",1.49));
+  const principal=new T.DirectionalLight(tema.sol,3.15),recorte=new T.DirectionalLight(tema.recorte,1.25);
+  principal.position.set(W*.13,H*.6,20);principal.target.position.set(W/2,-H/2,0);recorte.position.set(W*.9,-H*.7,9);
+  nord.sombrear(principal,Math.max(W,H)*1.4);principal.castShadow=true;cena.add(principal,principal.target,recorte,new T.HemisphereLight("#cde9ff","#17233e",1.05));
+  let armazenamento:Storage|null=null;try{armazenamento=window.localStorage;}catch{/* navegador sem armazenamento */}
+  let posProcesso:PosNordRender|null=null,largura=1,altura=1;
+  function aplicarNivel(nivel:NivelQualidade){
+    // Em órbita, a sombra é só nos próprios objetos: nunca escurece o HUD nem a rota.
+    nord!.definirPerfil(PERFIS[nivel],cena);
+    if(posProcesso){try{posProcesso.definirNivel(nivel);}catch{posProcesso.destruir();posProcesso=null;}}
+    else if(nivel!=="baixa"){try{posProcesso=criarPosNordRender(nord!,cena,camera,nivel,{cor:"neutro",bloom:{forca:.24,raio:.38,limiar:1.1},vinheta:{forca:.08,suavidade:.32}});}catch{/* manter render direto */}}
+    if(nord!.ajustar(largura,altura))posProcesso?.redimensionar(largura,altura);
+    tela.dataset.qualidade=nivel;
+  }
+  const qualidade=new ControleQualidade(armazenamento,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
 
   const esfera=new T.SphereGeometry(1,18,12),esferaPlaneta=new T.SphereGeometry(1,44,28);
   const cubo=new T.BoxGeometry(1,1,1),joia=new T.OctahedronGeometry(1),rochaGeo=new T.IcosahedronGeometry(1,1);
@@ -48,15 +60,18 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
     const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);grupo.add(o);return o;
   }
   const fundo=new T.ShaderMaterial({
-    uniforms:{base:{value:new T.Color(tema.fundo)},nuvem:{value:new T.Color(tema.nuvem)},luz:{value:new T.Color(tema.luz)},t:{value:0}},
+    uniforms:{base:{value:new T.Color(tema.fundo)},nuvem:{value:new T.Color(tema.nuvem)},luz:{value:new T.Color(tema.luz)},t:{value:0},semente:{value:tema.semente},angulo:{value:tema.angulo},detalhe:{value:1}},
     vertexShader:"varying vec2 p; void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader:[
-      "varying vec2 p; uniform vec3 base;uniform vec3 nuvem;uniform vec3 luz;uniform float t;",
-      "float mixnoise(vec2 v){return sin(v.x*2.3+sin(v.y*1.5))*.48+sin(v.y*3.1-v.x*1.25)*.31+sin(v.x*4.3+v.y*5.3)*.13;}",
-      "void main(){vec2 q=p-vec2(.5,.52);vec2 v=q*vec2(6.8,5.6);float f=mixnoise(v+vec2(t*.013,0.));",
-      "float eixo=abs(q.y-.47*q.x + .085*f);float halo=exp(-eixo*7.4)*(.35+.36*f);",
-      "float centro=exp(-length((q-vec2(.25,.21))*vec2(3.8,4.8)))*.32;",
-      "vec3 color=base+max(0.,halo)*nuvem+centro*luz;",
+      "varying vec2 p; uniform vec3 base,nuvem,luz; uniform float t,semente,angulo,detalhe;",
+      "float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7))+semente)*43758.5453);}",
+      "float ns(vec2 v){vec2 i=floor(v),u=fract(v);u=u*u*(3.-2.*u);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}",
+      "float fbm(vec2 v){float f=.54*ns(v)+.28*ns(v*2.07+6.)+.12*ns(v*4.11+11.);if(detalhe>.5)f+=.06*ns(v*8.23+23.);return f;}",
+      "void main(){vec2 q=p-vec2(.5,.52);vec2 v=q*vec2(7.5,5.5);float f=fbm(v+vec2(t*.004,0));",
+      "float fil=fbm(v*1.8+vec2(f*2.5,-f*1.8));float eixo=abs(q.y-angulo*q.x+.20*(f-.5));",
+      "float gas=exp(-eixo*8.2)*smoothstep(.18,.83,fil);float po=pow(max(0.,1.-abs(fil-.44)*3.8),3.);",
+      "float centro=exp(-length((q-vec2(.22,.19))*vec2(4.0,5.1)))*.35;",
+      "vec3 color=base+gas*nuvem*.76+centro*luz*.48+gas*po*luz*.32;",
       "gl_FragColor=vec4(color,1.);",
       "#include <colorspace_fragment>",
       "}",
@@ -96,9 +111,14 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
     const m=material("#ffffff",.08,.025);m.map=mapaPlaneta(p,i);m.emissive.set(p.cor);
     const globo=forma(esferaPlaneta,m,cena,p.x,-p.y,-.12,p.r,p.r,p.r);
     globo.rotation.z=-.29+i*.37;
-    const orlaM=new T.MeshBasicMaterial({color:p.cor,transparent:true,opacity:.38,depthWrite:false});
-    mats.add(orlaM);
-    forma(aro,orlaM,cena,p.x,-p.y,-.18,p.r,p.r,.9);
+    // Espalhamento suave no limbo, com faixa de crepúsculo voltada à estrela. O raio físico não muda.
+    const atmosfera=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{cor:{value:new T.Color(p.cor)},sol:{value:new T.Color(tema.sol)}},
+      vertexShader:"varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:`varying vec2 v;uniform vec3 cor,sol;void main(){float r=length(v);float ar=smoothstep(.69,.77,r)*(1.-smoothstep(.77,.99,r));float l=.48+.52*max(0.,dot(normalize(v+vec2(.0001)),normalize(vec2(-.55,.83))));gl_FragColor=vec4(mix(cor,sol,l*.55)*1.25,ar*l*.72);
+#include <colorspace_fragment>
+}`});
+    mats.add(atmosfera);forma(plano,atmosfera,cena,p.x,-p.y,-.4,p.r*2.6,p.r*2.6,1);
+    globo.castShadow=true;globo.receiveShadow=true;
     const gravidadeM=new T.MeshBasicMaterial({color:p.cor,transparent:true,opacity:.12,depthWrite:false});
     mats.add(gravidadeM);
     const halo=forma(aro,gravidadeM,cena,p.x,-p.y,-.32,p.r*1.16,p.r*1.16,.36);
@@ -173,17 +193,21 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
     naves.forEach(a=>{a.pontos.length=0;a.acum=0;a.amostra=0;a.vel=0;});
     obstaculos.clear();rochas.clear();cristais.clear();tiros.length=0;
   }
-  let falhou=false;
-  const perdeu=(e:Event)=>{e.preventDefault();falhou=true;tela.style.display="none";};
+  // Reaplica perfil após montar todos os objetos; fallback permanece independente da apresentação.
+  aplicarNivel(qualidade.nivel);
+  const perdeu=()=>{tela.style.display="none";};
   tela.addEventListener("webglcontextlost",perdeu);
   return {
     redimensionar(w:number,h:number){
-      if(falhou)return;
-      render.setPixelRatio(Math.min(w<525?1.35:1.55,window.devicePixelRatio||1));render.setSize(w,h);
+      largura=Math.max(1,w);altura=Math.max(1,h);tela.style.width=largura+"px";tela.style.height=altura+"px";
+      if(nord.ajustar(largura,altura))posProcesso?.redimensionar(largura,altura);
     },
     reiniciar,
     desenhar(e:EstadoEspacial,antes:QuadroNave[],alfa:number,dt:number,tempo:number){
-      if(falhou)return false;
+      if(nord.contextoPerdido())return false;
+      qualidade.registrar(dt*1000,document.visibilityState==="visible");
+      fundo.uniforms.detalhe.value=qualidade.nivel==="baixa"?0:1;
+      if(nord.ajustar(largura,altura,dt*1000))posProcesso?.redimensionar(largura,altura);
       const delta=Math.min(PAUSA_LIMITADA,Math.max(0,dt));
       fundo.uniforms.t.value=tempo;
       estrelasVivas.forEach((a,i)=>{a.scale.setScalar(.045+.055*Math.abs(Math.sin(tempo*1.2+i)));});
@@ -276,12 +300,14 @@ export function criarCenaSpaceRun(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:
         const o=tiros[i];o.visible=true;o.position.set(p.x,-p.y,1.13);o.rotation.z=-Math.atan2(p.vy,p.vx);
       });
       for(let i=e.tiros.length;i<tiros.length;i++)tiros[i].visible=false;
-      render.render(cena,camera);return true;
+      let ok=posProcesso?.desenhar()??nord.desenhar(cena,camera);
+      if(!ok&&posProcesso&&!nord.contextoPerdido()){posProcesso.destruir();posProcesso=null;ok=nord.desenhar(cena,camera);}
+      tela.style.display=ok?"block":"none";return ok;
     },
     destruir(){
       tela.removeEventListener("webglcontextlost",perdeu);
       geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
-      render.dispose();render.forceContextLoss();tela.remove();
+      posProcesso?.destruir();principal.shadow.map?.dispose();nord.destruir();nord.renderer.forceContextLoss();
     },
   };
 }
