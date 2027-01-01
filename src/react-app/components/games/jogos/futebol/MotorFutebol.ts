@@ -2,6 +2,9 @@ import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { criarEstadoFut, entradaFut, passoFut, type EstadoFut, type CampoFut, type ModoFut } from "@/react-app/utils/games/futebolArcade";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
+import { escalaPorOrcamento } from "../../render/nordRender";
+import { desenharRotulosFutebol, sobreposicoesFutebol, type MarcaFut } from "./visualFutebol";
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { CAMPOS_FUT, criarCenaFutebol, posFut, TIMES_FUT } from "./CenaFutebol";
 
 export function criarMotorFutebol(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoFut,campo:CampoFut,g:GanchosMotor):MotorJogo{
@@ -15,11 +18,11 @@ export function criarMotorFutebol(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
   let animGol=0;
   function resetVisual(){antes=null;animGol=0;cena?.reset();}
   function redimensionar(){
-    const dpr=Math.min(1.65,window.devicePixelRatio||1);
     w=Math.max(1,caixa.clientWidth-8);h=Math.max(1,caixa.clientHeight-8);
-    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    const dpr=escalaPorOrcamento(w,h,window.devicePixelRatio||1,2_000_000,1.65);
+    canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);
     canvas.style.width=w+"px";canvas.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);
-    cena?.redimensionar(w,h,dpr);
+    cena?.redimensionar(w,h);
   }
   redimensionar();
   const ro=new ResizeObserver(redimensionar);ro.observe(caixa);
@@ -104,28 +107,20 @@ export function criarMotorFutebol(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
       canvas.dataset.visual=visual?"3d":"2d";
       canvas.dataset.atletas=String(estado.jogadores.length);
       const projetar=visual&&cena?cena.tela:fallback(estado,alfa);
-      const etiquetas: {x:number;y:number}[]=[];
-      const ordem=estado.jogadores.map((p,i)=>({p,i,prioridade:(estado.bola.dono===i?4:0)+(p.carga>0?2:0)+(i===0?1:0)}))
-        .sort((a,b)=>b.prioridade-a.prioridade);
-      for(const {p,i,prioridade} of ordem){
+      const marcas:MarcaFut[]=[];
+      for(const [i,p]of estado.jogadores.entries()){
         if(!p.vivo||i>=vagas.length)continue;
         const pos=posFut(p,antes?.jogadores[i],alfa),q=projetar(pos.x,pos.y,1.98);
-        if(p.bot&&prioridade===0)continue;
-        const yy=visual?q.y-3:q.y-12,xx=Math.max(12,Math.min(w-12,q.x));
-        const topo=[yy,yy-15,yy+16].find(y=>y>59&&y<h-4&&!etiquetas.some(e=>Math.abs(e.x-xx)<21&&Math.abs(e.y-y)<14));
-        if(topo===undefined)continue;
-        etiquetas.push({x:xx,y:topo});
-        // Identificação da vaga junto ao atleta, sem alterar o placar lógico.
-        ctx.fillStyle="#0b1221e9";ctx.beginPath();ctx.roundRect(xx-10,topo-10,20,13,4);ctx.fill();
-        ctx.fillStyle=TIMES_FUT[p.time];ctx.font="800 9px system-ui";ctx.textAlign="center";ctx.fillText("P"+(i+1),xx,topo);
-        if(p.carga>0){
-          ctx.fillStyle="#fde68a";ctx.fillRect(xx-9,topo+2,18*Math.min(p.carga/50,1),2);
-        }
+        marcas.push({id:i,x:q.x,y:visual?q.y-8:q.y-14,time:p.time,posse:estado.bola.dono===i,carga:p.carga});
       }
+      const aTopo=Math.max(77,Math.min(119,w*.25)),cab={x:w/2,y:42,largura:aTopo*2,altura:84};
+      const caixas=desenharRotulosFutebol(ctx,marcas,w,h,vagas,TIMES_FUT,cab);
+      canvas.dataset.rotulos=String(caixas.length);canvas.dataset.fora=String(caixas.filter(r=>r.x-r.largura/2<0||r.y-r.altura/2<0||r.x+r.largura/2>w||r.y+r.altura/2>h).length);
+      canvas.dataset.sobreposicoes=String(sobreposicoesFutebol([cab,...caixas]));
       placar(estado);
       if(fase==="fimRodada"||fase==="fimPartida"){
         ctx.fillStyle="#0206179e";ctx.fillRect(0,0,w,h);ctx.fillStyle="#fff";ctx.textAlign="center";
-        ctx.font="900 25px system-ui";ctx.fillText(vencedor===null?"Empate":(vagas[vencedor]?.nome||"Time")+" venceu!",w/2,h/2,w*.8);
+        ctx.font="900 25px system-ui";ctx.fillText(vencedor===null?"Empate":nomeDaVagaJogo(vagas,vencedor)+" venceu!",w/2,h/2,w*.8);
       }
     },
     destruir(){ro.disconnect();cena?.destruir();canvas.remove();},
