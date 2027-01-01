@@ -35,3 +35,5 @@
 }
 
 @media(hover:hover){.aviacao-arcade__opcao:not([data-current=true]):hover{filter:brightness(1.2)}}
+
+.aviacao-arcade__arte canvas{display:block;width:100%;height:100%;object-fit:contain;background:#101827}
