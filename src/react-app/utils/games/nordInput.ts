@@ -21,6 +21,8 @@ export interface Leitura {
   a?: boolean;
   b?: boolean;
   pausa?: boolean;
+  /** Fonte cuja zona morta e direcao ja foram resolvidas pelo dispositivo. */
+  normalizada?: boolean;
 }
 
 export interface EntradaVaga extends Entrada { pausa: boolean; meio: Meio | null }
@@ -38,7 +40,7 @@ export function direcaoDeEixos(x: number, y: number, zonaMorta = 0.25, anterior:
 /** Eixo limpo: não finito vira 0 e o valor fica entre -1 e 1. */
 const limparEixo = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
 
-interface LeituraLimpa extends Leitura { eixoX: number; eixoY: number; intencao: boolean }
+interface LeituraLimpa extends Leitura { eixoX: number; eixoY: number; intencao: boolean; temEixos: boolean }
 
 export class MisturadorEntradas {
   private ultimas = new Map<Meio, LeituraLimpa>();
@@ -57,9 +59,9 @@ export class MisturadorEntradas {
     const antes = this.ultimas.get(l.meio);
     if (antes && l.em < antes.em) return; // leitura velha chegando atrasada
     let eixoX = limparEixo(l.eixoX), eixoY = limparEixo(l.eixoY);
-    if (Math.hypot(eixoX, eixoY) < this.zonaMorta) { eixoX = 0; eixoY = 0; }
+    if (!l.normalizada && Math.hypot(eixoX, eixoY) < this.zonaMorta) { eixoX = 0; eixoY = 0; }
     const direcao = l.direcao ?? null;
-    this.ultimas.set(l.meio, { ...l, eixoX, eixoY, direcao, intencao: direcao !== null || eixoX !== 0 || eixoY !== 0 });
+    this.ultimas.set(l.meio, { ...l, eixoX, eixoY, direcao, temEixos:typeof l.eixoX==="number"&&Number.isFinite(l.eixoX)&&typeof l.eixoY==="number"&&Number.isFinite(l.eixoY), intencao: direcao !== null || eixoX !== 0 || eixoY !== 0 });
   }
 
   /** Esquece um meio de vez (controle desconectado, celular saiu da vaga). */
@@ -77,12 +79,12 @@ export class MisturadorEntradas {
     const a = vivas.some(l => !!l.a), b = vivas.some(l => !!l.b), pausa = vivas.some(l => !!l.pausa);
     const fonte = vivas.filter(l => l.intencao).sort((p, q) => q.em - p.em)[0];
     const eixoX = fonte?.eixoX ?? 0, eixoY = fonte?.eixoY ?? 0;
-    const direcao = fonte ? (fonte.direcao ?? direcaoDeEixos(eixoX, eixoY, this.zonaMorta, this.direcaoAnterior)) : null;
+    const direcao = fonte ? (fonte.normalizada ? fonte.direcao ?? null : fonte.direcao ?? direcaoDeEixos(eixoX, eixoY, this.zonaMorta, this.direcaoAnterior)) : null;
     this.direcaoAnterior = direcao;
     const pausaApertada = pausa && !this.pausaAnterior;
     this.pausaAnterior = pausa;
     const saida: EntradaVaga & { pausaApertada: boolean } = { direcao, a, b, pausa, pausaApertada, meio: fonte?.meio ?? null };
-    if (eixoX || eixoY) { saida.eixoX = eixoX; saida.eixoY = eixoY; }
+    if (eixoX || eixoY || (fonte?.normalizada&&fonte.temEixos)) { saida.eixoX = eixoX; saida.eixoY = eixoY; }
     return saida;
   }
 }

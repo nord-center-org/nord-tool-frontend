@@ -95,3 +95,14 @@ test("eixo NaN ou infinito vira neutro, e valor acima de 1 é cortado", () => {
   m.receber({ meio: "celular", em: 2, eixoX: 5, eixoY: 0 });
   assert.equal(m.ler(3).eixoX, 1);
 });
+
+test("fonte normalizada conserva zona morta ja aplicada e direcao digital",()=>{
+ const n=new NordInput();n.receber(0,{meio:"controle",em:5,direcao:"direita",eixoX:.1,eixoY:0,normalizada:true});
+ assert.equal(n.ler(0,6).eixoX,.1);assert.equal(n.ler(0,6).direcao,"direita");
+ n.receber(0,{meio:"controle",em:7,direcao:null,eixoX:0,eixoY:0,normalizada:true});assert.equal(n.ler(0,7).direcao,null);
+});
+test("digital legado sem eixo conserva fallback; vetor zero explicito continua zero",()=>{
+ const n=new NordInput();n.receber(2,{meio:"celular",em:0,direcao:"direita",normalizada:true});
+ assert.equal(n.ler(2,1).direcao,"direita");assert.equal(n.ler(2,1).eixoX,undefined);
+ n.receber(2,{meio:"celular",em:2,direcao:"direita",eixoX:0,eixoY:0,normalizada:true});assert.equal(n.ler(2,3).eixoX,0);assert.equal(n.ler(2,3).eixoY,0);
+});
