@@ -1,13 +1,14 @@
 import { Smartphone, Wifi, WifiOff, X } from "lucide-react";
 import { lerAvatar } from "@/react-app/utils/avatar";
 import { linkDoControle, MAX_JOGADORES_SALA, type JogadorSala } from "@/react-app/utils/games/sala";
+import { LIMITE_AVISO_MS, textoLatencia, type Leitura } from "../rede/latencia";
 import type { EstadoConexao } from "../rede/ClienteSala";
 import AvatarCorpo from "./AvatarCorpo";
 import QrCode from "./QrCode";
 
 /** Sala aberta (no painel do jogo): QR Code, código e quem já entrou pelo celular. */
-export default function SalaPainel({ codigo, estado, jogadores, euJogo, onEuJogo, onFechar }: {
-  codigo: string; estado: EstadoConexao; jogadores: JogadorSala[]; euJogo: boolean; onEuJogo: (v: boolean) => void; onFechar: () => void;
+export default function SalaPainel({ codigo, estado, jogadores, latencias=[], euJogo, onEuJogo, onFechar }: {
+  codigo: string; estado: EstadoConexao; jogadores: JogadorSala[]; latencias?:readonly Leitura[]; euJogo: boolean; onEuJogo: (v: boolean) => void; onFechar: () => void;
 }) {
   const link = linkDoControle(window.location.origin, codigo);
   const celulares = jogadores.filter(j => j.vaga > 0);
@@ -39,6 +40,8 @@ export default function SalaPainel({ codigo, estado, jogadores, euJogo, onEuJogo
           </li>
         ))}
       </ul>
+      {!!latencias.length&&<ul className="space-y-1 text-xs" aria-label="Latência por celular">{latencias.map(l=><li key={l.vaga} className={l.estado==="sem-resposta"||(l.mediaMs??0)>LIMITE_AVISO_MS?"text-amber-200":"text-white/70"}>{textoLatencia(l,celulares.find(j=>j.vaga===l.vaga)?.nome.split(" ")[0]??`Vaga ${l.vaga}`)}</li>)}</ul>}
+      {latencias.some(l=>l.estado==="ok"&&(l.mediaMs??0)>LIMITE_AVISO_MS)&&<p role="status" className="text-xs font-bold text-amber-200">Atraso acima de 50 ms (ida e volta). A rede pode afetar os controles.</p>}
       <label className="flex items-center gap-2 text-xs font-bold text-white/80">
         <input type="checkbox" checked={euJogo} onChange={e => onEuJogo(e.target.checked)} className="h-4 w-4 accent-cyan-400" />
         Eu também jogo nesta tela (teclado)
