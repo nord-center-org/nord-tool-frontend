@@ -173,3 +173,19 @@ test("Horda: sessão nova escolhe regras FPS antes da apresentação; partida le
   }
   assert.deepEqual(semRng(fps), semRng(mapa));
 });
+
+test("Last Horde: três climas originais, névoa controlada e clarão só por evento", async () => {
+  const {LUZ_HORDA,quadroLuzHorda,pixelsBrumaHorda,BRUMA_W,BRUMA_H}=await import("../../components/games/jogos/horda/luzHorda.ts");
+  assert.equal(new Set(Object.values(LUZ_HORDA).map(x=>x.clima)).size,3);
+  assert.equal(new Set(Object.values(LUZ_HORDA).map(x=>x.densidade)).size,3);
+  for(const clima of ["bairro","fazenda","hospital"] as const){
+    const q=quadroLuzHorda(clima,false,0,0),onda=quadroLuzHorda(clima,true,0,0);
+    assert.ok(onda.densidade>q.densidade);
+    assert.ok(q.interior>0&&q.lanterna>0);
+    assert.ok(quadroLuzHorda(clima,true,0,1).lanterna>onda.lanterna);
+    assert.deepEqual(quadroLuzHorda(clima,false,NaN,NaN),q);
+    const a=pixelsBrumaHorda(clima,0),b=pixelsBrumaHorda(clima,1);
+    assert.equal(a.length,BRUMA_W*BRUMA_H*4); assert.equal(a[3],0);
+    assert.deepEqual(a,pixelsBrumaHorda(clima,0)); assert.notDeepEqual(a,b);
+  }
+});
