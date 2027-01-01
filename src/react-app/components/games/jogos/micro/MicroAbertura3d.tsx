@@ -9,7 +9,7 @@ export default function MicroAbertura3d({ pista }: { pista: PistaMicro }) {
   useEffect(() => {
     const caixa = base.current;
     if (!caixa) return;
-    const visual = criarVisualMicro3d(caixa, pista, CORES);
+    const visual = criarVisualMicro3d(caixa, pista, CORES, true);
     if (!visual) return;
     const montar = () => criarEstadoMicro({ jogadores: CORES.length, modo: "copa", pista, bots: ["medio", "dificil", "medio", "facil"] });
     let estado = montar();
@@ -19,7 +19,7 @@ export default function MicroAbertura3d({ pista }: { pista: PistaMicro }) {
     })));
     const resize = () => {
       const w = caixa.clientWidth, h = caixa.clientHeight;
-      if (w > 0 && h > 0) { visual.redimensionar(w, h, 1); desenhar(); }
+      if (w > 0 && h > 0) { visual.redimensionar(w, h); desenhar(); }
     };
     let suspensa = false;
     const suspender = (e: Event) => { suspensa = (e as CustomEvent<boolean>).detail === true; };

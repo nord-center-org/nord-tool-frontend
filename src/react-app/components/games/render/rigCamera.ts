@@ -95,7 +95,7 @@ export class RigCamera {
   definirMenosMovimento(sim: boolean) { this.menosMovimento = sim; if (sim) this.trauma = 0; }
   /** Troca de enquadramento (cenário novo, corte de câmera): sai de onde está e chega suave, sem quadro preto. */
   transicionar(duracao = 0.8) {
-    this.transicao = { de: this.camera.position.clone(), deFoco: this.foco.clone(), duracao: Math.max(0.01, duracao), t: 0 };
+    this.transicao = { de: this.camera.position.clone(), deFoco: this.foco.clone(), duracao: Math.max(0.01, numero(duracao, 0.8)), t: 0 };
   }
   get traumaAtual() { return this.trauma; }
   get emTransicao() { return this.transicao !== null; }
@@ -134,7 +134,7 @@ export class RigCamera {
     this.trauma = Math.max(0, this.trauma - dt * 1.1);
     if (this.camera instanceof T.PerspectiveCamera) {
       const extra = this.menosMovimento ? 0 : this.fovExtra * Math.min(1, Math.max(0, numero(velocidade, 0)) / this.velFovMax);
-      const alvoFov = this.fovBase + extra;
+      const alvoFov = Math.min(150, this.fovBase + extra);
       this.fovAtual += (alvoFov - this.fovAtual) * fatorSuave(dt, 0.25);
       this.camera.fov = this.fovAtual;
     } else {
