@@ -98,6 +98,11 @@ description = "Lê a pré-visualização de uma imagem ou de um texto no explora
 commands.allow = ["explorador_previa"]
 
 [[permission]]
+identifier = "allow-analisador"
+description = "Mede, só lendo, o tamanho das pastas da pessoa no analisador de disco e para a medição."
+commands.allow = ["analisador_raizes", "analisador_analisar", "analisador_parar"]
+
+[[permission]]
 identifier = "allow-explorador-acoes"
 description = "Copia, move, renomeia e manda para a lixeira itens das pastas da pessoa no explorador de arquivos."
 commands.allow = ["explorador_copiar", "explorador_mover", "explorador_renomear", "explorador_lixeira"]

@@ -3,6 +3,7 @@
 //! Toda função nova passa pela ponte segura da E007 (`ponte.rs`): permissão por módulo, registro e desfazer.
 
 mod admin;
+mod analisador;
 mod arquivos;
 mod bandeja;
 mod cofre;
@@ -86,7 +87,10 @@ pub fn run() {
             compactados::compactados_menu_ligado,
             compactados::compactados_menu,
             compactados::compactados_compactar,
-            compactados::compactados_testar
+            compactados::compactados_testar,
+            analisador::analisador_raizes,
+            analisador::analisador_analisar,
+            analisador::analisador_parar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");
