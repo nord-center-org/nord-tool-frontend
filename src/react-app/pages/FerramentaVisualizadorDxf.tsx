@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as EventoPonteiro } from "react";
-import { FolderOpen, GitCompare, Maximize, Minus, PenTool, Plus, Ruler, Undo2, X } from "lucide-react";
+import { Download, FolderOpen, GitCompare, Maximize, Minus, PenTool, Plus, RectangleHorizontal, Ruler, Slash, Trash2, Undo2, X } from "lucide-react";
 
 import { tamanhoLegivel } from "@/react-app/utils/explorador";
+import { baixarArquivo, nomeDeArquivo } from "@/react-app/utils/baixarArquivo";
 import { comparar } from "@/react-app/utils/dxfComparar";
+import { croquiEmDxf, pontosDoTraco, rotulo, totais, type Traco } from "@/react-app/utils/croqui";
 import { area, corAci, distancia, encostar, lerDxf, limites, pontas, pontosDoArco, type Desenho, type Entidade, type Ponto } from "@/react-app/utils/dxf";
 
 const TAMANHO_MAXIMO = 60 * 1024 * 1024;
-type Modo = "ver" | "distancia" | "area";
+type Modo = "ver" | "distancia" | "area" | "croqui-linha" | "croqui-ret";
+const COR_CROQUI = "#ea580c";
 interface Vista { x: number; y: number; w: number; h: number }
 type Grupo = "iguais" | "sairam" | "entraram";
 const GRUPOS: { grupo: Grupo; rotulo: string; cor: string }[] = [
@@ -46,6 +49,7 @@ export default function FerramentaVisualizadorDxf() {
   const entradaRevisao = useRef<HTMLInputElement>(null);
   const [revisao, setRevisao] = useState<{ nome: string; desenho: Desenho } | null>(null);
   const [gruposOcultos, setGruposOcultos] = useState<Set<Grupo>>(new Set());
+  const [croqui, setCroqui] = useState<Traco[]>([]);
   const arrasto = useRef<{ x: number; y: number; vista: Vista } | null>(null);
 
   const diferenca = useMemo(() => desenho && revisao ? comparar(desenho.entidades, revisao.desenho.entidades) : null, [desenho, revisao]);
@@ -72,7 +76,7 @@ export default function FerramentaVisualizadorDxf() {
   };
 
   const abrir = async (f: File) => {
-    setNome(f.name); setErro(null); setDesenho(null); setMedida([]); setOcultas(new Set()); setRevisao(null);
+    setNome(f.name); setErro(null); setDesenho(null); setMedida([]); setOcultas(new Set()); setRevisao(null); setCroqui([]);
     if (!/\.dxf$/i.test(f.name)) { setErro(/\.dwg$/i.test(f.name) ? "DWG ainda não abre aqui. Exporte como DXF no AutoCAD ou no ZWCad e abra de novo." : "Escolha um arquivo .dxf."); return; }
     if (f.size > TAMANHO_MAXIMO) { setErro(`O arquivo tem ${tamanhoLegivel(f.size)}, e o visualizador abre até ${tamanhoLegivel(TAMANHO_MAXIMO)}.`); return; }
     try { const d = lerDxf(await f.text()); setDesenho(d); enquadrar(d.entidades); }
@@ -114,7 +118,22 @@ export default function FerramentaVisualizadorDxf() {
     if (!vista) return;
     if (modo === "ver") { arrasto.current = { x: ev.clientX, y: ev.clientY, vista }; ev.currentTarget.setPointerCapture(ev.pointerId); return; }
     const p = noDesenho(ev.clientX, ev.clientY), r = svg.current?.getBoundingClientRect();
-    if (p && r) setMedida(m => [...m, encostar(p, todasAsPontas, (12 * vista.w) / r.width)]);
+    if (!p || !r) return;
+    const q = encostar(p, [...todasAsPontas, ...croqui.flatMap(pontosDoTraco)], (12 * vista.w) / r.width);
+    if (modo === "croqui-linha" || modo === "croqui-ret") {
+      if (!medida.length) { setMedida([q]); return; }
+      setCroqui(c => [...c, { tipo: modo === "croqui-linha" ? "linha" : "retangulo", a: medida[0], b: q }]);
+      setMedida([]);
+      return;
+    }
+    setMedida(m => [...m, q]);
+  };
+
+  const baixarCroqui = () => {
+    const l = limites([...(desenho?.entidades ?? [])]);
+    const altura = l ? Math.max(l.max.x - l.min.x, l.max.y - l.min.y) / 100 : 1;
+    const base = nomeDeArquivo(nome.replace(/\.dxf$/i, ""), "planta");
+    baixarArquivo(new File([croquiEmDxf(croqui, desenho?.unidade ?? "", altura || 1)], `${base}-croqui.dxf`, { type: "application/dxf" }));
   };
   const mover = (ev: EventoPonteiro<SVGSVGElement>) => {
     const a = arrasto.current, r = svg.current?.getBoundingClientRect();
@@ -154,16 +173,29 @@ export default function FerramentaVisualizadorDxf() {
               <button type="button" className={botao} onClick={() => enquadrar()}><Maximize className="h-4 w-4" />Ver tudo</button>
               <button type="button" className={`${botao} ${modo === "distancia" ? "bg-blue-600 text-white" : ""}`} onClick={() => trocarModo("distancia")} aria-pressed={modo === "distancia"}><Ruler className="h-4 w-4" />Distância</button>
               <button type="button" className={`${botao} ${modo === "area" ? "bg-blue-600 text-white" : ""}`} onClick={() => trocarModo("area")} aria-pressed={modo === "area"}><PenTool className="h-4 w-4" />Área</button>
+              <button type="button" className={`${botao} ${modo === "croqui-linha" ? "bg-orange-600 text-white" : ""}`} onClick={() => trocarModo("croqui-linha")} aria-pressed={modo === "croqui-linha"}><Slash className="h-4 w-4" />Croqui: linha</button>
+              <button type="button" className={`${botao} ${modo === "croqui-ret" ? "bg-orange-600 text-white" : ""}`} onClick={() => trocarModo("croqui-ret")} aria-pressed={modo === "croqui-ret"}><RectangleHorizontal className="h-4 w-4" />Croqui: retângulo</button>
               {medida.length > 0 && <button type="button" className={botao} onClick={() => setMedida(m => m.slice(0, -1))}><Undo2 className="h-4 w-4" />Desfazer ponto</button>}
             </div>
             <p role="status" className="min-h-5 text-sm font-bold text-slate-700">
-              {resultado || (modo === "ver" ? "Arraste para mover e use a roda para o zoom." : "Clique nos pontos; o clique encosta na ponta mais próxima.")}
+              {resultado || (modo === "ver" ? "Arraste para mover e use a roda para o zoom."
+                : modo.startsWith("croqui") ? (medida.length ? "Clique no segundo ponto." : "Clique no primeiro ponto do traço; o clique encosta na ponta mais próxima.")
+                  : "Clique nos pontos; o clique encosta na ponta mais próxima.")}
             </p>
             {vista && (
               <svg ref={svg} viewBox={`${vista.x} ${-vista.y - vista.h} ${vista.w} ${vista.h}`} onPointerDown={apertar} onPointerMove={mover} onPointerUp={() => { arrasto.current = null; }}
                 className={`h-[65vh] w-full touch-none rounded-2xl border border-slate-200 bg-white shadow-sm ${modo === "ver" ? "cursor-grab" : "cursor-crosshair"}`}>
                 <g transform="scale(1 -1)">
                   {visiveis.map((x, i) => <Forma key={i} e={x.e} cor={x.cor} />)}
+                  {croqui.map((t, i) => {
+                    const pts = pontosDoTraco(t), meio = { x: (t.a.x + t.b.x) / 2, y: (t.a.y + t.b.y) / 2 }, fonte = vista.w / 70;
+                    return (
+                      <g key={`croqui-${i}`}>
+                        <polygon points={pts.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke={COR_CROQUI} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                        <text transform={`translate(${meio.x} ${meio.y}) scale(1 -1)`} fontSize={fonte} fill={COR_CROQUI} textAnchor="middle">{rotulo(t, desenho.unidade)}</text>
+                      </g>
+                    );
+                  })}
                   {medida.length > 0 && (
                     <polyline points={(modo === "area" && medida.length > 2 ? [...medida, medida[0]] : medida).map(p => `${p.x},${p.y}`).join(" ")}
                       fill={modo === "area" ? "rgba(37,99,235,0.15)" : "none"} stroke="#2563eb" strokeWidth={2} vectorEffect="non-scaling-stroke" />
@@ -192,6 +224,27 @@ export default function FerramentaVisualizadorDxf() {
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+          {croqui.length > 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+              <h2 className="text-sm font-bold text-slate-700">Croqui ({croqui.length})</h2>
+              <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-xs text-slate-600">
+                {croqui.map((t, i) => (
+                  <li key={i} className="flex items-center gap-2">
+                    <span className="truncate">{t.tipo === "linha" ? "Linha" : "Retângulo"}: {rotulo(t, desenho.unidade)}</span>
+                    <button type="button" className="ml-auto text-slate-400 hover:text-red-600" onClick={() => setCroqui(c => c.filter((_, j) => j !== i))} aria-label={`Apagar o traço ${i + 1}`}><Trash2 className="h-3.5 w-3.5" /></button>
+                  </li>
+                ))}
+              </ul>
+              {(() => { const t = totais(croqui), u = desenho.unidade ? ` ${desenho.unidade}` : ""; return (
+                <p className="mt-2 text-xs font-bold text-slate-700">Linhas: {numero(t.comprimento)}{u} · Áreas: {numero(t.area)}{u}²</p>
+              ); })()}
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className={botao} onClick={baixarCroqui}><Download className="h-4 w-4" />Baixar croqui (DXF)</button>
+                <button type="button" className={botao} onClick={() => setCroqui([])}><Trash2 className="h-4 w-4" />Apagar croqui</button>
+              </div>
+              <p className="mt-1 text-xs text-slate-400">O croqui fica só nesta tela até ser baixado. A planta original não muda.</p>
             </section>
           )}
           <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
