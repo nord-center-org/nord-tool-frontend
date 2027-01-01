@@ -1,7 +1,7 @@
 import {
   AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
   FileCheck, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
-  Cpu, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Music, Network, NotebookPen, Package, PiggyBank, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wifi, Wrench, type LucideIcon,
+  Cpu, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Music, Network, NotebookPen, Package, PiggyBank, Pin, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -38,6 +38,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/hardware", label: "Painel de hardware", icon: Cpu, busca: "processador cpu memória ram placa-mãe bios gpu vídeo peças computador inventário programas instalados discos exportar windows exe" },
       { path: "/ferramentas/saude-pc", label: "Saúde do PC", icon: HeartPulse, busca: "saúde computador lento disco cheio inicialização atualizações windows update defender antivírus exe" },
       { path: "/ferramentas/wifi", label: "Analisador de Wi-Fi", icon: Wifi, busca: "wifi wi-fi rede sem fio sinal canal interferência roteador internet lenta windows exe" },
+      { path: "/ferramentas/fixar-topo", label: "Fixar no topo", icon: Pin, busca: "fixar janela no topo sempre visível por cima atalho win ctrl t exe" },
       { path: "/ferramentas/teste-rede", label: "Teste de rede", icon: Gauge, busca: "teste de rede ping internet lenta caiu sem internet dns roteador diagnóstico windows exe" },
     ],
   },
