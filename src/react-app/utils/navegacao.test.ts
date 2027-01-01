@@ -27,7 +27,7 @@ test("menu e Início usam as seções anteriores aos nichos", () => {
   assert.deepEqual(GRUPOS_NAVEGACAO.map(g => g.title), ["Visão Geral", "Ferramentas", "Pessoal", "Estúdio e divulgação",
     "Planejamento da obra", "Campo", "Qualidade e materiais", "Entrega", "Equipe", "Ajuda"]);
   assert.deepEqual(GRUPOS_NAVEGACAO.find(g => g.title === "Ferramentas")!.items.map(i => i.path), ["/ferramentas/mapas-mentais",
-    "/ferramentas/editor-pdf", "/ferramentas/visualizador-office", "/ferramentas/editor-imagem", "/ferramentas/editor-video", "/ferramentas/editor-audio", "/ferramentas/design",
+    "/ferramentas/editor-pdf", "/ferramentas/visualizador-office", "/ferramentas/visualizador-dxf", "/ferramentas/editor-imagem", "/ferramentas/editor-video", "/ferramentas/editor-audio", "/ferramentas/design",
     "/ferramentas/explorador", "/ferramentas/analisador-disco", "/ferramentas/hardware", "/ferramentas/saude-pc", "/ferramentas/wifi", "/ferramentas/fixar-topo", "/ferramentas/teste-rede"]);
   const pessoal = GRUPOS_NAVEGACAO.find(x => x.title === "Pessoal")!;
   for (const nome of ["Bloco de notas", "Desenvolvimento acadêmico", "Caixinha", "Casamento", "Treinos", "Games"]) assert.ok(pessoal.items.some(i => i.label === nome), nome);
@@ -69,7 +69,7 @@ test("a busca mantém atalhos úteis e encontra Estúdio e Marketing juntos", ()
 
 test("nenhuma rota perdida e favoritos mantêm destino e permissões", () => {
   const antigos = ["/", "/lugia", "/ferramentas/mapas-mentais", "/ferramentas/editor-pdf", "/ferramentas/editor-imagem",
-    "/ferramentas/editor-video", "/ferramentas/editor-audio", "/ferramentas/design", "/ferramentas/explorador", "/ferramentas/analisador-disco", "/ferramentas/hardware", "/ferramentas/saude-pc", "/ferramentas/wifi", "/ferramentas/fixar-topo", "/ferramentas/teste-rede", "/ferramentas/visualizador-office", "/mapeamentos/bloco-notas", "/gestao/caixinha",
+    "/ferramentas/editor-video", "/ferramentas/editor-audio", "/ferramentas/design", "/ferramentas/explorador", "/ferramentas/analisador-disco", "/ferramentas/hardware", "/ferramentas/saude-pc", "/ferramentas/wifi", "/ferramentas/fixar-topo", "/ferramentas/teste-rede", "/ferramentas/visualizador-office", "/ferramentas/visualizador-dxf", "/mapeamentos/bloco-notas", "/gestao/caixinha",
     "/gestao/financeiro", "/gestao/treinos", "/gestao/academico", "/gestao/casamento", "/gestao/games", "/gestao/repertorio", "/gestao/marketing",
     "/organizacional/cronograma", "/organizacional/escadinha", "/organizacional/fluxograma", "/organizacional/projetos", "/organizacional/medicoes",
     "/organizacional/diario-obras", "/mapeamentos/conferencias", "/mapeamentos/pendencias", "/mapeamentos/relatorio-fotografico", "/mapeamentos/placas",
