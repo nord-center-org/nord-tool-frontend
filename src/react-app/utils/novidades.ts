@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-monitores",
+    data: "2027-01-01",
+    titulo: "Monitores",
+    texto: "No NordTool para Windows, Ferramentas → Monitores mostra a resolução, a frequência e a escala de cada monitor, o que ele aceita e avisa quando dá para usar mais. A tela só olha.",
+    onde: { rotulo: "Ferramentas → Monitores", caminho: "/ferramentas/monitores" },
+  },
+  {
     id: "2027-01-01-processos",
     data: "2027-01-01",
     titulo: "Processos",
