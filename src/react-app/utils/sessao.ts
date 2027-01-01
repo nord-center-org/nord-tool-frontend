@@ -150,6 +150,7 @@ const MODULO_POR_ROTA: Array<[string, Modulo]> = [
   // Analisador de Wi-Fi (SPEC-40 E091): só olha as redes ao redor, no Exe.
   ["/ferramentas/wifi", "BLOCO_NOTAS"],
   ["/ferramentas/fixar-topo", "BLOCO_NOTAS"],
+  ["/ferramentas/teste-rede", "BLOCO_NOTAS"],
   // Telas ainda em construção: só aparecem para quem tem o acesso.
   ["/mapeamentos/pendencias", "MAPEAMENTOS"],
   ["/organizacional/rte", "TELAS_EM_CONSTRUCAO"],

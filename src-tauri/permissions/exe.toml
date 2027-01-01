@@ -136,3 +136,8 @@ commands.allow = ["wifi_ler"]
 identifier = "allow-topo"
 description = "Mostra se o atalho Win+Ctrl+T está valendo e solta uma janela que o NordTool fixou por cima das outras."
 commands.allow = ["topo_estado", "topo_soltar"]
+
+[[permission]]
+identifier = "allow-rede"
+description = "Mede o ping até o roteador, o DNS e um endereço público, e o tempo para resolver um nome, no teste de rede. Não muda nada na rede."
+commands.allow = ["rede_diagnosticar"]
