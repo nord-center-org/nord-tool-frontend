@@ -1,3 +1,6 @@
+import { escalaPorOrcamento } from "../../render/nordRender";
+import { desenharRotulosDungeon, type MarcaDungeon, type CaixaDungeon } from "./visualDungeon";
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
@@ -39,12 +42,12 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   let faixa: { texto: string; cor: string; t: number } | null = null;
 
   function redimensionar() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(1, caixa.clientWidth - 8), ch = Math.max(1, caixa.clientHeight - 8);
     t = Math.max(1, Math.min(cw / (SW + 2), ch / (SH + 2)));
     w = t * (SW + 2); h = t * (SH + 2);
     ox = t; oy = t;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const dpr=escalaPorOrcamento(w,h,window.devicePixelRatio||1,2_000_000,1.65);
+    canvas.width = Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     palco?.redimensionar(w, h);
@@ -69,7 +72,7 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
           if (ev.inimigo === "chefe") som.vitoria(); else som.bloco();
           break;
         case "ferido": ganchos.vibrarLocal(ev.jogador, 50); tremor = 0.15; som.alerta(); break;
-        case "fantasma": som.morte(); ganchos.morte(ev.jogador); faixa = { texto: `${vagas[ev.jogador].nome} virou fantasma`, cor: "#c4b5fd", t: 0 }; break;
+        case "fantasma": som.morte(); ganchos.morte(ev.jogador); faixa = { texto: `${nomeDaVagaJogo(vagas,ev.jogador)} virou fantasma`, cor: "#c4b5fd", t: 0 }; break;
         case "voltou": som.escudo(); break;
         case "sala": som.colocar(); if (ev.tipoSala === "tesouro") faixa = { texto: "Sala do tesouro", cor: "#fde047", t: 0 }; break;
         case "trancou": faixa = { texto: "As portas trancaram!", cor: "#f87171", t: 0 }; som.alerta(); break;
@@ -225,6 +228,7 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       for (const m of e.inimigos) inimigo(m, visual);
       ctx.fillStyle = "#e7e5e4";
       if (!visual) for (const p of e.projeteis) { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), t * 0.12, 0, Math.PI * 2); ctx.fill(); }
+      const marcas:MarcaDungeon[]=[];
       for (const j of [...e.jogadores].sort((a, b) => a.y - b.y)) {
         const a = anteriores[j.id] ?? j;
         const px = ativo ? a.x + (j.x - a.x) * alfa : j.x, py = ativo ? a.y + (j.y - a.y) * alfa : j.y;
@@ -245,12 +249,7 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
           ctx.beginPath(); ctx.arc(X(px), Y(py), t * 1.1, ang - 1.1 + (20 - j.ataque) * 0.15, ang + 0.2 + (20 - j.ataque) * 0.15); ctx.stroke();
         }
         ctx.globalAlpha = 1;
-        // Corações sobre a cabeça.
-        for (let k = 0; k < j.hpMax / 2; k++) {
-          const cheio = j.hp - k * 2;
-          ctx.fillStyle = cheio >= 2 ? "#ef4444" : cheio === 1 ? "#fca5a5" : "rgba(255,255,255,.2)";
-          ctx.fillRect(X(px) - (j.hpMax / 4) * t * 0.22 + k * t * 0.22, Y(py) - t * 1.35, t * 0.18, t * 0.16);
-        }
+        marcas.push({id:j.id,x:X(px)+sx,y:Y(py)-t*1.35+sy,hp:j.hp,hpMax:j.hpMax,fantasma:j.fantasma});
       }
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i]; p.t += dt;
@@ -269,6 +268,10 @@ export function criarMotorMasmorra(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       }
       ctx.globalAlpha = 1;
       ctx.restore();
+      const cel=Math.max(6,t*.32),mw=cel*5.6+8,mh=cel*4.6+8;
+      const bloqueios:CaixaDungeon[]=[{x:w-mw/2-2,y:mh/2+2,largura:mw,altura:mh},{x:Math.min(w*.3,160)/2+5,y:Math.max(11,t*.25),largura:Math.min(w*.3,160),altura:Math.max(22,t*.7)}];
+      if(faixa){const f=Math.max(15,t*.75);bloqueios.push({x:w/2,y:h*.22,largura:Math.min(w*.92,faixa.texto.length*f*.57+12),altura:f*1.6});}
+      const r=desenharRotulosDungeon(ctx,marcas,vagas,w,h,bloqueios);canvas.dataset.rotulos=String(r.caixas.length);canvas.dataset.sobreposicoes=String(r.sobreposicoes);canvas.dataset.fora=String(r.caixas.filter(c=>c.x-c.largura/2<0||c.y-c.altura/2<0||c.x+c.largura/2>w||c.y+c.altura/2>h).length);
       minimapa(e);
       ctx.font = `800 ${Math.max(11, t * 0.42)}px system-ui`; ctx.textAlign = "left"; ctx.fillStyle = "#fde68a";
       ctx.fillText(`${e.temChave ? "🗝️ Chave na mão" : "Ache a chave"}${modo === "diario" ? " · Desafio Diário" : ""}`, 8, t * 0.5);

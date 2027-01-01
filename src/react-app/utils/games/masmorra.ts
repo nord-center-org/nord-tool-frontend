@@ -87,8 +87,12 @@ export const PORTA: Record<Lado, { x: number; y: number }> = { n: { x: SW / 2, y
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const ITENS: Item[] = ["coracao", "vidaMax", "dano", "velocidade"];
 
-/** Semente do Desafio Diário: a data de hoje (AAAAMMDD). */
-export const sementeDoDia = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+/** Dia canônico do desafio: Brasília, independente do fuso do navegador. */
+const diaBrasilia=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"});
+export function sementeDoDia(d=new Date()){
+  const partes=diaBrasilia.formatToParts(d),n=(tipo:string)=>Number(partes.find(p=>p.type===tipo)?.value);
+  return n("year")*10000+n("month")*100+n("day");
+}
 
 /** Sorteia a masmorra: caminho principal até o chefe e salas de lado (tesouro e chave). */
 export function gerarMasmorra(sorteio: () => number): Sala[] {
@@ -188,7 +192,11 @@ function entrar(e: EstadoMasmorra, k: number, pelo: Lado) {
   e.coletas = [];
   // Quem entra pela porta de baixo aparece em cima da porta de baixo da nova sala, e assim por diante.
   const pos = { x: pelo === "l" ? SW - 1.2 : pelo === "o" ? 1.2 : SW / 2, y: pelo === "n" ? SH - 1.2 : pelo === "s" ? 1.2 : SH / 2 };
-  e.jogadores.forEach((j, i) => { j.x = pos.x + (pelo === "n" || pelo === "s" ? ((i % 4) - 1.5) * 0.7 : 0); j.y = pos.y + (pelo === "l" || pelo === "o" ? ((i % 4) - 1.5) * 0.7 : 0); });
+  e.jogadores.forEach((j,i)=>{
+    const faixa=((i%4)-1.5)*.7,segunda=i>=4?.67:0;
+    j.x=pos.x+(pelo==="n"||pelo==="s"?faixa:pelo==="l"?-segunda:segunda);
+    j.y=pos.y+(pelo==="l"||pelo==="o"?faixa:pelo==="n"?-segunda:segunda);
+  });
   e.eventos.push({ tipo: "sala", sala: k, tipoSala: s.tipo });
   if (!s.visitada) {
     s.visitada = true;
@@ -216,11 +224,13 @@ function golpe(e: EstadoMasmorra, j: JogadorM) {
   for (const m of e.inimigos) {
     const dx = m.x - j.x, dy = m.y - j.y, d = Math.hypot(dx, dy);
     const alcance = m.tipo === "chefe" ? 2.2 : 1.45;
-    if (d > alcance || d < 0.001) continue;
-    if ((dx * j.olhar.x + dy * j.olhar.y) / d < 0.25) continue;
+    if (d > alcance) continue;
+    // Sobreposição exata não tem direção geométrica: usa a direção da espada, não divide por zero.
+    const ux=d<.001?j.olhar.x:dx/d,uy=d<.001?j.olhar.y:dy/d;
+    if (ux*j.olhar.x+uy*j.olhar.y < .25) continue;
     m.hp -= j.dano;
     e.eventos.push({ tipo: "acerto", x: m.x, y: m.y });
-    if (m.tipo !== "chefe") { m.vx = (dx / d) * 0.2; m.vy = (dy / d) * 0.2; m.atordoadoAte = e.passo + 12; }
+    if (m.tipo !== "chefe") { m.vx = ux * .2; m.vy = uy * .2; m.atordoadoAte = e.passo + 12; }
     if (m.hp <= 0) {
       j.pontos += PONTOS[m.tipo]; j.abates++;
       e.eventos.push({ tipo: "abate", x: m.x, y: m.y, inimigo: m.tipo, jogador: j.id });
@@ -290,19 +300,19 @@ export const espinhosAltos = (e: EstadoMasmorra) => e.passo % 150 < 60;
 
 // ---------------------------------------------------------------- bots
 
-export function decisaoDoBotM(e: EstadoMasmorra, j: JogadorM): { dir: { x: number; y: number }; a: boolean; b: boolean } {
+export function decisaoDoBotM(e: EstadoMasmorra, j: JogadorM): { dir: { x: number; y: number }; a: boolean; b: boolean; olhar?: {x:number;y:number} } {
   const nivel = j.bot ?? "medio";
   const s = e.salas[e.atual];
   const ir = (p: { x: number; y: number }) => { const d = Math.max(0.01, dist(j, p)); return d < 0.25 ? { x: 0, y: 0 } : { x: (p.x - j.x) / d, y: (p.y - j.y) / d }; };
   if (e.inimigos.length) {
     const m = e.inimigos.reduce((a, b) => (dist(j, b) < dist(j, a) ? b : a));
-    const d = dist(j, m);
+    const d = dist(j,m),olhar=d>.001?{x:(m.x-j.x)/d,y:(m.y-j.y)/d}:j.olhar;
     const perigo = e.projeteis.some(p => dist(p, j) < 1.4);
     const esquiva = nivel !== "facil" && (perigo || (j.hp <= 2 && d < 1.5)) && j.esquiva === 0;
     const quer = m.tipo === "esqueleto" || m.tipo === "chefe" ? 1.2 : 1;
-    const dir = d > quer ? ir(m) : j.hp <= 2 ? { x: (j.x - m.x) / d, y: (j.y - m.y) / d } : { x: 0, y: 0 };
+    const dir = d > quer ? ir(m) : j.hp <= 2 ? { x: -olhar.x, y: -olhar.y } : { x: 0, y: 0 };
     const chance = nivel === "facil" ? 0.04 : nivel === "medio" ? 0.12 : 0.3;
-    return { dir: esquiva ? { x: (j.x - m.x) / Math.max(0.01, d), y: (j.y - m.y) / Math.max(0.01, d) } : dir, a: d < 1.5 && e.sorteio() < chance, b: esquiva };
+    return { dir: esquiva ? { x: -olhar.x, y: -olhar.y } : dir, olhar, a: d < 1.5 && e.sorteio() < chance, b: esquiva };
   }
   // Sem monstros: pega o que está no chão, abre o baú, e segue para a sala certa (a chave antes do chefe).
   const c = e.coletas[0];
@@ -348,6 +358,13 @@ function rumoDosBots(e: EstadoMasmorra): Lado | null {
 
 const VETOR: Record<Direcao, { x: number; y: number }> = { cima: { x: 0, y: -1 }, baixo: { x: 0, y: 1 }, esquerda: { x: -1, y: 0 }, direita: { x: 1, y: 0 } };
 
+/** Analógico contínuo e teclado: não deixa diagonal passar da velocidade máxima nem NaN contaminar o estado. */
+export function vetorEntradaMasmorra(ent:Entrada){
+  const d=ent.direcao?VETOR[ent.direcao]:{x:0,y:0},eixo=(v:number|undefined,p:number)=>v===undefined?p:Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
+  const x=eixo(ent.eixoX,d.x),y=eixo(ent.eixoY,d.y),m=Math.max(1,Math.hypot(x,y));
+  return {x:x/m,y:y/m};
+}
+
 export function passoMasmorra(e: EstadoMasmorra, entradas: Entrada[]) {
   e.eventos = [];
   if (e.terminado) return;
@@ -357,16 +374,17 @@ export function passoMasmorra(e: EstadoMasmorra, entradas: Entrada[]) {
   for (const j of e.jogadores) {
     j.ataque = Math.max(0, j.ataque - 1);
     j.esquiva = Math.max(0, j.esquiva - 1);
-    let dir = { x: 0, y: 0 }, a = false, b = false;
-    if (j.bot) ({ dir, a, b } = decisaoDoBotM(e, j));
+    let dir = { x: 0, y: 0 }, a = false, b = false, mira:{x:number;y:number}|undefined;
+    if (j.bot) ({ dir, a, b, olhar:mira } = decisaoDoBotM(e, j));
     else {
       const ent = entradas[j.id] ?? { direcao: null, a: false, b: false };
-      if (ent.direcao) dir = VETOR[ent.direcao];
+      dir=vetorEntradaMasmorra(ent);
       a = ent.a; b = ent.b;
     }
     const aBorda = a && !j.aAnterior, bBorda = b && !j.bAnterior;
     j.aAnterior = a; j.bAnterior = b;
-    if (dir.x || dir.y) j.olhar = dir;
+    const olhar=mira??dir,magnitude=Math.hypot(olhar.x,olhar.y);
+    if(magnitude>.001&&Number.isFinite(magnitude))j.olhar={x:olhar.x/magnitude,y:olhar.y/magnitude};
     const rapido = e.passo < j.esquivaAte ? 3 : 1;
     mover(j, dir.x * j.vel * rapido * (j.fantasma ? 0.8 : 1), dir.y * j.vel * rapido * (j.fantasma ? 0.8 : 1), limpa, s, e.temChave, true);
     if (j.fantasma) continue;
