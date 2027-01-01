@@ -116,6 +116,11 @@ export class EntradasRemotas {
   /** Estado local de ligação, separado do contrato de entrada de todos os jogos. */
   vagaDesconectada(vaga: number): boolean { return this.desconectados.has(vaga); }
 
+  /** Nova sala ou conta: não herda entradas, trincos nem vigências da anterior. */
+  limpar() {
+    this.ultimaEntrada.clear();this.comandosDomino.clear();this.atual.clear();this.apertados.clear();this.direcaoTocada.clear();this.vetorTocado.clear();this.desconectados.clear();this.vigenciaWilddraw.clear();
+  }
+
   /** Quem caiu solta tudo (não fica andando sozinho). */
   soltar(vaga: number) {
     this.desconectados.add(vaga);this.vigenciaWilddraw.delete(vaga);

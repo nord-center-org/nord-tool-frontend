@@ -14,6 +14,7 @@ type Props = {
   bibliotecaUrl: string;
   onAbrir: (jogo: Jogo) => void;
   onJogarAgora: (jogo:Jogo)=>void;
+  onAmigos:(jogo:Jogo)=>void;
   suspenso?:boolean;
   dono: string;
   recentes: readonly JogoRecente[];
@@ -22,7 +23,7 @@ type Props = {
 };
 
 /** Rotação manual: funciona sem hover e não rouba o foco nem muda o jogo durante a leitura. */
-export default function LauncherGames({ destaques, totalJogos, bibliotecaUrl, onAbrir, onJogarAgora, dono, recentes, onAbrirRecente, copa, suspenso=false }: Props) {
+export default function LauncherGames({ destaques, totalJogos, bibliotecaUrl, onAbrir, onJogarAgora, onAmigos, dono, recentes, onAbrirRecente, copa, suspenso=false }: Props) {
   const {perfil}=usePerfilArena(dono||undefined);
   const [id, setId] = useState<string | null>(null);
   const indice = Math.max(0, destaques.findIndex(j => j.id === id));
@@ -59,6 +60,7 @@ export default function LauncherGames({ destaques, totalJogos, bibliotecaUrl, on
                     className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 font-black text-slate-950 transition hover:bg-cyan-200 focus-visible:ring-2 focus-visible:ring-white">
                     <Play className="h-5 w-5" fill="currentColor" aria-hidden />Jogar agora
                   </button>
+                  <button type="button" onClick={()=>onAmigos(destaque)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-bold text-cyan-100 ring-1 ring-white/15 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300"><Users className="h-5 w-5" aria-hidden/>Jogar com amigos</button>
                   <button type="button" onClick={()=>onAbrir(destaque)} className="min-h-11 rounded-xl px-3 text-sm font-bold text-cyan-100 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-cyan-300">Ver jogo</button>
                 </div>
               </div>
