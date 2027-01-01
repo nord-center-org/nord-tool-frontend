@@ -319,3 +319,4 @@ src/react-app/utils/velocidade.test.ts
 src/react-app/utils/smart.test.ts
 src/react-app/utils/visualizadorOffice.test.ts
 src/react-app/utils/dxf.test.ts
+src/react-app/utils/dxfComparar.test.ts

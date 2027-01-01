@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as EventoPonteiro } from "react";
-import { FolderOpen, Maximize, Minus, PenTool, Plus, Ruler, Undo2 } from "lucide-react";
+import { FolderOpen, GitCompare, Maximize, Minus, PenTool, Plus, Ruler, Undo2, X } from "lucide-react";
 
 import { tamanhoLegivel } from "@/react-app/utils/explorador";
+import { comparar } from "@/react-app/utils/dxfComparar";
 import { area, corAci, distancia, encostar, lerDxf, limites, pontas, pontosDoArco, type Desenho, type Entidade, type Ponto } from "@/react-app/utils/dxf";
 
 const TAMANHO_MAXIMO = 60 * 1024 * 1024;
 type Modo = "ver" | "distancia" | "area";
 interface Vista { x: number; y: number; w: number; h: number }
+type Grupo = "iguais" | "sairam" | "entraram";
+const GRUPOS: { grupo: Grupo; rotulo: string; cor: string }[] = [
+  { grupo: "iguais", rotulo: "Sem mudança", cor: "#94a3b8" },
+  { grupo: "sairam", rotulo: "Saiu na revisão", cor: "#dc2626" },
+  { grupo: "entraram", rotulo: "Entrou na revisão", cor: "#16a34a" },
+];
 
 const numero = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
@@ -36,25 +43,48 @@ export default function FerramentaVisualizadorDxf() {
   const [medida, setMedida] = useState<Ponto[]>([]);
   const svg = useRef<SVGSVGElement>(null);
   const entrada = useRef<HTMLInputElement>(null);
+  const entradaRevisao = useRef<HTMLInputElement>(null);
+  const [revisao, setRevisao] = useState<{ nome: string; desenho: Desenho } | null>(null);
+  const [gruposOcultos, setGruposOcultos] = useState<Set<Grupo>>(new Set());
   const arrasto = useRef<{ x: number; y: number; vista: Vista } | null>(null);
 
-  const visiveis = useMemo(() => desenho?.entidades.filter(e => !ocultas.has(e.camada)) ?? [], [desenho, ocultas]);
-  const cores = useMemo(() => new Map(desenho?.camadas.map(c => [c.nome, corAci(c.cor)])), [desenho]);
-  const todasAsPontas = useMemo(() => visiveis.flatMap(pontas), [visiveis]);
+  const diferenca = useMemo(() => desenho && revisao ? comparar(desenho.entidades, revisao.desenho.entidades) : null, [desenho, revisao]);
+  const camadas = useMemo(() => {
+    const v = [...(desenho?.camadas ?? [])];
+    for (const c of revisao?.desenho.camadas ?? []) if (!v.some(x => x.nome === c.nome)) v.push(c);
+    return v;
+  }, [desenho, revisao]);
+  const cores = useMemo(() => new Map(camadas.map(c => [c.nome, corAci(c.cor)])), [camadas]);
+  /** Cada item com a cor que vai na tela: a da camada, ou a do grupo quando há comparação. */
+  const visiveis = useMemo(() => {
+    const todos: { e: Entidade; cor: string }[] = diferenca
+      ? GRUPOS.filter(g => !gruposOcultos.has(g.grupo)).flatMap(g => diferenca[g.grupo].map(e => ({ e, cor: g.cor })))
+      : (desenho?.entidades ?? []).map(e => ({ e, cor: cores.get(e.camada) ?? "#1e293b" }));
+    return todos.filter(x => !ocultas.has(x.e.camada));
+  }, [desenho, diferenca, gruposOcultos, ocultas, cores]);
+  const todasAsPontas = useMemo(() => visiveis.flatMap(x => pontas(x.e)), [visiveis]);
 
-  const enquadrar = (d: Desenho | null = desenho) => {
-    const l = d && limites(d.entidades);
+  const enquadrar = (ents: Entidade[] | undefined = [...(desenho?.entidades ?? []), ...(revisao?.desenho.entidades ?? [])]) => {
+    const l = ents && limites(ents);
     if (!l) { setVista(null); return; }
     const w = Math.max(l.max.x - l.min.x, 1e-6), h = Math.max(l.max.y - l.min.y, 1e-6), m = Math.max(w, h) * 0.05;
     setVista({ x: l.min.x - m, y: l.min.y - m, w: w + 2 * m, h: h + 2 * m });
   };
 
   const abrir = async (f: File) => {
-    setNome(f.name); setErro(null); setDesenho(null); setMedida([]); setOcultas(new Set());
+    setNome(f.name); setErro(null); setDesenho(null); setMedida([]); setOcultas(new Set()); setRevisao(null);
     if (!/\.dxf$/i.test(f.name)) { setErro(/\.dwg$/i.test(f.name) ? "DWG ainda não abre aqui. Exporte como DXF no AutoCAD ou no ZWCad e abra de novo." : "Escolha um arquivo .dxf."); return; }
     if (f.size > TAMANHO_MAXIMO) { setErro(`O arquivo tem ${tamanhoLegivel(f.size)}, e o visualizador abre até ${tamanhoLegivel(TAMANHO_MAXIMO)}.`); return; }
-    try { const d = lerDxf(await f.text()); setDesenho(d); enquadrar(d); }
+    try { const d = lerDxf(await f.text()); setDesenho(d); enquadrar(d.entidades); }
     catch (e) { setErro(e instanceof Error ? e.message : "Não deu para abrir o DXF."); }
+  };
+
+  /** A segunda revisão, para comparar com a planta aberta. A planta aberta segue como está se esta falhar. */
+  const abrirRevisao = async (f: File) => {
+    setErro(null); setMedida([]);
+    if (!/\.dxf$/i.test(f.name) || f.size > TAMANHO_MAXIMO) { setErro("Para comparar, escolha outra revisão em .dxf de até 60 MB."); return; }
+    try { const d = lerDxf(await f.text()); setRevisao({ nome: f.name, desenho: d }); setGruposOcultos(new Set()); enquadrar([...(desenho?.entidades ?? []), ...d.entidades]); }
+    catch (e) { setErro(e instanceof Error ? e.message : "Não deu para abrir a revisão."); }
   };
 
   const zoom = (fator: number, centro?: Ponto) => setVista(v => {
@@ -104,12 +134,16 @@ export default function FerramentaVisualizadorDxf() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto flex items-center gap-2 text-lg font-bold text-slate-800"><PenTool className="h-5 w-5 text-blue-600" />Visualizador DXF</h1>
         <input ref={entrada} type="file" accept=".dxf" className="hidden" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void abrir(f); }} />
+        <input ref={entradaRevisao} type="file" accept=".dxf" className="hidden" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void abrirRevisao(f); }} />
+        {desenho && (revisao
+          ? <button type="button" onClick={() => { setRevisao(null); setMedida([]); }} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"><X className="h-4 w-4" />Parar de comparar</button>
+          : <button type="button" onClick={() => entradaRevisao.current?.click()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"><GitCompare className="h-4 w-4" />Comparar com outra revisão</button>)}
         <button type="button" onClick={() => entrada.current?.click()} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-700">
           <FolderOpen className="h-4 w-4" />Abrir DXF
         </button>
       </div>
       <p className="text-xs text-slate-500">A planta abre aqui mesmo, sem sair do aparelho. Só para ver e medir: nada é alterado no arquivo.</p>
-      {nome && <p className="truncate text-sm font-bold text-slate-700">{nome}</p>}
+      {nome && <p className="truncate text-sm font-bold text-slate-700">{revisao ? `${nome} → ${revisao.nome}` : nome}</p>}
       {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
       {desenho && (
         <div className="grid gap-3 lg:grid-cols-[1fr_14rem]">
@@ -129,7 +163,7 @@ export default function FerramentaVisualizadorDxf() {
               <svg ref={svg} viewBox={`${vista.x} ${-vista.y - vista.h} ${vista.w} ${vista.h}`} onPointerDown={apertar} onPointerMove={mover} onPointerUp={() => { arrasto.current = null; }}
                 className={`h-[65vh] w-full touch-none rounded-2xl border border-slate-200 bg-white shadow-sm ${modo === "ver" ? "cursor-grab" : "cursor-crosshair"}`}>
                 <g transform="scale(1 -1)">
-                  {visiveis.map((e, i) => <Forma key={i} e={e} cor={cores.get(e.camada) ?? "#1e293b"} />)}
+                  {visiveis.map((x, i) => <Forma key={i} e={x.e} cor={x.cor} />)}
                   {medida.length > 0 && (
                     <polyline points={(modo === "area" && medida.length > 2 ? [...medida, medida[0]] : medida).map(p => `${p.x},${p.y}`).join(" ")}
                       fill={modo === "area" ? "rgba(37,99,235,0.15)" : "none"} stroke="#2563eb" strokeWidth={2} vectorEffect="non-scaling-stroke" />
@@ -138,12 +172,32 @@ export default function FerramentaVisualizadorDxf() {
               </svg>
             )}
             {!vista && <p className="text-sm text-slate-500">O desenho não tem nada que esta parte do visualizador mostre.</p>}
-            {desenho.ignoradas > 0 && <p className="text-xs text-amber-700">{desenho.ignoradas} itens (blocos, cotas ou hachuras) ainda não aparecem aqui.</p>}
+            {desenho.ignoradas + (revisao?.desenho.ignoradas ?? 0) > 0 && <p className="text-xs text-amber-700">{desenho.ignoradas + (revisao?.desenho.ignoradas ?? 0)} itens (blocos, cotas ou hachuras) ainda não aparecem aqui.</p>}
           </div>
+          <div className="flex flex-col gap-3">
+          {diferenca && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+              <h2 className="text-sm font-bold text-slate-700">Comparação</h2>
+              <p role="status" className="mt-1 text-xs text-slate-500">
+                {diferenca.sairam.length || diferenca.entraram.length ? `${diferenca.sairam.length} saíram e ${diferenca.entraram.length} entraram.` : "As duas revisões são iguais no que esta tela mostra."}
+              </p>
+              <ul className="mt-2 space-y-1 text-sm">
+                {GRUPOS.map(g => (
+                  <li key={g.grupo}>
+                    <label className="flex items-center gap-2 text-slate-600">
+                      <input type="checkbox" checked={!gruposOcultos.has(g.grupo)} onChange={() => setGruposOcultos(o => { const n = new Set(o); if (n.has(g.grupo)) n.delete(g.grupo); else n.add(g.grupo); return n; })} />
+                      <span className="h-3 w-3 rounded-sm" style={{ background: g.cor }} aria-hidden />
+                      {g.rotulo} ({diferenca[g.grupo].length})
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-            <h2 className="text-sm font-bold text-slate-700">Camadas ({desenho.camadas.length})</h2>
+            <h2 className="text-sm font-bold text-slate-700">Camadas ({camadas.length})</h2>
             <ul className="mt-2 max-h-[60vh] space-y-1 overflow-y-auto text-sm">
-              {desenho.camadas.map(c => (
+              {camadas.map(c => (
                 <li key={c.nome}>
                   <label className="flex items-center gap-2 text-slate-600">
                     <input type="checkbox" checked={!ocultas.has(c.nome)} onChange={() => setOcultas(o => { const n = new Set(o); if (n.has(c.nome)) n.delete(c.nome); else n.add(c.nome); return n; })} />
@@ -154,6 +208,7 @@ export default function FerramentaVisualizadorDxf() {
               ))}
             </ul>
           </section>
+          </div>
         </div>
       )}
     </div>

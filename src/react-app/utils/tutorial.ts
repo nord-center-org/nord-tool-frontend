@@ -714,6 +714,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       { titulo: "Abrir DXF", texto: "Escolha a planta em .dxf. Ela abre no próprio aparelho, no site, no app e no Exe. DWG ainda não: exporte como DXF no AutoCAD ou no ZWCad." },
       { titulo: "Camadas e zoom", texto: "Desligue as camadas que atrapalham na lista ao lado. Arraste para mover, use a roda ou os botões para o zoom, e Ver tudo para enquadrar a planta." },
+      { titulo: "Comparar revisões", texto: "Com uma planta aberta, Comparar com outra revisão sobrepõe as duas: cinza não mudou, vermelho saiu e verde entrou. Dá para esconder cada grupo, e a medição segue funcionando." },
       { titulo: "Medir", texto: "Em Distância, clique nos pontos e a soma aparece em cima. Em Área, o polígono fecha sozinho. O clique encosta na ponta mais próxima, e a medida sai na unidade do desenho." },
       ajudaNoCanto("Visualizador DXF"),
     ],
