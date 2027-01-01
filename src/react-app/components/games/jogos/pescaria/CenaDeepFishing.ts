@@ -1,4 +1,5 @@
 import * as T from "three";
+import { criarNordRender } from "../../render/nordRender";
 import { CORES_CABELO, PELES } from "@/react-app/utils/avatar";
 import { LH, LW, O2_MAX, PEIXES, SUPERFICIE, type EstadoPescaria, type Peixe, type TipoPeixe } from "@/react-app/utils/games/pescaria";
 import { CORES_JOGADORES } from "../../central/sprites";
@@ -26,11 +27,9 @@ export function posicaoSub(atual:Pos,antes:Pos|undefined,alfa:number) {
 export function alturaBote(tempo:number,i:number){return SUPERFICIE+Math.sin(tempo*2+i)*.06;}
 
 export function criarCenaDeepFishing(caixa:HTMLElement,hud:HTMLCanvasElement,vagas:VagaJogo[],mar:MarPescaria){
-  let render:T.WebGLRenderer;
-  try{render=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:"low-power"});}
-  catch{return null;}
-  const tela=render.domElement; tela.style.cssText=hud.style.cssText;tela.setAttribute("aria-hidden","true");caixa.insertBefore(tela,hud);
-  render.outputColorSpace=T.SRGBColorSpace;render.toneMapping=T.ACESFilmicToneMapping;render.toneMappingExposure=1.12;
+  const recurso=criarNordRender({alpha:false,antialias:true,powerPreference:"low-power",sombras:false,exposicao:1.12,orcamentoPixels:1_130_000,escalaMaxima:1.56});
+  if(!recurso)return null;
+  const nord=recurso,tela=nord.tela;tela.style.cssText=hud.style.cssText;tela.setAttribute("aria-hidden","true");caixa.insertBefore(tela,hud);
   const c=TEMAS[mar],cena=new T.Scene(),cam=new T.OrthographicCamera(0,LW,0,-LH,.1,120);
   cam.position.z=44;
   const sol=new T.DirectionalLight(mar==="entardecer"?"#ffd6a5":"#defdec",2.45),reflexo=new T.DirectionalLight("#83bffe",1.52);
@@ -207,21 +206,19 @@ export function criarCenaDeepFishing(caixa:HTMLElement,hud:HTMLCanvasElement,vag
     const bolhas=Array.from({length:6},(_,k)=>obj(aro,vent,cena,0,0,.39-.015*k,.094,.094,.30));
     return {ancora,sub,bote,piloto,braco,far,propulsor,bolhas,giro:0};
   });
-  let falhou=false;
-  const perda=(ev:Event)=>{ev.preventDefault();falhou=true;tela.style.display="none";};
-  tela.addEventListener("webglcontextlost",perda);
+  let wCss=1,hCss=1;
   function zerar(){
     assinatura="";dinamicos.clear();peixes.clear();tesouros.clear();arpoes.length=0;
     pescadores.forEach(a=>{a.giro=0;});
   }
   return {
     redimensionar(w:number,h:number){
-      if(falhou)return;
-      render.setPixelRatio(Math.min(w<510?1.35:1.56,window.devicePixelRatio||1));render.setSize(w,h);
+      wCss=w;hCss=h;tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido())nord.ajustar(w,h);
     },
     zerar,
     desenhar(e:EstadoPescaria,antes:Pos[],peixesAntes:Map<number,Pos>,alfa:number,dt:number,tempo:number,fim:boolean,vencedor:number|null){
-      if(falhou)return false;
+      if(nord.contextoPerdido()){tela.style.display="none";return false;}
+      nord.ajustar(wCss,hCss,dt*1000);
       if(e.fundo.join("/")!==assinatura)montarLeito(e);
       const d=Math.min(.06,Math.max(0,dt));
       fundoMat.uniforms.t.value=tempo;
@@ -298,11 +295,11 @@ export function criarCenaDeepFishing(caixa:HTMLElement,hud:HTMLCanvasElement,vag
         arpoes[i].visible=true;arpoes[i].position.set(p.x,-p.y,1.52);
       });
       for(let k=e.arpoes.length;k<arpoes.length;k++)arpoes[k].visible=false;
-      render.render(cena,cam);return true;
+      const ok=nord.desenhar(cena,cam);tela.style.display=ok?"":"none";return ok;
     },
     destruir(){
-      tela.removeEventListener("webglcontextlost",perda);geos.forEach(g=>g.dispose());
-      mats.forEach(m=>m.dispose());especiais.forEach(m=>m.dispose());render.dispose();render.forceContextLoss();tela.remove();
+      geos.forEach(g=>g.dispose());
+      mats.forEach(m=>m.dispose());especiais.forEach(m=>m.dispose());nord.destruir();
     },
   };
 }

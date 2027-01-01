@@ -136,7 +136,7 @@ function soltarPeixe(e: EstadoPescaria, tipo: TipoPeixe) {
   const y = P.prof[0] + e.sorteio() * (P.prof[1] - P.prof[0]);
   // Entra pela borda (menos no começo, quando já nasce espalhado).
   const x = e.passo === 0 ? 1 + e.sorteio() * (LW - 2) : dir === 1 ? -0.8 : LW + 0.8;
-  e.peixes.push({ id: e.proximoId++, tipo, x, y, dir, alvoY: y, fisgado: null, puxaAte: 0, proximaBriga: 0, hp: P.hp, mordeEm: 0 });
+  e.peixes.push({ id: e.proximoId++, tipo, x, y:Math.min(y,fundoEm(e,x)-.5), dir, alvoY: y, fisgado: null, puxaAte: 0, proximaBriga: 0, hp: P.hp, mordeEm: 0 });
 }
 
 function nadar(e: EstadoPescaria, p: Peixe) {
@@ -147,19 +147,27 @@ function nadar(e: EstadoPescaria, p: Peixe) {
   p.y = Math.min(fundoEm(e, p.x) - 0.5, p.y);
 }
 
+type ComandoPesca={direcao:Direcao|null;eixoX?:number;eixoY?:number;puxar:boolean;soltar:boolean};
+/** Eixos higienizados, diagonal limitada sem trocar os controles cardinais existentes. */
+export function vetorPescaria(ent:Pick<ComandoPesca,"direcao"|"eixoX"|"eixoY">){
+ const v=ent.direcao?VETOR[ent.direcao]:{x:0,y:0},eixo=(x:number|undefined,base:number)=>x===undefined?base:Number.isFinite(x)?Math.max(-1,Math.min(1,x)):0;
+ const x=eixo(ent.eixoX,v.x),y=eixo(ent.eixoY,v.y),m=Math.max(1,Math.hypot(x,y));return {x:x/m,y:y/m};
+}
+
 // ---------------------------------------------------------------- pescaria
 
-function passoPescador(e: EstadoPescaria, j: Pescador, ent: { direcao: Direcao | null; puxar: boolean; soltar: boolean }) {
+function passoPescador(e: EstadoPescaria, j: Pescador, ent: ComandoPesca) {
   const peixe = j.peixe !== null ? e.peixes.find(p => p.id === j.peixe) : undefined;
   if (!peixe) {
     j.peixe = null; j.tensao = 0; j.folga = 0;
-    if (ent.direcao === "esquerda" || ent.direcao === "direita") { j.x = Math.max(1, Math.min(LW - 1, j.x + VETOR[ent.direcao].x * 0.1)); j.olhando = ent.direcao === "esquerda" ? -1 : 1; }
-    if (ent.direcao === "cima" || ent.direcao === "baixo") j.anzolY = Math.max(SUPERFICIE + 0.8, Math.min(fundoEm(e, j.x) - 0.4, j.anzolY + VETOR[ent.direcao].y * 0.13));
+    const v=vetorPescaria(ent);
+    if(Math.abs(v.x)>.001){j.x=Math.max(1,Math.min(LW-1,j.x+v.x*.1));j.olhando=v.x<0?-1:1;}
+    j.anzolY=Math.max(SUPERFICIE+.8,Math.min(fundoEm(e,j.x)-.4,j.anzolY+v.y*.13));
     if (ent.puxar) j.anzolY = Math.max(SUPERFICIE + 0.8, j.anzolY - 0.13);
     const anzol = { x: j.x, y: j.anzolY };
     const f = e.peixes.find(p => p.fisgado === null && p.tipo !== "aguaviva" && dist(p, anzol) < PEIXES[p.tipo].raio + 0.25);
     if (f) {
-      f.fisgado = j.id; j.peixe = f.id; j.tensao = 0.3; f.proximaBriga = e.passo + 30; f.hp = FOLEGO[f.tipo];
+      f.fisgado = j.id; j.peixe = f.id; j.anzolY=f.y; j.tensao = 0.3; f.proximaBriga = e.passo + 30; f.hp = FOLEGO[f.tipo];
       e.eventos.push({ tipo: "fisgou", jogador: j.id, peixe: f.tipo });
     }
     return;
@@ -182,6 +190,7 @@ function passoPescador(e: EstadoPescaria, j: Pescador, ent: { direcao: Direcao |
   peixe.y = Math.min(fundoEm(e, peixe.x) - 0.4, peixe.y + ((barco.y - peixe.y) / d) * v);
   if (briga && !ent.puxar) peixe.x += peixe.dir * 0.02;
   peixe.x = Math.max(0.5, Math.min(LW - 0.5, peixe.x));
+  peixe.y=Math.min(fundoEm(e,peixe.x)-.4,peixe.y);
   j.anzolY = peixe.y;
   if (j.tensao >= 1) {
     peixe.fisgado = null; j.peixe = null; j.tensao = 0; j.anzolY = SUPERFICIE + 2;
@@ -203,17 +212,27 @@ function passoPescador(e: EstadoPescaria, j: Pescador, ent: { direcao: Direcao |
 
 // ---------------------------------------------------------------- mergulho
 
-function passoMergulhador(e: EstadoPescaria, j: Pescador, ent: { direcao: Direcao | null; puxar: boolean; soltar: boolean }) {
+function afogar(e:EstadoPescaria,j:Pescador){
+  j.oxigenio=O2_MAX;j.carga=0;j.x=Math.max(1,Math.min(LW-1,j.x));j.y=SUPERFICIE;j.vx=0;j.vy=0;
+  j.voltaEm=e.passo+180;
+  // Projéteis de uma expedição encerrada não geram carga depois do afogamento.
+  e.arpoes=e.arpoes.filter(a=>a.dono!==j.id);
+  e.eventos.push({tipo:"afogou",jogador:j.id});
+}
+
+
+function passoMergulhador(e: EstadoPescaria, j: Pescador, ent: ComandoPesca) {
   if (j.voltaEm > e.passo) return;
   j.recarga = Math.max(0, j.recarga - 1);
   if (j.atordoado > 0) j.atordoado--;
-  const lento = 1 / (1 + j.carga / 200);
-  if (ent.direcao && j.atordoado === 0) {
-    const v = VETOR[ent.direcao];
-    j.vx += v.x * 0.012; j.vy += v.y * 0.012;
-    if (v.x) j.olhando = v.x < 0 ? -1 : 1;
+  const lento=1/(1+j.carga/200),velAntes=Math.hypot(j.vx,j.vy);
+  if (j.atordoado===0) {
+    const v=vetorPescaria(ent);
+    j.vx+=v.x*.012;j.vy+=v.y*.012;
+    if(Math.abs(v.x)>.001)j.olhando=v.x<0?-1:1;
   }
-  if (ent.soltar && !j.bAnterior && j.oxigenio > 12 && j.atordoado === 0) {
+  const impulsionou=ent.soltar&&!j.bAnterior&&j.oxigenio>12&&j.atordoado===0;
+  if (impulsionou) {
     j.vx += j.olhando * 0.18; j.oxigenio -= 8;
     e.eventos.push({ tipo: "impulso", jogador: j.id });
   }
@@ -221,7 +240,8 @@ function passoMergulhador(e: EstadoPescaria, j: Pescador, ent: { direcao: Direca
   j.vx *= 0.92; j.vy *= 0.92;
   const max = 0.16 * lento;
   const sp = Math.hypot(j.vx, j.vy);
-  if (sp > max && !(ent.soltar && j.vx)) { j.vx *= max / sp; j.vy *= max / sp; }
+  const limite=impulsionou?max+.18:Math.max(max,velAntes*.92);
+  if(sp>limite){j.vx*=limite/sp;j.vy*=limite/sp;}
   j.x = Math.max(0.6, Math.min(LW - 0.6, j.x + j.vx));
   j.y = Math.max(SUPERFICIE, Math.min(fundoEm(e, j.x) - 0.5, j.y + j.vy));
   // Oxigênio: enche na superfície (e entrega a carga), acaba no fundo.
@@ -229,12 +249,7 @@ function passoMergulhador(e: EstadoPescaria, j: Pescador, ent: { direcao: Direca
     j.oxigenio = Math.min(O2_MAX, j.oxigenio + 1);
     if (j.carga > 0) { j.pontos += j.carga; e.eventos.push({ tipo: "entregou", jogador: j.id, valor: j.carga }); j.carga = 0; }
   } else j.oxigenio -= 0.045 + (j.y > 15 ? 0.02 : 0);
-  if (j.oxigenio <= 0) {
-    j.oxigenio = O2_MAX; j.carga = 0; j.x = Math.max(1, Math.min(LW - 1, j.x)); j.y = SUPERFICIE; j.vx = 0; j.vy = 0;
-    j.voltaEm = e.passo + 180;
-    e.eventos.push({ tipo: "afogou", jogador: j.id });
-    return;
-  }
+  if(j.oxigenio<=0){afogar(e,j);return;}
   if (ent.puxar && j.recarga === 0 && j.atordoado === 0) {
     j.recarga = 40;
     e.arpoes.push({ x: j.x + j.olhando * 0.6, y: j.y, vx: j.olhando * 0.4, dono: j.id, vida: 30 });
@@ -254,6 +269,7 @@ function passoMergulhador(e: EstadoPescaria, j: Pescador, ent: { direcao: Direca
     j.atordoado = 40;
     if (p.tipo === "tubarao") j.carga = Math.floor(j.carga / 2);
     e.eventos.push({ tipo: "ferido", jogador: j.id, por: p.tipo });
+    if(j.oxigenio<=0){afogar(e,j);return;}
   }
 }
 
@@ -317,7 +333,7 @@ export function passoPescaria(e: EstadoPescaria, entradas: Entrada[]) {
       const s = e.jogadores.filter(j => j.y > SUPERFICIE + 1 && e.passo >= j.voltaEm).sort((a, b) => dist(a, p) - dist(b, p))[0];
       if (s && dist(s, p) < 6) {
         const d = Math.max(0.01, dist(s, p));
-        p.x += ((s.x - p.x) / d) * 0.035; p.y += ((s.y - p.y) / d) * 0.035; p.dir = s.x < p.x ? -1 : 1;
+        p.x += ((s.x - p.x) / d) * 0.035; p.y = Math.min(fundoEm(e,p.x)-.5,p.y+((s.y-p.y)/d)*.035); p.dir = s.x < p.x ? -1 : 1;
         continue;
       }
     }
@@ -326,7 +342,7 @@ export function passoPescaria(e: EstadoPescaria, entradas: Entrada[]) {
       const isca = e.jogadores.filter(j => j.peixe === null).map(j => ({ x: j.x, y: j.anzolY })).sort((a, b) => dist(a, p) - dist(b, p))[0];
       if (isca && dist(isca, p) < 3) {
         const d = Math.max(0.01, dist(isca, p)), v = PEIXES[p.tipo].vel * 0.7;
-        p.x += ((isca.x - p.x) / d) * v; p.y += ((isca.y - p.y) / d) * v; p.dir = isca.x < p.x ? -1 : 1;
+        p.x += ((isca.x - p.x) / d) * v; p.y = Math.min(fundoEm(e,p.x)-.5,p.y+((isca.y-p.y)/d)*v); p.dir = isca.x < p.x ? -1 : 1;
         continue;
       }
     }
@@ -334,9 +350,9 @@ export function passoPescaria(e: EstadoPescaria, entradas: Entrada[]) {
   }
   e.peixes = e.peixes.filter(p => p.fisgado !== null || (p.x > -1.5 && p.x < LW + 1.5));
   for (const j of e.jogadores) {
-    let ent: { direcao: Direcao | null; puxar: boolean; soltar: boolean };
+    let ent: ComandoPesca;
     if (j.bot) ent = decisaoDoBot(e, j);
-    else { const x = entradas[j.id] ?? { direcao: null, a: false, b: false }; ent = { direcao: x.direcao, puxar: x.a, soltar: x.b }; }
+    else { const x = entradas[j.id] ?? { direcao: null, a: false, b: false }; ent = { direcao: x.direcao,eixoX:x.eixoX,eixoY:x.eixoY,puxar:x.a,soltar:x.b }; }
     if (e.modo === "pescaria") passoPescador(e, j, ent);
     else passoMergulhador(e, j, ent);
   }
