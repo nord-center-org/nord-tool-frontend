@@ -1,5 +1,14 @@
 import type { EstadoArk } from "./arkanoid.ts";
 
+/** Telefone privado primeiro; tela compartilhada quando há mais de um jogador local. */
+export function indiceVisaoArk(vagas:readonly {privada?:boolean;bot:unknown;controle?:number;gamepad?:number}[],telaPrincipal:boolean):number {
+  const privada=vagas.findIndex(v=>v.privada);
+  if(privada>=0)return privada;
+  const locais=vagas.map((v,i)=>({v,i})).filter(({v})=>!v.bot&&v.controle===undefined);
+  if(telaPrincipal||locais.length>1)return -1;
+  return locais[0]?.i??0;
+}
+
 /** Renderizar apenas uma vaga não altera a simulação nem o placar. */
 export function visaoArk(e:EstadoArk, vaga:number):EstadoArk {
   const p=e.jogadores[vaga];

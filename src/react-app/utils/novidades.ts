@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-quebra-blocos-copa",
+    data: "2027-01-01",
+    titulo: "Copa de quebra-blocos",
+    texto: "A Copa respeita o tempo anunciado, sem repetir bônus de formação limpa. O campo individual continua disponível no celular e os jogadores locais têm seus próprios campos na tela compartilhada.",
+    onde: { rotulo: "NordGames → Biblioteca", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2027-01-01-encaixe-tela-individual",
     data: "2027-01-01",
     titulo: "Seu tabuleiro em destaque",
