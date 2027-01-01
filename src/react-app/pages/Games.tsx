@@ -27,6 +27,8 @@ import { PlayerSnesNaSala, SalasDisponiveisSnes, SalasNativas } from "@/react-ap
 import { comNomesAtuais, lerJogosRecentes, registrarJogoRecente, type JogoRecente } from "@/react-app/utils/games/jogosRecentes";
 import { useSessaoSnes } from "@/react-app/components/games/rede/useSessaoSnes";
 import SalaPainel from "@/react-app/components/games/central/SalaPainel";
+import SalaAmigos from "@/react-app/components/games/central/SalaAmigos";
+import {salaAceitaParaConvite} from "@/react-app/utils/games/convite";
 import ModoTela from "@/react-app/components/games/central/ModoTela";
 import FundoGamer from "@/react-app/components/games/central/FundoGamer";
 import AvatarCorpo from "@/react-app/components/games/central/AvatarCorpo";
@@ -184,7 +186,7 @@ export default function GamesPage() {
   const podeEmular = podeAcessar(usuario?.permissoes, "GAMES_EMULACAO");
   const [buscaUrl] = useSearchParams();
   const localizacao=useLocation();
-  const destaquePendente=useRef<{jogo:string;origem:string;prazo:number}|null>(null);
+  const destaquePendente=useRef<{jogo:string;dono:string;origem:string;prazo:number}|null>(null);
   const navegar = useNavigate();
   const parametroAba = buscaUrl.get("aba");
   const menuId = buscaUrl.get("jogo");
@@ -250,12 +252,20 @@ export default function GamesPage() {
   // Multiplayer: sala aberta nesta tela e os celulares como controle.
   const [ondeJogar, setOndeJogar] = useState<"tela" | "celulares">("tela");
   const [modoTela, setModoTela] = useState(false);
-  const [sala, setSala] = useState<{ codigo: string; jogo: string; estado: EstadoConexao; aceita: boolean; jogadores: JogadorSala[] } | null>(null);
+  const [salaBruta, setSala] = useState<{ dono:string; codigo: string; jogo: string; estado: EstadoConexao; aceita: boolean; jogadores: JogadorSala[] } | null>(null);
+  const sala=salaBruta?.dono===dono?salaBruta:null;
+  const donoSalaRender=useRef(dono);donoSalaRender.current=dono;
+  const donoSalaAtivo=useRef(dono);
+  const tentativaSala=useRef<AbortController|null>(null);
+  const cancelarRecuperacaoSala=useRef<(()=>void)|null>(null);
   const diagnosticoSala=useRef(new DiagnosticoSala());
   const [latencias,setLatencias]=useState<LeituraLatencia[]>([]);
   const [erroSala, setErroSala] = useState<string | null>(null);
   const abrindoSala = useRef<AbortController | null>(null);
   const [pedidoOnline, setPedidoOnline] = useState<PedidoOnline | null>(null);
+  const [amigos,setAmigos]=useState<{jogo:Jogo;dono:string}|null>(null);
+  const comecouAmigos=useRef(false);
+  const amigosJogo=amigos?.dono===dono?amigos.jogo:null;
   const [euJogo, setEuJogo] = useState(true);
   const [painelControles, setPainelControles] = useState(false);
   // Controles de videogame conectados nesta tela e quais entram como jogadores próprios (o 1º livre joga com você).
@@ -336,24 +346,28 @@ export default function GamesPage() {
   const paraVaga = (vaga: number, d: unknown) => clienteSala.current?.enviar({ t: "para", vaga, d });
 
   const abrirSala = async (jogo = jogoAtual) => {
-    if (abrindoSala.current) return;
+    if (!dono||donoSalaRender.current!==dono||donoSalaAtivo.current!==dono||abrindoSala.current) return;
     const tentativa = new AbortController();
+    tentativaSala.current=tentativa;
+    const atual=()=>tentativaSala.current===tentativa&&!tentativa.signal.aborted&&donoSalaRender.current===dono;
     abrindoSala.current = tentativa;
     setErroSala(null);
     try {
       const ingresso = await salasService.criar(jogo, tentativa.signal);
-      if (tentativa.signal.aborted) return;
+      if (!atual()) return;
       if (!ingresso) throw new Error("Não deu para abrir a sala");
+      cancelarRecuperacaoSala.current?.();cancelarRecuperacaoSala.current=null;
       clienteSala.current?.fechar();
       transmissor.current?.fechar();
       conectadosEspelho.current.clear();
-      if(jogoDiretoAtivo.current||permiteEntradaDireta(jogo))recebedorEntrada.limpar();identidadesRede.current.clear();jogoDiretoAtivo.current=permiteEntradaDireta(jogo);
+      if(jogoDiretoAtivo.current||permiteEntradaDireta(jogo))recebedorEntrada.limpar();identidadesRede.current.clear();jogoDiretoAtivo.current=permiteEntradaDireta(jogo);remotas.limpar();
       vagasAvisadas.current.clear();espectadoresAtuais.current=[];espelhosPublicos.current.clear();jogoRedeAtivo.current=jogo;
       elencoRedeAtivo.current=permiteEntradaDireta(jogo)&&partidaAtualRef.current?.jogo===jogo?mapaElenco(partidaAtualRef.current.vagas):null;
-      transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg),(vaga,d)=>{if(permiteEntradaDireta(jogo)&&entradaDaPessoa(vaga))recebedorEntrada.receber(vaga,d,"direto");});
+      transmissor.current = new TransmissorEspelho(msg => {if(atual())clienteSala.current?.enviar(msg)},(vaga,d)=>{if(atual()&&permiteEntradaDireta(jogo)&&entradaDaPessoa(vaga))recebedorEntrada.receber(vaga,d,"direto");});
       diagnosticoSala.current=new DiagnosticoSala();setLatencias([]);
-      setSala({ codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
+      setSala({ dono, codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
       clienteSala.current = new ClienteSala(ingresso, m => {
+        if(!atual())return;
         if (m.t === "entrada") {const vaga=Number(m.vaga);if(ehEcoLatencia(m.d)){if(permiteEntradaDireta(jogo))diagnosticoSala.current.receber(vaga,m.d,performance.now());return;}if(!permiteEntradaDireta(jogo)){remotas.receber(vaga,m.d);}else{if(!entradaDaPessoa(vaga))return;const r=recebedorEntrada.receber(vaga,m.d,"sala");if(r.confirmar)clienteSala.current?.enviar({t:"para",vaga,d:{k:"entradaDiretaOk",geracao:r.confirmar}});}}
         else if (m.t === "sinal" && (!permiteEntradaDireta(jogo)||identidadesRede.current.has(Number(m.vaga)))) void transmissor.current?.receberSinal(Number(m.vaga), m.d);
         else if (m.t === "sala" || m.t === "jogadores") {
@@ -369,11 +383,12 @@ export default function GamesPage() {
           // Conexão direta com cada celular que entrou (ou voltou); fecha a de quem saiu.
           const agora = new Set(lista.filter(j => j.vaga > 0 && j.conectado).map(j => j.vaga));
           agora.forEach(v => { if (!conectadosEspelho.current.has(v)) void transmissor.current?.conectar(v); });
-          conectadosEspelho.current.forEach(v => { if (!agora.has(v)) transmissor.current?.desconectar(v); });
+          conectadosEspelho.current.forEach(v => { if (!agora.has(v)) {transmissor.current?.desconectar(v);remotas.soltar(v);} });
           conectadosEspelho.current = agora;
           setSala(atual => atual && { ...atual, aceita: atual.aceita || (m.t === "sala" && m.anfitriao === true), jogadores: lista });
         }
       }, (estado, motivo) => {
+        if(!atual())return;
         if(estado!=="conectado"){
           espectadoresAtuais.current=[];espelhosPublicos.current.clear();
           diagnosticoSala.current.atualizarVagas([]);setLatencias([]);
@@ -383,28 +398,48 @@ export default function GamesPage() {
         if (estado === "fechada") setErroSala(motivo ?? "A sala foi fechada");
       });
     } catch (e) {
-      if (!tentativa.signal.aborted) setErroSala((e as Error).message || "Não deu para abrir a sala");
+      if (atual()) setErroSala((e as Error).message || "Não deu para abrir a sala");
     } finally {
       if (abrindoSala.current === tentativa) abrindoSala.current = null;
     }
   };
 
-  const fecharSala = useCallback(() => {
+  const fecharSala = useCallback((encerrar=true) => {
+    tentativaSala.current=null;cancelarRecuperacaoSala.current?.();cancelarRecuperacaoSala.current=null;
     abrindoSala.current?.abort();
     abrindoSala.current = null;
     transmissor.current?.fechar();
     transmissor.current = null;
     conectadosEspelho.current.clear();if(jogoDiretoAtivo.current)recebedorEntrada.limpar();identidadesRede.current.clear();vagasAvisadas.current.clear();espectadoresAtuais.current=[];espelhosPublicos.current.clear();jogoDiretoAtivo.current=false;jogoRedeAtivo.current=null;
-    clienteSala.current?.fechar({ t: "fechar" });
+    clienteSala.current?.fechar(encerrar?{ t: "fechar" }:undefined);
     clienteSala.current = null;
-    setSala(null);diagnosticoSala.current=new DiagnosticoSala();setLatencias([]);
-  }, [recebedorEntrada]);
+    remotas.limpar();elencoRedeAtivo.current=null;setSala(null);diagnosticoSala.current=new DiagnosticoSala();setLatencias([]);
+  }, [recebedorEntrada,remotas]);
 
   useEffect(() => () => {
+    tentativaSala.current=null;cancelarRecuperacaoSala.current?.();cancelarRecuperacaoSala.current=null;
     abrindoSala.current?.abort();
     transmissor.current?.fechar();
     clienteSala.current?.fechar({ t: "fechar" });
   }, []);
+
+  useEffect(()=>{
+    if(donoSalaAtivo.current===dono)return;
+    donoSalaAtivo.current=dono;destaquePendente.current=null;
+    // Trocar de conta corta transporte e dados locais, sem enviar encerramento para uma partida de outra identidade.
+    fecharSala(false);setPedidoOnline(null);setAmigos(null);setOndeJogar("tela");setErroSala(null);setModoTela(false);setPartida(null);setCopa(null);setPodio(null);setCopaMista(null);setSerieFormula(null);setAberturaCopa(null);setVinhetaCopa(null);
+  },[dono,fecharSala]);
+  useEffect(()=>{
+    if(!amigos)return;
+    if(amigos.dono!==dono){setAmigos(null);return;}
+    if(aba!=="inicio"||menuId){setAmigos(null);fecharSala();setOndeJogar("tela");setErroSala(null);}
+  },[amigos,dono,aba,menuId,fecharSala]);
+  const prontaAmigos=!!amigosJogo&&salaAceitaParaConvite(amigosJogo.id,sala,erroSala);
+  useEffect(()=>{
+    if(!amigosJogo||prontaAmigos||erroSala)return;
+    const t=window.setTimeout(()=>{fecharSala();setErroSala("A sala não respondeu. Tente novamente.");},10_000);
+    return()=>window.clearTimeout(t);
+  },[amigosJogo,prontaAmigos,erroSala,fecharSala]);
 
   // Modo Tela: esta tela vira o servidor; por padrão ninguém joga nela (todos pelos celulares).
   const entrarModoTela = (jogo = jogoAtual) => {
@@ -541,8 +576,23 @@ export default function GamesPage() {
     som.destravar();
     if(sala&&sala.jogo!==jogo.id)fecharSala();
     if(jogo.id==="limiar"){abrirMenuDoJogo(jogo);return;}
-    destaquePendente.current={jogo:jogo.id,origem:localizacao.key,prazo:performance.now()+5000};
+    destaquePendente.current={jogo:jogo.id,dono,origem:localizacao.key,prazo:performance.now()+5000};
     abrirMenuDoJogo(jogo);
+  };
+
+  const abrirAmigos=(jogo:Jogo)=>{
+    if(!dono||donoSalaAtivo.current!==dono||!jogo.disponivel||!ehJogavel(jogo.id)||abrindoSala.current||amigosJogo)return;
+    if(jogo.id==="limiar"){abrirMenuDoJogo(jogo);return;} // capítulos e modos no hub próprio.
+    som.destravar();destaquePendente.current=null;comecouAmigos.current=false;
+    if(sala&&sala.jogo!==jogo.id)fecharSala();
+    setJogoAtual(jogo.id);setEuJogo(true);setOndeJogar("celulares");setErroSala(null);setPedidoOnline(null);setAmigos({jogo,dono});
+    if(!salaAceitaParaConvite(jogo.id,sala))void abrirSala(jogo.id);
+  };
+  const fecharAmigos=()=>{setAmigos(null);fecharSala();setOndeJogar("tela");setErroSala(null);};
+  const iniciarAmigos=()=>{
+    if(comecouAmigos.current||amigos?.dono!==dono||!amigosJogo||jogoAtual!==amigosJogo.id||!salaAceitaParaConvite(amigosJogo.id,sala,erroSala)||!humanos)return;
+    comecouAmigos.current=true;setAmigos(null);
+    jogarModo(jogoAtual==="bombas"&&cfg.modo==="campanha"?configPadrao(jogoAtual).modo:cfg.modo);
   };
 
   const jogarModo = (modoPedido: string, etapaCampanha = 0) => {
@@ -577,7 +627,7 @@ export default function GamesPage() {
   useEffect(()=>{
     const escolha=destaquePendente.current;
     if(!escolha)return;
-    if(performance.now()>escolha.prazo){destaquePendente.current=null;return;}
+    if(escolha.dono!==dono||performance.now()>escolha.prazo){destaquePendente.current=null;return;}
     if(localizacao.key===escolha.origem)return;
     destaquePendente.current=null;
     if(menuId!==escolha.jogo)return;
@@ -933,7 +983,7 @@ export default function GamesPage() {
           modoArena={(cfg.modo === "campanha" ? "sobrevivencia" : cfg.modo) as import("@/react-app/utils/games/bombas").Modo}
           preparacao={<><ConfigPartida jogo="bombas" cfg={cfg} mudar={setCfg} humanos={humanos} />
             <button onClick={() => { setOndeJogar("celulares"); if (!sala) void abrirSala("bombas"); }} className="w-full rounded-xl bg-cyan-400/20 p-3 font-bold">Conectar celulares como joystick</button>
-            {sala && <SalaPainel codigo={sala.codigo} estado={sala.estado} jogadores={sala.jogadores} latencias={latencias} euJogo={euJogo} onEuJogo={setEuJogo} onFechar={() => { fecharSala(); setOndeJogar("tela"); }} />}
+            {sala && <SalaPainel nomeJogo={nomeAtualDoJogo(sala.jogo)??sala.jogo} codigo={sala.codigo} estado={sala.estado} aceita={sala.aceita} jogadores={sala.jogadores} latencias={latencias} euJogo={euJogo} onEuJogo={setEuJogo} onFechar={() => { fecharSala(); setOndeJogar("tela"); }} />}
             {erroSala && <p role="alert" className="text-amber-200">{erroSala}</p>}
             {pads.map(p => <button key={p.token} onClick={() => setPadsJogando(a=>a.includes(p.token)?a.filter(t=>t!==p.token):a.filter(t=>pads.some(o=>o.token===t)).length<8?[...a,p.token]:a)} className="mr-2 rounded-xl bg-white/10 p-3">Controle {p.indice + 1}: {padsJogando.includes(p.token) ? "jogando" : "entrar"}</button>)}
           </>}
@@ -1075,7 +1125,7 @@ export default function GamesPage() {
           role={aba === "biblioteca" ? undefined : "region"} aria-label={aba === "inicio" ? "Destaques e jogos recentes" : aba === "salas" ? "Lista de salas" : undefined}
           tabIndex={aba === "biblioteca" ? undefined : 0}>
         {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
-          <LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} onJogarAgora={jogarAgoraDestaque} suspenso={painelControles} copa={<ConfigCopa jogos={JOGOS_COPA} pads={pads} padsJogando={indicesPadsJogando} tokensJogando={padsJogando} alternarPad={alternarPadCopa} iniciar={iniciarCopaMista} />} />
+          <><LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} onJogarAgora={jogarAgoraDestaque} onAmigos={abrirAmigos} suspenso={painelControles||!!amigosJogo} copa={<ConfigCopa jogos={JOGOS_COPA} pads={pads} padsJogando={indicesPadsJogando} tokensJogando={padsJogando} alternarPad={alternarPadCopa} iniciar={iniciarCopaMista} />} />{amigosJogo&&<SalaAmigos key={amigosJogo.id} jogo={amigosJogo} sala={sala} erro={erroSala} humanos={humanos} latencias={latencias} euJogo={euJogo} onEuJogo={setEuJogo} onFechar={fecharAmigos} onTentar={()=>{if(amigos?.dono!==dono)return;fecharSala();void abrirSala(amigosJogo.id);}} onComecar={iniciarAmigos} opcoes={<ConfigPartida jogo={amigosJogo.id} cfg={cfg} mudar={setCfg} humanos={humanos}/>}/>}</>
         ) : (
           <section aria-labelledby="games-biblioteca" className="ng-bib-secao">
             <BibliotecaImportada sessaoSnes={sessaoSnes} key={dono + ":" + podeEmular} dono={dono} podeEmular={podeEmular} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}

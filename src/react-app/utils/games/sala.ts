@@ -92,6 +92,11 @@ export class EntradasRemotas {
     return lida;
   }
 
+  /** Nova sala ou conta: não herda entradas, trincos nem vigências da anterior. */
+  limpar() {
+    this.ultimaEntrada.clear();this.comandosDomino.clear();this.atual.clear();this.apertados.clear();this.direcaoTocada.clear();this.vetorTocado.clear();
+  }
+
   /** Quem caiu solta tudo (não fica andando sozinho). */
   soltar(vaga: number) {
     this.ultimaEntrada.delete(vaga);

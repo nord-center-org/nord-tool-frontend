@@ -1,4 +1,4 @@
-import { linkDoControle } from "./sala.ts";
+import { linkDoControle, normalizarCodigo } from "./sala.ts";
 
 /**
  * Convite para a sala, etapa 40 do plano NordGames: o mesmo link do QR vai para o WhatsApp ou para o compartilhar do
@@ -39,4 +39,9 @@ export async function compartilharConvite(c: Convite, nav: NavegadorConvite | un
     try { await nav.clipboard.writeText(`${c.texto} ${c.url}`); return "copiado"; } catch { /* sem permissão */ }
   }
   return "sem-suporte";
+}
+
+/** Só a vaga de anfitrião confirmada no jogo correto pode gerar um convite. */
+export function salaAceitaParaConvite<T extends {jogo:string;codigo:string;estado:string;aceita:boolean}>(jogo:string,sala:T|null,erro:string|null=null):sala is T {
+  return Boolean(jogo&&sala&&sala.jogo===jogo&&sala.estado==="conectado"&&sala.aceita===true&&!erro&&typeof sala.codigo==="string"&&sala.codigo.length===4&&normalizarCodigo(sala.codigo)===sala.codigo);
 }

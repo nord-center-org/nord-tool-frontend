@@ -140,3 +140,11 @@ test("comando domino novo apos silencio nao reativa input antigo nem se perde",(
  const r=new EntradasRemotas();r.receber(3,{x:"direita",a:true},0);r.receber(3,{domino:"passar"},1300);
  assert.deepEqual(r.ler(3,1301),{...CONTROLE_SOLTO,domino:"passar"});assert.deepEqual(r.ler(3,1302),CONTROLE_SOLTO);
 });
+
+test("nova sala limpa trincos, direção, comandos e vigências antigas",()=>{
+  const r=new EntradasRemotas();
+  for(let i=1;i<8;i++){r.receber(i,{x:"direita",a:true,b:true,p:true});r.registrarApertos(i,["a"]);r.registrarDirecao(i,"baixo",0,1);}
+  r.receber(2,{domino:{peca:"1-2",ponta:"esquerda"}});r.soltar(3);
+  r.limpar();
+  for(let i=1;i<8;i++)assert.deepEqual(r.ler(i),CONTROLE_SOLTO);
+});
