@@ -2,7 +2,7 @@ import { HubDispositivos, RoteadorDispositivos } from "./hubDispositivos";
 import { NordInput, type Leitura } from "@/react-app/utils/games/nordInput";
 import { adaptadorCarregado, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
 import { DIRECOES, type Direcao, type Entrada } from "@/react-app/utils/games/bombas";
-import { aoMudarConfig, carregarConfig, lerPad, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
+import { aoMudarConfig, carregarConfig, lerPad, lerPadCorrida, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
 
 /**
  * Entrada unificada dos jogos: teclado (teclas remapeáveis nas preferências), o controle virtual de toque e o controle
@@ -39,22 +39,31 @@ export function gamepadDoP1(excluidos: readonly number[] = []): number | null {
     } catch { return null; }
 }
 
+export type PerfilEntradaJogo = "padrao" | "corrida";
+
 /** Lê um gamepad pelo índice (null se não estiver conectado). */
-export function lerGamepad(indice: number, cfg: ConfigControles = carregarConfig()): LeituraGamepad | null {
+export function lerGamepad(indice: number, cfg: ConfigControles = carregarConfig(), tipo: PerfilEntradaJogo = "padrao"): LeituraGamepad | null {
   try {
     const p = navigator.getGamepads?.()[indice];
     if (!p?.connected) return null;
     const a = adaptadorCarregado();
-    if (!a) return lerPad(p, cfg);
+    const ler = tipo === "corrida" ? lerPadCorrida : lerPad;
+    if (!a) return ler(p, cfg);
     const perfil = a.perfilGamepad(p);
     const [x, y] = a.eixosDoPad(p, perfil);
-    return lerPad({ buttons: p.buttons, axes: [x,y] }, { ...cfg, zonaMorta: Math.max(cfg.zonaMorta,perfil.zona) });
+    return ler({ mapping:p.mapping, buttons: p.buttons, axes: [x,y] }, { ...cfg, zonaMorta: Math.max(cfg.zonaMorta,perfil.zona) });
   } catch {
     return null;
   }
 }
 
 export class Controles {
+  private perfilAtual: PerfilEntradaJogo;
+  constructor(perfil: PerfilEntradaJogo = "padrao") { this.perfilAtual=perfil; }
+  get perfilEntrada(){return this.perfilAtual;}
+  /** Trocar o jogo não recria o roteador nem reaproveita uma leitura velha. */
+  definirPerfilEntrada(perfil:PerfilEntradaJogo){if(this.perfilAtual!==perfil){this.perfilAtual=perfil;this.limparEntrada();}}
+
   private apertadas = new Map<string, number>();
   /** Botões tocados desde a última leitura: um toque rápido (apertar e soltar entre dois passos) não se perde. */
   private tocados = new Set<"a" | "b" | "pausa">();
@@ -163,7 +172,7 @@ export class Controles {
     if (!s.direcao && this.direcaoTocada) s.direcao = this.direcaoTocada;
     this.direcaoTocada = null;
     const indice = this.indiceDoGamepad();
-    const pad = indice === null ? null : lerGamepad(indice, this.cfg);
+    const pad = indice === null ? null : lerGamepad(indice, this.cfg, this.perfilEntrada);
     const tokenPad=indice===null?null:hubSessao.tokenDoIndice(indice);
     const pausaPad = !!pad?.pausa && (!this.padAntes?.pausa||this.tokenPadAntes!==tokenPad);
     this.padAntes = pad;this.tokenPadAntes=tokenPad;
@@ -190,8 +199,8 @@ export class Controles {
 export class LeitorGamepad {
   private antes: LeituraGamepad | null = null;
   constructor(readonly indice: number|null) {}
-  ler(indice=this.indice): EstadoControle {
-    const p = indice===null?null:lerGamepad(indice);
+  ler(indice=this.indice, tipo:PerfilEntradaJogo="padrao"): EstadoControle {
+    const p = indice===null?null:lerGamepad(indice,carregarConfigCache(),tipo);
     const pausa = !!p?.pausa && !this.antes?.pausa;
     this.antes = p;
     const d = p?.direcao ? DIRECOES[p.direcao] : [0, 0];
@@ -257,7 +266,7 @@ export class LeitorDaPartida {
         this.nordInput.receber(i,{meio:"celular",em:agora,direcao:r?.x??null,a:!!r?.a,b:!!r?.b,pausa:!!r?.p,eixoX:r?.eixoX,eixoY:r?.eixoY,normalizada:true});
       }else if(v.gamepad!==undefined){
         if(this.pads.get(i)?.indice!==v.gamepad)this.pads.set(i,new LeitorGamepad(v.gamepad));
-        this.nordInput.receber(i,{...this.pads.get(i)!.ler(this.controles.roteadorDispositivos.indice(i)),meio:"controle",em:agora,normalizada:true});
+        this.nordInput.receber(i,{...this.pads.get(i)!.ler(this.controles.roteadorDispositivos.indice(i),this.controles.perfilEntrada),meio:"controle",em:agora,normalizada:true});
       }else if(i===this.local){for(const l of fontes)this.nordInput.receber(i,l);}
       const {direcao,a,b,pausa:p,eixoX,eixoY}=this.nordInput.ler(i,agora);
       pausa ||= p;if(p)inicios.push(i);

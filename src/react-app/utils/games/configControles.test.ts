@@ -1,7 +1,7 @@
 import { lerAnalogico } from "./configControles.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONFIG_PADRAO, TECLAS_PADRAO, lerPad, mapaDeTeclas, nomeDaTecla, trocarTecla, validarConfig } from "./configControles.ts";
+import { CONFIG_PADRAO, TECLAS_PADRAO, lerPad, lerPadCorrida, mapaDeTeclas, nomeDaTecla, trocarTecla, validarConfig } from "./configControles.ts";
 
 test("config inválida volta ao padrão; valores fora do lugar são ignorados", () => {
   assert.deepEqual(validarConfig(null), CONFIG_PADRAO);
@@ -57,3 +57,35 @@ test("curva do gamepad preserva magnitude e eixo cardinal, sem usar analogico di
  assert.ok(Math.abs(l.eixoX!-.5)<1e-10);assert.equal(l.eixoY,0);assert.ok(s.eixoX!<l.eixoX!&&f.eixoX!>l.eixoX!);assert.equal(l.direcao,"direita");assert.equal(validarConfig({curvaGamepad:"suave"}).curvaGamepad,"suave");assert.equal(validarConfig({curvaGamepad:"x"}).curvaGamepad,"linear");
 });
 test("borda exata da zona morta, nao finitos e D-pad oposto ficam neutros",()=>{const cfg={gamepadTrocarAB:false,zonaMorta:.25};const p=(axes:number[],pressed:number[]=[])=>({axes,buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});for(const v of [.2499,.25,Infinity,NaN]){assert.equal(lerPad(p([v,0]),cfg).direcao,null);}const logo=lerPad(p([.2501,0]),cfg);assert.equal(logo.direcao,"direita");assert.ok(logo.eixoX!>0&&logo.eixoX!<.001);assert.equal(lerPad(p([.8,0],[14,15]),cfg).direcao,null);assert.equal(lerPad(p([0,0],[12,15]),cfg).direcao,"cima");});
+
+const padCorrida = (lt=0,rt=0,axes=[0,0,0,0],mapping="standard",aperta:number[]=[]) => ({
+  mapping,axes,buttons:Array.from({length:17},(_,i)=>({pressed:aperta.includes(i),value:i===6?lt:i===7?rt:0}))
+});
+const cfgCorrida={gamepadTrocarAB:false,zonaMorta:.18};
+
+test("corrida: gatilhos padrão calibrados e proporcionais, freio prioritário",()=>{
+ for (const [lt,rt,y] of [[0,0,0],[.08,.07,0],[0,.54,-.5],[.54,1,.5],[1,1,1],[0,1,-1],[NaN,Infinity,0],[1.4,-1,1]]) {
+   const q=lerPadCorrida(padCorrida(lt,rt),cfgCorrida);assert.equal(q.eixoY,y);assert.equal(q.eixoX,0);
+ }
+});
+test("corrida: intensidade do stick esquerdo com gatilho independente, direito ignorado",()=>{
+ const q=lerPadCorrida(padCorrida(0,.54,[.59,0,1,-1]),cfgCorrida);
+ assert.deepEqual([q.eixoX,q.eixoY],[.5,-.5]);
+ const neutro=lerPadCorrida(padCorrida(0,0,[.03,0,1,-1]),cfgCorrida);
+ assert.deepEqual([neutro.direcao,neutro.eixoX,neutro.eixoY],[null,0,0]);
+ assert.equal(lerPadCorrida(padCorrida(0,0,[0,-.59,1,1]),cfgCorrida).eixoY,-.5);
+});
+test("corrida: controle genérico não adivinha gatilho; D-pad e A/B continuam compatíveis",()=>{
+ const q=lerPadCorrida(padCorrida(1,1,[.59,0,1,1],"",[12,15,0]),cfgCorrida);
+ assert.deepEqual([q.eixoX,q.eixoY,q.a,q.b],[1,-1,true,false]);
+ assert.equal(lerPadCorrida(padCorrida(0,1,[0,0,1,1],""),cfgCorrida).direcao,null);
+ assert.equal(lerPadCorrida(padCorrida(0,0,[0,0,1,1],"standard",[0]),{...cfgCorrida,gamepadTrocarAB:true}).b,true);
+ assert.equal(lerPad(padCorrida(0,1),cfgCorrida).direcao,null,"fora de corrida não muda controle");
+});
+
+
+test("corrida preserva a curva configurada e o gatilho não altera o eixo de direção",()=>{
+ const p=padCorrida(0,.54,[.59,0,.9,.9]);
+ const suave=lerPadCorrida(p,{...cfgCorrida,curvaGamepad:"suave"}),forte=lerPadCorrida(p,{...cfgCorrida,curvaGamepad:"forte"});
+ assert.ok(suave.eixoX!<.5&&forte.eixoX!>.5);assert.equal(suave.eixoY,-.5);assert.equal(forte.eixoY,-.5);
+});

@@ -80,6 +80,7 @@ export default function GamesControlePage() {
   const cliente = useRef<ClienteSala | null>(null);
   const emissor=useRef<EmissorEntradaRede|null>(null),confirmado=useRef<string|null>(null),modoDireto=useRef(false);
   const controles = useMemo(() => new Controles(), []);
+  useEffect(()=>controles.definirPerfilEntrada(jogo==="micro"?"corrida":"padrao"),[controles,jogo]);
 
   const aoMensagem = useCallback((m: MensagemSala) => {
     if (m.t === "sala") {
