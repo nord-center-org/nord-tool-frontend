@@ -260,13 +260,14 @@ export function nomeJogo(id: string): string {
 export const JOGOS_DA_VITRINE = JOGOS.filter(naVitrine);
 
 export type PlataformaDoFiltro = "" | "nord" | "snes" | "ps2";
-export interface FiltrosCentral { busca: string; plataforma: PlataformaDoFiltro; categoria: string; jogadores: number | null; dimensao: "" | Dimensao; soFavoritos: boolean; soDisponiveis: boolean }
+export type ConexaoFiltro = "" | "local" | "online";
+export interface FiltrosCentral { conexao: ConexaoFiltro; soRecentes: boolean; busca: string; plataforma: PlataformaDoFiltro; categoria: string; jogadores: number | null; dimensao: "" | Dimensao; soFavoritos: boolean; soDisponiveis: boolean }
 
-export const FILTROS_CENTRAL: FiltrosCentral = { busca: "", plataforma: "", categoria: "", jogadores: null, dimensao: "", soFavoritos: false, soDisponiveis: false };
+export const FILTROS_CENTRAL: FiltrosCentral = { conexao:"", soRecentes:false, busca: "", plataforma: "", categoria: "", jogadores: null, dimensao: "", soFavoritos: false, soDisponiveis: false };
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function filtrarJogos(lista: Jogo[], f: FiltrosCentral, favoritos: Set<string>): Jogo[] {
+export function filtrarJogos(lista: Jogo[], f: FiltrosCentral, favoritos: Set<string>, recentes: ReadonlySet<string> = new Set()): Jogo[] {
   const t = semAcento(f.busca.trim());
   if (f.plataforma && f.plataforma !== "nord") return [];
   return lista
@@ -276,6 +277,8 @@ export function filtrarJogos(lista: Jogo[], f: FiltrosCentral, favoritos: Set<st
     .filter(j => f.jogadores === null || (j.minJogadores <= f.jogadores && j.maxJogadores >= f.jogadores))
     .filter(j => !f.dimensao || j.dimensao === f.dimensao)
     .filter(j => !f.soFavoritos || favoritos.has(j.id))
+    .filter(j => !f.soRecentes || recentes.has("nativo-"+j.id))
+    .filter(j => !f.conexao || (j.disponivel && (f.conexao==="local" || j.maxJogadores>=2)))
     .filter(j => !f.soDisponiveis || j.disponivel)
     // Disponíveis primeiro, depois favoritos, depois pela fase.
     .sort((a, b) => Number(b.disponivel) - Number(a.disponivel) || Number(favoritos.has(b.id)) - Number(favoritos.has(a.id)) || a.fase - b.fase || a.nome.localeCompare(b.nome, "pt-BR"));
@@ -289,3 +292,6 @@ export function destaquesDaCentral(catalogo: readonly Jogo[]): Jogo[] {
   const disponiveis = new Map(catalogo.filter(j => naVitrine(j) && j.disponivel).map(j => [j.id, j]));
   return ids.flatMap(id => disponiveis.has(id) ? [disponiveis.get(id)!] : []);
 }
+
+/** Importado local ou PS2 não promete sala online; SNES compartilhado oferece opção de sala. */
+export function permiteConexaoImportada(tipo:"snes"|"ps2", compartilhado:boolean, filtro:ConexaoFiltro):boolean {return filtro!=="online"||(tipo==="snes"&&compartilhado);}
