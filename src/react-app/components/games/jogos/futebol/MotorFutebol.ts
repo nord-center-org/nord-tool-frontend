@@ -5,6 +5,7 @@ import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum
 import { escalaPorOrcamento } from "../../render/nordRender";
 import { desenharRotulosFutebol, sobreposicoesFutebol, type MarcaFut } from "./visualFutebol";
 import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
+import { CLIMA_FUTEBOL } from "./luzFutebol";
 import { CAMPOS_FUT, criarCenaFutebol, posFut, TIMES_FUT } from "./CenaFutebol";
 
 export function criarMotorFutebol(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoFut,campo:CampoFut,g:GanchosMotor):MotorJogo{
@@ -30,12 +31,14 @@ export function criarMotorFutebol(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
     const fw=Math.min(w*.86,h*.81*26/15),fh=fw*15/26,x=(w-fw)/2,y=(h-fh)/2;
     const pontos=(a:number,b:number)=>({x:x+a*fw,y:y+b*fh});
     const dot=(a:number,b:number,r:number,cor:string)=>{
+      ctx.fillStyle="#03071280";ctx.beginPath();ctx.ellipse(a+r*.18,b+r*.45,r*1.18,r*.62,0,0,Math.PI*2);ctx.fill();
       ctx.fillStyle=cor;ctx.strokeStyle="#101b29";ctx.lineWidth=1.5;
       ctx.beginPath();ctx.arc(a,b,r,0,Math.PI*2);ctx.fill();ctx.stroke();
     };
-    ctx.fillStyle=pal.ceu;ctx.fillRect(0,0,w,h);
+    const clima=CLIMA_FUTEBOL[campo],ceu=ctx.createLinearGradient(0,0,0,h);ceu.addColorStop(0,"rgb("+clima.alto.join(",")+")");ceu.addColorStop(1,"rgb("+clima.base.join(",")+")");ctx.fillStyle=ceu;ctx.fillRect(0,0,w,h);
     ctx.fillStyle=pal.base;ctx.fillRect(x-9,y-7,fw+18,fh+14);
     for(let k=0;k<8;k++){ctx.fillStyle=k%2?pal.faixa:pal.piso;ctx.fillRect(x+k*fw/8,y,fw/8,fh);}
+    ctx.save();ctx.beginPath();ctx.rect(x,y,fw,fh);ctx.clip();for(const u of [.10,.90]){const g=ctx.createRadialGradient(x+u*fw,y+fh*.32,0,x+u*fw,y+fh*.32,fw*.48);g.addColorStop(0,"rgba("+clima.halo.join(",")+",.18)");g.addColorStop(1,"rgba("+clima.halo.join(",")+",0)");ctx.fillStyle=g;ctx.fillRect(x,y,fw,fh);}ctx.restore();
     ctx.strokeStyle=pal.linha;ctx.lineWidth=1.5;
     ctx.strokeRect(x,y,fw,fh);ctx.beginPath();ctx.moveTo(w/2,y);ctx.lineTo(w/2,y+fh);ctx.stroke();
     ctx.beginPath();ctx.arc(w/2,h/2,fh*.13,0,Math.PI*2);ctx.stroke();
