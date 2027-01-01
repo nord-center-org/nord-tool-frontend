@@ -31,3 +31,21 @@ test("PS2 local e catálogo usam a entrada existente sem anunciar coop ou portas
     assert.equal(correspondeCapacidadeEmulada(info, 1, true), true);
   }
 });
+
+test("online incompatível no PS2 não desativa Solo nem depende da flag SNES", () => {
+  for (const origem of ["local", "catalogo"] as const) {
+    for (const flag of [false, true]) {
+      const info = inventarioEmulacao("ps2", origem, flag);
+      assert.equal(info.statusOnline, "Online incompatível");
+      assert.equal(info.vagasSala, null);
+      assert.match(info.detalhe, /não oferece sincronização online comprovada/);
+      assert.equal(correspondeCapacidadeEmulada(info, 1, true), true);
+    }
+  }
+});
+test("SNES distingue suporte da sala, cartucho local e ambiente desativado", () => {
+  assert.equal(inventarioEmulacao("snes", "catalogo", true).statusOnline, "Online disponível");
+  assert.equal(inventarioEmulacao("snes", "catalogo", false).statusOnline, "Online desativado neste ambiente");
+  assert.equal(inventarioEmulacao("snes", "local", true).statusOnline, "Online indisponível neste cartucho local");
+  assert.equal(inventarioEmulacao("snes", "local", false).entrada, null);
+});
