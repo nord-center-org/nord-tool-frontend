@@ -1,5 +1,8 @@
 import * as T from "three";
 import { criarNordRender } from "../../render/nordRender";
+import { criarPosNordRender } from "../../render/posNordRender";
+import { ControleQualidade, PERFIS, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { CLIMA_FUTEBOL,pixelsCeuFutebol,pixelsLuzFutebol,pixelsSombraFutebol,TAM_CEU_FUT,TAM_LUZ_FUT,TAM_SOMBRA_FUT } from "./luzFutebol";
 import type { AtletaFut, CampoFut, EstadoFut } from "@/react-app/utils/games/futebolArcade";
 
 const L = 26, P = 15;
@@ -17,7 +20,8 @@ export function posFut(atual: {x:number;y:number}, anterior: {x:number;y:number}
 }
 
 export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,campo: CampoFut) {
-  const renderer=criarNordRender({antialias:true,powerPreference:"low-power",sombras:false,exposicao:1.18,orcamentoPixels:1_130_000,escalaMaxima:1.65});
+  const clima=CLIMA_FUTEBOL[campo];
+  const renderer=criarNordRender({antialias:true,powerPreference:"low-power",sombras:false,exposicao:clima.exposicao,orcamentoPixels:1_130_000,escalaMaxima:1.65});
   if(!renderer)return null;
   const nord=renderer,tela=nord.tela;
   tela.style.cssText=hud.style.cssText;
@@ -27,14 +31,23 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
   cena.background=new T.Color(pal.ceu);
   const cam=new T.OrthographicCamera(-19,19,12,-12,.1,150);
   cam.position.set(0,26,20); cam.lookAt(0,.2,-.7);
-  const sol=new T.DirectionalLight("#fff1d9",2.35);
+  const sol=new T.DirectionalLight(clima.chave,clima.intensidade);
   sol.position.set(-7,12,8);
-  const contra=new T.DirectionalLight("#8bc4ff",1.12);
+  const contra=new T.DirectionalLight(clima.recorte,clima.preenchimento);
   contra.position.set(7,5,-10);
-  cena.add(sol,contra,new T.HemisphereLight("#dce9ff","#786052",1.72));
+  cena.add(sol,contra,new T.HemisphereLight(clima.ambiente,clima.terra,1.32));
+  const posRender=criarPosNordRender(nord,cena,cam,"media",{cor:clima.cor,vinheta:{forca:.06,suavidade:.55},bloom:{forca:.12,raio:.19,limiar:1.15}});
+  let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* opcional */}
+  let nivel:NivelQualidade="media";
+  const aplicarNivel=(n:NivelQualidade)=>{nivel=n;const p=PERFIS[n];nord.definirPerfil({...p,sombras:false,orcamentoPixels:Math.min(1_130_000,p.orcamentoPixels)},cena);posRender.definirNivel(n);tela.dataset.qualidade=n;};
+  const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),aplicarNivel);
+  const texture=(dados:Uint8Array,tam:readonly [number,number],cor:boolean)=>{const t=new T.DataTexture(dados,tam[0],tam[1]);if(cor)t.colorSpace=T.SRGBColorSpace;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;return t;};
+  const ceu=texture(pixelsCeuFutebol(campo),TAM_CEU_FUT,true),fachos=texture(pixelsLuzFutebol(campo),TAM_LUZ_FUT,true),sombraTex=texture(pixelsSombraFutebol(),[TAM_SOMBRA_FUT,TAM_SOMBRA_FUT],false);
+  cena.background=ceu;
+  const placa=new T.PlaneGeometry(1,1);
   const box=new T.BoxGeometry(), bolaGeo=new T.IcosahedronGeometry(1,2), esfera=new T.SphereGeometry(1,14,8);
   const tubo=new T.CapsuleGeometry(.25,.60,4,9), disco=new T.CircleGeometry(1,26), aro=new T.RingGeometry(.81,1,36);
-  const geos:T.BufferGeometry[]=[box,bolaGeo,esfera,tubo,disco,aro], mats=new Set<T.Material>();
+  const geos:T.BufferGeometry[]=[box,bolaGeo,esfera,tubo,disco,aro,placa], mats=new Set<T.Material>();
   const mat=(color:string,metalness=0,emissiveIntensity=0)=>{
     const m=new T.MeshStandardMaterial({color,metalness,roughness:metalness?.38:.79,emissive:color,emissiveIntensity});mats.add(m);return m;
   };
@@ -43,7 +56,7 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
   };
   const chapa=mat("#334857",.44),metal=mat("#7a94a6",.62),escuro=mat("#161f2c",.24),areia=mat(pal.base);
   const piso=mat(pal.piso),faixa=mat(pal.faixa),linha=mat(pal.linha,.02,.26),acento=mat(pal.detalhe,.28,.35);
-  const luz=mat("#f5f8d3",.1,.62),roda=mat("#112037"),fundo=new T.Group();cena.add(fundo);
+  const luz=mat(clima.refletor,.1,.75),roda=mat("#112037"),fundo=new T.Group();cena.add(fundo);
   const pisoTex = new Uint8Array(64 * 64 * 4);
   let sr = 41837;
   for(let i=0;i<pisoTex.length;i+=4){
@@ -60,6 +73,8 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
   mesh(box,chapa,fundo,0,-.47,0,L+1.35,.68,P+1.25);
   mesh(box,piso,fundo,0,-.115,0,L,.225,P);
   for(let i=0;i<8;i++)if(i%2===0)mesh(box,faixa,fundo,-L/2+(i+.5)*L/8,.008,0,L/8,.014,P);
+  const matFachos=new T.MeshBasicMaterial({map:fachos,transparent:true,depthWrite:false,toneMapped:false});mats.add(matFachos);
+  const luzPiso=mesh(placa,matFachos,fundo,0,.026,0,L,P,1);luzPiso.rotation.x=-Math.PI/2;luzPiso.renderOrder=1;
   const risco=(x:number,z:number,w:number,d:number)=>mesh(box,linha,fundo,x,.034,z,w,.032,d);
   risco(0,0,.07,P);
   for(const z of [-P/2,P/2])risco(0,z,L,.075);
@@ -131,7 +146,7 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
     lista.forEach((o,i)=>{lote.setMatrixAt(i,o.matrix);fundo.remove(o);});
     lote.instanceMatrix.needsUpdate=true;lote.computeBoundingSphere();fundo.add(lote);lotes.push(lote);
   }
-  const sombras=new T.MeshBasicMaterial({color:"#040a13",opacity:.26,transparent:true,depthWrite:false});
+  const sombras=new T.MeshBasicMaterial({map:sombraTex,color:"#030712",opacity:.78,transparent:true,depthWrite:false,toneMapped:false});
   const gold=new T.MeshBasicMaterial({color:"#ffe78b",side:T.DoubleSide});
   mats.add(sombras);mats.add(gold);
   const camisas=TIMES_FUT.map(c=>mat(c,.14,.14)),meias=TIMES_FUT.map(c=>mat(c,.07,.06)),uniformeG=mat("#facc5b",.18,.16);
@@ -139,7 +154,7 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
   function personagem(i:number,time:0|1,goleiro=false){
     const raiz=new T.Group(),rig=new T.Group(),cintura=new T.Group();
     cena.add(raiz);raiz.add(rig);rig.add(cintura);
-    const sombra=mesh(disco,sombras,raiz,0,.057,0,.49,.38,1);sombra.rotation.x=-Math.PI/2;
+    const sombra=mesh(placa,sombras,raiz,0,.057,0,1.12,.86,1);sombra.rotation.x=-Math.PI/2;sombra.renderOrder=2;
     const marca=mesh(aro,gold,raiz,0,.063,0,.65,.65,1);marca.rotation.x=-Math.PI/2;marca.visible=false;
     const pele=peles[i%peles.length],shirt=goleiro?uniformeG:camisas[time];
     const peito=mesh(tubo,shirt,cintura,0,1.13,0,1.21,.49,.87);
@@ -175,7 +190,7 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
     const o=mesh(pent,escuro,esportiva,v.x*.244,v.y*.244,v.z*.244,1,1,1);
     o.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),v);
   }
-  const bSombra=mesh(disco,sombras,cena,0,.061,0,.34,.25,1);bSombra.rotation.x=-Math.PI/2;
+  const bSombra=mesh(placa,sombras,cena,0,.061,0,.76,.58,1);bSombra.rotation.x=-Math.PI/2;bSombra.renderOrder=2;
   let largura=1,altura=1,tempo=0;
   let flash=0;
   let ultimaBola:{x:number;y:number}|undefined;
@@ -199,12 +214,13 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
     a.coxas.forEach((m,i)=>{const onda=pp*(i===0?-1:1);m.rotation.x=onda*.91+(i===0?-1.02*Math.sin(Math.PI*a.golpe/.23):0)+slider*.55;});
     a.joelhos.forEach((m,i)=>{m.rotation.x=Math.max(0,Math.sin(a.ciclo+(i===0?0:Math.PI))*v)*.56-slider*.69;});
   }
+  aplicarNivel(qualidade.nivel);
   return {
     redimensionar(w:number,h:number){
       largura=w; altura=h;
       const aspecto=w/h, vertical=Math.max(10.65,16.8/aspecto);
       cam.top=vertical;cam.bottom=-vertical;cam.left=-vertical*aspecto;cam.right=vertical*aspecto;
-      cam.updateProjectionMatrix();tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido())nord.ajustar(w,h);
+      cam.updateProjectionMatrix();tela.style.width=w+"px";tela.style.height=h+"px";if(!nord.contextoPerdido()){nord.ajustar(w,h);posRender.redimensionar(w,h);}
     },
     reset(){ultimaBola=undefined;flash=0;for(const a of todos)a.golpe=0;},
     gol(){flash=.66;},
@@ -214,7 +230,9 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
     },
     pintar(e:EstadoFut,antes:EstadoFut|null,alfa:number,dt:number){
       if(nord.contextoPerdido()){tela.style.visibility="hidden";return false;}
-      nord.ajustar(largura,altura,dt*1000);
+      qualidade.registrar(dt*1000,document.visibilityState==="visible");
+      if(nord.ajustar(largura,altura,dt*1000))posRender.redimensionar(largura,altura);
+      sombras.opacity=nivel==="baixa"?.62:.78;
       const d=Math.min(.05,Math.max(0,dt)); tempo+=d; flash=Math.max(0,flash-d);
       acento.emissiveIntensity=flash>.04?.35+flash*2:.35;
       for(const a of todos)a.raiz.visible=false;
@@ -234,10 +252,10 @@ export function criarCenaFutebol(caixa: HTMLDivElement,hud: HTMLCanvasElement,ca
       if(dist>0&&dist<2){axis.set(dz,0,-dx).normalize();giro.setFromAxisAngle(axis,dist/.243);esportiva.quaternion.premultiply(giro);}
       ultimaBola={x,y:z};
       bRaiz.position.set(x,.26,z);bSombra.position.set(x,.061,z);
-      const ok=nord.desenhar(cena,cam);tela.style.visibility=ok?"":"hidden";return ok;
+      const ok=posRender.desenhar();tela.style.visibility=ok?"":"hidden";return ok;
     },
     destruir(){
-      textura.dispose();lotes.forEach(o=>o.dispose());geos.forEach(o=>o.dispose());mats.forEach(o=>o.dispose());nord.destruir();
+      textura.dispose();ceu.dispose();fachos.dispose();sombraTex.dispose();posRender.destruir();lotes.forEach(o=>o.dispose());geos.forEach(o=>o.dispose());mats.forEach(o=>o.dispose());nord.destruir();
     },
   };
 }
