@@ -1,3 +1,6 @@
+import { escalaPorOrcamento } from "../../render/nordRender";
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
+import { desenharRotulosPesca, adicionarMensagemPesca, type MarcaPesca, type CaixaPesca } from "./visualPescaria";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
@@ -47,11 +50,11 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   let faixa: { texto: string; cor: string; t: number } | null = null;
 
   function redimensionar() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(1, caixa.clientWidth - 8), ch = Math.max(1, caixa.clientHeight - 8);
     t = Math.max(1, Math.min(cw / LW, ch / LH));
     w = t * LW; h = t * LH;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const dpr=escalaPorOrcamento(w,h,window.devicePixelRatio||1,2_000_000,1.75);
+    canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     palco?.redimensionar(w,h);
@@ -60,7 +63,7 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
   const observador = new ResizeObserver(redimensionar);
   observador.observe(caixa);
 
-  function texto(x: number, y: number, s: string, cor: string) { textos.push({ x, y, texto: s, cor, t: 0 }); }
+  function texto(x: number, y: number, s: string, cor: string) { adicionarMensagemPesca(textos,{ x, y, texto: s, cor, t: 0 },w<500?12:24); }
 
   function efeitosDoPasso(e: EstadoPescaria) {
     for (const ev of e.eventos as EventoPescaria[]) {
@@ -75,7 +78,7 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       else if (ev.tipo === "tesouro") { som.powerup(); texto(ev.x, ev.y - 0.8, `+${ev.valor} na carga`, "#fbbf24"); }
       else if (ev.tipo === "entregou") { som.moeda(); texto(j!.x, SUPERFICIE - 1.4, `+${ev.valor}`, CORES_JOGADORES[ev.jogador % 8]); }
       else if (ev.tipo === "ferido") { som.explosao(0.4); if (humano) ganchos.vibrarLocal(ev.jogador, 120); texto(j!.x, j!.y - 1, ev.por === "tubarao" ? "Mordida! −30 O₂" : "Queimou! −18 O₂", "#f87171"); }
-      else if (ev.tipo === "afogou") { som.morte(); ganchos.morte(ev.jogador); faixa = { texto: `${vagas[ev.jogador].nome} ficou sem ar!`, cor: CORES_JOGADORES[ev.jogador % 8], t: 0 }; }
+      else if (ev.tipo === "afogou") { som.morte(); ganchos.morte(ev.jogador); faixa = { texto: `${nomeDaVagaJogo(vagas,ev.jogador)} ficou sem ar!`, cor: CORES_JOGADORES[ev.jogador % 8], t: 0 }; }
       else if (ev.tipo === "impulso") { for (let k = 0; k < 5; k++) bolhas.push({ x: j!.x - j!.olhando * 0.6, y: j!.y + (Math.random() - 0.5) * 0.4, t: 0, r: 0.1 + Math.random() * 0.1 }); }
     }
   }
@@ -111,7 +114,9 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       const fim = () => ({ vencedor: e.vencedor, pontos: e.jogadores.map(j => j.pontos) });
       if (e.terminado) return fim();
       capturar(e);
+      const alertas=e.jogadores.map(j=>e.modo==="pescaria"?j.tensao>.75:j.oxigenio<=O2_MAX*.30);
       passoPescaria(e, entradas);
+      if(e.jogadores.some((j,k)=>!vagas[k]?.bot&&!alertas[k]&&(e.modo==="pescaria"?j.tensao>.75:j.oxigenio<=O2_MAX*.30))){som.alerta();e.jogadores.forEach((j,k)=>{if(!vagas[k]?.bot&&!alertas[k]&&(e.modo==="pescaria"?j.tensao>.75:j.oxigenio<=O2_MAX*.30))ganchos.vibrarLocal(k,60);});}
       efeitosDoPasso(e);
       if (pendentes.length < 400) pendentes.push(...e.eventos);
       return e.terminado ? fim() : null;
@@ -153,6 +158,9 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
         ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 2;
         for (const a of e.arpoes) { ctx.beginPath(); ctx.moveTo((a.x - Math.sign(a.vx) * 0.7) * t, a.y * t); ctx.lineTo(a.x * t, a.y * t); ctx.stroke(); }
       }
+      const marcas:MarcaPesca[]=[],bloqueios:CaixaPesca[]=[];
+      if(e.jogadores.length===1)bloqueios.push({x:w/2,y:19,largura:Math.min(w,200),altura:26});
+      if(faixa&&faixa.t<2){ctx.font=`900 ${Math.max(16,t*1.1)}px system-ui`;bloqueios.push({x:w/2,y:h*.4,largura:Math.min(w,ctx.measureText(faixa.texto).width+8),altura:Math.max(20,t*1.3)});}
       // Jogadores.
       e.jogadores.forEach((j, k) => {
         const cor = CORES_JOGADORES[k % 8];
@@ -174,10 +182,7 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
           ctx.strokeStyle = j.tensao > 0.75 ? "#ef4444" : "rgba(255,255,255,.85)"; ctx.lineWidth = 1;
           ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo((px + ax) / 2 + (1 - j.tensao) * t * .34, (py + ay) / 2 + (1 - j.tensao) * t, ax, ay); ctx.stroke();
           if (j.peixe === null) { ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, ay + t * 0.15, t * 0.15, 0, Math.PI); ctx.stroke(); ctx.fillStyle = "#f43f5e"; ctx.fillRect(bx - 2, ay - 2, 4, 4); }
-          else {
-            ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(bx - t, by - t * 2.6, t * 2, 6);
-            ctx.fillStyle = j.tensao > 0.75 ? "#ef4444" : j.tensao > 0.45 ? "#facc15" : "#22c55e"; ctx.fillRect(bx - t, by - t * 2.6, t * 2 * Math.min(1, j.tensao), 6);
-          }
+          marcas.push({id:j.id,x:bx,y:by-t*1.6,cor,profundidade:Math.max(0,alvo.y-SUPERFICIE),valor:j.tensao,modo:"pescaria",fisgado:j.peixe!==null,carga:0,voltando:false});
         } else {
           if (j.voltaEm > e.passo) ctx.globalAlpha = 0.35;
           const sx = pos.x * t, sy = pos.y * t, d = j.olhando;
@@ -189,11 +194,7 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
             if (Math.random() < 0.08 && j.y > SUPERFICIE + 0.5) bolhas.push({ x: j.x - d * 0.8, y: j.y, t: 0, r: 0.08 + Math.random() * 0.08 });
           }
           ctx.globalAlpha = 1;
-          // Oxigênio e carga.
-          const o = j.oxigenio / O2_MAX;
-          ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(sx - t * 0.8, sy - t * 1.15, t * 1.6, 5);
-          ctx.fillStyle = o > 0.5 ? "#38bdf8" : o > 0.25 ? "#facc15" : "#ef4444"; ctx.fillRect(sx - t * 0.8, sy - t * 1.15, t * 1.6 * Math.max(0, o), 5);
-          if (j.carga > 0) { ctx.fillStyle = "#fde68a"; ctx.font = `800 ${Math.max(9, t * 0.4)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(`💰${j.carga}`, sx, sy - t * 1.6); }
+          marcas.push({id:j.id,x:sx,y:sy-t*1.2,cor,profundidade:pos.y-SUPERFICIE,valor:j.oxigenio/O2_MAX,modo:"mergulho",fisgado:false,carga:j.carga,voltando:j.voltaEm>e.passo});
           if (comemora) { ctx.font = `${t}px system-ui`; ctx.fillText("🏆", sx, sy - t * 2.2); }
         }
       });
@@ -207,9 +208,11 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       for (let k = textos.length - 1; k >= 0; k--) {
         const x = textos[k]; x.t += dt;
         if (x.t > 1.3) { textos.splice(k, 1); continue; }
-        ctx.globalAlpha = 1 - x.t / 1.3; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.strokeText(x.texto, x.x * t, (x.y - x.t) * t); ctx.fillStyle = x.cor; ctx.fillText(x.texto, x.x * t, (x.y - x.t) * t);
+        ctx.globalAlpha = 1 - x.t / 1.3; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.6)"; const l=Math.min(w-4,ctx.measureText(x.texto).width),px=Math.max(l/2+2,Math.min(w-l/2-2,x.x*t)),py=Math.max(8,Math.min(h-8,(x.y-x.t)*t));ctx.strokeText(x.texto,px,py,l); ctx.fillStyle = x.cor; ctx.fillText(x.texto,px,py,l);
       }
       ctx.globalAlpha = 1;
+      const rotulos=desenharRotulosPesca(ctx,marcas,vagas,w,h,bloqueios);
+      canvas.dataset.rotulos=String(rotulos.caixas.length);canvas.dataset.sobreposicoes=String(rotulos.sobreposicoes);canvas.dataset.fora=String(rotulos.caixas.filter(c=>c.x-c.largura/2<0||c.x+c.largura/2>w||c.y-c.altura/2<0||c.y+c.altura/2>h).length);
       if (e.jogadores.length === 1) {
         ctx.fillStyle = "rgba(15,23,42,.75)"; ctx.fillRect(w / 2 - 100, 6, 200, 26);
         ctx.fillStyle = "#e2e8f0"; ctx.fillText(`Meta: ${e.jogadores[0].pontos}/${META_SOLO[e.modo]} pontos`, w / 2, 19);
@@ -225,7 +228,7 @@ export function criarMotorPescaria(caixa: HTMLDivElement, vagas: VagaJogo[], mod
       if (!e) return { tempo: 0, jogadores: [] };
       return {
         tempo: Math.max(0, Math.ceil((TEMPO - e.passo) / 60)),
-        alerta: e.modo === "mergulho" && e.jogadores.some((j, k) => !vagas[k]?.bot && j.oxigenio < 25),
+        alerta: e.jogadores.some((j,k)=>!vagas[k]?.bot&&(e.modo==="mergulho"?j.oxigenio<=O2_MAX*.30:j.tensao>.75)),
         jogadores: e.jogadores.map(j => ({
           vivo: j.voltaEm <= e.passo,
           texto: e.modo === "pescaria" ? `🐟 ${j.capturas} · ${j.pontos} pts` : `O₂ ${Math.max(0, Math.round(j.oxigenio))} · 💰${j.carga} · ${j.pontos} pts`,
