@@ -1,3 +1,4 @@
+import { CLIMAS_BOMBARDEIO, FLASH_BOMBARDEIO_DURACAO, FUNDO_BOMBARDEIO_TAM, luzExplosaoBombardeio, pixelsClimaBombardeio } from "../../components/games/jogos/bombas/luzBombardeio.ts";
 import { novaCampanha, passoCampanha, entrarCampanha, ETAPAS_CAMPANHA } from "./campanhaBombas.ts";
 import { PassadaBombas } from "./passadaBombas.ts";
 import { test } from "node:test";
@@ -450,4 +451,14 @@ test("campanha apresenta quatro espécies e chefes das três regiões", () => {
   const tipos = new Set<string>();
   for (let i = 0; i < 9; i++) { const e = novaCampanha(["P1"], [0], i); e.campanha!.inimigos.forEach(o => tipos.add(o.tipo)); if (i % 3 === 2) assert.equal(e.campanha!.inimigos[0].aspecto, Math.floor(i / 3)); }
   assert.deepEqual([...tipos].sort(), ["cauteloso", "cacador", "chefe", "patrulha", "saltador"].sort());
+});
+
+
+test("Bombardeio: climas distintos e determinísticos, clarão visual finito e limitado",()=>{
+ const climas=(["fabrica","gelo","vulcao"] as const).map(b=>{
+ const px=pixelsClimaBombardeio(b);assert.equal(px.length,FUNDO_BOMBARDEIO_TAM**2*4);assert.deepEqual(px,pixelsClimaBombardeio(b));assert.ok(CLIMAS_BOMBARDEIO[b].exposicao<=1);return px;
+ });
+ assert.notDeepEqual(climas[0],climas[1]);assert.notDeepEqual(climas[1],climas[2]);assert.notDeepEqual(climas[0],climas[2]);
+ assert.equal(luzExplosaoBombardeio(0,10),0);assert.equal(luzExplosaoBombardeio(NaN,10),0);assert.ok(luzExplosaoBombardeio(FLASH_BOMBARDEIO_DURACAO,100)<=7);
+ assert.ok(luzExplosaoBombardeio(.08,8)<luzExplosaoBombardeio(.20,8));
 });

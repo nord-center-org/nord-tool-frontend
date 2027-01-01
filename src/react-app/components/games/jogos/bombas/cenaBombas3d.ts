@@ -1,3 +1,7 @@
+import { criarNordRender } from "../../render/nordRender";
+import { ControleQualidade, chaveAparelho, PERFIS, type NivelQualidade } from "../../render/qualidadeNordRender";
+import { criarPosNordRender } from "../../render/posNordRender";
+import { CLIMAS_BOMBARDEIO, FLASH_BOMBARDEIO_DURACAO, FUNDO_BOMBARDEIO_TAM, luzExplosaoBombardeio, pixelsClimaBombardeio } from "./luzBombardeio";
 import { NOME_BOMBAS } from "@/react-app/utils/games/nomeBombas";
 import { criarMontariaBombas3d } from "./montariaBombas3d";
 import { posicaoRevanche } from "@/react-app/utils/games/bombas";
@@ -17,26 +21,38 @@ const PALETAS = {
 
 /** Cena 3D original com personagens articulados. Se WebGL falhar, o motor continua em Canvas 2D. */
 export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
-  let renderer: THREE.WebGLRenderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" }); }
-  catch { return null; }
-  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.3;
+  const candidatoNord = criarNordRender({ antialias: true, alpha: false, powerPreference: "low-power", orcamentoPixels: 1_130_000 });
+  if (!candidatoNord) return null;
+  const nord = candidatoNord, renderer = nord.renderer, tela = nord.tela;
   renderer.domElement.className = "rounded-2xl ring-1 ring-white/10 shadow-2xl";
   renderer.domElement.style.marginTop = "52px";
   renderer.domElement.setAttribute("aria-label", "Arena 3D do " + NOME_BOMBAS);
   renderer.domElement.setAttribute("role", "img");
   caixa.appendChild(renderer.domElement);
-  let disponivel = true;
-  const perdeuContexto = (ev: Event) => { ev.preventDefault(); disponivel = false; renderer.domElement.style.display = "none"; };
-  renderer.domElement.addEventListener("webglcontextlost", perdeuContexto);
+  let desmontado = false;
   const cena = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 100);
-  cena.add(new THREE.HemisphereLight("#e9f8ff", "#5c4968", 2.2));
-  const luz = new THREE.DirectionalLight("#fff2d6", 3.3); luz.position.set(-5, 14, 8); cena.add(luz);
-  const recorte = new THREE.DirectionalLight("#a9e7ff", 1.7); recorte.position.set(8, 7, -7); cena.add(recorte);
+  const ambiente = new THREE.HemisphereLight(), luz = new THREE.DirectionalLight(), recorte = new THREE.DirectionalLight();
+  cena.add(ambiente, luz, luz.target, recorte, recorte.target);
+  nord.sombrear(luz, 28, 1024);
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+  const pos = criarPosNordRender(nord, cena, camera, "media", { cor: "neutro", vinheta: { forca: .08, suavidade: .48 }, bloom: { forca: .16, raio: .23, limiar: .94 } });
+  const flashes = Array.from({ length: 4 }, () => { const luz = new THREE.PointLight("#ffb45c", 0, 4, 2); cena.add(luz); return { luz, restante: 0, tamanho: 0 }; });
+  const limparFlashes = () => flashes.forEach(f => { f.restante = 0; f.luz.intensity = 0; });
+  const perdeuContexto = (ev: Event) => { ev.preventDefault(); tela.style.display = "none"; limparFlashes(); };
+  const voltouContexto = () => { renderer.shadowMap.needsUpdate = true; limparFlashes(); };
+  tela.addEventListener("webglcontextlost", perdeuContexto); tela.addEventListener("webglcontextrestored", voltouContexto);
+  let storage: Storage | null = null;
+  try { storage = window.localStorage; } catch { /* opcional */ }
+  let nivel: NivelQualidade = "media";
+  const aplicarNivel = (n: NivelQualidade) => {
+    nivel = n; const p = PERFIS[n];
+    nord.definirPerfil({ ...p, orcamentoPixels: Math.min(1_130_000, p.orcamentoPixels), mapaSombra: Math.min(1024,p.mapaSombra) }, cena);
+    flashes.forEach(f => f.luz.visible = n !== "baixa");
+    pos.definirNivel(n); renderer.shadowMap.needsUpdate = true; tela.dataset.qualidade = n;
+  };
+  const qualidade = new ControleQualidade(storage, chaveAparelho(navigator.userAgent, screen.width, screen.height, window.devicePixelRatio || 1), aplicarNivel);
+  aplicarNivel(qualidade.nivel);
   const geometrias: THREE.BufferGeometry[] = [], materiais: THREE.Material[] = [], texturas: THREE.Texture[] = [];
   const padrao = (cor: string, extra: THREE.MeshStandardMaterialParameters = {}) => {
     const m = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.7, ...extra }); materiais.push(m); return m;
@@ -115,15 +131,26 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
   const bombasLivres: { grupo: THREE.Group; corpo: THREE.Mesh; arco: THREE.Mesh; brilho: THREE.Mesh }[] = [];
   const itens = new Map<string, THREE.Object3D>();
   const texturaItens = new Map<PowerUp, THREE.SpriteMaterial>();
-  let chaveMapa = "", tempo = 0, largura = 0, altura = 0;
+  let chaveMapa = "", tempo = 0, climaAtual = "";
+  const fundos = new Map<Estado["bioma"], THREE.DataTexture>();
+  function aplicarClima(e: Estado) {
+    const chave = `${e.bioma}/${e.largura}/${e.altura}`; if (climaAtual === chave) return; climaAtual = chave;
+    const c = CLIMAS_BOMBARDEIO[e.bioma];
+    ambiente.color.set(c.ambiente); ambiente.groundColor.set(c.terra); ambiente.intensity = c.luz;
+    luz.color.set(c.principal); luz.intensity = c.forca; luz.position.set(e.largura/2-9,18,e.altura/2+7); luz.target.position.set(e.largura/2,0,e.altura/2);
+    recorte.color.set(c.recorte); recorte.intensity = c.fill; recorte.position.set(e.largura/2+8,10,e.altura/2-8); recorte.target.position.copy(luz.target.position);
+    nord.sombrear(luz, Math.max(e.largura,e.altura)*1.65,1024); renderer.toneMappingExposure=c.exposicao;
+    let fundo=fundos.get(e.bioma); if(!fundo){fundo=new THREE.DataTexture(pixelsClimaBombardeio(e.bioma),FUNDO_BOMBARDEIO_TAM,FUNDO_BOMBARDEIO_TAM,THREE.RGBAFormat);fundo.colorSpace=THREE.SRGBColorSpace;fundo.minFilter=fundo.magFilter=THREE.LinearFilter;fundo.needsUpdate=true;fundos.set(e.bioma,fundo);}
+    cena.background=fundo; tela.dataset.clima=c.nome; renderer.shadowMap.needsUpdate=true;
+  }
   let recursosMapa: { destruir: () => void }[] = [];
   function limparMapa() { piso.clear(); recursosMapa.forEach(r => r.destruir()); recursosMapa = []; }
   function montarMapa(e: Estado) {
-    limparMapa(); const p = PALETAS[e.bioma]; cena.background = new THREE.Color(p.fundo);
+    limparMapa(); const p = PALETAS[e.bioma]; aplicarClima(e);
     const cores = [...p.piso, p.parede, p.topo, p.caixa, p.friso, p.base];
     const mats = cores.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
     mats.forEach(m => recursosMapa.push({ destruir: () => m.dispose() }));
-    const lotes = mats.map(m => { const l = new THREE.InstancedMesh(cubo, m, 600); l.count = 0; l.frustumCulled = false; piso.add(l); return l; });
+    const lotes = mats.map((m,i) => { const l = new THREE.InstancedMesh(cubo, m, 600); l.count = 0; l.frustumCulled = false; l.castShadow=i>=2&&i<=5; l.receiveShadow=true; piso.add(l); return l; });
     const por = (i: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, giro = 0) => { const l = lotes[i]; instanciar(l, l.count++, x, y, z, sx, sy, sz, giro); };
     por(6, e.largura / 2, -0.25, e.altura / 2, e.largura + 0.6, 0.5, e.altura + 0.6);
     for (let y = 0; y < e.altura; y++) for (let x = 0; x < e.largura; x++) {
@@ -141,6 +168,7 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
       }
     }
     lotes.forEach(l => { l.instanceMatrix.needsUpdate = true; recursosMapa.push({ destruir: () => l.dispose() }); });
+    renderer.shadowMap.needsUpdate=true;
   }
   function criarBomba(dono: number, remota: boolean) {
     const livre = bombasLivres.findIndex(b => b.grupo.userData.dono === dono && b.grupo.userData.remota === remota);
@@ -164,13 +192,18 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
     const m = new THREE.SpriteMaterial({ map: tx }); materiais.push(m); texturaItens.set(tipo, m); return m;
   }
   return {
-    disponivel: () => disponivel,
+    disponivel: () => !desmontado && !nord.contextoPerdido(),
     eventos(e: Estado, eventos: Evento[]) {
       for (const ev of eventos) {
         if (ev.tipo === "morte") personagens[ev.jogador]?.reagir("morte");
         if (ev.tipo === "powerup" || ev.tipo === "moeda") personagens[ev.jogador]?.reagir("item");
         if (ev.tipo === "bomba") {
           const b = e.bombas.find(b => b.x === ev.x && b.y === ev.y); if (b) personagens[b.dono]?.reagir("bomba");
+        }
+        if (ev.tipo === "explosao") {
+          const f=flashes.reduce((a,b)=>a.restante<=b.restante?a:b);
+          f.restante=FLASH_BOMBARDEIO_DURACAO; f.tamanho=ev.tamanho;
+          f.luz.color.set(CLIMAS_BOMBARDEIO[e.bioma].flash); f.luz.position.set(ev.x+.5,1.3,ev.y+.5);
         }
         if (ev.tipo === "explosao" || ev.tipo === "caixa") {
           for (let i = 0; i < (ev.tipo === "explosao" ? 16 : 8) && faiscas.length < 240; i++) {
@@ -180,12 +213,14 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
         }
       }
     },
-    reiniciar() { faiscas = []; chaveMapa = ""; movimentoRevanche.fill(undefined); bombas.forEach(b => { b.grupo.visible = false; bombasLivres.push(b); }); bombas.clear(); },
+    reiniciar() { limparFlashes(); faiscas = []; chaveMapa = ""; movimentoRevanche.fill(undefined); bombas.forEach(b => { b.grupo.visible = false; bombasLivres.push(b); }); bombas.clear(); },
     desenhar(e: Estado, anteriores: { x: number; y: number }[], alfa: number, dt: number, fase: FasePartida, vencedor: number | null, reduzir: boolean) {
-      tempo += dt;
+      if (desmontado || nord.contextoPerdido()) { tela.style.display="none"; return false; }
+      tempo += dt; qualidade.registrar(dt*1000,!document.hidden);
       const box = caixa.getBoundingClientRect();
       const w = Math.max(1, Math.floor(box.width - 24)), h = Math.max(1, Math.floor(box.height - 76));
-      if (w !== largura || h !== altura) { largura = w; altura = h; renderer.setSize(w, h); }
+      if(nord.ajustar(w,h,dt*1000))pos.redimensionar(w,h);
+      tela.style.width=w+"px"; tela.style.height=h+"px";
       const vistaH = Math.max(e.largura / (w / h), e.altura * 0.82 + 2.6) * 1.07;
       camera.left = -vistaH * w / h / 2; camera.right = -camera.left; camera.top = vistaH / 2; camera.bottom = -camera.top;
       camera.position.set(e.largura / 2, 20, e.altura / 2 + 14); camera.lookAt(e.largura / 2, 0.2, e.altura / 2); camera.updateProjectionMatrix();
@@ -305,14 +340,19 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
       particulas.count = reduzir ? 0 : faiscas.length;
       faiscas.forEach((p, i) => { const s = 0.065 * p.vida / p.total; instanciar(particulas, i, p.x, p.y, p.z, s, s, s); });
       particulas.instanceMatrix.needsUpdate = true;
-      renderer.render(cena, camera);
+      let ativos=0;
+      for(const f of flashes){f.restante=Math.max(0,f.restante-Math.max(0,Math.min(dt,.25)));f.luz.intensity=reduzir||nivel==="baixa"?0:luzExplosaoBombardeio(f.restante,f.tamanho);if(f.luz.intensity>0)ativos++;}
+      tela.dataset.flashes=String(ativos);
+      const ok=!renderer.getContext().isContextLost()&&pos.desenhar();
+      tela.style.display=ok?"block":"none";return ok;
     },
     destruir() {
-      renderer.domElement.removeEventListener("webglcontextlost", perdeuContexto);
+      if(desmontado)return; desmontado=true;
+      tela.removeEventListener("webglcontextlost", perdeuContexto); tela.removeEventListener("webglcontextrestored", voltouContexto);
       limparMapa(); personagens.forEach(p => p.destruir()); montarias.forEach(m => m.destruir()); bombas.forEach(b => b.arco.geometry.dispose()); bombasLivres.forEach(b => b.arco.geometry.dispose());
       [chamas, nucleos, avisos, particulas].forEach(m => m.dispose());
       geometrias.forEach(g => g.dispose()); materiais.forEach(m => m.dispose()); texturas.forEach(t => t.dispose());
-      renderer.dispose(); renderer.domElement.remove();
+      fundos.forEach(t=>t.dispose()); fundos.clear(); pos.destruir(); nord.destruir(); renderer.forceContextLoss();
     },
   };
 }

@@ -13,6 +13,7 @@ import { som } from "../../audio/sintetizador";
 import { CORES_JOGADORES, folhaDoCorpo } from "../../central/sprites";
 import { BIOMAS, NOME_ITEM, desenharBlocos, desenharBomba, desenharChama, desenharChao, desenharItem, desenharJogador, desenharMoeda, desenharQueda } from "./desenho";
 import { criarCenaBombas3d } from "./cenaBombas3d";
+import { escalaPorOrcamento } from "../../render/nordRender";
 
 /**
  * Motor do Bombardeio (canvas 2D): arena em grade com bombas, chamas, itens, moedas e os corpos animados.
@@ -204,18 +205,15 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const e = estado;
       if (!e) return;
-      const usar3d = !!cena?.disponivel();
+      const usar3d = !!cena?.disponivel() && cena.desenhar(e, anteriores, alfa, dt, fase, vencedor, reduzirMovimento);
       canvas.style.display = usar3d ? "none" : "block";
       canvas.setAttribute("aria-hidden", String(usar3d));
-      if (usar3d) {
-        cena!.desenhar(e, anteriores, alfa, dt, fase, vencedor, reduzirMovimento);
-        return;
-      }
+      if (usar3d) return;
       tempoTotal += dt;
       const box = caixa.getBoundingClientRect();
-      const d = Math.min(2, window.devicePixelRatio || 1);
       const t = Math.max(1, Math.floor(Math.min((box.width - 24) / e.largura, (box.height - 76) / e.altura)));
       const w = t * e.largura, h = t * e.altura;
+      const d=escalaPorOrcamento(w,h,window.devicePixelRatio||1,2_000_000,2);
       if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) {
         canvas.width = Math.round(w * d);
         canvas.height = Math.round(h * d);
