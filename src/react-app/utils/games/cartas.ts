@@ -133,8 +133,8 @@ function embaralhar<T>(l: T[], s: () => number): T[] {
   return l;
 }
 
-export function novaPartidaCartas(o: { modo: ModoCartas; semente: number; jogadores: { bot: Dificuldade | null; nome?: string }[]; botsSozinho?: Dificuldade }): EstadoCartas {
-  const sorteio = rng(o.semente);
+export function novaPartidaCartas(o: { modo: ModoCartas; semente: number; jogadores: { bot: Dificuldade | null; nome?: string }[]; botsSozinho?: Dificuldade; sorteioPrivado?:()=>number }): EstadoCartas {
+  const sorteio = o.sorteioPrivado??rng(o.semente);
   const lista = o.jogadores.map((j, i) => ({ bot: j.bot, interno: false, nome: j.nome ?? `P${i + 1}` }));
   // Sozinho: 3 bots completam a mesa.
   if (lista.length === 1) lista.push({ bot: o.botsSozinho ?? "medio", interno: true, nome: "Rival" });
