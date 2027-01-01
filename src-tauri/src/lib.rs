@@ -11,6 +11,7 @@ mod explorador;
 mod explorador_acoes;
 mod paleta;
 mod ponte;
+mod tar_seguro;
 
 pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
 use tauri::WindowEvent;
@@ -86,7 +87,8 @@ pub fn run() {
             compactados::compactados_menu_ligado,
             compactados::compactados_menu,
             compactados::compactados_compactar,
-            compactados::compactados_testar
+            compactados::compactados_testar,
+            compactados::compactados_parar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");
