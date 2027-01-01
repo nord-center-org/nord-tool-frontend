@@ -60,6 +60,7 @@ src/react-app/utils/games/mineracao.test.ts
 src/react-app/utils/games/kart.test.ts
 src/react-app/utils/games/nomesPartida.test.ts
 src/react-app/utils/games/tanques.test.ts
+src/react-app/components/games/jogos/tanques/luzTanques.test.ts
 src/react-app/utils/games/caos.test.ts
 src/react-app/utils/games/fps.test.ts
 src/react-app/utils/games/cozinha.test.ts
