@@ -69,6 +69,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/hardware": "No NordTool para Windows, as peças do computador, os discos e os programas instalados, só lendo, com exportação em HTML e CSV.",
   "/ferramentas/fixar-topo": "No NordTool para Windows, Win + Ctrl + T deixa a janela da frente sempre por cima das outras, e o mesmo atalho solta.",
   "/ferramentas/saude-pc": "No NordTool para Windows, disco, inicialização, atualizações e Defender numa tela, com o que pede atenção e o que fazer, só olhando.",
+  "/ferramentas/teste-rede": "No NordTool para Windows, o ping até o roteador, o DNS e a internet, com o diagnóstico de onde a conexão para.",
   "/ferramentas/wifi": "No NordTool para Windows, as redes Wi-Fi ao redor com sinal, canal e segurança, e o canal menos disputado, só olhando.",
   "/ferramentas/editor-pdf": "Abre PDFs do aparelho para reorganizar páginas, inserir imagens de assinatura e baixar uma cópia.",
   "/ferramentas/editor-imagem": "O editor de imagens (camadas, pincel, formas, texto, recorte e ajustes) para abrir uma imagem do aparelho, editar e baixar.",
@@ -703,6 +704,14 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Quatro áreas", texto: "Disco, inicialização, atualizações e Defender aparecem com Tudo certo, Atenção ou Sem dados, e uma frase do que fazer. Funciona só no NordTool para Windows." },
       { titulo: "Só olha", texto: "A tela não muda nada no computador. Conferir de novo lê tudo outra vez, por exemplo depois de reiniciar." },
       ajudaNoCanto("Saúde do PC"),
+    ],
+  },
+  "/ferramentas/teste-rede": {
+    titulo: "Teste de rede",
+    passos: [
+      { titulo: "Testar agora", texto: "O teste mede o ping até o seu roteador, o servidor de DNS e um endereço público, e o tempo para achar um site. Leva alguns segundos e só funciona no NordTool para Windows." },
+      { titulo: "O diagnóstico", texto: "A frase diz onde a conexão para: Wi-Fi ou cabo, roteador, provedor ou DNS. Os últimos testes ficam guardados só neste aparelho." },
+      ajudaNoCanto("Teste de rede"),
     ],
   },
   "/ferramentas/wifi": {
