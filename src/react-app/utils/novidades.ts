@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-teste-de-rede",
+    data: "2027-01-01",
+    titulo: "Teste de rede no Windows",
+    texto: "No NordTool para Windows, Ferramentas → Teste de rede mede o ping até o roteador, o DNS e a internet e diz onde a conexão para. Os últimos testes ficam só no seu aparelho.",
+    onde: { rotulo: "Ferramentas → Teste de rede", caminho: "/ferramentas/teste-rede" },
+  },
+  {
     id: "2027-01-01-analisador-de-wifi",
     data: "2027-01-01",
     titulo: "Analisador de Wi-Fi no Windows",

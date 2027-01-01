@@ -14,6 +14,7 @@ mod hardware;
 mod inventario;
 mod paleta;
 mod ponte;
+mod rede;
 mod saude;
 mod wifi;
 
@@ -98,7 +99,8 @@ pub fn run() {
             hardware::hardware_ler,
             inventario::inventario_ler,
             saude::saude_ler,
-            wifi::wifi_ler
+            wifi::wifi_ler,
+            rede::rede_diagnosticar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

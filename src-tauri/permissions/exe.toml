@@ -131,3 +131,8 @@ commands.allow = ["saude_ler"]
 identifier = "allow-wifi"
 description = "Lê, só para mostrar, as redes Wi-Fi ao redor com sinal, canal e segurança, sem conectar nem mudar nada."
 commands.allow = ["wifi_ler"]
+
+[[permission]]
+identifier = "allow-rede"
+description = "Mede o ping até o roteador, o DNS e um endereço público, e o tempo para resolver um nome, no teste de rede. Não muda nada na rede."
+commands.allow = ["rede_diagnosticar"]
