@@ -1,7 +1,7 @@
 import {
   AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Briefcase, CalendarDays, Camera, ClipboardCheck, Dumbbell,
   FileCheck, FileSpreadsheet, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LifeBuoy, Map, Megaphone,
-  Cpu, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Music, Network, NotebookPen, Package, PiggyBank, Pin, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wifi, Wrench, type LucideIcon,
+  Cpu, Film, FolderOpen, Gauge, HardDrive, HeartPulse, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, Ruler, Shapes, Signpost, Sparkles, TrendingUp, UserCircle, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -30,6 +30,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/mapas-mentais", label: "Mapas mentais", icon: Network },
       { path: "/ferramentas/editor-pdf", label: "Editor de PDF", icon: FileText },
       { path: "/ferramentas/visualizador-office", label: "Visualizador de Office", icon: FileSpreadsheet, busca: "abrir word excel powerpoint docx xlsx xls ods csv pptx documento planilha apresentação slides ler" },
+      { path: "/ferramentas/visualizador-dxf", label: "Visualizador DXF", icon: PenTool, busca: "dxf planta cad autocad zwcad desenho camadas medir distância área obra projeto" },
       { path: "/ferramentas/editor-imagem", label: "Editor de imagem", icon: ImagePlus },
       { path: "/ferramentas/editor-video", label: "Editor de vídeo", icon: Film },
       { path: "/ferramentas/editor-audio", label: "Editor de áudio", icon: AudioLines },
