@@ -8,7 +8,7 @@
  * - Asteroides: pontos por quebrar (grandes se partem em menores) em 90 s.
  * - Coleta: juntar mais cristais em 90 s.
  */
-import { rng, type Dificuldade, type Entrada } from "./bombas.ts";
+import { DIRECOES, rng, type Dificuldade, type Entrada } from "./bombas.ts";
 
 export const W = 32;
 export const H = 18;
@@ -159,6 +159,17 @@ function decidirBot(e: EstadoEspacial, n: Nave): { giro: -1 | 0 | 1; acelera: bo
 
 // ---------------------------------------------------------------- passo
 
+/** Controle de nave: os dois eixos preservam giro e aceleração/freio simultâneos.
+ * Pacotes legados sem vetor permanecem equivalentes ao direcional digital.
+ * O vetor passa pela zona morta do adaptador/controle, aqui só validamos/clampamos.
+ */
+export function entradaEspacial(ent: Entrada) {
+  const d=ent.direcao?DIRECOES[ent.direcao]:[0,0];
+  const finito=(v:unknown,base:number)=>typeof v==="number"&&Number.isFinite(v)?Math.max(-1,Math.min(1,v)):base;
+  const x=finito(ent.eixoX,d[0]),y=finito(ent.eixoY,d[1]);
+  return {giro:x,empuxo:ent.a?1:Math.max(0,-y),freio:Math.max(0,y),atira:ent.b===true};
+}
+
 export function passoEspacial(e: EstadoEspacial, entradas: Entrada[]) {
   e.eventos = [];
   if (e.terminado) return;
@@ -167,21 +178,19 @@ export function passoEspacial(e: EstadoEspacial, entradas: Entrada[]) {
   for (const n of e.naves) {
     n.recarga = Math.max(0, n.recarga - 1);
     if (e.passo < n.explodidaAte || n.terminouEm !== null) continue;
-    let giro: -1 | 0 | 1 = 0, acelera = false, freia = false, atira = false;
-    if (n.bot) ({ giro, acelera, freia, atira } = decidirBot(e, n));
-    else {
-      const ent = entradas[n.id] ?? { direcao: null, a: false, b: false };
-      giro = ent.direcao === "esquerda" ? -1 : ent.direcao === "direita" ? 1 : 0;
-      acelera = ent.a || ent.direcao === "cima";
-      freia = ent.direcao === "baixo";
-      atira = ent.b && !n.bAnterior;
-      n.bAnterior = ent.b;
+    let giro=0,empuxo=0,freio=0,atira=false;
+    if(n.bot){
+      const decisao=decidirBot(e,n);giro=decisao.giro;empuxo=decisao.acelera?1:0;freio=decisao.freia?1:0;atira=decisao.atira;
+    }else{
+      const ent=entradas[n.id]??{direcao:null,a:false,b:false};
+      const comando=entradaEspacial(ent);giro=comando.giro;empuxo=comando.empuxo;freio=comando.freio;
+      atira=comando.atira&&!n.bAnterior;n.bAnterior=ent.b;
     }
     const tonta = e.passo < n.atordoadaAte;
     if (!tonta) {
       n.ang += giro * GIRO;
-      if (acelera) { n.vx += Math.cos(n.ang) * EMPUXO; n.vy += Math.sin(n.ang) * EMPUXO; }
-      if (freia) { n.vx *= 0.96; n.vy *= 0.96; }
+      if (empuxo > 0) { n.vx += Math.cos(n.ang) * EMPUXO * empuxo; n.vy += Math.sin(n.ang) * EMPUXO * empuxo; }
+      if (freio > 0) { const fator=freio===1?.96:Math.pow(.96,freio);n.vx*=fator;n.vy*=fator; }
       if (atira && n.recarga === 0) {
         n.recarga = 24;
         e.tiros.push({ x: n.x + Math.cos(n.ang) * 0.5, y: n.y + Math.sin(n.ang) * 0.5, vx: Math.cos(n.ang) * 0.5 + n.vx, vy: Math.sin(n.ang) * 0.5 + n.vy, vida: 40, dono: n.id });

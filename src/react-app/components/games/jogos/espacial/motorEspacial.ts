@@ -3,6 +3,7 @@ import type { Entrada } from "@/react-app/utils/games/bombas";
 import { H, SETORES, VOLTAS, W, novaPartidaEspacial, passoEspacial, pontosEspacial, type EstadoEspacial, type EventoEspacial, type ModoEspacial, type Setor } from "@/react-app/utils/games/espacial";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
+import { quadroEspacialValido, eventosEspaciaisValidos } from "./validarSpaceRun";
 import { criarCenaSpaceRun } from "./CenaSpaceRun";
 import { amostrarMovimentoEspacial } from "./movimentoSpaceRun";
 import { EfeitosSpaceRun, nivelEfeitosEspaciais } from "./efeitosSpaceRun";
@@ -207,12 +208,15 @@ export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], mod
     quadro() { return estado ? serializar({ ...estado, eventos: [] }) : null; },
     tirarEventos() { const l = pendentes.map(x => serializar(x)); pendentes = []; return l; },
     aplicar(s: unknown, eventos: unknown[]) {
-      const e = desserializar(s) as EstadoEspacial | null;
-      if (!e || !Array.isArray(e.naves)) return;
-      if (estado && e.passo < estado.passo) { palco?.reiniciar(); efeitos.limpar(); rastro.length = 0; faixa = null; }
-      anteriores = (estado && e.passo >= estado.passo ? estado : e).naves.map(n => ({ x: n.x, y: n.y }));
+      const quadro = desserializar(s);
+      if (!quadroEspacialValido(quadro, modo, setor, vagas.length)) return;
+      const anterior=estado;
+      // O espelho só desenha o estado serializado; não executa passoEspacial nem sorteio.
+      const e = quadro as EstadoEspacial;
+      if (anterior && e.passo < anterior.passo) { palco?.reiniciar(); efeitos.limpar(); rastro.length = 0; faixa = null; }
+      anteriores = (anterior && e.passo >= anterior.passo ? anterior : e).naves.map(n => ({ x: n.x, y: n.y }));
       estado = e;
-      e.eventos = eventos.map(x => desserializar(x)) as EventoEspacial[];
+      e.eventos = anterior && e.passo===anterior.passo ? [] : eventosEspaciaisValidos(eventos.map(x => desserializar(x)), vagas.length, setor);
       efeitosDoPasso(e);
     },
   };
