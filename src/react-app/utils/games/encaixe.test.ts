@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ALTURA, ESCONDIDAS, LARGURA, LIXO, META_SPRINT, TIPOS, alturaDeQueda, ataqueDe, cabe, girar, melhorEncaixe, novaPartidaEncaixe, notaDaGrade, passoEncaixe,
+  ALTURA, ESCONDIDAS, LARGURA, LIXO, META_SPRINT, TIPOS, alturaDeQueda, ataqueDe, cabe, girar, indicesEncaixeVisiveis, melhorEncaixe, novaPartidaEncaixe, notaDaGrade, passoEncaixe,
   type EstadoEncaixe, type TipoPeca,
 } from "./encaixe.ts";
 import type { Entrada } from "./bombas.ts";
@@ -135,4 +135,15 @@ test("fantasma mostra onde a peça cai", () => {
   const y = alturaDeQueda(t);
   assert.ok(y > 15);
   assert.ok(!cabe(t.grade, t.peca!.tipo as TipoPeca, t.peca!.rot, t.peca!.x, y + 1));
+});
+
+test("visão de encaixe: TV preserva as 8 vagas e o celular dedica o palco à própria", () => {
+  for (let n = 1; n <= 8; n++) {
+    assert.deepEqual(indicesEncaixeVisiveis(n), Array.from({ length: n }, (_, i) => i));
+    for (let i = 0; i < n; i++) assert.deepEqual(indicesEncaixeVisiveis(n, i), [i]);
+  }
+  assert.deepEqual(indicesEncaixeVisiveis(4, 4), [0, 1, 2, 3]);
+  assert.deepEqual(indicesEncaixeVisiveis(4, 1.5), [0, 1, 2, 3]);
+  assert.deepEqual(indicesEncaixeVisiveis(0), []);
+  assert.deepEqual(indicesEncaixeVisiveis(Infinity), []);
 });

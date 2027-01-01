@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-encaixe-tela-individual",
+    data: "2027-01-01",
+    titulo: "Seu tabuleiro em destaque",
+    texto: "No puzzle de encaixe, a tela individual mostra seu tabuleiro ampliado e o nome do jogador. A tela compartilhada mantém todos os tabuleiros e o placar.",
+    onde: { rotulo: "NordGames → Biblioteca", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2026-12-31-paleta-de-comandos",
     data: "2026-12-31",
     titulo: "Paleta de comandos",

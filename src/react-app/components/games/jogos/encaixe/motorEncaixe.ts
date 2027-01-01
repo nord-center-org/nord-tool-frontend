@@ -3,7 +3,7 @@ import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import {
-  ALTURA, ESCONDIDAS, LARGURA, LIXO, META_MARATONA, META_SPRINT, TIPOS, alturaDeQueda, celulasDaPeca, nivelDe, novaPartidaEncaixe, passoEncaixe,
+  ALTURA, ESCONDIDAS, LARGURA, LIXO, META_MARATONA, META_SPRINT, TIPOS, alturaDeQueda, celulasDaPeca, indicesEncaixeVisiveis, nivelDe, novaPartidaEncaixe, passoEncaixe,
   segundosRestantesEncaixe, type EstadoEncaixe, type ModoEncaixe, type TipoPeca,
 } from "@/react-app/utils/games/encaixe";
 import type { FasePartida, GanchosMotor, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
@@ -48,8 +48,9 @@ function miniPeca(pintar: PintarPeca, tipo: TipoPeca, cx: number, cy: number, t:
  * guardada, as próximas, o fantasma, a barra de lixo chegando, o flash das linhas limpas e o "K.O." de quem caiu.
  */
 export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoEncaixe, tema: TemaEncaixe, ganchos: GanchosMotor, segundos?: number): MotorJogo {
+  const privada = vagas.findIndex(v => v.privada);
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Tabuleiros do Tetris");
+  canvas.setAttribute("aria-label", privada >= 0 ? "Seu tabuleiro de encaixe" : "Tabuleiros de encaixe");
   canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
@@ -93,7 +94,7 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paineis = distribuirTetris(w, h, vagas.length);
+    paineis = distribuirTetris(w, h, indicesEncaixeVisiveis(vagas.length, privada).length);
     cena?.redimensionar(w, h, dpr);
   }
   redimensionar();
@@ -114,13 +115,15 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     ctx.font = `900 ${Math.round(t * 0.85)}px system-ui`;
     ctx.textAlign = "left";
     ctx.fillStyle = cor;
-    ctx.fillText(`P${i + 1}`, tx, ty - t * 1.6);
+    ctx.fillText(vagas[i].nome, tx, ty - t * 1.6, LARGURA * t);
     ctx.fillStyle = "rgba(255,255,255,.85)";
     ctx.font = `700 ${Math.round(t * 0.62)}px system-ui`;
     const meta = e.modo === "sprint" ? `${tab.linhas}/${META_SPRINT}` : e.modo === "maratona" ? `${tab.linhas}/${META_MARATONA} · nv ${nivelDe(tab)}` : `${tab.linhas} linhas`;
-    ctx.fillText(`${vagas[i].nome} · ${meta}`, tx + t * 1.9, ty - t * 1.6, t * 8.2);
-    ctx.fillStyle = "rgba(255,255,255,.55)";
-    ctx.fillText(`${tab.pontos.toLocaleString("pt-BR")} pts`, tx, ty - t * 0.5);
+    ctx.fillText(meta, tx, ty - t * 0.5, t * 5.5);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "rgba(255,255,255,.65)";
+    ctx.fillText(`${tab.pontos.toLocaleString("pt-BR")} pts`, tx + LARGURA * t, ty - t * 0.5, t * 4);
+    ctx.textAlign = "left";
     // A grade do fallback usa as mesmas coordenadas do palco 3D.
     if (!visual) {
     ctx.fillStyle = cores.fundo;
@@ -209,7 +212,7 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
   }
 
   return {
-    slot: criarSlotNativo("encaixe", [modo, tema, segundos], vagas, () => ({ estado, tempo }), novo => { estado = novo.estado; tempo = novo.tempo; pendentes = []; }),
+    slot: privada >= 0 ? undefined : criarSlotNativo("encaixe", [modo, tema, segundos], vagas, () => ({ estado, tempo }), novo => { estado = novo.estado; tempo = novo.tempo; pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaEncaixe({ modo, segundos, jogadores: vagas.map(v => ({ bot: v.bot })) });
       flashes.length = 0;
@@ -218,7 +221,7 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     },
     passo(entradas: Entrada[]) {
       const e = estado;
-      if (!e) return null;
+      if (!e || privada >= 0) return null;
       passoEncaixe(e, entradas);
       efeitosDoPasso(e);
       if (pendentes.length < 400) pendentes.push(...e.eventos);
@@ -230,7 +233,10 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
       tempo += dt;
       for (let k = flashes.length - 1; k >= 0; k--) { flashes[k].t += dt; if (flashes[k].t > 1.2) flashes.splice(k, 1); }
       for (let k = 0; k < tremor.length; k++) tremor[k] = Math.max(0, tremor[k] - dt * 2);
-      if (paineis.length !== e.tabuleiros.length) paineis = distribuirTetris(w, h, e.tabuleiros.length);
+      const indices = indicesEncaixeVisiveis(Math.min(vagas.length, e.tabuleiros.length), privada);
+      if (paineis.length !== indices.length) paineis = distribuirTetris(w, h, indices.length);
+      canvas.dataset.tabuleiros = String(indices.length);
+      canvas.dataset.vaga = privada >= 0 ? String(privada) : "todas";
       const pintarQuadro = (visual: boolean) => {
         ctx.clearRect(0, 0, w, h);
         if (!visual) {
@@ -238,7 +244,7 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
           ctx.fillRect(0, 0, w, h);
         }
         paineis.forEach(({ x, y, t }, i) => {
-          if (t >= 1) desenharTabuleiro(i, x, y, t, fase, vencedor, visual);
+          if (t >= 1) desenharTabuleiro(indices[i], x, y, t, fase, vencedor, visual);
         });
       };
       let visual = cena?.iniciar() ?? false;

@@ -31,6 +31,16 @@ export const LIXO = 8;
 
 export type ModoEncaixe = "versus" | "sprint" | "maratona";
 
+/** A TV/local mantém todas as vagas; no aparelho individual, só o tabuleiro jogável
+ * ocupa o palco. O placar comum continua exibindo todos os rivais. */
+export function indicesEncaixeVisiveis(quantidade: number, privada = -1): number[] {
+  const n = Number.isFinite(quantidade) ? Math.max(0, Math.min(8, Math.trunc(quantidade))) : 0;
+  return Number.isInteger(privada) && privada >= 0 && privada < n
+    ? [privada]
+    : Array.from({ length: n }, (_, i) => i);
+}
+
+
 /** Formas nas 4 rotações (coordenadas [x, y] dentro de uma caixa, y para baixo). */
 const FORMAS: Record<TipoPeca, [number, number][][]> = {
   I: [[[0, 1], [1, 1], [2, 1], [3, 1]], [[2, 0], [2, 1], [2, 2], [2, 3]], [[0, 2], [1, 2], [2, 2], [3, 2]], [[1, 0], [1, 1], [1, 2], [1, 3]]],
