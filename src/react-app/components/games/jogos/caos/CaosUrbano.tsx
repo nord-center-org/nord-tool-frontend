@@ -18,7 +18,7 @@ export default function CaosUrbano({ vagas, modo, cidade, ...resto }: Comum & { 
     : modo === "derby" ? (solo ? "destrua as 6 sucatas" : "fica o último carro inteiro")
     : solo ? `${POSTOS} postos contra o relógio` : `${POSTOS} postos; quem completar primeiro`;
   return (
-    <MolduraPartida {...resto} vagas={vagas} criarMotor={criarMotor} bpm={128}
+    <MolduraPartida {...resto} hudVagasCompacto vagas={vagas} criarMotor={criarMotor} bpm={128}
       titulo={nomeJogo("caos")} modoRotulo={ROTULO[modo]}
       detalhe={`${CIDADES_CAOS[cidade].nome} · ${regra}`}
       botoes={{ a: "Nitro", b: "Freio de mão" }}

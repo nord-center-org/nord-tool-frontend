@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { POSTOS, RUA, RAIO_DERBY, TAMANHO, PASSO_QUADRA, centro, cruzamento, novaPartidaCaos, hudCaos, rotaHudCaos, passoCaos, pontosCaos, type EstadoCaos } from "./caos.ts";
+import { serializar } from "./espelho.ts";
+import { sementeDoRng } from "./rngEstado.ts";
+import { POSTOS, RUA, RAIO_DERBY, TAMANHO, PASSO_QUADRA, centro, cruzamento, entradaCaos, novaPartidaCaos, hudCaos, rotaHudCaos, passoCaos, pontosCaos, type EstadoCaos } from "./caos.ts";
 
 const P = { direcao: null, a: false, b: false } as const;
 const parado = (e: EstadoCaos) => e.carros.map(() => P);
@@ -191,4 +193,62 @@ test("rota direta na rua é curta; objetivo ausente ou carro fora não cria guia
   assert.ok(r);assert.equal(r.distancia,PASSO_QUADRA);assert.equal(r.angulo,0);
   assert.equal(rotaHudCaos(e,99,alvo),null);
   e.carros[0].fora=true;assert.equal(rotaHudCaos(e,0,alvo),null);
+});
+test("entrada Caos preserva pulso discreto, limita eixos e permite freio + esterço",()=>{
+  assert.deepEqual(entradaCaos({...P,direcao:"baixo"}),{vira:0,freio:true});
+  assert.deepEqual(entradaCaos({...P,direcao:"direita",eixoX:0,eixoY:0}),{vira:0,freio:false});
+  assert.deepEqual(entradaCaos({...P,direcao:"direita"}),{vira:1,freio:false});
+  assert.deepEqual(entradaCaos({...P,direcao:"baixo",eixoX:NaN,eixoY:1}),{vira:0,freio:true});
+  assert.deepEqual(entradaCaos({...P,eixoX:-6,eixoY:2}),{vira:-1,freio:true});
+  assert.deepEqual(entradaCaos({...P,direcao:"baixo",eixoX:.7,eixoY:.7}),{vira:.7,freio:true});
+  const a=novaPartidaCaos({modo:"corrida",cidade:"centro",semente:93,jogadores:[{bot:null}]});
+  const b=novaPartidaCaos({modo:"corrida",cidade:"centro",semente:93,jogadores:[{bot:null}]});
+  for(let i=0;i<70;i++){passoCaos(a,[P]);passoCaos(b,[P]);}
+  const antes=a.carros[0].ang;
+  passoCaos(a,[{...P,direcao:"baixo",eixoX:1,eixoY:1,a:true}]);
+  passoCaos(b,[{...P,direcao:"baixo",a:true}]);
+  assert.notEqual(a.carros[0].ang,antes);assert.equal(b.carros[0].ang,antes);
+  assert.equal(a.carros[0].vel,b.carros[0].vel);assert.equal(a.carros[0].nitro,b.carros[0].nitro);
+});
+
+test("oito vagas nos quatro modos: eixos cardinais são equivalentes ao legado",()=>{
+  const direcoes=[null,"cima","baixo","esquerda","direita"] as const;
+  const vetores=[[0,0],[0,-1],[0,1],[-1,0],[1,0]] as const;
+  for(const modo of ["fuga","entregas","derby","corrida"] as const){
+    const o={modo,cidade:"centro" as const,semente:319,jogadores:Array.from({length:8},()=>({bot:null}))};
+    const a=novaPartidaCaos(o),b=novaPartidaCaos(o);
+    for(let t=0;t<900&&!a.terminado;t++){
+      const entradas=a.carros.map((_,i)=>({direcao:direcoes[(Math.floor(t/13)+i)%5],a:t%37<9,b:t%57<8}));
+      const eixos=entradas.map((e,i)=>({...e,eixoX:vetores[(Math.floor(t/13)+i)%5][0],eixoY:vetores[(Math.floor(t/13)+i)%5][1]}));
+      passoCaos(a,entradas);passoCaos(b,eixos);
+    }
+    assert.equal(JSON.stringify(a),JSON.stringify(b),modo);
+    assert.equal(sementeDoRng(a.sorteio),sementeDoRng(b.sorteio),modo);
+  }
+});
+
+test("oito vagas com diagonais simultâneas não atravessam prédio nem limite",()=>{
+ for(const modo of ["fuga","entregas","derby","corrida"] as const)for(const cidade of ["centro","porto","noite"] as const){
+  const e=novaPartidaCaos({modo,cidade,semente:81,jogadores:Array.from({length:8},()=>({bot:null}))});
+  for(let t=0;t<1800&&!e.terminado;t++){
+    passoCaos(e,e.carros.map((_,i)=>({...P,direcao:(t+i)%2?"baixo":"direita",eixoX:(Math.floor(t/23)+i)%2?1:-1,eixoY:(Math.floor(t/37)+i)%2?1:-1,a:t%43<10,b:t%61<6})));
+    for(const c of e.carros){
+      assert.ok(Number.isFinite(c.ang)&&Number.isFinite(c.vel));
+      for(const p of e.predios){const dx=c.x-Math.max(p.x0,Math.min(c.x,p.x1)),dz=c.z-Math.max(p.z0,Math.min(c.z,p.z1));assert.ok(Math.hypot(dx,dz)>=1-1e-6,modo+" "+cidade);}
+      assert.ok(c.x>=-RUA/2&&c.x<=TAMANHO+RUA/2&&c.z>=-RUA/2&&c.z<=TAMANHO+RUA/2);
+    }
+  }
+ }
+});
+test("quadro público de oito vagas em Fuga cabe no relay sem cortar eventos",()=>{
+ const e=novaPartidaCaos({modo:"fuga",cidade:"centro",semente:93,jogadores:Array.from({length:8},(_,i)=>({bot:i?"dificil" as const:null}))});
+ let ev:unknown[]=[],max=0;
+ for(let i=0;i<4800&&!e.terminado;i++){
+  passoCaos(e,e.carros.map((_,j)=>({...P,direcao:j===0?(i%120<60?"direita":"baixo"):null,a:i%80<50,b:i%100<25})));
+  ev.push(...e.eventos);
+  if(i%6!==0)continue;
+  const quadro={k:"quadro",n:i,s:serializar({...e,eventos:[]}),ev:serializar(ev),m:{fase:"jogando",contagem:0,pausado:false,rodada:1,vitorias:Array(8).fill(0),placar:{tempo:300,jogadores:e.carros.map(c=>({vivo:!c.fora,texto:"pontos 12345"}))},ultimo:null}};
+  max=Math.max(max,Buffer.byteLength(JSON.stringify(quadro)));ev=[];
+ }
+ assert.ok(max>0&&max<46*1024,"maior quadro bytes "+max);
 });

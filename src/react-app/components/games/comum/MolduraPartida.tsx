@@ -33,6 +33,7 @@ import ControleVirtual from "../entrada/ControleVirtual";
 import IndicadorGamepad,{useFonteEntrada} from "../entrada/IndicadorGamepad";
 import {useConfigControles} from "../entrada/useConfigControles";
 import { CORES_JOGADORES } from "../central/sprites";
+import HudVagasNord from "./HudVagasNord";
 
 /** Uma vaga da partida: bot, quem está na tela (teclado/toque) ou um celular da sala ({@code controle} = vaga na sala). */
 export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Identidade interna da vaga remota, nunca enviada no espelho. */ idRemoto?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; gamepadToken?:string; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
@@ -144,6 +145,8 @@ interface Props {
   umaRodada?: boolean;
   telaLimpa?: boolean;
   placarSobreposto?: boolean;
+  /** HUD compacto de oito vagas, opt-in por jogo. */
+  hudVagasCompacto?: boolean;
   contagemNoMotor?: boolean;
   controlesNaMesa?: boolean;
   controleSobreposto?: boolean;
@@ -158,7 +161,7 @@ interface Props {
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, chaveAudioJogo, videoExtra, criarMotor, onSair, onFim, avisoFim, acaoFim,
   subtitulo, remotas, botTemporario, slotsBloqueados, slotsMotivo, latencias=[], onFase, onMorte, onPrivado, onQuadros,checkpointSalaWilddraw,onCheckpointSalaWilddraw,onFalhaCheckpointSalaWilddraw,vagasPendentesWilddraw,aoAdmitirWilddraw, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
-  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, contagemNoMotor = false, controlesNaMesa = false, controleSobreposto = false, rotaAutosaveWilddraw,suspenderPorNarrativa,
+  guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, hudVagasCompacto = false, contagemNoMotor = false, controlesNaMesa = false, controleSobreposto = false, rotaAutosaveWilddraw,suspenderPorNarrativa,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorJogo | null>(null);
@@ -572,6 +575,7 @@ export default function MolduraPartida({
         </button>
       </header>
 
+      {hudVagasCompacto?<HudVagasNord vagas={vagas} placar={placar?.jogadores} vitorias={vitorias} mostrarVitorias={!solo&&!cooperativoContinuo}/>:<>
       <ul className="flex gap-1.5 overflow-x-auto px-3 pb-2 sm:px-4" aria-label="Jogadores">
         {vagas.map((v, i) => {
           const j = placar?.jogadores[i];
@@ -585,7 +589,7 @@ export default function MolduraPartida({
             </li>
           );
         })}
-      </ul></>}
+      </ul></>}</>}
       {telaLimpa && <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog"
         onClick={abrirAjustes}
         className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-950/55 text-white hover:bg-slate-900 focus-visible:ring-2 focus-visible:ring-rose-300">
@@ -593,9 +597,10 @@ export default function MolduraPartida({
       </button>}
       {telaLimpa && placarSobreposto && <div data-games-placar className="pointer-events-none absolute left-2 right-16 top-[max(.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-1 text-xs">
         {!placar?.semCronometro && <span className="rounded-md bg-slate-950/80 px-2 py-1 font-mono font-bold tabular-nums" aria-label="Tempo restante">{tempo}</span>}
+        {hudVagasCompacto?<HudVagasNord sobreposto vagas={vagas} placar={placar?.jogadores} vitorias={vitorias} mostrarVitorias={!solo&&!cooperativoContinuo}/>:<>
         {placar?.jogadores.map((j, i) => j?.texto && <span key={i} className="rounded-md bg-slate-950/80 px-2 py-1 font-semibold" style={{ borderBottom: "2px solid " + CORES_JOGADORES[i] }}>
           {nomeDaVagaJogo(vagas,i)}: {j.texto}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}
-        </span>)}
+        </span>)}</>}
       </div>}
       <div className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${telaLimpa ? "" : "px-2"}`}>
         <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: controleSobreposto ? "100%" : `${tamanho}%`, height: controleSobreposto ? "100%" : `${tamanho}%` }} />
