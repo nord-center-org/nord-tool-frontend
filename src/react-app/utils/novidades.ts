@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-exportar-com-acabamento",
+    data: "2027-01-01",
+    titulo: "PDF e planilha com acabamento",
+    texto: "O Painel de hardware e o Catálogo de ISOs agora exportam também em PDF, com título, páginas numeradas e cabeçalho em cada página, e em planilha do Excel com filtro e colunas no tamanho certo.",
+    onde: { rotulo: "Ferramentas → Painel de hardware", caminho: "/ferramentas/hardware" },
+  },
+  {
     id: "2027-01-01-editor-de-codigo",
     data: "2027-01-01",
     titulo: "Editor de código",
