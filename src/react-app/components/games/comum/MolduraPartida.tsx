@@ -386,7 +386,7 @@ export default function MolduraPartida({
   };
 
   return (
-    <div data-nord-acessibilidade data-texto={perfil.textoGrande?"grande":undefined} data-contraste={perfil.altoContraste?"alto":undefined} data-movimento={perfil.reduzirMovimento?"reduzido":undefined} data-flash={perfil.reduzirFlash?"reduzido":undefined} style={{"--ng-opacidade":perfil.opacidade/100} as CSSProperties} className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" onPointerDown={() => som.destravar()} onKeyDown={() => som.destravar()}>
+    <div data-games-arena data-nord-acessibilidade data-texto={perfil.textoGrande?"grande":undefined} data-contraste={perfil.altoContraste?"alto":undefined} data-movimento={perfil.reduzirMovimento?"reduzido":undefined} data-flash={perfil.reduzirFlash?"reduzido":undefined} style={{"--ng-opacidade":perfil.opacidade/100} as CSSProperties} className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" onPointerDown={() => som.destravar()} onKeyDown={() => som.destravar()}>
       {!telaLimpa && <><header className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
         <button type="button" onClick={onSair} aria-label="Sair do jogo" className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><X className="h-5 w-5" /></button>
         <div className="mr-auto min-w-0">
@@ -425,7 +425,7 @@ export default function MolduraPartida({
         className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-950/55 text-white hover:bg-slate-900 focus-visible:ring-2 focus-visible:ring-rose-300">
         <Settings className="h-5 w-5" aria-hidden />
       </button>}
-      {telaLimpa && placarSobreposto && <div className="pointer-events-none absolute left-2 right-16 top-[max(.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-1 text-xs">
+      {telaLimpa && placarSobreposto && <div data-games-placar className="pointer-events-none absolute left-2 right-16 top-[max(.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-1 text-xs">
         <span className="rounded-md bg-slate-950/80 px-2 py-1 font-mono font-bold tabular-nums" aria-label="Tempo restante">{tempo}</span>
         {placar?.jogadores.map((j, i) => j?.texto && <span key={i} className="rounded-md bg-slate-950/80 px-2 py-1 font-semibold" style={{ borderBottom: "2px solid " + CORES_JOGADORES[i] }}>
           P{i + 1}: {j.texto}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}
