@@ -121,3 +121,8 @@ commands.allow = ["hardware_ler"]
 identifier = "allow-inventario"
 description = "Lê, só para mostrar e exportar, a versão do Windows, os discos e os programas instalados no inventário do computador."
 commands.allow = ["inventario_ler"]
+
+[[permission]]
+identifier = "allow-saude"
+description = "Lê, só para mostrar, o espaço dos discos, os programas que abrem com o Windows, as atualizações e o Defender na saúde do PC."
+commands.allow = ["saude_ler"]

@@ -63,7 +63,7 @@ pub fn programas(f: &dyn Fonte) -> Vec<Programa> {
 }
 
 #[cfg(windows)]
-fn discos() -> Vec<Disco> {
+pub fn discos() -> Vec<Disco> {
     use std::{ffi::OsStr, os::windows::ffi::OsStrExt, ptr::null_mut};
     use windows_sys::Win32::Storage::FileSystem::*;
     // Tipos de unidade do GetDriveTypeW (a constante do windows-sys mora em outra feature).

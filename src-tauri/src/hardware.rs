@@ -30,6 +30,10 @@ pub trait Fonte {
     fn texto(&self, chave: &str, nome: &str) -> Option<String>;
     fn numero(&self, chave: &str, nome: &str) -> Option<u64>;
     fn subchaves(&self, chave: &str) -> Vec<String>;
+    /// Os nomes dos valores da chave (a saúde do PC, E034, lê assim os programas que abrem com o Windows).
+    fn valores(&self, _chave: &str) -> Vec<String> { Vec::new() }
+    /// Um valor binário curto (até 64 bytes).
+    fn binario(&self, _chave: &str, _nome: &str) -> Option<Vec<u8>> { None }
     /// (núcleos físicos, linhas de execução)
     fn nucleos(&self) -> (u32, u32);
     /// (total, livre) em bytes
@@ -150,6 +154,38 @@ pub(crate) mod sistema {
             // SAFETY: `h` foi aberto acima.
             unsafe { RegCloseKey(h) };
             nomes
+        }
+
+        fn valores(&self, chave: &str) -> Vec<String> {
+            let (r0, c) = raiz(chave);
+            let mut h: HKEY = null_mut();
+            // SAFETY: abre só para ler; `h` é fechado abaixo.
+            if unsafe { RegOpenKeyExW(r0, c.as_ptr(), 0, KEY_READ, &mut h) } != 0 {
+                return Vec::new();
+            }
+            let mut nomes = Vec::new();
+            for i in 0..1024u32 {
+                let mut buf = [0u16; 512];
+                let mut tam = buf.len() as u32;
+                // SAFETY: `buf` tem `tam` caracteres; tipo e dados não são pedidos.
+                let r = unsafe { RegEnumValueW(h, i, buf.as_mut_ptr(), &mut tam, null_mut(), null_mut(), null_mut(), null_mut()) };
+                if r != 0 {
+                    break;
+                }
+                nomes.push(String::from_utf16_lossy(&buf[..tam as usize]));
+            }
+            // SAFETY: `h` foi aberto acima.
+            unsafe { RegCloseKey(h) };
+            nomes
+        }
+
+        fn binario(&self, chave: &str, nome: &str) -> Option<Vec<u8>> {
+            let ((r0, c), n) = (raiz(chave), largo(nome));
+            let mut v = vec![0u8; 64];
+            let mut tam = 64u32;
+            // SAFETY: `v` tem `tam` bytes e a função escreve no máximo isso.
+            let r = unsafe { RegGetValueW(r0, c.as_ptr(), n.as_ptr(), RRF_RT_REG_BINARY, null_mut(), v.as_mut_ptr().cast(), &mut tam) };
+            (r == 0).then(|| { v.truncate(tam as usize); v })
         }
 
         fn nucleos(&self) -> (u32, u32) {
