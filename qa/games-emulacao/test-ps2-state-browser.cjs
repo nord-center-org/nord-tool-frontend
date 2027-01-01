@@ -116,11 +116,22 @@ function contador(bytes) {
   await p.locator("[data-rom-slots]").getByText("Slot 2 carregado sem reiniciar.").waitFor({timeout:43000});
   const depoisDeReabrir=contador(await capturar(4));
   assert.ok(depoisDeReabrir>=depois,"Slot sobreviveu ao refresh e restaurou o ponto anterior.");
+  const quinto=contador(await capturar(5));
+  assert.ok(quinto>=depoisDeReabrir,"Quinto slot contém estado que avançou.");
+  const slots=await p.evaluate(async escopo=>{
+    const {listarSlots,lerSlot}=await import("/games-player/rom-slots.mjs");
+    const lista=await listarSlots(escopo);
+    let sextoRecusado=false;
+    try { await lerSlot(escopo,6); } catch { sextoRecusado=true; }
+    return {preenchidos:lista.filter(Boolean).length, total:lista.length,sextoRecusado,
+      outro:(await listarSlots(escopo+":outra-conta-sintetica")).every(x=>x===null)};
+  },info.escopo);
+  assert.deepEqual(slots,{preenchidos:5,total:5,sextoRecusado:true,outro:true});
   csp.push(...await p.evaluate(()=>window.nordTestCsp??[]));
   assert.ok(depois>antes+15,"O contador do jogo avançou entre snapshots: "+data);
   assert.ok(voltou>=antes&&voltou<depois-10,"RAM do jogo realmente retrocedeu: "+data);
   assert.deepEqual(csp.filter(x=>x==="eval"||x==="wasm-eval"),[]);
   assert.deepEqual(erros,[]);
-  console.log("PASS PS2: 4 slots, retrocesso real do contador no EE sem reiniciar, CSP sem eval JS.",data, {depoisDeReabrir});
+  console.log("PASS PS2: 5 slots isolados, retrocesso real do contador no EE sem reiniciar, CSP sem eval JS.",data, {depoisDeReabrir,quinto,slots});
  }finally{await browser?.close(); servidorTeste.closeAllConnections(); servidorTeste.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
