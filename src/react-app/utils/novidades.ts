@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-notas-na-planta",
+    data: "2027-01-01",
+    titulo: "Notas na planta em DXF",
+    texto: "No Visualizador DXF, Nota marca pontos da planta com comentário e foto, Guardar medida leva a distância ou a área junto, e Baixar PDF gera a vista com a lista das notas.",
+    onde: { rotulo: "Ferramentas → Visualizador DXF", caminho: "/ferramentas/visualizador-dxf" },
+  },
+  {
     id: "2027-01-01-gravacao-de-tela",
     data: "2027-01-01",
     titulo: "Gravação de tela",
