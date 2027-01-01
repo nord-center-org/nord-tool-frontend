@@ -1,3 +1,4 @@
+import { LUZ_DEFESA, pulsoLuzDefesa } from "./luzDefesa";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import {
@@ -137,7 +138,13 @@ export function criarMotorDefesa(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       canvas.dataset.visual = visual ? "3d" : "2d";
       if (!visual && !fundo) desenharFundo();
       ctx.clearRect(0, 0, w, h);
-      if (!visual && fundo) ctx.drawImage(fundo, 0, 0, w, h);
+      if (!visual && fundo) {
+        ctx.drawImage(fundo,0,0,w,h);
+        const clima=LUZ_DEFESA[mapa],c=clima.nevoa.join(","),ch=clima.halo.join(",");
+        const borda=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.31,w/2,h/2,Math.hypot(w,h)*.51);
+        borda.addColorStop(0,"rgba("+c+",0)");borda.addColorStop(1,"rgba("+c+",.13)");ctx.fillStyle=borda;ctx.fillRect(0,0,w,h);
+        for(const p of [...PONTOS_OBRA,BASE]){const x=p.x*t,y=p.y*t,r=t*(p===BASE?2.4:1.22),g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,"rgba("+ch+","+.20*pulsoLuzDefesa(tempo,p.x)+")");g.addColorStop(1,"rgba("+ch+",0)");ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);}
+      }
       // Base.
       const bx = BASE.x * t, by = BASE.y * t;
       if (!visual) {
