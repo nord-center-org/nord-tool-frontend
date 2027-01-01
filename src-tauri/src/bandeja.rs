@@ -266,6 +266,9 @@ pub fn ponte_definir(app: AppHandle, modulo: String, permissao: String, ligada: 
         let salvo = ler_preferencias(&p).atalho.and_then(|t| validar_atalho(&t).ok());
         let _ = trocar_atalho(&app, if ligada { salvo } else { None });
     }
+    if modulo == crate::topo::MODULO && permissao == "atalho" {
+        crate::topo::aplicar(&app, ligada);
+    }
     let resumo = format!("{} a permissão {permissao}", if ligada { "Ligou" } else { "Desligou" });
     ponte::registrar(&p, &modulo, &permissao, resumo, None).map(|_| ())
 }

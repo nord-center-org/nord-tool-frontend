@@ -19,8 +19,14 @@ pub fn atalho() -> Shortcut {
     "Super+Control+KeyT".parse().expect("atalho interno do fixar no topo")
 }
 
-pub fn e_do_topo(apertado: &Shortcut) -> bool {
-    *apertado == atalho()
+/// O atalho é do fixar no topo só quando foi este módulo que o registrou: se a bandeja já usa a mesma combinação
+/// (E006), ela continua sendo da bandeja.
+pub fn e_do_topo(app: &AppHandle, apertado: &Shortcut) -> bool {
+    *apertado == atalho() && ligado(app)
+}
+
+fn ligado(app: &AppHandle) -> bool {
+    app.try_state::<Fixadas>().and_then(|f| f.atalho.lock().ok().map(|a| *a)).unwrap_or(false)
 }
 
 pub fn pode_fixar(classe: &str) -> bool {
@@ -66,16 +72,23 @@ fn pasta(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     app.path().app_config_dir().map_err(|e| e.to_string())
 }
 
-/// Registra o Win+Ctrl+T quando a permissão `atalho` do módulo está ligada; outro programa com o mesmo atalho (o
-/// PowerToys, por exemplo) fica com ele, e a tela avisa.
+/// Registra o Win+Ctrl+T quando a permissão `atalho` do módulo está ligada; outro programa (o PowerToys, por
+/// exemplo) ou a própria bandeja com o mesmo atalho fica com ele, e a tela avisa.
 pub fn registrar(app: &AppHandle) {
-    let ligado = pasta(app).is_ok_and(|p| ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho").is_ok())
-        && app.global_shortcut().register(atalho()).is_ok();
     app.manage(Fixadas::default());
-    if let Some(f) = app.try_state::<Fixadas>() {
-        if let Ok(mut a) = f.atalho.lock() {
-            *a = ligado;
-        }
+    let ligar = pasta(app).is_ok_and(|p| ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho").is_ok());
+    aplicar(app, ligar);
+}
+
+/// Liga ou desliga o atalho na hora, também quando a permissão muda nas Configurações.
+pub fn aplicar(app: &AppHandle, ligar: bool) {
+    let Some(f) = app.try_state::<Fixadas>() else { return };
+    let Ok(mut a) = f.atalho.lock() else { return };
+    if *a && !ligar {
+        let _ = app.global_shortcut().unregister(atalho());
+        *a = false;
+    } else if !*a && ligar {
+        *a = app.global_shortcut().register(atalho()).is_ok();
     }
 }
 
@@ -99,6 +112,10 @@ fn trocar(app: &AppHandle, id: i64, fixar: bool) -> Result<(), String> {
 
 /// O que o atalho faz: a janela da frente troca de estado (fixa se estava solta, solta se estava fixa).
 pub fn alternar(app: &AppHandle) {
+    // A permissão desligada nas Configurações já solta o atalho (aplicar); aqui é a trava para qualquer outro caminho.
+    if pasta(app).map_or(true, |p| ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho").is_err()) {
+        return;
+    }
     let Some(id) = sistema::frente() else { return };
     if pode_fixar(&sistema::classe(id)) {
         let _ = trocar(app, id, !sistema::no_topo(id));
@@ -237,8 +254,7 @@ mod testes {
 
     #[test]
     fn atalho_e_do_modulo() {
-        assert!(e_do_topo(&atalho()));
-        assert!(!e_do_topo(&"Alt+Space".parse().unwrap()));
+        assert_ne!(atalho(), "Alt+Space".parse::<Shortcut>().unwrap());
     }
 
     #[test]

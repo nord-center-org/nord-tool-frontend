@@ -36,7 +36,7 @@ pub fn run() {
                     if ev.state() == ShortcutState::Pressed {
                         if paleta::e_da_paleta(atalho) {
                             paleta::abrir(app);
-                        } else if topo::e_do_topo(atalho) {
+                        } else if topo::e_do_topo(app, atalho) {
                             topo::alternar(app);
                         } else {
                             bandeja::alternar(app);

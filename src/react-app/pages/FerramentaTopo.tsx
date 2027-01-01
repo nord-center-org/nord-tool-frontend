@@ -11,6 +11,8 @@ export default function FerramentaTopo() {
   const [estado, setEstado] = useState<EstadoTopo | null>(null);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // Erro de Soltar fica separado do erro de leitura: a leitura que vem depois não apaga a falha.
+  const [erroSoltar, setErroSoltar] = useState<string | null>(null);
   // Resposta de uma leitura antiga (ou depois de sair da tela) não muda a tela.
   const vez = useRef(0);
 
@@ -30,7 +32,8 @@ export default function FerramentaTopo() {
 
   const soltar = (id: number) => {
     if (!exe) return;
-    exe("topo_soltar", { id }).catch(e => setErro(typeof e === "string" ? e : "Não deu para soltar a janela.")).finally(ler);
+    setErroSoltar(null);
+    exe("topo_soltar", { id }).catch(e => setErroSoltar(typeof e === "string" ? e : "Não deu para soltar a janela.")).finally(ler);
   };
 
   useEffect(() => {
@@ -63,7 +66,7 @@ export default function FerramentaTopo() {
           <RefreshCw className="h-4 w-4" />Atualizar
         </button>
       </div>
-      {erro && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+      {[erro, erroSoltar].filter(Boolean).map(e => <p key={e} role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{e}</p>)}
       {lendo && !estado && <p role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Lendo…</p>}
       {estado && (
         <>
