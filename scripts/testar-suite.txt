@@ -69,6 +69,7 @@ src/react-app/utils/games/caos.test.ts
 src/react-app/utils/games/fps.test.ts
 src/react-app/utils/games/cozinha.test.ts
 src/react-app/components/games/jogos/cozinha/cameraCozinha.test.ts
+src/react-app/components/games/jogos/cozinha/climaCozinha.test.ts
 src/react-app/utils/games/ritmo.test.ts
 src/react-app/utils/games/chefao.test.ts
 src/react-app/utils/loteCeramica.test.ts
