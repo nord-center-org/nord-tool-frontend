@@ -9,10 +9,11 @@ test("o analógico preserva intensidade e direção, filtrando o repouso", () =>
   assert.deepEqual(eixoAnalogicoToque(3, 4), { eixoX: 0.6, eixoY: 0.8 });
 });
 
-test("preferências antigas mantêm a base fixa e reconhecem a base dinâmica", () => {
-  assert.equal(validarConfig({ estilo: "analogico" }).baseAnalogico, "fixa");
+test("base dinâmica por padrão; escolha fixa explícita preservada", () => {
+  assert.equal(validarConfig({ estilo: "analogico" }).baseAnalogico, "dinamica");
   assert.equal(validarConfig({ baseAnalogico: "dinamica" }).baseAnalogico, "dinamica");
-  assert.equal(validarConfig({ baseAnalogico: "outro" }).baseAnalogico, "fixa");
+  assert.equal(validarConfig({ baseAnalogico: "fixa" }).baseAnalogico, "fixa");
+  assert.equal(validarConfig({ baseAnalogico: "outro" }).baseAnalogico, "dinamica");
 });
 
 test("Usurper acelera em proporção ao deslocamento horizontal", () => {

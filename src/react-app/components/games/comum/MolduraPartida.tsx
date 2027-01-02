@@ -18,7 +18,7 @@ import { useAcessibilidadeMotor } from "./useAcessibilidadeMotor";
 import { ContextoMonitorLocal } from "./ContextoMonitorLocal";
 import { iniciarLaco } from "../motor2d/laco";
 import { som } from "../audio/sintetizador";
-import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../entrada/entrada";
+import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrarVagaLocal } from "../entrada/entrada";
 import PainelControles from "../entrada/PainelControles";
 import SeletorQualidadeNordRender from "../render/SeletorQualidadeNordRender";
 import ControleVirtual from "../entrada/ControleVirtual";
@@ -142,6 +142,7 @@ export default function MolduraPartida({
   const { mudo, escala: tamanho } = perfil.medidas;
   useAplicarAudioJogo(perfil);
   const vibracaoConta = useRef(perfil.preferencias.vibracao); vibracaoConta.current = perfil.preferencias.vibracao;
+  const vagasVibracao = useRef(vagas); vagasVibracao.current = vagas;
   const setMudo = (valor: boolean) => {
     mudar({ medidas: { mudo: valor } });
     som.definirMudo(valor);
@@ -229,8 +230,8 @@ export default function MolduraPartida({
     if (!el) return;
     retomadaDeSlot.current=false;
     const m = criarRef.current(el, {
-      morte: i => { if (i === local && vibracaoConta.current) vibrar([60, 40, 120]); onMorteRef.current?.(i); },
-      vibrarLocal: (i, p) => { if (i === local && vibracaoConta.current) vibrar(p); },
+      morte: i => { if (vibracaoConta.current) vibrarVagaLocal(vagasVibracao.current[i], i === local, [60, 40, 120]); onMorteRef.current?.(i); },
+      vibrarLocal: (i, p) => { if (vibracaoConta.current) vibrarVagaLocal(vagasVibracao.current[i], i === local, p); },
       privado: (i, d) => onPrivadoRef.current?.(i, d),
       acessibilidade,
       entradaAtiva: () => faseRef.current === "jogando" && !pausadoRef.current && !guiaAbertoRef.current && !suspensoPorAjustes(),

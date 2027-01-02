@@ -64,7 +64,7 @@ export class Controles {
   private pararDeOuvir: (() => void) | null = null;
   /** Último estado do gamepad (para o toque rápido nos botões dele também contar). */
   private padAntes: LeituraGamepad | null = null;
-  private ultimoIndicePad:number|null|undefined=undefined;
+  private ultimaConexaoPad:string|null|undefined=undefined;
   private padAteSoltar=false;
   /** Estado do controle virtual (toque), somado ao teclado. */
   virtual: EstadoControle = vazio();
@@ -131,7 +131,9 @@ export class Controles {
   private indiceDoGamepad(): number | null {
     if (this.gamepad === null) return null;
     if (typeof this.gamepad === "number") return this.gamepad;
-    return gamepadDoP1(this.gamepadsDeOutros);
+    const livres = hubLocal.conectados().filter(p => !p.pendente && !this.gamepadsDeOutros.includes(p.index));
+    const preferido = gamepadDoP1(this.gamepadsDeOutros);
+    return (livres.find(p => p.index === preferido) ?? livres[0])?.index ?? null;
   }
 
   /** A última direção apertada vence (permite trocar de direção sem soltar a anterior). */
@@ -152,11 +154,13 @@ export class Controles {
     this.tocados.clear();
     if (!s.direcao && !this.virtual.direcao) s.direcao = this.direcaoTocada ?? this.direcaoToqueTocada;
     this.direcaoTocada = null; this.direcaoToqueTocada = null;
+    if (this.gamepad === "auto") atualizarHubLocal();
     const indice = this.indiceDoGamepad();
     let pad = indice === null ? null : lerGamepad(indice, this.cfg);
-    if(this.ultimoIndicePad!==indice){
-      if(this.ultimoIndicePad!==undefined)this.padAteSoltar=true;
-      this.padAntes=null;this.ultimoIndicePad=indice;
+    const conexao = indice === null ? null : hubLocal.conexaoDoIndice(indice) ?? "indice:" + indice;
+    if (this.ultimaConexaoPad !== conexao) {
+      if (this.ultimaConexaoPad !== undefined || (pad && estadoPadAtivo(pad))) this.padAteSoltar = true;
+      this.padAntes = null; this.ultimaConexaoPad = conexao;
     }
     if(this.padAteSoltar){if(pad&&!estadoPadAtivo(pad))this.padAteSoltar=false;else pad=null;}
     // Pausa do gamepad conta só na borda (apertou agora), para não pausar e despausar sem parar.
@@ -185,14 +189,15 @@ function estadoPadAtivo(p:LeituraGamepad){return !!(p.direcao||p.a||p.b||p.pausa
  */
 export class LeitorGamepad {
   private antes: LeituraGamepad | null = null;
-  private anterior:number|null|undefined;
+  private anterior:string|null|undefined;
   private ateSoltar=false;
   constructor(readonly indice: number) {}
   ler(indice:number|null=this.indice): EstadoControle {
     let p = indice===null?null:lerGamepad(indice);
-    if(this.anterior!==indice){
-      if(this.anterior!==undefined)this.ateSoltar=true;
-      this.antes=null;this.anterior=indice;
+    const conexao = indice === null ? null : hubLocal.conexaoDoIndice(indice) ?? "indice:" + indice;
+    if (this.anterior !== conexao) {
+      if (this.anterior !== undefined || (p && estadoPadAtivo(p))) this.ateSoltar = true;
+      this.antes = null; this.anterior = conexao;
     }
     if(this.ateSoltar){if(p&&!estadoPadAtivo(p))this.ateSoltar=false;else p=null;}
     const pausa = !!p?.pausa && !this.antes?.pausa;
@@ -219,6 +224,31 @@ export function vibrar(ms: number | number[]) {
   } catch {
     // sem vibração
   }
+}
+
+/** Haptic lease: only the current, confirmed controller token can receive feedback. */
+export function vibrarControleVinculado(token: string | undefined, ms: number | number[]): boolean {
+  if (!token || !carregarConfigCache().vibrar) return false;
+  try {
+    const vinculo = atualizarHubLocal().find(p => p.token === token && !p.pendente);
+    if (!vinculo) return false;
+    const p = navigator.getGamepads?.()[vinculo.index];
+    if (!p?.connected || p.id !== vinculo.id || hubLocal.tokenDoIndice(p.index) !== token) return false;
+    const actuator = p.vibrationActuator;
+    if (!actuator || typeof actuator.playEffect !== "function") return false;
+    const duracao = Math.min(500, (Array.isArray(ms) ? ms : [ms]).reduce((t, n) => t + (Number.isFinite(n) ? Math.max(0, n) : 0), 0));
+    if (duracao === 0) return false;
+    void actuator.playEffect("dual-rumble", { duration: duracao, startDelay: 0, weakMagnitude: .35, strongMagnitude: .65 }).catch(() => {});
+    return true;
+  } catch { return false; }
+}
+
+export function vibrarVagaLocal(vaga: OrigemVaga | undefined, local: boolean, ms: number | number[]) {
+  if (!vaga || vaga.bot || vaga.controle !== undefined) return;
+  const token = vaga.gamepadToken ?? vaga.gamepadPrincipal;
+  if (vibrarControleVinculado(token, ms)) return;
+  // A phone is never used to vibrate on behalf of a different physical player.
+  if (local && vaga.gamepad === undefined) vibrar(ms);
 }
 
 let cache: ConfigControles | null = null;

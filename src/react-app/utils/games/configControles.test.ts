@@ -51,3 +51,21 @@ test("analógico reconhece os oito setores e respeita o centro", () => {
   assert.deepEqual(lerAnalogico(0.05, -0.03), { eixoX: 0, eixoY: 0 });
   assert.deepEqual(lerAnalogico(NaN, 1), { eixoX: 0, eixoY: 0 });
 });
+
+test("curva radial preserva magnitude, cruz digital, zona morta e eixo direito independente", () => {
+  const cfg = {...CONFIG_PADRAO, zonaMorta: .25};
+  const pad = (axes: number[], apertados: number[] = []) => ({axes, buttons:Array.from({length:17}, (_,i)=>({pressed:apertados.includes(i)}))});
+  const ler = (curvaGamepad: "linear"|"suave"|"forte") => lerPad(pad([.5,0,1,-1]), {...cfg,curvaGamepad});
+  assert.equal(ler("linear").direcao,"direita");
+  assert.ok(Math.abs(ler("linear").eixoX! - 1/3)<1e-10);
+  assert.ok(ler("suave").eixoX! < ler("linear").eixoX!);
+  assert.ok(ler("forte").eixoX! > ler("linear").eixoX!);
+  assert.equal(lerPad(pad([.1,.1,1,-1]),cfg).direcao,null);
+  assert.equal(lerPad(pad([NaN,1,1,-1]),cfg).direcao,null);
+  const digital = lerPad(pad([-.9,-.9,1,-1],[15,13]),{...cfg,curvaGamepad:"suave"});
+  assert.deepEqual([digital.eixoX,digital.eixoY,digital.direcao],[1,1,"baixo"]);
+  assert.equal(lerPad(pad([1,0],[14,15]),cfg).direcao,null);
+  assert.equal(validarConfig({curvaGamepad:"forte"}).curvaGamepad,"forte");
+  assert.equal(validarConfig({curvaGamepad:"turbo"}).curvaGamepad,"linear");
+  assert.equal(validarConfig({curvaGamepad:"suave"}).baseAnalogico,"dinamica");
+});

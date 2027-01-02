@@ -8,6 +8,7 @@ export default function VinculosLocais({vagas,lobby=false}:{vagas:VagaJogo[];lob
   const [pads,setPads]=useState(atualizarHubLocal);
   const [alvo,setAlvo]=useState<string|null>(null);
   const anterior=useRef(new Set<string>());
+  const observados=useRef(new Set<string>());
   const confirmando=useRef<{destino:string;controle:string}|null>(null);
   const vagasRef=useRef(vagas);vagasRef.current=vagas;
   const alvoRef=useRef(alvo);alvoRef.current=alvo;
@@ -26,8 +27,10 @@ export default function VinculosLocais({vagas,lobby=false}:{vagas:VagaJogo[];lob
         return !v.bot&&v.controle===undefined&&t&&!ps.some(p=>p.token===t)?[t]:[];
       });
       const destino=alvoRef.current&&faltam.includes(alvoRef.current)?alvoRef.current:faltam.length===1?faltam[0]:null;
-      const novosA=[...apertados].filter(t=>!anterior.current.has(t));
-      if(destino&&novosA.length===1)confirmando.current={destino,controle:novosA[0]};
+      const novosA=[...apertados].filter(t=>observados.current.has(t)&&!anterior.current.has(t));
+      // A already held when a device first appears is not a fresh confirmation.
+      if(confirmando.current && novosA.some(t=>t!==confirmando.current?.controle))confirmando.current=null;
+      else if(!confirmando.current&&destino&&novosA.length===1&&apertados.size===1)confirmando.current={destino,controle:novosA[0]};
       const confirmacao=confirmando.current;
       if(confirmacao&&(!faltam.includes(confirmacao.destino)||!ps.some(p=>p.token===confirmacao.controle&&p.pendente)))confirmando.current=null;
       else if(confirmacao&&!apertados.has(confirmacao.controle)){
@@ -35,6 +38,7 @@ export default function VinculosLocais({vagas,lobby=false}:{vagas:VagaJogo[];lob
         confirmando.current=null;
       }
       anterior.current=apertados;
+      observados.current=new Set(ps.filter(p=>p.pendente).map(p=>p.token));
       const agora=atualizarHubLocal();
       setPads(antes=>antes.map(p=>p.token+":"+p.index+":"+p.pendente).join()===agora.map(p=>p.token+":"+p.index+":"+p.pendente).join()?antes:agora);
     };

@@ -8,7 +8,7 @@
  * dúvida: é o único daquele modelo na sessão e só um daquele modelo apareceu. Com dois controles iguais, quem volta
  * fica sem vaga ({@code pendente}) até alguém apertar um botão nele na hora de escolher a vaga.
  */
-export interface PadVisto { index: number; id: string; connected: boolean }
+export interface PadVisto { index: number; id: string; connected: boolean; mapping?: string; axes?: readonly unknown[]; buttons?: readonly unknown[] }
 export type CurvaResposta = "linear" | "suave" | "forte";
 
 /** Expoente de cada curva: suave dá precisão perto do centro, forte responde rápido. */
@@ -43,7 +43,8 @@ export function aplicarCurvaEixos(x: number, y: number, zonaMorta = ZONA_MORTA_P
   return [x / m * nova, y / m * nova];
 }
 
-interface Registro { token: string; index: number; id: string; conectado: boolean; pendente: boolean }
+interface Registro { token: string; index: number; id: string; conectado: boolean; pendente: boolean; geracao: number; layout: string }
+const layoutDoPad = (p: PadVisto) => JSON.stringify([p.mapping ?? "", p.axes?.length ?? 0, p.buttons?.length ?? 0]);
 
 export class HubDispositivos {
   private registros: Registro[] = [];
@@ -57,7 +58,11 @@ export class HubDispositivos {
     // 1º: mesmo índice e mesmo modelo, ainda conectado: é o mesmo controle.
     for (const p of vistos) {
       const r = this.registros.find(x => x.conectado && x.index === p.index && x.id === p.id && !usados.has(x.token));
-      if (r) usados.add(r.token);
+      if (r) {
+        const layout = layoutDoPad(p);
+        if (r.layout !== layout) { r.layout = layout; r.geracao++; }
+        usados.add(r.token);
+      }
     }
     for (const r of this.registros) if (r.conectado && !usados.has(r.token)) r.conectado = false;
     // 2º: controle novo no navegador. Só é "o mesmo que caiu" quando não há dúvida: um só registro daquele modelo
@@ -67,8 +72,8 @@ export class HubDispositivos {
       const domodelo = this.registros.filter(x => x.id === p.id);
       const aparecendo = novos.filter(q => q.id === p.id).length;
       const voltando = domodelo.length === 1 && !domodelo[0].conectado && aparecendo === 1 ? domodelo[0] : null;
-      if (voltando) { voltando.index = p.index; voltando.conectado = true; }
-      else this.registros.push({ token: `controle-${this.proximo++}`, index: p.index, id: p.id, conectado: true, pendente: domodelo.some(x => !x.conectado) });
+      if (voltando) { voltando.index = p.index; voltando.conectado = true; voltando.geracao++; voltando.layout = layoutDoPad(p); }
+      else this.registros.push({ token: `controle-${this.proximo++}`, index: p.index, id: p.id, conectado: true, pendente: domodelo.some(x => !x.conectado), geracao: 1, layout: layoutDoPad(p) });
     }
   }
 
@@ -81,7 +86,7 @@ export class HubDispositivos {
     const a = this.registros.find(x => x.token === antigo), n = this.registros.find(x => x.token === novo);
     if (!a || !n || a.conectado || !n.conectado || !n.pendente || a.id !== n.id || this.vagas.has(novo)) return false;
     this.registros = this.registros.filter(x => x !== a);
-    n.token = antigo; n.pendente = false;
+    n.token = antigo; n.pendente = false; n.geracao = a.geracao + 1;
     return true;
   }
   /** No lobby, um controle sem identidade anterior confirmada pode entrar como novo. */
@@ -94,6 +99,8 @@ export class HubDispositivos {
   tokenDoIndice(index: number): string | null { return this.registros.find(r => r.conectado && r.index === index)?.token ?? null; }
   /** Índice atual do controle do token; null se ele está desconectado. */
   indiceDoToken(token: string): number | null { const r = this.registros.find(x => x.token === token); return r?.conectado ? r.index : null; }
+  /** Identidade da conexão muda mesmo se o navegador reutilizar o índice. */
+  conexaoDoIndice(index: number): string | null { const r = this.registros.find(x => x.conectado && x.index === index); return r && !r.pendente ? r.token + ":" + r.geracao : null; }
   /** Prende o controle a uma vaga. Um controle fica em uma vaga só. */
   definirVaga(token: string, vaga: number) {
     for (const [t, v] of this.vagas) if (v === vaga) this.vagas.delete(t);
