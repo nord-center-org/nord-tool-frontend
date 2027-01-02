@@ -34,7 +34,8 @@
     "vscode": { "etapa": "E099", "nome": "Abrir no VS Code", "permissoes": ["processos"] },
     "clipvigia": { "etapa": "E036", "nome": "Captura do clipboard", "permissoes": ["clip"] },
     "colarlimpo": { "etapa": "E037", "nome": "Colar limpo por atalho", "permissoes": ["clip", "entrada", "atalho"] },
-    "mesa": { "etapa": "E047", "nome": "Widgets na área de trabalho", "permissoes": ["janelas"] }
+    "mesa": { "etapa": "E047", "nome": "Widgets na área de trabalho", "permissoes": ["janelas"] },
+    "dock": { "etapa": "E045", "nome": "Dock na área de trabalho", "permissoes": ["janelas"] }
   },
   "motores": []
 }

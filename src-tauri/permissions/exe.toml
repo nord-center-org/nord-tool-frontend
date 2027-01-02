@@ -294,3 +294,10 @@ commands.allow = ["colarlimpo_ler", "colarlimpo_salvar"]
 identifier = "allow-mesa"
 description = "Diz se a janelinha dos widgets está na área de trabalho e a põe ou tira, sempre por baixo das outras janelas."
 commands.allow = ["mesa_ler", "mesa_mostrar"]
+
+# Dock própria, parte 1 (SPEC-40 E045): uma janelinha na área de trabalho com os programas fixados, sem mexer na barra do Windows.
+
+[[permission]]
+identifier = "allow-dock"
+description = "Diz se a dock está na área de trabalho e a põe ou tira, sempre por baixo das outras janelas."
+commands.allow = ["dock_ler", "dock_mostrar"]

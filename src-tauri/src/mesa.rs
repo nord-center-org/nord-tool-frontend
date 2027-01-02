@@ -40,7 +40,7 @@ pub struct Estado {
 pub type Tela = (i32, i32, u32, u32);
 
 /// O canto de cima da janelinha guardado só vale se estiver dentro de algum monitor ligado agora.
-pub fn dentro(x: i32, y: i32, telas: &[Tela]) -> bool {
+pub(crate) fn dentro(x: i32, y: i32, telas: &[Tela]) -> bool {
     telas.iter().any(|&(tx, ty, w, h)| x >= tx && y >= ty && (x as i64) < tx as i64 + w as i64 - 40 && (y as i64) < ty as i64 + h as i64 - 40)
 }
 
@@ -63,13 +63,15 @@ fn gravar(p: &Path, c: &Config) -> Result<(), String> {
     std::fs::write(p.join(ARQUIVO), serde_json::to_string_pretty(c).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 
-fn abrir(app: &AppHandle, c: &Config) -> Result<(), String> {
-    if app.get_webview_window(JANELA).is_some() {
+/// Abre uma janelinha própria por baixo das outras, sem borda, sem barra de tarefas e sem tirar o foco, no lugar
+/// guardado (se ainda estiver dentro de um monitor) ou no lugar padrão de cada uma. Serve aos widgets e à dock (E045).
+pub(crate) fn abrir_janelinha(app: &AppHandle, rotulo: &str, rota: &str, tamanho: (f64, f64), guardado: (Option<i32>, Option<i32>), padrao: fn(Tela, f64) -> (i32, i32)) -> Result<(), String> {
+    if app.get_webview_window(rotulo).is_some() {
         return Ok(());
     }
-    let j = WebviewWindowBuilder::new(app, JANELA, WebviewUrl::App("widgets-mesa".into()))
-        .title("NordTool · widgets")
-        .inner_size(LARGURA, ALTURA)
+    let j = WebviewWindowBuilder::new(app, rotulo, WebviewUrl::App(rota.into()))
+        .title("NordTool")
+        .inner_size(tamanho.0, tamanho.1)
         .decorations(false)
         .resizable(false)
         .maximizable(false)
@@ -80,14 +82,18 @@ fn abrir(app: &AppHandle, c: &Config) -> Result<(), String> {
         .shadow(false)
         .visible(false)
         .build()
-        .map_err(|_| "o Windows não abriu a janelinha dos widgets".to_string())?;
+        .map_err(|_| "o Windows não abriu a janelinha".to_string())?;
     let telas: Vec<Tela> = app.available_monitors().unwrap_or_default().iter().map(|m| (m.position().x, m.position().y, m.size().width, m.size().height)).collect();
-    let (x, y) = match (c.x, c.y) {
+    let (x, y) = match guardado {
         (Some(x), Some(y)) if dentro(x, y, &telas) => (x, y),
-        _ => app.primary_monitor().ok().flatten().map(|m| canto((m.position().x, m.position().y, m.size().width, m.size().height), m.scale_factor())).unwrap_or((40, 40)),
+        _ => app.primary_monitor().ok().flatten().map(|m| padrao((m.position().x, m.position().y, m.size().width, m.size().height), m.scale_factor())).unwrap_or((40, 40)),
     };
     let _ = j.set_position(PhysicalPosition::new(x, y));
     j.show().map_err(|e| e.to_string())
+}
+
+fn abrir(app: &AppHandle, c: &Config) -> Result<(), String> {
+    abrir_janelinha(app, JANELA, "widgets-mesa", (LARGURA, ALTURA), (c.x, c.y), canto)
 }
 
 fn fechar(app: &AppHandle) {
