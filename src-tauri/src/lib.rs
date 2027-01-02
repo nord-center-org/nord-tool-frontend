@@ -34,6 +34,7 @@ mod processos;
 mod monitores;
 mod projetos;
 mod velocidade;
+mod vscode;
 mod wifi;
 mod zonas;
 mod zonas_areas;
@@ -149,6 +150,8 @@ pub fn run() {
             monitores::perfis::monitores_perfis,
             monitores::perfis::monitores_perfil_salvar,
             monitores::perfis::monitores_perfil_aplicar,
+            vscode::vscode_instalado,
+            vscode::vscode_abrir,
             projetos::projetos_listar,
             velocidade::velocidade_testar,
             limpeza::limpeza_listar,
