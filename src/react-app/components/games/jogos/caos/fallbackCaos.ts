@@ -115,14 +115,14 @@ export function criarMotorCaos2D(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Modo
     }
   }
   return {
-    slot:criarSlotNativo("caos",[modo,cidade],vagas,()=>({estado,tempo,tremor}),novo=>{estado=novo.estado;tempo=novo.tempo;tremor=novo.tremor;pendentes=[];}),
+    slot:criarSlotNativo("caos",[modo,cidade],vagas,()=>({estado,tempo,tremor}),novo=>{if(novo.estado&&(!Array.isArray(novo.estado.predios)||!Array.isArray(novo.estado.pracas)||!Array.isArray(novo.estado.carros)||novo.estado.carros.length!==vagas.length||novo.estado.cidade!==cidade||novo.estado.modo!==modo))throw Error("Estado Caos incompatível");estado=novo.estado;tempo=novo.tempo;tremor=novo.tremor;pendentes=[];}),
     iniciarRodada(){estado=novaPartidaCaos({modo,cidade,semente:(Math.random()*1e9)|0,jogadores:vagas.map(v=>({bot:v.bot}))});pendentes=[];},
     passo(entradas){const e=estado;if(!e)return null;if(!e.terminado){passoCaos(e,entradas);efeitos(e);if(pendentes.length<400)pendentes.push(...e.eventos);}return e.terminado?{vencedor:e.vencedor,pontos:pontosCaos(e)}:null;},
     desenhar(_alfa,dt,fase:FasePartida){if(!estado)return;tempo+=dt;tremor=Math.max(0,tremor-dt*1.5);desenho.desenhar(estado,tempo);hud?.desenhar(estado,fase==="jogando"||fase==="contagem");},
     placar(){return placarCaos(estado);},redimensionar:desenho.redimensionar,
     quadro(){return estado?serializar({...estado,eventos:[]}):null;},
     tirarEventos(){const l=pendentes.map(x=>serializar(x));pendentes=[];return l;},
-    aplicar(s,eventos){const e=desserializar(s) as EstadoCaos|null;if(!e||!Array.isArray(e.carros)||!Array.isArray(e.predios))return;estado=e;e.eventos=eventos.map(x=>desserializar(x)) as EstadoCaos["eventos"];efeitos(e);},
+    aplicar(s,eventos){const e=desserializar(s) as EstadoCaos|null;if(!e||!Array.isArray(e.carros)||e.carros.length!==vagas.length||!Array.isArray(e.predios)||!Array.isArray(e.pracas)||e.cidade!==cidade||e.modo!==modo)return;estado=e;e.eventos=eventos.map(x=>desserializar(x)) as EstadoCaos["eventos"];efeitos(e);},
     destruir(){hud?.destruir();desenho.destruir();}
   };
 }

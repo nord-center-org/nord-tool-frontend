@@ -17,6 +17,20 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-auto-click-marcar",
+    data: "2027-01-01",
+    titulo: "Auto click: marcar os pontos na tela",
+    texto: "No app Android, o auto click marca os pontos do roteiro com toques e deslizes na própria tela do app que vai receber os cliques, e pode guardar o tempo entre eles.",
+    onde: { rotulo: "Auto click", caminho: "/ferramentas/auto-click" },
+  },
+  {
+    id: "2027-01-01-auto-click",
+    data: "2027-01-01",
+    titulo: "Auto click no app Android",
+    texto: "No app Android, um roteiro de toques, deslizes e esperas roda sozinho na tela, com repetições, variação de posição e tempo e um botão Parar sempre visível.",
+    onde: { rotulo: "Auto click", caminho: "/ferramentas/auto-click" },
+  },
+  {
     id: "2027-01-01-velocidade-disco",
     data: "2027-01-01",
     titulo: "Velocidade do disco",

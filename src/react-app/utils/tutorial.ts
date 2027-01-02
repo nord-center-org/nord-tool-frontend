@@ -82,6 +82,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, só olhando.",
   "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
   "/ferramentas/velocidade-disco": "Mede quanto o disco grava e lê por segundo, com um arquivo de teste que some no fim.",
+  "/ferramentas/auto-click": "No app Android, toca e desliza na tela sozinho seguindo o seu roteiro, com um botão Parar sempre visível.",
   "/ferramentas/so-nordtool": "Os programas do seu PC e o que o NordTool já faz no lugar deles, com o porquê de cada um.",
   "/ferramentas/projetos": "Os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, juntos por projeto.",
   "/ferramentas/widgets": "A hora daqui e de outros lugares e, no NordTool para Windows, o uso do processador, da memória e do disco.",
@@ -801,6 +802,16 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
       ajudaNoCanto("Editor de código"),
+    ],
+  },
+  "/ferramentas/auto-click": {
+    titulo: "Auto click",
+    passos: [
+      { titulo: "Ligar", texto: "No app Android, ligue o NordTool Auto click em Ajustes, Acessibilidade. Ele só faz os gestos do roteiro e não lê a tela." },
+      { titulo: "Montar", texto: "Acrescente toques, deslizes e esperas. As posições são em porcentagem da tela, e dá para variar um pouco a posição e o tempo a cada volta." },
+      { titulo: "Marcar", texto: "Em Marcar na tela, o NordTool sai da frente: abra o app que vai receber os toques, toque ou deslize nos pontos e toque em Concluir. Os passos entram no fim do roteiro." },
+      { titulo: "Rodar", texto: "Toque em Iniciar: o NordTool sai da frente e o roteiro começa depois da espera. O botão vermelho Parar fica na tela o tempo todo." },
+      ajudaNoCanto("Auto click"),
     ],
   },
   "/ferramentas/velocidade-disco": {

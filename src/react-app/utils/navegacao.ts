@@ -1,7 +1,7 @@
 import {
   Activity, AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, CirclePlay, ClipboardCheck, Clock, ClipboardList, Code2, Database, Dumbbell,
   FileCheck, FileSpreadsheet, FileStack, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LayoutGrid, ListChecks, LifeBuoy, Map, Megaphone,
-  Cpu, Disc3, Film, FolderKanban, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, MonitorSmartphone, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, PlugZap, Ruler, Shapes, Timer, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
+  Cpu, Disc3, Film, FolderKanban, FolderOpen, Gauge, HardDrive, HeartPulse, Monitor, MonitorSmartphone, MousePointerClick, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, PlugZap, Ruler, Shapes, Timer, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -58,6 +58,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/widgets", label: "Widgets", icon: Clock, busca: "widgets relógio hora fuso horário mundial outro país processador memória disco uso monitor área de trabalho" },
       { path: "/ferramentas/saude-pc", label: "Saúde do PC", icon: HeartPulse, busca: "saúde computador lento disco cheio smart ssd hd backup temperatura inicialização atualizações windows update defender antivírus exe" },
       { path: "/ferramentas/velocidade-disco", label: "Velocidade do disco", icon: Timer, busca: "velocidade disco ssd hd nvme sata teste benchmark leitura gravação mb/s lento pendrive crystaldiskmark windows exe" },
+      { path: "/ferramentas/auto-click", label: "Auto click", icon: MousePointerClick, busca: "auto click autoclick clicar tocar sozinho toque automático repetir deslizar gesto macro automação celular android apk" },
       { path: "/ferramentas/wifi", label: "Analisador de Wi-Fi", icon: Wifi, busca: "wifi wi-fi rede sem fio sinal canal interferência roteador internet lenta windows exe" },
       { path: "/ferramentas/fixar-topo", label: "Fixar no topo", icon: Pin, busca: "fixar janela no topo sempre visível por cima atalho win ctrl t exe" },
       { path: "/ferramentas/teste-rede", label: "Teste de rede", icon: Gauge, busca: "teste de rede ping velocidade speedtest download upload mbps internet lenta caiu sem internet dns roteador diagnóstico windows exe" },

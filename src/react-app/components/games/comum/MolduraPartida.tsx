@@ -10,6 +10,7 @@ import type { Dificuldade, Entrada } from "@/react-app/utils/games/bombas";
 import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import type { EntradasRemotas, MaoPrivada } from "@/react-app/utils/games/sala";
 import type { MetaEspelho } from "@/react-app/utils/games/espelho";
+import { useAcessibilidadeMotor } from "./useAcessibilidadeMotor";
 import { iniciarLaco } from "../motor2d/laco";
 import { som } from "../audio/sintetizador";
 import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../entrada/entrada";
@@ -57,6 +58,7 @@ export interface GanchosMotor {
   morte(indice: number): void;
   jogarDomino?(acao: import("@/react-app/utils/games/sala").ComandoDomino): void;
   entradaAtiva?(): boolean;
+  acessibilidade?(): { movimento: boolean; flash: boolean };
   /** Vibração curta para quem está na tela (ex.: pegou item). */
   vibrarLocal(indice: number, padrao: number | number[]): void;
   /** Manda o que só esta vaga pode ver (a mão) para o celular dela; vagas sem celular ignoram. */
@@ -143,6 +145,7 @@ export default function MolduraPartida({
   const ajustes = useRef<HTMLDialogElement>(null);
   const [abaAjustes,setAbaAjustes]=useState<AbaEmulador>("sistema");
   const conta=useContext(AuthContext)?.usuario?.id;
+  const acessibilidade = useAcessibilidadeMotor();
   const redeProtegida=slotsBloqueados??!!remotas;
   const retomadaDeSlot=useRef(false);
   const slotsMotivoRef=useRef(slotsMotivo);
@@ -225,6 +228,7 @@ export default function MolduraPartida({
       morte: i => { if (i === local) vibrar([60, 40, 120]); onMorteRef.current?.(i); },
       vibrarLocal: (i, p) => { if (i === local) vibrar(p); },
       privado: (i, d) => onPrivadoRef.current?.(i, d),
+      acessibilidade,
       entradaAtiva: () => faseRef.current === "jogando" && !pausadoRef.current && !guiaAbertoRef.current && !suspensoPorAjustes(),
     });
     motor.current = m;
@@ -232,7 +236,7 @@ export default function MolduraPartida({
     const obs = new ResizeObserver(() => m.redimensionar());
     obs.observe(el);
     return () => { obs.disconnect(); m.destruir(); motor.current = null; };
-  }, [local,suspensoPorAjustes]);
+  }, [local,suspensoPorAjustes,acessibilidade]);
 
   useEffect(() => {
     contagemRef.current = contagem;

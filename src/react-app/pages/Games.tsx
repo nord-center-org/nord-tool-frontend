@@ -15,6 +15,7 @@ import NavegacaoGamepadCentral from "@/react-app/components/games/entrada/Navega
 import CapaJogo from "@/react-app/components/games/central/CapaJogo";
 import { CORES_JOGADORES, avatarDaVaga } from "@/react-app/components/games/central/sprites";
 import FichaJogo from "@/react-app/components/games/central/FichaJogo";
+import FeedbackJogo from "@/react-app/components/games/central/FeedbackJogo";
 import { ConfigCopa, ProximaCopa, type OpcoesCopaMista } from "@/react-app/components/games/central/ConfigCopa";
 import { AberturaCopa, VinhetaCopa, type VagaAbertura } from "@/react-app/components/games/central/AberturaCopa";
 import { PodioCopa, TabelaCopa } from "@/react-app/components/games/central/CopaTelas";
@@ -1064,6 +1065,7 @@ export default function GamesPage() {
         tema={aberto.id === "run" ? "aviacao" : undefined}
         aoJogar={ehJogavel(aberto.id) ? () => abrirMenuDoJogo(aberto) : undefined}>
         {!ehJogavel(aberto.id) && <p className="text-sm text-slate-400">Ainda não disponível.</p>}
+        {ehJogavel(aberto.id) && <FeedbackJogo jogo={aberto.id} />}
       </FichaJogo>}
       {podeEmular && <PlayerSnesNaSala sessao={sessaoSnes} />}
       {configuracoesGames}
