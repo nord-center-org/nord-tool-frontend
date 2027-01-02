@@ -7,6 +7,7 @@ import { Gamepad2, Heart, Home, Keyboard, LibraryBig, Lock, Medal, Monitor, Smar
 import BotaoConfigGames from "@/react-app/components/games/entrada/BotaoConfigGames";
 import PainelControles from "@/react-app/components/games/entrada/PainelControles";
 import { useDistribuicaoLocal } from "@/react-app/hooks/useDistribuicaoLocal";
+import SeletorP1 from "@/react-app/components/games/entrada/SeletorP1";
 import VinculosLocais from "@/react-app/components/games/entrada/VinculosLocais";
 import ProgressoPerfil from "@/react-app/components/games/central/ProgressoPerfil";
 import LauncherGames from "@/react-app/components/games/central/LauncherGames";
@@ -308,10 +309,11 @@ export default function GamesPage() {
   const comSala = (ondeJogar === "celulares" || modoTela) && !!sala;
   const euNaArena = (ondeJogar === "celulares" || modoTela) ? euJogo : true;
   const remotosPresentes = comSala ? sala?.jogadores.filter(j=>j.vaga>0&&j.conectado).length ?? 0 : 0;
-  const {pads: padsFisicos,distribuicao,alternarPad,tokenPrincipal} = useDistribuicaoLocal(euNaArena,remotosPresentes,menuDoJogo?.maxJogadores??8);
+  const {pads: padsFisicos,distribuicao,alternarPad,configurarP1,modoP1,tokenPrincipal,tokenCompartilhado} = useDistribuicaoLocal(euNaArena,remotosPresentes,menuDoJogo?.maxJogadores??8);
   const pads = useMemo(()=>padsFisicos.map(p=>({indice:p.index,nome:p.id.replace(/\s*\(.*\)\s*$/,"").slice(0,40)||`Controle ${p.index+1}`,token:p.token,pendente:p.pendente})),[padsFisicos]);
   const padsJogando = distribuicao.adicionais.map(p=>p.index);
   const padPrincipal = distribuicao.principal?.index??null;
+  const seletorP1 = euNaArena ? <SeletorP1 pads={padsFisicos} modo={modoP1} principal={tokenPrincipal} compartilhado={tokenCompartilhado} configurar={configurarP1}/> : null;
   const clienteSala = useRef<ClienteSala | null>(null);
   // Espelho: o jogo inteiro em cada celular (conexão direta pelo Wi-Fi ou, na falta dela, pela sala).
   const transmissor = useRef<TransmissorEspelho | null>(null);
@@ -372,7 +374,7 @@ export default function GamesPage() {
   // Vagas: quem está na tela (se joga), os celulares conectados e os bots escolhidos (0 a 7: sozinho também vale).
   const vagas: VagaBombas[] = useMemo(() => {
     const lista: VagaBombas[] = [];
-    if (euNaArena) lista.push({ nome: usuario?.nome?.split(" ")[0] ?? "Você", bot: null, avatar: avatarDaVaga(0, meuAvatar), gamepadPrincipal: tokenPrincipal??undefined });
+    if (euNaArena) lista.push({ nome: usuario?.nome?.split(" ")[0] ?? "Você", bot: null, avatar: avatarDaVaga(0, meuAvatar), gamepadPrincipal: tokenPrincipal??undefined, gamepadCompartilhado:tokenCompartilhado??undefined, modoP1 });
     distribuicao.adicionais.slice(0, 8 - lista.length - remotosPresentes).forEach(p => lista.push({ nome: `Controle ${p.index + 1}`, bot: null, avatar: avatarDaVaga(lista.length, null), gamepad: p.index, gamepadToken:p.token }));
     if (comSala && sala) {
       sala.jogadores.filter(j => j.vaga > 0 && j.conectado).slice(0, 8 - lista.length)
@@ -381,7 +383,7 @@ export default function GamesPage() {
     const bots = Math.min(cfg.bots, 8 - lista.length);
     for (let n = 1; n <= bots; n++) lista.push({ nome: `Bot ${n}`, bot: cfg.dificuldade, avatar: avatarDaVaga(lista.length, null) });
     return lista;
-  }, [cfg.bots, cfg.dificuldade, meuAvatar, usuario, comSala, sala, euNaArena, distribuicao, remotosPresentes, tokenPrincipal]);
+  }, [cfg.bots, cfg.dificuldade, meuAvatar, usuario, comSala, sala, euNaArena, distribuicao, remotosPresentes, tokenPrincipal, tokenCompartilhado, modoP1]);
   const humanos = vagas.filter(v => !v.bot).length;
 
   // Avisos para os celulares (a tela é quem manda).
@@ -709,7 +711,7 @@ export default function GamesPage() {
   useEffect(() => {
     if (partida?.jogo !== "bombas") return;
     const candidatos: VagaBombas[] = (partida.modo === "campanha" ? sala?.jogadores ?? [] : []).filter(j => j.vaga > 0 && j.conectado).map(j => ({ nome: j.nome.split(" ")[0], bot: null, avatar: lerAvatar(j.avatar, j.idUsuario), controle: j.vaga }));
-    const livresPads = distribuicao.adicionais.filter(p => !partida.vagas.some(v => v.gamepadToken===p.token || v.gamepadPrincipal===p.token || (!v.gamepadToken&&v.gamepad===p.index)));
+    const livresPads = distribuicao.adicionais.filter(p => !partida.vagas.some(v => v.gamepadToken===p.token || v.gamepadPrincipal===p.token || v.gamepadCompartilhado===p.token || (!v.gamepadToken&&v.gamepad===p.index)));
     (partida.modo === "campanha" ? livresPads : []).forEach(p => candidatos.push({ nome: `Controle ${p.index + 1}`, bot: null, avatar: avatarDaVaga(p.index%8, null), gamepad: p.index,gamepadToken:p.token }));
     let mudou = false;
     candidatos.forEach(v => {
@@ -733,7 +735,7 @@ export default function GamesPage() {
     const total = repetir ? vagasDaCopa.current.length : 1 + adicionais.length + bots;
     const elegiveis = jogosCopa.filter(j => opcoes.jogos.includes(j.id) && total >= j.minJogadores && total <= j.maxJogadores);
     const elenco: VagaBombas[] = repetir ? vagasDaCopa.current : [
-      { nome: usuario?.nome?.split(" ")[0] ?? "Você", bot: null, avatar: avatarDaVaga(0, meuAvatar), gamepadPrincipal:tokenPrincipal??undefined },
+      { nome: usuario?.nome?.split(" ")[0] ?? "Você", bot: null, avatar: avatarDaVaga(0, meuAvatar), gamepadPrincipal:tokenPrincipal??undefined, gamepadCompartilhado:tokenCompartilhado??undefined, modoP1 },
       ...adicionais.map((i, n) => ({ nome: "Controle " + (i + 1), bot: null, avatar: avatarDaVaga(n + 1, null), gamepad: i,gamepadToken:pads.find(p=>p.indice===i)?.token })),
       ...Array.from({ length: bots }, (_, i) => ({ nome: "Bot " + (i + 1), bot: opcoes.dificuldade, avatar: avatarDaVaga(1 + adicionais.length + i, null) })),
     ];
@@ -764,7 +766,7 @@ export default function GamesPage() {
   if (partida) {
     const copaAcabou = copa ? terminou(copa) : false;
     const novosJogadores = vagas.some(v => (v.controle!==undefined&&!partida.vagas.some(atual=>atual.controle===v.controle))
-      || (v.gamepadToken&&!partida.vagas.some(atual=>atual.gamepadToken===v.gamepadToken||atual.gamepadPrincipal===v.gamepadToken)));
+      || (v.gamepadToken&&!partida.vagas.some(atual=>atual.gamepadToken===v.gamepadToken||atual.gamepadPrincipal===v.gamepadToken||atual.gamepadCompartilhado===v.gamepadToken)));
     const proximaPistaFormula = serieFormula?.ordem[partida.numero];
     const proximoId = copaMista?.ordem[partida.numero];
     const proximoNome = proximoId ? jogosCopa.find(j => j.id === proximoId)?.nome : undefined;
@@ -941,7 +943,7 @@ export default function GamesPage() {
   }
 
   const configuracoesGames = painelControles && <PainelControles onFechar={() => setPainelControles(false)} acoesGerais={
-    <section aria-label="Ações do Nord Games" className="flex flex-wrap gap-2">
+    <><section aria-label="Ações do Nord Games" className="flex flex-wrap gap-2">
       {!modoTela && liberados.has(jogoAtual) && <button type="button" data-tutorial="games-modo-tela" onClick={() => { setPainelControles(false); entrarModoTela(); }}
         className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-bold hover:bg-white/20">
         <Monitor className="h-5 w-5" aria-hidden="true" /> Coop local · Modo Tela
@@ -957,7 +959,7 @@ export default function GamesPage() {
       {situacaoControleBluetooth() === "atualizar" && <p className="w-full text-xs text-white/60">
         Para usar o celular como controle Bluetooth do PC, atualize o app em Configurações → App Android.
       </p>}
-    </section>
+    </section>{seletorP1}</>
   } />;
 
   if (menuDoJogo) {
@@ -1052,9 +1054,9 @@ export default function GamesPage() {
               </Link>
             );
           })}
-          <ControlesConectados itens={[
-            { chave: "p1", nome: usuario?.nome ?? "Você", tipo: pads.find(p => p.indice === padPrincipal)?.nome ?? "Teclado / toque", Icone: pads.some(p => p.indice === padPrincipal) ? Gamepad2 : Keyboard },
-            ...pads.filter(p => p.indice !== padPrincipal).map(p => ({ chave: p.token, nome: `Controle ${p.indice + 1}`, tipo: p.nome + (p.pendente ? " · confirmar identidade" : padsJogando.includes(p.indice) ? " · jogando" : " · disponível"), Icone: Gamepad2 })),
+          <ControlesConectados rodape={seletorP1} itens={[
+            { chave: "p1", nome: usuario?.nome ?? "Você", tipo: modoP1==="teclado"?"Teclado / toque": modoP1==="controle"?(pads.find(p=>p.indice===padPrincipal)?.nome??"Controle desconectado"): modoP1==="compartilhado"?("Compartilhado · "+(tokenCompartilhado?"2 controles":"1 controle")):(pads.find(p => p.indice === padPrincipal)?.nome ?? "Teclado / toque"), Icone: pads.some(p => p.indice === padPrincipal) ? Gamepad2 : Keyboard },
+            ...pads.filter(p => p.indice !== padPrincipal&&p.token!==tokenCompartilhado).map(p => ({ chave: p.token, nome: `Controle ${p.indice + 1}`, tipo: p.nome + (p.pendente ? " · confirmar identidade" : padsJogando.includes(p.indice) ? " · jogando" : " · disponível"), Icone: Gamepad2 })),
             ...(sala?.jogadores ?? []).filter(j => j.vaga > 0 && j.conectado).map(j => ({ chave: `celular-${j.vaga}`, nome: j.nome, tipo: "Celular", Icone: Smartphone })),
           ]} />
         </nav>

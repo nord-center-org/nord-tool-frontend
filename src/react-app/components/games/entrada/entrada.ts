@@ -1,6 +1,6 @@
 import { adaptadorCarregado, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
 import { teclaDaInterface } from "./tecladoInterface";
-import { atualizarHubLocal,hubLocal,indiceVinculado } from "./distribuicaoLocal";
+import { atualizarHubLocal,hubLocal,indiceVinculado,combinarEntradaP1,type ModoP1 } from "./distribuicaoLocal";
 import { DIRECOES, type Direcao, type Entrada } from "@/react-app/utils/games/bombas";
 import { aoMudarConfig, carregarConfig, lerPad, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
 
@@ -137,7 +137,7 @@ export class Controles {
   }
 
   /** A última direção apertada vence (permite trocar de direção sem soltar a anterior). */
-  ler(): EstadoControle {
+  ler(usarTecladoToque = true): EstadoControle {
     const s = vazio();
     let tecladoX = 0, tecladoY = 0;
     let maisRecente = -1;
@@ -166,6 +166,10 @@ export class Controles {
     // Pausa do gamepad conta só na borda (apertou agora), para não pausar e despausar sem parar.
     const pausaPad = !!pad?.pausa && !this.padAntes?.pausa;
     this.padAntes = pad;
+    if(!usarTecladoToque){
+      this.vetorTocado=null;
+      return {direcao:pad?.direcao??null,eixoX:pad?.eixoX??0,eixoY:pad?.eixoY??0,a:!!pad?.a,b:!!pad?.b,pausa:pausaPad};
+    }
     const direcao = this.virtual.direcao ?? s.direcao ?? pad?.direcao ?? null;
     const v = this.virtual.direcao ? { eixoX: this.virtual.eixoX ?? DIRECOES[this.virtual.direcao][0], eixoY: this.virtual.eixoY ?? DIRECOES[this.virtual.direcao][1] }
       : maisRecente < 0 && this.vetorTocado ? this.vetorTocado
@@ -259,7 +263,7 @@ export function carregarConfigCache(): ConfigControles {
 }
 
 /** O mínimo de uma vaga para saber de onde vem a entrada dela. */
-export interface OrigemVaga { bot: unknown; controle?: number; gamepad?: number; gamepadToken?:string; gamepadPrincipal?:string }
+export interface OrigemVaga { bot: unknown; controle?: number; gamepad?: number; gamepadToken?:string; gamepadPrincipal?:string; gamepadCompartilhado?:string; modoP1?:ModoP1 }
 interface RemotasLeitura { ler(vaga: number): { x: Direcao | null; a: boolean; b: boolean; p: boolean; eixoX?: number; eixoY?: number; domino?: Entrada["domino"] } }
 
 /**
@@ -269,6 +273,7 @@ interface RemotasLeitura { ler(vaga: number): { x: Direcao | null; a: boolean; b
 export class LeitorDaPartida {
   private pads = new Map<number, LeitorGamepad>();
   private locaisAteSoltar = false;
+  private padCompartilhado=new LeitorGamepad(-1);
   private tokensLegados=new Map<number,string|null>();
   constructor(private vagas: OrigemVaga[], private controles: Controles, private local: number) {
     atualizarHubLocal();
@@ -290,15 +295,19 @@ export class LeitorDaPartida {
     this.controles.gamepadsDeOutros=outros;
     const principal=this.vagas[this.local];
     if(principal&&!principal.bot&&principal.controle===undefined){
-      if(!principal.gamepadPrincipal){
+      if(!principal.gamepadPrincipal&&principal.modoP1!=="teclado"&&principal.modoP1!=="controle"&&principal.modoP1!=="compartilhado"){
         const preferido=gamepadDoP1(outros);
         const livre=conectados.find(p=>!p.pendente&&p.index===preferido&&!outros.includes(p.index))??conectados.find(p=>!p.pendente&&!outros.includes(p.index));
         if(livre)principal.gamepadPrincipal=livre.token;
       }
       const indice=indiceVinculado(principal.gamepadPrincipal,undefined);
-      this.controles.gamepad=indice!==null&&!outros.includes(indice)?indice:null;
+      this.controles.gamepad=principal.modoP1!=="teclado"&&indice!==null&&!outros.includes(indice)?indice:null;
     }else this.controles.gamepad=null;
-    const c = this.controles.ler();
+    let c = this.controles.ler(principal?.modoP1!=="controle");
+    const segundo=principal?.modoP1==="compartilhado"&&principal.controle===undefined&&!principal.bot&&principal.gamepadCompartilhado!==principal.gamepadPrincipal
+      ?indiceVinculado(principal.gamepadCompartilhado,undefined):null;
+    const outroPad=this.padCompartilhado.ler(segundo!==null&&!outros.includes(segundo)&&segundo!==this.controles.gamepad?segundo:null);
+    if(segundo!==null)c=combinarEntradaP1(c,outroPad);
     if(suspenderLocais)this.locaisAteSoltar=true;
     const bloqueio=this.locaisAteSoltar;
     const ativo=(p:EstadoControle)=>!!(p.direcao||p.a||p.b||p.pausa||p.eixoX||p.eixoY);

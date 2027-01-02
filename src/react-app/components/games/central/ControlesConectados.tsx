@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Gamepad2 } from "lucide-react";
 
 export interface ItemControle { chave: string; nome: string; tipo: string; Icone: typeof Gamepad2 }
 
-export default function ControlesConectados({ itens }: { itens: ItemControle[] }) {
+export default function ControlesConectados({ itens, rodape }: { itens: ItemControle[]; rodape?: ReactNode }) {
   const botao = useRef<HTMLButtonElement>(null);
   const cartao = useRef<HTMLDivElement>(null);
   const fixado = useRef(false);
@@ -55,6 +55,7 @@ export default function ControlesConectados({ itens }: { itens: ItemControle[] }
         <Icone className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden />
         <span className="min-w-0" title={nome + " · " + tipo}><b className="block truncate text-sm font-bold text-white">{nome}</b><span className="block truncate text-xs text-white/60">{tipo}</span></span>
       </li>)}</ul>
+      {rodape && <div className="mt-3">{rodape}</div>}
     </div>, document.body)}
   </div>;
 }
