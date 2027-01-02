@@ -201,3 +201,61 @@
   border:1px solid #aab8d0aa;border-radius:50%;
   background:radial-gradient(circle,#324963bd,#12203dbc);box-sizing:border-box
 }
+
+/* Dynamic joystick: transparent movement zone; the field stays full size. */
+.ng-touch-shell [data-dinamico] .ng-stick-base{display:none}
+.ng-touch-shell [data-dinamico][data-arrastando] .ng-stick-base{display:block;opacity:var(--ng-opacidade,.68)}
+.ng-touch-shell .ng-stick-guia{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid #e1eaff66;border-radius:50%;width:3rem;height:3rem;display:grid;place-items:center;font:700 1.5rem/1 system-ui;color:#f1f5ffaa;pointer-events:none}
+.ng-touch-shell [data-arrastando] .ng-stick-guia{display:none}
+.ng-touch-shell[data-flutuante]{position:absolute;inset:0;width:100%;height:100%;max-width:none;display:block;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;pointer-events:none;touch-action:auto;--ng-size:min(var(--ng-pad,128px),32vw,30dvh)}
+.ng-touch-shell[data-flutuante] .ng-touch-dpad{position:absolute;top:0;bottom:0;left:0;width:50%;height:100%;aspect-ratio:auto;border:0;border-radius:0;background:none;box-shadow:none;pointer-events:auto;overflow:visible;z-index:auto}
+.ng-touch-shell[data-flutuante][data-canhoto="sim"] .ng-touch-dpad{left:auto;right:0}
+.ng-touch-shell[data-flutuante][data-zona-toda] .ng-touch-dpad{width:100%}
+.ng-touch-shell[data-flutuante] .ng-stick-guia{top:auto;bottom:calc(1rem + env(safe-area-inset-bottom));transform:translateX(-50%);opacity:.5}
+.ng-touch-shell[data-flutuante] .ng-pad-buttons{position:absolute;right:max(.75rem,env(safe-area-inset-right));bottom:max(.5rem,env(safe-area-inset-bottom));width:var(--ng-size);pointer-events:none;opacity:var(--ng-opacidade,.68)}
+.ng-touch-shell[data-flutuante][data-canhoto="sim"] .ng-pad-buttons{right:auto;left:max(.75rem,env(safe-area-inset-left))}
+.ng-touch-shell[data-flutuante] .ng-pad-face{pointer-events:auto;min-width:44px;min-height:44px}
+
+/* Players isolados: o PS2 conserva D-pad, gatilhos, L3/R3 e botões; ambos os sticks têm zonas próprias. */
+#toque.ng-ps2-shell [data-joystick-lado] {display:none;}
+.jogando.mostrar-controle .palco:has(#toque[data-joystick-dinamico]:not([hidden])) {grid-template-rows:minmax(0,1fr);}
+.jogando.mostrar-controle .palco > #toque.ng-ps2-shell[data-joystick-dinamico]:not([hidden]){
+  position:absolute;inset:0;z-index:1;margin:0;width:100%;height:100%;max-width:none;max-height:none;
+  display:block;padding:0;overflow:visible;background:transparent;pointer-events:none;--ps-pad:clamp(74px,19vw,102px);
+}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-joystick-lado] {
+  display:block;position:absolute;top:0;bottom:0;width:50%;pointer-events:auto;touch-action:none;
+}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-joystick-lado="E"] {left:0;}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-joystick-lado="D"] {right:0;}
+#toque.ng-ps2-shell [data-joystick-lado] .nord-joy-base {display:none;}
+#toque.ng-ps2-shell [data-joystick-lado][data-arrastando] .nord-joy-base {
+  display:block;position:absolute;transform:translate(-50%,-50%);border:2px solid #c0d9ffbb;border-radius:50%;
+  background:#17243c66;opacity:var(--nord-joy-opacity,.68);pointer-events:none;
+}
+#toque.ng-ps2-shell .nord-joy-knob {position:absolute;left:50%;top:50%;width:42%;height:42%;border-radius:50%;background:#c2dcffbb;transform:translate(-50%,-50%);}
+#toque.ng-ps2-shell .nord-joy-guia {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:3rem;height:3rem;display:grid;place-items:center;border-radius:50%;border:1px solid #bbd6fc66;color:#dae8ff99;font-size:1.5rem;opacity:var(--nord-joy-opacity,.68);pointer-events:none;}
+#toque.ng-ps2-shell [data-arrastando] .nord-joy-guia {display:none;}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-grupo] {position:absolute;pointer-events:none;}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-grupo="direcional"] {left:1rem;bottom:1rem;}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-grupo="acao"] {right:1rem;bottom:1rem;}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-grupo="ombrosE"] {left:1rem;top:4rem;}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-grupo="ombrosD"] {right:1rem;top:4rem;}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-grupo="centro"] {left:50%;bottom:1rem;transform:translateX(-50%);}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-grupo^="analogico"] {width:2.6rem;height:2.6rem;aspect-ratio:1;display:block;background:none;bottom:calc(var(--ps-pad) + 1.25rem);}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-grupo="analogicoE"] {left:1rem;}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-grupo="analogicoD"] {right:1rem;}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-grupo^="analogico"] button:not([data-posicao="centro"]){display:none;}
+#toque.ng-ps2-shell[data-joystick-dinamico] [data-grupo^="analogico"] button[data-posicao="centro"]{width:100%;height:100%;}
+#toque.ng-ps2-shell[data-joystick-dinamico] button {pointer-events:auto;opacity:var(--nord-joy-opacity,.68);}
+@media(pointer:coarse){
+  .jogando.mostrar-controle.gamepad-conectado .palco > #toque.ng-ps2-shell[data-joystick-dinamico]:not([hidden]){display:block;opacity:0;}
+  .jogando.gamepad-conectado #toque.ng-ps2-shell[data-joystick-dinamico] button{pointer-events:none;}
+}
+/* No mouse/gamepad a zona fica invisível e deixa o canvas receber cliques; primeiro toque a acorda. */
+.ng-touch-shell[data-flutuante][data-dormindo]{opacity:0;pointer-events:none}
+.ng-touch-shell[data-flutuante][data-dormindo] .ng-touch-dpad,
+.ng-touch-shell[data-flutuante][data-dormindo] .ng-pad-face{pointer-events:none}
+
+/* touch-action must be declared on the original canvas ancestor before the first pointerdown. */
+[data-joystick-campo]:has(.ng-touch-shell[data-flutuante]){touch-action:none}

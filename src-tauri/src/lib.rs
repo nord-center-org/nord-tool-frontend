@@ -3,14 +3,18 @@
 //! Toda função nova passa pela ponte segura da E007 (`ponte.rs`): permissão por módulo, registro e desfazer.
 
 mod admin;
+mod ajustes;
 mod analisador;
 mod arquivos;
 mod bandeja;
 mod cofre;
+mod desinstalador;
+mod desinstalador_residuos;
 mod compactados;
 mod explorador;
 mod explorador_acoes;
 mod hardware;
+mod inicializacao;
 mod inventario;
 mod limpeza;
 mod paleta;
@@ -64,6 +68,11 @@ pub fn run() {
                 bandeja::mostrar(app.handle());
             }
             compactados::pedido(app.handle(), &std::env::args().collect::<Vec<_>>());
+            // E031 parte 3: só quando o próprio Windows abriu o NordTool na entrada, abre depois os itens atrasados.
+            #[cfg(windows)]
+            if std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
+                inicializacao::rodar_atrasados(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|janela, ev| {
@@ -121,7 +130,17 @@ pub fn run() {
             projetos::projetos_listar,
             velocidade::velocidade_testar,
             limpeza::limpeza_listar,
-            limpeza::limpeza_limpar
+            limpeza::limpeza_limpar,
+            desinstalador::desinstalador_listar,
+            desinstalador::desinstalador_abrir,
+            desinstalador_residuos::desinstalador_residuos,
+            desinstalador_residuos::desinstalador_limpar,
+            inicializacao::inicializacao_listar,
+            inicializacao::inicializacao_definir,
+            inicializacao::inicializacao_atrasar,
+            ajustes::ajustes_listar,
+            ajustes::ajustes_aplicar,
+            ajustes::ajustes_desfazer
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

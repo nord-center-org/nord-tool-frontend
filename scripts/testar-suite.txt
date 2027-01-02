@@ -48,6 +48,8 @@ src/react-app/utils/games/naval.test.ts
 src/react-app/utils/games/navalJogabilidade.test.ts
 src/react-app/utils/games/cartas.test.ts
 src/react-app/utils/games/configControles.test.ts
+src/react-app/utils/games/joystickFlutuante.test.ts
+src/react-app/utils/games/entradaAtiva.test.ts
 src/react-app/utils/games/espelho.test.ts
 src/react-app/utils/games/horda.test.ts
 src/react-app/utils/games/masmorra.test.ts
@@ -245,6 +247,8 @@ src/react-app/components/games/jogos/fighter/visualFight.test.ts
 src/react-app/components/games/jogos/fighter/luzFight.test.ts
 tests/gamepad-selection.test.mjs
 qa/games-emulacao/test-multitap-snes.mjs
+qa/games-emulacao/test-touch-snes.mjs
+qa/games-emulacao/test-joystick-flutuante.mjs
 src/react-app/games-player/ps2MemoryCards.test.ts
 src/react-app/components/games/rede/estadoInicialSnes.test.ts
 src/react-app/games-player/ps2InstantStates.test.ts
@@ -277,6 +281,7 @@ src/react-app/components/games/render/medidorDesempenho.test.ts
 src/react-app/components/games/audio/mixagem.test.ts
 src/react-app/components/games/audio/sintetizador.test.ts
 src/react-app/components/games/entrada/hubDispositivos.test.ts
+src/react-app/components/games/entrada/distribuicaoLocal.test.ts
 src/react-app/components/games/rede/latencia.test.ts
 src/react-app/components/games/rede/canalComandos.test.ts
 src/react-app/utils/games/preferenciasGames.test.ts
@@ -360,6 +365,9 @@ src/react-app/utils/soNordtool.test.ts
 src/react-app/utils/velocidadeDisco.test.ts
 src/react-app/utils/autoClick.test.ts
 src/react-app/utils/limpezaTemporarios.test.ts
+src/react-app/utils/desinstalador.test.ts
+src/react-app/utils/inicializacaoWindows.test.ts
+src/react-app/utils/ajustesWindows.test.ts
 src/react-app/utils/textoLimpo.test.ts
 src/react-app/utils/editorCodigo.test.ts
 src/react-app/utils/csvSql.test.ts

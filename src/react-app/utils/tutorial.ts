@@ -83,6 +83,9 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
   "/ferramentas/velocidade-disco": "Mede quanto o disco grava e lê por segundo, com um arquivo de teste que some no fim.",
   "/ferramentas/limpeza": "Mostra item a item os temporários e caches da conta e manda para a Lixeira só o que você marcar.",
+  "/ferramentas/desinstalador": "Lista os programas instalados e abre o desinstalador de cada um que você marcar, um por vez.",
+  "/ferramentas/inicializacao": "Mostra o que abre junto com o Windows, em palavras simples, e liga ou desliga cada item.",
+  "/ferramentas/ajustes-windows": "Ajustes da sua conta no Windows, como tirar anúncios e mostrar extensões, cada um com desfazer.",
   "/ferramentas/auto-click": "No app Android, toca e desliza na tela sozinho seguindo o seu roteiro, com um botão Parar sempre visível.",
   "/ferramentas/so-nordtool": "Os programas do seu PC e o que o NordTool já faz no lugar deles, com o porquê de cada um.",
   "/ferramentas/projetos": "Os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, juntos por projeto.",
@@ -812,6 +815,35 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Marcar", texto: "Marque item a item ou o grupo todo. O que foi mexido nas últimas 24 horas fica de fora, porque pode estar em uso." },
       { titulo: "Limpar", texto: "Tudo vai para a Lixeira do Windows, de onde dá para voltar, e a limpeza fica no registro, em Configurações." },
       ajudaNoCanto("Limpeza de temporários"),
+    ],
+  },
+  "/ferramentas/desinstalador": {
+    titulo: "Desinstalador",
+    passos: [
+      { titulo: "Achar", texto: "Busque pelo nome ou pelo fabricante e ordene por nome, pelos maiores ou pelos instalados por último." },
+      { titulo: "Marcar", texto: "Marque um ou vários programas. Os que não têm desinstalador aparecem em cinza e não podem ser marcados." },
+      { titulo: "Desinstalar", texto: "O NordTool abre o desinstalador de cada um, um por vez, e espera fechar. Se você cancelar a confirmação do Windows, a fila para." },
+      { titulo: "Restos", texto: "Depois, aparecem as pastas que sobraram, achadas pelo nome do programa. Desmarque o que quiser guardar; o resto vai para a Lixeira." },
+      ajudaNoCanto("Desinstalador"),
+    ],
+  },
+  "/ferramentas/inicializacao": {
+    titulo: "Inicialização",
+    passos: [
+      { titulo: "Entender", texto: "Cada item mostra o que ele faz em uma frase, o programa e de onde ele vem: da sua conta ou de todos os usuários." },
+      { titulo: "Desligar", texto: "Desligar funciona como no Gerenciador de Tarefas: o programa continua instalado e só deixa de abrir sozinho. Vale a partir da próxima entrada no Windows." },
+      { titulo: "Religar", texto: "O mesmo botão religa o item quando você quiser, e cada mudança fica no registro, em Configurações." },
+      { titulo: "Atrasar", texto: "Em Atrasar, o item abre de 2 a 30 minutos depois da entrada, pelo NordTool. Para isso, o NordTool precisa abrir junto com o Windows." },
+      ajudaNoCanto("Inicialização"),
+    ],
+  },
+  "/ferramentas/ajustes-windows": {
+    titulo: "Ajustes do Windows",
+    passos: [
+      { titulo: "Modo Seguro", texto: "Aplicar o modo Seguro liga de uma vez todos os ajustes da lista: todos são só da sua conta e não pedem administrador." },
+      { titulo: "Um por um", texto: "Ou marque só os que quiser e toque em Aplicar os marcados. O que já está aplicado aparece em verde." },
+      { titulo: "Desfazer", texto: "O NordTool guarda como estava antes, e Desfazer põe de volta. Alguns valem depois de reabrir o Explorador ou sair e entrar." },
+      ajudaNoCanto("Ajustes do Windows"),
     ],
   },
   "/ferramentas/auto-click": {

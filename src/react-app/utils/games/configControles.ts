@@ -21,6 +21,8 @@ export interface ConfigControles {
   /** Canhoto: direcional à direita e botões à esquerda. */
   canhoto: boolean;
   tamanho: "p" | "m" | "g";
+  zonaMortaToque?: number;
+  opacidadeToque?: number;
   vibrar: boolean;
   /** Gamepad: troca A e B (para controles com o layout invertido). */
   gamepadTrocarAB: boolean;
@@ -39,7 +41,7 @@ export const TECLAS_PADRAO: Record<AcaoControle, string[]> = {
 };
 
 export const CONFIG_PADRAO: ConfigControles = {
-  teclas: TECLAS_PADRAO, naTela: "auto", estilo: "analogico", baseAnalogico: "fixa", canhoto: false, tamanho: "m", vibrar: true, gamepadTrocarAB: false, zonaMorta: 0.25,
+  teclas: TECLAS_PADRAO, naTela: "auto", estilo: "analogico", baseAnalogico: "dinamica", canhoto: false, tamanho: "m", zonaMortaToque: .12, opacidadeToque: .68, vibrar: true, gamepadTrocarAB: false, zonaMorta: 0.25,
 };
 
 const CHAVE = "nord-games-controles";
@@ -67,6 +69,8 @@ export function validarConfig(bruto: unknown): ConfigControles {
     baseAnalogico: um(o.baseAnalogico, ["fixa", "dinamica"] as const, CONFIG_PADRAO.baseAnalogico),
     canhoto: o.canhoto === true,
     tamanho: um(o.tamanho, ["p", "m", "g"] as const, CONFIG_PADRAO.tamanho),
+    zonaMortaToque: typeof o.zonaMortaToque === "number" && Number.isFinite(o.zonaMortaToque) ? Math.min(.15, Math.max(.10, o.zonaMortaToque)) : .12,
+    opacidadeToque: typeof o.opacidadeToque === "number" && Number.isFinite(o.opacidadeToque) ? Math.min(1, Math.max(.25, o.opacidadeToque)) : .68,
     vibrar: o.vibrar !== false,
     gamepadTrocarAB: o.gamepadTrocarAB === true,
     zonaMorta: zona,

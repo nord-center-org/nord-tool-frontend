@@ -10,6 +10,8 @@ import PainelControles from "@/react-app/components/games/entrada/PainelControle
 import Avatar from "@/react-app/components/avatar/Avatar";
 import AvatarCorpo from "@/react-app/components/games/central/AvatarCorpo";
 import ControleVirtual from "@/react-app/components/games/entrada/ControleVirtual";
+import { useConfigControles } from "@/react-app/components/games/entrada/useConfigControles";
+import { useEntradaAtiva } from "@/react-app/hooks/useEntradaAtiva";
 import { Controles, vibrar } from "@/react-app/components/games/entrada/entrada";
 import { ClienteSala, type EstadoConexao, type MensagemSala } from "@/react-app/components/games/rede/ClienteSala";
 import { CORES_JOGADORES } from "@/react-app/components/games/central/sprites";
@@ -26,6 +28,8 @@ const FASE: Record<string, string> = { lobby: "Esperando a tela grande começar"
 
 /** Individual → Games → Controle: o celular vira o controle de uma sala aberta na tela grande. */
 export default function GamesControlePage() {
+  const cfgToque = useConfigControles();
+  const entradaAtiva = useEntradaAtiva();
   const [params] = useSearchParams();
   const navegar = useNavigate();
   const [codigo, setCodigo] = useState(() => normalizarCodigo(params.get("sala") ?? ""));
@@ -47,6 +51,7 @@ export default function GamesControlePage() {
   }, []);
   const [sinal, setSinal] = useState<EntradaControle>(CONTROLE_SOLTO);
   const [painel, setPainel] = useState(false);
+  const painelRef = useRef(painel); painelRef.current = painel;
   // Espelho: o jogo inteiro neste celular.
   const [verJogo, setVerJogo] = useState(() => { try { return localStorage.getItem("nord-games-ver-jogo") !== "0"; } catch { return true; } });
   const [partidaEsp, setPartidaEsp] = useState<PartidaEspelho | null>(null);
@@ -135,9 +140,13 @@ export default function GamesControlePage() {
     let anterior: EntradaControle = CONTROLE_SOLTO;
     let ultimoEnvio = 0;
     let quadro = 0;
+    let aguardarNeutro=false;
     const ler = () => {
       const c = controles.ler();
-      const agora: EntradaControle = { x: c.direcao, eixoX: c.eixoX, eixoY: c.eixoY, a: c.a, b: c.b, p: c.pausa };
+      const lido: EntradaControle = { x: c.direcao, eixoX: c.eixoX, eixoY: c.eixoY, a: c.a, b: c.b, p: c.pausa };
+      if(painelRef.current)aguardarNeutro=true;
+      const agora=aguardarNeutro?CONTROLE_SOLTO:lido;
+      if(!painelRef.current&&!lido.x&&!lido.eixoX&&!lido.eixoY&&!lido.a&&!lido.b&&!lido.p)aguardarNeutro=false;
       const instante = performance.now();
       if (!mesmaEntrada(agora, anterior) || instante - ultimoEnvio > REENVIO_MS) {
         cliente.current?.enviar({ t: "entrada", d: agora });
@@ -176,6 +185,7 @@ export default function GamesControlePage() {
   const botoes = def?.modos.find(m => m.valor === lugar?.modo)?.botoes ?? def?.botoes ?? { a: "A", b: "B" };
 
   const vistaCheia = conexao !== "fechada" && !resultado && verJogo && !!partidaEsp && fase !== "lobby";
+  const flutuante = cfgToque.estilo === "analogico" && cfgToque.baseAnalogico === "dinamica" && (vistaCheia || (!mao && fase === "jogando" && !resultado));
   const mudarVista = () => {
     const v = !verJogo;
     setVerJogo(v);
@@ -209,7 +219,7 @@ export default function GamesControlePage() {
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-denso style={{ touchAction: "none" }} onPointerDown={() => som.destravar()} onTouchStart={() => som.destravar()}>
+    <div data-joystick-campo data-gamepad-proprio className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-denso style={{ touchAction: "none" }} onPointerDown={() => som.destravar()} onTouchStart={() => som.destravar()}>
       {!vistaCheia && <header className="flex items-center gap-3 px-4 py-3" style={{ boxShadow: `inset 0 -3px 0 ${cor}` }}>
         {eu && <AvatarCorpo config={lerAvatar(eu.avatar, eu.idUsuario)} altura={48} acao={resultado?.venceu ? "vitoria" : "parado"} />}
         <div className="min-w-0 flex-1">
@@ -266,9 +276,9 @@ export default function GamesControlePage() {
         )}
       </main>
 
-      {conexao !== "fechada" && !(partidaEsp?.jogo === "domino" && verJogo && fase !== "lobby") && (
-        <div className={vistaCheia ? "pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-10" : undefined}>
-          {!vistaCheia && <p className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-white/50" aria-label="O que o controle está mandando">
+      {(cfgToque.naTela === "sempre" || cfgToque.naTela !== "nunca" && (entradaAtiva !== "gamepad" || flutuante && navigator.maxTouchPoints>0)) && conexao !== "fechada" && !(partidaEsp?.jogo === "domino" && verJogo && fase !== "lobby") && (
+        <div className={flutuante ? "pointer-events-none absolute inset-0 z-10" : vistaCheia ? "pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-10" : undefined}>
+          {!vistaCheia && !flutuante && <p className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-white/50" aria-label="O que o controle está mandando">
             Mandando:
             {(["cima", "baixo", "esquerda", "direita"] as const).map(d => (
               <span key={d} className={`rounded px-1.5 ${sinal.x === d ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>{{ cima: "↑", baixo: "↓", esquerda: "←", direita: "→" }[d]}</span>
@@ -276,7 +286,7 @@ export default function GamesControlePage() {
             <span className={`rounded px-1.5 ${sinal.a ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>A</span>
             <span className={`rounded px-1.5 ${sinal.b ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>B</span>
           </p>}
-          <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
+          <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto={flutuante} dormindo={cfgToque.naTela==="auto"&&entradaAtiva==="gamepad"} />
         </div>
       )}
       {painel && <PainelControles soToque onFechar={() => setPainel(false)} acoesGerais={vistaCheia ? <section className="space-y-3">

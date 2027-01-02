@@ -17,6 +17,27 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-ajustes-windows",
+    data: "2027-01-01",
+    titulo: "Ajustes do Windows",
+    texto: "No NordTool para Windows, uma lista de ajustes da sua conta, como tirar anúncios do Iniciar e da tela de bloqueio, buscar só no computador e mostrar extensões, cada um com desfazer.",
+    onde: { rotulo: "Ajustes do Windows", caminho: "/ferramentas/ajustes-windows" },
+  },
+  {
+    id: "2027-01-01-inicializacao",
+    data: "2027-01-01",
+    titulo: "Inicialização",
+    texto: "No NordTool para Windows, uma tela mostra o que abre junto com o Windows, diz em palavras simples o que cada item faz e liga, desliga ou atrasa em alguns minutos os da sua conta.",
+    onde: { rotulo: "Inicialização", caminho: "/ferramentas/inicializacao" },
+  },
+  {
+    id: "2027-01-01-desinstalador",
+    data: "2027-01-01",
+    titulo: "Desinstalador",
+    texto: "No NordTool para Windows, uma tela lista os programas instalados com tamanho e data e abre, um por vez, o desinstalador de cada um que você marcar. Depois, mostra as pastas que sobraram para você revisar e mandar para a Lixeira.",
+    onde: { rotulo: "Desinstalador", caminho: "/ferramentas/desinstalador" },
+  },
+  {
     id: "2027-01-01-limpeza",
     data: "2027-01-01",
     titulo: "Limpeza de temporários",

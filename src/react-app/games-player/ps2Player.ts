@@ -389,6 +389,34 @@ for (const [rotulo, codigo, nome] of controles) {
   });
   areasToque.get(grupo)?.appendChild(botao);
 }
+// Dois gestos independentes, sem encaminhar o dedo esquerdo para a câmera.
+const joystickUrl = new URL("/games-player/joystick-flutuante.mjs", window.location.origin).href;
+void import(/* @vite-ignore */ joystickUrl).then(({ configurarJoystick, instalarJoystickFlutuante }) => {
+  const config = configurarJoystick({ painel: ajustes.querySelector("[data-gamepad]")?.parentElement, area: toque,
+    chave: "@NordGames:ps2:joystick-flutuante-v1", aoMudar: () => soltarTodos.forEach(soltar => soltar()) });
+  for (const [lado, teclas] of [["E", ["KeyT","KeyG","KeyF","KeyH"]], ["D", ["KeyI","KeyK","KeyJ","KeyL"]]] as const) {
+    const area=document.createElement("div");area.dataset.joystickLado=lado;
+    area.setAttribute("role","group");area.setAttribute("aria-label",lado==="E"?"Analógico esquerdo flutuante":"Analógico direito flutuante");toque.prepend(area);
+    let antes=new Set<string>();const enviar=(code:string,pressionado:boolean)=>tela.dispatchEvent(new KeyboardEvent(pressionado?"keydown":"keyup",{code,bubbles:true,cancelable:true}));
+    const joy=instalarJoystickFlutuante({area,config,ativo:()=>jogoAberto&&!falhaDoNucleo&&!ajustes.open&&player.classList.contains("mostrar-controle")&&config().dinamico&&!player.classList.contains("gamepad-conectado"),
+      emitir:(_id:number,x:number,y:number)=>{
+        const agora=new Set<string>();
+        if(x||y){
+          const setor=((Math.round(Math.atan2(y,x)/(Math.PI/4))%8)+8)%8;
+          for(const t of [[teclas[3]],[teclas[1],teclas[3]],[teclas[1]],[teclas[1],teclas[2]],[teclas[2]],[teclas[0],teclas[2]],[teclas[0]],[teclas[0],teclas[3]]][setor])agora.add(t);
+        }
+        for(const t of antes)if(!agora.has(t))enviar(t,false);
+        for(const t of agora)if(!antes.has(t))enviar(t,true);
+        antes=agora;
+      }});
+    soltarTodos.push(()=>joy.soltar());
+  }
+}).catch(()=>{ /* controle fixo ainda funciona se o módulo não puder carregar */ });
+player.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="touch"&&player.classList.contains("gamepad-conectado")){
+    soltarGamepad();player.classList.remove("gamepad-conectado");
+  }
+},true);
 const moduloGamepad = new URL("/games-player/gamepad.mjs", window.location.origin).href;
 const painelGamepad = ajustes.querySelector<HTMLFieldSetElement>("[data-gamepad]");
 const mapaGamepad = {
@@ -407,6 +435,8 @@ if (painelGamepad) void import(/* @vite-ignore */ moduloGamepad).then(({ instala
     emitir: (codigo: string, pressionado: boolean) => {
       tela.dispatchEvent(new KeyboardEvent(pressionado ? "keydown" : "keyup", { code: codigo, bubbles: true, cancelable: true }));
     },
+    aoAbrirMenu:()=>{soltarTodos.forEach(soltar=>soltar());soltarGamepad();if(!ajustes.open)ajustes.showModal();},
+    aoAtividade:()=>{player.classList.add("gamepad-conectado");soltarTodos.forEach(soltar=>soltar());},
     aoReconhecer: (conectado: boolean) => {
       if (conectado && matchMedia("(pointer: coarse)").matches) soltarTodos.forEach(soltar => soltar());
       player.classList.toggle("gamepad-conectado", conectado);

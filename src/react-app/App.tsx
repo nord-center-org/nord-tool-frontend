@@ -8,6 +8,7 @@ import LoginPage from "@/react-app/pages/Login";
 import { useExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
 import RotaProtegida from "@/react-app/components/RotaProtegida";
 import VoltarSobreposicao from "@/react-app/components/VoltarSobreposicao";
+import NavegacaoEntradaGlobal from "@/react-app/components/NavegacaoEntradaGlobal";
 import AuthProvider from "@/react-app/components/AuthProvider";
 import ArquivoSoltoNoEditor from "@/react-app/components/ArquivoSoltoNoEditor";
 import TemaProvider from "@/react-app/components/tema/TemaProvider";
@@ -80,6 +81,9 @@ const FerramentaProjetos = lazy(() => import("@/react-app/pages/FerramentaProjet
 const FerramentaSoNordtool = lazy(() => import("@/react-app/pages/FerramentaSoNordtool"));
 const FerramentaVelocidadeDisco = lazy(() => import("@/react-app/pages/FerramentaVelocidadeDisco"));
 const FerramentaLimpeza = lazy(() => import("@/react-app/pages/FerramentaLimpeza"));
+const FerramentaDesinstalador = lazy(() => import("@/react-app/pages/FerramentaDesinstalador"));
+const FerramentaInicializacao = lazy(() => import("@/react-app/pages/FerramentaInicializacao"));
+const FerramentaAjustesWindows = lazy(() => import("@/react-app/pages/FerramentaAjustesWindows"));
 const FerramentaAutoClick = lazy(() => import("@/react-app/pages/FerramentaAutoClick"));
 const FerramentaClipboard = lazy(() => import("@/react-app/pages/FerramentaClipboard"));
 const FerramentaWidgets = lazy(() => import("@/react-app/pages/FerramentaWidgets"));
@@ -155,6 +159,7 @@ export default function App() {
     <AuthProvider>
       <Router>
         <VoltarSobreposicao />
+        <NavegacaoEntradaGlobal />
         <TemaProvider>
         <ArquivoSoltoNoEditor />
         <LimiteDasRotas>
@@ -215,6 +220,9 @@ export default function App() {
             <Route path="ferramentas/so-nordtool" element={<Suspense fallback={<CarregandoTela />}><FerramentaSoNordtool /></Suspense>} />
             <Route path="ferramentas/velocidade-disco" element={<Suspense fallback={<CarregandoTela />}><FerramentaVelocidadeDisco /></Suspense>} />
             <Route path="ferramentas/limpeza" element={<Suspense fallback={<CarregandoTela />}><FerramentaLimpeza /></Suspense>} />
+            <Route path="ferramentas/desinstalador" element={<Suspense fallback={<CarregandoTela />}><FerramentaDesinstalador /></Suspense>} />
+            <Route path="ferramentas/inicializacao" element={<Suspense fallback={<CarregandoTela />}><FerramentaInicializacao /></Suspense>} />
+            <Route path="ferramentas/ajustes-windows" element={<Suspense fallback={<CarregandoTela />}><FerramentaAjustesWindows /></Suspense>} />
             <Route path="ferramentas/auto-click" element={<Suspense fallback={<CarregandoTela />}><FerramentaAutoClick /></Suspense>} />
             <Route path="ferramentas/clipboard" element={<Suspense fallback={<CarregandoTela />}><FerramentaClipboard /></Suspense>} />
             <Route path="ferramentas/widgets" element={<Suspense fallback={<CarregandoTela />}><FerramentaWidgets /></Suspense>} />

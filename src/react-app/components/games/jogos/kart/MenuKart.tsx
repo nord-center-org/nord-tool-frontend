@@ -133,8 +133,8 @@ function Vitrine({ aoTrocar }: { aoTrocar: (indice: number) => void }) {
 }
 
 /** Menu próprio do Nord Kart: grid de largada, vitrine 3D do kart, faixa de pistas e abertura com semáforo. */
-export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnline, cancelarOnline, chamada }: {
-  nome: string; opcoes: ReactNode; online: ReactNode; salas: ReactNode; chamada: string;
+export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnline, cancelarOnline, chamada, padPrincipal, cabecalhoExtra }: {
+  nome: string; opcoes: ReactNode; online: ReactNode; salas: ReactNode; chamada: string; padPrincipal?:number|"none"; cabecalhoExtra?:ReactNode;
   voltar: () => void; abrirOnline: () => void; cancelarOnline: () => void;
 }) {
   const [tela, setTela] = useState<Tela>("titulo");
@@ -142,49 +142,12 @@ export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnl
   const [modelo, setModelo] = useState(0);
   const botoes = useRef<Array<HTMLButtonElement | null>>([]);
   const painel = useRef<HTMLHeadingElement>(null);
-  const menu = useRef<HTMLElement>(null);
-  const acoes = useRef({ voltar, cancelarOnline, online });
-  acoes.current = { voltar, cancelarOnline, online };
   const atual = useRef(0);
   const [miniaturas] = useState(() => PISTAS_KART_IDS.map(id => ({ id, img: miniaturaPista(id) })));
 
   useEffect(() => {
     if (tela !== "titulo") painel.current?.focus({ preventScroll: true });
     else botoes.current[atual.current]?.focus({ preventScroll: true });
-    let anterior: number | null = null;
-    const timer = window.setInterval(() => {
-      const controle = Array.from(navigator.getGamepads?.() ?? []).find(p => p?.connected && p.mapping === "standard");
-      if (!controle || !document.hasFocus()) { anterior = null; return; }
-      const tecla = controle.buttons[1]?.pressed ? 4
-        : controle.buttons[12]?.pressed || (controle.axes[1] ?? 0) < -0.6 ? 1
-        : controle.buttons[13]?.pressed || (controle.axes[1] ?? 0) > 0.6 ? 2
-        : controle.buttons[0]?.pressed || controle.buttons[9]?.pressed ? 3
-        : controle.buttons[14]?.pressed || (controle.axes[0] ?? 0) < -0.6 ? 5
-        : controle.buttons[15]?.pressed || (controle.axes[0] ?? 0) > 0.6 ? 6 : 0;
-      if (anterior !== null && tecla !== anterior && tecla) {
-        if (tecla === 4) {
-          if (tela !== "titulo") { acoes.current.cancelarOnline(); setTela("titulo"); }
-          else if (acoes.current.online) acoes.current.cancelarOnline();
-          else acoes.current.voltar();
-        } else if (tela === "titulo" && !acoes.current.online) {
-          if (tecla === 3) botoes.current[atual.current]?.click();
-          else if (tecla <= 2) botoes.current[(atual.current + (tecla === 1 ? -1 : 1) + ITENS.length) % ITENS.length]?.focus();
-        } else {
-          const area = menu.current?.querySelector(tela === "titulo" ? ".mk-online" : ".mk-painel");
-          const itens = Array.from(area?.querySelectorAll<HTMLElement>("button:not(:disabled),select:not(:disabled),input:not(:disabled),a[href]") ?? []).filter(el => el.getClientRects().length);
-          const ativo = document.activeElement;
-          const i = itens.indexOf(ativo as HTMLElement);
-          if ((tecla === 1 || tecla === 2) && itens.length) itens[(i < 0 ? (tecla === 1 ? itens.length - 1 : 0) : (i + (tecla === 1 ? -1 : 1) + itens.length) % itens.length)].focus();
-          else if (tecla === 3 && i >= 0 && !(ativo instanceof HTMLSelectElement)) itens[i].click();
-          else if ((tecla === 5 || tecla === 6) && i >= 0 && ativo instanceof HTMLSelectElement) {
-            const n = ativo.options.length;
-            if (n) { ativo.selectedIndex = (ativo.selectedIndex + (tecla === 5 ? -1 : 1) + n) % n; ativo.dispatchEvent(new Event("change", { bubbles: true })); }
-          }
-        }
-      }
-      anterior = tecla;
-    }, 70);
-    return () => window.clearInterval(timer);
   }, [tela]);
 
   const abrir = (id: (typeof ITENS)[number]["id"]) => {
@@ -197,12 +160,13 @@ export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnl
   const barra = (rotulo: string, v: number) => <div className="mk-barra"><span>{rotulo}</span><i><b style={{ width: `${Math.round(((v - 0.82) / 0.4) * 100)}%` }} /></i></div>;
 
   return (
-    <section ref={menu} className="mk" aria-label={`Menu de ${nome}`} onKeyDown={e => {
+    <section data-nord-menu data-nord-p1={padPrincipal} className="mk" aria-label={`Menu de ${nome}`} onKeyDown={e => {
       if (e.key === "Escape" && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); e.stopPropagation(); if (tela === "titulo" && !online) voltar(); else retornar(); return; }
       if (tela !== "titulo" || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
       e.preventDefault();
       botoes.current[(atual.current + (e.key === "ArrowUp" ? -1 : 1) + ITENS.length) % ITENS.length]?.focus();
     }}>
+      {cabecalhoExtra}
       <div className="mk-fundo" aria-hidden="true" />
       <div className="mk-velocidade" aria-hidden="true">{RISCOS.map((s, i) => <span key={i} style={s} />)}</div>
       <div className="mk-intro" aria-hidden="true">

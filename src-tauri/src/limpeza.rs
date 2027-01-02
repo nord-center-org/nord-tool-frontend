@@ -65,18 +65,18 @@ fn raizes() -> Vec<(&'static str, &'static str, &'static str, PathBuf)> {
 }
 
 #[cfg(windows)]
-fn e_juncao(m: &fs::Metadata) -> bool {
+pub(crate) fn e_juncao(m: &fs::Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
     m.file_type().is_symlink() || m.file_attributes() & 0x400 != 0
 }
 
 #[cfg(not(windows))]
-fn e_juncao(m: &fs::Metadata) -> bool {
+pub(crate) fn e_juncao(m: &fs::Metadata) -> bool {
     m.file_type().is_symlink()
 }
 
 /// Tamanho, arquivos e a mudança mais nova, sem seguir atalhos nem junções.
-fn medir(item: &Path, m: &fs::Metadata, orcamento: &mut u64) -> (u64, u64, SystemTime) {
+pub(crate) fn medir(item: &Path, m: &fs::Metadata, orcamento: &mut u64) -> (u64, u64, SystemTime) {
     let mut novo = m.modified().unwrap_or(SystemTime::UNIX_EPOCH);
     if !m.is_dir() {
         *orcamento = orcamento.saturating_sub(1);
