@@ -399,3 +399,4 @@ src/react-app/utils/games/progressoGames.test.ts
 src/react-app/utils/games/antecipacaoGiro.test.ts
 src/react-app/utils/games/presenca.test.ts
 src/react-app/utils/games/botTemporarioBombas.test.ts
+src/react-app/utils/games/espectador.test.ts

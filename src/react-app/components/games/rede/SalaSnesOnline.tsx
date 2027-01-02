@@ -1,3 +1,4 @@
+import {permiteEspelhoEspectador} from "@/react-app/utils/games/espectador";
 import {filtrarSalas,versaoDiretorio,nomePublicoDiretorio,nomesPublicosDiretorio,modoDiretorio,type FiltroDiretorio} from "@/react-app/utils/games/diretorioSalas";
 import {JOGAVEIS} from "@/react-app/utils/games/registroJogos";
 import { Link } from "react-router";
@@ -113,7 +114,7 @@ export function SalasNativas({ catalogo, jogo, mostrarVazio = false }: { catalog
         <p className="text-xs text-white/70">{s.jogadores}/{s.maxJogadores ?? 8} · {s.emPartida ? "Partida em andamento" : "Aguardando jogadores"} · {s.espectadores??0} assistindo</p>
         <p className="text-xs text-cyan-100">{modo||modoDiretorio(s.modo)||'Modo não informado'} · {versao==='legado'?'Protocolo legado':versao==='v1'?'Protocolo v1':'Versão incompatível'}</p>
         {!!s.nomesJogadores?.length&&<p className="text-xs text-white/70">{nomesPublicosDiretorio(s.nomesJogadores).join(' · ')}</p>}
-        {versao==='incompativel'?<p className="text-sm">Atualize o NordGames</p>:s.jogadores >= (s.maxJogadores ?? 8) ? <p className="text-sm">Sala cheia</p> : <Link className={botaoSala} to={linkDoControle("", s.codigo)}>Ingressar</Link>}
+        {versao==='incompativel'?<p className="text-sm">Atualize o NordGames</p>:s.emPartida&&s.jogo!=="limiar"?<Link className={botaoSala} to={linkDoControle("",s.codigo,true)}>{permiteEspelhoEspectador(s.jogo)?"Assistir":"Aguardar vaga"}</Link>:s.jogadores >= (s.maxJogadores ?? 8) ? <p className="text-sm">Sala cheia</p> : <Link className={botaoSala} to={linkDoControle("",s.codigo)}>Ingressar</Link>}
       </li>;})}</ul>}
   </section>;
 }
