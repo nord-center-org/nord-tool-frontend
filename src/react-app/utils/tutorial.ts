@@ -964,6 +964,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Guardar", texto: "Toque em Guardar o que está copiado, ou cole no campo e toque em Guardar. O que parece senha, código de acesso, chave ou número de cartão não é guardado." },
       { titulo: "Achar e reusar", texto: "Busque pelo texto ou pela etiqueta e toque em Copiar para colar onde quiser. Fixe o que usa sempre: os fixados não vencem." },
       { titulo: "Prazo e privacidade", texto: "Cada item vence no prazo escolhido (1, 7 ou 30 dias). Tudo fica cifrado só neste aparelho, na sua conta, e Apagar todo o histórico tira até os fixados." },
+      { titulo: "Guardar sozinho", texto: "No NordTool para Windows, toque em Ligar para o texto que você copiar entrar sozinho aqui. Pause quando precisar e escreva os programas que ficam de fora, como KeePass.exe." },
       ajudaNoCanto("Histórico do clipboard"),
     ],
   },

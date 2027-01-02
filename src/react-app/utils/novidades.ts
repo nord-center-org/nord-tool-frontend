@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-clipboard-automatico",
+    data: "2027-01-02",
+    titulo: "Histórico do clipboard guarda sozinho no Windows",
+    texto: "No NordTool para Windows, ligue a captura e o texto que você copiar entra no histórico cifrado, sem senhas e sem os programas que você deixar de fora.",
+    onde: { rotulo: "Histórico do clipboard", caminho: "/ferramentas/clipboard" },
+  },
+  {
     id: "2027-01-02-botoes-mouse",
     data: "2027-01-02",
     titulo: "Botões do mouse por programa",
