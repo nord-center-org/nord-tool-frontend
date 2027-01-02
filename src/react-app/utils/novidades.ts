@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-dock",
+    data: "2027-01-02",
+    titulo: "Dock na área de trabalho",
+    texto: "No NordTool para Windows, fixe até 8 programas numa barrinha própria na área de trabalho e abra cada um com um clique.",
+    onde: { rotulo: "Dock", caminho: "/ferramentas/dock" },
+  },
+  {
     id: "2027-01-02-widgets-area-de-trabalho",
     data: "2027-01-02",
     titulo: "Widgets na área de trabalho",

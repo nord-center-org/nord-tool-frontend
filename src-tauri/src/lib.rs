@@ -16,6 +16,7 @@ mod cofre;
 mod colarlimpo;
 mod desinstalador;
 mod desinstalador_residuos;
+mod dock;
 mod energia;
 mod energia_brilho;
 mod compactados;
@@ -88,6 +89,7 @@ pub fn run() {
             clipvigia::registrar(app.handle());
             colarlimpo::registrar(app.handle());
             mesa::registrar(app.handle());
+            dock::registrar(app.handle());
             // A janela nasce escondida (tauri.conf); só fica na bandeja quando o Windows abriu o NordTool sozinho.
             if !std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
                 bandeja::mostrar(app.handle());
@@ -107,6 +109,15 @@ pub fn run() {
                     WindowEvent::CloseRequested { api, .. } => {
                         api.prevent_close();
                         mesa::fechou(janela.app_handle());
+                    }
+                    _ => {}
+                }
+            } else if janela.label() == dock::JANELA {
+                match ev {
+                    WindowEvent::Moved(pos) => dock::moveu(janela.app_handle(), pos.x, pos.y),
+                    WindowEvent::CloseRequested { api, .. } => {
+                        api.prevent_close();
+                        dock::fechou(janela.app_handle());
                     }
                     _ => {}
                 }
@@ -177,6 +188,8 @@ pub fn run() {
             colarlimpo::colarlimpo_salvar,
             mesa::mesa_ler,
             mesa::mesa_mostrar,
+            dock::dock_ler,
+            dock::dock_mostrar,
             projetos::projetos_listar,
             velocidade::velocidade_testar,
             limpeza::limpeza_listar,

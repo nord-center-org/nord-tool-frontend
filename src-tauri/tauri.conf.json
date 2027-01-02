@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "capabilities": ["principal", "mesa"]
+      "capabilities": ["principal", "mesa", "dock"]
     }
   },
   "bundle": {

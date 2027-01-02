@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "dock",
+  "description": "Dock na área de trabalho (E045): só arrastar a si mesma, fechar pelo próprio X e abrir os programas fixados do menu Iniciar pela paleta (E050, conferidos na ponte e no menu Iniciar).",
+  "windows": ["dock-mesa"],
+  "permissions": ["core:default", "core:window:allow-start-dragging", "allow-dock", "allow-paleta-abrir"]
+}

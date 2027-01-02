@@ -91,6 +91,8 @@ const FerramentaAtalhosAcoes = lazy(() => import("@/react-app/pages/FerramentaAt
 const FerramentaMacros = lazy(() => import("@/react-app/pages/FerramentaMacros"));
 const FerramentaRemapearTeclado = lazy(() => import("@/react-app/pages/FerramentaRemapearTeclado"));
 const FerramentaBotoesMouse = lazy(() => import("@/react-app/pages/FerramentaBotoesMouse"));
+const FerramentaDock = lazy(() => import("@/react-app/pages/FerramentaDock"));
+const DockMesa = lazy(() => import("@/react-app/pages/DockMesa"));
 const FerramentaAutoClick = lazy(() => import("@/react-app/pages/FerramentaAutoClick"));
 const FerramentaClipboard = lazy(() => import("@/react-app/pages/FerramentaClipboard"));
 const FerramentaWidgets = lazy(() => import("@/react-app/pages/FerramentaWidgets"));
@@ -180,6 +182,7 @@ export default function App() {
           <Route path="/confirmar-email" element={<Suspense fallback={<CarregandoPublica />}><ConfirmarEmailPage /></Suspense>} />
           <Route path="/camera-servico" element={<Suspense fallback={null}><CameraServico /></Suspense>} />
           <Route path="/widgets-mesa" element={<Suspense fallback={null}><WidgetsMesa /></Suspense>} />
+          <Route path="/dock-mesa" element={<Suspense fallback={null}><DockMesa /></Suspense>} />
           <Route path="/" element={<RotaProtegida><ObraProvider><Layout /></ObraProvider></RotaProtegida>}>
             <Route index element={<HomePage />} />
             <Route path="central-equipe" element={<Suspense fallback={<CarregandoTela />}><CentralEquipe /></Suspense>} />
@@ -239,6 +242,7 @@ export default function App() {
             <Route path="ferramentas/macros" element={<Suspense fallback={<CarregandoTela />}><FerramentaMacros /></Suspense>} />
             <Route path="ferramentas/remapear-teclado" element={<Suspense fallback={<CarregandoTela />}><FerramentaRemapearTeclado /></Suspense>} />
             <Route path="ferramentas/botoes-mouse" element={<Suspense fallback={<CarregandoTela />}><FerramentaBotoesMouse /></Suspense>} />
+            <Route path="ferramentas/dock" element={<Suspense fallback={<CarregandoTela />}><FerramentaDock /></Suspense>} />
             <Route path="ferramentas/auto-click" element={<Suspense fallback={<CarregandoTela />}><FerramentaAutoClick /></Suspense>} />
             <Route path="ferramentas/clipboard" element={<Suspense fallback={<CarregandoTela />}><FerramentaClipboard /></Suspense>} />
             <Route path="ferramentas/widgets" element={<Suspense fallback={<CarregandoTela />}><FerramentaWidgets /></Suspense>} />
