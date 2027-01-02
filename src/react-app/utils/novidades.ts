@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-atalhos-acoes",
+    data: "2027-01-02",
+    titulo: "Atalhos e ações",
+    texto: "No NordTool para Windows, crie atalhos de teclado que valem em qualquer programa para abrir um programa, uma pasta, um arquivo ou um site, ou digitar um texto pronto.",
+    onde: { rotulo: "Atalhos e ações", caminho: "/ferramentas/atalhos-acoes" },
+  },
+  {
     id: "2027-01-02-auto-clique-windows",
     data: "2027-01-02",
     titulo: "Auto click no Windows",
