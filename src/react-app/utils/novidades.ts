@@ -20,7 +20,7 @@ export const NOVIDADES: Novidade[] = [
     id: "2027-01-01-inicializacao",
     data: "2027-01-01",
     titulo: "Inicialização",
-    texto: "No NordTool para Windows, uma tela mostra o que abre junto com o Windows, diz em palavras simples o que cada item faz e liga ou desliga os da sua conta.",
+    texto: "No NordTool para Windows, uma tela mostra o que abre junto com o Windows, diz em palavras simples o que cada item faz e liga, desliga ou atrasa em alguns minutos os da sua conta.",
     onde: { rotulo: "Inicialização", caminho: "/ferramentas/inicializacao" },
   },
   {

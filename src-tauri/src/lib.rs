@@ -67,6 +67,11 @@ pub fn run() {
                 bandeja::mostrar(app.handle());
             }
             compactados::pedido(app.handle(), &std::env::args().collect::<Vec<_>>());
+            // E031 parte 3: só quando o próprio Windows abriu o NordTool na entrada, abre depois os itens atrasados.
+            #[cfg(windows)]
+            if std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
+                inicializacao::rodar_atrasados(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|janela, ev| {
@@ -130,7 +135,8 @@ pub fn run() {
             desinstalador_residuos::desinstalador_residuos,
             desinstalador_residuos::desinstalador_limpar,
             inicializacao::inicializacao_listar,
-            inicializacao::inicializacao_definir
+            inicializacao::inicializacao_definir,
+            inicializacao::inicializacao_atrasar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");
