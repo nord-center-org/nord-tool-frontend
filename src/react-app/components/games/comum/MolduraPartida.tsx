@@ -4,6 +4,7 @@ import { AuthContext } from "@/react-app/hooks/useAuth";
 import { AbasEmulador, type AbaEmulador } from "../entrada/AbasEmulador";
 import PainelSlots from "../entrada/PainelSlots";
 import type { AdaptadorSlotNativo } from "./estadoSlotNativo";
+import HudVagasNord from "./HudVagasNord";
 import Avatar from "@/react-app/components/avatar/Avatar";
 import type { AvatarConfig } from "@/react-app/utils/avatar";
 import type { Dificuldade, Entrada } from "@/react-app/utils/games/bombas";
@@ -407,39 +408,30 @@ export default function MolduraPartida({
   const flutuante = !controlesNaMesa && local >= 0 && (toque||podeAcordar) && cfgToque.estilo === "analogico" && cfgToque.baseAnalogico === "dinamica";
   return (
     <div data-games-arena className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" onPointerDown={() => som.destravar()} onKeyDown={() => som.destravar()}>
-      {!telaLimpa && <><header className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
-        <button type="button" onClick={onSair} aria-label="Sair do jogo" className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><X className="h-5 w-5" /></button>
-        <div className="mr-auto min-w-0">
+      {!telaLimpa && <><header className="grid shrink-0 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-1 px-2 py-1 sm:grid-cols-[44px_minmax(0,1fr)_auto_auto] sm:gap-2 sm:px-3">
+        <button type="button" onClick={onSair} aria-label="Sair do jogo" className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-xl bg-white/10 p-2 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300"><X className="h-5 w-5" /></button>
+        <div className="min-w-0">
           <p className="truncate text-sm font-black">{titulo} · {modoRotulo}</p>
-          <p className="text-xs text-white/60">{subtitulo ? `${subtitulo} · ` : ""}{detalhe}{solo || cooperativoContinuo ? "" : ` · rodada ${rodada} · vence quem fizer ${vitoriasParaVencer}`}</p>
+          <p className="line-clamp-2 text-xs text-white/60">{subtitulo ? `${subtitulo} · ` : ""}{detalhe}{solo || cooperativoContinuo ? "" : ` · rodada ${rodada} · vence quem fizer ${vitoriasParaVencer}`}</p>
         </div>
         <span className={`rounded-xl px-3 py-1.5 font-mono text-lg font-black tabular-nums ${placar?.alerta ? "animate-pulse bg-red-600" : "bg-white/10"}`} aria-label="Tempo restante">{tempo}</span>
-        {guia && <button type="button" onClick={() => setGuiaAberto(true)} aria-label="Como jogar" className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><BookOpen className="h-5 w-5" /></button>}
-        <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); try { localStorage.setItem("@NordGames:arena:mudo", String(!mudo)); } catch { /* vale nesta visita */ } if (mudo && fase === "jogando" && bpm > 0) som.tocarMusica(bpm); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="rounded-xl bg-white/10 p-2 hover:bg-white/20">
+        <div className="col-span-3 flex justify-end gap-1 sm:col-span-1 sm:gap-2">
+        {guia && <button type="button" onClick={() => setGuiaAberto(true)} aria-label="Como jogar" className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-xl bg-white/10 p-2 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300"><BookOpen className="h-5 w-5" /></button>}
+        <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); try { localStorage.setItem("@NordGames:arena:mudo", String(!mudo)); } catch { /* vale nesta visita */ } if (mudo && fase === "jogando" && bpm > 0) som.tocarMusica(bpm); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-xl bg-white/10 p-2 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
         <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog" title="Configurações do jogo"
           onClick={abrirAjustes}
-          className="rounded-xl bg-white/10 p-2 hover:bg-white/20"><Settings className="h-5 w-5" /></button>
-        <button type="button" onClick={alternarPausa} disabled={fase !== "jogando"} aria-label={pausado ? "Continuar" : "Pausar"} className="rounded-xl bg-white/10 p-2 hover:bg-white/20 disabled:opacity-40">
+          className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-xl bg-white/10 p-2 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300"><Settings className="h-5 w-5" /></button>
+        <button type="button" onClick={alternarPausa} disabled={fase !== "jogando"} aria-label={pausado ? "Continuar" : "Pausar"} className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-xl bg-white/10 p-2 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-40">
           {pausado ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
         </button>
+        </div>
       </header>
 
-      <ul className="flex gap-1.5 overflow-x-auto px-3 pb-2 sm:px-4" aria-label="Jogadores">
-        {vagas.map((v, i) => {
-          const j = placar?.jogadores[i];
-          return (
-            <li key={i} className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-1 ${j && !j.vivo ? "opacity-40" : ""}`} style={{ background: `${CORES_JOGADORES[i]}26`, boxShadow: `inset 0 0 0 2px ${CORES_JOGADORES[i]}` }}>
-              <Avatar config={v.avatar} tamanho={28} semFundo className="[image-rendering:pixelated]" />
-              <div className="leading-tight">
-                <p className="text-xs font-black" style={{ color: CORES_JOGADORES[i] }} title={nomeDaVagaJogo(vagas,i)}>{nomeDaVagaJogo(vagas,i)}{v.bot ? " 🤖" : (v.controle ?? 100) < 100 ? " 📱" : ""}</p>
-                <p className="text-[11px] tabular-nums text-white/80">{j?.texto ?? ""}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ul></>}
+      <div className="flex shrink-0 px-2 pb-1 sm:px-3">
+        <HudVagasNord vagas={vagas} placar={placar?.jogadores} vitorias={vitorias} mostrarVitorias={!solo && !cooperativoContinuo} avatares />
+      </div></>}
       {telaLimpa && <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog"
         onClick={abrirAjustes}
         className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-950/55 text-white hover:bg-slate-900 focus-visible:ring-2 focus-visible:ring-rose-300">
