@@ -16,6 +16,7 @@ import { som } from "../audio/sintetizador";
 import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../entrada/entrada";
 import PainelControles from "../entrada/PainelControles";
 import ControleVirtual from "../entrada/ControleVirtual";
+import { useConfigControles } from "../entrada/useConfigControles";
 import { CORES_JOGADORES } from "../central/sprites";
 
 /** Uma vaga da partida: bot, quem está na tela (teclado/toque) ou um celular da sala ({@code controle} = vaga na sala). */
@@ -142,6 +143,8 @@ export default function MolduraPartida({
   const [ultimo, setUltimo] = useState<FimRodada | null>(null);
   const ultimoRef = useRef<FimRodada | null>(null);
   const [toque, setToque] = useState(() => mostrarControleNaTela());
+  const cfgToque = useConfigControles();
+  useEffect(() => setToque(mostrarControleNaTela(cfgToque)), [cfgToque]);
   const ajustes = useRef<HTMLDialogElement>(null);
   const [abaAjustes,setAbaAjustes]=useState<AbaEmulador>("sistema");
   const conta=useContext(AuthContext)?.usuario?.id;
@@ -386,6 +389,7 @@ export default function MolduraPartida({
     return true;
   };
 
+  const flutuante = !controlesNaMesa && local >= 0 && toque && cfgToque.estilo === "analogico" && cfgToque.baseAnalogico === "dinamica";
   return (
     <div data-games-arena className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" onPointerDown={() => som.destravar()} onKeyDown={() => som.destravar()}>
       {!telaLimpa && <><header className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
@@ -434,6 +438,7 @@ export default function MolduraPartida({
       </div>}
       <div className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${telaLimpa ? "" : "px-2"}`}>
         <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: `${tamanho}%`, height: `${tamanho}%` }} />
+        {flutuante && !pausado && !guiaAberto && (fase === "contagem" || fase === "jogando") && <div className="pointer-events-none absolute inset-0 z-[9]"><ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto /></div>}
         {fase === "contagem" && !contagemNoMotor && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <span key={contagem} className="animate-[ping_0.7s_ease-out] text-8xl font-black drop-shadow-[0_6px_0_rgba(0,0,0,.6)]">{contagem > 0 ? contagem : "JÁ!"}</span>
@@ -495,7 +500,7 @@ export default function MolduraPartida({
         )}
       </div>
 
-      {controlesNaMesa ? null : telaLimpa ? (local >= 0 && toque && <div className="pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-[9]">
+      {controlesNaMesa || flutuante ? null : telaLimpa ? (local >= 0 && toque && <div className="pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-[9]">
         <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
       </div>) : local < 0 ? (
         <p className="px-4 py-2 text-center text-xs text-white/50">Todos jogam pelos celulares · Esc pausa</p>

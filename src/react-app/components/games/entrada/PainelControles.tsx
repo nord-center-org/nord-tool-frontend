@@ -115,7 +115,13 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
           {cfg.estilo === "analogico" && <>
             <Opcoes rotulo="Posição do analógico" valor={cfg.baseAnalogico} aoMudar={v => mudar({ baseAnalogico: v })}
               opcoes={[{ v: "fixa", r: "Fixo" }, { v: "dinamica", r: "Dinâmico (infinito)" }]} />
-            {cfg.baseAnalogico === "dinamica" && <p className="text-xs text-slate-300">Toque na área de movimento para posicionar o analógico. A base acompanha arrastos longos.</p>}
+            {cfg.baseAnalogico === "dinamica" && <p className="text-xs text-slate-300">Toque no lado de movimento da arena: a base nasce onde o dedo toca, acompanha arrastos longos e desaparece ao soltar.</p>}
+            <label className="block text-sm">Zona morta do toque · {Math.round((cfg.zonaMortaToque ?? .12)*100)}%
+              <input type="range" min="10" max="15" step="1" value={Math.round((cfg.zonaMortaToque ?? .12)*100)} onChange={e=>mudar({zonaMortaToque:Number(e.target.value)/100})} className="block w-full accent-cyan-300"/>
+            </label>
+            <label className="block text-sm">Opacidade · {Math.round((cfg.opacidadeToque ?? .68)*100)}%
+              <input type="range" min="25" max="100" step="1" value={Math.round((cfg.opacidadeToque ?? .68)*100)} onChange={e=>mudar({opacidadeToque:Number(e.target.value)/100})} className="block w-full accent-cyan-300"/>
+            </label>
           </>}
           <Opcoes rotulo="Tamanho" valor={cfg.tamanho} aoMudar={v => mudar({ tamanho: v })}
             opcoes={[{ v: "p", r: "Pequeno" }, { v: "m", r: "Médio" }, { v: "g", r: "Grande" }]} />
