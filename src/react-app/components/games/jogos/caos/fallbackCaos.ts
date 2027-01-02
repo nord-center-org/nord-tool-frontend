@@ -28,7 +28,7 @@ export function placarCaos(e:EstadoCaos|null){
 /** Visão superior sem WebGL: lê o estado, nunca altera a simulação. Utilizada também durante a recuperação do contexto. */
 export function criarDesenhoCaos2D(caixa:HTMLDivElement,cidade:CidadeCaos,seguir:number){
   const tela=document.createElement("canvas");
-  tela.setAttribute("data-caos-render","2d");tela.setAttribute("aria-label","Cidade do Fast and Furious — visão 2D");
+  tela.setAttribute("data-caos-render","2d");tela.setAttribute("aria-label","Cidade do Redline — visão 2D");
   tela.className="rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(tela);
   const ctx=tela.getContext("2d"),luz=LUZ_CAOS[cidade];
