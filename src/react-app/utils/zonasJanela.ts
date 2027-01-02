@@ -2,7 +2,7 @@
 
 export interface Zona { x: number; y: number; l: number; a: number }
 export interface Desenho { id: string; nome: string; zonas: Zona[] }
-export interface JanelaAberta { id: number; titulo: string; programa: string; processo: number }
+export interface JanelaAberta { id: number; titulo: string; programa: string; processo: number; caminho?: string }
 export interface AreaMonitor { indice: number; principal: boolean; x: number; y: number; largura: number; altura: number }
 
 const t = 1 / 3;
@@ -23,7 +23,7 @@ export function lerJanelas(v: unknown): JanelaAberta[] {
     const x = (j && typeof j === "object" ? j : {}) as Record<string, unknown>;
     const id = num(x.id), processo = num(x.processo);
     return Number.isInteger(id) && id !== 0 && Number.isInteger(processo) && processo > 0 && txt(x.titulo)
-      ? [{ id, titulo: txt(x.titulo), programa: txt(x.programa), processo }] : [];
+      ? [{ id, titulo: txt(x.titulo), programa: txt(x.programa), processo, ...(txt(x.caminho) ? { caminho: txt(x.caminho) } : {}) }] : [];
   });
 }
 

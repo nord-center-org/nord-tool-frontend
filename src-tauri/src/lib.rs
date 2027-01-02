@@ -32,6 +32,7 @@ mod projetos;
 mod velocidade;
 mod wifi;
 mod zonas;
+mod zonas_areas;
 mod topo;
 
 pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
@@ -153,6 +154,9 @@ pub fn run() {
             zonas::zonas_janelas,
             zonas::zonas_monitores,
             zonas::zonas_aplicar,
+            zonas_areas::zonas_areas_listar,
+            zonas_areas::zonas_areas_salvar,
+            zonas_areas::zonas_areas_abrir,
             energia::energia_ler,
             energia::energia_plano,
             energia::energia_nao_dormir,
