@@ -228,8 +228,8 @@ commands.allow = ["energia_ler", "energia_plano", "energia_nao_dormir", "energia
 
 [[permission]]
 identifier = "allow-autoclique"
-description = "Guarda a configuração do auto-clique, liga e desliga os cliques no lugar do mouse e liga ou solta o atalho Ctrl+Alt+K."
-commands.allow = ["autoclique_estado", "autoclique_configurar", "autoclique_rodar", "autoclique_atalho", "autoclique_pontos", "autoclique_posicao"]
+description = "Guarda a configuração do auto-clique, liga e desliga os cliques no lugar do mouse e liga, solta ou troca o atalho que liga e desliga (Ctrl+Alt+K de início)."
+commands.allow = ["autoclique_estado", "autoclique_configurar", "autoclique_rodar", "autoclique_atalho", "autoclique_pontos", "autoclique_posicao", "autoclique_tecla"]
 
 # Atalhos e ações, parte 1 (SPEC-40 E063): atalhos globais que abrem ou digitam.
 
@@ -244,6 +244,7 @@ commands.allow = ["acoes_listar", "acoes_salvar", "acoes_testar"]
 # Energia, parte 2 (E057): a allow-energia ganhou o brilho por monitor (DDC/CI), ler e mudar.
 
 # Auto-clique, parte 2 (E061): a allow-autoclique ganhou os pontos marcados (guardar a lista e ler onde o mouse está).
+# Auto-clique, parte 3 (E061): a allow-autoclique ganhou a troca da combinação que liga e desliga.
 
 # Macros, parte 1 (SPEC-40 E062): gravar cliques e atalhos e repetir.
 
