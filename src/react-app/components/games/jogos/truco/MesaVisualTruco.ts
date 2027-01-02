@@ -2,6 +2,7 @@ import { forcaCartaTruco, type CartaTruco, type EstadoTruco } from "@/react-app/
 import { criarCenaTruco, type VisualCartaTruco } from "./CenaTruco";
 
 import { climaTruco, perfilLuzTruco } from "./climaTruco";
+import { graoPapelTruco, LADO_PAPEL_TRUCO, pontosCartaTruco } from "./modelosTruco";
 import { ControleQualidade, chaveAparelho, type NivelQualidade } from "../../render/qualidadeNordRender";
 import { escalaPorOrcamento } from "../../render/nordRender";
 
@@ -18,6 +19,10 @@ export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome
   const clima=climaTruco(tema);
   const ctx=canvas.getContext("2d")!,cena=criarCenaTruco(caixa,canvas,clima);
   canvas.dataset.clima=clima.nome;
+  const amostra=document.createElement("canvas");amostra.width=amostra.height=LADO_PAPEL_TRUCO;
+  const papelCtx=amostra.getContext("2d")!;
+  papelCtx.putImageData(new ImageData(new Uint8ClampedArray(graoPapelTruco()),LADO_PAPEL_TRUCO,LADO_PAPEL_TRUCO),0,0);
+  const papel2d=ctx.createPattern(amostra,"repeat");
   let storage:Storage|null=null;try{storage=window.localStorage;}catch{/* perfil só nesta sessão */}
   const qualidade=new ControleQualidade(storage,chaveAparelho(navigator.userAgent,screen.width,screen.height,window.devicePixelRatio||1),alterarNivel);
   function alterarNivel(nivel:NivelQualidade){canvas.dataset.qualidade=nivel;cena?.nivel(nivel);size();}
@@ -47,18 +52,45 @@ export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome
       tarja(-a/2+1,-b/2+3,a,b,clima.sombra,c.selecionada?"#5cddd9":c.manilha?"#eeb66d":undefined);
       tarja(-a/2,-b/2,a,b,c.carta?FRENTE:COR_FECHADA,c.selecionada?"#5cddd9":c.manilha?"#eeb66d":"#38515a");
     }
+    if(!visual&&papel2d){
+      ctx.save();ctx.beginPath();ctx.roundRect(-a/2+1,-b/2+1,Math.max(1,a-2),Math.max(1,b-2),Math.min(6,b*.10));ctx.clip();
+      ctx.globalCompositeOperation="multiply";ctx.globalAlpha=.6;ctx.fillStyle=papel2d;
+      ctx.fillRect(-a/2,-b/2,a,b);ctx.restore();
+    }
     if(c.carta){
       const cor=c.carta.naipe==="copas"||c.carta.naipe==="ouros"?"#a6403c":"#183244";
       ctx.strokeStyle=c.manilha?"#c18940":"#82745366";ctx.lineWidth=Math.max(.65,a*.018);
       ctx.beginPath();ctx.roundRect(-a*.43,-b*.44,a*.86,b*.88,Math.min(6,b*.09));ctx.stroke();
-      texto(c.carta.valor,-a*.24,-b*.294,Math.max(7,Math.floor(a*.36)),cor);
-      texto(NAIPES[c.carta.naipe],0,-b*.015,Math.max(9,Math.floor(a*.68)),cor);
-      ctx.rotate(Math.PI);texto(c.carta.valor,-a*.24,-b*.294,Math.max(7,Math.floor(a*.36)),cor);
+      const naipe=NAIPES[c.carta.naipe],valor=c.carta.valor;
+      const detalhada=a>=48;
+      texto(valor,-a*.285,-b*.30,Math.max(7,Math.floor(a*(detalhada ? .28 : .36))),cor);
+      if(detalhada&&/^[2-7]$/.test(valor)){
+        for(const [x,y] of pontosCartaTruco(valor))texto(naipe,x*a,y*b,Math.floor(a*.28),cor);
+      }else{
+        if(detalhada&&["J","Q","K"].includes(valor)){
+          // Brasão autoral, emoldurado por arabescos simples de impressão.
+          ctx.save();ctx.strokeStyle="#9e7847";ctx.lineWidth=Math.max(.8,a*.025);
+          ctx.beginPath();ctx.moveTo(-a*.25,-b*.20);ctx.lineTo(a*.25,-b*.20);
+          ctx.quadraticCurveTo(a*.25,b*.10,0,b*.25);ctx.quadraticCurveTo(-a*.25,b*.10,-a*.25,-b*.20);ctx.stroke();
+          ctx.beginPath();ctx.moveTo(-a*.15,-b*.19);ctx.lineTo(-a*.13,-b*.27);ctx.lineTo(0,-b*.20);
+          ctx.lineTo(a*.09,-b*.28);ctx.lineTo(a*.15,-b*.19);ctx.stroke();ctx.restore();
+        }
+        texto(naipe,0,-b*.015,Math.max(9,Math.floor(a*(detalhada ? .52 : .68))),cor);
+      }
+      if(detalhada)texto(naipe,-a*.285,-b*.175,Math.floor(a*.18),cor);
+      ctx.rotate(Math.PI);texto(valor,-a*.285,-b*.30,Math.max(7,Math.floor(a*(detalhada ? .28 : .36))),cor);
+      if(detalhada)texto(naipe,-a*.285,-b*.175,Math.floor(a*.18),cor);
     }else{
       ctx.strokeStyle="#9ac9bf";ctx.lineWidth=Math.max(.5,a*.017);
       ctx.beginPath();ctx.roundRect(-a*.40,-b*.425,a*.80,b*.85,Math.min(4,b*.10));ctx.stroke();
       ctx.beginPath();ctx.moveTo(0,-b*.20);ctx.lineTo(a*.23,0);ctx.lineTo(0,b*.20);ctx.lineTo(-a*.23,0);ctx.closePath();ctx.stroke();
       ctx.fillStyle="#bc9b63";ctx.beginPath();ctx.arc(0,0,Math.max(.6,a*.034),0,Math.PI*2);ctx.fill();
+      if(a>=40){
+        ctx.strokeStyle="#bc9b6380";
+        for(let i=0;i<8;i++){
+          ctx.save();ctx.rotate(i*Math.PI/4);ctx.beginPath();ctx.ellipse(0,-b*.13,a*.06,b*.14,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+        }
+      }
     }
     ctx.restore();
   }
