@@ -209,16 +209,21 @@ interface RemotasLeitura { ler(vaga: number): { x: Direcao | null; a: boolean; b
  */
 export class LeitorDaPartida {
   private pads = new Map<number, LeitorGamepad>();
+  private locaisAteSoltar = false;
   constructor(private vagas: OrigemVaga[], private controles: Controles, private local: number) {
     vagas.forEach((v, i) => { if (v.gamepad !== undefined && !v.bot) this.pads.set(i, new LeitorGamepad(v.gamepad)); });
     controles.gamepadsDeOutros = vagas.filter(v => v.gamepad !== undefined).map(v => v.gamepad!);
   }
 
-  ler(remotas?: RemotasLeitura): { entradas: Entrada[]; pausa: boolean; inicios: number[] } {
+  ler(remotas?: RemotasLeitura, suspenderLocais = false): { entradas: Entrada[]; pausa: boolean; inicios: number[] } {
     this.controles.gamepadsDeOutros = this.vagas.filter(v => v.gamepad !== undefined).map(v => v.gamepad!);
     const c = this.controles.ler();
-    let pausa = c.pausa;
-    const inicios: number[] = c.pausa && this.local >= 0 ? [this.local] : [];
+    if(suspenderLocais)this.locaisAteSoltar=true;
+    const bloqueio=this.locaisAteSoltar;
+    const ativo=(p:EstadoControle)=>!!(p.direcao||p.a||p.b||p.pausa||p.eixoX||p.eixoY);
+    let algumLocalAtivo=ativo(c);
+    let pausa = !bloqueio && c.pausa;
+    const inicios: number[] = !bloqueio && c.pausa && this.local >= 0 ? [this.local] : [];
     const entradas = this.vagas.map((v, i) => {
       if (v.bot) return { direcao: null, a: false, b: false };
       if (v.controle !== undefined) {
@@ -232,12 +237,15 @@ export class LeitorDaPartida {
       const pad = this.pads.get(i);
       if (pad) {
         const p = pad.ler();
+        algumLocalAtivo ||= ativo(p);
+        if (bloqueio) return {direcao:null,a:false,b:false,eixoX:0,eixoY:0};
         pausa ||= p.pausa;
         if (p.pausa) inicios.push(i);
         return { direcao: p.direcao, a: p.a, b: p.b, eixoX: p.eixoX, eixoY: p.eixoY };
       }
-      return i === this.local ? { direcao: c.direcao, a: c.a, b: c.b, eixoX: c.eixoX, eixoY: c.eixoY } : { direcao: null, a: false, b: false };
+      return i === this.local && !bloqueio ? { direcao: c.direcao, a: c.a, b: c.b, eixoX: c.eixoX, eixoY: c.eixoY } : { direcao: null, a: false, b: false };
     });
+    if(!suspenderLocais&&!algumLocalAtivo)this.locaisAteSoltar=false;
     return { entradas, pausa, inicios };
   }
 }
