@@ -31,7 +31,8 @@
     "macros": { "etapa": "E062", "nome": "Gravador de macros", "permissoes": ["entrada", "atalho", "arq.escrever"] },
     "teclado": { "etapa": "E064", "nome": "Remapear o teclado", "permissoes": ["sistema.alterar", "admin"] },
     "botoes": { "etapa": "E065", "nome": "Botões do mouse por programa", "permissoes": ["entrada", "processos"] },
-    "vscode": { "etapa": "E099", "nome": "Abrir no VS Code", "permissoes": ["processos"] }
+    "vscode": { "etapa": "E099", "nome": "Abrir no VS Code", "permissoes": ["processos"] },
+    "clipvigia": { "etapa": "E036", "nome": "Captura do clipboard", "permissoes": ["clip"] }
   },
   "motores": []
 }
