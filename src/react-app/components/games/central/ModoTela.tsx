@@ -25,7 +25,7 @@ export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCf
   const humanos = vagas.filter(v => !v.bot).length;
   const celulares = sala?.jogadores.filter(j => j.vaga > 0) ?? [];
   return (
-    <div className="fixed inset-0 z-[70] overflow-y-auto text-white" role="dialog" aria-modal="true" aria-label="Modo Tela">
+    <div data-nord-menu className="fixed inset-0 z-[70] overflow-y-auto text-white" role="dialog" aria-modal="true" aria-label="Modo Tela">
       <FundoGamer />
       <div className="relative mx-auto flex min-h-full max-w-7xl flex-col gap-5 p-4 sm:p-8">
         <header className="flex flex-wrap items-center gap-3">
