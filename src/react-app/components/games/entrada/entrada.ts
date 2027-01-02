@@ -1,4 +1,5 @@
 import { adaptadorCarregado, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
+import { atualizarHubLocal,hubLocal,indiceVinculado } from "./distribuicaoLocal";
 import { DIRECOES, type Direcao, type Entrada } from "@/react-app/utils/games/bombas";
 import { aoMudarConfig, carregarConfig, lerPad, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
 
@@ -61,6 +62,8 @@ export class Controles {
   private pararDeOuvir: (() => void) | null = null;
   /** Último estado do gamepad (para o toque rápido nos botões dele também contar). */
   private padAntes: LeituraGamepad | null = null;
+  private ultimoIndicePad:number|null|undefined=undefined;
+  private padAteSoltar=false;
   /** Estado do controle virtual (toque), somado ao teclado. */
   virtual: EstadoControle = vazio();
   /**
@@ -138,7 +141,12 @@ export class Controles {
     if (!s.direcao && !this.virtual.direcao) s.direcao = this.direcaoTocada ?? this.direcaoToqueTocada;
     this.direcaoTocada = null; this.direcaoToqueTocada = null;
     const indice = this.indiceDoGamepad();
-    const pad = indice === null ? null : lerGamepad(indice, this.cfg);
+    let pad = indice === null ? null : lerGamepad(indice, this.cfg);
+    if(this.ultimoIndicePad!==indice){
+      if(this.ultimoIndicePad!==undefined)this.padAteSoltar=true;
+      this.padAntes=null;this.ultimoIndicePad=indice;
+    }
+    if(this.padAteSoltar){if(pad&&!estadoPadAtivo(pad))this.padAteSoltar=false;else pad=null;}
     // Pausa do gamepad conta só na borda (apertou agora), para não pausar e despausar sem parar.
     const pausaPad = !!pad?.pausa && !this.padAntes?.pausa;
     this.padAntes = pad;
@@ -158,14 +166,23 @@ export class Controles {
   }
 }
 
+function estadoPadAtivo(p:LeituraGamepad){return !!(p.direcao||p.a||p.b||p.pausa||p.eixoX||p.eixoY);}
+
 /**
  * Leitor de um gamepad que é de um jogador próprio (2º, 3º… controle na mesma tela). A pausa conta só na borda.
  */
 export class LeitorGamepad {
   private antes: LeituraGamepad | null = null;
+  private anterior:number|null|undefined;
+  private ateSoltar=false;
   constructor(readonly indice: number) {}
-  ler(): EstadoControle {
-    const p = lerGamepad(this.indice);
+  ler(indice:number|null=this.indice): EstadoControle {
+    let p = indice===null?null:lerGamepad(indice);
+    if(this.anterior!==indice){
+      if(this.anterior!==undefined)this.ateSoltar=true;
+      this.antes=null;this.anterior=indice;
+    }
+    if(this.ateSoltar){if(p&&!estadoPadAtivo(p))this.ateSoltar=false;else p=null;}
     const pausa = !!p?.pausa && !this.antes?.pausa;
     this.antes = p;
     const d = p?.direcao ? DIRECOES[p.direcao] : [0, 0];
@@ -200,7 +217,7 @@ export function carregarConfigCache(): ConfigControles {
 }
 
 /** O mínimo de uma vaga para saber de onde vem a entrada dela. */
-export interface OrigemVaga { bot: unknown; controle?: number; gamepad?: number }
+export interface OrigemVaga { bot: unknown; controle?: number; gamepad?: number; gamepadToken?:string; gamepadPrincipal?:string }
 interface RemotasLeitura { ler(vaga: number): { x: Direcao | null; a: boolean; b: boolean; p: boolean; eixoX?: number; eixoY?: number; domino?: Entrada["domino"] } }
 
 /**
@@ -210,13 +227,35 @@ interface RemotasLeitura { ler(vaga: number): { x: Direcao | null; a: boolean; b
 export class LeitorDaPartida {
   private pads = new Map<number, LeitorGamepad>();
   private locaisAteSoltar = false;
+  private tokensLegados=new Map<number,string|null>();
   constructor(private vagas: OrigemVaga[], private controles: Controles, private local: number) {
-    vagas.forEach((v, i) => { if (v.gamepad !== undefined && !v.bot) this.pads.set(i, new LeitorGamepad(v.gamepad)); });
-    controles.gamepadsDeOutros = vagas.filter(v => v.gamepad !== undefined).map(v => v.gamepad!);
+    atualizarHubLocal();
+    vagas.forEach((v,i)=>{if(v.gamepad!==undefined&&!v.bot&&!v.gamepadToken)this.tokensLegados.set(i,hubLocal.tokenDoIndice(v.gamepad));});
+  }
+  private indiceExtra(v:OrigemVaga,i:number):number|null{
+    if(v.gamepadToken)return indiceVinculado(v.gamepadToken,undefined);
+    if(v.gamepad===undefined)return null;
+    // Vaga legada recebe token uma vez; índice reutilizado jamais assume a vaga.
+    if(!this.tokensLegados.has(i))this.tokensLegados.set(i,hubLocal.tokenDoIndice(v.gamepad));
+    const token=this.tokensLegados.get(i);
+    return token?indiceVinculado(token,undefined):null;
   }
 
   ler(remotas?: RemotasLeitura, suspenderLocais = false): { entradas: Entrada[]; pausa: boolean; inicios: number[] } {
-    this.controles.gamepadsDeOutros = this.vagas.filter(v => v.gamepad !== undefined).map(v => v.gamepad!);
+    const conectados=atualizarHubLocal();
+    const indices=this.vagas.map((v,i)=>v.bot||v.controle!==undefined?null:this.indiceExtra(v,i));
+    const outros=indices.filter((i):i is number=>i!==null);
+    this.controles.gamepadsDeOutros=outros;
+    const principal=this.vagas[this.local];
+    if(principal&&!principal.bot&&principal.controle===undefined){
+      if(!principal.gamepadPrincipal){
+        const preferido=gamepadDoP1(outros);
+        const livre=conectados.find(p=>!p.pendente&&p.index===preferido&&!outros.includes(p.index))??conectados.find(p=>!p.pendente&&!outros.includes(p.index));
+        if(livre)principal.gamepadPrincipal=livre.token;
+      }
+      const indice=indiceVinculado(principal.gamepadPrincipal,undefined);
+      this.controles.gamepad=indice!==null&&!outros.includes(indice)?indice:null;
+    }else this.controles.gamepad=null;
     const c = this.controles.ler();
     if(suspenderLocais)this.locaisAteSoltar=true;
     const bloqueio=this.locaisAteSoltar;
@@ -236,7 +275,7 @@ export class LeitorDaPartida {
       if (v.gamepad !== undefined && !this.pads.has(i)) this.pads.set(i, new LeitorGamepad(v.gamepad));
       const pad = this.pads.get(i);
       if (pad) {
-        const p = pad.ler();
+        const p = pad.ler(indices[i]);
         algumLocalAtivo ||= ativo(p);
         if (bloqueio) return {direcao:null,a:false,b:false,eixoX:0,eixoY:0};
         pausa ||= p.pausa;
