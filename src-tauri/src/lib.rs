@@ -2,6 +2,7 @@
 //! o lado nativo expõe o cofre do Windows (E001) e a bandeja, o início com o Windows e o atalho global (E006).
 //! Toda função nova passa pela ponte segura da E007 (`ponte.rs`): permissão por módulo, registro e desfazer.
 
+mod acoes;
 mod admin;
 mod ajustes;
 mod analisador;
@@ -56,6 +57,8 @@ pub fn run() {
                             topo::alternar(app);
                         } else if autoclique::e_do_autoclique(atalho) {
                             autoclique::alternar(app);
+                        } else if acoes::e_de_acao(atalho) {
+                            acoes::rodar_atalho(app, atalho);
                         } else {
                             bandeja::alternar(app);
                         }
@@ -68,6 +71,7 @@ pub fn run() {
             bandeja::montar(app.handle())?;
             paleta::registrar(app.handle());
             topo::registrar(app.handle());
+            acoes::registrar(app.handle());
             // A janela nasce escondida (tauri.conf); só fica na bandeja quando o Windows abriu o NordTool sozinho.
             if !std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
                 bandeja::mostrar(app.handle());
@@ -155,7 +159,10 @@ pub fn run() {
             autoclique::autoclique_estado,
             autoclique::autoclique_configurar,
             autoclique::autoclique_rodar,
-            autoclique::autoclique_atalho
+            autoclique::autoclique_atalho,
+            acoes::acoes_listar,
+            acoes::acoes_salvar,
+            acoes::acoes_testar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

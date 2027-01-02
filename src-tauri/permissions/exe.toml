@@ -230,3 +230,10 @@ commands.allow = ["energia_ler", "energia_plano", "energia_nao_dormir"]
 identifier = "allow-autoclique"
 description = "Guarda a configuração do auto-clique, liga e desliga os cliques no lugar do mouse e liga ou solta o atalho Ctrl+Alt+K."
 commands.allow = ["autoclique_estado", "autoclique_configurar", "autoclique_rodar", "autoclique_atalho"]
+
+# Atalhos e ações, parte 1 (SPEC-40 E063): atalhos globais que abrem ou digitam.
+
+[[permission]]
+identifier = "allow-acoes"
+description = "Lista e grava os atalhos de ações do NordTool, registra esses atalhos no Windows e testa um deles: abrir um programa, pasta, arquivo ou site, ou digitar um texto pronto."
+commands.allow = ["acoes_listar", "acoes_salvar", "acoes_testar"]

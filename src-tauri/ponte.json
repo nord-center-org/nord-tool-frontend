@@ -26,7 +26,8 @@
     "ajustes": { "etapa": "E033", "nome": "Ajustes do Windows", "permissoes": ["sistema.ler", "sistema.alterar"] },
     "zonas": { "etapa": "E043", "nome": "Zonas de janela", "permissoes": ["janelas"] },
     "energia": { "etapa": "E057", "nome": "Energia", "permissoes": ["sistema.ler", "sistema.alterar"] },
-    "autoclique": { "etapa": "E061", "nome": "Auto-clique", "permissoes": ["entrada", "atalho"] }
+    "autoclique": { "etapa": "E061", "nome": "Auto-clique", "permissoes": ["entrada", "atalho"] },
+    "acoes": { "etapa": "E063", "nome": "Atalhos e ações", "permissoes": ["atalho", "entrada", "processos"] }
   },
   "motores": []
 }

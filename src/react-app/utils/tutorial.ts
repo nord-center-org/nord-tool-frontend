@@ -87,6 +87,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/inicializacao": "Mostra o que abre junto com o Windows, em palavras simples, e liga ou desliga cada item.",
   "/ferramentas/ajustes-windows": "Ajustes da sua conta no Windows, como tirar anúncios e mostrar extensões, cada um com desfazer.",
   "/ferramentas/zonas-janela": "Arruma as janelas abertas em metades, colunas ou quartos do monitor que você escolher.",
+  "/ferramentas/atalhos-acoes": "Cria atalhos de teclado que valem em qualquer programa para abrir algo ou digitar um texto pronto.",
   "/ferramentas/energia": "Troca o plano de energia do Windows e deixa o PC sem dormir pelo tempo que você escolher.",
   "/ferramentas/auto-click": "No app Android, toca e desliza na tela sozinho seguindo o seu roteiro, com um botão Parar sempre visível. No Windows, clica onde o mouse está, com o atalho Ctrl+Alt+K.",
   "/ferramentas/so-nordtool": "Os programas do seu PC e o que o NordTool já faz no lugar deles, com o porquê de cada um.",
@@ -855,6 +856,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Janelas", texto: "Em cada zona, escolha uma das janelas abertas. Ler as janelas de novo atualiza a lista." },
       { titulo: "Arrumar", texto: "Arrumar põe cada janela na sua zona, sem a barra de tarefas. Janela maximizada volta ao normal antes." },
       ajudaNoCanto("Zonas de janela"),
+    ],
+  },
+  "/ferramentas/atalhos-acoes": {
+    titulo: "Atalhos e ações",
+    passos: [
+      { titulo: "Criar", texto: "Em Novo atalho, escolha Ctrl, Alt, Shift ou Win e uma tecla, dê um nome e diga o que ele faz." },
+      { titulo: "Abrir ou digitar", texto: "Abrir aceita um programa, uma pasta, um arquivo ou um site. Digitar escreve o texto onde o cursor estiver, em qualquer programa." },
+      { titulo: "Salvar", texto: "Salve para os atalhos passarem a valer. Se outro programa já usa a combinação, a tela avisa e você escolhe outra." },
+      ajudaNoCanto("Atalhos e ações"),
     ],
   },
   "/ferramentas/energia": {
