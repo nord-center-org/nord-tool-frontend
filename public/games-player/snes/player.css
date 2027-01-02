@@ -193,3 +193,43 @@
   .jogando.gamepad-conectado.mostrar-controle #controles:not([hidden]) { display: none; }
 }
 .jogando.assistindo.mostrar-controle #controles:not([hidden]) { display: none; }
+
+/* Flutuante: campo inteiro, sem plataforma fixa; a metade esquerda é a área de início. */
+.jogando.mostrar-controle .palco:has(#controles[data-joystick-dinamico]:not([hidden])) { grid-template-rows:minmax(0,1fr); }
+.jogando.mostrar-controle .palco > #controles[data-joystick-dinamico]:not([hidden]) {
+  position:absolute;inset:0;z-index:1;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:transparent;
+  display:block;pointer-events:none;--pad:clamp(92px,24vw,138px);
+}
+.jogando.mostrar-controle .palco:has(#controles[data-joystick-dinamico]:not([hidden])) #output {
+  max-width:100%;max-height:100%;align-self:center;
+}
+#controles[data-joystick-dinamico] .controle-direcional {
+  position:absolute;inset:0 auto 0 0;width:50%;height:100%;aspect-ratio:auto;
+  display:block;pointer-events:auto;border-radius:0;touch-action:none;overflow:visible;
+}
+#controles[data-joystick-dinamico] .controle-direcional>button,
+#controles[data-joystick-dinamico] .direcional-centro { display:none; }
+#controles .nord-joy-base,#controles .nord-joy-guia { display:none; }
+#controles[data-joystick-dinamico] .nord-joy-guia {
+  display:grid;place-items:center;position:absolute;left:23%;bottom:18%;font-size:1.6rem;
+  width:3rem;height:3rem;border-radius:50%;border:1px solid #bbd6fc66;color:#dae8ff99;opacity:var(--nord-joy-opacity,.68);pointer-events:none;
+}
+#controles[data-joystick-dinamico] [data-arrastando] .nord-joy-guia { display:none; }
+#controles[data-joystick-dinamico] [data-arrastando] .nord-joy-base {
+  display:block;position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #dbeafeaa;
+  background:#17243c66;opacity:var(--nord-joy-opacity,.68);pointer-events:none;
+}
+#controles .nord-joy-knob {position:absolute;left:50%;top:50%;width:42%;height:42%;border-radius:50%;background:#c2dcffbb;transform:translate(-50%,-50%);}
+#controles[data-joystick-dinamico] .controle-face {position:absolute;right:max(.5rem,env(safe-area-inset-right));bottom:max(.5rem,env(safe-area-inset-bottom));}
+#controles[data-joystick-dinamico] .controle-menu {position:absolute;bottom:max(.5rem,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);flex-direction:row;width:auto;}
+#controles[data-joystick-dinamico] .controle-ombros {position:absolute;top:4rem;left:1rem;right:1rem;}
+#controles[data-joystick-dinamico] button {pointer-events:auto;opacity:var(--nord-joy-opacity,.68);}
+@media(any-pointer:coarse){
+  .jogando.gamepad-conectado.mostrar-controle:not(.assistindo) .palco > #controles[data-joystick-dinamico]:not([hidden]) {display:block;opacity:0;}
+  .jogando.gamepad-conectado #controles[data-joystick-dinamico] button {pointer-events:none;}
+}
+.jogando.assistindo.mostrar-controle .palco > #controles[data-joystick-dinamico]:not([hidden]) {display:none;}
+/* Override the legacy landscape deck reservation only in dynamic mode. */
+.jogando.mostrar-controle:not(.gamepad-conectado):not(.assistindo) .palco:has(#controles[data-joystick-dinamico]:not([hidden])) #output {
+  max-width:100%;max-height:100%;align-self:center;
+}

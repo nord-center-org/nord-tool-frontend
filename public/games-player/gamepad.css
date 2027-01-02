@@ -90,3 +90,5 @@
 .gp-controller-standard [data-posicao="l3"]{grid-area:7 / 4 / 8 / span 2;border-radius:1rem}
 .gp-controller-standard [data-posicao="r3"]{grid-area:7 / 8 / 8 / span 2;border-radius:1rem}
 .gp-controller-standard .gp-key:not([data-posicao]){grid-row:8;grid-column:span 2}
+/* O foco dos ajustes isolados também pode ser movido pelo D-pad ou analógico esquerdo. */
+#ajustes :is(button,a,input,select,textarea,summary):focus {outline:3px solid #7deaff;outline-offset:2px;}
