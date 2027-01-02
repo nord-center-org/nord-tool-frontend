@@ -7,6 +7,7 @@ mod analisador;
 mod arquivos;
 mod bandeja;
 mod cofre;
+mod desinstalador;
 mod compactados;
 mod explorador;
 mod explorador_acoes;
@@ -121,7 +122,9 @@ pub fn run() {
             projetos::projetos_listar,
             velocidade::velocidade_testar,
             limpeza::limpeza_listar,
-            limpeza::limpeza_limpar
+            limpeza::limpeza_limpar,
+            desinstalador::desinstalador_listar,
+            desinstalador::desinstalador_abrir
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");
