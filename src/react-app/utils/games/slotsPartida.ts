@@ -1,3 +1,5 @@
+import { podeGravarSave } from "./liberacaoJogos.ts";
+
 export const QUANTIDADE_SLOTS=5;
 const BANCO="nord-games-slots";
 const TABELA="partidas";
@@ -5,6 +7,20 @@ const TABELA="partidas";
 export type ChaveSlots={conta:number;jogo:string};
 export type SaveSlot={slot:number;salvoEm:string;config:string;dados:unknown};
 interface Registro extends SaveSlot { id:string }
+
+// O cabeçalho da moldura, o do motor e a configuração persistida evoluem
+// separadamente. Uma versão futura em qualquer um deles impede sobrescrita.
+const FORMATO_ATUAL=1;
+export function slotDeVersaoMaisNova(salvo:SaveSlot|null|undefined):boolean {
+  if(!salvo)return false;
+  let config:unknown;
+  try { config=JSON.parse(salvo.config); } catch { /* configuração antiga/inválida */ }
+  const dados=salvo.dados as {versao?:unknown;estado?:{versao?:unknown}}|null;
+  const formatos=[Array.isArray(config)?config[0]:undefined,dados?.versao,dados?.estado?.versao];
+  return formatos.some(formato=>!podeGravarSave({formato},FORMATO_ATUAL));
+}
+export const AVISO_SLOT_MAIS_NOVO="Save de uma versão mais nova. Atualize o jogo para usar este slot; ele foi preservado.";
+
 
 export function chaveSlot({conta,jogo}:ChaveSlots,slot:number) {
   if(!Number.isSafeInteger(conta)||conta<=0||!jogo.trim()||jogo.length>300||!Number.isInteger(slot)||slot<1||slot>QUANTIDADE_SLOTS) {
@@ -55,10 +71,12 @@ export async function gravarSlot(chave:ChaveSlots, salvo:SaveSlot, anterior:Save
     await new Promise<void>((resolve,reject)=>{
       const tr=db.transaction(TABELA,"readwrite"), loja=tr.objectStore(TABELA);
       const ler=loja.get(id);
+      let erro:Error|undefined;
       tr.oncomplete=()=>resolve();
-      tr.onabort=()=>reject(tr.error??new Error("Outra aba alterou este slot. Atualize a lista e tente novamente."));
+      tr.onabort=()=>reject(erro??tr.error??new Error("Outra aba alterou este slot. Atualize a lista e tente novamente."));
       ler.onsuccess=()=>{
         const atual=ler.result as Registro|undefined;
+        if(slotDeVersaoMaisNova(atual)){erro=new Error(AVISO_SLOT_MAIS_NOVO);tr.abort();return;}
         if(atual?.salvoEm!==anterior.salvoEm){tr.abort();return;}
         loja.put(registro);
       };
