@@ -82,6 +82,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, só olhando.",
   "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
   "/ferramentas/velocidade-disco": "Mede quanto o disco grava e lê por segundo, com um arquivo de teste que some no fim.",
+  "/ferramentas/limpeza": "Mostra item a item os temporários e caches da conta e manda para a Lixeira só o que você marcar.",
   "/ferramentas/auto-click": "No app Android, toca e desliza na tela sozinho seguindo o seu roteiro, com um botão Parar sempre visível.",
   "/ferramentas/so-nordtool": "Os programas do seu PC e o que o NordTool já faz no lugar deles, com o porquê de cada um.",
   "/ferramentas/projetos": "Os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, juntos por projeto.",
@@ -802,6 +803,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
       ajudaNoCanto("Editor de código"),
+    ],
+  },
+  "/ferramentas/limpeza": {
+    titulo: "Limpeza de temporários",
+    passos: [
+      { titulo: "Olhar", texto: "O NordTool lista o que está nos temporários da sua conta, nos despejos de travamento, nos relatórios de erro e no cache de gráficos, do maior para o menor." },
+      { titulo: "Marcar", texto: "Marque item a item ou o grupo todo. O que foi mexido nas últimas 24 horas fica de fora, porque pode estar em uso." },
+      { titulo: "Limpar", texto: "Tudo vai para a Lixeira do Windows, de onde dá para voltar, e a limpeza fica no registro, em Configurações." },
+      ajudaNoCanto("Limpeza de temporários"),
     ],
   },
   "/ferramentas/auto-click": {
