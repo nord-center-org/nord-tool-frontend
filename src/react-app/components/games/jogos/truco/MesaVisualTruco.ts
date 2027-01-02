@@ -65,7 +65,7 @@ export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome
       const detalhada=a>=48;
       texto(valor,-a*.285,-b*.30,Math.max(7,Math.floor(a*(detalhada ? .28 : .36))),cor);
       if(detalhada&&/^[2-7]$/.test(valor)){
-        for(const [x,y] of pontosCartaTruco(valor))texto(naipe,x*a,y*b,Math.floor(a*.28),cor);
+        for(const [x,y] of pontosCartaTruco(valor))texto(naipe,x*a,y*b,Math.floor(a*.24),cor);
       }else{
         if(detalhada&&["J","Q","K"].includes(valor)){
           // Brasão autoral, emoldurado por arabescos simples de impressão.
@@ -77,9 +77,7 @@ export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome
         }
         texto(naipe,0,-b*.015,Math.max(9,Math.floor(a*(detalhada ? .52 : .68))),cor);
       }
-      if(detalhada)texto(naipe,-a*.285,-b*.175,Math.floor(a*.18),cor);
       ctx.rotate(Math.PI);texto(valor,-a*.285,-b*.30,Math.max(7,Math.floor(a*(detalhada ? .28 : .36))),cor);
-      if(detalhada)texto(naipe,-a*.285,-b*.175,Math.floor(a*.18),cor);
     }else{
       ctx.strokeStyle="#9ac9bf";ctx.lineWidth=Math.max(.5,a*.017);
       ctx.beginPath();ctx.roundRect(-a*.40,-b*.425,a*.80,b*.85,Math.min(4,b*.10));ctx.stroke();

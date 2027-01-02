@@ -55,14 +55,14 @@ export function texturaPapelTruco() {
 
 /** Composição gráfica impressa, independente das regras e da posição de jogo. */
 export function pontosCartaTruco(valor:string): readonly (readonly [number,number])[] {
-  const col=(ys:readonly number[])=>ys.flatMap(y=>[[-.19,y],[.19,y]] as const);
+  const col=(ys:readonly number[])=>ys.flatMap(y=>[[-.16,y],[.16,y]] as const);
   switch(valor){
     case "2":return [[0,-.19],[0,.19]];
     case "3":return [[0,-.23],[0,0],[0,.23]];
-    case "4":return col([-.20,.20]);
-    case "5":return [...col([-.20,.20]),[0,0]];
-    case "6":return col([-.23,0,.23]);
-    case "7":return [...col([-.23,0,.23]),[0,-.115]];
+    case "4":return col([-.17,.17]);
+    case "5":return [...col([-.17,.17]),[0,0]];
+    case "6":return col([-.18,0,.18]);
+    case "7":return [...col([-.18,0,.18]),[0,-.09]];
     default:return [[0,0]];
   }
 }
