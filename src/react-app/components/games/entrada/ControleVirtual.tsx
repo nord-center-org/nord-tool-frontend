@@ -11,10 +11,11 @@ const SETAS: { d: Direcao; s: string }[] = [
 ];
 
 /** Um ponteiro por área e por ação; captura continua fora da zona e termina em neutro. */
-export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB = "Ação", sobreposto = false, zonaToda = false, dormindo = false }: {
-  controles: Pick<Controles,"virtual"|"soltarAnalogico"|"tocarDirecao"|"tocarVetor"|"tocar">; rotuloA?: string; rotuloB?: string; sobreposto?: boolean; zonaToda?: boolean; dormindo?:boolean;
+export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB = "Ação", sobreposto = false, zonaToda = false, dormindo = false, vibracaoConta = true }: {
+  controles: Pick<Controles,"virtual"|"soltarAnalogico"|"tocarDirecao"|"tocarVetor"|"tocar">; rotuloA?: string; rotuloB?: string; sobreposto?: boolean; zonaToda?: boolean; dormindo?:boolean; vibracaoConta?: boolean;
 }) {
   const cfg = useConfigControles();
+  const vibra = useRef(vibracaoConta); vibra.current = vibracaoConta;
   const area = useRef<HTMLDivElement>(null), base = useRef<HTMLSpanElement>(null), pino = useRef<HTMLSpanElement>(null);
   const botaoA = useRef<HTMLButtonElement>(null), botaoB = useRef<HTMLButtonElement>(null);
   const [ativa, setAtiva] = useState({ eixoX: 0, eixoY: 0 });
@@ -51,7 +52,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       const vetor=cfg.estilo==="analogico"?{eixoX:a.eixoX,eixoY:a.eixoY}:lerAnalogico(a.dx/raio,a.dy/raio,.18);
       const d:Direcao|null=!vetor.eixoX&&!vetor.eixoY?null:Math.abs(a.dx)>Math.abs(a.dy)?(a.dx>0?"direita":"esquerda"):(a.dy>0?"baixo":"cima");
       if(vetor.eixoX!==controles.virtual.eixoX||vetor.eixoY!==controles.virtual.eixoY){
-        if(d&&d!==controles.virtual.direcao){vibrar(8);controles.tocarDirecao(d);}
+        if(d&&d!==controles.virtual.direcao){if(vibra.current)vibrar(8);controles.tocarDirecao(d);}
         if(d)controles.tocarVetor(vetor.eixoX,vetor.eixoY);
         Object.assign(controles.virtual,vetor,{direcao:d});setAtiva(vetor);
       }
@@ -99,7 +100,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       if(!el)continue;
       let dono:number|null=null, tecla=false;
       const atualizar=()=>{const ativo=dono!==null||tecla;controles.virtual[k]=ativo;if(ativo)el.dataset.apertado="1";else delete el.dataset.apertado;};
-      const press=(e:PointerEvent)=>{if(dono!==null||e.button!==0)return;e.preventDefault();dono=e.pointerId;el.setPointerCapture(dono);controles.tocar(k);vibrar(15);atualizar();};
+      const press=(e:PointerEvent)=>{if(dono!==null||e.button!==0)return;e.preventDefault();dono=e.pointerId;el.setPointerCapture(dono);controles.tocar(k);if(vibra.current)vibrar(15);atualizar();};
       const release=(e:PointerEvent)=>{if(e.pointerId!==dono)return;dono=null;atualizar();};
       const key=(e:KeyboardEvent)=>{if(e.code!=="Space"&&e.code!=="Enter")return;e.preventDefault();e.stopPropagation();if(!e.repeat){tecla=true;controles.tocar(k);atualizar();}};
       const up=(e:KeyboardEvent)=>{if(e.code==="Space"||e.code==="Enter"){e.preventDefault();e.stopPropagation();tecla=false;atualizar();}};

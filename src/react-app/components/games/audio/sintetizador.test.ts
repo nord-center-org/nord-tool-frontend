@@ -53,6 +53,8 @@ test("volume não finito mantém o anterior e o mudo para tudo que já foi agend
   assert.equal(som.tocando, 0);
   assert.ok(agendados.slice(1).every(f => f.parado >= 1), "notas futuras da vitória também param");
   assert.equal(ganhos[0].gain!.value, 0, "mestre zerado na hora");
+  som.definirVolume(0.7);
+  assert.equal(ganhos[0].gain!.value, 0, "slider não reabre o mestre quando silenciado");
   som.explosao();
   assert.equal(som.tocando, 0, "no mudo nada novo é agendado");
   som.definirMudo(false);

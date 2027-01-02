@@ -44,7 +44,6 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   if (!demonstracao) caixa.appendChild(hud);
   const tocar = (efeito: () => void) => { if (!demonstracao) efeito(); };
   const cena = criarCenaBombas3d(caixa, vagas);
-  const reduzirMovimento = false;
   const local = vagas.findIndex(v => v.privada) >= 0 ? vagas.findIndex(v => v.privada) : vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined);
   const indiceHud = local >= 0 ? local : vagas.findIndex(v => !v.bot && !v.reserva && v.controle === undefined);
   const passadas = vagas.map(() => new PassadaBombas());
@@ -206,7 +205,10 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     desenhar(alfa: number, dt: number, fase: FasePartida, vencedor: number | null) {
       const e = estado;
       if (!e) return;
-      const usar3d = !!cena?.disponivel() && cena.desenhar(e, anteriores, alfa, dt, fase, vencedor, reduzirMovimento);
+      const acesso = ganchos.acessibilidade?.();
+      const reduzirMovimento = acesso?.movimento ?? false;
+      const reduzirFlash = acesso?.flash ?? false;
+      const usar3d = !!cena?.disponivel() && cena.desenhar(e, anteriores, alfa, dt, fase, vencedor, reduzirMovimento, reduzirFlash);
       canvas.style.display = usar3d ? "none" : "block";
       canvas.setAttribute("aria-hidden", String(usar3d));
       if (usar3d) return;

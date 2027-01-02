@@ -4,6 +4,7 @@ import { Gamepad2, LogOut, Monitor, MonitorOff, Pause, Volume2, VolumeX, Wifi, W
 import TelaEspelho from "@/react-app/components/games/rede/TelaEspelho";
 import { ReceptorEspelho } from "@/react-app/components/games/rede/Espelho";
 import { lerPartida, lerQuadro, type PartidaEspelho, type QuadroEspelho } from "@/react-app/utils/games/espelho";
+import { usePerfilJogo, useAplicarAudioJogo } from "@/react-app/components/games/entrada/usePerfilJogo";
 import { som } from "@/react-app/components/games/audio/sintetizador";
 import BotaoConfigGames from "@/react-app/components/games/entrada/BotaoConfigGames";
 import PainelControles from "@/react-app/components/games/entrada/PainelControles";
@@ -56,7 +57,10 @@ export default function GamesControlePage() {
   const [verJogo, setVerJogo] = useState(() => { try { return localStorage.getItem("nord-games-ver-jogo") !== "0"; } catch { return true; } });
   const [partidaEsp, setPartidaEsp] = useState<PartidaEspelho | null>(null);
   const [caminho, setCaminho] = useState<"direto" | "sala">("sala");
-  const [mudo, setMudo] = useState(som.mudo);
+  const { perfil, mudar } = usePerfilJogo();
+  useAplicarAudioJogo(perfil);
+  const mudo = perfil.medidas.mudo;
+  const vibra = useRef(perfil.preferencias.vibracao); vibra.current = perfil.preferencias.vibracao;
   const receptor = useRef<ReceptorEspelho | null>(null);
   const ouvintes = useRef(new Set<(q: QuadroEspelho) => void>());
   const assinar = useCallback((f: (q: QuadroEspelho) => void) => { ouvintes.current.add(f); return () => { ouvintes.current.delete(f); }; }, []);
@@ -90,7 +94,7 @@ export default function GamesControlePage() {
         void _k;
         setMao(resto);
       } else if (a.k === "vibrar") {
-        vibrar(a.ms);
+        if (vibra.current) vibrar(a.ms);
         if (a.texto) {
           setAviso(a.texto);
           window.setTimeout(() => setAviso(null), 2500);
@@ -191,7 +195,7 @@ export default function GamesControlePage() {
     setVerJogo(v);
     try { localStorage.setItem("nord-games-ver-jogo", v ? "1" : "0"); } catch { /* sem armazenamento */ }
   };
-  const mudarSom = () => { som.definirMudo(!mudo); setMudo(!mudo); };
+  const mudarSom = () => { som.definirMudo(!mudo); mudar({ medidas: { mudo: !mudo } }); };
 
   if (!conexao || (conexao === "fechada" && !cliente.current)) {
     return (
@@ -286,7 +290,7 @@ export default function GamesControlePage() {
             <span className={`rounded px-1.5 ${sinal.a ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>A</span>
             <span className={`rounded px-1.5 ${sinal.b ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>B</span>
           </p>}
-          <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto={flutuante} dormindo={cfgToque.naTela==="auto"&&entradaAtiva==="gamepad"} />
+          <ControleVirtual vibracaoConta={perfil.preferencias.vibracao} controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto={flutuante} dormindo={cfgToque.naTela==="auto"&&entradaAtiva==="gamepad"} />
         </div>
       )}
       {painel && <PainelControles soToque onFechar={() => setPainel(false)} acoesGerais={vistaCheia ? <section className="space-y-3">

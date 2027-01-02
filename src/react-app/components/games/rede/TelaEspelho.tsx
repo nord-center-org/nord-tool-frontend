@@ -3,6 +3,7 @@ import type { Dificuldade } from "@/react-app/utils/games/bombas";
 import type { MetaEspelho, PartidaEspelho, QuadroEspelho } from "@/react-app/utils/games/espelho";
 import { lerAvatar } from "@/react-app/utils/avatar";
 import type { MotorJogo, VagaJogo } from "../comum/MolduraPartida";
+import { usePerfilJogo } from "../entrada/usePerfilJogo";
 import { useAcessibilidadeMotor } from "../comum/useAcessibilidadeMotor";
 import { fabricaDoMotor } from "../jogos/fabricas";
 import { vibrar } from "../entrada/entrada";
@@ -16,6 +17,8 @@ import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false }: { partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
   const acessibilidade = useAcessibilidadeMotor();
+  const { perfil } = usePerfilJogo();
+  const vibra = useRef(perfil.preferencias.vibracao); vibra.current = perfil.preferencias.vibracao;
   const [meta, setMeta] = useState<MetaEspelho | null>(null);
   const [falhou, setFalhou] = useState(false);
 
@@ -38,8 +41,8 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
       controle: i === eu || v.bot ? undefined : 1, privada: i === eu,
     }));
     const ganchos = {
-      morte: (i: number) => { if (i === eu) vibrar([60, 40, 120]); },
-      vibrarLocal: (i: number, p: number | number[]) => { if (i === eu) vibrar(p); },
+      morte: (i: number) => { if (i === eu && vibra.current) vibrar([60, 40, 120]); },
+      vibrarLocal: (i: number, p: number | number[]) => { if (i === eu && vibra.current) vibrar(p); },
       privado: () => undefined,
       jogarDomino,
       acessibilidade,
@@ -93,7 +96,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
   return (
     <div data-games-arena className="relative flex h-full w-full flex-col">
       {(!telaCheia || !["run", "domino", "cartas", "micro"].includes(partida.jogo)) && <div className={`flex shrink-0 gap-1 px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`}>
-        <HudVagasNord vagas={partida.vagas} placar={placar?.jogadores} vitorias={meta?.vitorias} mostrarVitorias={partida.vagas.length > 1} sobreposto={telaCheia} eu={partida.eu} />
+        <HudVagasNord vagas={partida.vagas} placar={placar?.jogadores} vitorias={meta?.vitorias} mostrarVitorias={partida.vagas.length > 1} sobreposto={telaCheia} eu={partida.eu} preferencias={perfil.preferencias} />
         {placar && <span className="shrink-0 self-center rounded-lg bg-slate-950/80 px-2 py-1 font-mono text-xs font-black tabular-nums" aria-label="Tempo restante">{Math.floor(placar.tempo / 60)}:{String(placar.tempo % 60).padStart(2, "0")}</span>}
       </div>}
       <div ref={caixa} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden" aria-label="O jogo neste celular">
