@@ -86,6 +86,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/desinstalador": "Lista os programas instalados e abre o desinstalador de cada um que você marcar, um por vez.",
   "/ferramentas/inicializacao": "Mostra o que abre junto com o Windows, em palavras simples, e liga ou desliga cada item.",
   "/ferramentas/ajustes-windows": "Ajustes da sua conta no Windows, como tirar anúncios e mostrar extensões, cada um com desfazer.",
+  "/ferramentas/zonas-janela": "Arruma as janelas abertas em metades, colunas ou quartos do monitor que você escolher.",
   "/ferramentas/auto-click": "No app Android, toca e desliza na tela sozinho seguindo o seu roteiro, com um botão Parar sempre visível.",
   "/ferramentas/so-nordtool": "Os programas do seu PC e o que o NordTool já faz no lugar deles, com o porquê de cada um.",
   "/ferramentas/projetos": "Os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, juntos por projeto.",
@@ -844,6 +845,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Um por um", texto: "Ou marque só os que quiser e toque em Aplicar os marcados. O que já está aplicado aparece em verde." },
       { titulo: "Desfazer", texto: "O NordTool guarda como estava antes, e Desfazer põe de volta. Alguns valem depois de reabrir o Explorador ou sair e entrar." },
       ajudaNoCanto("Ajustes do Windows"),
+    ],
+  },
+  "/ferramentas/zonas-janela": {
+    titulo: "Zonas de janela",
+    passos: [
+      { titulo: "Desenho", texto: "Escolha o monitor e o desenho: duas metades, três colunas, principal com lateral ou quatro quartos." },
+      { titulo: "Janelas", texto: "Em cada zona, escolha uma das janelas abertas. Ler as janelas de novo atualiza a lista." },
+      { titulo: "Arrumar", texto: "Arrumar põe cada janela na sua zona, sem a barra de tarefas. Janela maximizada volta ao normal antes." },
+      ajudaNoCanto("Zonas de janela"),
     ],
   },
   "/ferramentas/auto-click": {
