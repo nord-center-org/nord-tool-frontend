@@ -21,7 +21,7 @@ function escopo():HTMLElement|null{
   const modais=Array.from(document.querySelectorAll<HTMLElement>(SELETOR_MODAL)).filter(el=>visivel(el)&&(el.dataset.voltarPainel!=="mobile"||matchMedia("(max-width: 767px)").matches));
   const modal=modais.filter(el=>{try{return el.matches(":modal");}catch{return false;}}).at(-1)??modais.at(-1);
   if(modal)return modal.closest("[data-gamepad-proprio]")&&!modal.hasAttribute("data-nord-gamepad-modal")?null:modal;
-  if(Array.from(document.querySelectorAll<HTMLElement>("[data-gamepad-proprio]")).some(visivel))return null;
+  if(Array.from(document.querySelectorAll<HTMLElement>("[data-gamepad-proprio]")).some(el=>visivel(el)&&(!el.hasAttribute("data-gamepad-foco")||el.contains(document.activeElement))))return null;
   const arena=Array.from(document.querySelectorAll<HTMLElement>("[data-games-arena]")).find(visivel);
   if(arena)return arena.querySelector<HTMLElement>("[data-nord-menu-pausa]")??null;
   const raiz=Array.from(document.querySelectorAll<HTMLElement>("[data-nord-menu],.ng-central-fixa")).filter(visivel).at(-1);
@@ -30,6 +30,34 @@ function escopo():HTMLElement|null{
 function focar(el:HTMLElement){
   el.focus({preventScroll:true});el.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
 }
+/** Ajusta o campo focado sem transformar a direção num clique/submit. */
+function ajustarCampo(el:HTMLElement,passo:number,circular=false){
+  if(el instanceof HTMLSelectElement){
+    if(el.multiple)return false;
+    const n=el.options.length;if(!n)return true;
+    let i=el.selectedIndex;
+    for(let t=0;t<n;t++){
+      i+=passo;if(circular)i=(i+n)%n;
+      if(i<0||i>=n)break;
+      const opt=el.options[i];
+      if(opt.disabled||opt.closest("optgroup[disabled]"))continue;
+      if(i!==el.selectedIndex){Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"selectedIndex")?.set?.call(el,i);el.dispatchEvent(new Event("change",{bubbles:true}));}
+      break;
+    }
+    return true;
+  }
+  if(el instanceof HTMLInputElement&&el.type==="range"){
+    if(el.readOnly||el.disabled)return true;
+    const antes=el.value;
+    try{if(passo>0)el.stepUp();else el.stepDown();}catch{
+      const min=el.min===""?0:Number(el.min),max=el.max===""?100:Number(el.max);
+      if(Number.isFinite(min)&&Number.isFinite(max)&&max>min)Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set?.call(el,String(Math.max(min,Math.min(max,el.valueAsNumber+passo*(max-min)/100))));
+    }
+    if(el.value!==antes){el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
+    return true;
+  }
+  return false;
+}
 function mover(raiz:HTMLElement,direcao:DirecaoMenu){
   const lista=Array.from(raiz.querySelectorAll<HTMLElement>(FOCAVEIS)).filter(el=>el.tabIndex>=0&&visivel(el));
   const atual=document.activeElement instanceof HTMLElement&&lista.includes(document.activeElement)?document.activeElement:null;
@@ -37,6 +65,7 @@ function mover(raiz:HTMLElement,direcao:DirecaoMenu){
     const primeiro=lista.find(el=>{const r=el.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;})??lista[0];
     if(primeiro)focar(primeiro);return;
   }
+  if((direcao==="esquerda"||direcao==="direita")&&ajustarCampo(atual,direcao==="esquerda"?-1:1))return;
   let melhor:HTMLElement|null=null,menor=Infinity;
   for(const el of lista){if(el===atual||el.contains(atual)||atual.contains(el))continue;
     const nota=notaFoco(atual.getBoundingClientRect(),el.getBoundingClientRect(),direcao);
@@ -47,11 +76,7 @@ function confirmar(raiz:HTMLElement){
   const el=document.activeElement;
   if(!(el instanceof HTMLElement)||!raiz.contains(el)||!visivel(el)){mover(raiz,"baixo");return;}
   // Campos editáveis conservam seu comportamento nativo. Nunca sintetizar Enter/submit.
-  if(el instanceof HTMLSelectElement&&el.options.length){
-    const n=(el.selectedIndex+1)%el.options.length;
-    if(el.options[n].disabled)return;
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value")?.set?.call(el,el.options[n].value);
-    el.dispatchEvent(new Event("change",{bubbles:true}));
+  if(el instanceof HTMLSelectElement){ajustarCampo(el,1,true);
   }else if(el.matches("button,a[href],summary,input[type=checkbox],input[type=radio],[role=button][tabindex]")&&!el.matches(":disabled"))el.click();
   else el.focus();
 }

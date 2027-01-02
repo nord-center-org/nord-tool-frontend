@@ -215,3 +215,10 @@
 .ng-touch-shell[data-flutuante] .ng-pad-buttons{position:absolute;right:max(.75rem,env(safe-area-inset-right));bottom:max(.5rem,env(safe-area-inset-bottom));width:var(--ng-size);pointer-events:none;opacity:var(--ng-opacidade,.68)}
 .ng-touch-shell[data-flutuante][data-canhoto="sim"] .ng-pad-buttons{right:auto;left:max(.75rem,env(safe-area-inset-left))}
 .ng-touch-shell[data-flutuante] .ng-pad-face{pointer-events:auto;min-width:44px;min-height:44px}
+/* No mouse/gamepad a zona fica invisível e deixa o canvas receber cliques; primeiro toque a acorda. */
+.ng-touch-shell[data-flutuante][data-dormindo]{opacity:0;pointer-events:none}
+.ng-touch-shell[data-flutuante][data-dormindo] .ng-touch-dpad,
+.ng-touch-shell[data-flutuante][data-dormindo] .ng-pad-face{pointer-events:none}
+
+/* touch-action must be declared on the original canvas ancestor before the first pointerdown. */
+[data-joystick-campo]:has(.ng-touch-shell[data-flutuante]){touch-action:none}
