@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-app-atualiza-sem-perguntar",
+    data: "2027-01-02",
+    titulo: "O app se atualiza sem perguntar",
+    texto: "No Android 12 ou mais novo, depois da próxima atualização o app NordTool instala as versões novas sozinho, sem pedir confirmação a cada vez.",
+    onde: { rotulo: "Configurações → App Android", caminho: "/configuracoes" },
+  },
+  {
     id: "2027-01-02-captura-rolagem-automatica",
     data: "2027-01-02",
     titulo: "Captura com rolagem automática",

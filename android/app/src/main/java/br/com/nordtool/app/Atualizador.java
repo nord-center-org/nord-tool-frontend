@@ -27,8 +27,9 @@ import java.net.URL;
 
 /**
  * Atualização do app: ao abrir, confere {@code /app/versao.json} no NordTool publicado. Se houver versão nova, baixa o
- * APK sozinho e abre a confirmação de instalação do Android (a pessoa só autoriza). O Android só aceita o APK se for
- * do mesmo pacote e assinado com a mesma chave.
+ * APK sozinho e instala por cima. No Android 12 ou mais novo, a partir da segunda atualização feita pelo próprio
+ * NordTool, o Android instala sem perguntar; antes disso (ou no Android 11 e mais velhos) ele mostra a confirmação de
+ * instalação e a pessoa só autoriza. O Android só aceita o APK se for do mesmo pacote e assinado com a mesma chave.
  */
 final class Atualizador {
 
@@ -214,11 +215,14 @@ final class Atualizador {
         return destino;
     }
 
-    /** Entrega o APK ao instalador do Android, que mostra a confirmação "Atualizar este app?". */
+    /** Entrega o APK ao instalador do Android, que instala sozinho quando pode ou mostra a confirmação "Atualizar este app?". */
     private static void instalar(Context app, File apk) throws IOException {
         PackageInstaller instalador = app.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(app.getPackageName());
+        // Android 12+: sem a confirmação quando o NordTool é quem instalou a versão atual e tem "Instalar apps
+        // desconhecidos". Se o Android não aceitar, ele devolve STATUS_PENDING_USER_ACTION e a confirmação aparece.
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
         int id = instalador.createSession(params);
         try (PackageInstaller.Session sessao = instalador.openSession(id)) {
             try (InputStream in = new FileInputStream(apk); OutputStream out = sessao.openWrite("nordtool.apk", 0, apk.length())) {
