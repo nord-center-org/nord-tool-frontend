@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "capabilities": ["principal"]
+      "capabilities": ["principal", "mesa"]
     }
   },
   "bundle": {

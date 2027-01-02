@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-widgets-area-de-trabalho",
+    data: "2027-01-02",
+    titulo: "Widgets na área de trabalho",
+    texto: "No NordTool para Windows, ponha o relógio e o uso do computador numa janelinha fixa na área de trabalho, sempre por baixo das outras janelas.",
+    onde: { rotulo: "Widgets", caminho: "/ferramentas/widgets" },
+  },
+  {
     id: "2027-01-02-colar-limpo-atalho",
     data: "2027-01-02",
     titulo: "Colar limpo em qualquer programa",

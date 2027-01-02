@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mesa",
+  "description": "Janelinha dos widgets na área de trabalho (E047): só arrastar a si mesma, fechar pelo próprio X e as leituras que os widgets já mostram (processos, hardware e saúde, todas só leitura e conferidas na ponte).",
+  "windows": ["widgets-mesa"],
+  "permissions": ["core:default", "core:window:allow-start-dragging", "allow-mesa", "allow-processos", "allow-hardware", "allow-saude"]
+}

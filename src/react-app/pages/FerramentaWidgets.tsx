@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Clock, Cpu, HardDrive, MemoryStick, Plus, X } from "lucide-react";
 
+import WidgetsNaMesa from "@/react-app/components/WidgetsNaMesa";
+
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { tamanhoLegivel } from "@/react-app/utils/explorador";
@@ -21,7 +23,8 @@ export default function FerramentaWidgets() {
 }
 
 /** Um relógio que avança a cada minuto cheio e para quando a tela não está à vista. */
-function useAgora(): Date {
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAgora(): Date {
   const [agora, setAgora] = useState(() => new Date());
   useEffect(() => {
     let t: number | undefined;
@@ -47,7 +50,7 @@ function Barra({ titulo, icone, valor, detalhe }: { titulo: string; icone: React
   );
 }
 
-function Monitores() {
+export function Monitores({ compacto = false }: { compacto?: boolean }) {
   const exe = invocadorExe();
   const [cpu, setCpu] = useState<number | null>(null);
   const [mem, setMem] = useState<{ uso: number; total: number } | null>(null);
@@ -82,6 +85,14 @@ function Monitores() {
   }, [exe]);
 
   if (!exe) return <p className={`${cartao} text-xs text-slate-500`}>Processador, memória e disco aparecem no NordTool para Windows.</p>;
+  if (compacto) {
+    const linha = (nome: string, v: number | null) => (
+      <li className="flex items-center gap-2"><span className="w-20">{nome}</span>
+        <span className="h-1.5 flex-1 rounded-full bg-slate-100">{v !== null && <span className={`block h-1.5 rounded-full ${COR[nivel(v)]}`} style={{ width: `${v}%` }} />}</span>
+        <span className="w-9 text-right font-bold">{v === null ? "—" : `${v}%`}</span></li>
+    );
+    return <ul className="flex flex-col gap-1 text-[11px] text-slate-700">{linha("Processador", cpu)}{linha("Memória", mem?.uso ?? null)}{linha(disco ? `Disco ${disco.letra}` : "Disco", disco?.uso ?? null)}</ul>;
+  }
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <Barra titulo="Processador" icone={<Cpu className="h-4 w-4" />} valor={cpu} detalhe={cpu === null ? "Medindo…" : "Uso de todo o computador"} />
@@ -132,6 +143,7 @@ function Widgets({ conta }: { conta: number }) {
       </div>
 
       <Monitores />
+      <WidgetsNaMesa />
     </div>
   );
 }

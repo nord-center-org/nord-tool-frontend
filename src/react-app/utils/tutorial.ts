@@ -956,6 +956,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       { titulo: "Relógio", texto: "A hora e a data daqui ficam em destaque. Adicione até quatro lugares para ver a hora de lá e quantas horas estão à frente ou atrás." },
       { titulo: "Uso do computador", texto: "No NordTool para Windows aparecem o uso do processador, da memória e do disco principal. As barras ficam amarelas acima de 80% e vermelhas acima de 95%." },
+      { titulo: "Na área de trabalho", texto: "No NordTool para Windows, toque em Pôr na área de trabalho: uma janelinha com o relógio e o uso do computador fica por baixo das outras janelas. Arraste para onde quiser e tire pelo X." },
       ajudaNoCanto("Widgets"),
     ],
   },
