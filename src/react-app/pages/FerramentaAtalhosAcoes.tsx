@@ -3,7 +3,7 @@ import { Command, Play, Plus, Save, Trash2 } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import {
-  MAX_ACOES, MAX_TEXTO, MODIFICADORES, TECLAS, descreverAtalho, lerLista, montarAtalho, nomeTecla, partesAtalho, problemaDaLista, proximoLivre,
+  DIAS, MAX_ACOES, MAX_TEXTO, MODIFICADORES, TECLAS, descreverAgenda, descreverAtalho, lerLista, montarAtalho, nomeTecla, partesAtalho, problemaDaLista, proximoLivre,
   type ItemAcao, type LinhaAcao, type Modificador,
 } from "@/react-app/utils/atalhosAcoes";
 
@@ -11,7 +11,7 @@ const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-2
 const cartao = "rounded-2xl border border-slate-200 p-4 shadow-sm";
 const campo = "rounded-xl border border-slate-200 px-2 py-1 text-sm";
 const mensagem = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : "Não deu certo agora.");
-const semValendo = (l: LinhaAcao[]): ItemAcao[] => l.map(({ atalho, nome, acao }) => ({ atalho, nome, acao }));
+const semValendo = (l: LinhaAcao[]): ItemAcao[] => l.map(({ atalho, nome, acao, agenda }) => ({ atalho, nome, acao, ...(agenda ? { agenda } : {}) }));
 
 /** Atalhos e ações, parte 1 (SPEC-40 E063): atalhos globais que abrem algo ou digitam um texto pronto. */
 export default function FerramentaAtalhosAcoes() {
@@ -55,16 +55,19 @@ export default function FerramentaAtalhosAcoes() {
           <section key={i} className={`${cartao} flex flex-col gap-2`}>
             <div className="flex flex-wrap items-center gap-2">
               <input aria-label="Nome" className={`${campo} w-40`} value={item.nome} maxLength={60} onChange={e => mudar(i, { nome: e.target.value })} />
-              {MODIFICADORES.map(m => (
+              <label className="flex items-center gap-1 text-xs text-slate-600"><input type="checkbox" checked={item.atalho !== ""} onChange={e => mudar(i, { atalho: e.target.checked ? proximoLivre(lista) : "" })} />Atalho</label>
+              {item.atalho !== "" && MODIFICADORES.map(m => (
                 <label key={m.id} className="flex items-center gap-1 text-xs text-slate-600"><input type="checkbox" checked={mods.includes(m.id)} onChange={e => trocarMod(m.id, e.target.checked)} />{m.nome}</label>
               ))}
-              <select aria-label="Tecla" className={campo} value={tecla} onChange={e => mudar(i, { atalho: montarAtalho(mods, e.target.value) })}>
-                {TECLAS.map(t => <option key={t} value={t}>{nomeTecla(t)}</option>)}
-              </select>
-              <span className="text-xs font-bold text-slate-500">{descreverAtalho(item.atalho)}{salvo && valendo[item.atalho] === false ? " (em uso por outro programa)" : ""}</span>
+              {item.atalho !== "" && (
+                <select aria-label="Tecla" className={campo} value={tecla} onChange={e => mudar(i, { atalho: montarAtalho(mods, e.target.value) })}>
+                  {TECLAS.map(t => <option key={t} value={t}>{nomeTecla(t)}</option>)}
+                </select>
+              )}
+              {item.atalho !== "" && <span className="text-xs font-bold text-slate-500">{descreverAtalho(item.atalho)}{salvo && valendo[item.atalho] === false ? " (em uso por outro programa)" : ""}</span>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <select aria-label="O que faz" className={campo} value={item.acao.tipo} onChange={e => mudar(i, { acao: e.target.value === "abrir" ? { tipo: "abrir", alvo: "" } : { tipo: "digitar", texto: "" } })}>
+              <select aria-label="O que faz" className={campo} value={item.acao.tipo} onChange={e => mudar(i, e.target.value === "abrir" ? { acao: { tipo: "abrir", alvo: "" } } : { acao: { tipo: "digitar", texto: "" }, agenda: undefined })}>
                 <option value="abrir">Abrir</option>
                 <option value="digitar">Digitar texto</option>
               </select>
@@ -74,6 +77,24 @@ export default function FerramentaAtalhosAcoes() {
               <button type="button" className={botao} disabled={!salvo} title={salvo ? undefined : "Salve antes de testar"} onClick={() => testar(item)}><Play className="h-3.5 w-3.5" />Testar</button>
               <button type="button" className={botao} onClick={() => { setLista(l => l.filter((_, j) => j !== i)); setSalvo(false); }}><Trash2 className="h-3.5 w-3.5" />Tirar</button>
             </div>
+            {item.acao.tipo === "abrir" && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                <label className="flex items-center gap-1"><input type="checkbox" checked={!!item.agenda} onChange={e => mudar(i, { agenda: e.target.checked ? { hora: 8, minuto: 0, dias: [1, 2, 3, 4, 5] } : undefined })} />Agendar</label>
+                {item.agenda && (() => {
+                  const a = item.agenda;
+                  return (
+                    <>
+                      <input type="time" aria-label="Horário" className={campo} value={`${String(a.hora).padStart(2, "0")}:${String(a.minuto).padStart(2, "0")}`}
+                        onChange={e => { const [h, m] = e.target.value.split(":").map(Number); if (Number.isInteger(h) && Number.isInteger(m)) mudar(i, { agenda: { ...a, hora: h, minuto: m } }); }} />
+                      {DIAS.map((d, k) => (
+                        <label key={d} className="flex items-center gap-0.5"><input type="checkbox" checked={a.dias.includes(k)} onChange={e => mudar(i, { agenda: { ...a, dias: e.target.checked ? [...a.dias, k].sort() : a.dias.filter(x => x !== k) } })} />{d}</label>
+                      ))}
+                      <span className="font-bold text-slate-500">{descreverAgenda(a)}</span>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
           </section>
         );
       })}
@@ -82,7 +103,7 @@ export default function FerramentaAtalhosAcoes() {
         <button type="button" className={`${botao} border-blue-200 text-blue-700`} disabled={salvo || problema !== null} onClick={salvar}><Save className="h-3.5 w-3.5" />Salvar</button>
         {problema && <span className="text-xs text-amber-700">{problema}</span>}
       </div>
-      <p className="text-[11px] text-slate-400">Scripts e instaladores (.bat, .ps1, .msi e parecidos) não abrem por atalho. Os atalhos valem enquanto o NordTool está aberto, também na bandeja. Agendar ações vem numa próxima versão.</p>
+      <p className="text-[11px] text-slate-400">Scripts e instaladores (.bat, .ps1, .msi e parecidos) não abrem por atalho. Os atalhos e a agenda valem enquanto o NordTool está aberto, também na bandeja. A agenda só abre; digitar fica no atalho.</p>
     </div>
   );
 }

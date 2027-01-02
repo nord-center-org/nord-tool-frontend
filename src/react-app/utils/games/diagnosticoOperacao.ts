@@ -1,5 +1,5 @@
 import { JOGOS } from "./catalogo.ts";
-import type { ResumoJogo } from "./telemetriaGames.ts";
+import { versaoTelemetriaValida, type ResumoJogo } from "./telemetriaGames.ts";
 
 const JOGOS_VALIDOS = new Set(JOGOS.map(j => j.id));
 export const CATEGORIAS_DIAGNOSTICO = ["desempenho", "reconexao", "falha", "jogabilidade"] as const;
@@ -18,7 +18,7 @@ const inteiro = (valor: unknown, max: number) => typeof valor === "number" && Nu
 export function prepararDiagnostico(jogo: string, categoria: CategoriaDiagnostico, resumo: ResumoJogo | null, consentimentoVigente: boolean): DiagnosticoOperacao | null {
   if (!JOGOS_VALIDOS.has(jogo) || !CATEGORIAS_DIAGNOSTICO.includes(categoria)) return null;
   const relato: DiagnosticoOperacao = { esquema: 1, jogo, categoria, metricas: null };
-  if (!consentimentoVigente || !resumo || resumo.jogo !== jogo || !/^\d{1,4}$/.test(resumo.versao) || !["celular", "tablet", "computador"].includes(resumo.tela)) return relato;
+  if (!consentimentoVigente || !resumo || resumo.jogo !== jogo || !versaoTelemetriaValida(resumo.versao) || !["celular", "tablet", "computador"].includes(resumo.tela)) return relato;
   const partidas = inteiro(resumo.partidas, 10000);
   const quedas = inteiro(resumo.quedas, 10000);
   if (partidas === null || quedas === null || quedas > partidas) return relato;
