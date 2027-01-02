@@ -1065,7 +1065,7 @@ export default function GamesPage() {
                 <li key={j.id} data-biblioteca-chave={"nativo-"+j.id} className="group relative self-start">
                   <button type="button" onClick={() => abrirFicha(j)} aria-label={`${j.nome}${j.disponivel ? "" : " (em breve)"}`}
                     className="block w-full overflow-hidden rounded-2xl text-left ring-1 ring-white/10 transition duration-200 hover:-translate-y-1.5 hover:ring-2 hover:ring-cyan-300 hover:shadow-[0_0_34px_rgba(34,211,238,.45)] focus-visible:ring-4 focus-visible:ring-cyan-300">
-                    <CapaJogo jogo={j} className={j.disponivel ? "" : "opacity-60 grayscale-[45%]"} />
+                    <CapaJogo jogo={j} sobDemanda className={j.disponivel ? "" : "opacity-60 grayscale-[45%]"} />
                     <span className="absolute left-2 top-[16%] z-[2] flex gap-1">
                       <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-black text-cyan-200">{j.dimensao}</span>
                       <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-black text-white">1–8P</span>
