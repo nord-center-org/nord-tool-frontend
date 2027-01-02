@@ -126,7 +126,7 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     visual.pintar(estado,selecionadas[local]??-1,dt);
   }
   return {
-    slot: criarSlotNativo("truco", [modo], vagas, () => ({ estado, passo, semente, rand, selecionadas, fimMaoEm, terminou, entradasAnt, pensaEm, ultimoPlacar }), novo => { estado = novo.estado; passo = novo.passo; semente = novo.semente; rand = novo.rand; selecionadas = novo.selecionadas; fimMaoEm = novo.fimMaoEm; terminou = novo.terminou; entradasAnt = novo.entradasAnt; pensaEm = novo.pensaEm; ultimoPlacar = novo.ultimoPlacar; privados.clear(); eventos = []; visual.reset(); }),
+    slot: privada >= 0 || vagas.some(remota) ? undefined : criarSlotNativo("truco", [modo], vagas, () => ({ estado, passo, semente, rand, selecionadas, fimMaoEm, terminou, entradasAnt, pensaEm, ultimoPlacar }), novo => { estado = novo.estado; passo = novo.passo; semente = novo.semente; rand = novo.rand; selecionadas = novo.selecionadas; fimMaoEm = novo.fimMaoEm; terminou = novo.terminou; entradasAnt = novo.entradasAnt; pensaEm = novo.pensaEm; ultimoPlacar = novo.ultimoPlacar; privados.clear(); eventos = []; visual.reset(); }),
     iniciarRodada, passo: passoJogo, desenhar,
     placar(): InfoPlacar {
       const restante = Math.max(0, TEMPO_LIMITE - passo);
