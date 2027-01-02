@@ -47,7 +47,8 @@ import { lerAvatar } from "@/react-app/utils/avatar";
 import { abrirControleBluetooth, situacaoControleBluetooth } from "@/react-app/utils/controleBluetooth";
 import { classificacao, colocacoes, novaCopa, registrarPartida, resumoDaCopa, sortearCopa, terminou, type Copa } from "@/react-app/utils/games/copa";
 import { pontosBombas } from "@/react-app/utils/games/pontuacao";
-import { CATEGORIAS, FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, type FiltrosCentral, type Jogo } from "@/react-app/utils/games/catalogo";
+import { lerLiberacaoJogos, jogoNaLiberacao } from "@/react-app/utils/games/liberacaoJogos";
+import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, type FiltrosCentral, type Jogo } from "@/react-app/utils/games/catalogo";
 import type { Bioma, Dificuldade } from "@/react-app/utils/games/bombas";
 import type { ModoHex } from "@/react-app/utils/games/hexagonos";
 import type { CenarioHex } from "@/react-app/components/games/jogos/hexagonos/motorHexagonos";
@@ -125,7 +126,7 @@ const FugaMasmorra = lazy(() => import("@/react-app/components/games/jogos/masmo
 const HordaZumbi = lazy(() => import("@/react-app/components/games/jogos/horda/HordaZumbi"));
 const GuerraNaval = lazy(() => import("@/react-app/components/games/jogos/naval/GuerraNaval"));
 
-const DESTAQUES = destaquesDaCentral(JOGOS_DA_VITRINE);
+const LIBERACAO = lerLiberacaoJogos(import.meta.env.VITE_NORDGAMES_AMBIENTE, import.meta.env.VITE_NORDGAMES_LIBERACAO, JOGOS.map(j => j.id));
 type SerieFormula = { ordem: PistaMicro[]; dificuldade: Dificuldade };
 
 
@@ -150,7 +151,6 @@ function ProximoGrandePremio({ nome, avancar }: { nome: string; avancar: () => v
   </p>;
 }
 
-const JOGOS_COPA = JOGOS_DA_VITRINE.filter(j => j.disponivel && !!MODOS_COPA_RAPIDA[j.id]);
 const CHAVE_FAVORITOS = "@NordTool:games:favoritos";
 
 function lerFavoritos(): Set<string> {
@@ -199,11 +199,16 @@ export default function GamesPage() {
   const navegar = useNavigate();
   const parametroAba = buscaUrl.get("aba");
   const menuId = buscaUrl.get("jogo");
-  const menuDoJogo = JOGOS_DA_VITRINE.find(j => j.id === menuId && ehJogavel(j.id));
   const aba = parametroAba === "salas" || parametroAba === "biblioteca" ? parametroAba : "inicio";
   const dono = usuario?.id ? String(usuario.id) : "";
+  const liberados = useMemo(() => new Set(JOGOS.filter(j => jogoNaLiberacao(LIBERACAO, j.id, dono)).map(j => j.id)), [dono]);
+  const vitrine = useMemo(() => JOGOS_DA_VITRINE.filter(j => liberados.has(j.id)), [liberados]);
+  const destaques = useMemo(() => destaquesDaCentral(vitrine), [vitrine]);
+  const jogosCopa = useMemo(() => vitrine.filter(j => j.disponivel && !!MODOS_COPA_RAPIDA[j.id]), [vitrine]);
+  const categorias = useMemo(() => [...new Set(vitrine.map(j => j.categoria))].sort((a, b) => a.localeCompare(b, "pt-BR")), [vitrine]);
+  const menuDoJogo = vitrine.find(j => j.id === menuId && ehJogavel(j.id));
   const [historico, setHistorico] = useState(() => ({ dono, jogos: lerJogosRecentes(armazenamentoJogos(), dono) }));
-  const recentes = comNomesAtuais(historico.dono === dono ? historico.jogos : lerJogosRecentes(armazenamentoJogos(), dono), nomeAtualDoJogo);
+  const recentes = comNomesAtuais(historico.dono === dono ? historico.jogos : lerJogosRecentes(armazenamentoJogos(), dono), nomeAtualDoJogo).filter(j => j.tipo !== "nord" || vitrine.some(item => "nativo-" + item.id === j.chave));
   const [fichaImportada, setFichaImportada] = useState<{ dono: string; chave: string } | null>(null);
   const registrarRecente = useCallback((jogo: JogoRecente) => {
     if (dono) setHistorico({ dono, jogos: registrarJogoRecente(armazenamentoJogos(), dono, jogo) });
@@ -256,7 +261,7 @@ export default function GamesPage() {
   }, [dono, descartarRelatorios]);
   // Jogo em preparação e a preparação de cada jogo (cada um guarda a sua).
   const [jogoSelecionado, setJogoAtual] = useState("bombas");
-  const jogoAtual = menuDoJogo?.id ?? jogoSelecionado;
+  const jogoAtual = menuDoJogo?.id ?? (liberados.has(jogoSelecionado) ? jogoSelecionado : vitrine.find(j => ehJogavel(j.id))?.id ?? "bombas");
   const idPreferencias = usuario?.id;
   const [sessaoPreferencias, setSessaoPreferencias] = useState(() => ({
     dono: idPreferencias,
@@ -331,7 +336,7 @@ export default function GamesPage() {
     }).catch(() => undefined);
   }, []);
 
-  const lista = useMemo(() => filtrarJogos(JOGOS_DA_VITRINE, filtros, favoritos), [filtros, favoritos]);
+  const lista = useMemo(() => filtrarJogos(vitrine, filtros, favoritos), [vitrine, filtros, favoritos]);
 
   const alternarFavorito = (id: string) => {
     const novo = new Set(favoritos);
@@ -361,7 +366,7 @@ export default function GamesPage() {
   const paraVaga = (vaga: number, d: unknown) => clienteSala.current?.enviar({ t: "para", vaga, d });
 
   const abrirSala = async (jogo = jogoAtual) => {
-    if (abrindoSala.current) return;
+    if (!liberados.has(jogo) || !ehJogavel(jogo) || abrindoSala.current) return;
     const tentativa = new AbortController();
     abrindoSala.current = tentativa;
     setErroSala(null);
@@ -420,6 +425,7 @@ export default function GamesPage() {
 
   // Modo Tela: esta tela vira o servidor; por padrão ninguém joga nela (todos pelos celulares).
   const entrarModoTela = (jogo = jogoAtual) => {
+    if (!liberados.has(jogo) || !ehJogavel(jogo)) return;
     som.destravar();
     setJogoAtual(jogo);
     setAberto(null);
@@ -439,7 +445,7 @@ export default function GamesPage() {
 
   const abrirRodadaCopa = (jogo: string, numero: number, dificuldade: Dificuldade, elenco: VagaBombas[]) => {
     const modo = MODOS_COPA_RAPIDA[jogo];
-    if (numero <= rodadaIniciada.current || !modo) return;
+    if (numero <= rodadaIniciada.current || !modo || !liberados.has(jogo)) return;
     rodadaIniciada.current = numero;
     registrarNativo(jogo);
     setRegistro(null);
@@ -455,7 +461,7 @@ export default function GamesPage() {
   };
   const comecarCopaMista = (ordem: string[]) => {
     const sorteio = sorteioCopa.current;
-    if (!sorteio || !ordem[0]) return;
+    if (!sorteio || !ordem[0] || ordem.some(id => !jogosCopa.some(j => j.id === id))) return;
     sorteioCopa.current = null;
     const { opcoes, elenco } = sorteio;
     setAberturaCopa(null);
@@ -477,6 +483,7 @@ export default function GamesPage() {
       if (jogo) abrirRodadaCopa(jogo, numero, copaMista.opcoes.dificuldade, vagasDaCopa.current);
       return;
     }
+    if (!liberados.has(numero === 1 || !copa ? jogoAtual : jogoDaCopa.current)) return;
     som.destravar();
     setRegistro(null);
     let daPartida = elencoFormula ?? (numero === 1 || !copa ? vagas : vagasDaCopa.current);
@@ -507,14 +514,14 @@ export default function GamesPage() {
   };
 
   function registrarNativo(id: string) {
-    const jogo = JOGOS_DA_VITRINE.find(item => item.id === id);
+    const jogo = vitrine.find(item => item.id === id);
     if (jogo) registrarRecente({ chave: "nativo-" + id, tipo: "nord", nome: jogo.nome });
   }
 
-  const abrirFicha = (jogo: Jogo) => setAberto(jogo);
+  const abrirFicha = (jogo: Jogo) => { if (vitrine.some(j => j.id === jogo.id)) setAberto(jogo); };
   const abrirRecente = (recente: JogoRecente) => {
     if (recente.tipo === "nord") {
-      const jogo = JOGOS_DA_VITRINE.find(item => "nativo-" + item.id === recente.chave);
+      const jogo = vitrine.find(item => "nativo-" + item.id === recente.chave);
       if (jogo) abrirFicha(jogo);
       return;
     }
@@ -525,6 +532,7 @@ export default function GamesPage() {
   };
 
   const abrirMenuDoJogo = (jogo: Jogo) => {
+    if (!vitrine.some(j => j.id === jogo.id) || !ehJogavel(jogo.id)) return;
     setJogoAtual(jogo.id);
     setOndeJogar(sala?.jogo === jogo.id ? "celulares" : "tela");
     setAberto(null);
@@ -535,6 +543,7 @@ export default function GamesPage() {
   };
 
   const jogarModo = (modoPedido: string, etapaCampanha = 0) => {
+    if (!liberados.has(jogoAtual) || !ehJogavel(jogoAtual)) return;
     if (ondeJogar === "celulares" && (!sala || sala.estado !== "conectado" || humanos === 0)) {
       setErroSala("Conecte pelo menos um celular antes de começar.");
       return;
@@ -549,7 +558,7 @@ export default function GamesPage() {
   const jogar = () => jogarModo(cfg.modo);
 
   const iniciarSerieFormula = () => {
-    if (sala?.jogo !== "micro" || sala.estado !== "conectado" || humanos === 0) return;
+    if (!liberados.has("micro") || sala?.jogo !== "micro" || sala.estado !== "conectado" || humanos === 0) return;
     provaFormulaIniciada.current = 0;
     setPodio(null);
     const serie = { ordem: sortearSerieFormula(Object.keys(PISTAS_MICRO) as PistaMicro[]), dificuldade: dificuldadeFormula };
@@ -683,7 +692,7 @@ export default function GamesPage() {
     const adicionais = padsJogando.filter(i => pads.some(p => p.indice === i)).slice(0, 7);
     const bots = Math.max(adicionais.length === 0 ? 1 : 0, Math.min(7 - adicionais.length, opcoes.bots));
     const total = repetir ? vagasDaCopa.current.length : 1 + adicionais.length + bots;
-    const elegiveis = JOGOS_COPA.filter(j => opcoes.jogos.includes(j.id) && total >= j.minJogadores && total <= j.maxJogadores);
+    const elegiveis = jogosCopa.filter(j => opcoes.jogos.includes(j.id) && total >= j.minJogadores && total <= j.maxJogadores);
     const elenco: VagaBombas[] = repetir ? vagasDaCopa.current : [
       { nome: usuario?.nome?.split(" ")[0] ?? "Você", bot: null, avatar: avatarDaVaga(0, meuAvatar), gamepadPrincipal:tokenPrincipal??undefined },
       ...adicionais.map((i, n) => ({ nome: "Controle " + (i + 1), bot: null, avatar: avatarDaVaga(n + 1, null), gamepad: i,gamepadToken:pads.find(p=>p.indice===i)?.token })),
@@ -702,7 +711,7 @@ export default function GamesPage() {
   }
   if (vinhetaCopa) {
     return <VinhetaCopa key={vinhetaCopa.numero} numero={vinhetaCopa.numero} rodadas={copa?.rodadas ?? vinhetaCopa.numero} id={vinhetaCopa.jogo}
-      nome={JOGOS_COPA.find(j => j.id === vinhetaCopa.jogo)?.nome ?? vinhetaCopa.jogo} onFim={() => { setPartida({ ...vinhetaCopa, inicio: Date.now() }); setVinhetaCopa(null); }} />;
+      nome={jogosCopa.find(j => j.id === vinhetaCopa.jogo)?.nome ?? vinhetaCopa.jogo} onFim={() => { if (!liberados.has(vinhetaCopa.jogo)) { sair(); return; } setPartida({ ...vinhetaCopa, inicio: Date.now() }); setVinhetaCopa(null); }} />;
   }
   if (podio) {
     return (
@@ -719,7 +728,7 @@ export default function GamesPage() {
       || (v.gamepadToken&&!partida.vagas.some(atual=>atual.gamepadToken===v.gamepadToken||atual.gamepadPrincipal===v.gamepadToken)));
     const proximaPistaFormula = serieFormula?.ordem[partida.numero];
     const proximoId = copaMista?.ordem[partida.numero];
-    const proximoNome = proximoId ? JOGOS_COPA.find(j => j.id === proximoId)?.nome : undefined;
+    const proximoNome = proximoId ? jogosCopa.find(j => j.id === proximoId)?.nome : undefined;
     // O que todo jogo recebe: fim, celulares, Copa e o aviso de recorde/conquistas.
     const comuns = {
       vitoriasParaVencer: partida.vitorias,
@@ -893,7 +902,7 @@ export default function GamesPage() {
 
   const configuracoesGames = painelControles && <PainelControles onFechar={() => setPainelControles(false)} acoesGerais={
     <section aria-label="Ações do Nord Games" className="flex flex-wrap gap-2">
-      {!modoTela && <button type="button" data-tutorial="games-modo-tela" onClick={() => { setPainelControles(false); entrarModoTela(); }}
+      {!modoTela && liberados.has(jogoAtual) && <button type="button" data-tutorial="games-modo-tela" onClick={() => { setPainelControles(false); entrarModoTela(); }}
         className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-bold hover:bg-white/20">
         <Monitor className="h-5 w-5" aria-hidden="true" /> Coop local · Modo Tela
       </button>}
@@ -939,7 +948,7 @@ export default function GamesPage() {
       voltar={() => { cancelarOnline(); navegar(abaUrl("biblioteca"), { replace: true }); }} abrirOnline={() => abrirOnline()} cancelarOnline={cancelarOnline}
       fundoJogo={menuDoJogo.id === "bombas" ? <Suspense fallback={<p className="p-4 text-sm text-slate-300" role="status">Carregando arena...</p>}><ArenaBombasAoVivo bioma={cfg.cenario === "gelo" || cfg.cenario === "vulcao" ? cfg.cenario : "fabrica"} /></Suspense> : menuDoJogo.id === "micro" ? <Suspense fallback={<div className="h-full w-full bg-slate-900" />}><MicroAbertura3d pista={cfg.cenario as PistaMicro} /></Suspense> : menuDoJogo.id === "cartas" ? <Suspense fallback={null}><AberturaUno mesa={cfg.cenario as MesaCartas} /></Suspense> : undefined}
       opcoes={<ConfigPartida jogo={menuDoJogo.id} cfg={cfg} mudar={setCfg} humanos={humanos} />}
-      salas={<SalasNativas catalogo={JOGOS_DA_VITRINE} jogo={menuDoJogo.id} mostrarVazio />}
+      salas={<SalasNativas catalogo={vitrine} jogo={menuDoJogo.id} mostrarVazio />}
       historia={menuDoJogo.id === "bombas" ? <div className="space-y-3 text-sm">
         <p className="text-amber-100 font-bold">A Última Centelha</p>
         <p>9 fases, 3 chefes e 3 vidas extras compartilhadas. Você pode começar a campanha e outros jogadores entram depois.</p>
@@ -965,7 +974,7 @@ export default function GamesPage() {
   }
 
   if (modoTela) {
-    return <><ModoTela padPrincipal={padPrincipal ?? (tokenPrincipal?"none":undefined)} jogo={jogoAtual} onJogo={setJogoAtual} sala={sala} erro={erroSala} vagas={vagas} cfg={cfg} mudarCfg={setCfg} euJogo={euJogo} onEuJogo={setEuJogo} onComecar={jogar} onSair={sairModoTela} onControles={() => setPainelControles(true)} onTentarNovamente={() => void abrirSala()} />{configuracoesGames}</>;
+    return <><ModoTela padPrincipal={padPrincipal ?? (tokenPrincipal?"none":undefined)} jogo={jogoAtual} jogosLiberados={liberados} onJogo={id => { if (liberados.has(id)) setJogoAtual(id); }} sala={sala} erro={erroSala} vagas={vagas} cfg={cfg} mudarCfg={setCfg} euJogo={euJogo} onEuJogo={setEuJogo} onComecar={jogar} onSair={sairModoTela} onControles={() => setPainelControles(true)} onTentarNovamente={() => void abrirSala()} />{configuracoesGames}</>;
   }
 
   const campoFiltro = "min-h-10 w-full rounded-lg border border-white/15 bg-slate-900 px-2.5 text-sm text-white focus-visible:outline-cyan-300";
@@ -1014,8 +1023,8 @@ export default function GamesPage() {
         <div className={`ng-central-conteudo ${aba === "biblioteca" ? "ng-central-biblioteca" : ""}`}
           role={aba === "biblioteca" ? undefined : "region"} aria-label={aba === "inicio" ? "Destaques e jogos recentes" : aba === "salas" ? "Lista de salas" : undefined}
           tabIndex={aba === "biblioteca" ? undefined : 0}>
-        {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
-          <div className="space-y-4"><LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} pads={pads} padsJogando={padsJogando} padPrincipal={padPrincipal} alternarPad={alternarPadCopa} iniciar={iniciarCopaMista} />} />
+        {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={vitrine} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
+          <div className="space-y-4"><LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={destaques} totalJogos={vitrine.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={jogosCopa} pads={pads} padsJogando={padsJogando} padPrincipal={padPrincipal} alternarPad={alternarPadCopa} iniciar={iniciarCopaMista} />} />
           {podeAcessar(usuario?.permissoes, "GAMES", "ADMIN") && <PainelTelemetriaGames key={dono} />}
           </div>
         ) : (
@@ -1035,7 +1044,7 @@ export default function GamesPage() {
                     </label>
                     <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-300">Categoria
                       <select className={campoFiltro} disabled={filtros.plataforma === "snes" || filtros.plataforma === "ps2"} value={filtros.categoria} onChange={e => { const categoria = e.currentTarget.value; setFiltros(f => ({ ...f, categoria })); }}>
-                        <option value="">Todas</option>{CATEGORIAS.map(c => <option key={c}>{c}</option>)}
+                        <option value="">Todas</option>{categorias.map(c => <option key={c}>{c}</option>)}
                       </select>
                     </label>
                     <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-300">Visual
@@ -1084,7 +1093,7 @@ export default function GamesPage() {
         </div>
       </div>
 
-      {aberto && <FichaJogo key={aberto.id} nome={aberto.nome}
+      {aberto && vitrine.some(j => j.id === aberto.id) && <FichaJogo key={aberto.id} nome={aberto.nome}
         subtitulo={`${aberto.categoria} · ${aberto.dimensao} · até ${aberto.maxJogadores} jogadores`}
         descricao={aberto.resumo} capa={<CapaJogo jogo={aberto} />} aoFechar={() => setAberto(null)}
         tema={aberto.id === "run" ? "aviacao" : undefined}

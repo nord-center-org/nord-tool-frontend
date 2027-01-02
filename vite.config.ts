@@ -1,6 +1,8 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { lerLiberacaoJogos } from './src/react-app/utils/games/liberacaoJogos.ts';
+import { JOGOS } from './src/react-app/utils/games/catalogo.ts';
 
 /**
  * CSP do app publicado: só scripts próprios e chamadas para a própria origem e a API. Entra apenas no build
@@ -60,6 +62,10 @@ export default defineConfig(({ command, mode }) => {
   let origemLugia = '';
   let origemErros = '';
   if (command === 'build') {
+    const liberacao = lerLiberacaoJogos(env.VITE_NORDGAMES_AMBIENTE, env.VITE_NORDGAMES_LIBERACAO, JOGOS.map(j => j.id));
+    if (process.env.RAILWAY_ENVIRONMENT_NAME?.toLowerCase() === 'develop' && liberacao.ambiente === 'producao') {
+      throw new Error('Develop não pode receber o modo de liberação de produção do NordGames.');
+    }
     const dsn = env.VITE_ERROS_DSN?.trim();
     if (dsn) {
       const alvo = URL.parse(dsn);

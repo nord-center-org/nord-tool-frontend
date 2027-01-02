@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decidirSave, hashEstavel, jogoLiberado, podeGravarSave, posicaoNoLote } from "./liberacaoJogos.ts";
+import { decidirSave, hashEstavel, lerLiberacaoJogos, jogoNaLiberacao, jogoLiberado, podeGravarSave, posicaoNoLote } from "./liberacaoJogos.ts";
 
 test("hash e posição no lote são estáveis e ficam entre 0 e 99", () => {
   assert.equal(hashEstavel("abc"), hashEstavel("abc"));
@@ -50,4 +50,26 @@ test("save estragado ou abaixo do mínimo é separado, nunca apagado", () => {
   assert.equal(decidirSave({ formato: "3" }, 3), "separar");
   assert.equal(decidirSave({ formato: 1.5 }, 3), "separar");
   assert.equal(decidirSave({ formato: 1 }, 3, 2), "separar");
+});
+
+test("configuração pública preserva catálogo no Develop e sem configuração", () => {
+  const ids = ["bombas", "kart"];
+  const json = '{"bombas":{"ligado":false,"lote":100}}';
+  assert.equal(jogoNaLiberacao(lerLiberacaoJogos(undefined, undefined, ids), "bombas", "1"), true);
+  assert.equal(jogoNaLiberacao(lerLiberacaoJogos("develop", json, ids), "bombas", "1"), true);
+  const c = lerLiberacaoJogos("producao", json, ids);
+  assert.equal(jogoNaLiberacao(c, "bombas", "1"), false);
+  assert.equal(jogoNaLiberacao(c, "kart", "1"), true);
+});
+test("lote público é estável por conta e não sorteia anonimato", () => {
+  const ids = ["kart"];
+  const c = lerLiberacaoJogos("producao", '{"kart":{"ligado":true,"lote":37}}', ids);
+  assert.equal(jogoNaLiberacao(c, "kart", ""), false);
+  for (let i = 1; i < 350; i++) assert.equal(jogoNaLiberacao(c, "kart", String(i)), posicaoNoLote(String(i), "kart") < 37);
+});
+test("configuração malformada ou ID desconhecido não gera build válido", () => {
+  for (const json of ["[1]", "null", "x", '{"kart":{"ligado":true,"lote":101}}', '{"kart":{"ligado":"true","lote":25}}', '{"kart":{"ligado":true,"lote":1.5}}', '{"erro":{"ligado":true,"lote":10}}', '{"__proto__":{"ligado":true,"lote":100}}', '{"kart":{"ligado":true,"lote":100,"extra":true}}']) {
+    assert.throws(() => lerLiberacaoJogos("producao", json, ["kart"]));
+  }
+  assert.throws(() => lerLiberacaoJogos("prod", undefined, ["kart"]));
 });

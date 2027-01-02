@@ -11,7 +11,7 @@
 export type Ambiente = "develop" | "producao";
 
 export interface ChaveJogo {
-  /** Desligado tira o jogo da Central sem novo deploy. */
+  /** Desligado tira o jogo da Central quando a configuração é aplicada. */
   ligado: boolean;
   /** Percentual de contas que veem o jogo, de 0 a 100. */
   lote: number;
@@ -46,6 +46,37 @@ export function jogoLiberado(chaves: ChavesJogos, jogo: string, conta: string, a
   if (!chave.ligado) return false;
   const lote = Math.max(0, Math.min(100, Math.floor(chave.lote)));
   return posicaoNoLote(conta, jogo) < lote;
+}
+
+/** Configuração pública de build; nunca uma permissão de backend nem um segredo.
+ * Ambiente ausente mantém o catálogo existente. Valide antes de gerar o build.
+ */
+export function lerLiberacaoJogos(ambiente: string | undefined, json: string | undefined, ids: readonly string[]) {
+  if (ambiente !== undefined && ambiente !== "" && ambiente !== "develop" && ambiente !== "producao") {
+    throw new Error("VITE_NORDGAMES_AMBIENTE inválido.");
+  }
+  const chaves: Record<string, ChaveJogo> = Object.create(null);
+  if (json?.trim()) {
+    let valor: unknown;
+    try { valor = JSON.parse(json); } catch { throw new Error("VITE_NORDGAMES_LIBERACAO inválida."); }
+    if (!valor || typeof valor !== "object" || Array.isArray(valor)) throw new Error("VITE_NORDGAMES_LIBERACAO deve ser um objeto.");
+    for (const [id, item] of Object.entries(valor)) {
+      if (!ids.includes(id) || !item || typeof item !== "object" || Array.isArray(item)
+          || typeof item.ligado !== "boolean" || !Number.isInteger(item.lote) || item.lote < 0 || item.lote > 100
+          || Object.keys(item).some(k => k !== "ligado" && k !== "lote")) {
+        throw new Error("VITE_NORDGAMES_LIBERACAO contém uma entrada inválida.");
+      }
+      chaves[id] = { ligado: item.ligado, lote: item.lote };
+    }
+  }
+  return { ambiente: (ambiente === "producao" ? "producao" : "develop") as Ambiente, chaves: chaves as ChavesJogos };
+}
+
+/** Sem conta ainda não há posição no lote: só libera um jogo sem chave ou para todos. */
+export function jogoNaLiberacao(config: ReturnType<typeof lerLiberacaoJogos>, id: string, conta: string): boolean {
+  const chave = config.chaves[id];
+  if (config.ambiente === "producao" && chave && !conta && chave.lote < 100) return false;
+  return jogoLiberado(config.chaves, id, conta, config.ambiente);
 }
 
 export type DecisaoSave = "carregar" | "guardar-intacto" | "separar";
