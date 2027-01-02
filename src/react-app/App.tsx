@@ -8,6 +8,7 @@ import LoginPage from "@/react-app/pages/Login";
 import { useExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
 import RotaProtegida from "@/react-app/components/RotaProtegida";
 import VoltarSobreposicao from "@/react-app/components/VoltarSobreposicao";
+import NavegacaoEntradaGlobal from "@/react-app/components/NavegacaoEntradaGlobal";
 import AuthProvider from "@/react-app/components/AuthProvider";
 import ArquivoSoltoNoEditor from "@/react-app/components/ArquivoSoltoNoEditor";
 import TemaProvider from "@/react-app/components/tema/TemaProvider";
@@ -157,6 +158,7 @@ export default function App() {
     <AuthProvider>
       <Router>
         <VoltarSobreposicao />
+        <NavegacaoEntradaGlobal />
         <TemaProvider>
         <ArquivoSoltoNoEditor />
         <LimiteDasRotas>
