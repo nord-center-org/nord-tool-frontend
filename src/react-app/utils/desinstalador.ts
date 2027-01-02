@@ -38,3 +38,14 @@ export function filtrar(lista: Instalado[], busca: string, ordem: Ordem): Instal
 
 /** A fila em lote: só os marcados que podem sair, na ordem da lista que a pessoa vê. */
 export const filaDeRemocao = (lista: Instalado[], marcados: ReadonlySet<string>) => lista.filter(p => p.pode && marcados.has(p.id));
+
+/** Parte 2: uma pasta que sobrou de um programa desinstalado. */
+export interface Residuo { caminho: string; bytes: number; arquivos: number; daConta: boolean; programa: string }
+
+export function lerResiduos(v: unknown, programa: string): Residuo[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap(r => {
+    const x = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
+    return txt(x.caminho) ? [{ caminho: txt(x.caminho), bytes: num(x.bytes), arquivos: num(x.arquivos), daConta: x.da_conta === true, programa }] : [];
+  });
+}

@@ -193,5 +193,5 @@ commands.allow = ["limpeza_listar", "limpeza_limpar"]
 
 [[permission]]
 identifier = "allow-desinstalador"
-description = "Lê as listas de desinstalação do Windows e abre, um por vez, o desinstalador gravado pelo próprio programa que a pessoa escolheu. O comando é lido de novo do registro; a tela só manda o id."
-commands.allow = ["desinstalador_listar", "desinstalador_abrir"]
+description = "Lê as listas de desinstalação do Windows e abre, um por vez, o desinstalador gravado pelo próprio programa que a pessoa escolheu. O comando é lido de novo do registro; a tela só manda o id. Depois, procura as pastas que sobraram pelo nome do programa e manda para a Lixeira só as marcadas, das pastas da conta."
+commands.allow = ["desinstalador_listar", "desinstalador_abrir", "desinstalador_residuos", "desinstalador_limpar"]
