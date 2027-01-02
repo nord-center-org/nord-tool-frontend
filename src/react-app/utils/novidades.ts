@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-auto-clique-windows",
+    data: "2027-01-02",
+    titulo: "Auto click no Windows",
+    texto: "No NordTool para Windows, o auto click clica sozinho onde o mouse estiver, com intervalo, botão e limite de cliques. O Ctrl+Alt+K começa e para de qualquer programa, e o canto de cima à esquerda da tela para na hora.",
+    onde: { rotulo: "Auto click", caminho: "/ferramentas/auto-click" },
+  },
+  {
     id: "2027-01-02-energia",
     data: "2027-01-02",
     titulo: "Energia e não dormir",

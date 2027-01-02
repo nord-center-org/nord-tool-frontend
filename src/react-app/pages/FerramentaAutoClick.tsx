@@ -5,6 +5,8 @@ import {
   MAX_MODELO, MAX_PASSOS, abrirAjustesAutoClick, avisoDoApp, base64DeDataUrl, descreverPasso, guardarRoteiro, iniciarAutoClick, lerPontosMarcados,
   lerRoteiro, marcarNaTela, passoNovo, pararAutoClick, problemaDoRoteiro, sabeImagem, sabeMarcar, situacaoAutoClick, type Imagem, type Passo, type Roteiro, type SituacaoAutoClick, type TipoPasso,
 } from "@/react-app/utils/autoClick";
+import AutoCliqueWindows from "@/react-app/components/AutoCliqueWindows";
+import { invocadorExe } from "@/react-app/utils/appExe";
 
 const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40";
 const cartao = "rounded-2xl border border-slate-200 p-4 shadow-sm";
@@ -37,7 +39,12 @@ function Numero({ rotulo, valor, mudar, passo = 1 }: { rotulo: string; valor: nu
 }
 
 /** Auto click do Apk, parte 1 (SPEC-40 E114): roteiro de toques, deslizes e esperas, com o Parar sempre na tela. */
+/** No NordTool para Windows, o auto-clique da E061; no app Android, o roteiro de gestos da E114. */
 export default function FerramentaAutoClick() {
+  return invocadorExe() ? <AutoCliqueWindows /> : <FerramentaAutoClickApk />;
+}
+
+function FerramentaAutoClickApk() {
   const [situacao, setSituacao] = useState<SituacaoAutoClick>(() => situacaoAutoClick());
   const [roteiro, setRoteiro] = useState<Roteiro>(() => lerRoteiro());
   const [aviso, setAviso] = useState<string | null>(null);
