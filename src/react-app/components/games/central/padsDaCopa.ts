@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { atualizarHubLocal } from "../entrada/distribuicaoLocal";
 import { carregarConfigCache, lerGamepad, gamepadDoP1 } from "@/react-app/components/games/entrada/entrada";
 
 /** O que o diálogo da Copa oferece aos gamepads enquanto está aberto. */
@@ -7,6 +8,7 @@ export interface PadsDaCopa {
   raiz: () => HTMLElement | null;
   /** Gamepads que já entraram como jogadores próprios (o 1º livre joga com você). */
   jogando: number[];
+  principal?:number|null;
   entrar: (indice: number) => void;
   sair: (indice: number) => void;
   iniciar: () => void;
@@ -46,7 +48,7 @@ export function usePadsDaCopa(opcoes: PadsDaCopa) {
   useEffect(() => { atual.current = opcoes; });
   useEffect(() => {
     if (!opcoes.aberto) return;
-    const antes = new Map<number, boolean[]>();
+    const antes = new Map<string, boolean[]>();
     let quadro = 0;
     const passo = () => {
       quadro = requestAnimationFrame(passo);
@@ -54,8 +56,9 @@ export function usePadsDaCopa(opcoes: PadsDaCopa) {
       const raiz = o.raiz();
       let lista: Gamepad[];
       try { lista = Array.from(navigator.getGamepads?.() ?? []).filter((p): p is Gamepad => !!p?.connected); } catch { return; }
-      for (const indice of antes.keys()) if (!lista.some(p => p.index === indice)) antes.delete(indice);
-      const seu = gamepadDoP1(o.jogando);
+      const ps=atualizarHubLocal();
+      for (const token of antes.keys()) if (!ps.some(p=>p.token===token)) antes.delete(token);
+      const seu = o.principal===undefined?gamepadDoP1(o.jogando):o.principal;
       for (const p of lista) {
         // Leitura normalizada: vale para controles Bluetooth/USB fora do mapeamento padrão.
         const l = lerGamepad(p.index, carregarConfigCache());
@@ -63,8 +66,9 @@ export function usePadsDaCopa(opcoes: PadsDaCopa) {
         const agora: boolean[] = [];
         agora[A] = l.a; agora[B] = l.b; agora[START] = l.pausa;
         agora[CIMA] = l.direcao === "cima"; agora[BAIXO] = l.direcao === "baixo"; agora[ESQ] = l.direcao === "esquerda"; agora[DIR] = l.direcao === "direita";
-        const ant = antes.get(p.index);
-        antes.set(p.index, agora);
+        const token=ps.find(x=>x.index===p.index)?.token;if(!token)continue;
+        const ant = antes.get(token);
+        antes.set(token, agora);
         // A primeira leitura só guarda o estado: um botão já apertado ao abrir não conta.
         if (!ant) continue;
         const borda = (b: number) => !!agora[b] && !ant[b];

@@ -67,9 +67,9 @@ function PecaBombas({ id }: { id: string }) {
   </svg>;
 }
 
-export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, abrirOnline, cancelarOnline, tema, rapido, historia, fundoJogo, jogoId }: {
+export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, abrirOnline, cancelarOnline, tema, rapido, historia, fundoJogo, jogoId, padPrincipal, cabecalhoExtra }: {
   nome: string; arte: ReactNode; opcoes: ReactNode; online: ReactNode; salas: ReactNode;
-  voltar: () => void; abrirOnline: () => void; cancelarOnline: () => void; tema?: "formula" | "uno" | "bombas" | "aviacao"; rapido?: ReactNode; historia?: ReactNode; fundoJogo?: ReactNode; jogoId?: string;
+  voltar: () => void; abrirOnline: () => void; cancelarOnline: () => void; tema?: "formula" | "uno" | "bombas" | "aviacao"; rapido?: ReactNode; historia?: ReactNode; fundoJogo?: ReactNode; jogoId?: string; padPrincipal?:number|"none"; cabecalhoExtra?:ReactNode;
 }) {
   const formula = tema === "formula";
   const uno = tema === "uno";
@@ -106,18 +106,19 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
 
   if (kart && identidade) return (
     <Suspense fallback={<section className="fixed inset-0 z-[80] bg-[#120d22]" aria-label={`Menu de ${nome}`} />}>
-      <MenuKart nome={nome} chamada={identidade.chamada} opcoes={opcoes} online={online} salas={salas} voltar={voltar} abrirOnline={abrirOnline} cancelarOnline={cancelarOnline} />
+      <MenuKart nome={nome} chamada={identidade.chamada} opcoes={opcoes} online={online} salas={salas} voltar={voltar} abrirOnline={abrirOnline} cancelarOnline={cancelarOnline} padPrincipal={padPrincipal} cabecalhoExtra={cabecalhoExtra} />
     </Suspense>
   );
 
   if (identidade) return (
-    <section data-nord-menu className="nord-tema fixed inset-0 z-[80] isolate overflow-y-auto" data-composicao={identidade.composicao}
+    <section data-nord-menu data-nord-p1={padPrincipal} className="nord-tema fixed inset-0 z-[80] isolate overflow-y-auto" data-composicao={identidade.composicao}
       style={{ "--tema-fundo": identidade.corFundo, "--tema-painel": identidade.corPainel, "--tema-acento": identidade.corDestaque, "--tema-luz": identidade.corLuz } as CSSProperties}
       aria-label={`Menu de ${nome}`} onKeyDown={e => {
         if (e.key !== "Escape" || e.target instanceof HTMLSelectElement) return;
         e.preventDefault(); e.stopPropagation();
         if (tela === "titulo") voltar(); else retornar();
       }}>
+      {cabecalhoExtra}
       <div className="nord-tema__ambiente" aria-hidden="true" />
       <div className="nord-tema__estrutura">
         {tela === "titulo" ? <div className="nord-tema__conteudo">
@@ -151,11 +152,12 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
   );
 
   if (aviacao) return (
-    <section data-nord-menu className="aviacao-arcade fixed inset-0 z-[80] isolate overflow-y-auto" aria-label={`Menu de ${nome}`} onKeyDown={e => {
+    <section data-nord-menu data-nord-p1={padPrincipal} className="aviacao-arcade fixed inset-0 z-[80] isolate overflow-y-auto" aria-label={`Menu de ${nome}`} onKeyDown={e => {
       if (e.key !== "Escape" || e.target instanceof HTMLSelectElement) return;
       e.preventDefault(); e.stopPropagation();
       if (tela === "titulo") voltar(); else retornar();
     }}>
+      {cabecalhoExtra}
       <div className="aviacao-arcade__fundo" aria-hidden="true" />
       <div className="aviacao-arcade__corpo">
         {tela === "titulo" ? <div className="aviacao-arcade__missao">
@@ -192,13 +194,14 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
   );
 
   return (
-    <section data-nord-menu className={`fixed inset-0 z-[80] isolate overflow-y-auto bg-black text-white ${bombas ? "arcade-bombas" : ""}`}
+    <section data-nord-menu data-nord-p1={padPrincipal} className={`fixed inset-0 z-[80] isolate overflow-y-auto bg-black text-white ${bombas ? "arcade-bombas" : ""}`}
       aria-label={`Menu de ${nome}`} onKeyDown={e => {
         if (e.key === "Escape" && e.target instanceof Node && e.currentTarget.contains(e.target) && !(e.target instanceof HTMLSelectElement)) {
           e.preventDefault(); e.stopPropagation();
           if (tela === "titulo") voltar(); else retornar();
         }
       }}>
+      {cabecalhoExtra}
       {formula ? <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden bg-[#0b0e17]" aria-hidden="true">
         {fundoJogo ? <>
           <div className="absolute inset-0">{fundoJogo}</div>

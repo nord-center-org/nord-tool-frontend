@@ -48,8 +48,8 @@ function Capa({ id, nome, className = "" }: { id: string; nome: string; classNam
  * Abertura da Copa em tela cheia: lobby (quem joga; gamepads entram com A, Start começa) e a roleta que sorteia
  * a ordem dos jogos. Na revanche, pula o lobby e vai direto à roleta.
  */
-export function AberturaCopa({ jogos, rodadas, vagas, pads, padsJogando, alternarPad, pularLobby, sortear, onComecar, onCancelar }: {
-  jogos: readonly JogoCopa[]; rodadas: number; vagas: readonly VagaAbertura[]; pads: readonly PadConectado[]; padsJogando: number[];
+export function AberturaCopa({ jogos, rodadas, vagas, pads, padsJogando, padPrincipal, alternarPad, pularLobby, sortear, onComecar, onCancelar }: {
+  jogos: readonly JogoCopa[]; rodadas: number; vagas: readonly VagaAbertura[]; pads: readonly PadConectado[]; padsJogando: number[]; padPrincipal?:number|null;
   alternarPad: (indice: number, entrar: boolean) => void; pularLobby: boolean; sortear: () => string[];
   onComecar: (ordem: string[]) => void; onCancelar: () => void;
 }) {
@@ -64,20 +64,20 @@ export function AberturaCopa({ jogos, rodadas, vagas, pads, padsJogando, alterna
     }
   }, [pularLobby, sortear, jogos]);
   const girar = () => { if (!jogos.length) return; const proxima = sortear(); if (!proxima.length) return; som.destravar(); som.clique(); setSorteio({ ordem: proxima, jogos: [...jogos] }); };
-  usePadsDaCopa({ aberto: !sorteio, raiz: () => raiz.current, jogando: padsJogando, entrar: i => { som.moeda(); alternarPad(i, true); }, sair: i => alternarPad(i, false), iniciar: girar, fechar: onCancelar });
+  usePadsDaCopa({ aberto: !sorteio, raiz: () => raiz.current, jogando: padsJogando, principal:padPrincipal, entrar: i => { som.moeda(); alternarPad(i, true); }, sair: i => alternarPad(i, false), iniciar: girar, fechar: onCancelar });
   return createPortal(<div ref={raiz} data-gamepad-proprio="" className={fundo} role="dialog" aria-modal="true" aria-labelledby="abertura-copa-titulo">
     <style>{ESTILO}</style>
     {sorteio ? <Roleta jogos={sorteio.jogos} ordem={sorteio.ordem} onFim={() => onComecar(sorteio.ordem)} />
-      : <Lobby podeSortear={jogos.length > 0} rodadas={rodadas} vagas={vagas} pads={pads} padsJogando={padsJogando} alternarPad={alternarPad} girar={girar} onCancelar={onCancelar} />}
+      : <Lobby podeSortear={jogos.length > 0} rodadas={rodadas} vagas={vagas} pads={pads} padsJogando={padsJogando} padPrincipal={padPrincipal} alternarPad={alternarPad} girar={girar} onCancelar={onCancelar} />}
   </div>, document.body);
 }
 
-function Lobby({ podeSortear, rodadas, vagas, pads, padsJogando, alternarPad, girar, onCancelar }: {
-  podeSortear: boolean; rodadas: number; vagas: readonly VagaAbertura[]; pads: readonly PadConectado[]; padsJogando: number[];
+function Lobby({ podeSortear, rodadas, vagas, pads, padsJogando, padPrincipal, alternarPad, girar, onCancelar }: {
+  podeSortear: boolean; rodadas: number; vagas: readonly VagaAbertura[]; pads: readonly PadConectado[]; padsJogando: number[]; padPrincipal?:number|null;
   alternarPad: (indice: number, entrar: boolean) => void; girar: () => void; onCancelar: () => void;
 }) {
   // O 1º controle que não entrou é o seu; os outros que ainda não entraram aparecem como vaga livre.
-  const seuPad = gamepadDoP1(padsJogando);
+  const seuPad = padPrincipal===undefined?gamepadDoP1(padsJogando):padPrincipal;
   const fora = pads.filter(p => !padsJogando.includes(p.indice) && p.indice !== seuPad);
   const icone = (t: VagaAbertura["tipo"]) => t === "voce" ? <User size={18} aria-hidden /> : t === "pad" ? <Gamepad2 size={18} aria-hidden /> : <Bot size={18} aria-hidden />;
   return <div className="mx-auto flex h-full max-w-4xl flex-col justify-center gap-4 overflow-y-auto p-4 sm:p-6" style={{ justifyContent: "safe center" }}>
@@ -93,7 +93,7 @@ function Lobby({ podeSortear, rodadas, vagas, pads, padsJogando, alternarPad, gi
         <Gamepad2 size={18} aria-hidden /> Controle {p.indice + 1}: aperte A
       </button></li>)}
     </ul>
-    <p className="text-center text-sm text-slate-300">{pads.length > 1 ? "Outros controles: A entra, B sai." : "Ligue outro controle e aperte A para entrar."} No seu: Start ou A em “Sortear” começa, B volta.</p>
+    <p className="text-center text-sm text-slate-300">{pads.length > 1 ? "Outros controles: A entra, B sai." : "Ligue outro controle para entrar automaticamente."} No seu: Start ou A em “Sortear” começa, B volta.</p>
     {!podeSortear && <p role="alert" className="text-center text-sm text-amber-200">Nenhum dos jogos selecionados comporta {vagas.length} participantes. Ajuste os controles ou volte para escolher outros jogos.</p>}
     <div className="flex justify-center gap-3">
       <button type="button" onClick={onCancelar} className="min-h-12 rounded-xl bg-white/10 px-5 font-bold">Voltar</button>
