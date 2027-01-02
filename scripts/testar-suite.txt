@@ -49,6 +49,7 @@ src/react-app/utils/games/naval.test.ts
 src/react-app/utils/games/navalJogabilidade.test.ts
 src/react-app/utils/games/cartas.test.ts
 src/react-app/utils/games/configControles.test.ts
+src/react-app/utils/games/analogicoToque.test.ts
 src/react-app/utils/games/joystickFlutuante.test.ts
 src/react-app/utils/games/entradaAtiva.test.ts
 src/react-app/utils/games/espelho.test.ts

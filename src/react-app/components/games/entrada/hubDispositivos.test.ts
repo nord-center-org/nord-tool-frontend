@@ -82,3 +82,30 @@ test("eixo ou preferência inválida não vira NaN", () => {
   assert.equal(aplicarCurva(0.5, 0.15, "turbo" as never), aplicarCurva(0.5, 0.15, "linear"), "curva desconhecida vira linear");
   assert.ok(Number.isFinite(aplicarCurvaEixos(0.8, 0.1, Infinity, "suave")[0]));
 });
+
+test("reconexão no mesmo índice muda geração sem trocar token ou vaga", () => {
+  const h=new HubDispositivos(); h.atualizar([pad(0,"A"),pad(1,"B")]);
+  const t=h.tokenDoIndice(0)!, outro=h.tokenDoIndice(1)!; h.definirVaga(t,0);h.definirVaga(outro,1);
+  const c=h.conexaoDoIndice(0), d=h.conexaoDoIndice(1);
+  h.atualizar([pad(0,"A"),pad(1,"B")]); assert.equal(h.conexaoDoIndice(0),c);
+  h.desconectar(0,"A");h.atualizar([pad(0,"A"),pad(1,"B")]);
+  assert.notEqual(h.conexaoDoIndice(0),c);assert.equal(h.tokenDoIndice(0),t);assert.equal(h.vagaDoIndice(0),0);
+  assert.equal(h.conexaoDoIndice(1),d);assert.equal(h.vagaDoIndice(1),1);
+  h.atualizar([pad(0,"B"),pad(1,"A")]);assert.equal(h.vagaDoIndice(0),1);assert.equal(h.vagaDoIndice(1),0);
+});
+test("reconexão ambígua não emite lease de entrada até reivindicação inequívoca",()=>{
+ const h=new HubDispositivos();h.atualizar([pad(0),pad(1)]);
+ const t=h.tokenDoIndice(0)!,c=h.conexaoDoIndice(0);h.definirVaga(t,0);
+ h.atualizar([]);h.atualizar([pad(0),pad(1)]);
+ assert.equal(h.conexaoDoIndice(0),null);assert.equal(h.conexaoDoIndice(1),null);
+ assert.equal(h.reivindicar(t,h.tokenDoIndice(1)!),true);
+ assert.notEqual(h.conexaoDoIndice(1),c);assert.equal(h.tokenDoIndice(1),t);assert.equal(h.vagaDoIndice(1),0);
+ assert.equal(h.conexaoDoIndice(0),null);
+});
+
+test("mudança de layout sem desconexão reabilita leitura só após neutro, preservando identidade",()=>{
+  const h=new HubDispositivos(),p={...pad(0,"A"),mapping:"standard",axes:[0,0,0,0],buttons:[0,0,0]};
+  h.atualizar([p]);const t=h.tokenDoIndice(0)!,c=h.conexaoDoIndice(0);h.definirVaga(t,0);
+  h.atualizar([{...p,mapping:"",axes:[0,0,0,0,0,0]}]);
+  assert.equal(h.tokenDoIndice(0),t);assert.equal(h.vagaDoIndice(0),0);assert.notEqual(h.conexaoDoIndice(0),c);
+});

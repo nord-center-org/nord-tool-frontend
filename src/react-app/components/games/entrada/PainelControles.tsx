@@ -156,6 +156,9 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
         <Secao icone={<Gamepad2 className="h-4 w-4" />} titulo="Controle de videogame">
           <p className="text-xs text-white/60">Conecte por Bluetooth ou USB e aperte qualquer botão para ele aparecer. Cruz ou analógico andam, A/X é o botão A, B/Y é o B e Start pausa.{soToque ? "" : " O 1º controle joga junto com o teclado; os outros podem entrar como novos jogadores na preparação da partida."}</p>
           <TesteGamepad />
+          <Opcoes rotulo="Curva do analógico" valor={cfg.curvaGamepad} aoMudar={v => mudar({curvaGamepad:v})}
+            opcoes={[{v:"linear",r:"Linear"},{v:"suave",r:"Suave"},{v:"forte",r:"Rápida"}]} />
+          <p className="text-xs text-white/60">Suave dá precisão perto do centro; rápida responde mais cedo. A calibração e a curva são deste aparelho.</p>
           <div className="flex flex-wrap items-center gap-4">
             <Chave rotulo="Trocar A e B" valor={cfg.gamepadTrocarAB} aoMudar={v => mudar({ gamepadTrocarAB: v })} />
           </div>
