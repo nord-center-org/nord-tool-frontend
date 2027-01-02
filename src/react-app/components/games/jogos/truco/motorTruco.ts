@@ -1,6 +1,6 @@
 import { criarMesaVisualTruco } from "./MesaVisualTruco";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
-import { aplicarAcaoTruco, criarEstadoTruco, forcaCartaTruco, proximaMaoTruco, type EstadoTruco, type VarianteTruco } from "@/react-app/utils/games/truco";
+import { aplicarAcaoTruco, criarEstadoTruco, forcaCartaTruco, proximaMaoTruco, quadroTrucoPrivado, sortearIndiceTrucoSeguro, type EstadoTruco, type VarianteTruco } from "@/react-app/utils/games/truco";
 import { rng, type Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
 import type { FimRodada, GanchosMotor, InfoPlacar, MotorJogo, VagaJogo } from "../../comum/MolduraPartida";
@@ -14,7 +14,12 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   const local=privada>=0?privada:vagas.findIndex(v=>v.bot===null&&v.controle===undefined&&v.gamepad===undefined);
   const visual=criarMesaVisualTruco(caixa,local,nome,bot,tema);
   let passo=0,semente=(Date.now()>>>0)||1,rand=rng(semente);
-  let estado = criarEstadoTruco({ semente, variante, jogadores: seats(vagas.length), alvo });
+  // Com celular remoto, não é possível adivinhar o baralho pela hora de início.
+  function remota(v: VagaJogo | undefined): boolean {
+    return !!v && v.bot === null && !v.reserva && Number.isInteger(v.controle) && v.controle! >= 1 && v.controle! <= 7;
+  }
+  const sorteio = privada < 0 && vagas.some(remota) ? sortearIndiceTrucoSeguro : undefined;
+  let estado = criarEstadoTruco({ semente, variante, jogadores: seats(vagas.length), alvo,sortearIndice:sorteio });
   let selecionadas = Array.from({ length: 8 }, () => 0), fimMaoEm = 0, terminou: FimRodada | null = null;
   let entradasAnt = Array.from({ length: 8 }, () => ({ a: false, b: false, direcao: null as string | null }));
   let pensaEm = Array.from({ length: 8 }, () => 0);
@@ -27,19 +32,20 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   function bot(i: number) { return i >= vagas.length || vagas[i]?.bot !== null; }
   function iniciarRodada() {
     passo = 0; semente = (Date.now() >>> 0) || 1; rand = rng(semente);
-    estado = criarEstadoTruco({ semente, variante, jogadores: seats(vagas.length), alvo });
+    estado = criarEstadoTruco({ semente, variante, jogadores: seats(vagas.length), alvo,sortearIndice:sorteio });
     selecionadas = Array.from({ length: 8 }, () => 0); fimMaoEm = 0; terminou = null; privados.clear(); eventos = [];
     entradasAnt = Array.from({ length: 8 }, () => ({ a: false, b: false, direcao: null }));
     pensaEm = Array.from({ length: 8 }, () => 0);
     visual.reset();
   }
   function publicarPrivado() {
+    if (privada >= 0) return;
     estado.maos.forEach((mao, i) => {
-      if (i >= vagas.length || vagas[i].controle === undefined) return;
+      if (!remota(vagas[i])) return;
       const dados = { tipo: "truco" as const, c: mao.map(c => "T:" + c.valor + ":" + c.naipe), sel: Math.min(selecionadas[i], Math.max(0, mao.length - 1)),
         vez: estado.proximo === i, topo: "", cor: "r", info: estado.pendente ? "A aposta está em " + estado.valorAposta + " tentos" : estado.proximo === i ? "A sua vez: escolha uma carta" : estado.ultimoEvento };
       const chave = JSON.stringify(dados);
-      if (privados.get(i) !== chave) { privados.set(i, chave); ganchos.privado(i, dados); }
+      if (privados.get(i) !== chave || passo%60===0) { privados.set(i, chave); ganchos.privado(i, dados); }
     });
   }
   function forcaBot(i: number): number {
@@ -102,7 +108,7 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       if (!fimMaoEm) fimMaoEm = passo + 75;
       if (passo >= fimMaoEm) {
         semente = (Math.imul(semente, 1664525) + 1013904223) >>> 0; rand = rng(semente);
-        estado = proximaMaoTruco(estado, semente); fimMaoEm = 0; selecionadas = Array.from({ length: 8 }, () => 0);
+        estado = proximaMaoTruco(estado, semente,sorteio); fimMaoEm = 0; selecionadas = Array.from({ length: 8 }, () => 0);
       }
       publicarPrivado(); return null;
     }
@@ -128,11 +134,7 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     },
     redimensionar:visual.size,
     quadro(para: number) {
-      const maos = estado.maos.map((m, i) => i === para ? m : []);
-      return serializar({
-        ...estado,maos,contagem:estado.maos.map(m=>m.length),
-        vazas:estado.vazas.map(v=>({...v,jogadas:v.jogadas.map(j=>j.coberta?{...j,carta:null}:j)})),
-      });
+      return serializar(quadroTrucoPrivado(estado,para));
     },
     tirarEventos() { const e = eventos.map(x => serializar(x)); eventos = []; return e; },
     aplicar(s: unknown, ev: unknown[]) {
