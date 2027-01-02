@@ -37,3 +37,23 @@ test("pausa corta janela; queda real de frame visível entra no cálculo",()=>{
   m.quadro(5000,5100,true,true);m.quadro(6200,6300,true,true);
   assert.equal(m.resumo()?.fpsMediana,1);assert.equal(m.resumo()?.cargaMsMediana,100);
 });
+
+test("envio explícito, retentativa idempotente e sem revisão ou identificadores", async () => {
+  let marca: string | null = "sim:x";
+  const m = new MonitorLocalJogo("caos", SHA, "celular", 0, () => marca);
+  m.quadro(0, 100, true, true); m.finalizar(false);
+  const enviados: unknown[] = [];
+  const id = "04bf6254-e9e0-4eb4-99a9-799aa4aac440";
+  assert.equal(enviados.length, 0);
+  await m.enviarManual(async r => { enviados.push(r); throw Error("rede"); }, () => id);
+  assert.equal(m.estadoManual(), "falhou");
+  await m.enviarManual(async r => { enviados.push(r); }, () => "outro");
+  assert.deepEqual(enviados[0], enviados[1]);
+  assert.deepEqual(enviados[1], { jogo: "caos", tela: "celular", fpsMediana: null, fpsPior5: null,
+    cargaMsMediana: 100, partidas: 1, quedas: 0, idEnvio: id, consentimento: true });
+  await m.enviarManual(async r => { enviados.push(r); });
+  assert.equal(enviados.length, 2);
+  marca = null; m.descartar();
+  await m.enviarManual(async r => { enviados.push(r); });
+  assert.equal(enviados.length, 2);
+});

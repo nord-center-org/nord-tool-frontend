@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { prepararDiagnostico, type CategoriaDiagnostico } from "@/react-app/utils/games/diagnosticoOperacao";
 import { marcaConsentimento, definirConsentimento, type ResumoJogo } from "@/react-app/utils/games/telemetriaGames";
 
+import type { MonitorLocalJogo } from "@/react-app/utils/games/monitorLocalJogo";
+import { gameTelemetriaService } from "@/react-app/services/GameTelemetriaService";
+
 const OPCOES: readonly { id: CategoriaDiagnostico; nome: string }[] = [
   { id: "desempenho", nome: "Desempenho" },
   { id: "reconexao", nome: "Conexão e reconexão" },
@@ -10,7 +13,7 @@ const OPCOES: readonly { id: CategoriaDiagnostico; nome: string }[] = [
 ];
 
 /** Prévia local de métricas opt-in. Nenhum envio ou identificador no relato. */
-export default function FeedbackJogo({ jogo, conta, lerResumo, descartarRelatorios }: { jogo: string; conta?: string; lerResumo?: () => ResumoJogo | null; descartarRelatorios?: () => void }) {
+export default function FeedbackJogo({ jogo, conta, lerResumo, descartarRelatorios, monitor }: { jogo: string; conta?: string; lerResumo?: () => ResumoJogo | null; descartarRelatorios?: () => void; monitor?: () => MonitorLocalJogo | undefined }) {
   const id = useId();
   const [categoria, setCategoria] = useState<CategoriaDiagnostico>("falha");
   const [estado, setEstado] = useState<"copiado" | "manual" | null>(null);
@@ -26,6 +29,16 @@ export default function FeedbackJogo({ jogo, conta, lerResumo, descartarRelatori
   const relato = obterRelato();
   if (!relato) return null;
   const json = JSON.stringify(relato, null, 2);
+
+  async function enviarManual() {
+    const m = monitor?.();
+    if (!m || !conta || !consentiu()) return;
+    const tarefa = m.enviarManual(r => gameTelemetriaService.enviar(conta, r));
+    atualizar(n => n + 1);
+    await tarefa;
+    atualizar(n => n + 1);
+  }
+  const estadoEnvio = monitor?.()?.estadoManual();
 
   async function copiar() {
     setEstado(null);
@@ -51,7 +64,7 @@ export default function FeedbackJogo({ jogo, conta, lerResumo, descartarRelatori
         <input type="checkbox" checked={consentiu()} onChange={e => {
           definirConsentimento(conta, e.target.checked); descartarRelatorios?.(); atualizar(n => n + 1); setEstado(null);
         }} className="mt-1 accent-cyan-300" />
-        <span>Permitir medições locais nas próximas partidas <span className="block text-xs text-slate-400">FPS, tempo até primeiro desenho e fim ou falha terminal de reconexão observados no motor comum. Opcional; desmarque para descartar.</span></span>
+        <span>Permitir medições locais nas próximas partidas <span className="block text-xs text-slate-400">FPS, tempo até primeiro desenho e fim ou falha terminal de reconexão observados no motor comum. Opcional; desmarque para descartar medições locais. Relatos já enviados não são recuperáveis individualmente.</span></span>
       </label>}
       {relato.metricas ? <dl className="grid grid-cols-2 gap-2 rounded-lg border border-white/10 p-2 text-xs">
         <div><dt>FPS mediano</dt><dd>{relato.metricas.fpsMediana ?? "—"}</dd></div>
@@ -59,6 +72,14 @@ export default function FeedbackJogo({ jogo, conta, lerResumo, descartarRelatori
         <div><dt>Primeiro desenho</dt><dd>{relato.metricas.cargaMsMediana === null ? "—" : relato.metricas.cargaMsMediana + " ms"}</dd></div>
         <div><dt>Fins observados / falhas</dt><dd>{relato.metricas.partidas} / {relato.metricas.quedas}</dd></div>
       </dl> : <p className="text-xs text-slate-400">Sem métricas disponíveis nesta sessão. As medições exigem uma versão identificada e o motor compatível.</p>}
+      {relato.metricas && monitor && <div className="space-y-2 rounded-lg border border-white/10 p-2">
+        <p className="text-xs text-slate-300">Se desejar, envie apenas as métricas acima, sem a versão do build. O servidor usa sua sessão para limitar repetições e publica somente agregados de pelo menos cinco contas por lote, por até 24 horas.</p>
+        <button type="button" disabled={estadoEnvio === "enviando" || estadoEnvio === "enviado"}
+          onClick={() => void enviarManual()} className="min-h-11 w-full rounded-lg bg-cyan-800 px-3 py-2 font-semibold text-white disabled:opacity-50">
+          {estadoEnvio === "enviado" ? "Métricas enviadas" : estadoEnvio === "enviando" ? "Enviando…" : estadoEnvio === "falhou" ? "Tentar enviar novamente" : "Consentir e enviar métricas"}
+        </button>
+        {estadoEnvio === "falhou" && <p role="status" className="text-xs text-amber-200">Não foi possível confirmar o envio. Tente novamente sem duplicar o mesmo relato.</p>}
+      </div>}
       <label htmlFor={id + "-categoria"} className="block font-medium">Categoria</label>
       <select id={id + "-categoria"} value={categoria}
         onChange={e => {

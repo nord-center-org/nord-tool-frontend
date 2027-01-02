@@ -15,6 +15,7 @@ import ControlesConectados from "@/react-app/components/games/central/ControlesC
 import CapaJogo from "@/react-app/components/games/central/CapaJogo";
 import { CORES_JOGADORES, avatarDaVaga } from "@/react-app/components/games/central/sprites";
 import FichaJogo from "@/react-app/components/games/central/FichaJogo";
+import PainelTelemetriaGames from "@/react-app/components/games/central/PainelTelemetriaGames";
 import FeedbackJogo from "@/react-app/components/games/central/FeedbackJogo";
 import { ContextoMonitorLocal } from "@/react-app/components/games/comum/ContextoMonitorLocal";
 import { MonitorLocalJogo } from "@/react-app/utils/games/monitorLocalJogo";
@@ -1014,7 +1015,9 @@ export default function GamesPage() {
           role={aba === "biblioteca" ? undefined : "region"} aria-label={aba === "inicio" ? "Destaques e jogos recentes" : aba === "salas" ? "Lista de salas" : undefined}
           tabIndex={aba === "biblioteca" ? undefined : 0}>
         {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={JOGOS_DA_VITRINE} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
-          <LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} pads={pads} padsJogando={padsJogando} padPrincipal={padPrincipal} alternarPad={alternarPadCopa} iniciar={iniciarCopaMista} />} />
+          <div className="space-y-4"><LauncherGames dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={DESTAQUES} totalJogos={JOGOS_DA_VITRINE.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={JOGOS_COPA} pads={pads} padsJogando={padsJogando} padPrincipal={padPrincipal} alternarPad={alternarPadCopa} iniciar={iniciarCopaMista} />} />
+          {podeAcessar(usuario?.permissoes, "GAMES", "ADMIN") && <PainelTelemetriaGames key={dono} />}
+          </div>
         ) : (
           <section aria-labelledby="games-biblioteca" className="ng-bib-secao">
             <BibliotecaImportada sessaoSnes={sessaoSnes} key={dono + ":" + podeEmular} dono={dono} podeEmular={podeEmular} fichaInicial={fichaImportada?.dono === dono ? fichaImportada.chave : null}
@@ -1087,7 +1090,7 @@ export default function GamesPage() {
         tema={aberto.id === "run" ? "aviacao" : undefined}
         aoJogar={ehJogavel(aberto.id) ? () => abrirMenuDoJogo(aberto) : undefined}>
         {!ehJogavel(aberto.id) && <p className="text-sm text-slate-400">Ainda não disponível.</p>}
-        {ehJogavel(aberto.id) && <FeedbackJogo key={dono + ":" + aberto.id} jogo={aberto.id} conta={dono} descartarRelatorios={descartarRelatorios} lerResumo={() => relatorios.jogos.get(aberto.id)?.resumo() ?? null} />}
+        {ehJogavel(aberto.id) && <FeedbackJogo key={dono + ":" + aberto.id} jogo={aberto.id} conta={dono} descartarRelatorios={descartarRelatorios} monitor={() => relatorios.jogos.get(aberto.id)} lerResumo={() => relatorios.jogos.get(aberto.id)?.resumo() ?? null} />}
       </FichaJogo>}
       {podeEmular && <PlayerSnesNaSala sessao={sessaoSnes} />}
       {configuracoesGames}

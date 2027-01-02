@@ -1,5 +1,8 @@
 import { TelemetriaJogo, type TipoTela, type ResumoJogo } from "./telemetriaGames.ts";
 
+export type EnvioTelemetria = Omit<ResumoJogo, "versao"> & { idEnvio: string; consentimento: true };
+export type EstadoEnvioTelemetria = "disponivel" | "enviando" | "enviado" | "falhou";
+
 /**
  * Uma sessão de medição local do motor (não do navegador em repouso).
  * O primeiro consentimento é congelado: revogar/reconsentir exige nova partida.
@@ -14,6 +17,8 @@ export class MonitorLocalJogo {
   private iniciou = false;
   private terminou = false;
   private descartado = false;
+  private envio: EnvioTelemetria | null = null;
+  private estadoEnvio: EstadoEnvioTelemetria = "disponivel";
   readonly jogo: string;
   private readonly inicioMs: number;
   constructor(jogo: string, versao: string, tela: TipoTela, inicioMs: number, consentimento: () => string | null) {
@@ -52,5 +57,30 @@ export class MonitorLocalJogo {
   }
   revanche() { this.iniciou = false; this.terminou = false; this.pausar(); }
   resumo(): ResumoJogo | null { return this.dados.resumo(); }
-  descartar() { this.descartado = true; this.dados.descartar(); this.pausar(); this.terminou = true; }
+  estadoManual() { return this.estadoEnvio; }
+
+  /** Só a ação explícita da pessoa pode chamar este método. Retentativa preserva o UUID e o conteúdo. */
+  async enviarManual(enviar: (relato: EnvioTelemetria) => Promise<void>, gerarId: () => string = () => crypto.randomUUID()) {
+    const r = this.resumo();
+    if (!r || this.estadoEnvio === "enviando" || this.estadoEnvio === "enviado") return;
+    if (!this.envio) {
+      let idEnvio: string;
+      try { idEnvio = gerarId(); } catch { this.estadoEnvio = "falhou"; return; }
+      // Allowlist: a versão do build e outros identificadores ficam exclusivamente na prévia local.
+      this.envio = { jogo: r.jogo, tela: r.tela, fpsMediana: r.fpsMediana, fpsPior5: r.fpsPior5,
+        cargaMsMediana: r.cargaMsMediana, partidas: r.partidas, quedas: r.quedas, idEnvio, consentimento: true };
+    }
+    this.estadoEnvio = "enviando";
+    try {
+      await enviar(this.envio);
+      if (!this.descartado) this.estadoEnvio = "enviado";
+    } catch {
+      if (!this.descartado) this.estadoEnvio = "falhou";
+    }
+  }
+
+  descartar() {
+    this.descartado = true; this.envio = null; this.estadoEnvio = "disponivel";
+    this.dados.descartar(); this.pausar(); this.terminou = true;
+  }
 }
