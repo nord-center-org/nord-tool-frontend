@@ -11,13 +11,14 @@ const SETAS: { d: Direcao; s: string }[] = [
 ];
 
 /** Um ponteiro por área e por ação; captura continua fora da zona e termina em neutro. */
-export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB = "Ação", sobreposto = false, zonaToda = false }: {
-  controles: Controles; rotuloA?: string; rotuloB?: string; sobreposto?: boolean; zonaToda?: boolean;
+export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB = "Ação", sobreposto = false, zonaToda = false, dormindo = false }: {
+  controles: Pick<Controles,"virtual"|"soltarAnalogico"|"tocarDirecao"|"tocarVetor"|"tocar">; rotuloA?: string; rotuloB?: string; sobreposto?: boolean; zonaToda?: boolean; dormindo?:boolean;
 }) {
   const cfg = useConfigControles();
   const area = useRef<HTMLDivElement>(null), base = useRef<HTMLSpanElement>(null), pino = useRef<HTMLSpanElement>(null);
   const botaoA = useRef<HTMLButtonElement>(null), botaoB = useRef<HTMLButtonElement>(null);
   const [ativa, setAtiva] = useState({ eixoX: 0, eixoY: 0 });
+  const dormindoRef=useRef(dormindo);dormindoRef.current=dormindo;
   const dinamico = cfg.estilo === "analogico" && cfg.baseAnalogico === "dinamica";
   const flutuante = dinamico && sobreposto;
 
@@ -56,7 +57,7 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
       }
     };
     const inicio=(e:PointerEvent)=>{
-      if(dedo!==null||e.button!==0)return;
+      if(dedo!==null||e.button!==0||(dormindoRef.current&&e.pointerType!=="touch"))return;
       e.preventDefault();dedo=e.pointerId;
       const r=el.getBoundingClientRect();
       raio=dinamico?raioJoystick(cfg.tamanho,window.innerWidth,window.innerHeight):Math.max(1,r.height*(cfg.estilo==="setas" ? .5 : .285));
@@ -67,11 +68,23 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
     const mover=(e:PointerEvent)=>{if(e.pointerId===dedo){e.preventDefault();aplicar(e);}};
     const fim=(e:PointerEvent)=>{if(e.pointerId===dedo)soltar();};
     const visibilidade=()=>{if(document.hidden)soltar();};
+    // A zona fica invisível quando outra modalidade está ativa. Um toque verdadeiro na zona
+    // acorda a mesma instância com o mesmo pointerId, sem bloquear mouse ou atalhos.
+    const campo=el.closest("[data-joystick-campo]");
+    const acordar=(ev:Event)=>{
+      const e=ev as PointerEvent;
+      if(!flutuante||e.pointerType!=="touch"||!(e.target instanceof Element)||el.contains(e.target)||e.target.closest("button,a,input,textarea,select,[role=button],[data-joystick-reservado]"))return;
+      const r=el.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
+      e.stopPropagation();inicio(e);
+    };
+    campo?.addEventListener("pointerdown",acordar,true);
     el.addEventListener("pointerdown",inicio);el.addEventListener("pointermove",mover);
     el.addEventListener("pointerup",fim);el.addEventListener("pointercancel",fim);el.addEventListener("lostpointercapture",fim);
     window.addEventListener("blur",soltar);window.addEventListener("resize",soltar);
     document.addEventListener("visibilitychange",visibilidade);
     return()=>{
+      campo?.removeEventListener("pointerdown",acordar,true);
       el.removeEventListener("pointerdown",inicio);el.removeEventListener("pointermove",mover);
       el.removeEventListener("pointerup",fim);el.removeEventListener("pointercancel",fim);el.removeEventListener("lostpointercapture",fim);
       window.removeEventListener("blur",soltar);window.removeEventListener("resize",soltar);
@@ -105,11 +118,11 @@ export default function ControleVirtual({ controles, rotuloA = "Bomba", rotuloB 
   },[controles,cfg.tamanho,cfg.canhoto,flutuante]);
 
   const botao=(ref:React.RefObject<HTMLButtonElement|null>,rotulo:string,letra:"A"|"B")=>(
-    <button ref={ref} type="button" aria-label={rotulo} data-face={letra} className="ng-pad-face"><span aria-hidden className="ng-pad-letter">{letra}</span><span aria-hidden className="ng-pad-action">{rotulo}</span></button>
+    <button ref={ref} type="button" tabIndex={dormindo?-1:0} aria-label={rotulo} data-face={letra} className="ng-pad-face"><span aria-hidden className="ng-pad-letter">{letra}</span><span aria-hidden className="ng-pad-action">{rotulo}</span></button>
   );
   return <>
     <link rel="stylesheet" href="/games-player/gamepad-shell.css" precedence="default"/>
-    <div className="ng-touch-shell" data-canhoto={cfg.canhoto?"sim":undefined} data-flutuante={flutuante?"":undefined} data-zona-toda={zonaToda&&flutuante?"":undefined}
+    <div className="ng-touch-shell" data-canhoto={cfg.canhoto?"sim":undefined} data-flutuante={flutuante?"":undefined} data-zona-toda={zonaToda&&flutuante?"":undefined} data-dormindo={dormindo?"":undefined} aria-hidden={dormindo||undefined}
       style={{"--ng-pad":TAM[cfg.tamanho]+"px","--ng-opacidade":cfg.opacidadeToque??.68} as React.CSSProperties}>
       <div ref={area} role="group" aria-label={dinamico?"Analógico flutuante":"Direcional"} className="ng-touch-dpad"
         data-dinamico={dinamico?"":undefined} data-analogico={cfg.estilo==="analogico"?"":undefined}>

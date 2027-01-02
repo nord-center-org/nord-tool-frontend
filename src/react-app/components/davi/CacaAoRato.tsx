@@ -5,6 +5,8 @@ import GatoPixel, { RatoPixel } from "./GatoPixel";
 import Joystick from "./Joystick";
 import TituloPixel from "./TituloPixel";
 import { lerEntrada, useControles } from "./controles";
+import {useEntradaAtiva} from "@/react-app/hooks/useEntradaAtiva";
+import {useConfigControles} from "../games/entrada/useConfigControles";
 import { daviJobService, type Placar } from "@/react-app/services/DaviJobService";
 import { TEMPO_INICIAL, forcaDoRato, mensagemFinal, pontoDeNascer, tempoDepoisDePegar } from "@/react-app/utils/daviJob/cacada";
 import { desenharCenario, desenharGato, desenharParticulas, desenharRato, passoParticulas, type Particula } from "@/react-app/utils/daviJob/desenho";
@@ -28,8 +30,12 @@ export default function CacaAoRato({ pelagem, onSair }: { pelagem: string; onSai
   const [erro, setErro] = useState<string | null>(null);
   const [contagem, setContagem] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const controles = useControles(fase === "jogo");
+  const controles = useControles(fase === "jogo",canvas);
   const [toque] = useState(() => typeof window !== "undefined" && (window.matchMedia?.("(pointer: coarse)").matches || window.innerWidth < 768));
+  const modalidade=useEntradaAtiva(),cfg=useConfigControles();
+  const touchAtivo=cfg.naTela==="sempre"||(cfg.naTela==="auto"&&(modalidade?modalidade==="touch":toque));
+  const flutuante=cfg.estilo==="analogico"&&cfg.baseAnalogico==="dinamica"&&(touchAtivo||cfg.naTela==="auto"&&navigator.maxTouchPoints>0);
+  useEffect(()=>{if(fase==="jogo"&&modalidade==="gamepad")canvas.current?.focus({preventScroll:true});},[fase,modalidade]);
   // No celular, janela mais alta com a câmera seguindo o gato.
   const vista = toque ? 216 : LARGURA;
 
@@ -139,9 +145,9 @@ export default function CacaAoRato({ pelagem, onSair }: { pelagem: string; onSai
 
   return (
     <div data-denso>
-    <div className="nt-abre relative overflow-hidden rounded-2xl border-4 border-slate-900 bg-indigo-950 shadow-[6px_6px_0_#0f172a]" style={{ aspectRatio: `${vista} / ${ALTURA}` }}>
+    <div data-joystick-campo className="nt-abre relative overflow-hidden rounded-2xl border-4 border-slate-900 bg-indigo-950 shadow-[6px_6px_0_#0f172a]" style={{ aspectRatio: `${vista} / ${ALTURA}` }}>
       <canvas ref={canvas} width={vista} height={ALTURA} className="block h-full w-full" style={{ imageRendering: "pixelated" }}
-        role="img" aria-label={`Caça ao rato com ${nome}`} />
+        tabIndex={fase==="jogo"?0:-1} data-gamepad-proprio={fase==="jogo"?"":undefined} data-gamepad-foco role="img" aria-label={`Caça ao rato com ${nome}`} />
 
       {fase === "jogo" && (
         <div className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-2 font-['Press_Start_2P'] text-[9px] text-white sm:text-xs">
@@ -155,6 +161,7 @@ export default function CacaAoRato({ pelagem, onSair }: { pelagem: string; onSai
         </div>
       )}
 
+      {fase==="jogo"&&flutuante&&<div className="pointer-events-none absolute inset-0 z-10"><Joystick controles={controles} arena dormindo={!touchAtivo}/></div>}
       {fase === "intro" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden bg-indigo-950/90 px-4 text-center">
           <div className={`nt-cai-pixel transition-opacity duration-300 ${contagem ? "opacity-15" : ""}`}><TituloPixel texto="CAÇA AO RATO" tamanho="text-xl sm:text-4xl" /></div>
@@ -221,11 +228,12 @@ export default function CacaAoRato({ pelagem, onSair }: { pelagem: string; onSai
         </div>
       )}
     </div>
-    {toque && (
+    {fase==="jogo"&&touchAtivo&&!flutuante && (
       <div className="relative mt-3 h-28 rounded-2xl border-4 border-slate-900 bg-indigo-200 shadow-[4px_4px_0_#0f172a]" aria-label="Controles">
         <Joystick controles={controles} />
       </div>
     )}
+    {fase==="jogo"&&modalidade==="gamepad"&&<p className="mt-2 text-center text-xs font-semibold text-slate-500">Analógico/D-pad move · A pula · Start volta ao foco de menus</p>}
     </div>
   );
 }

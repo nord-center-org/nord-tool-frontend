@@ -6,5 +6,5 @@ html[data-nord-entrada="gamepad"] :is(button,a,input,select,textarea,summary,[ta
   pointer-events:none;display:flex;align-items:center;gap:.35rem;padding:.35rem .55rem;border:1px solid #cbd5e166;
   border-radius:.65rem;background:#0f172acc;color:#f8fafc;font-size:.72rem;line-height:1.2;
 }
-body:has([data-games-arena]):not(:has(dialog[open])) .nord-entrada-prompts,body:has([data-gamepad-proprio]) .nord-entrada-prompts{display:none}
-@media(max-width:700px){html[data-nord-entrada="touch"] body:not(:has([data-games-arena],[data-gamepad-proprio])) :is(nav,form,[aria-modal="true"]) :is(button,a[href],[role="button"][tabindex]):not([data-face]):not([data-compacto]){min-block-size:44px}}
+body:has([data-games-arena]):not(:has(dialog[open],[data-nord-menu-pausa])) .nord-entrada-prompts,body:has([data-gamepad-proprio]:not([data-gamepad-foco]),[data-gamepad-proprio][data-gamepad-foco]:focus-within) .nord-entrada-prompts{display:none}
+html[data-nord-entrada="touch"] body:not(:has([data-games-arena],[data-gamepad-proprio]:not([data-gamepad-foco]))) :is(main,nav,form,[role="main"],[role="dialog"],[aria-modal="true"],[role="listbox"],[role="menu"],[role="toolbar"],[data-nord-menu],.ng-central-fixa) :is(button,a[href],[role="button"][tabindex],select,input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"])):not([data-face]):not([data-compacto]):not([data-compacto] *){min-block-size:44px}
