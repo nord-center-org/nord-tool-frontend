@@ -18,3 +18,10 @@ test("mostra o ritmo em palavras", () => {
   assert.equal(ritmo(1000), "1 clique por segundo");
   assert.equal(ritmo(2500), "1 clique a cada 2,5 segundos");
 });
+
+test("parte 2: lê os pontos marcados", async () => {
+  const { lerPontos } = await import("./autoCliqueWindows.ts");
+  assert.deepEqual(lerPontos([[10, 20], [-1920, 5], [1.5, 2], "x", [1]]), [[10, 20], [-1920, 5]]);
+  assert.deepEqual(lerEstado({ pontos: [[1, 2]] }).pontos, [[1, 2]]);
+  assert.deepEqual(lerPontos(Array.from({ length: 25 }, (_, i) => [i, i])).length, 20);
+});

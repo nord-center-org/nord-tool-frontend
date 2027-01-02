@@ -2,7 +2,9 @@
 
 export type BotaoMouse = "esquerdo" | "direito" | "meio";
 export interface ConfigAutoClique { intervalo_ms: number; botao: BotaoMouse; duplo: boolean; limite: number }
-export interface EstadoAutoClique { config: ConfigAutoClique; rodando: boolean; feitos: number; atalho: boolean }
+export interface EstadoAutoClique { config: ConfigAutoClique; rodando: boolean; feitos: number; atalho: boolean; pontos: [number, number][] }
+
+export const MAX_PONTOS = 20;
 
 export const MIN_MS = 20;
 export const MAX_MS = 60 * 60 * 1000;
@@ -21,7 +23,7 @@ export function lerConfig(v: unknown): ConfigAutoClique {
 
 export function lerEstado(v: unknown): EstadoAutoClique {
   const x = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  return { config: lerConfig(x.config), rodando: x.rodando === true, feitos: inteiro(x.feitos, 0, Number.MAX_SAFE_INTEGER, 0), atalho: x.atalho === true };
+  return { config: lerConfig(x.config), rodando: x.rodando === true, feitos: inteiro(x.feitos, 0, Number.MAX_SAFE_INTEGER, 0), atalho: x.atalho === true, pontos: lerPontos(x.pontos) };
 }
 
 /** "10 cliques por segundo" ou "1 clique a cada 5 segundos", para a pessoa ver o ritmo. */
@@ -32,4 +34,10 @@ export function ritmo(ms: number): string {
   }
   const s = Math.round(ms / 100) / 10;
   return s === 1 ? "1 clique por segundo" : `1 clique a cada ${String(s).replace(".", ",")} segundos`;
+}
+
+/** Parte 2: os pontos marcados, em pixels da tela; o que não for um par de inteiros fica de fora. */
+export function lerPontos(v: unknown): [number, number][] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap(p => (Array.isArray(p) && p.length === 2 && p.every(n => Number.isInteger(n)) ? [[p[0], p[1]] as [number, number]] : [])).slice(0, MAX_PONTOS);
 }
