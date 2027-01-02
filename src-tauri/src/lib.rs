@@ -11,6 +11,7 @@ mod arquivos;
 mod autoclique;
 mod bandeja;
 mod botoes;
+mod clipvigia;
 mod cofre;
 mod desinstalador;
 mod desinstalador_residuos;
@@ -80,6 +81,7 @@ pub fn run() {
             topo::registrar(app.handle());
             acoes::registrar(app.handle());
             botoes::registrar(app.handle());
+            clipvigia::registrar(app.handle());
             // A janela nasce escondida (tauri.conf); só fica na bandeja quando o Windows abriu o NordTool sozinho.
             if !std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
                 bandeja::mostrar(app.handle());
@@ -152,6 +154,10 @@ pub fn run() {
             monitores::perfis::monitores_perfil_aplicar,
             vscode::vscode_instalado,
             vscode::vscode_abrir,
+            clipvigia::clipvigia_ler,
+            clipvigia::clipvigia_salvar,
+            clipvigia::clipvigia_pausar,
+            clipvigia::clipvigia_pendentes,
             projetos::projetos_listar,
             velocidade::velocidade_testar,
             limpeza::limpeza_listar,

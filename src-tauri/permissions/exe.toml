@@ -273,3 +273,10 @@ commands.allow = ["botoes_ler", "botoes_salvar"]
 identifier = "allow-vscode"
 description = "Diz se o VS Code está instalado e abre uma pasta que existe nele, procurando o Code.exe só onde o instalador da Microsoft o põe."
 commands.allow = ["vscode_instalado", "vscode_abrir"]
+
+# Histórico do clipboard, parte 2 (SPEC-40 E036): guardar sozinho o texto copiado no Windows, só quando a pessoa liga.
+
+[[permission]]
+identifier = "allow-clipvigia"
+description = "Liga, pausa e desliga a captura do texto copiado no Windows, troca os programas ignorados e entrega à tela o que chegou, que fica só na memória até ela pegar."
+commands.allow = ["clipvigia_ler", "clipvigia_salvar", "clipvigia_pausar", "clipvigia_pendentes"]
