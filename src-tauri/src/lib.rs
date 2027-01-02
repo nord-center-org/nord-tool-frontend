@@ -168,6 +168,8 @@ pub fn run() {
             autoclique::autoclique_configurar,
             autoclique::autoclique_rodar,
             autoclique::autoclique_atalho,
+            autoclique::autoclique_pontos,
+            autoclique::autoclique_posicao,
             acoes::acoes_listar,
             acoes::acoes_salvar,
             acoes::acoes_testar

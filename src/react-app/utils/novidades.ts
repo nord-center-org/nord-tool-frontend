@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-auto-clique-pontos",
+    data: "2027-01-02",
+    titulo: "Auto click em pontos marcados",
+    texto: "No NordTool para Windows, o auto click aceita até 20 pontos marcados: cada clique vai para o próximo ponto, e mexer no mouse para na hora.",
+    onde: { rotulo: "Auto click", caminho: "/ferramentas/auto-click" },
+  },
+  {
     id: "2027-01-02-acoes-agendadas",
     data: "2027-01-02",
     titulo: "Ações agendadas",

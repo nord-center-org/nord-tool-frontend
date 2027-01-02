@@ -229,7 +229,7 @@ commands.allow = ["energia_ler", "energia_plano", "energia_nao_dormir", "energia
 [[permission]]
 identifier = "allow-autoclique"
 description = "Guarda a configuração do auto-clique, liga e desliga os cliques no lugar do mouse e liga ou solta o atalho Ctrl+Alt+K."
-commands.allow = ["autoclique_estado", "autoclique_configurar", "autoclique_rodar", "autoclique_atalho"]
+commands.allow = ["autoclique_estado", "autoclique_configurar", "autoclique_rodar", "autoclique_atalho", "autoclique_pontos", "autoclique_posicao"]
 
 # Atalhos e ações, parte 1 (SPEC-40 E063): atalhos globais que abrem ou digitam.
 
@@ -242,3 +242,5 @@ commands.allow = ["acoes_listar", "acoes_salvar", "acoes_testar"]
 # e abrem o que falta já arrumado (módulo zonas com a permissão processos).
 
 # Energia, parte 2 (E057): a allow-energia ganhou o brilho por monitor (DDC/CI), ler e mudar.
+
+# Auto-clique, parte 2 (E061): a allow-autoclique ganhou os pontos marcados (guardar a lista e ler onde o mouse está).

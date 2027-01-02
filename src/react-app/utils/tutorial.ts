@@ -887,6 +887,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Imagem", texto: "No passo Procurar imagem, escolha o recorte de um print deste celular. O Android pergunta se o NordTool pode ver a tela a cada roteiro; a procura fica só no aparelho." },
       { titulo: "Rodar", texto: "Toque em Iniciar: o NordTool sai da frente e o roteiro começa depois da espera. O botão vermelho Parar fica na tela o tempo todo." },
       { titulo: "No Windows", texto: "No NordTool para Windows, escolha o intervalo e o botão e use o Ctrl+Alt+K para começar e parar de qualquer programa. Levar o mouse ao canto de cima à esquerda para na hora." },
+      { titulo: "Pontos", texto: "Em Pontos marcados, leve o mouse a cada lugar em até 3 segundos. Os cliques passam de ponto em ponto, e mexer no mouse para." },
       ajudaNoCanto("Auto click"),
     ],
   },

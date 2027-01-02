@@ -2,6 +2,8 @@
 //! desliga de qualquer programa. Trava de segurança: levar o mouse ao canto de cima à esquerda da tela para na hora,
 //! e o limite de cliques para sozinho. Passa pela ponte (módulo `autoclique`, permissões `entrada` e `atalho`) e cada
 //! ligar e desligar entra no registro.
+//! Parte 2: pontos marcados. Com uma lista de pontos, cada volta leva o mouse a cada ponto e clica ali; mexer no
+//! mouse no meio (mais de 8 pixels de onde o NordTool o deixou) para na hora.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -23,6 +25,8 @@ static RODANDO: AtomicBool = AtomicBool::new(false);
 static FEITOS: AtomicU64 = AtomicU64::new(0);
 static GERACAO: AtomicU64 = AtomicU64::new(0);
 static ATALHO: AtomicBool = AtomicBool::new(false);
+pub const MAX_PONTOS: usize = 20;
+static PONTOS: Mutex<Vec<[i32; 2]>> = Mutex::new(Vec::new());
 static CONFIG: Mutex<Config> = Mutex::new(Config { intervalo_ms: 100, botao: Botao::Esquerdo, duplo: false, limite: 0 });
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -48,6 +52,7 @@ pub struct Estado {
     rodando: bool,
     feitos: u64,
     atalho: bool,
+    pontos: Vec<[i32; 2]>,
 }
 
 pub fn validar(c: &Config) -> Result<(), String> {
@@ -65,6 +70,11 @@ pub fn no_canto(x: i32, y: i32) -> bool {
     x <= 1 && y <= 1
 }
 
+/// Com pontos marcados: a pessoa mexeu no mouse se ele está a mais de 8 pixels de onde o NordTool o deixou.
+pub fn mexeu(deixado: [i32; 2], agora: (i32, i32)) -> bool {
+    (deixado[0] - agora.0).abs() > 8 || (deixado[1] - agora.1).abs() > 8
+}
+
 pub fn atalho() -> Shortcut {
     "Control+Alt+KeyK".parse().expect("atalho interno do auto-clique")
 }
@@ -80,12 +90,14 @@ fn pasta(app: &AppHandle) -> Result<std::path::PathBuf, String> {
 
 fn estado() -> Estado {
     let config = *CONFIG.lock().unwrap_or_else(|e| e.into_inner());
-    Estado { config, rodando: RODANDO.load(Ordering::SeqCst), feitos: FEITOS.load(Ordering::SeqCst), atalho: ATALHO.load(Ordering::SeqCst) }
+    let pontos = PONTOS.lock().map(|p| p.clone()).unwrap_or_default();
+    Estado { config, rodando: RODANDO.load(Ordering::SeqCst), feitos: FEITOS.load(Ordering::SeqCst), atalho: ATALHO.load(Ordering::SeqCst), pontos }
 }
 
 fn ligar(p: &std::path::Path, origem: &str, espera_ms: u64) -> Result<(), String> {
     let c = *CONFIG.lock().map_err(|_| "estado travado")?;
     validar(&c)?;
+    let pontos = PONTOS.lock().map_err(|_| "estado travado")?.clone();
     let minha = GERACAO.fetch_add(1, Ordering::SeqCst) + 1;
     FEITOS.store(0, Ordering::SeqCst);
     RODANDO.store(true, Ordering::SeqCst);
@@ -96,11 +108,20 @@ fn ligar(p: &std::path::Path, origem: &str, espera_ms: u64) -> Result<(), String
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
+        let mut deixado: Option<[i32; 2]> = None;
+        let mut i = 0usize;
         while GERACAO.load(Ordering::SeqCst) == minha {
-            if sistema::cursor().is_some_and(|(x, y)| no_canto(x, y)) {
+            let agora = sistema::cursor();
+            if agora.is_some_and(|(x, y)| no_canto(x, y)) || deixado.zip(agora).is_some_and(|(d, a)| mexeu(d, a)) {
                 break;
             }
+            if let Some(&alvo) = pontos.get(i % pontos.len().max(1)) {
+                sistema::levar(alvo);
+                deixado = Some(alvo);
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
             sistema::clicar(c.botao, c.duplo);
+            i += 1;
             let n = FEITOS.fetch_add(1, Ordering::SeqCst) + 1;
             if c.limite != 0 && n >= c.limite {
                 break;
@@ -153,6 +174,27 @@ pub fn autoclique_configurar(app: AppHandle, config: Config) -> Result<Estado, S
     Ok(estado())
 }
 
+/// Guarda os pontos marcados, até 20 (permissão `entrada`). Lista vazia volta a clicar onde o mouse está.
+#[tauri::command]
+pub fn autoclique_pontos(app: AppHandle, pontos: Vec<[i32; 2]>) -> Result<Estado, String> {
+    ponte::exigir(&ponte::CATALOGO, &pasta(&app)?, MODULO, "entrada")?;
+    if pontos.len() > MAX_PONTOS {
+        return Err(format!("são até {MAX_PONTOS} pontos"));
+    }
+    if RODANDO.load(Ordering::SeqCst) {
+        return Err("pare o auto click antes de mudar os pontos".into());
+    }
+    *PONTOS.lock().map_err(|_| "estado travado")? = pontos;
+    Ok(estado())
+}
+
+/// Onde o mouse está agora, para marcar um ponto (permissão `entrada`).
+#[tauri::command]
+pub fn autoclique_posicao(app: AppHandle) -> Result<[i32; 2], String> {
+    ponte::exigir(&ponte::CATALOGO, &pasta(&app)?, MODULO, "entrada")?;
+    sistema::cursor().map(|(x, y)| [x, y]).ok_or_else(|| "não consegui ler onde o mouse está".into())
+}
+
 /// Liga ou desliga pela tela (permissão `entrada`).
 #[tauri::command]
 pub fn autoclique_rodar(app: AppHandle, ligado: bool) -> Result<Estado, String> {
@@ -185,7 +227,13 @@ mod sistema {
         SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP,
         MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEINPUT,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos};
+
+    /// Leva o mouse a um ponto da tela (em pixels da área de trabalho inteira, como o GetCursorPos devolve).
+    pub fn levar(p: [i32; 2]) {
+        // SAFETY: só move o ponteiro do mouse.
+        unsafe { SetCursorPos(p[0], p[1]) };
+    }
 
     pub fn cursor() -> Option<(i32, i32)> {
         let mut p = POINT { x: 0, y: 0 };
@@ -217,6 +265,7 @@ mod sistema {
 mod sistema {
     use super::Botao;
     pub fn cursor() -> Option<(i32, i32)> { None }
+    pub fn levar(_: [i32; 2]) {}
     pub fn clicar(_: Botao, _: bool) {}
 }
 
@@ -232,6 +281,7 @@ mod testes {
         assert!(validar(&Config { intervalo_ms: MAX_MS + 1, ..c }).is_err());
         assert!(validar(&Config { limite: MAX_CLIQUES + 1, ..c }).is_err());
         assert!(no_canto(0, 0) && no_canto(1, -3) && !no_canto(2, 0) && !no_canto(500, 1));
+        assert!(!mexeu([100, 100], (108, 92)) && mexeu([100, 100], (109, 100)) && mexeu([-1920, 0], (-1900, 0)));
     }
 
     #[test]
