@@ -165,8 +165,8 @@ commands.allow = ["processos_ler"]
 
 [[permission]]
 identifier = "allow-monitores"
-description = "Pergunta ao Windows quais monitores estão ligados, a resolução, a frequência e a escala de cada um e os modos que aceitam. Não troca nada."
-commands.allow = ["monitores_ler"]
+description = "Pergunta ao Windows quais monitores estão ligados, a resolução, a frequência e a escala de cada um e os modos que aceitam, e troca o modo com segurança: volta sozinho em 15 segundos sem confirmação."
+commands.allow = ["monitores_ler", "monitores_trocar", "monitores_confirmar", "monitores_voltar"]
 
 # Projetos e modelos, parte 1 (SPEC-40 E049): os arquivos das suítes pesadas nas pastas da pessoa, só para ler.
 

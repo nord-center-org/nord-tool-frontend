@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { avisos, desenho, frequenciasNaAtual, lerMonitores, maiorResolucao, proporcao, rotuloModo, type Monitor } from "./monitores.ts";
+import { avisos, chaveModo, desenho, frequenciasNaAtual, lerMonitores, lerTroca, maiorResolucao, modoDaChave, proporcao, rotuloModo, type Monitor } from "./monitores.ts";
 
 const base = (extra: Partial<Monitor> = {}): Monitor => ({
   dispositivo: "\\\\.\\DISPLAY1", nome: "Monitor", placa: "", principal: true, x: 0, y: 0, atual: { largura: 1920, altura: 1080, frequencia: 60 },
@@ -44,4 +44,14 @@ test("maior resolução, frequências e avisos", () => {
 
 test("desenho gira o retrato", () => {
   assert.deepEqual(desenho([base(), base({ x: 1920, orientacao: 1 })]), [{ x: 0, y: 0, w: 1920, h: 1080 }, { x: 1920, y: 0, w: 1080, h: 1920 }]);
+});
+
+test("lê a troca pendente e a chave de cada modo", () => {
+  const t = lerTroca({ dispositivo: "\\\\.\\DISPLAY1", antes: { largura: 1920, altura: 1080, frequencia: 60 }, novo: { largura: 1920, altura: 1080, frequencia: 144 }, segundos: 15 });
+  assert.equal(t?.segundos, 15);
+  assert.equal(lerTroca({ antes: null, segundos: 15 }), null);
+  const modos = [{ largura: 1920, altura: 1080, frequencia: 144 }, { largura: 1280, altura: 720, frequencia: 60 }];
+  assert.equal(chaveModo(modos[1]), "1280x720@60");
+  assert.deepEqual(modoDaChave(modos, "1920x1080@144"), modos[0]);
+  assert.equal(modoDaChave(modos, "1x1@1"), null);
 });
