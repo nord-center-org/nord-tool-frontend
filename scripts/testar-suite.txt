@@ -1,4 +1,5 @@
 src/react-app/components/games/comum/estadoSlotNativo.test.ts
+src/react-app/components/games/comum/resultadoFinal.test.ts
 src/react-app/utils/games/slotsPartida.test.ts
 src/react-app/components/games/rede/preparoSnes.test.ts
 tests/snes-motor-preparo.test.mjs
