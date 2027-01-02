@@ -20,6 +20,9 @@ pub enum Acao {
     /// Remapear o teclado (E064): grava o "Scancode Map" do Windows com os pares de teclas (de, para), ou apaga o
     /// valor quando a lista vem vazia. Só teclas da lista fechada de `crate::teclado`; vale depois de reiniciar.
     MapaTeclado { pares: Vec<[u16; 2]> },
+    /// Inicialização (E031, parte 2): liga ou desliga um item de todos os usuários no StartupApproved da máquina, como
+    /// o Gerenciador de Tarefas. O item tem que existir agora; o comando e o atalho não mudam.
+    InicioTodos { id: String, ligar: bool },
 }
 
 impl Acao {
@@ -32,6 +35,7 @@ impl Acao {
                 if ok { Ok(()) } else { Err("a descrição do ponto de restauração tem que ter até 60 letras, números e pontuação simples".into()) }
             }
             Acao::MapaTeclado { pares } => crate::teclado::validar(pares),
+            Acao::InicioTodos { id, .. } => if crate::inicializacao::id_maquina_ok(id) { Ok(()) } else { Err("item de inicialização inválido".into()) },
         }
     }
 
@@ -40,6 +44,10 @@ impl Acao {
             Acao::PontoRestauracao { descricao } => format!("Criou o ponto de restauração \"{descricao}\""),
             Acao::MapaTeclado { pares } if pares.is_empty() => "Voltou o teclado ao normal (vale depois de reiniciar)".into(),
             Acao::MapaTeclado { pares } => format!("Remapeou {} teclas do teclado (vale depois de reiniciar)", pares.len()),
+            Acao::InicioTodos { id, ligar } => {
+                let nome = id.split_once('|').map_or(id.as_str(), |(_, n)| n);
+                format!("{} {nome} na inicialização de todos os usuários", if *ligar { "Religou" } else { "Desligou" })
+            }
         }
     }
 }
@@ -91,6 +99,7 @@ fn executar(acao: &Acao) -> Result<(), String> {
             if s.success() { Ok(()) } else { Err("o Windows não criou o ponto de restauração".into()) }
         }
         Acao::MapaTeclado { pares } => crate::teclado::gravar_mapa(pares),
+        Acao::InicioTodos { id, ligar } => crate::inicializacao::gravar_todos(id, *ligar),
     }
 }
 

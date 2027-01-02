@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Power, RefreshCw } from "lucide-react";
+import { Loader2, Power, RefreshCw, ShieldCheck } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { ATRASOS, descreverInicio, lerItensInicio, programaDoComando, situacaoInicio, type ItemInicio } from "@/react-app/utils/inicializacaoWindows";
@@ -8,7 +8,7 @@ const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-2
 const cartao = "rounded-2xl border border-slate-200 p-4 shadow-sm";
 const mensagem = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : "Não deu certo agora.");
 
-/** Inicialização, parte 1 (SPEC-40 E031): liga e desliga o que abre com o Windows, como o Gerenciador de Tarefas. */
+/** Inicialização (SPEC-40 E031): liga e desliga o que abre com o Windows, como o Gerenciador de Tarefas. */
 export default function FerramentaInicializacao() {
   const exe = invocadorExe();
   const [itens, setItens] = useState<ItemInicio[]>([]);
@@ -38,7 +38,7 @@ export default function FerramentaInicializacao() {
   const mudar = (i: ItemInicio) => {
     setMudando(i.id);
     setErro(null);
-    exe("inicializacao_definir", { id: i.id, ligar: !i.ligado })
+    exe(i.admin ? "inicializacao_definir_todos" : "inicializacao_definir", { id: i.id, ligar: !i.ligado })
       .then(() => { setFeito(`${i.nome} ${i.ligado ? "não abre mais" : "volta a abrir"} com o Windows. Vale a partir da próxima vez que você entrar.`); ler(); }, e => setErro(mensagem(e)))
       .finally(() => setMudando(null));
   };
@@ -54,7 +54,7 @@ export default function FerramentaInicializacao() {
   return (
     <div className="flex flex-col gap-3 py-4">
       <h1 className="flex items-center gap-2 text-lg font-bold text-slate-800"><Power className="h-5 w-5 text-blue-600" />Inicialização</h1>
-      <p className="text-sm text-slate-600">{ligados} de {itens.length} itens abrem junto com o Windows. Desligar funciona como no Gerenciador de Tarefas: o programa continua instalado e você religa quando quiser. Atrasar deixa o item abrir alguns minutos depois de você entrar, para o computador ficar livre antes. Os itens de todos os usuários pedem administrador e ficam para uma próxima versão.</p>
+      <p className="text-sm text-slate-600">{ligados} de {itens.length} itens abrem junto com o Windows. Desligar funciona como no Gerenciador de Tarefas: o programa continua instalado e você religa quando quiser. Atrasar deixa o item abrir alguns minutos depois de você entrar, para o computador ficar livre antes. Os itens de todos os usuários pedem a confirmação de administrador do Windows a cada mudança.</p>
       <button type="button" className={`${botao} self-start`} disabled={lendo} onClick={ler}>{lendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}Ler de novo</button>
       {!nordtoolNoInicio && itens.some(i => i.atrasoMin > 0) && (
         <p className="text-sm text-amber-700">Os itens atrasados só abrem quando o NordTool abre junto com o Windows. Ligue isso em Configurações para eles abrirem.</p>
@@ -69,7 +69,7 @@ export default function FerramentaInicializacao() {
               <p className="text-xs text-slate-600">{descreverInicio(i)}</p>
               <p className="truncate text-[11px] text-slate-400" title={i.comando}>{programaDoComando(i.comando) || i.comando} · {i.origem} · {situacaoInicio(i)}</p>
             </div>
-            {i.podeMudar && (
+            {i.podeMudar && !i.admin && (
               <select aria-label={`Atrasar ${i.nome}`} className="rounded-xl border border-slate-200 px-2 py-1 text-xs" disabled={mudando !== null} value={i.atrasoMin || ""}
                 onChange={e => { const m = Number(e.target.value); if (m > 0) atrasar(i, m); }}>
                 <option value="">Atrasar…</option>
@@ -78,7 +78,7 @@ export default function FerramentaInicializacao() {
             )}
             {i.podeMudar ? (
               <button type="button" className={`${botao} ${i.ligado ? "" : "border-blue-200 text-blue-700"}`} disabled={mudando !== null} onClick={() => mudar(i)}>
-                {mudando === i.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{i.ligado ? "Desligar" : "Religar"}
+                {mudando === i.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : i.admin && <ShieldCheck className="h-3.5 w-3.5" />}{i.ligado ? "Desligar" : "Religar"}
               </button>
             ) : (
               <span className="text-xs text-slate-400">{i.ligado ? "Ligado" : "Desligado"} · pede administrador</span>

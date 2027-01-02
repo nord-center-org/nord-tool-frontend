@@ -839,6 +839,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Entender", texto: "Cada item mostra o que ele faz em uma frase, o programa e de onde ele vem: da sua conta ou de todos os usuários." },
       { titulo: "Desligar", texto: "Desligar funciona como no Gerenciador de Tarefas: o programa continua instalado e só deixa de abrir sozinho. Vale a partir da próxima entrada no Windows." },
       { titulo: "Religar", texto: "O mesmo botão religa o item quando você quiser, e cada mudança fica no registro, em Configurações." },
+      { titulo: "Todos os usuários", texto: "Os itens de todos os usuários também ligam e desligam, com a confirmação de administrador do Windows a cada vez. Só os da sua conta podem ser atrasados." },
       { titulo: "Atrasar", texto: "Em Atrasar, o item abre de 2 a 30 minutos depois da entrada, pelo NordTool. Para isso, o NordTool precisa abrir junto com o Windows." },
       ajudaNoCanto("Inicialização"),
     ],

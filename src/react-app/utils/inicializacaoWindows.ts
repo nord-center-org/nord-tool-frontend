@@ -1,6 +1,6 @@
-/** Inicialização, parte 1 (SPEC-40 E031): confere a lista do Exe e diz em palavras simples o que cada item é. */
+/** Inicialização (SPEC-40 E031): confere a lista do Exe e diz em palavras simples o que cada item é. */
 
-export interface ItemInicio { id: string; nome: string; origem: string; comando: string; ligado: boolean; podeMudar: boolean; atrasoMin: number }
+export interface ItemInicio { id: string; nome: string; origem: string; comando: string; ligado: boolean; podeMudar: boolean; admin: boolean; atrasoMin: number }
 
 /** Parte 3: os atrasos que a tela oferece, em minutos (o Exe aceita de 1 a 30). */
 export const ATRASOS = [2, 5, 10, 15, 30];
@@ -11,8 +11,8 @@ export function lerItensInicio(v: unknown): ItemInicio[] {
   if (!Array.isArray(v)) return [];
   return v.flatMap(i => {
     const x = (i && typeof i === "object" ? i : {}) as Record<string, unknown>;
-    if (!/^(run|pasta|maquina)\|[^\\/]+$/.test(txt(x.id)) || !txt(x.nome)) return [];
-    return [{ id: txt(x.id), nome: txt(x.nome), origem: txt(x.origem), comando: txt(x.comando), ligado: x.ligado !== false, podeMudar: x.pode_mudar === true,
+    if (!/^(run|pasta|maquina-run|maquina-run32|maquina-pasta)\|[^\\/]+$/.test(txt(x.id)) || !txt(x.nome)) return [];
+    return [{ id: txt(x.id), nome: txt(x.nome), origem: txt(x.origem), comando: txt(x.comando), ligado: x.ligado !== false, podeMudar: x.pode_mudar === true, admin: x.admin === true,
       atrasoMin: typeof x.atraso_min === "number" && Number.isInteger(x.atraso_min) && x.atraso_min > 0 && x.atraso_min <= 30 ? x.atraso_min : 0 }];
   });
 }
