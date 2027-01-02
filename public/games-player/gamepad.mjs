@@ -34,27 +34,37 @@ export function selecionarGamepad(pads, escolha) {
   return { pad: pads.find(pad => pad.mapping === "standard") ?? pads[0], alternativa: Boolean(escolha && pads.length) };
 }
 
-const padrao = Object.freeze({ lx: 0, ly: 1, rx: 2, ry: 3, inverterLy: false, inverterRy: false, zona: 0.25 });
+const padrao = Object.freeze({ lx: 0, ly: 1, rx: 2, ry: 3, l2: 6, r2: 7, inverterLy: false, inverterRy: false, zona: 0.25 });
+// Layouts diferentes podem chegar com o mesmo id após reconexão/Steam Input.
+// Sem mapeamento padrão, não presumir eixos da câmera nem botões dos gatilhos.
+export const perfilPadrao = pad => ({ ...padrao, ...(pad.mapping === "" ? {rx:-1,ry:-1,l2:-1,r2:-1} : {}) });
+const idLayout = pad => JSON.stringify([pad.id,pad.mapping ?? "standard",pad.axes.length,pad.buttons.length]);
 const chaveCalibracao = "@NordGames:calibracao:";
 const perfis = new Map();
 globalThis.addEventListener?.("storage", ev => {
-  if (ev.key?.startsWith(chaveCalibracao)) perfis.delete(ev.key.slice(chaveCalibracao.length));
-  else if (ev.key === null) perfis.clear();
+  if (ev.key === null || ev.key?.startsWith(chaveCalibracao)) perfis.clear();
 });
 export const eixosDoPad = (pad, p = perfilGamepad(pad)) => {
   const ler = i => Math.max(-1, Math.min(1, Number.isFinite(pad.axes[i]) ? pad.axes[i] : 0));
   return [ler(p.lx), ler(p.ly) * (p.inverterLy ? -1 : 1), ler(p.rx), ler(p.ry) * (p.inverterRy ? -1 : 1)];
 };
 export function perfilGamepad(pad) {
-  if (!perfis.has(pad.id)) {
+  const id = idLayout(pad), base = perfilPadrao(pad);
+  if (!perfis.has(id)) {
     let cfg;
-    try { cfg = JSON.parse(localStorage.getItem(chaveCalibracao + pad.id) ?? "null"); } catch {}
-    const eixo = k => Number.isInteger(cfg?.[k]) && cfg[k] >= -1 && cfg[k] < 32 ? cfg[k] : ((k==="rx"||k==="ry")&&pad.mapping===""?-1:padrao[k]);
-    perfis.set(pad.id, { lx: eixo("lx"), ly: eixo("ly"), rx: eixo("rx"), ry: eixo("ry"),
-      inverterLy: cfg?.inverterLy === true, inverterRy: cfg?.inverterRy === true,
-      zona: Number.isFinite(cfg?.zona) ? Math.max(0.1, Math.min(0.85, cfg.zona)) : padrao.zona });
+    try {
+      const novo = localStorage.getItem(chaveCalibracao + "layout:" + id);
+      // Perfil antigo não tinha identificação do layout. Só importar escolhas
+      // do layout padrão; manter o registro antigo intacto para diagnóstico.
+      cfg = JSON.parse(novo ?? (pad.mapping !== "" ? localStorage.getItem(chaveCalibracao + pad.id) : null) ?? "null");
+    } catch {}
+    const indice = (k, limite) => Number.isInteger(cfg?.[k]) && cfg[k] >= -1 && cfg[k] < limite ? cfg[k] : base[k];
+    perfis.set(id, {lx:indice("lx",pad.axes.length),ly:indice("ly",pad.axes.length),rx:indice("rx",pad.axes.length),ry:indice("ry",pad.axes.length),
+      l2:indice("l2",pad.buttons.length),r2:indice("r2",pad.buttons.length),
+      inverterLy:cfg?.inverterLy === true,inverterRy:cfg?.inverterRy === true,
+      zona:Number.isFinite(cfg?.zona) ? Math.max(0.1,Math.min(0.85,cfg.zona)) : base.zona});
   }
-  return perfis.get(pad.id);
+  return perfis.get(id);
 }
 
 export function codigosPressionados(pad, mapa, perfil = perfilGamepad(pad)) {
@@ -67,7 +77,10 @@ export function codigosPressionados(pad, mapa, perfil = perfilGamepad(pad)) {
   };
   for (const [nome, codigo] of Object.entries(mapa)) {
     if (!codigo) continue;
-    const botao = pad.buttons[botoes[nome]];
+    const indice = nome === "l2" || nome === "r2" ? (perfil[nome] ?? perfilPadrao(pad)[nome]) : botoes[nome];
+    const gatilhoDedicado = pad.mapping === "" && nome !== "l2" && nome !== "r2" &&
+      ["l2","r2"].some(k => mapa[k] && perfil[k] >= 0 && perfil[k] === indice);
+    const botao = gatilhoDedicado ? undefined : pad.buttons[indice];
     const analogico = conversao[nome];
     const ativo = botao?.pressed || botao?.value >= 0.55 || ativoEixo(nome)
       || (analogico && !mapa[analogico] && ativoEixo(analogico));
@@ -119,6 +132,13 @@ function criarVisual(painel) {
     label.append(select); opcoes.append(label);
     return {k,select};
   });
+  const gatilhos = ["l2","r2"].map((k,i) => {
+    const label = el("label","gp-option",i ? "Gatilho R2 / RT " : "Gatilho L2 / LT ");
+    const select = el("select","gp-select");
+    select.addEventListener("change",() => salvar(k,Number(select.value)));
+    label.append(select); opcoes.append(label);
+    return {k,select};
+  });
   const inversoes = ["inverterLy","inverterRy"].map((k,i) => {
     const label = el("label","gp-option",i === 0 ? " Inverter vertical esquerdo" : " Inverter vertical direito");
     const input = el("input","gp-checkbox"); input.type="checkbox";
@@ -140,9 +160,14 @@ function criarVisual(painel) {
   let atual, formato, cfg, itens = [], brutos = [];
   function salvar(k,v) {
     if (!atual) return;
-    const novo = k ? {...perfilGamepad(atual), [k]:v} : {...padrao};
-    perfis.set(atual.id,novo);
-    try { localStorage.setItem(chaveCalibracao + atual.id,JSON.stringify(novo)); } catch {}
+    const novo = k ? {...perfilGamepad(atual), [k]:v} : perfilPadrao(atual);
+    if ((k === "l2" || k === "r2") && v >= 0) {
+      const outro = k === "l2" ? "r2" : "l2";
+      if (novo[outro] === v) novo[outro] = -1;
+    }
+    const layout = idLayout(atual);
+    perfis.set(layout,novo);
+    try { localStorage.setItem(chaveCalibracao + "layout:" + layout,JSON.stringify(novo)); } catch {}
     atualizar(atual);
   }
   function atualizar(pad) {
@@ -166,10 +191,12 @@ function criarVisual(painel) {
       brutos = Array.from({length:n},() => el("span","gp-key gp-coords"));
       eixosBrutos.replaceChildren(...brutos);
       selects.forEach(({select}) => select.replaceChildren(...Array.from({length:n},(_,i) => new Option("Eixo " + (i+1),String(i))),new Option("Indisponível","-1")));
+      gatilhos.forEach(({select}) => select.replaceChildren(...Array.from(pad.buttons,(_,i) => new Option(plano ? rotulos[i] ?? "B"+(i+1) : "B"+(i+1),String(i))),new Option("Indisponível","-1")));
     }
     if (cfg !== perfil) {
       cfg = perfil;
       for (const {k,select} of selects) select.value = String(cfg[k] < pad.axes.length ? cfg[k] : -1);
+      for (const {k,select} of gatilhos) select.value = String(cfg[k] < pad.buttons.length ? cfg[k] : -1);
       for (const {k,input} of inversoes) input.checked = cfg[k];
       range.value = String(cfg.zona); pct.value = Math.round(cfg.zona * 100) + "%";
     }
@@ -193,7 +220,8 @@ function criarVisual(painel) {
       const botao=pad.buttons[i]; const val=Number.isFinite(botao.value) ? botao.value : Number(botao.pressed);
       const pressionado = String(Boolean(botao.pressed || val>=0.55));
       if (chip.dataset.pressionado !== pressionado) chip.dataset.pressionado = pressionado;
-      const texto = (plano ? rotulos[i] ?? "B" + (i + 1) : "B" + (i + 1)) + (plano && (i===6 || i===7) ? " " + Math.round(val*100) + "%" : "");
+      const gatilho = i === cfg.l2 ? "L2" : i === cfg.r2 ? "R2" : "";
+      const texto = (plano ? rotulos[i] ?? "B" + (i + 1) : "B" + (i + 1)) + (gatilho ? " · " + gatilho + " " + Math.round(val*100) + "%" : "");
       if (chip.textContent !== texto) chip.textContent = texto;
     });
   }
@@ -275,7 +303,7 @@ export function instalarGamepads({painel, mapa, emitir, ativo, aoReconhecer, aoA
     const { pad, alternativa } = selecionarGamepad(pads, escolhido);
     const status = !suporta ? "Este navegador não expõe a API de controles." :
       bloqueado ? "O acesso aos controles foi bloqueado neste navegador." :
-      pad ? (pad.id || "Controle") + (pad.mapping === "standard" ? " conectado." : " conectado. Layout genérico: algumas teclas podem variar.") + (alternativa ? " Usando outro controle enquanto o escolhido está indisponível." : "") :
+      pad ? (pad.id || "Controle") + (pad.mapping === "standard" ? " conectado." : " conectado. Layout genérico: calibre eixos direitos e gatilhos se necessário.") + (alternativa ? " Usando outro controle enquanto o escolhido está indisponível." : "") :
       escolhido ? "O controle selecionado não está conectado." : "Nenhum controle reconhecido. Pressione um botão no controle.";
     if (estado.textContent !== status) estado.textContent = status;
     if (reconhecido !== Boolean(pad)) {
@@ -283,9 +311,10 @@ export function instalarGamepads({painel, mapa, emitir, ativo, aoReconhecer, aoA
       aoReconhecer?.(reconhecido);
     }
     if (!document.hidden && painel.checkVisibility?.() !== false) mostrar(pad);
-    const id = pad ? idDoPad(pad) : "";
+    const id = pad ? JSON.stringify([idDoPad(pad),idLayout(pad)]) : "";
     if (id !== dispositivo) {
       soltar();
+      emMenu=false; homeAntes=false;
       dispositivo = id;
     }
     if(!pad||document.hidden||!emFoco){soltar();emMenu=false;homeAntes=false;return;}

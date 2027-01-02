@@ -43,3 +43,59 @@ test("calibração de eixo genérico e inversão vertical", () => {
   assert.deepEqual(eixosDoPad(controle,perfil), [0.6,-0.9,0,0]);
   assert.deepEqual([...codigosPressionados(controle,{up:"ArrowUp",right:"ArrowRight"},perfil)], ["ArrowUp","ArrowRight"]);
 });
+
+test("hot-swap do mesmo id não reaproveita eixo direito do layout padrão", () => {
+  const buttons = Array.from({length: 16}, () => ({pressed:false,value:0}));
+  const controle = { id:"QA layout comum", index:0, mapping:"standard", buttons, axes:[0,0,0,0] };
+  const mapa = {rxLeft:"KeyJ",rxDown:"KeyK",l2:"Digit2",r2:"Digit9"};
+  assert.deepEqual([...codigosPressionados(controle,mapa)],[]);
+  const generico = {...controle,mapping:"",axes:[0,0,-1,1,0,0]};
+  buttons[6] = {pressed:true,value:1};
+  assert.deepEqual([...codigosPressionados(generico,mapa)],[]);
+  buttons[6] = {pressed:false,value:0};
+  assert.deepEqual([...codigosPressionados({...controle,axes:[0,0,-0.8,0.7]},mapa)],["KeyJ","KeyK"]);
+});
+
+test("gatilhos padrão têm limiar independente e não movimentam câmera", () => {
+  const buttons = Array.from({length: 16}, () => ({pressed:false,value:0}));
+  const controle = {id:"QA triggers standard",mapping:"standard",axes:[0,0,0,0],buttons};
+  const mapa={rxRight:"KeyL",l2:"Digit2",r2:"Digit9"};
+  buttons[6].value=0.54; buttons[7].value=0.55;
+  assert.deepEqual([...codigosPressionados(controle,mapa)],["Digit9"]);
+  buttons[6].value=0.8; buttons[7].value=0;
+  assert.deepEqual([...codigosPressionados(controle,mapa)],["Digit2"]);
+  buttons[6].value=0;
+  assert.deepEqual([...codigosPressionados(controle,mapa)],[]);
+});
+
+test("gatilhos genéricos calibrados são independentes de Select/Start", () => {
+  const buttons=Array.from({length:16},()=>({pressed:false,value:0}));
+  const controle={id:"QA trigger generic",mapping:"",axes:[0,0,-1,1],buttons};
+  const perfil={lx:0,ly:1,rx:-1,ry:-1,l2:8,r2:12,inverterLy:false,inverterRy:false,zona:0.25};
+  const mapa={select:"Select",up:"ArrowUp",l2:"L2",r2:"R2",rxLeft:"camera"};
+  buttons[8].value=1; buttons[12].value=1;
+  assert.deepEqual([...codigosPressionados(controle,mapa,perfil)],["L2","R2"]);
+  assert.deepEqual([...codigosPressionados(controle,{select:"Select",up:"ArrowUp"},perfil)],["Select","ArrowUp"]);
+});
+
+test("reset de perfil genérico exige calibração de câmera e gatilhos", async () => {
+  const {perfilPadrao} = await import("../public/games-player/gamepad.mjs");
+  const buttons=Array.from({length:16},()=>({pressed:false,value:0}));
+  const pad={id:"QA reset generic",mapping:"",axes:[0,0,-1,1],buttons};
+  assert.deepEqual([perfilPadrao(pad).rx,perfilPadrao(pad).ry,perfilPadrao(pad).l2,perfilPadrao(pad).r2],[-1,-1,-1,-1]);
+  assert.deepEqual([perfilPadrao({...pad,mapping:"standard"}).rx,perfilPadrao({...pad,mapping:"standard"}).r2],[2,7]);
+});
+
+test("preferências do layout padrão não migram para genérico ambíguo", async () => {
+  const {perfilGamepad} = await import("../public/games-player/gamepad.mjs");
+  const storage = new Map([["@NordGames:calibracao:QA legacy layout", JSON.stringify({lx:1,ly:0,rx:2,ry:3,zona:0.4})]]);
+  const original = globalThis.localStorage;
+  globalThis.localStorage={getItem:key=>storage.get(key)??null};
+  try {
+    const p={id:"QA legacy layout",mapping:"standard",axes:[0,0,0,0],buttons:[]};
+    assert.deepEqual([perfilGamepad(p).lx,perfilGamepad(p).zona],[1,0.4]);
+    const g={...p,mapping:"",axes:[0,0,-1,-1,0,0]};
+    assert.deepEqual([perfilGamepad(g).lx,perfilGamepad(g).rx,perfilGamepad(g).zona],[0,-1,0.25]);
+    assert.ok(storage.has("@NordGames:calibracao:QA legacy layout"));
+  } finally { if(original===undefined) delete globalThis.localStorage; else globalThis.localStorage=original; }
+});
