@@ -92,7 +92,7 @@ export default function NavegacaoEntradaGlobal(){
       if(document.hidden||!document.hasFocus()){padAnterior=null;raizAnterior=null;acaoAnterior="";segurando.clear();return;}
       const pads=gamepadsConectados();registrarEntrada({tipo:"pad-conexao",quantidade:pads.length});atualizarModo();
       const padDaCentral=document.querySelector<HTMLElement>("[data-nord-p1]")?.dataset.nordP1;
-      const id=padDaCentral!==undefined&&pads.some(p=>String(p.indice)===padDaCentral)?Number(padDaCentral):gamepadDoP1();
+      const id=padDaCentral!==undefined?(pads.some(p=>String(p.indice)===padDaCentral)?Number(padDaCentral):null):gamepadDoP1();
       const estado=id===null?null:lerGamepad(id,carregarConfigCache()),raiz=escopo();
       if(!estado){padAnterior=null;raizAnterior=null;acaoAnterior="";segurando.clear();return;}
       const atual=[estado.direcao,estado.a&&"a",estado.b&&"b",estado.pausa&&"start"].filter(Boolean).join(":");

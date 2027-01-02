@@ -133,8 +133,8 @@ function Vitrine({ aoTrocar }: { aoTrocar: (indice: number) => void }) {
 }
 
 /** Menu próprio do Nord Kart: grid de largada, vitrine 3D do kart, faixa de pistas e abertura com semáforo. */
-export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnline, cancelarOnline, chamada }: {
-  nome: string; opcoes: ReactNode; online: ReactNode; salas: ReactNode; chamada: string;
+export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnline, cancelarOnline, chamada, padPrincipal, cabecalhoExtra }: {
+  nome: string; opcoes: ReactNode; online: ReactNode; salas: ReactNode; chamada: string; padPrincipal?:number|"none"; cabecalhoExtra?:ReactNode;
   voltar: () => void; abrirOnline: () => void; cancelarOnline: () => void;
 }) {
   const [tela, setTela] = useState<Tela>("titulo");
@@ -160,12 +160,13 @@ export default function MenuKart({ nome, opcoes, online, salas, voltar, abrirOnl
   const barra = (rotulo: string, v: number) => <div className="mk-barra"><span>{rotulo}</span><i><b style={{ width: `${Math.round(((v - 0.82) / 0.4) * 100)}%` }} /></i></div>;
 
   return (
-    <section data-nord-menu className="mk" aria-label={`Menu de ${nome}`} onKeyDown={e => {
+    <section data-nord-menu data-nord-p1={padPrincipal} className="mk" aria-label={`Menu de ${nome}`} onKeyDown={e => {
       if (e.key === "Escape" && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); e.stopPropagation(); if (tela === "titulo" && !online) voltar(); else retornar(); return; }
       if (tela !== "titulo" || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
       e.preventDefault();
       botoes.current[(atual.current + (e.key === "ArrowUp" ? -1 : 1) + ITENS.length) % ITENS.length]?.focus();
     }}>
+      {cabecalhoExtra}
       <div className="mk-fundo" aria-hidden="true" />
       <div className="mk-velocidade" aria-hidden="true">{RISCOS.map((s, i) => <span key={i} style={s} />)}</div>
       <div className="mk-intro" aria-hidden="true">

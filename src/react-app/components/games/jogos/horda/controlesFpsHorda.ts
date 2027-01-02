@@ -1,3 +1,4 @@
+import {indiceVinculado,atualizarHubLocal} from "../../entrada/distribuicaoLocal";
 import type { GanchosMotor, VagaJogo } from "../../comum/MolduraPartida";
 
 export function controlesFpsHorda(el: HTMLElement, g: GanchosMotor, vagas: VagaJogo[]) {
@@ -77,8 +78,9 @@ export function controlesFpsHorda(el: HTMLElement, g: GanchosMotor, vagas: VagaJ
     try {
       const lista = navigator.getGamepads?.();
       if (!lista) return null;
-      const id = vagas[humana]?.gamepad;
-      return id === undefined ? Array.from(lista).find(p => p?.connected) ?? null : lista[id];
+      const v=vagas[humana];atualizarHubLocal();
+      const id=indiceVinculado(v.gamepadToken??v.gamepadPrincipal,v.gamepad);
+      return id===null?null:lista[id]?.connected?lista[id]:null;
     } catch { return null; }
   }
   const eixo = (v = 0) => Math.abs(v) > .17 ? Math.sign(v) * ((Math.abs(v) - .17) / .83) ** 1.5 : 0;
@@ -88,7 +90,7 @@ export function controlesFpsHorda(el: HTMLElement, g: GanchosMotor, vagas: VagaJ
     let dx = (teclas.has("KeyE") ? 1 : 0) - (teclas.has("KeyQ") ? 1 : 0);
     let dy = (teclas.has("KeyK") ? 1 : 0) - (teclas.has("KeyI") ? 1 : 0);
     if (!tático) {
-      if (p) { dx += eixo(p.axes[2]); dy += eixo(p.axes[3]); }
+      if (p?.mapping==="standard") { dx += eixo(p.axes[2]); dy += eixo(p.axes[3]); }
       arrastar(dx, dy, .044);
     }
     const carregar = recarregar || !!p?.buttons[2]?.pressed;

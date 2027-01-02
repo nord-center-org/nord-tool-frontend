@@ -16,12 +16,13 @@ import { som } from "../audio/sintetizador";
 import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../entrada/entrada";
 import PainelControles from "../entrada/PainelControles";
 import ControleVirtual from "../entrada/ControleVirtual";
+import VinculosLocais from "../entrada/VinculosLocais";
 import { useConfigControles } from "../entrada/useConfigControles";
 import { useEntradaAtiva } from "@/react-app/hooks/useEntradaAtiva";
 import { CORES_JOGADORES } from "../central/sprites";
 
 /** Uma vaga da partida: bot, quem está na tela (teclado/toque) ou um celular da sala ({@code controle} = vaga na sala). */
-export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
+export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; /** Vínculos locais efêmeros, não enviados à sala. */ gamepadToken?: string; gamepadPrincipal?: string; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
 
 export type FasePartida = "contagem" | "jogando" | "fimRodada" | "fimPartida";
 
@@ -439,6 +440,7 @@ export default function MolduraPartida({
       </div>}
       <div className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${telaLimpa ? "" : "px-2"}`}>
         <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: `${tamanho}%`, height: `${tamanho}%` }} />
+        <VinculosLocais vagas={vagas} />
         {flutuante && !pausado && !guiaAberto && (fase === "contagem" || fase === "jogando") && <div className="pointer-events-none absolute inset-0 z-[9]"><ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto /></div>}
         {fase === "contagem" && !contagemNoMotor && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">

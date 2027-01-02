@@ -68,8 +68,26 @@ export class HubDispositivos {
       const aparecendo = novos.filter(q => q.id === p.id).length;
       const voltando = domodelo.length === 1 && !domodelo[0].conectado && aparecendo === 1 ? domodelo[0] : null;
       if (voltando) { voltando.index = p.index; voltando.conectado = true; }
-      else this.registros.push({ token: `controle-${this.proximo++}`, index: p.index, id: p.id, conectado: true, pendente: domodelo.length > 0 });
+      else this.registros.push({ token: `controle-${this.proximo++}`, index: p.index, id: p.id, conectado: true, pendente: domodelo.some(x => !x.conectado) });
     }
+  }
+
+  desconectar(index:number,id:string){
+    const r=this.registros.find(x=>x.conectado&&x.index===index&&x.id===id);if(r)r.conectado=false;
+  }
+
+  /** Confirma manualmente uma reconexão ambígua de mesmo modelo, sem trocar duas vagas vivas. */
+  reivindicar(antigo: string, novo: string): boolean {
+    const a = this.registros.find(x => x.token === antigo), n = this.registros.find(x => x.token === novo);
+    if (!a || !n || a.conectado || !n.conectado || !n.pendente || a.id !== n.id || this.vagas.has(novo)) return false;
+    this.registros = this.registros.filter(x => x !== a);
+    n.token = antigo; n.pendente = false;
+    return true;
+  }
+  /** No lobby, um controle sem identidade anterior confirmada pode entrar como novo. */
+  liberarPendente(token: string) {
+    const r = this.registros.find(x => x.token === token && x.conectado);
+    if (r) r.pendente = false;
   }
 
   /** Token do controle que está agora no índice do navegador. */

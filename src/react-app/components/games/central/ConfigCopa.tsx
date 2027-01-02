@@ -11,14 +11,14 @@ const campo = "min-h-11 w-full rounded-lg border border-white/20 bg-slate-950 px
 
 export type PadConectado = { indice: number; nome: string };
 
-export function ConfigCopa({ jogos, pads, padsJogando, alternarPad, iniciar }: { jogos: readonly Jogo[]; pads: readonly PadConectado[]; padsJogando: number[]; alternarPad: (indice: number, entrar: boolean) => void; iniciar: (opcoes: OpcoesCopaMista) => void }) {
+export function ConfigCopa({ jogos, pads, padsJogando, padPrincipal, alternarPad, iniciar }: { jogos: readonly Jogo[]; pads: readonly PadConectado[]; padsJogando: number[]; padPrincipal?:number|null; alternarPad: (indice: number, entrar: boolean) => void; iniciar: (opcoes: OpcoesCopaMista) => void }) {
   const modal = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const [aberto, setAberto] = useState(false);
   const controles = Math.min(7, padsJogando.length);
   // O 1º controle que não entrou sozinho joga com você (teclado e toque também).
-  const seuPad = gamepadDoP1(padsJogando);
-  usePadsDaCopa({ aberto, raiz: () => modal.current, jogando: padsJogando, entrar: i => alternarPad(i, true), sair: i => alternarPad(i, false), iniciar: () => form.current?.requestSubmit(), fechar: () => modal.current?.close() });
+  const seuPad = padPrincipal===undefined?gamepadDoP1(padsJogando):padPrincipal;
+  usePadsDaCopa({ aberto, raiz: () => modal.current, jogando: padsJogando, principal:seuPad, entrar: i => alternarPad(i, true), sair: i => alternarPad(i, false), iniciar: () => form.current?.requestSubmit(), fechar: () => modal.current?.close() });
   const [rodadas, setRodadas] = useState<RodadasCopa>(5);
   const [bots, setBots] = useState(0);
   const [dificuldade, setDificuldade] = useState<Dificuldade>("medio");
@@ -50,7 +50,7 @@ export function ConfigCopa({ jogos, pads, padsJogando, alternarPad, iniciar }: {
               <span>Controle {p.indice + 1}</span>
               {p.indice === seuPad ? <span className="font-bold text-amber-200">Você</span>
                 : padsJogando.includes(p.indice) ? <button type="button" onClick={() => alternarPad(p.indice, false)} className="font-bold text-emerald-300">Jogando · B sai</button>
-                : <button type="button" onClick={() => alternarPad(p.indice, true)} className="text-slate-300">Aperte A para entrar</button>}
+                : <button type="button" onClick={() => alternarPad(p.indice, true)} className="text-slate-300">Aperte A para confirmar entrada</button>}
             </li>)}</ul>}
           <p className="text-xs text-slate-400">No seu controle: direcional navega, ← → muda o valor, A confirma, B fecha e Start sorteia.</p>
         </fieldset>
