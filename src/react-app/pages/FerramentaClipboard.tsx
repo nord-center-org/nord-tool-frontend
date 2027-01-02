@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardList, ClipboardPaste, Copy, Pin, PinOff, Tag, Trash2 } from "lucide-react";
 
+import CapturaClipboardExe from "@/react-app/components/CapturaClipboardExe";
 import { useAuth } from "@/react-app/hooks/useAuth";
+import { CHAVE_PRAZO, esperarGravacao, juntarCapturados, prazoGuardado, telaAbriu, type Copiado } from "@/react-app/utils/capturaClipboard";
 import { cofreClipboard } from "@/react-app/utils/cofreClipboard";
 import {
-  PRAZOS_DIAS, PRAZO_PADRAO, filtrar, guardar, limitar, motivoSegredo, normalizarEtiquetas, previa, quandoVence, todasEtiquetas,
+  PRAZOS_DIAS, filtrar, guardar, limitar, motivoSegredo, normalizarEtiquetas, previa, quandoVence, todasEtiquetas,
   type ItemClipboard, type PrazoDias,
 } from "@/react-app/utils/historicoClipboard";
 
-const CHAVE_PRAZO = "nordtool:clipboard:prazo";
 const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40";
 const novoId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
@@ -29,25 +30,27 @@ function Historico({ conta }: { conta: number }) {
   const [editando, setEditando] = useState<string | null>(null);
   const [etiquetasTexto, setEtiquetasTexto] = useState("");
   const [confirmarApagar, setConfirmarApagar] = useState(false);
-  const [prazo, setPrazo] = useState<PrazoDias>(() => {
-    const v = Number(typeof localStorage !== "undefined" ? localStorage.getItem(CHAVE_PRAZO) : NaN);
-    return (PRAZOS_DIAS as readonly number[]).includes(v) ? (v as PrazoDias) : PRAZO_PADRAO;
-  });
+  const [prazo, setPrazo] = useState<PrazoDias>(prazoGuardado);
   const listaRef = useRef(lista);
   listaRef.current = lista;
+  const prazoRef = useRef(prazo);
+  prazoRef.current = prazo;
 
   useEffect(() => {
     if (!cofre) { setCarregado(true); return; }
     let vivo = true;
-    cofre.ler().then(l => { if (vivo) { setLista(limitar(l, Date.now())); setCarregado(true); } })
+    const fechou = telaAbriu();
+    esperarGravacao().then(() => cofre.ler()).then(l => { if (vivo) { setLista(limitar(l, Date.now())); setCarregado(true); } })
       .catch(() => { if (vivo) { setAviso("Não consegui abrir o histórico guardado neste aparelho."); setCarregado(true); } });
-    return () => { vivo = false; };
+    return () => { vivo = false; fechou(); };
   }, [cofre]);
 
   const mudar = (nova: ItemClipboard[]) => {
     setLista(nova);
     cofre?.gravar(nova).catch(() => setAviso("Não consegui guardar neste aparelho."));
   };
+  const mudarRef = useRef(mudar);
+  mudarRef.current = mudar;
 
   const guardarTexto = (texto: string) => {
     const motivo = motivoSegredo(texto);
@@ -56,6 +59,12 @@ function Historico({ conta }: { conta: number }) {
     mudar(guardar(limitar(listaRef.current, Date.now()), texto, Date.now(), prazo, novoId));
     setAviso("Guardado no histórico.");
   };
+
+  const chegou = useCallback((c: Copiado[]) => {
+    const r = juntarCapturados(listaRef.current, c, Date.now(), prazoRef.current, novoId);
+    if (r.guardados) mudarRef.current(r.lista);
+    if (r.recusados) setAviso(`${r.recusados === 1 ? "Um texto copiado não entrou" : `${r.recusados} textos copiados não entraram`}: parecia senha, código ou chave.`);
+  }, []);
 
   const lerCopiado = async () => {
     setAviso(null);
@@ -85,6 +94,7 @@ function Historico({ conta }: { conta: number }) {
           </select>
         </label>
       </div>
+      {carregado && <CapturaClipboardExe aoChegar={chegou} />}
       <div className="flex flex-wrap gap-2">
         <textarea value={colado} onChange={e => setColado(e.target.value)} rows={2} placeholder="Ou cole aqui" aria-label="Texto para guardar"
           className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm" />

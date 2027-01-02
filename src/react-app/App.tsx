@@ -9,6 +9,7 @@ import { useExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
 import RotaProtegida from "@/react-app/components/RotaProtegida";
 import VoltarSobreposicao from "@/react-app/components/VoltarSobreposicao";
 import NavegacaoEntradaGlobal from "@/react-app/components/NavegacaoEntradaGlobal";
+import { VigiaClipboardExe } from "@/react-app/components/CapturaClipboardExe";
 import AuthProvider from "@/react-app/components/AuthProvider";
 import ArquivoSoltoNoEditor from "@/react-app/components/ArquivoSoltoNoEditor";
 import TemaProvider from "@/react-app/components/tema/TemaProvider";
@@ -168,6 +169,7 @@ export default function App() {
         <NavegacaoEntradaGlobal />
         <TemaProvider>
         <ArquivoSoltoNoEditor />
+        <VigiaClipboardExe />
         <LimiteDasRotas>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
