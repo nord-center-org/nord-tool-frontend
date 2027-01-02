@@ -35,6 +35,9 @@ public final class ServicoAutoClick extends AccessibilityService {
     private int passo, volta, rodada;
     private volatile boolean rodando;
     private TextView botaoParar;
+    private Marcacao marcacao;
+    /** O que a última marcação guardou, até a página ler (null: nada novo; "": cancelada). */
+    private static volatile String marcados;
 
     public static boolean ligado() {
         return ativo != null;
@@ -57,6 +60,22 @@ public final class ServicoAutoClick extends AccessibilityService {
         }
         s.fila.post(() -> s.comecar(r));
         return true;
+    }
+
+    /** Parte 3: deixa a pessoa marcar os pontos tocando na tela do app da vez. */
+    public static boolean marcar(boolean comTempos) {
+        ServicoAutoClick s = ativo;
+        if (s == null) return false;
+        marcados = null;
+        s.fila.post(() -> s.abrirMarcacao(comTempos));
+        return true;
+    }
+
+    /** Entrega uma vez o resultado da marcação. */
+    public static String pontosMarcados() {
+        String r = marcados;
+        marcados = null;
+        return r;
     }
 
     public static void parar() {
@@ -82,6 +101,7 @@ public final class ServicoAutoClick extends AccessibilityService {
     @Override
     public boolean onUnbind(Intent intent) {
         terminar();
+        fecharMarcacao();
         ativo = null;
         return super.onUnbind(intent);
     }
@@ -89,12 +109,58 @@ public final class ServicoAutoClick extends AccessibilityService {
     @Override
     public void onDestroy() {
         terminar();
+        fecharMarcacao();
         ativo = null;
         super.onDestroy();
     }
 
+    private void abrirMarcacao(boolean comTempos) {
+        terminar();
+        fecharMarcacao();
+        int[] tela = tamanho();
+        Marcacao m = new Marcacao(this, tela[0], tela[1], comTempos, json -> {
+            marcados = json == null ? "" : json;
+            fecharMarcacao();
+            voltarAoNordTool();
+        });
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        try {
+            ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(m, lp);
+            marcacao = m;
+        } catch (RuntimeException e) {
+            marcados = "";
+        }
+    }
+
+    private void fecharMarcacao() {
+        Marcacao m = marcacao;
+        marcacao = null;
+        if (m == null) return;
+        try {
+            ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(m);
+        } catch (RuntimeException ignorado) {
+            // A janela já tinha saído.
+        }
+    }
+
+    private void voltarAoNordTool() {
+        Intent abrir = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (abrir == null) return;
+        abrir.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        try {
+            startActivity(abrir);
+        } catch (RuntimeException ignorado) {
+            // A pessoa abre o NordTool à mão; a página lê os pontos quando voltar.
+        }
+    }
+
     private void comecar(Roteiro r) {
         terminar();
+        fecharMarcacao();
         roteiro = r;
         if (!mostrarParar(r.pararEmBaixo)) return;
         passo = 0;

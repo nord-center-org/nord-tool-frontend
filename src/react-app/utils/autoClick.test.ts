@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { ROTEIRO_PADRAO, descreverPasso, iniciarAutoClick, lerRoteiro, passoNovo, problemaDoRoteiro, roteiroParaApp, situacaoAutoClick, type Roteiro } from "./autoClick.ts";
+import { ROTEIRO_PADRAO, descreverPasso, iniciarAutoClick, lerPontosMarcados, lerRoteiro, marcarNaTela, sabeMarcar, passoNovo, problemaDoRoteiro, roteiroParaApp, situacaoAutoClick, type Roteiro } from "./autoClick.ts";
 
 const roteiro = (mudar: Partial<Roteiro> = {}): Roteiro => ({ ...ROTEIRO_PADRAO, ...mudar });
 
@@ -39,4 +39,24 @@ test("lê o roteiro guardado e volta ao padrão quando está quebrado", () => {
   assert.equal(lerRoteiro({ getItem: () => JSON.stringify({ passos: [], parar: "lado" }) }), ROTEIRO_PADRAO);
   assert.equal(lerRoteiro({ getItem: () => JSON.stringify({ passos: [passoNovo()], parar: "base" }) }).parar, "base");
   assert.equal(descreverPasso(passoNovo()), "Tocar em 50% da largura e 50% da altura");
+});
+
+test("os pontos marcados na tela voltam em porcentagem, uma vez, e o que não cabe fica de fora", () => {
+  let entrega: string | null = JSON.stringify({ passos: [
+    { tipo: "toque", x: 0.5, y: 0.25, ms: 80 }, { tipo: "espera", ms: 1200 },
+    { tipo: "deslizar", x: 0.1, y: 0.9, x2: 0.1, y2: 0.1, ms: 400 }, { tipo: "toque", x: 2, y: 0.5, ms: 80 },
+  ] });
+  let pedido: boolean | null = null;
+  const app = { NordAndroid: { autoClickMarcar: (t: boolean) => { pedido = t; return true; }, autoClickPontos: () => { const r = entrega; entrega = null; return r; } } };
+  assert.equal(sabeMarcar(app), true);
+  assert.equal(marcarNaTela(true, app), true);
+  assert.equal(pedido, true);
+  assert.deepEqual(lerPontosMarcados(app), [
+    { tipo: "toque", x: 50, y: 25, x2: 50, y2: 20, ms: 80 }, { ...passoNovo("espera"), ms: 1200 },
+    { tipo: "deslizar", x: 10, y: 90, x2: 10, y2: 10, ms: 400 },
+  ]);
+  assert.equal(lerPontosMarcados(app), null);
+  assert.equal(lerPontosMarcados({ NordAndroid: { autoClickPontos: () => "" } }), "cancelado");
+  assert.equal(sabeMarcar({ NordAndroid: {} }), false);
+  assert.equal(marcarNaTela(false, {}), false);
 });

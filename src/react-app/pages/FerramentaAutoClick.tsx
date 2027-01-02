@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { MousePointerClick, Play, Plus, Settings, Square, Trash2 } from "lucide-react";
+import { Crosshair, MousePointerClick, Play, Plus, Settings, Square, Trash2 } from "lucide-react";
 
 import {
-  MAX_PASSOS, abrirAjustesAutoClick, descreverPasso, guardarRoteiro, iniciarAutoClick, lerRoteiro, passoNovo, pararAutoClick,
-  problemaDoRoteiro, situacaoAutoClick, type Passo, type Roteiro, type SituacaoAutoClick, type TipoPasso,
+  MAX_PASSOS, abrirAjustesAutoClick, descreverPasso, guardarRoteiro, iniciarAutoClick, lerPontosMarcados, lerRoteiro, marcarNaTela, passoNovo,
+  pararAutoClick, problemaDoRoteiro, sabeMarcar, situacaoAutoClick, type Passo, type Roteiro, type SituacaoAutoClick, type TipoPasso,
 } from "@/react-app/utils/autoClick";
 
 const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40";
@@ -24,9 +24,18 @@ export default function FerramentaAutoClick() {
   const [situacao, setSituacao] = useState<SituacaoAutoClick>(() => situacaoAutoClick());
   const [roteiro, setRoteiro] = useState<Roteiro>(() => lerRoteiro());
   const [aviso, setAviso] = useState<string | null>(null);
+  const [comTempos, setComTempos] = useState(true);
 
   useEffect(() => {
-    const ler = () => setSituacao(situacaoAutoClick());
+    const ler = () => {
+      setSituacao(situacaoAutoClick());
+      const marcados = lerPontosMarcados();
+      if (marcados === "cancelado") setAviso("A marcação foi cancelada, e o roteiro ficou como estava.");
+      else if (marcados && marcados.length > 0) {
+        setRoteiro(r => ({ ...r, passos: [...r.passos, ...marcados].slice(0, MAX_PASSOS) }));
+        setAviso(marcados.length === 1 ? "1 passo marcado na tela entrou no fim do roteiro." : `${marcados.length} passos marcados na tela entraram no fim do roteiro.`);
+      }
+    };
     const t = window.setInterval(ler, 2000);
     document.addEventListener("visibilitychange", ler);
     return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", ler); };
@@ -88,6 +97,17 @@ export default function FerramentaAutoClick() {
             <span className="w-full text-[11px] text-slate-400">{descreverPasso(p)}</span>
           </div>
         ))}
+        {sabeMarcar() && situacao === "pronto" && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2">
+            <button type="button" className={`${botao} border-blue-200 text-blue-700`} onClick={() => { setAviso(null); if (!marcarNaTela(comTempos)) setAviso("O app não abriu a marcação. Confira se o auto click está ligado nos Ajustes."); }}>
+              <Crosshair className="h-3.5 w-3.5" />Marcar na tela
+            </button>
+            <label className="flex items-center gap-1 text-xs text-slate-600">
+              <input type="checkbox" checked={comTempos} onChange={e => setComTempos(e.target.checked)} />Guardar o tempo entre os toques
+            </label>
+            <span className="w-full text-[11px] text-slate-500">O NordTool sai da frente. Abra o app que vai receber os toques, toque ou deslize nos pontos e toque em Concluir. Enquanto marca, o app de baixo não recebe os toques.</span>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           {(["toque", "deslizar", "espera"] as TipoPasso[]).map(t => (
             <button key={t} type="button" className={botao} disabled={roteiro.passos.length >= MAX_PASSOS} onClick={() => mudar({ passos: [...roteiro.passos, passoNovo(t)] })}>

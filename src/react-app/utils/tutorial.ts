@@ -809,6 +809,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       { titulo: "Ligar", texto: "No app Android, ligue o NordTool Auto click em Ajustes, Acessibilidade. Ele só faz os gestos do roteiro e não lê a tela." },
       { titulo: "Montar", texto: "Acrescente toques, deslizes e esperas. As posições são em porcentagem da tela, e dá para variar um pouco a posição e o tempo a cada volta." },
+      { titulo: "Marcar", texto: "Em Marcar na tela, o NordTool sai da frente: abra o app que vai receber os toques, toque ou deslize nos pontos e toque em Concluir. Os passos entram no fim do roteiro." },
       { titulo: "Rodar", texto: "Toque em Iniciar: o NordTool sai da frente e o roteiro começa depois da espera. O botão vermelho Parar fica na tela o tempo todo." },
       ajudaNoCanto("Auto click"),
     ],
