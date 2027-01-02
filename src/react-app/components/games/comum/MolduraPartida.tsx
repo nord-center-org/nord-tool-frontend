@@ -30,7 +30,7 @@ import { CORES_JOGADORES } from "../central/sprites";
 import { campeaoDaPartida } from "./resultadoFinal";
 
 /** Uma vaga da partida: bot, quem está na tela (teclado/toque) ou um celular da sala ({@code controle} = vaga na sala). */
-export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; /** Vínculos locais efêmeros, não enviados à sala. */ gamepadToken?: string; gamepadPrincipal?: string; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
+export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; /** Vínculos locais efêmeros, não enviados à sala. */ gamepadToken?: string; gamepadPrincipal?: string; gamepadCompartilhado?: string; modoP1?: import("../entrada/distribuicaoLocal").ModoP1; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
 
 export type FasePartida = "contagem" | "jogando" | "fimRodada" | "fimPartida";
 
