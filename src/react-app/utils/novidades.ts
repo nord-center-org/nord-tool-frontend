@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-botoes-mouse",
+    data: "2027-01-02",
+    titulo: "Botões do mouse por programa",
+    texto: "No NordTool para Windows, faça os botões laterais e o do meio do mouse mandarem um atalho de teclado, em um programa ou em todos.",
+    onde: { rotulo: "Botões do mouse", caminho: "/ferramentas/botoes-mouse" },
+  },
+  {
     id: "2027-01-02-games-nomes-p4",
     data: "2027-01-02",
     titulo: "Quatro jogos com nomes próprios",

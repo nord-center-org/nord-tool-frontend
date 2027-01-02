@@ -89,6 +89,7 @@ const FerramentaEnergia = lazy(() => import("@/react-app/pages/FerramentaEnergia
 const FerramentaAtalhosAcoes = lazy(() => import("@/react-app/pages/FerramentaAtalhosAcoes"));
 const FerramentaMacros = lazy(() => import("@/react-app/pages/FerramentaMacros"));
 const FerramentaRemapearTeclado = lazy(() => import("@/react-app/pages/FerramentaRemapearTeclado"));
+const FerramentaBotoesMouse = lazy(() => import("@/react-app/pages/FerramentaBotoesMouse"));
 const FerramentaAutoClick = lazy(() => import("@/react-app/pages/FerramentaAutoClick"));
 const FerramentaClipboard = lazy(() => import("@/react-app/pages/FerramentaClipboard"));
 const FerramentaWidgets = lazy(() => import("@/react-app/pages/FerramentaWidgets"));
@@ -233,6 +234,7 @@ export default function App() {
             <Route path="ferramentas/atalhos-acoes" element={<Suspense fallback={<CarregandoTela />}><FerramentaAtalhosAcoes /></Suspense>} />
             <Route path="ferramentas/macros" element={<Suspense fallback={<CarregandoTela />}><FerramentaMacros /></Suspense>} />
             <Route path="ferramentas/remapear-teclado" element={<Suspense fallback={<CarregandoTela />}><FerramentaRemapearTeclado /></Suspense>} />
+            <Route path="ferramentas/botoes-mouse" element={<Suspense fallback={<CarregandoTela />}><FerramentaBotoesMouse /></Suspense>} />
             <Route path="ferramentas/auto-click" element={<Suspense fallback={<CarregandoTela />}><FerramentaAutoClick /></Suspense>} />
             <Route path="ferramentas/clipboard" element={<Suspense fallback={<CarregandoTela />}><FerramentaClipboard /></Suspense>} />
             <Route path="ferramentas/widgets" element={<Suspense fallback={<CarregandoTela />}><FerramentaWidgets /></Suspense>} />
