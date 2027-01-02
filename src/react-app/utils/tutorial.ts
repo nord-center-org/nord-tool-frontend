@@ -83,6 +83,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
   "/ferramentas/velocidade-disco": "Mede quanto o disco grava e lê por segundo, com um arquivo de teste que some no fim.",
   "/ferramentas/limpeza": "Mostra item a item os temporários e caches da conta e manda para a Lixeira só o que você marcar.",
+  "/ferramentas/desinstalador": "Lista os programas instalados e abre o desinstalador de cada um que você marcar, um por vez.",
   "/ferramentas/auto-click": "No app Android, toca e desliza na tela sozinho seguindo o seu roteiro, com um botão Parar sempre visível.",
   "/ferramentas/so-nordtool": "Os programas do seu PC e o que o NordTool já faz no lugar deles, com o porquê de cada um.",
   "/ferramentas/projetos": "Os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, juntos por projeto.",
@@ -812,6 +813,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Marcar", texto: "Marque item a item ou o grupo todo. O que foi mexido nas últimas 24 horas fica de fora, porque pode estar em uso." },
       { titulo: "Limpar", texto: "Tudo vai para a Lixeira do Windows, de onde dá para voltar, e a limpeza fica no registro, em Configurações." },
       ajudaNoCanto("Limpeza de temporários"),
+    ],
+  },
+  "/ferramentas/desinstalador": {
+    titulo: "Desinstalador",
+    passos: [
+      { titulo: "Achar", texto: "Busque pelo nome ou pelo fabricante e ordene por nome, pelos maiores ou pelos instalados por último." },
+      { titulo: "Marcar", texto: "Marque um ou vários programas. Os que não têm desinstalador aparecem em cinza e não podem ser marcados." },
+      { titulo: "Desinstalar", texto: "O NordTool abre o desinstalador de cada um, um por vez, e espera fechar. Se você cancelar a confirmação do Windows, a fila para." },
+      ajudaNoCanto("Desinstalador"),
     ],
   },
   "/ferramentas/auto-click": {
