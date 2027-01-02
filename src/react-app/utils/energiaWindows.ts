@@ -26,3 +26,16 @@ export function fraseNaoDormir(e: EstadoEnergia, fuso?: string): string {
   const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: fuso }).format(new Date(e.ate * 1000));
   return `Ligado até ${hora}.`;
 }
+
+/** Parte 2: o brilho de cada monitor, em porcentagem; `atual` nulo quando o monitor não aceita DDC/CI. */
+export interface BrilhoMonitor { monitor: number; fisico: number; nome: string; atual: number | null }
+
+export function lerBrilhos(v: unknown): BrilhoMonitor[] {
+  if (!Array.isArray(v)) return [];
+  return (v as Record<string, unknown>[]).flatMap(b => {
+    const ok = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 0;
+    if (!ok(b?.monitor) || !ok(b.fisico) || typeof b.nome !== "string") return [];
+    const atual = typeof b.atual === "number" && b.atual >= 0 && b.atual <= 100 ? Math.round(b.atual) : null;
+    return [{ monitor: b.monitor as number, fisico: b.fisico as number, nome: b.nome, atual }];
+  });
+}

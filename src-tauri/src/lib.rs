@@ -13,6 +13,7 @@ mod cofre;
 mod desinstalador;
 mod desinstalador_residuos;
 mod energia;
+mod energia_brilho;
 mod compactados;
 mod explorador;
 mod explorador_acoes;
@@ -160,6 +161,8 @@ pub fn run() {
             energia::energia_ler,
             energia::energia_plano,
             energia::energia_nao_dormir,
+            energia_brilho::energia_brilho_ler,
+            energia_brilho::energia_brilho_definir,
             autoclique::autoclique_estado,
             autoclique::autoclique_configurar,
             autoclique::autoclique_rodar,

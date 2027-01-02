@@ -88,7 +88,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/ajustes-windows": "Ajustes da sua conta no Windows, como tirar anúncios e mostrar extensões, cada um com desfazer.",
   "/ferramentas/zonas-janela": "Arruma as janelas abertas em metades, colunas ou quartos do monitor que você escolher, e guarda áreas de trabalho que abrem tudo já arrumado.",
   "/ferramentas/atalhos-acoes": "Cria atalhos de teclado que valem em qualquer programa para abrir algo ou digitar um texto pronto.",
-  "/ferramentas/energia": "Troca o plano de energia do Windows e deixa o PC sem dormir pelo tempo que você escolher.",
+  "/ferramentas/energia": "Troca o plano de energia do Windows, deixa o PC sem dormir pelo tempo que você escolher e muda o brilho de cada monitor.",
   "/ferramentas/auto-click": "No app Android, toca e desliza na tela sozinho seguindo o seu roteiro, com um botão Parar sempre visível. No Windows, clica onde o mouse está, com o atalho Ctrl+Alt+K.",
   "/ferramentas/so-nordtool": "Os programas do seu PC e o que o NordTool já faz no lugar deles, com o porquê de cada um.",
   "/ferramentas/projetos": "Os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, juntos por projeto.",
@@ -873,6 +873,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       { titulo: "Não dormir", texto: "Ligue para o PC não dormir por um tempo ou até desligar, com ou sem a tela acesa. Vale enquanto o NordTool está aberto." },
       { titulo: "Plano", texto: "Escolha o plano de energia do Windows, como Equilibrado ou Alto desempenho. A troca fica no registro, em Configurações." },
+      { titulo: "Brilho", texto: "Cada monitor externo com DDC/CI ganha uma barra de brilho. Solte a barra para o monitor mudar." },
       ajudaNoCanto("Energia"),
     ],
   },
