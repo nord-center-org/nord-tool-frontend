@@ -26,6 +26,8 @@ import { PodioCopa, TabelaCopa } from "@/react-app/components/games/central/Copa
 import { PlayerSnesNaSala, SalasDisponiveisSnes, SalasNativas } from "@/react-app/components/games/rede/SalaSnesOnline";
 import { comNomesAtuais, lerJogosRecentes, registrarJogoRecente, type JogoRecente } from "@/react-app/utils/games/jogosRecentes";
 import { useSessaoSnes } from "@/react-app/components/games/rede/useSessaoSnes";
+import { DiagnosticoSala, ehEcoLatencia, INTERVALO_SONDA_MS } from "@/react-app/components/games/rede/diagnosticoSala";
+import type { Leitura as LeituraLatencia } from "@/react-app/components/games/rede/latencia";
 import SalaPainel from "@/react-app/components/games/central/SalaPainel";
 import ModoTela from "@/react-app/components/games/central/ModoTela";
 import FundoGamer from "@/react-app/components/games/central/FundoGamer";
@@ -294,6 +296,8 @@ export default function GamesPage() {
   const [ondeJogar, setOndeJogar] = useState<"tela" | "celulares">("tela");
   const [modoTela, setModoTela] = useState(false);
   const [sala, setSala] = useState<{ codigo: string; jogo: string; estado: EstadoConexao; aceita: boolean; jogadores: JogadorSala[] } | null>(null);
+  const diagnosticoSala = useRef(new DiagnosticoSala());
+  const [latencias, setLatencias] = useState<LeituraLatencia[]>([]);
   const [erroSala, setErroSala] = useState<string | null>(null);
   const abrindoSala = useRef<AbortController | null>(null);
   const [pedidoOnline, setPedidoOnline] = useState<PedidoOnline | null>(null);
@@ -314,6 +318,24 @@ export default function GamesPage() {
   const remotas = useMemo(() => new EntradasRemotas(), []);
   const vagasDaCopa = useRef<VagaBombas[]>([]);
   const vagasDaArenaBombas = useRef<VagaBombas[]>([]);
+  useEffect(() => {
+    if (!sala || sala.estado !== "conectado" || !sala.aceita || sala.jogo === "limiar" || !ehJogavel(sala.jogo)) return;
+    const medir = () => {
+      const cliente = clienteSala.current;
+      if (document.hidden || !cliente || cliente.ingresso.codigo !== sala.codigo) return;
+      const vagasAtivas = sala.jogadores.filter(j => j.conectado);
+      const atuais = diagnosticoSala.current.tick(vagasAtivas, performance.now(), (vaga, d) => cliente.enviar({ t: "para", vaga, d }));
+      setLatencias(antes => !antes.length && !atuais.length ? antes : atuais);
+    };
+    const visibilidade = () => {
+      if (document.hidden) { diagnosticoSala.current.atualizarVagas([]); setLatencias([]); }
+      else medir();
+    };
+    const primeiro = window.setTimeout(medir, 0), timer = window.setInterval(medir, INTERVALO_SONDA_MS);
+    document.addEventListener("visibilitychange", visibilidade);
+    return () => { window.clearTimeout(primeiro); window.clearInterval(timer); document.removeEventListener("visibilitychange", visibilidade); };
+  }, [sala]);
+
 
   useEffect(() => {
     avatarService.meu().then(a => a && setMeuAvatar({ dsConfig: a.dsConfig, idUsuario: a.idUsuario })).catch(() => {
@@ -378,12 +400,25 @@ export default function GamesPage() {
       transmissor.current?.fechar();
       conectadosEspelho.current.clear();
       transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg));
+      diagnosticoSala.current = new DiagnosticoSala(); setLatencias([]);
       setSala({ codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
       const clienteCriado = new ClienteSala(ingresso, m => {
-        if (m.t === "entrada") remotas.receber(Number(m.vaga), m.d);
+        if (clienteSala.current !== clienteCriado) return;
+        if (m.t === "entrada") {
+          const vaga = Number(m.vaga);
+          if (ehEcoLatencia(m.d)) {
+            if (jogo !== "limiar") diagnosticoSala.current.receber(vaga, m.d, performance.now());
+            return;
+          }
+          remotas.receber(vaga, m.d);
+        }
         else if (m.t === "sinal") void transmissor.current?.receberSinal(Number(m.vaga), m.d);
         else if (m.t === "sala" || m.t === "jogadores") {
           const lista = (m.jogadores as JogadorSala[]) ?? [];
+          if (jogo !== "limiar") {
+            diagnosticoSala.current.atualizarVagas(lista.filter(j => j.conectado));
+            setLatencias(diagnosticoSala.current.leituras(performance.now()));
+          }
           lista.filter(j => !j.conectado).forEach(j => remotas.soltar(j.vaga));
           // Conexão direta com cada celular que entrou (ou voltou); fecha a de quem saiu.
           const agora = new Set(lista.filter(j => j.vaga > 0 && j.conectado).map(j => j.vaga));
@@ -393,7 +428,9 @@ export default function GamesPage() {
           setSala(atual => atual && { ...atual, aceita: atual.aceita || (m.t === "sala" && m.anfitriao === true), jogadores: lista });
         }
       }, (estado, motivo, falhaReconexao) => {
-        // O construtor só notifica "conectando"; falhaReconexao é assíncrona.
+        // O construtor só notifica "conectando"; as demais callbacks pertencem à conexão atual.
+        if (estado !== "conectando" && clienteSala.current !== clienteCriado) return;
+        if (estado !== "conectado" && estado !== "conectando") { diagnosticoSala.current.atualizarVagas([]); setLatencias([]); }
         if (falhaReconexao && clienteSala.current === clienteCriado && monitorRef.current?.jogo === jogo) monitorRef.current.finalizar(true);
         setSala(atual => atual && { ...atual, estado });
         if (estado === "fechada") setErroSala(motivo ?? "A sala foi fechada");
@@ -414,6 +451,7 @@ export default function GamesPage() {
     conectadosEspelho.current.clear();
     clienteSala.current?.fechar({ t: "fechar" });
     clienteSala.current = null;
+    diagnosticoSala.current = new DiagnosticoSala(); setLatencias([]);
     setSala(null);
   }, []);
 
@@ -739,6 +777,7 @@ export default function GamesPage() {
       onCoopLocal: !sala && !copaMista ? () => entrarModoTela(partida.jogo) : undefined,
       onFim: aoTerminar,
       remotas: sala ? remotas : undefined,
+      latencias,
       slotsMotivo: copa || serieFormula ? "Os slots salvam uma partida avulsa, não a sequência da Copa." : undefined,
       slotsBloqueados: sala ? sala.estado !== "conectado" || sala.jogadores.some(j=>j.vaga>0&&j.conectado) : undefined,
       onFase: (f: FaseBombas) => paraTodos({ k: "fase", fase: f }),
@@ -883,7 +922,7 @@ export default function GamesPage() {
           modoArena={(cfg.modo === "campanha" ? "sobrevivencia" : cfg.modo) as import("@/react-app/utils/games/bombas").Modo}
           preparacao={<><ConfigPartida jogo="bombas" cfg={cfg} mudar={setCfg} humanos={humanos} />
             <button onClick={() => { setOndeJogar("celulares"); if (!sala) void abrirSala("bombas"); }} className="w-full rounded-xl bg-cyan-400/20 p-3 font-bold">Conectar celulares como joystick</button>
-            {sala && <SalaPainel codigo={sala.codigo} estado={sala.estado} jogadores={sala.jogadores} euJogo={euJogo} onEuJogo={setEuJogo} onFechar={() => { fecharSala(); setOndeJogar("tela"); }} />}
+            {sala && <SalaPainel codigo={sala.codigo} estado={sala.estado} jogadores={sala.jogadores} latencias={latencias} euJogo={euJogo} onEuJogo={setEuJogo} onFechar={() => { fecharSala(); setOndeJogar("tela"); }} />}
             {erroSala && <p role="alert" className="text-amber-200">{erroSala}</p>}
             {pads.map(p => <button key={p.indice} disabled={p.indice===padPrincipal} onClick={() => alternarPad(p.indice,!padsJogando.includes(p.indice),false)} className="mr-2 rounded-xl bg-white/10 p-3">Controle {p.indice + 1}: {padsJogando.includes(p.indice) ? "jogando" : "entrar"}</button>)}
           </>}
@@ -974,7 +1013,7 @@ export default function GamesPage() {
   }
 
   if (modoTela) {
-    return <><ModoTela padPrincipal={padPrincipal ?? (tokenPrincipal?"none":undefined)} jogo={jogoAtual} jogosLiberados={liberados} onJogo={id => { if (liberados.has(id)) setJogoAtual(id); }} sala={sala} erro={erroSala} vagas={vagas} cfg={cfg} mudarCfg={setCfg} euJogo={euJogo} onEuJogo={setEuJogo} onComecar={jogar} onSair={sairModoTela} onControles={() => setPainelControles(true)} onTentarNovamente={() => void abrirSala()} />{configuracoesGames}</>;
+    return <><ModoTela padPrincipal={padPrincipal ?? (tokenPrincipal?"none":undefined)} jogo={jogoAtual} jogosLiberados={liberados} onJogo={id => { if (liberados.has(id)) setJogoAtual(id); }} sala={sala} latencias={latencias} erro={erroSala} vagas={vagas} cfg={cfg} mudarCfg={setCfg} euJogo={euJogo} onEuJogo={setEuJogo} onComecar={jogar} onSair={sairModoTela} onControles={() => setPainelControles(true)} onTentarNovamente={() => void abrirSala()} />{configuracoesGames}</>;
   }
 
   const campoFiltro = "min-h-10 w-full rounded-lg border border-white/15 bg-slate-900 px-2.5 text-sm text-white focus-visible:outline-cyan-300";
