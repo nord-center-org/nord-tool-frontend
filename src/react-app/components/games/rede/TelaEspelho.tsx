@@ -3,6 +3,7 @@ import type { Dificuldade } from "@/react-app/utils/games/bombas";
 import type { MetaEspelho, PartidaEspelho, QuadroEspelho } from "@/react-app/utils/games/espelho";
 import { lerAvatar } from "@/react-app/utils/avatar";
 import type { MotorJogo, VagaJogo } from "../comum/MolduraPartida";
+import { useAcessibilidadeMotor } from "../comum/useAcessibilidadeMotor";
 import { fabricaDoMotor } from "../jogos/fabricas";
 import { vibrar } from "../entrada/entrada";
 import { CORES_JOGADORES } from "../central/sprites";
@@ -13,6 +14,7 @@ import { CORES_JOGADORES } from "../central/sprites";
  */
 export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false }: { partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
+  const acessibilidade = useAcessibilidadeMotor();
   const [meta, setMeta] = useState<MetaEspelho | null>(null);
   const [falhou, setFalhou] = useState(false);
 
@@ -39,6 +41,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
       vibrarLocal: (i: number, p: number | number[]) => { if (i === eu) vibrar(p); },
       privado: () => undefined,
       jogarDomino,
+      acessibilidade,
       entradaAtiva: () => metaAtual?.fase === "jogando" && !metaAtual.pausado,
     };
     const desassinar = assinar(q => {
@@ -81,7 +84,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
       desassinar();
       motor?.destruir();
     };
-  }, [partida, assinar, jogarDomino]);
+  }, [partida, assinar, jogarDomino, acessibilidade]);
 
   const placar = meta?.placar;
   const vencedor = meta?.ultimo?.vencedor ?? null;

@@ -107,3 +107,37 @@ test("64 cruzamentos têm UV mundial idêntico para as ruas sobrepostas",()=>{
     a.dispose();b.dispose();
   }
 });
+test("rodas animam em sentidos opostos, somente dianteiras esterçam e a suspensão não desloca pneus",()=>{
+  const vidro=new T.MeshStandardMaterial(),metal=new T.MeshStandardMaterial(),pintura=new T.MeshStandardMaterial();
+  const modelos=criarModelosCarroCaos(vidro,metal),g=modelos.criar("rua",pintura);
+  const pneus=g.children[2] as T.InstancedMesh,aros=g.children[3] as T.InstancedMesh;
+  assert.equal(pneus.count,4);assert.equal(aros.count,4);
+  const matriz=(m:T.InstancedMesh,i:number)=>{const a=new T.Matrix4();m.getMatrixAt(i,a);return a;};
+  const iniciais=Array.from({length:4},(_,i)=>matriz(pneus,i));
+  const piloto=new T.Object3D();piloto.position.set(PILOTO_CAOS.x,PILOTO_CAOS.y,0);g.add(piloto);
+  for(let i=0;i<15;i++)modelos.animar(g,i*.05,.42,1/60,true,true);
+  const frente=matriz(pneus,2),tras=matriz(pneus,0);
+  assert.notDeepEqual(frente.elements,iniciais[2].elements);
+  assert.notEqual(frente.elements[2],tras.elements[2]);
+  for(let i=0;i<4;i++){
+    const a=matriz(pneus,i),b=matriz(aros,i);
+    assert.deepEqual(a.elements,b.elements);
+    assert.ok(a.elements.every(Number.isFinite));
+    assert.ok(Math.abs(a.elements[13]-.31)<1e-6);
+  }
+  assert.notEqual(g.children[0].rotation.x,0);
+  assert.notEqual(piloto.rotation.x,0);
+  modelos.reiniciar(g);
+  iniciais.forEach((a,i)=>assert.deepEqual(matriz(pneus,i).elements,a.elements));
+  assert.ok(Math.abs(g.children[0].rotation.x)<1e-9);assert.ok(Math.abs(piloto.rotation.x)<1e-9);
+  modelos.animar(g,0,.1,1/60,false,true);
+  const avanco=matriz(pneus,0).elements[1];modelos.reiniciar(g);
+  modelos.animar(g,0,-.1,1/60,false,true);
+  assert.ok(Math.abs(matriz(pneus,0).elements[1]+avanco)<1e-6);
+  const antes=matriz(pneus,0);
+  for(let i=0;i<15;i++)modelos.animar(g,0,-.1,1/60,false,false,true);
+  assert.deepEqual(matriz(pneus,0).elements,antes.elements);
+  let dispose=0;pneus.addEventListener("dispose",()=>dispose++);aros.addEventListener("dispose",()=>dispose++);
+  modelos.descartar(g);modelos.destruir();assert.equal(dispose,2);
+  vidro.dispose();metal.dispose();pintura.dispose();
+});

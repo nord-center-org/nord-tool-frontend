@@ -363,3 +363,4 @@ src/react-app/utils/tabelaXlsx.test.ts
 src/react-app/components/games/jogos/mineracao/luzMineracao.test.ts
 src/react-app/components/games/jogos/caos/luzCaos.test.ts
 src/react-app/components/games/jogos/caos/modelosCaos.test.ts
+src/react-app/components/games/jogos/caos/cameraCaos.test.ts
