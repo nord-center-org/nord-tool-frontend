@@ -244,3 +244,10 @@ commands.allow = ["acoes_listar", "acoes_salvar", "acoes_testar"]
 # Energia, parte 2 (E057): a allow-energia ganhou o brilho por monitor (DDC/CI), ler e mudar.
 
 # Auto-clique, parte 2 (E061): a allow-autoclique ganhou os pontos marcados (guardar a lista e ler onde o mouse está).
+
+# Macros, parte 1 (SPEC-40 E062): gravar cliques e atalhos e repetir.
+
+[[permission]]
+identifier = "allow-macros"
+description = "Lista, grava, salva e repete as macros do NordTool: grava cliques e teclas de atalho só enquanto a pessoa manda (letras e números soltos nunca), guarda a lista nas configurações e repete com parada pelo mouse."
+commands.allow = ["macros_listar", "macros_estado", "macros_gravar", "macros_parar_gravacao", "macros_salvar", "macros_repetir", "macros_parar"]
