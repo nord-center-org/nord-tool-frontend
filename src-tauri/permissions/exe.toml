@@ -188,3 +188,10 @@ commands.allow = ["velocidade_testar"]
 identifier = "allow-limpeza"
 description = "Lista os temporários e caches da conta (Temp, despejos de travamento, relatórios de erro e cache do DirectX) e manda para a Lixeira do Windows só os itens marcados, parados há mais de 24 horas. Nada é apagado de vez."
 commands.allow = ["limpeza_listar", "limpeza_limpar"]
+
+# Desinstalador, parte 1 (SPEC-40 E030): lista os programas e abre o desinstalador do próprio programa escolhido.
+
+[[permission]]
+identifier = "allow-desinstalador"
+description = "Lê as listas de desinstalação do Windows e abre, um por vez, o desinstalador gravado pelo próprio programa que a pessoa escolheu. O comando é lido de novo do registro; a tela só manda o id."
+commands.allow = ["desinstalador_listar", "desinstalador_abrir"]
