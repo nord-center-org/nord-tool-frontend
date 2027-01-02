@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-auto-click-imagem",
+    data: "2027-01-01",
+    titulo: "Auto click: procurar uma imagem na tela",
+    texto: "No app Android, um passo do roteiro procura uma imagem na tela e toca nela quando aparece. O Android pede a sua permissão para ver a tela a cada roteiro com imagem.",
+    onde: { rotulo: "Auto click", caminho: "/ferramentas/auto-click" },
+  },
+  {
     id: "2027-01-01-auto-click-marcar",
     data: "2027-01-01",
     titulo: "Auto click: marcar os pontos na tela",
