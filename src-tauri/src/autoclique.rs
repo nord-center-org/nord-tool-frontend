@@ -25,6 +25,9 @@ static RODANDO: AtomicBool = AtomicBool::new(false);
 static FEITOS: AtomicU64 = AtomicU64::new(0);
 static GERACAO: AtomicU64 = AtomicU64::new(0);
 static ATALHO: AtomicBool = AtomicBool::new(false);
+/// A combinação escolhida pela pessoa (parte 3); `None` = ainda não lida do arquivo, e sem arquivo vale o Ctrl+Alt+K.
+static TECLA: Mutex<Option<String>> = Mutex::new(None);
+const ARQUIVO_TECLA: &str = "autoclique-atalho.txt";
 pub const MAX_PONTOS: usize = 20;
 static PONTOS: Mutex<Vec<[i32; 2]>> = Mutex::new(Vec::new());
 static CONFIG: Mutex<Config> = Mutex::new(Config { intervalo_ms: 100, botao: Botao::Esquerdo, duplo: false, limite: 0 });
@@ -52,6 +55,8 @@ pub struct Estado {
     rodando: bool,
     feitos: u64,
     atalho: bool,
+    /// A combinação que liga e desliga, como "Control+Alt+KeyK".
+    tecla: String,
     pontos: Vec<[i32; 2]>,
 }
 
@@ -75,13 +80,43 @@ pub fn mexeu(deixado: [i32; 2], agora: (i32, i32)) -> bool {
     (deixado[0] - agora.0).abs() > 8 || (deixado[1] - agora.1).abs() > 8
 }
 
+pub const ATALHO_PADRAO: &str = "Control+Alt+KeyK";
+
 pub fn atalho() -> Shortcut {
-    "Control+Alt+KeyK".parse().expect("atalho interno do auto-clique")
+    ATALHO_PADRAO.parse().expect("atalho interno do auto-clique")
+}
+
+fn tecla_atual() -> String {
+    TECLA.lock().ok().and_then(|t| t.clone()).unwrap_or_else(|| ATALHO_PADRAO.to_string())
+}
+
+fn atual() -> Shortcut {
+    tecla_atual().parse().unwrap_or_else(|_| atalho())
+}
+
+/// Confere a combinação escolhida: precisa de Ctrl, Alt, Shift ou Win e não pode ser de outra função do NordTool.
+pub fn validar_tecla(texto: &str) -> Result<Shortcut, String> {
+    let s = crate::bandeja::validar_atalho(texto)?;
+    let internos = [crate::topo::atalho(), crate::paleta::atalho(), "Control+Alt+KeyM".parse().map_err(|_| "atalho interno inválido")?];
+    if internos.contains(&s) {
+        return Err("essa combinação já é de outra função do NordTool".into());
+    }
+    Ok(s)
+}
+
+/// Lê a combinação guardada na primeira vez; um arquivo que não confere volta ao Ctrl+Alt+K.
+fn carregar(p: &std::path::Path) {
+    if let Ok(mut t) = TECLA.lock() {
+        if t.is_none() {
+            let lida = std::fs::read_to_string(p.join(ARQUIVO_TECLA)).ok().map(|s| s.trim().to_string());
+            *t = Some(lida.filter(|s| validar_tecla(s).is_ok()).unwrap_or_else(|| ATALHO_PADRAO.to_string()));
+        }
+    }
 }
 
 /// O atalho é do auto-clique só quando este módulo o registrou; se outro uso já tem a combinação, segue com ele.
 pub fn e_do_autoclique(apertado: &Shortcut) -> bool {
-    *apertado == atalho() && ATALHO.load(Ordering::SeqCst)
+    ATALHO.load(Ordering::SeqCst) && *apertado == atual()
 }
 
 fn pasta(app: &AppHandle) -> Result<std::path::PathBuf, String> {
@@ -91,7 +126,7 @@ fn pasta(app: &AppHandle) -> Result<std::path::PathBuf, String> {
 fn estado() -> Estado {
     let config = *CONFIG.lock().unwrap_or_else(|e| e.into_inner());
     let pontos = PONTOS.lock().map(|p| p.clone()).unwrap_or_default();
-    Estado { config, rodando: RODANDO.load(Ordering::SeqCst), feitos: FEITOS.load(Ordering::SeqCst), atalho: ATALHO.load(Ordering::SeqCst), pontos }
+    Estado { config, rodando: RODANDO.load(Ordering::SeqCst), feitos: FEITOS.load(Ordering::SeqCst), atalho: ATALHO.load(Ordering::SeqCst), tecla: tecla_atual(), pontos }
 }
 
 fn ligar(p: &std::path::Path, origem: &str, espera_ms: u64) -> Result<(), String> {
@@ -144,7 +179,7 @@ fn desligar(p: &std::path::Path, origem: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// O que o Ctrl+Alt+K faz: liga se estava parado, desliga se estava rodando. Confere as duas permissões a cada vez.
+/// O que o atalho faz: liga se estava parado, desliga se estava rodando. Confere as duas permissões a cada vez.
 pub fn alternar(app: &AppHandle) {
     let Ok(p) = pasta(app) else { return };
     if ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho").is_err() || ponte::exigir(&ponte::CATALOGO, &p, MODULO, "entrada").is_err() {
@@ -158,8 +193,9 @@ pub fn alternar(app: &AppHandle) {
 pub fn autoclique_estado(app: AppHandle) -> Result<Estado, String> {
     let p = pasta(&app)?;
     ponte::exigir(&ponte::CATALOGO, &p, MODULO, "entrada")?;
+    carregar(&p);
     if ATALHO.load(Ordering::SeqCst) && ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho").is_err() {
-        let _ = app.global_shortcut().unregister(atalho());
+        let _ = app.global_shortcut().unregister(atual());
         ATALHO.store(false, Ordering::SeqCst);
     }
     Ok(estado())
@@ -204,18 +240,42 @@ pub fn autoclique_rodar(app: AppHandle, ligado: bool) -> Result<Estado, String> 
     Ok(estado())
 }
 
-/// Liga ou solta o Ctrl+Alt+K (permissão `atalho`). Se outro programa já usa a combinação, avisa.
+/// Liga ou solta o atalho escolhido (permissão `atalho`). Se outro programa já usa a combinação, avisa.
 #[tauri::command]
 pub fn autoclique_atalho(app: AppHandle, ligar: bool) -> Result<Estado, String> {
     let p = pasta(&app)?;
     ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho")?;
+    carregar(&p);
     if ligar && !ATALHO.load(Ordering::SeqCst) {
-        app.global_shortcut().register(atalho()).map_err(|_| "o Ctrl+Alt+K já está em uso por outro atalho ou programa")?;
+        app.global_shortcut().register(atual()).map_err(|_| "essa combinação já está em uso por outro atalho ou programa")?;
         ATALHO.store(true, Ordering::SeqCst);
     } else if !ligar && ATALHO.load(Ordering::SeqCst) {
-        let _ = app.global_shortcut().unregister(atalho());
+        let _ = app.global_shortcut().unregister(atual());
         ATALHO.store(false, Ordering::SeqCst);
     }
+    Ok(estado())
+}
+
+/// Troca a combinação que liga e desliga (permissão `atalho`, parte 3). Com o atalho ligado, a nova é registrada no
+/// lugar da antiga; se não der, a antiga continua valendo.
+#[tauri::command]
+pub fn autoclique_tecla(app: AppHandle, tecla: String) -> Result<Estado, String> {
+    let p = pasta(&app)?;
+    ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho")?;
+    carregar(&p);
+    let nova = validar_tecla(&tecla)?;
+    let antiga = atual();
+    if nova != antiga && ATALHO.load(Ordering::SeqCst) {
+        let _ = app.global_shortcut().unregister(antiga);
+        if app.global_shortcut().register(nova).is_err() {
+            let _ = app.global_shortcut().register(antiga);
+            return Err("essa combinação já está em uso por outro atalho ou programa".into());
+        }
+    }
+    std::fs::create_dir_all(&p).map_err(|e| e.to_string())?;
+    std::fs::write(p.join(ARQUIVO_TECLA), &tecla).map_err(|e| e.to_string())?;
+    *TECLA.lock().map_err(|_| "estado travado")? = Some(tecla.clone());
+    ponte::registrar(&p, MODULO, "atalho", format!("Trocou o atalho do auto-clique para {tecla}"), None)?;
     Ok(estado())
 }
 
@@ -282,6 +342,13 @@ mod testes {
         assert!(validar(&Config { limite: MAX_CLIQUES + 1, ..c }).is_err());
         assert!(no_canto(0, 0) && no_canto(1, -3) && !no_canto(2, 0) && !no_canto(500, 1));
         assert!(!mexeu([100, 100], (108, 92)) && mexeu([100, 100], (109, 100)) && mexeu([-1920, 0], (-1900, 0)));
+    }
+
+    #[test]
+    fn tecla_escolhida_confere() {
+        assert!(validar_tecla("Control+Alt+KeyJ").is_ok() && validar_tecla("Shift+F8").is_ok());
+        assert!(validar_tecla("KeyJ").is_err() && validar_tecla("Alt+Space").is_err() && validar_tecla("Control+Alt+KeyM").is_err());
+        assert!(validar_tecla(ATALHO_PADRAO).is_ok());
     }
 
     #[test]

@@ -174,6 +174,7 @@ pub fn run() {
             autoclique::autoclique_atalho,
             autoclique::autoclique_pontos,
             autoclique::autoclique_posicao,
+            autoclique::autoclique_tecla,
             acoes::acoes_listar,
             acoes::acoes_salvar,
             acoes::acoes_testar,

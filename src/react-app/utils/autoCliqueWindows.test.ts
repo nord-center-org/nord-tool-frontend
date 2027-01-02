@@ -8,6 +8,8 @@ test("confere a configuração e o estado que vêm do Exe", () => {
   assert.deepEqual(lerConfig({ intervalo_ms: 250.4, botao: "direito", duplo: true, limite: 50 }), { intervalo_ms: 250, botao: "direito", duplo: true, limite: 50 });
   const e = lerEstado({ config: { intervalo_ms: 1000 }, rodando: true, feitos: 12, atalho: true });
   assert.equal(e.rodando && e.atalho, true);
+  assert.equal(e.tecla, "Control+Alt+KeyK");
+  assert.equal(lerEstado({ tecla: "Shift+F8" }).tecla, "Shift+F8");
   assert.equal(e.feitos, 12);
   assert.equal(lerEstado(null).rodando, false);
 });
