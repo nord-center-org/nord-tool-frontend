@@ -258,3 +258,10 @@ commands.allow = ["macros_listar", "macros_estado", "macros_gravar", "macros_par
 identifier = "allow-teclado"
 description = "Lê o mapa de teclas do Windows e, com a confirmação de administrador, troca teclas de uma lista fechada (sem letras e números), guardando o mapa anterior para desfazer."
 commands.allow = ["teclado_ler", "teclado_aplicar", "teclado_desfazer"]
+
+# Botões do mouse por programa, parte 1 (SPEC-40 E065): laterais e do meio viram atalhos.
+
+[[permission]]
+identifier = "allow-botoes"
+description = "Lê e grava as regras dos botões laterais e do meio do mouse por programa e liga ou desliga o gancho que troca esses botões por um atalho de teclado."
+commands.allow = ["botoes_ler", "botoes_salvar"]

@@ -10,6 +10,7 @@ mod analisador;
 mod arquivos;
 mod autoclique;
 mod bandeja;
+mod botoes;
 mod cofre;
 mod desinstalador;
 mod desinstalador_residuos;
@@ -77,6 +78,7 @@ pub fn run() {
             paleta::registrar(app.handle());
             topo::registrar(app.handle());
             acoes::registrar(app.handle());
+            botoes::registrar(app.handle());
             // A janela nasce escondida (tauri.conf); só fica na bandeja quando o Windows abriu o NordTool sozinho.
             if !std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
                 bandeja::mostrar(app.handle());
@@ -184,7 +186,9 @@ pub fn run() {
             macros::macros_parar,
             teclado::teclado_ler,
             teclado::teclado_aplicar,
-            teclado::teclado_desfazer
+            teclado::teclado_desfazer,
+            botoes::botoes_ler,
+            botoes::botoes_salvar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

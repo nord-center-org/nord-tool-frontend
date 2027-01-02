@@ -29,7 +29,8 @@
     "autoclique": { "etapa": "E061", "nome": "Auto-clique", "permissoes": ["entrada", "atalho"] },
     "acoes": { "etapa": "E063", "nome": "Atalhos e ações", "permissoes": ["atalho", "entrada", "processos"] },
     "macros": { "etapa": "E062", "nome": "Gravador de macros", "permissoes": ["entrada", "atalho", "arq.escrever"] },
-    "teclado": { "etapa": "E064", "nome": "Remapear o teclado", "permissoes": ["sistema.alterar", "admin"] }
+    "teclado": { "etapa": "E064", "nome": "Remapear o teclado", "permissoes": ["sistema.alterar", "admin"] },
+    "botoes": { "etapa": "E065", "nome": "Botões do mouse por programa", "permissoes": ["entrada", "processos"] }
   },
   "motores": []
 }
