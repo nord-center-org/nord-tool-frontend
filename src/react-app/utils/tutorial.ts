@@ -850,6 +850,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Modo Seguro", texto: "Aplicar o modo Seguro liga de uma vez todos os ajustes da lista: todos são só da sua conta e não pedem administrador." },
       { titulo: "Um por um", texto: "Ou marque só os que quiser e toque em Aplicar os marcados. O que já está aplicado aparece em verde." },
       { titulo: "Desfazer", texto: "O NordTool guarda como estava antes, e Desfazer põe de volta. Alguns valem depois de reabrir o Explorador ou sair e entrar." },
+      { titulo: "Modo Avançado", texto: "Os ajustes de todos os usuários pedem a confirmação de administrador, e o NordTool cria antes um ponto de restauração do Windows. Cada um também tem Desfazer." },
       ajudaNoCanto("Ajustes do Windows"),
     ],
   },

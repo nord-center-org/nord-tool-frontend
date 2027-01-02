@@ -161,6 +161,8 @@ pub fn run() {
             ajustes::ajustes_listar,
             ajustes::ajustes_aplicar,
             ajustes::ajustes_desfazer,
+            ajustes::maquina::ajustes_avancados_listar,
+            ajustes::maquina::ajustes_avancados,
             zonas::zonas_janelas,
             zonas::zonas_monitores,
             zonas::zonas_aplicar,

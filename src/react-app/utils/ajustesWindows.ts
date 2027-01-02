@@ -1,4 +1,4 @@
-/** Ajustes do Windows, parte 1 (SPEC-40 E033): confere a lista do Exe e agrupa para a tela. */
+/** Ajustes do Windows (SPEC-40 E033): confere a lista do Exe (a da conta e a do modo Avançado) e agrupa para a tela. */
 
 export interface AjusteWindows { id: string; grupo: string; nome: string; explicacao: string; ativo: boolean; podeDesfazer: boolean }
 
