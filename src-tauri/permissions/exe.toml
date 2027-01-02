@@ -251,3 +251,10 @@ commands.allow = ["acoes_listar", "acoes_salvar", "acoes_testar"]
 identifier = "allow-macros"
 description = "Lista, grava, salva e repete as macros do NordTool: grava cliques e teclas de atalho só enquanto a pessoa manda (letras e números soltos nunca), guarda a lista nas configurações e repete com parada pelo mouse."
 commands.allow = ["macros_listar", "macros_estado", "macros_gravar", "macros_parar_gravacao", "macros_salvar", "macros_repetir", "macros_parar"]
+
+# Remapear o teclado (SPEC-40 E064): Scancode Map com backup e desfazer.
+
+[[permission]]
+identifier = "allow-teclado"
+description = "Lê o mapa de teclas do Windows e, com a confirmação de administrador, troca teclas de uma lista fechada (sem letras e números), guardando o mapa anterior para desfazer."
+commands.allow = ["teclado_ler", "teclado_aplicar", "teclado_desfazer"]

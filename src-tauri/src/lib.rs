@@ -36,6 +36,7 @@ mod velocidade;
 mod wifi;
 mod zonas;
 mod zonas_areas;
+mod teclado;
 mod topo;
 
 pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
@@ -180,7 +181,10 @@ pub fn run() {
             macros::macros_parar_gravacao,
             macros::macros_salvar,
             macros::macros_repetir,
-            macros::macros_parar
+            macros::macros_parar,
+            teclado::teclado_ler,
+            teclado::teclado_aplicar,
+            teclado::teclado_desfazer
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

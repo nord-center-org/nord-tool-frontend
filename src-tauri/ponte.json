@@ -28,7 +28,8 @@
     "energia": { "etapa": "E057", "nome": "Energia", "permissoes": ["sistema.ler", "sistema.alterar"] },
     "autoclique": { "etapa": "E061", "nome": "Auto-clique", "permissoes": ["entrada", "atalho"] },
     "acoes": { "etapa": "E063", "nome": "Atalhos e ações", "permissoes": ["atalho", "entrada", "processos"] },
-    "macros": { "etapa": "E062", "nome": "Gravador de macros", "permissoes": ["entrada", "atalho", "arq.escrever"] }
+    "macros": { "etapa": "E062", "nome": "Gravador de macros", "permissoes": ["entrada", "atalho", "arq.escrever"] },
+    "teclado": { "etapa": "E064", "nome": "Remapear o teclado", "permissoes": ["sistema.alterar", "admin"] }
   },
   "motores": []
 }

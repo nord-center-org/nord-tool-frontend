@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-remapear-teclado",
+    data: "2027-01-02",
+    titulo: "Remapear o teclado",
+    texto: "No NordTool para Windows, troque teclas do teclado inteiro, como Caps Lock virar Ctrl, ou desligue uma tecla que atrapalha. O mapa de antes fica guardado para desfazer.",
+    onde: { rotulo: "Remapear o teclado", caminho: "/ferramentas/remapear-teclado" },
+  },
+  {
     id: "2027-01-02-macros",
     data: "2027-01-02",
     titulo: "Gravador de macros",
