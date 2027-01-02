@@ -50,3 +50,23 @@ export function planoDaJuncao(alturaA: number, alturaB: number, k: number): { y:
   const altura = alturaA + alturaB - k;
   return altura > ALTURA_MAXIMA ? null : { y: alturaA, corte: k, altura };
 }
+
+// Rolagem automática no Exe (parte 3): quando parar e como dizer.
+export const MAX_PASSOS = 40;
+export type Fim = "fim-da-pagina" | "limite" | "parado" | "alto-demais" | "erro";
+
+/** Para quando a imagem juntada não cresceu quase nada (a página chegou ao fim) ou no limite de passos. */
+export function deveParar(alturaAntes: number, alturaDepois: number, passo: number, max = MAX_PASSOS): Fim | null {
+  if (alturaDepois - alturaAntes < 8) return "fim-da-pagina";
+  if (passo >= max) return "limite";
+  return null;
+}
+
+export function fraseDoFim(fim: Fim, passos: number): string {
+  const p = passos === 1 ? "1 passo" : `${passos} passos`;
+  if (fim === "fim-da-pagina") return `Pronto: a página chegou ao fim em ${p}.`;
+  if (fim === "limite") return `Parei no limite de ${MAX_PASSOS} passos. Para seguir, role até a próxima parte e capture de novo com Juntar a próxima embaixo.`;
+  if (fim === "parado") return `Rolagem parada em ${p}. O que já tinha rolado ficou na imagem.`;
+  if (fim === "alto-demais") return `A imagem ficaria alta demais, então parei em ${p}.`;
+  return `A rolagem parou em ${p}: o Windows não deixou rolar agora.`;
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ALTURA_MAXIMA, assinaturas, planoDaJuncao, sobreposicao } from "./capturaRolagem.ts";
+import { ALTURA_MAXIMA, assinaturas, planoDaJuncao, sobreposicao, MAX_PASSOS, deveParar, fraseDoFim } from "./capturaRolagem.ts";
 
 /** Uma "página" alta de listras com texto fictício; cada linha tem um padrão próprio. */
 function pagina(altura: number, largura = 60): Uint8ClampedArray {
@@ -40,4 +40,13 @@ test("áreas lisas não contam como trecho em comum", () => {
 test("planoDaJuncao respeita a altura máxima", () => {
   assert.deepEqual(planoDaJuncao(300, 280, 80), { y: 300, corte: 80, altura: 500 });
   assert.equal(planoDaJuncao(ALTURA_MAXIMA, 100, 0), null);
+});
+
+test("rolagem automática: para no fim da página ou no limite de passos", () => {
+  assert.equal(deveParar(1000, 1004, 3), "fim-da-pagina");
+  assert.equal(deveParar(1000, 1600, 3), null);
+  assert.equal(deveParar(1000, 1600, MAX_PASSOS), "limite");
+  assert.match(fraseDoFim("fim-da-pagina", 1), /1 passo\./);
+  assert.match(fraseDoFim("parado", 5), /5 passos/);
+  assert.match(fraseDoFim("limite", MAX_PASSOS), /Juntar a próxima embaixo/);
 });

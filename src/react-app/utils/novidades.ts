@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-captura-rolagem-automatica",
+    data: "2027-01-02",
+    titulo: "Captura com rolagem automática",
+    texto: "No NordTool para Windows, a Captura anotada rola a janela sozinha e junta a página inteira numa imagem só, com Parar sempre à vista.",
+    onde: { rotulo: "Captura anotada", caminho: "/ferramentas/captura-anotada" },
+  },
+  {
     id: "2027-01-02-dock-grupos",
     data: "2027-01-02",
     titulo: "Grupos de ícones na área de trabalho",

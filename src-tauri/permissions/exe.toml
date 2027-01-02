@@ -301,3 +301,10 @@ commands.allow = ["mesa_ler", "mesa_mostrar"]
 identifier = "allow-dock"
 description = "Diz se a dock está na área de trabalho e a põe ou tira, sempre por baixo das outras janelas."
 commands.allow = ["dock_ler", "dock_mostrar"]
+
+# Captura com rolagem automática, parte 3 (SPEC-40 E040): a roda do mouse desce um passo a pedido da tela.
+
+[[permission]]
+identifier = "allow-rolagem"
+description = "Desce a roda do mouse um passo na janela sob o cursor, a cada pedido da tela de captura, e registra a captura com rolagem."
+commands.allow = ["rolagem_rolar", "rolagem_registrar"]
