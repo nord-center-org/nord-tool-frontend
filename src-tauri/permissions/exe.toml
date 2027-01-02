@@ -287,3 +287,10 @@ commands.allow = ["clipvigia_ler", "clipvigia_salvar", "clipvigia_pausar", "clip
 identifier = "allow-colarlimpo"
 description = "Liga ou desliga o Ctrl+Alt+Shift+V que limpa o texto copiado e cola no programa da frente, e guarda as opções de limpeza."
 commands.allow = ["colarlimpo_ler", "colarlimpo_salvar"]
+
+# Widgets, parte 3 (SPEC-40 E047): a janelinha dos widgets fixa na área de trabalho, por baixo das outras janelas.
+
+[[permission]]
+identifier = "allow-mesa"
+description = "Diz se a janelinha dos widgets está na área de trabalho e a põe ou tira, sempre por baixo das outras janelas."
+commands.allow = ["mesa_ler", "mesa_mostrar"]

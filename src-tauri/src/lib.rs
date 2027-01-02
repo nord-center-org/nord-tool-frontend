@@ -26,6 +26,7 @@ mod inicializacao;
 mod inventario;
 mod limpeza;
 mod macros;
+mod mesa;
 mod paleta;
 mod ponte;
 mod rede;
@@ -44,7 +45,7 @@ mod teclado;
 mod topo;
 
 pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
-use tauri::WindowEvent;
+use tauri::{Manager, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
 
 pub fn run() {
@@ -86,6 +87,7 @@ pub fn run() {
             botoes::registrar(app.handle());
             clipvigia::registrar(app.handle());
             colarlimpo::registrar(app.handle());
+            mesa::registrar(app.handle());
             // A janela nasce escondida (tauri.conf); só fica na bandeja quando o Windows abriu o NordTool sozinho.
             if !std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
                 bandeja::mostrar(app.handle());
@@ -99,7 +101,16 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|janela, ev| {
-            if let WindowEvent::CloseRequested { api, .. } = ev {
+            if janela.label() == mesa::JANELA {
+                match ev {
+                    WindowEvent::Moved(pos) => mesa::moveu(janela.app_handle(), pos.x, pos.y),
+                    WindowEvent::CloseRequested { api, .. } => {
+                        api.prevent_close();
+                        mesa::fechou(janela.app_handle());
+                    }
+                    _ => {}
+                }
+            } else if let WindowEvent::CloseRequested { api, .. } = ev {
                 api.prevent_close();
                 let _ = janela.hide();
             }
@@ -164,6 +175,8 @@ pub fn run() {
             clipvigia::clipvigia_pendentes,
             colarlimpo::colarlimpo_ler,
             colarlimpo::colarlimpo_salvar,
+            mesa::mesa_ler,
+            mesa::mesa_mostrar,
             projetos::projetos_listar,
             velocidade::velocidade_testar,
             limpeza::limpeza_listar,

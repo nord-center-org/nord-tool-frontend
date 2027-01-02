@@ -94,6 +94,7 @@ const FerramentaBotoesMouse = lazy(() => import("@/react-app/pages/FerramentaBot
 const FerramentaAutoClick = lazy(() => import("@/react-app/pages/FerramentaAutoClick"));
 const FerramentaClipboard = lazy(() => import("@/react-app/pages/FerramentaClipboard"));
 const FerramentaWidgets = lazy(() => import("@/react-app/pages/FerramentaWidgets"));
+const WidgetsMesa = lazy(() => import("@/react-app/pages/WidgetsMesa"));
 const FerramentaEditorImagem = lazy(() => import("@/react-app/pages/FerramentaEditorImagem"));
 const FerramentaEditorVideo = lazy(() => import("@/react-app/pages/FerramentaEditorVideo"));
 const FerramentaEditorAudio = lazy(() => import("@/react-app/pages/FerramentaEditorAudio"));
@@ -178,6 +179,7 @@ export default function App() {
           <Route path="/redefinir-senha" element={<Suspense fallback={<CarregandoPublica />}><RedefinirSenhaPage /></Suspense>} />
           <Route path="/confirmar-email" element={<Suspense fallback={<CarregandoPublica />}><ConfirmarEmailPage /></Suspense>} />
           <Route path="/camera-servico" element={<Suspense fallback={null}><CameraServico /></Suspense>} />
+          <Route path="/widgets-mesa" element={<Suspense fallback={null}><WidgetsMesa /></Suspense>} />
           <Route path="/" element={<RotaProtegida><ObraProvider><Layout /></ObraProvider></RotaProtegida>}>
             <Route index element={<HomePage />} />
             <Route path="central-equipe" element={<Suspense fallback={<CarregandoTela />}><CentralEquipe /></Suspense>} />
