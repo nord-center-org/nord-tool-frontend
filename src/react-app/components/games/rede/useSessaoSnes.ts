@@ -549,6 +549,7 @@ export function useSessaoSnes(dono: string, aoJogar?: (jogo: JogoConta) => void)
 
   async function iniciar(jogo: JogoConta, sala?: SalaSnesPublica) {
     if (!SNES_ONLINE_HABILITADO || abrindo.current || ponte.current || !dono || !ID.test(jogo.id) || !dialogo.current || !iframe.current) return;
+    if(sala&&(sala.jogo!==`sn-${jogo.id}`||!contratoCompativel(sala.contrato,sala.jogo))){setEstado(ERRO_CONTRATO);return;}
     abrindo.current = true;
     const vez = ++geracao.current;
     setOcupado(true);
