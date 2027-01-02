@@ -113,5 +113,5 @@ export class MedidorLatencia {
 export function textoLatencia(l: Leitura, nome: string): string {
   if (l.estado === "sem-resposta") return `${nome}: sem resposta · ${l.perdidas} perdida${l.perdidas > 1 ? "s" : ""}`;
   if (l.mediaMs === null) return `${nome}: medindo`;
-  return `${nome}: ${l.mediaMs} ms (p95 ${l.p95Ms})${l.perdidas ? ` · ${l.perdidas} perdida${l.perdidas > 1 ? "s" : ""}` : ""}${l.mediaMs > LIMITE_AVISO_MS ? " · atraso alto" : ""}`;
+  return `${nome}: ${l.mediaMs} ms (p95 ${l.p95Ms === null ? "—" : Math.round(l.p95Ms)})${l.perdidas ? ` · ${l.perdidas} perdida${l.perdidas > 1 ? "s" : ""}` : ""}${l.mediaMs > LIMITE_AVISO_MS ? " · atraso alto" : ""}`;
 }

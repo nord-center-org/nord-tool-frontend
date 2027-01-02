@@ -1,13 +1,15 @@
 import { Smartphone, Wifi, WifiOff, X } from "lucide-react";
 import { lerAvatar } from "@/react-app/utils/avatar";
 import { linkDoControle, MAX_JOGADORES_SALA, type JogadorSala } from "@/react-app/utils/games/sala";
+import type { Leitura } from "../rede/latencia";
+import LatenciasSala from "./LatenciasSala";
 import type { EstadoConexao } from "../rede/ClienteSala";
 import AvatarCorpo from "./AvatarCorpo";
 import QrCode from "./QrCode";
 
 /** Sala aberta (no painel do jogo): QR Code, código e quem já entrou pelo celular. */
-export default function SalaPainel({ codigo, estado, jogadores, euJogo, onEuJogo, onFechar }: {
-  codigo: string; estado: EstadoConexao; jogadores: JogadorSala[]; euJogo: boolean; onEuJogo: (v: boolean) => void; onFechar: () => void;
+export default function SalaPainel({ codigo, estado, jogadores, latencias = [], euJogo, onEuJogo, onFechar }: {
+  codigo: string; estado: EstadoConexao; jogadores: JogadorSala[]; latencias?: readonly Leitura[]; euJogo: boolean; onEuJogo: (v: boolean) => void; onFechar: () => void;
 }) {
   const link = linkDoControle(window.location.origin, codigo);
   const celulares = jogadores.filter(j => j.vaga > 0);
@@ -39,6 +41,7 @@ export default function SalaPainel({ codigo, estado, jogadores, euJogo, onEuJogo
           </li>
         ))}
       </ul>
+      <LatenciasSala latencias={latencias} jogadores={celulares} />
       <label className="flex items-center gap-2 text-xs font-bold text-white/80">
         <input type="checkbox" checked={euJogo} onChange={e => onEuJogo(e.target.checked)} className="h-4 w-4 accent-cyan-400" />
         Eu também jogo nesta tela (teclado)

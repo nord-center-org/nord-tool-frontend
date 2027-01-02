@@ -3,6 +3,8 @@ import BotaoConfigGames from "../entrada/BotaoConfigGames";
 import { Gamepad2, LogOut, Play, Wifi, WifiOff } from "lucide-react";
 import { linkDoControle, MAX_JOGADORES_SALA, type JogadorSala } from "@/react-app/utils/games/sala";
 import type { VagaBombas } from "@/react-app/components/games/jogos/bombas/BombasTaticas";
+import type { Leitura } from "../rede/latencia";
+import LatenciasSala from "./LatenciasSala";
 import type { EstadoConexao } from "../rede/ClienteSala";
 import AvatarCorpo from "./AvatarCorpo";
 import ConfigPartida from "./ConfigPartida";
@@ -17,9 +19,9 @@ import { CORES_JOGADORES } from "./sprites";
  * Modo Tela: o tablet, a TV ou o computador vira o "servidor" da jogatina. Mostra o QR Code e o código bem grandes,
  * quem já entrou pelo celular (com o avatar de corpo inteiro) e a preparação da partida. Ninguém precisa jogar na tela.
  */
-export default function ModoTela({ jogo, jogosLiberados, onJogo, sala, erro, vagas, cfg, mudarCfg, euJogo, onEuJogo, onComecar, onSair, onControles, onTentarNovamente, padPrincipal }: {
+export default function ModoTela({ jogo, jogosLiberados, onJogo, sala, latencias = [], erro, vagas, cfg, mudarCfg, euJogo, onEuJogo, onComecar, onSair, onControles, onTentarNovamente, padPrincipal }: {
   jogo: string; jogosLiberados: ReadonlySet<string>; onJogo: (id: string) => void;
-  sala: { codigo: string; estado: EstadoConexao; jogadores: JogadorSala[] } | null; erro: string | null; vagas: VagaBombas[];
+  sala: { codigo: string; estado: EstadoConexao; jogadores: JogadorSala[] } | null; latencias?: readonly Leitura[]; erro: string | null; vagas: VagaBombas[];
   cfg: ConfigJogo; mudarCfg: (c: ConfigJogo) => void; euJogo: boolean; onEuJogo: (v: boolean) => void; onComecar: () => void; onSair: () => void; onControles?: () => void;
   onTentarNovamente?: () => void; padPrincipal?:number|"none";
 }) {
@@ -78,6 +80,7 @@ export default function ModoTela({ jogo, jogosLiberados, onJogo, sala, erro, vag
                 );
               })}
             </ul>
+            <LatenciasSala latencias={latencias} jogadores={celulares} />
             <label className="flex items-center gap-2 text-sm font-bold text-white/80">
               <input type="checkbox" checked={euJogo} onChange={e => onEuJogo(e.target.checked)} className="h-4 w-4 accent-cyan-400" />
               Eu também jogo nesta tela (teclado, toque ou controle)

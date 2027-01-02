@@ -14,6 +14,7 @@ import ControleVirtual from "@/react-app/components/games/entrada/ControleVirtua
 import { useConfigControles } from "@/react-app/components/games/entrada/useConfigControles";
 import { useEntradaAtiva } from "@/react-app/hooks/useEntradaAtiva";
 import { Controles, vibrar } from "@/react-app/components/games/entrada/entrada";
+import { ecoLatenciaDoCelular } from "@/react-app/components/games/rede/diagnosticoSala";
 import { ClienteSala, type EstadoConexao, type MensagemSala } from "@/react-app/components/games/rede/ClienteSala";
 import { CORES_JOGADORES } from "@/react-app/components/games/central/sprites";
 import { JOGOS } from "@/react-app/utils/games/catalogo";
@@ -41,6 +42,8 @@ export default function GamesControlePage() {
   const [jogadores, setJogadores] = useState<JogadorSala[]>([]);
   const [minhaVaga, setMinhaVaga] = useState<number | null>(null);
   const [jogo, setJogo] = useState("");
+  const jogoConfirmado = useRef("");
+  const ultimoEco = useRef<{seq:number; em:number}>({seq:0,em:-Infinity});
   const [lugar, setLugar] = useState<{ indice: number; cor: string; jogo: string; modo?: string } | null>(null);
   const [fase, setFase] = useState("lobby");
   const [rodadaEmCurso, setRodadaEmCurso] = useState(false);
@@ -73,12 +76,21 @@ export default function GamesControlePage() {
     if (m.t === "sala") {
       setMinhaVaga(Number(m.vaga));
       setRodadaEmCurso(m.emPartida === true);
-      setJogo(String(m.jogo ?? ""));
+      jogoConfirmado.current = String(m.jogo ?? ""); setJogo(jogoConfirmado.current);
       setJogadores((m.jogadores as JogadorSala[]) ?? []);
     } else if (m.t === "jogadores") {
       setJogadores((m.jogadores as JogadorSala[]) ?? []);
     } else if (m.t === "host") {
       const d = (m.d && typeof m.d === "object" ? m.d : {}) as Record<string, unknown>;
+      if (d.k === "latencia") {
+        if (jogoConfirmado.current !== "limiar" && Object.hasOwn(JOGAVEIS, jogoConfirmado.current)) {
+          const eco = ecoLatenciaDoCelular(d), agora = performance.now();
+          if (eco && eco.d.latEco > ultimoEco.current.seq && agora - ultimoEco.current.em >= 700) {
+            ultimoEco.current = {seq:eco.d.latEco,em:agora}; cliente.current?.enviar(eco);
+          }
+        }
+        return;
+      }
       if (d.k === "rtc") { void receptor.current?.receberSinal(d); return; }
       if (d.k === "quadro") { entregarQuadro(d); return; }
       if (d.k === "partida") { const p = lerPartida(d); if (p) { setRodadaEmCurso(false); setPartidaEsp(p); if (p.jogo === "arkanoid") setVerJogo(true); else if (p.soControle) setVerJogo(false); } return; }
@@ -121,7 +133,13 @@ export default function GamesControlePage() {
       cliente.current?.fechar();
       receptor.current?.fechar();
       receptor.current = new ReceptorEspelho(msg => cliente.current?.enviar(msg), entregarQuadro, setCaminho);
-      cliente.current = new ClienteSala(ingresso, aoMensagem, (e, mot) => { setConexao(e); setMotivo(mot); });
+      jogoConfirmado.current = "";
+      const novaConexao = new ClienteSala(ingresso, m => { if (cliente.current === novaConexao) aoMensagem(m); }, (e, mot) => {
+        if (e !== "conectando" && cliente.current !== novaConexao) return;
+        if (e !== "conectado") { jogoConfirmado.current = ""; ultimoEco.current = {seq:0,em:-Infinity}; }
+        setConexao(e); setMotivo(mot);
+      });
+      cliente.current = novaConexao;
     } catch (e) {
       setErro((e as Error).message || "Não deu para entrar na sala");
     } finally {

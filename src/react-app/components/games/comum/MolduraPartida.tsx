@@ -11,6 +11,7 @@ import type { Dificuldade, Entrada } from "@/react-app/utils/games/bombas";
 import { corDaVaga, simboloDaVaga } from "@/react-app/utils/games/preferenciasGames";
 import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import type { EntradasRemotas, MaoPrivada } from "@/react-app/utils/games/sala";
+import { textoLatencia, LIMITE_AVISO_MS, type Leitura as LeituraLatencia } from "../rede/latencia";
 import type { MetaEspelho } from "@/react-app/utils/games/espelho";
 import { usePerfilJogo, useAplicarAudioJogo } from "../entrada/usePerfilJogo";
 import { AjustesAudioJogo, AjustesAcessibilidadeJogo } from "../entrada/AjustesPerfilJogo";
@@ -94,6 +95,7 @@ interface Props {
   acaoFim?: { rotulo: string; aoClicar: () => void };
   subtitulo?: string;
   remotas?: EntradasRemotas;
+  latencias?: readonly LeituraLatencia[];
   /** O host pode retomar um slot somente antes de outros jogadores conectarem. */
   slotsBloqueados?: boolean;
   slotsMotivo?: string;
@@ -127,12 +129,13 @@ interface Props {
 /** Moldura comum das partidas: placar, contagem, rodadas, pausa, fim e controles (teclado, toque e celulares). */
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, criarMotor, onSair, onFim, avisoFim, acaoFim,
-  subtitulo, remotas, slotsBloqueados, slotsMotivo, onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
+  subtitulo, remotas, slotsBloqueados, slotsMotivo, latencias = [], onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
   guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, contagemNoMotor = false, controlesNaMesa = false, ajusteVideoExtra,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<MotorJogo | null>(null);
   const controles = useMemo(() => new Controles(), []);
+  const [fpsVisual, setFpsVisual] = useState<number | null>(null);
   const [fase, setFase] = useState<FasePartida>("contagem");
   const faseRef = useRef<FasePartida>("contagem");
   const [contagem, setContagem] = useState(3);
@@ -294,6 +297,7 @@ export default function MolduraPartida({
     };
     let ultimoPlacar = 0;
     let tempoTotal = 0;
+    let fpsInicio = performance.now(), fpsQuadros = 0;
     const atualizar = () => {
       const m = motor.current;
       if (!m) return;
@@ -337,7 +341,16 @@ export default function MolduraPartida({
       const m = motor.current;
       if (!m) return;
       tempoTotal += dt;
+      const agora = performance.now();
       const suspenso = pausadoRef.current || guiaAbertoRef.current || suspensoPorAjustes();
+      if (document.hidden || suspenso || faseRef.current !== "jogando") { fpsInicio = agora; fpsQuadros = 0; }
+      else {
+        fpsQuadros++;
+        if (agora - fpsInicio >= 1000) {
+          setFpsVisual(Math.round(fpsQuadros * 1000 / (agora - fpsInicio)));
+          fpsInicio = agora; fpsQuadros = 0;
+        }
+      }
       m.desenhar(faseRef.current === "jogando" && !suspenso ? alfa : 1, suspenso ? 0 : dt, faseRef.current, ultimoRef.current?.vencedor ?? null);
       if (monitorRef.current) monitorRef.current.quadro(performance.now(), Date.now(), !document.hidden, faseRef.current === "jogando" && !suspenso);
       if (tempoTotal - ultimoPlacar > 0.15) {
@@ -346,7 +359,7 @@ export default function MolduraPartida({
       }
     };
     const laco = iniciarLaco(atualizar, desenhar);
-    const visibilidade = () => monitorRef.current?.pausar();
+    const visibilidade = () => { fpsInicio=performance.now(); fpsQuadros=0; setFpsVisual(null); monitorRef.current?.pausar(); };
     document.addEventListener("visibilitychange", visibilidade);
     return () => { document.removeEventListener("visibilitychange", visibilidade); laco.parar(); controles.desligar(); };
   }, [controles, vagas, remotas, local, metaVitorias, bpm, solo, mudarFase, umaRodada, suspensoPorAjustes]);
@@ -451,6 +464,8 @@ export default function MolduraPartida({
         {pausado && (
           <div data-nord-menu-pausa className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/60">
             <p className="text-3xl font-black">Pausado</p>
+            <p className="text-xs text-white/80">{fpsVisual === null ? "Medindo FPS em jogo" : `FPS em jogo: ${fpsVisual}`} · Tela {tamanho}% · {controles.config.estilo}</p>
+            {!!latencias.length && <ul className="max-h-24 overflow-y-auto text-xs text-white/80" aria-label="RTT pela sala">{latencias.map(l => <li key={l.vaga}>{textoLatencia(l, vagas.find(v => v.controle === l.vaga)?.nome ?? `Vaga ${l.vaga}`)}</li>)}</ul>}
             <button type="button" data-voltar-fechar onClick={alternarPausa} className="rounded-xl bg-white px-5 py-2 font-black text-slate-900">Continuar</button>
             {onCoopLocal && <button type="button" onClick={onCoopLocal} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-2 font-bold text-slate-950"><Smartphone className="h-4 w-4" />Coop local · celulares como joystick</button>}
             {!telaLimpa && <button type="button" onClick={onSair} className="rounded-xl bg-white/15 px-5 py-2 font-bold">Sair para a Central</button>}
@@ -538,6 +553,12 @@ export default function MolduraPartida({
             {abaAjustes==="rede"&&<section className="space-y-2 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
               <h3 className="font-bold text-cyan-200">Ambiente online</h3>
               <p className="text-white/70">{remotas?"Sala ativa. As preferências valem só nesta tela.":"Esta partida está no modo local."}</p>
+              <p className="text-xs text-white/80">{fpsVisual === null ? "Medindo FPS em jogo" : `FPS em jogo: ${fpsVisual}`} · Escala {tamanho}% · Perfil {controles.config.estilo}</p>
+              <p className="text-xs text-white/60">RTT ida e volta pelo WebSocket da sala; não mede atraso físico do controle.</p>
+              <ul className="space-y-1 text-xs" aria-label="Diagnóstico por vaga">{vagas.map((v,i) => {
+                const l = latencias.find(l => l.vaga === v.controle);
+                return <li key={i} className={l?.estado === "sem-resposta" || (l?.mediaMs ?? 0) > LIMITE_AVISO_MS ? "text-amber-200" : "text-white/70"}>{v.bot ? `${v.nome}: bot local` : v.controle === undefined ? `${v.nome}: local (RTT não aplicável)` : l ? textoLatencia(l,v.nome) : `${v.nome}: aguardando medida`}</li>;
+              })}</ul>
               {!remotas&&onCoopLocal&&<button type="button" onClick={()=>{ajustes.current?.close();onCoopLocal();}} className="rounded-lg bg-white/15 px-3 py-2">Configurar celulares como controle</button>}
             </section>}
             {abaAjustes==="audio"&&<AjustesAudioJogo perfil={perfil} mudar={parte => { if (parte.medidas?.mudo !== undefined) setMudo(parte.medidas.mudo); else mudar(parte); }} />}
