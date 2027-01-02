@@ -12,6 +12,7 @@ mod explorador;
 mod explorador_acoes;
 mod hardware;
 mod inventario;
+mod limpeza;
 mod paleta;
 mod ponte;
 mod rede;
@@ -118,7 +119,9 @@ pub fn run() {
             processos::processos_ler,
             monitores::monitores_ler,
             projetos::projetos_listar,
-            velocidade::velocidade_testar
+            velocidade::velocidade_testar,
+            limpeza::limpeza_listar,
+            limpeza::limpeza_limpar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

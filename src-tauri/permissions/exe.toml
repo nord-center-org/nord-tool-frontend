@@ -181,3 +181,10 @@ commands.allow = ["projetos_listar"]
 identifier = "allow-velocidade"
 description = "Grava um arquivo de teste na pasta NordTool-teste-velocidade do disco escolhido, lê de volta para medir a velocidade e apaga o arquivo no fim. Não toca em nenhum outro arquivo."
 commands.allow = ["velocidade_testar"]
+
+# Limpeza de cache e temporários, parte 1 (SPEC-40 E029): lista e manda para a Lixeira só o que a pessoa marcou.
+
+[[permission]]
+identifier = "allow-limpeza"
+description = "Lista os temporários e caches da conta (Temp, despejos de travamento, relatórios de erro e cache do DirectX) e manda para a Lixeira do Windows só os itens marcados, parados há mais de 24 horas. Nada é apagado de vez."
+commands.allow = ["limpeza_listar", "limpeza_limpar"]

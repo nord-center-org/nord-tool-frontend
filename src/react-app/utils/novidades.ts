@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-limpeza",
+    data: "2027-01-01",
+    titulo: "Limpeza de temporários",
+    texto: "No NordTool para Windows, uma tela mostra item a item os temporários e caches da conta e manda para a Lixeira só o que você marcar.",
+    onde: { rotulo: "Limpeza de temporários", caminho: "/ferramentas/limpeza" },
+  },
+  {
     id: "2027-01-01-auto-click-imagem",
     data: "2027-01-01",
     titulo: "Auto click: procurar uma imagem na tela",

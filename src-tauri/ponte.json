@@ -19,7 +19,8 @@
     "processos": { "etapa": "E035", "nome": "Processos", "permissoes": ["sistema.ler"] },
     "monitores": { "etapa": "E106", "nome": "Monitores", "permissoes": ["sistema.ler"] },
     "projetos": { "etapa": "E049", "nome": "Projetos e modelos", "permissoes": ["arq.ler"] },
-    "velocidade": { "etapa": "E054", "nome": "Teste de velocidade do disco", "permissoes": ["sistema.ler", "arq.escrever"] }
+    "velocidade": { "etapa": "E054", "nome": "Teste de velocidade do disco", "permissoes": ["sistema.ler", "arq.escrever"] },
+    "limpeza": { "etapa": "E029", "nome": "Limpeza de temporários", "permissoes": ["arq.ler", "arq.lixeira"] }
   },
   "motores": []
 }
