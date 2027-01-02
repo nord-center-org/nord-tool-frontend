@@ -2,29 +2,32 @@
 //! janela escolhida numa zona (metade, terço, quarto…) do monitor escolhido. A tela monta o desenho; o Exe só
 //! recebe frações da área útil e confere, logo antes de mexer, que a janela ainda é do mesmo programa. Abrir um
 //! conjunto de apps já arrumado (as áreas de trabalho) vem na parte 2.
+//! Parte 2: as áreas de trabalho ficam em `zonas_areas.rs` e usam daqui o retângulo, os monitores e as janelas.
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::ponte;
 
-const MODULO: &str = "zonas";
+pub(crate) const MODULO: &str = "zonas";
 const MAX_JANELAS: usize = 24;
 /// Zona menor que 10% do lado não é uma zona útil.
 const MENOR: f64 = 0.1;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Janela {
-    id: i64,
+    pub(crate) id: i64,
     titulo: String,
     /// O programa (o arquivo .exe) e o número do processo, conferidos de novo antes de mover.
     programa: String,
-    processo: u32,
+    pub(crate) processo: u32,
+    /// O caminho inteiro do programa, para as áreas de trabalho (parte 2) acharem a janela dele.
+    pub(crate) caminho: String,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
 pub struct Area {
-    indice: usize,
+    pub(crate) indice: usize,
     principal: bool,
     x: i32,
     y: i32,
@@ -33,7 +36,7 @@ pub struct Area {
 }
 
 /// Uma zona em frações da área útil do monitor (0 a 1).
-#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub struct Zona {
     x: f64,
     y: f64,
@@ -121,7 +124,7 @@ pub fn zonas_aplicar(app: AppHandle, pedidos: Vec<Pedido>) -> Result<Vec<String>
 }
 
 #[cfg(windows)]
-mod sistema {
+pub(crate) mod sistema {
     use super::{Area, Janela};
     use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
     use windows_sys::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO};
@@ -148,7 +151,7 @@ mod sistema {
         p
     }
 
-    fn programa(processo: u32) -> String {
+    pub fn caminho(processo: u32) -> String {
         // SAFETY: abre só para consultar o nome; o identificador é fechado logo em seguida.
         unsafe {
             let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, processo);
@@ -162,8 +165,7 @@ mod sistema {
             if !ok {
                 return String::new();
             }
-            let caminho = String::from_utf16_lossy(&b[..n as usize]);
-            caminho.rsplit('\\').next().unwrap_or_default().to_string()
+            String::from_utf16_lossy(&b[..n as usize])
         }
     }
 
@@ -190,7 +192,9 @@ mod sistema {
             if !visivel || titulo.trim().is_empty() || DO_WINDOWS.contains(&classe.as_str()) || processo == proprio {
                 continue;
             }
-            v.push(Janela { id, titulo: crate::topo::titulo_curto(&titulo), programa: programa(processo), processo });
+            let caminho = caminho(processo);
+            let programa = caminho.rsplit('\\').next().unwrap_or_default().to_string();
+            v.push(Janela { id, titulo: crate::topo::titulo_curto(&titulo), programa, processo, caminho });
             if v.len() >= 100 {
                 break;
             }
@@ -238,7 +242,7 @@ mod sistema {
 }
 
 #[cfg(not(windows))]
-mod sistema {
+pub(crate) mod sistema {
     use super::{Area, Janela};
     pub fn janelas() -> Vec<Janela> { Vec::new() }
     pub fn areas() -> Vec<Area> { Vec::new() }
@@ -275,6 +279,6 @@ mod testes {
     #[test]
     fn zonas_tem_as_permissoes_da_e043() {
         let m = ponte::CATALOGO.modulos.get(MODULO).expect("módulo zonas no ponte.json");
-        assert_eq!((m.etapa.as_str(), m.permissoes.clone()), ("E043", vec!["janelas".to_string()]));
+        assert_eq!((m.etapa.as_str(), m.permissoes.clone()), ("E043", vec!["janelas".to_string(), "processos".to_string()]));
     }
 }

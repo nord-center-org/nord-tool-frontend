@@ -215,7 +215,7 @@ commands.allow = ["ajustes_listar", "ajustes_aplicar", "ajustes_desfazer"]
 [[permission]]
 identifier = "allow-zonas"
 description = "Lista as janelas abertas e as áreas úteis dos monitores e muda a posição e o tamanho só das janelas que a pessoa escolheu, conferindo antes que cada uma ainda é do mesmo programa."
-commands.allow = ["zonas_janelas", "zonas_monitores", "zonas_aplicar"]
+commands.allow = ["zonas_janelas", "zonas_monitores", "zonas_aplicar", "zonas_areas_listar", "zonas_areas_salvar", "zonas_areas_abrir"]
 
 # Energia, parte 1 (SPEC-40 E057): planos de energia e "não dormir".
 
@@ -237,3 +237,6 @@ commands.allow = ["autoclique_estado", "autoclique_configurar", "autoclique_roda
 identifier = "allow-acoes"
 description = "Lista e grava os atalhos de ações do NordTool, registra esses atalhos no Windows e testa um deles: abrir um programa, pasta, arquivo ou site, ou digitar um texto pronto."
 commands.allow = ["acoes_listar", "acoes_salvar", "acoes_testar"]
+
+# Zonas de janela, parte 2 (E043): a allow-zonas ganhou as áreas de trabalho, que guardam os programas de cada zona
+# e abrem o que falta já arrumado (módulo zonas com a permissão processos).
