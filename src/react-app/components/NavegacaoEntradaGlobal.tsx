@@ -24,7 +24,9 @@ function escopo():HTMLElement|null{
   if(Array.from(document.querySelectorAll<HTMLElement>("[data-gamepad-proprio]")).some(el=>visivel(el)&&(!el.hasAttribute("data-gamepad-foco")||el.contains(document.activeElement))))return null;
   const arena=Array.from(document.querySelectorAll<HTMLElement>("[data-games-arena]")).find(visivel);
   if(arena)return arena.querySelector<HTMLElement>("[data-nord-menu-pausa]")??null;
-  const raiz=Array.from(document.querySelectorAll<HTMLElement>("[data-nord-menu],.ng-central-fixa")).filter(visivel).at(-1);
+  // A biblioteca está dentro do Layout: o menu lateral e demais ações do NordTool
+  // precisam continuar navegáveis. Somente um menu de jogo sobreposto restringe o foco.
+  const raiz=Array.from(document.querySelectorAll<HTMLElement>("[data-nord-menu]")).filter(visivel).at(-1);
   return raiz??document.getElementById("root");
 }
 function focar(el:HTMLElement){
