@@ -84,6 +84,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/velocidade-disco": "Mede quanto o disco grava e lê por segundo, com um arquivo de teste que some no fim.",
   "/ferramentas/limpeza": "Mostra item a item os temporários e caches da conta e manda para a Lixeira só o que você marcar.",
   "/ferramentas/desinstalador": "Lista os programas instalados e abre o desinstalador de cada um que você marcar, um por vez.",
+  "/ferramentas/inicializacao": "Mostra o que abre junto com o Windows, em palavras simples, e liga ou desliga cada item.",
   "/ferramentas/auto-click": "No app Android, toca e desliza na tela sozinho seguindo o seu roteiro, com um botão Parar sempre visível.",
   "/ferramentas/so-nordtool": "Os programas do seu PC e o que o NordTool já faz no lugar deles, com o porquê de cada um.",
   "/ferramentas/projetos": "Os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, juntos por projeto.",
@@ -823,6 +824,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Desinstalar", texto: "O NordTool abre o desinstalador de cada um, um por vez, e espera fechar. Se você cancelar a confirmação do Windows, a fila para." },
       { titulo: "Restos", texto: "Depois, aparecem as pastas que sobraram, achadas pelo nome do programa. Desmarque o que quiser guardar; o resto vai para a Lixeira." },
       ajudaNoCanto("Desinstalador"),
+    ],
+  },
+  "/ferramentas/inicializacao": {
+    titulo: "Inicialização",
+    passos: [
+      { titulo: "Entender", texto: "Cada item mostra o que ele faz em uma frase, o programa e de onde ele vem: da sua conta ou de todos os usuários." },
+      { titulo: "Desligar", texto: "Desligar funciona como no Gerenciador de Tarefas: o programa continua instalado e só deixa de abrir sozinho. Vale a partir da próxima entrada no Windows." },
+      { titulo: "Religar", texto: "O mesmo botão religa o item quando você quiser, e cada mudança fica no registro, em Configurações." },
+      ajudaNoCanto("Inicialização"),
     ],
   },
   "/ferramentas/auto-click": {
