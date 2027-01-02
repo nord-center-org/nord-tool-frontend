@@ -765,6 +765,20 @@ public class MainActivity extends Activity {
             return true;
         }
 
+        /** Parte 3: sai da frente e deixa a pessoa marcar os pontos tocando na tela; volta sozinho ao concluir. */
+        @JavascriptInterface
+        public boolean autoClickMarcar(boolean comTempos) {
+            if (!tela().noNordTool() || !br.com.nordtool.app.autoclick.ServicoAutoClick.marcar(comTempos)) return false;
+            tela().runOnUiThread(() -> tela().moveTaskToBack(true));
+            return true;
+        }
+
+        /** O resultado da última marcação, uma vez: JSON com os passos, "" se cancelou, null se não há nada novo. */
+        @JavascriptInterface
+        public String autoClickPontos() {
+            return tela().noNordTool() ? br.com.nordtool.app.autoclick.ServicoAutoClick.pontosMarcados() : null;
+        }
+
         @JavascriptInterface
         public void autoClickParar() {
             br.com.nordtool.app.autoclick.ServicoAutoClick.parar();

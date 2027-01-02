@@ -68,6 +68,9 @@ export interface PonteAutoClick {
   autoClickAbrirAjustes(): void;
   autoClickIniciar(roteiro: string): boolean;
   autoClickParar(): void;
+  /** Parte 3 (app 1.9.2.8+): marcar os pontos tocando na tela. */
+  autoClickMarcar?(comTempos: boolean): boolean;
+  autoClickPontos?(): string | null;
 }
 
 /** "fora": navegador ou Exe; "atualizar": app Android sem o auto click; "desligado": falta ligar nos Ajustes. */
@@ -92,6 +95,39 @@ export function iniciarAutoClick(r: Roteiro, janela: unknown = janelaAtual()): b
 
 export const pararAutoClick = (janela: unknown = janelaAtual()) => ponte(janela)?.autoClickParar?.();
 export const abrirAjustesAutoClick = (janela: unknown = janelaAtual()) => ponte(janela)?.autoClickAbrirAjustes?.();
+
+/** O app sabe marcar os pontos tocando na tela? (app 1.9.2.8 em diante) */
+export const sabeMarcar = (janela: unknown = janelaAtual()) => typeof ponte(janela)?.autoClickMarcar === "function";
+
+export const marcarNaTela = (comTempos: boolean, janela: unknown = janelaAtual()) => ponte(janela)?.autoClickMarcar?.(comTempos) === true;
+
+const porcento = (v: unknown) => (typeof v === "number" && v >= 0 && v <= 1 ? Math.round(v * 10_000) / 100 : null);
+
+/**
+ * O que a última marcação trouxe, uma vez: os passos em porcentagem, "cancelado" ou null quando não há nada novo.
+ * Passos que não fecham com os limites do roteiro ficam de fora.
+ */
+export function lerPontosMarcados(janela: unknown = janelaAtual()): Passo[] | "cancelado" | null {
+  const bruto = ponte(janela)?.autoClickPontos?.();
+  if (bruto == null) return null;
+  if (bruto === "") return "cancelado";
+  let lidos: unknown;
+  try { lidos = (JSON.parse(bruto) as { passos?: unknown }).passos; } catch { return "cancelado"; }
+  if (!Array.isArray(lidos)) return "cancelado";
+  const passos: Passo[] = [];
+  for (const l of lidos as Record<string, unknown>[]) {
+    const ms = typeof l.ms === "number" ? Math.round(l.ms) : 0;
+    if (l.tipo === "espera" && ms >= 1) { passos.push({ ...passoNovo("espera"), ms: Math.min(ms, 3_600_000) }); continue; }
+    const x = porcento(l.x), y = porcento(l.y);
+    if (x === null || y === null || ms < 1) continue;
+    if (l.tipo === "toque") passos.push({ ...passoNovo("toque"), x, y, ms: Math.min(ms, 60_000) });
+    else if (l.tipo === "deslizar") {
+      const x2 = porcento(l.x2), y2 = porcento(l.y2);
+      if (x2 !== null && y2 !== null) passos.push({ tipo: "deslizar", x, y, x2, y2, ms: Math.min(ms, 60_000) });
+    }
+  }
+  return passos;
+}
 
 const CHAVE = "nordtool-autoclick-roteiro";
 
