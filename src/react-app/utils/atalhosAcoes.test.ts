@@ -20,3 +20,17 @@ test("confere a lista e o que vem do Exe", () => {
   assert.equal(l.length, 1);
   assert.equal(l[0]?.valendo, true);
 });
+
+test("parte 2: agenda só para abrir, com ou sem atalho", async () => {
+  const { descreverAgenda, lerAgenda } = await import("./atalhosAcoes.ts");
+  const abrir = { atalho: "", nome: "Planilha da obra", acao: { tipo: "abrir" as const, alvo: "C:\\Obra\\cronograma.xlsx" }, agenda: { hora: 7, minuto: 30, dias: [1, 2, 3, 4, 5] } };
+  assert.equal(problemaDaLista([abrir]), null);
+  assert.match(problemaDaLista([{ ...abrir, agenda: undefined }]) ?? "", /atalho ou de um horário/);
+  assert.match(problemaDaLista([{ ...abrir, acao: { tipo: "digitar", texto: "oi" } }]) ?? "", /digitar fica no atalho/);
+  assert.match(problemaDaLista([{ ...abrir, agenda: { hora: 7, minuto: 0, dias: [] } }]) ?? "", /dias/);
+  assert.equal(descreverAgenda(abrir.agenda), "07:30, Seg a Sex");
+  assert.equal(descreverAgenda({ hora: 18, minuto: 5, dias: [3, 0] }), "18:05, Dom, Qua");
+  assert.deepEqual(lerAgenda({ hora: 7, minuto: 30, dias: [5, 1, 1, 9] }), { hora: 7, minuto: 30, dias: [1, 5] });
+  assert.equal(lerAgenda({ hora: 25, minuto: 0, dias: [1] }), null);
+  assert.equal(lerLista([{ ...abrir, valendo: false }])[0]?.agenda?.hora, 7);
+});

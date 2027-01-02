@@ -865,6 +865,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Criar", texto: "Em Novo atalho, escolha Ctrl, Alt, Shift ou Win e uma tecla, dê um nome e diga o que ele faz." },
       { titulo: "Abrir ou digitar", texto: "Abrir aceita um programa, uma pasta, um arquivo ou um site. Digitar escreve o texto onde o cursor estiver, em qualquer programa." },
       { titulo: "Salvar", texto: "Salve para os atalhos passarem a valer. Se outro programa já usa a combinação, a tela avisa e você escolhe outra." },
+      { titulo: "Agendar", texto: "Uma ação de abrir pode ter horário e dias da semana, com ou sem atalho. Ela roda sozinha enquanto o NordTool estiver aberto." },
       ajudaNoCanto("Atalhos e ações"),
     ],
   },

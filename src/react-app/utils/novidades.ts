@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-acoes-agendadas",
+    data: "2027-01-02",
+    titulo: "Ações agendadas",
+    texto: "Em Atalhos e ações, uma ação de abrir um programa, uma pasta, um arquivo ou um site pode rodar sozinha no horário e nos dias da semana que você escolher.",
+    onde: { rotulo: "Atalhos e ações", caminho: "/ferramentas/atalhos-acoes" },
+  },
+  {
     id: "2027-01-02-brilho-monitor",
     data: "2027-01-02",
     titulo: "Brilho por monitor",
