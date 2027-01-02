@@ -79,7 +79,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/csv-sql": "Monta o SQL de um CSV, o diagrama das tabelas de um SQL e o SQL de criar usuário, tudo com prévia e sem conectar em banco.",
   "/ferramentas/perifericos": "No NordTool para Windows, os mouses, teclados e aparelhos de som ligados, por onde e se cada um funciona, só olhando.",
   "/ferramentas/processos": "No NordTool para Windows, os programas abertos com uma frase do que cada um é, a memória e o processador, só olhando.",
-  "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, só olhando.",
+  "/ferramentas/monitores": "No NordTool para Windows, a resolução, a frequência e a escala de cada monitor e o que ele aceita, e a troca que volta sozinha se você não confirmar.",
   "/ferramentas/integracoes": "O Defender, o acesso guardado no cofre do Windows e os links que sua conta deu a assistentes, num lugar só.",
   "/ferramentas/velocidade-disco": "Mede quanto o disco grava e lê por segundo, com um arquivo de teste que some no fim.",
   "/ferramentas/limpeza": "Mostra item a item os temporários e caches da conta e manda para a Lixeira só o que você marcar.",
@@ -987,7 +987,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       { titulo: "Cada monitor", texto: "A tela mostra o nome, qual é o principal, a resolução, a frequência e a escala de cada monitor, e um desenho da posição quando há mais de um. Funciona só no NordTool para Windows." },
       { titulo: "Avisos", texto: "Quando o monitor aceita mais do que está usando, a tela avisa: resolução abaixo da do próprio monitor deixa a imagem borrada, e mais Hz deixa o movimento mais suave." },
-      { titulo: "Só olha", texto: "Nada é trocado daqui por enquanto. Para mudar agora, use Configurações do Windows → Sistema → Tela." },
+      { titulo: "Trocar", texto: "Escolha o modo e aperte Trocar. O novo modo vale até você apertar Manter; sem isso, volta sozinho em 15 segundos, por exemplo se a tela ficar preta." },
       ajudaNoCanto("Monitores"),
     ],
   },

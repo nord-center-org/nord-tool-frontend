@@ -1,9 +1,11 @@
 //! Painel de monitores, parte 1 (SPEC-40 E106). O exe pergunta ao Windows quais monitores estão ligados à área de
 //! trabalho: o nome, a placa de vídeo, qual é o principal, a posição, a resolução, a frequência, a escala e a lista
 //! das resoluções e frequências que cada um aceita. Só lê (`sistema.ler`): nada é trocado. O que vira texto e o que
-//! fica em destaque a tela decide (utils/monitores.ts).
+//! fica em destaque a tela decide (utils/monitores.ts). Parte 2: trocar com segurança, no submódulo `troca`.
 
-use serde::Serialize;
+pub mod troca;
+
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::ponte;
@@ -11,7 +13,7 @@ use crate::ponte;
 pub const MODULO: &str = "monitores";
 pub const MAX_MODOS: usize = 400;
 
-#[derive(Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct Modo { pub largura: u32, pub altura: u32, pub frequencia: u32 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]
@@ -155,8 +157,8 @@ mod testes {
     }
 
     #[test]
-    fn monitores_so_tem_a_permissao_de_ler_o_sistema() {
+    fn monitores_le_e_troca_o_modo() {
         let m = ponte::CATALOGO.modulos.get(MODULO).expect("módulo monitores no ponte.json");
-        assert_eq!((m.etapa.as_str(), m.permissoes.clone()), ("E106", vec!["sistema.ler".to_string()]));
+        assert_eq!((m.etapa.as_str(), m.permissoes.clone()), ("E106", vec!["sistema.ler".to_string(), "sistema.alterar".to_string()]));
     }
 }

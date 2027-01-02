@@ -1,6 +1,7 @@
 /**
  * Painel de monitores, parte 1 (SPEC-40 E106): confere o que o Exe devolve (src-tauri/src/monitores.rs) e diz em
- * palavras simples como cada monitor está e o que ele aceita. Só lê: nada é trocado.
+ * palavras simples como cada monitor está e o que ele aceita. Parte 2: a troca com segurança, que volta sozinha se a
+ * pessoa não confirmar (`lerTroca`).
  */
 export interface Modo { largura: number; altura: number; frequencia: number }
 export interface Monitor {
@@ -69,3 +70,16 @@ export function desenho(lista: Monitor[]): { x: number; y: number; w: number; h:
     ? { x: m.x, y: m.y, w: m.atual.altura, h: m.atual.largura }
     : { x: m.x, y: m.y, w: m.atual.largura, h: m.atual.altura }));
 }
+
+/** Parte 2: a troca que espera a confirmação, como o Exe devolve. */
+export interface Troca { dispositivo: string; antes: Modo; novo: Modo; segundos: number }
+
+export function lerTroca(v: unknown): Troca | null {
+  const x = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const antes = modo(x.antes), novo = modo(x.novo), segundos = num(x.segundos);
+  return antes && novo && segundos > 0 && segundos <= 60 ? { dispositivo: texto(x.dispositivo), antes, novo, segundos } : null;
+}
+
+/** A chave de um modo na lista de escolha ("1920x1080@60") e o caminho de volta. */
+export const chaveModo = (m: Modo) => `${m.largura}x${m.altura}@${m.frequencia}`;
+export const modoDaChave = (lista: Modo[], chave: string) => lista.find(m => chaveModo(m) === chave) ?? null;
