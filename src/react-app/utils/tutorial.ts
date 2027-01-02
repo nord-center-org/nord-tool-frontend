@@ -811,6 +811,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Abrir", texto: "Abrir arquivo pega um arquivo de texto ou código de até 5 MB. O editor descobre a codificação (UTF-8 ou a dos arquivos antigos do Windows) e o fim de linha, e grava igual." },
       { titulo: "Editar", texto: "Tab recua as linhas escolhidas e Shift+Tab volta. Ctrl+F abre Achar e trocar. Quebrar linhas ajuda com textos compridos." },
       { titulo: "Gravar", texto: "Gravar escreve no próprio arquivo, quando o aparelho deixa. Baixar cópia salva um arquivo novo. Se algum caractere não couber na codificação, o editor avisa antes." },
+      { titulo: "VS Code", texto: "No NordTool para Windows com o VS Code instalado, escreva a pasta do projeto e aperte Abrir no VS Code para abrir o projeto inteiro." },
       ajudaNoCanto("Editor de código"),
     ],
   },

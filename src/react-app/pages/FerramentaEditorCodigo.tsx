@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as EventoTecla } from "react";
 import { Code2, Download, FilePlus2, FolderOpen, Replace, Save, Search, WrapText } from "lucide-react";
 
+import AbrirNoVsCode from "@/react-app/components/AbrirNoVsCode";
 import { baixarArquivo } from "@/react-app/utils/baixarArquivo";
 import {
   LIMITE_BYTES, achar, codificar, decodificar, detectar, fimDeLinha, linguagem, linhaColuna, paraEditar, paraGravar, recuar, trocarTodos,
@@ -97,6 +98,7 @@ export default function FerramentaEditorCodigo() {
         <button type="button" onClick={() => void abrir()} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-700"><FolderOpen className="h-4 w-4" />Abrir arquivo</button>
       </div>
       <p className="text-xs text-slate-500">Para código e texto de até 5 MB. O arquivo é gravado na mesma codificação e no mesmo fim de linha em que veio, e só quando você manda gravar.</p>
+      <AbrirNoVsCode />
       {aberto && (
         <>
           <div className="flex flex-wrap items-center gap-1.5 text-xs">

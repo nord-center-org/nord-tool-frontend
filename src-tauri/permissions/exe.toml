@@ -266,3 +266,10 @@ commands.allow = ["teclado_ler", "teclado_aplicar", "teclado_desfazer"]
 identifier = "allow-botoes"
 description = "Lê e grava as regras dos botões laterais e do meio do mouse por programa e liga ou desliga o gancho que troca esses botões por um atalho de teclado."
 commands.allow = ["botoes_ler", "botoes_salvar"]
+
+# Editor de código, parte 2 (SPEC-40 E099): abrir a pasta do projeto no VS Code instalado.
+
+[[permission]]
+identifier = "allow-vscode"
+description = "Diz se o VS Code está instalado e abre uma pasta que existe nele, procurando o Code.exe só onde o instalador da Microsoft o põe."
+commands.allow = ["vscode_instalado", "vscode_abrir"]
