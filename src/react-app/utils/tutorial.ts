@@ -880,6 +880,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
     passos: [
       { titulo: "Fixar", texto: "Busque um programa do menu Iniciar e toque em Fixar. Cabem até 8, e as setas trocam a ordem." },
       { titulo: "Na área de trabalho", texto: "Toque em Pôr na área de trabalho. A dock fica por baixo das outras janelas; arraste para onde quiser e tire pelo X." },
+      { titulo: "Grupos", texto: "Nas abas Grupo 1 a 4, dê um nome, fixe os programas e ponha cada grupo na área de trabalho, numa janelinha própria." },
       ajudaNoCanto("Dock"),
     ],
   },

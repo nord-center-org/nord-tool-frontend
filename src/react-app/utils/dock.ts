@@ -2,11 +2,22 @@
 import type { ProgramaDoWindows } from "./paleta.ts";
 
 export const MAX_FIXADOS = 8;
-export const chaveDock = (conta: number) => `nordtool:dock:${conta}`;
+export const MAX_GRUPOS = 4;
+/** A dock é a lista 0; os grupos de ícones com nome (parte 2) são as listas 1 a 4. */
+export const chaveDock = (conta: number, grupo = 0) => (grupo > 0 ? `nordtool:dock:${conta}:grupo:${grupo}` : `nordtool:dock:${conta}`);
+export const chaveNomeGrupo = (conta: number, grupo: number) => `nordtool:dock:${conta}:grupo:${grupo}:nome`;
 
-export function lerFixados(armazenamento: Pick<Storage, "getItem">, conta: number): ProgramaDoWindows[] {
+export function lerNomeGrupo(armazenamento: Pick<Storage, "getItem">, conta: number, grupo: number): string {
+  try { return (armazenamento.getItem(chaveNomeGrupo(conta, grupo)) ?? "").slice(0, 40) || `Grupo ${grupo}`; } catch { return `Grupo ${grupo}`; }
+}
+
+export function guardarNomeGrupo(armazenamento: Pick<Storage, "setItem">, conta: number, grupo: number, nome: string): void {
+  try { armazenamento.setItem(chaveNomeGrupo(conta, grupo), nome.trim().slice(0, 40)); } catch { /* segue na tela */ }
+}
+
+export function lerFixados(armazenamento: Pick<Storage, "getItem">, conta: number, grupo = 0): ProgramaDoWindows[] {
   try {
-    const v: unknown = JSON.parse(armazenamento.getItem(chaveDock(conta)) ?? "[]");
+    const v: unknown = JSON.parse(armazenamento.getItem(chaveDock(conta, grupo)) ?? "[]");
     if (!Array.isArray(v)) return [];
     const vistos = new Set<string>();
     return v.filter((p): p is ProgramaDoWindows => !!p && typeof p.nome === "string" && typeof p.caminho === "string" && /\.lnk$/i.test(p.caminho))
@@ -15,8 +26,8 @@ export function lerFixados(armazenamento: Pick<Storage, "getItem">, conta: numbe
   } catch { return []; }
 }
 
-export function guardarFixados(armazenamento: Pick<Storage, "setItem">, conta: number, lista: ProgramaDoWindows[]): void {
-  try { armazenamento.setItem(chaveDock(conta), JSON.stringify(lista.slice(0, MAX_FIXADOS))); } catch { /* sem espaço: segue na tela */ }
+export function guardarFixados(armazenamento: Pick<Storage, "setItem">, conta: number, lista: ProgramaDoWindows[], grupo = 0): void {
+  try { armazenamento.setItem(chaveDock(conta, grupo), JSON.stringify(lista.slice(0, MAX_FIXADOS))); } catch { /* sem espaço: segue na tela */ }
 }
 
 /** Fixa ou solta um programa; devolve a lista nova ou o motivo de recusa. */
