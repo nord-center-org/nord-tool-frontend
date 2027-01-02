@@ -219,7 +219,7 @@ export default function GamesControlePage() {
   }
 
   return (
-    <div data-gamepad-proprio className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-denso style={{ touchAction: "none" }} onPointerDown={() => som.destravar()} onTouchStart={() => som.destravar()}>
+    <div data-joystick-campo data-gamepad-proprio className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-denso style={{ touchAction: "none" }} onPointerDown={() => som.destravar()} onTouchStart={() => som.destravar()}>
       {!vistaCheia && <header className="flex items-center gap-3 px-4 py-3" style={{ boxShadow: `inset 0 -3px 0 ${cor}` }}>
         {eu && <AvatarCorpo config={lerAvatar(eu.avatar, eu.idUsuario)} altura={48} acao={resultado?.venceu ? "vitoria" : "parado"} />}
         <div className="min-w-0 flex-1">
@@ -276,7 +276,7 @@ export default function GamesControlePage() {
         )}
       </main>
 
-      {(cfgToque.naTela === "sempre" || cfgToque.naTela !== "nunca" && entradaAtiva !== "gamepad") && conexao !== "fechada" && !(partidaEsp?.jogo === "domino" && verJogo && fase !== "lobby") && (
+      {(cfgToque.naTela === "sempre" || cfgToque.naTela !== "nunca" && (entradaAtiva !== "gamepad" || flutuante && navigator.maxTouchPoints>0)) && conexao !== "fechada" && !(partidaEsp?.jogo === "domino" && verJogo && fase !== "lobby") && (
         <div className={flutuante ? "pointer-events-none absolute inset-0 z-10" : vistaCheia ? "pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-10" : undefined}>
           {!vistaCheia && !flutuante && <p className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-white/50" aria-label="O que o controle está mandando">
             Mandando:
@@ -286,7 +286,7 @@ export default function GamesControlePage() {
             <span className={`rounded px-1.5 ${sinal.a ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>A</span>
             <span className={`rounded px-1.5 ${sinal.b ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>B</span>
           </p>}
-          <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto={flutuante} />
+          <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto={flutuante} dormindo={cfgToque.naTela==="auto"&&entradaAtiva==="gamepad"} />
         </div>
       )}
       {painel && <PainelControles soToque onFechar={() => setPainel(false)} acoesGerais={vistaCheia ? <section className="space-y-3">

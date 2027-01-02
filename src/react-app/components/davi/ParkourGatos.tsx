@@ -4,6 +4,9 @@ import { CircleHelp, Gamepad2, Minus, Plus } from "lucide-react";
 import Joystick from "./Joystick";
 import Tour, { type PassoTour } from "./Tour";
 import { lerEntrada, useControles } from "./controles";
+import {entradaAtual} from "@/react-app/utils/games/entradaAtiva";
+import {useEntradaAtiva} from "@/react-app/hooks/useEntradaAtiva";
+import {useConfigControles} from "../games/entrada/useConfigControles";
 import {
   desenharArranhadores, desenharBola, desenharCenario, desenharCorda, desenharGato, desenharMarcador, desenharParticulas, desenharPorta,
   desenharRato, passoParticulas, type Particula,
@@ -93,11 +96,13 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
   const canvas = useRef<HTMLCanvasElement>(null);
   const estado = useRef<Estado>(criarEstado());
   const cenario = useRef<HTMLCanvasElement | null>(null);
-  const controles = useControles(true);
+  const modalidade=useEntradaAtiva(),cfg=useConfigControles();
   const [, setTick] = useState(0);
   const [selecionado, setSelecionado] = useState<{ i: number; fala: string } | null>(null);
   const [tour, setTour] = useState(false);
+  const controles = useControles(!tour,canvas);
   const [toque] = useState(() => typeof window !== "undefined" && (window.matchMedia?.("(pointer: coarse)").matches || window.innerWidth < 768));
+  const touchAtivo=cfg.naTela==="sempre"||(cfg.naTela==="auto"&&(modalidade?modalidade==="touch":toque));
   const ultimaInteracao = useRef(0);
   const vista = toque ? VISTA_CELULAR : LARGURA;
   const camera = useRef(0);
@@ -250,7 +255,12 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
       const focoX = focoTour.current?.x ?? jogador?.corpo.x ?? camera.current + vista / 2;
       const alvoCam = Math.max(0, Math.min(LARGURA - vista, focoX - vista / 2));
       camera.current += (alvoCam - camera.current) * Math.min(1, dt * 5);
-      if (jogador && naPorta && controles.current.interagir !== interagirVisto) onJogar(jogador.pelagem);
+      if(controles.current.interagir!==interagirVisto){
+        if(jogador&&naPorta)onJogar(jogador.pelagem);
+        else if(e.gatos.length&&entradaAtual()==="gamepad"&&document.activeElement===canvas.current){
+          e.controlado=(e.controlado+1)%e.gatos.length;e.ultimoComando=t;
+        }
+      }
       interagirVisto = controles.current.interagir;
 
       // ---------- desenho ----------
@@ -403,7 +413,7 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
     <div className="relative" data-denso>
       <div className="relative overflow-hidden rounded-2xl border-4 border-slate-900 bg-white shadow-[6px_6px_0_#0f172a]" style={{ aspectRatio: `${vista} / ${ALTURA}` }}>
         <canvas ref={canvas} width={vista} height={ALTURA} className="block h-full w-full touch-none" style={{ imageRendering: "pixelated" }}
-          onPointerDown={baixo} onPointerMove={mover} onPointerUp={cima} onPointerCancel={cima}
+          tabIndex={0} data-gamepad-proprio data-gamepad-foco onPointerDown={baixo} onPointerMove={mover} onPointerUp={cima} onPointerCancel={cima}
           role="img" aria-label="Puleiro dos gatinhos: gatos andando, bolinhas, cordinhas, arranhadores e ratos" />
 
         {gSel && posSel && (
@@ -464,13 +474,14 @@ export default function ParkourGatos({ onJogar, pelagemInicial }: ParkourProps) 
 
         {tour && <Tour passos={passos} paraTela={paraTela} onFoco={focar} onFechar={() => { focoTour.current = null; setTour(false); }} />}
       </div>
-      {toque && (
-        <div className="relative mt-3 h-28 rounded-2xl border-4 border-slate-900 bg-indigo-100 shadow-[4px_4px_0_#0f172a]" aria-label="Controles">
-          <Joystick controles={controles} />
+      {touchAtivo && (
+        <div data-joystick-campo className="relative mt-3 h-28 rounded-2xl border-4 border-slate-900 bg-indigo-100 shadow-[4px_4px_0_#0f172a]" aria-label="Controles">
+          <Joystick controles={controles} arena={cfg.estilo==="analogico"&&cfg.baseAnalogico==="dinamica"} interagir />
           <p className="pointer-events-none absolute inset-x-28 top-1/2 -translate-y-1/2 text-center font-['Press_Start_2P'] text-[7px] leading-4 text-indigo-400">arraste as bolinhas com o dedo</p>
         </div>
       )}
-      {!toque && (
+      {!touchAtivo && modalidade==="gamepad" && <p className="mt-3 text-center text-xs font-bold text-slate-600">Foque o puleiro · analógico/D-pad move · A pula · B troca de gato ou entra na porta · Start devolve o foco aos menus</p>}
+      {!touchAtivo && modalidade!=="gamepad" && (
         <p className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-semibold text-slate-500">
           {[["A", "D", "andar"], ["W", "Espaço", "pular"], ["S", "descer"], ["E", "jogar na porta"]].map(l => (
             <span key={l.join()} className="inline-flex items-center gap-1">

@@ -252,3 +252,10 @@
   .jogando.mostrar-controle.gamepad-conectado .palco > #toque.ng-ps2-shell[data-joystick-dinamico]:not([hidden]){display:block;opacity:0;}
   .jogando.gamepad-conectado #toque.ng-ps2-shell[data-joystick-dinamico] button{pointer-events:none;}
 }
+/* No mouse/gamepad a zona fica invisível e deixa o canvas receber cliques; primeiro toque a acorda. */
+.ng-touch-shell[data-flutuante][data-dormindo]{opacity:0;pointer-events:none}
+.ng-touch-shell[data-flutuante][data-dormindo] .ng-touch-dpad,
+.ng-touch-shell[data-flutuante][data-dormindo] .ng-pad-face{pointer-events:none}
+
+/* touch-action must be declared on the original canvas ancestor before the first pointerdown. */
+[data-joystick-campo]:has(.ng-touch-shell[data-flutuante]){touch-action:none}
