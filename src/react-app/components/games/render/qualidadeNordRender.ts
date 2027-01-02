@@ -31,6 +31,9 @@ export function nivelPorQuadros(quadrosMs: readonly number[]): NivelQualidade {
 export interface Armazenamento { getItem(chave: string): string | null; setItem(chave: string, valor: string): void }
 
 const PREFIXO = "nordgames:qualidade:";
+/** Preferência explícita da página: permite aplicar do painel à arena sem leituras de storage por quadro. */
+type Preferencia = NivelQualidade | null;
+const preferencias = new Map<string, { nivel: Preferencia }>();
 /** Chave curta do aparelho: tela e navegador, sem nada da conta. */
 export function chaveAparelho(ua: string, largura: number, altura: number, dpr: number): string {
   let h = 2166136261;
@@ -61,6 +64,21 @@ export function salvarEscolha(armazenamento: Armazenamento | null, chave: string
   try { armazenamento?.setItem(chave, JSON.stringify(escolha)); } catch { /* sem armazenamento: vale só nesta partida */ }
 }
 
+/** Configura o aparelho atual. O automático recomeça o diagnóstico, inclusive após recarregar. */
+export function configurarQualidade(armazenamento: Armazenamento | null, chave: string, nivel: Preferencia) {
+  preferencias.set(chave, { nivel });
+  salvarEscolha(armazenamento, chave, nivel === null
+    ? { nivel: "media", manual: false, pendente: true }
+    : { nivel, manual: true });
+}
+
+export function preferenciaQualidade(armazenamento: Armazenamento | null, chave: string): Preferencia {
+  const local = preferencias.get(chave);
+  if (local) return local.nivel;
+  const salvo = lerEscolha(armazenamento, chave);
+  return salvo?.manual ? salvo.nivel : null;
+}
+
 /**
  * Controle do nível de um aparelho. Sem escolha salva, começa em Média, mede os 3 primeiros segundos e decide.
  * Escolha manual (inclusive Ultra) vale até a pessoa voltar para o automático.
@@ -69,6 +87,7 @@ export class ControleQualidade {
   private medidos: number[] = [];
   private decorrido = 0;
   private decidido: boolean;
+  private ultimaPreferencia: { nivel: Preferencia } | undefined;
   nivel: NivelQualidade;
   manual: boolean;
   private readonly armazenamento: Armazenamento | null;
@@ -77,7 +96,11 @@ export class ControleQualidade {
   private readonly janelaMs: number;
   constructor(armazenamento: Armazenamento | null, chave: string, aoMudar: (nivel: NivelQualidade) => void, janelaMs = 3000) {
     this.armazenamento = armazenamento; this.chave = chave; this.aoMudar = aoMudar; this.janelaMs = janelaMs;
-    const salvo = lerEscolha(armazenamento, chave);
+    const local = preferencias.get(chave);
+    this.ultimaPreferencia = local;
+    const persistido = lerEscolha(armazenamento, chave);
+    const salvo = local?.nivel ? { nivel: local.nivel, manual: true }
+      : local && persistido?.manual ? null : persistido;
     // Medição pendente recomeça em Média, para não medir o aparelho com o nível que estava antes.
     this.nivel = salvo && !salvo.pendente ? salvo.nivel : "media";
     this.manual = salvo?.manual ?? false;
@@ -89,12 +112,21 @@ export class ControleQualidade {
    * visível conta. Volta true quando decidiu o nível agora.
    */
   registrar(dtMs: number, visivel = true): boolean {
+    const preferencia = preferencias.get(this.chave);
+    if (preferencia && preferencia !== this.ultimaPreferencia) {
+      this.ultimaPreferencia = preferencia;
+      this.escolher(preferencia.nivel);
+      // Não use o quadro anterior à mudança para medir o novo perfil.
+      return false;
+    }
     if (this.decidido || !visivel || !Number.isFinite(dtMs) || dtMs <= 0) return false;
     this.decorrido += Math.min(dtMs, 1000);
     if (this.medidos.length < MAX_QUADROS) this.medidos.push(dtMs);
     if (this.decorrido < this.janelaMs) return false;
     this.decidido = true;
-    const nivel = nivelPorQuadros(this.medidos);
+    // A janela terminou: poucos quadros lentos são evidência de FPS baixo, não ausência de amostra.
+    const nivel = this.medidos.length < 10 && this.medidos.some(ms => ms > 33.4)
+      ? "baixa" : nivelPorQuadros(this.medidos);
     this.medidos = [];
     salvarEscolha(this.armazenamento, this.chave, { nivel, manual: false });
     if (nivel !== this.nivel) { this.nivel = nivel; this.aoMudar(nivel); }

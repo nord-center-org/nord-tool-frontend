@@ -16,6 +16,7 @@ import { iniciarLaco } from "../motor2d/laco";
 import { som } from "../audio/sintetizador";
 import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../entrada/entrada";
 import PainelControles from "../entrada/PainelControles";
+import SeletorQualidadeNordRender from "../render/SeletorQualidadeNordRender";
 import ControleVirtual from "../entrada/ControleVirtual";
 import VinculosLocais from "../entrada/VinculosLocais";
 import { useConfigControles } from "../entrada/useConfigControles";
@@ -560,6 +561,7 @@ export default function MolduraPartida({
             {abaAjustes==="video"&&<label className="grid gap-2">Escala da tela<select className="rounded-lg bg-slate-900 p-2 ring-1 ring-white/15" value={tamanho} onChange={e=>mudarMedida("tamanho",Number(e.target.value))}>
               <option value={100}>Preencher área disponível</option><option value={85}>85%</option><option value={65}>65%</option>
             </select></label>}
+            {abaAjustes==="video"&&<SeletorQualidadeNordRender/>}
             {abaAjustes==="video"&&ajusteVideoExtra}
             {(abaAjustes==="controles"||abaAjustes==="toque")&&<>
               {abaAjustes==="controles"&&<p className="text-xs text-white/70">{ajudaTeclado}</p>}

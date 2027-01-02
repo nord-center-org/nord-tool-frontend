@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { ControleQualidade, PERFIS, chaveAparelho, lerEscolha, nivelPorQuadros, type Armazenamento, type NivelQualidade } from "./qualidadeNordRender.ts";
+import { ControleQualidade, PERFIS, chaveAparelho, lerEscolha, nivelPorQuadros, configurarQualidade, preferenciaQualidade, type Armazenamento, type NivelQualidade } from "./qualidadeNordRender.ts";
 import { criarNordRender } from "./nordRender.ts";
 
 const memoria = (): Armazenamento & { dados: Map<string, string> } => { const dados = new Map<string, string>(); return { dados, getItem: k => dados.get(k) ?? null, setItem: (k, v) => { dados.set(k, v); } }; };
@@ -131,4 +131,48 @@ test("Ultra automático salvo é inválido e faz medir de novo a partir de Médi
   assert.equal(c.registrar(200), true, "mediu de novo");
   a.setItem(k, JSON.stringify({ nivel: "alta", manual: false, pendente: true }));
   assert.equal(new ControleQualidade(a, k, () => {}, 100).nivel, "media", "pendente recomeça em Média");
+});
+
+test("aparelho muito lento com seis quadros em três segundos não fica em Média", () => {
+  const a = memoria(), c = new ControleQualidade(a, "lento", () => {});
+  for (let i = 0; i < 5; i++) assert.equal(c.registrar(500), false);
+  assert.equal(c.registrar(500), true);
+  assert.equal(c.nivel, "baixa");
+  assert.deepEqual(lerEscolha(a, "lento"), { nivel: "baixa", manual: false });
+});
+
+test("preferência do painel vale na arena atual e na próxima, só neste aparelho", () => {
+  const a = memoria(), muda: NivelQualidade[] = [];
+  const c = new ControleQualidade(a, "painel-a", n => muda.push(n));
+  const outro = new ControleQualidade(a, "painel-b", () => {});
+  configurarQualidade(a, "painel-a", "ultra");
+  c.registrar(0); // Mesmo com a partida pausada.
+  assert.equal(c.nivel, "ultra");
+  assert.equal(outro.nivel, "media");
+  assert.equal(preferenciaQualidade(a, "painel-a"), "ultra");
+  assert.equal(new ControleQualidade(a, "painel-a", () => {}).nivel, "ultra");
+  configurarQualidade(a, "painel-a", null);
+  c.registrar(0);
+  assert.equal(c.nivel, "media");
+  assert.equal(c.manual, false);
+  for (let i = 0; i < 100; i++) c.registrar(40);
+  assert.deepEqual(muda, ["ultra", "media", "baixa"]);
+  assert.equal(preferenciaQualidade(a, "painel-a"), null);
+  assert.equal(new ControleQualidade(a, "painel-a", () => {}).nivel, "baixa");
+});
+
+test("preferência explícita ainda funciona sem localStorage", () => {
+  configurarQualidade(null, "painel-sem-storage", "alta");
+  assert.equal(preferenciaQualidade(null, "painel-sem-storage"), "alta");
+  assert.equal(new ControleQualidade(null, "painel-sem-storage", () => {}).nivel, "alta");
+  configurarQualidade(null, "painel-sem-storage", null);
+  assert.equal(new ControleQualidade(null, "painel-sem-storage", () => {}).nivel, "media");
+});
+
+test("voltar ao automático na sessão prevalece mesmo se o storage não aceitar gravação", () => {
+  const a = { getItem: () => JSON.stringify({ nivel: "ultra", manual: true }), setItem: () => { throw new Error("quota"); } };
+  configurarQualidade(a, "painel-quota", null);
+  const c = new ControleQualidade(a, "painel-quota", () => {});
+  assert.equal(c.manual, false);
+  assert.equal(c.nivel, "media");
 });
