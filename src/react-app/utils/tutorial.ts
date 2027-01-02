@@ -793,6 +793,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Colar e limpar", texto: "Cole o texto na caixa da esquerda. À direita aparece como vai sair: sem espaços a mais, sem caracteres escondidos e, se quiser, com as linhas cortadas do PDF juntas." },
       { titulo: "Copiar", texto: "Copiar limpo leva só o texto. Copiar formatado aparece quando o texto veio com negrito, listas e cores, e leva a formatação junto." },
       { titulo: "Atalhos de texto", texto: "Guarde frases prontas com um atalho, como ;end para o endereço da obra. Escrito no texto colado, o atalho vira a frase; um clique no atalho copia a frase. Ficam só neste aparelho." },
+      { titulo: "Em qualquer programa", texto: "No NordTool para Windows, toque em Ligar e depois aperte Ctrl+Alt+Shift+V em qualquer programa. O texto copiado sai limpo com as opções desta tela." },
       ajudaNoCanto("Colar limpo"),
     ],
   },

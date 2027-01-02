@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-colar-limpo-atalho",
+    data: "2027-01-02",
+    titulo: "Colar limpo em qualquer programa",
+    texto: "No NordTool para Windows, ligue o atalho e aperte Ctrl+Alt+Shift+V para colar o texto copiado já limpo em qualquer programa.",
+    onde: { rotulo: "Colar limpo", caminho: "/ferramentas/colar-limpo" },
+  },
+  {
     id: "2027-01-02-clipboard-automatico",
     data: "2027-01-02",
     titulo: "Histórico do clipboard guarda sozinho no Windows",

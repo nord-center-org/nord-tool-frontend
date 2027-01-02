@@ -1,6 +1,7 @@
 import { useEffect, useState, type ClipboardEvent as EventoColar } from "react";
 import { ClipboardCheck, ClipboardPaste, Copy, Plus, Trash2, Type } from "lucide-react";
 
+import AtalhoColarLimpo from "@/react-app/components/AtalhoColarLimpo";
 import { sanitizarHtml } from "@/react-app/components/bloco/documento";
 import {
   LIMITE_TEXTO, PADRAO, expandir, guardarAtalhos, lerAtalhos, limpar, salvarAtalho, type Atalho, type Caixa, type Opcoes, type Quebras,
@@ -73,6 +74,7 @@ export default function FerramentaColarLimpo() {
         <label className="flex items-center gap-1"><input type="checkbox" checked={opcoes.aspas} onChange={e => setOpcoes(o => ({ ...o, aspas: e.target.checked }))} />Aspas e travessões simples</label>
         <label className="flex items-center gap-1"><input type="checkbox" checked={usarAtalhos} onChange={e => setUsarAtalhos(e.target.checked)} />Trocar atalhos</label>
       </div>
+      <AtalhoColarLimpo opcoes={opcoes} />
       {aviso && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{aviso}</p>}
       <section className="rounded-2xl border border-slate-200 bg-white p-3 text-xs shadow-sm">
         <h2 className="text-sm font-bold text-slate-700">Atalhos de texto ({atalhos.length})</h2>

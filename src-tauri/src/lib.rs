@@ -13,6 +13,7 @@ mod bandeja;
 mod botoes;
 mod clipvigia;
 mod cofre;
+mod colarlimpo;
 mod desinstalador;
 mod desinstalador_residuos;
 mod energia;
@@ -67,6 +68,8 @@ pub fn run() {
                             autoclique::alternar(app);
                         } else if acoes::e_de_acao(atalho) {
                             acoes::rodar_atalho(app, atalho);
+                        } else if colarlimpo::e_do_colar(atalho) {
+                            colarlimpo::colar(app);
                         } else {
                             bandeja::alternar(app);
                         }
@@ -82,6 +85,7 @@ pub fn run() {
             acoes::registrar(app.handle());
             botoes::registrar(app.handle());
             clipvigia::registrar(app.handle());
+            colarlimpo::registrar(app.handle());
             // A janela nasce escondida (tauri.conf); só fica na bandeja quando o Windows abriu o NordTool sozinho.
             if !std::env::args().any(|a| a == bandeja::ARG_BANDEJA) {
                 bandeja::mostrar(app.handle());
@@ -158,6 +162,8 @@ pub fn run() {
             clipvigia::clipvigia_salvar,
             clipvigia::clipvigia_pausar,
             clipvigia::clipvigia_pendentes,
+            colarlimpo::colarlimpo_ler,
+            colarlimpo::colarlimpo_salvar,
             projetos::projetos_listar,
             velocidade::velocidade_testar,
             limpeza::limpeza_listar,
