@@ -2,6 +2,7 @@
 //! que abrem um programa, uma pasta, um arquivo ou um site, ou digitam um texto pronto onde o cursor estiver. A
 //! lista fica em `acoes.json` nas configurações do NordTool. Passa pela ponte (módulo `acoes`, permissões `atalho`,
 //! `entrada` para digitar e `processos` para abrir) e cada atalho usado entra no registro.
+//! Parte 2: uma ação de abrir pode ter horário e dias da semana (`acoes_agenda.rs`), com ou sem atalho.
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -28,9 +29,12 @@ pub enum Acao {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Item {
-    atalho: String,
-    nome: String,
-    acao: Acao,
+    /// Vazio quando a ação só roda pela agenda (parte 2).
+    pub(crate) atalho: String,
+    pub(crate) nome: String,
+    pub(crate) acao: Acao,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) agenda: Option<crate::acoes_agenda::Agenda>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -57,6 +61,19 @@ pub fn validar(lista: &[Item], existe: impl Fn(&Path) -> bool) -> Result<(), Str
     let internos: Vec<Shortcut> = ["Alt+Space", "Super+Control+KeyT", "Control+Alt+KeyK"].iter().filter_map(|t| t.parse().ok()).collect();
     let mut vistos: Vec<Shortcut> = Vec::new();
     for i in lista {
+        if let Some(a) = &i.agenda {
+            crate::acoes_agenda::validar(a, &i.acao)?;
+        }
+        if i.atalho.is_empty() {
+            if i.agenda.is_none() {
+                return Err(format!("{} precisa de um atalho ou de um horário", i.nome));
+            }
+            if i.nome.trim().is_empty() || i.nome.chars().count() > 60 {
+                return Err("cada atalho precisa de um nome de até 60 letras".into());
+            }
+            validar_acao(&i.acao, &existe)?;
+            continue;
+        }
         let s = crate::bandeja::validar_atalho(&i.atalho)?;
         if internos.contains(&s) {
             return Err(format!("{} já é um atalho do NordTool", i.atalho));
@@ -68,20 +85,25 @@ pub fn validar(lista: &[Item], existe: impl Fn(&Path) -> bool) -> Result<(), Str
         if i.nome.trim().is_empty() || i.nome.chars().count() > 60 {
             return Err("cada atalho precisa de um nome de até 60 letras".into());
         }
-        match &i.acao {
-            Acao::Digitar { texto } if texto.is_empty() || texto.chars().count() > MAX_TEXTO => return Err(format!("o texto vai de 1 a {MAX_TEXTO} letras")),
-            Acao::Abrir { alvo } if !e_site(alvo) => {
-                let p = Path::new(alvo);
-                let ext = p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
-                if BLOQUEADAS.contains(&ext.as_str()) {
-                    return Err(format!("scripts e instaladores (.{ext}) não abrem por atalho"));
-                }
-                if !p.is_absolute() || !existe(p) {
-                    return Err(format!("não achei {alvo}"));
-                }
+        validar_acao(&i.acao, &existe)?;
+    }
+    Ok(())
+}
+
+fn validar_acao(acao: &Acao, existe: &impl Fn(&Path) -> bool) -> Result<(), String> {
+    match acao {
+        Acao::Digitar { texto } if texto.is_empty() || texto.chars().count() > MAX_TEXTO => return Err(format!("o texto vai de 1 a {MAX_TEXTO} letras")),
+        Acao::Abrir { alvo } if !e_site(alvo) => {
+            let p = Path::new(alvo);
+            let ext = p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
+            if BLOQUEADAS.contains(&ext.as_str()) {
+                return Err(format!("scripts e instaladores (.{ext}) não abrem por atalho"));
             }
-            _ => {}
+            if !p.is_absolute() || !existe(p) {
+                return Err(format!("não achei {alvo}"));
+            }
         }
+        _ => {}
     }
     Ok(())
 }
@@ -90,7 +112,7 @@ fn pasta(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     app.path().app_config_dir().map_err(|e| e.to_string())
 }
 
-fn ler(pasta: &Path) -> Vec<Item> {
+pub(crate) fn ler(pasta: &Path) -> Vec<Item> {
     std::fs::read_to_string(pasta.join(ARQUIVO)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
@@ -102,7 +124,7 @@ fn aplicar(app: &AppHandle, lista: &[Item]) -> Vec<Linha> {
     }
     let ligado = pasta(app).is_ok_and(|p| ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho").is_ok());
     lista.iter().map(|i| {
-        let s = crate::bandeja::validar_atalho(&i.atalho).ok();
+        let s = (!i.atalho.is_empty()).then(|| crate::bandeja::validar_atalho(&i.atalho).ok()).flatten();
         let valendo = ligado && s.is_some_and(|s| app.global_shortcut().register(s).is_ok());
         if valendo { v.push((s.expect("conferido acima"), i.clone())) }
         Linha { item: i.clone(), valendo }
@@ -113,6 +135,7 @@ fn aplicar(app: &AppHandle, lista: &[Item]) -> Vec<Linha> {
 pub fn registrar(app: &AppHandle) {
     if let Ok(p) = pasta(app) {
         aplicar(app, &ler(&p));
+        crate::acoes_agenda::ligar(p);
     }
 }
 
@@ -120,7 +143,7 @@ pub fn e_de_acao(apertado: &Shortcut) -> bool {
     VALENDO.lock().is_ok_and(|v| v.iter().any(|(s, _)| s == apertado))
 }
 
-fn rodar(p: &Path, i: &Item, origem: &str) -> Result<(), String> {
+pub(crate) fn rodar(p: &Path, i: &Item, origem: &str) -> Result<(), String> {
     ponte::exigir(&ponte::CATALOGO, p, MODULO, "atalho")?;
     match &i.acao {
         Acao::Abrir { alvo } => {
@@ -133,7 +156,8 @@ fn rodar(p: &Path, i: &Item, origem: &str) -> Result<(), String> {
             sistema::digitar(texto);
         }
     }
-    ponte::registrar(p, MODULO, "atalho", format!("Usou o atalho {} ({}) {origem}", i.atalho, i.nome), None)?;
+    let quem = if i.atalho.is_empty() { i.nome.clone() } else { format!("o atalho {} ({})", i.atalho, i.nome) };
+    ponte::registrar(p, MODULO, "atalho", format!("Usou {quem} {origem}"), None)?;
     Ok(())
 }
 
@@ -226,7 +250,7 @@ mod testes {
     use super::*;
 
     fn item(atalho: &str, acao: Acao) -> Item {
-        Item { atalho: atalho.into(), nome: "Teste".into(), acao }
+        Item { atalho: atalho.into(), nome: "Teste".into(), acao, agenda: None }
     }
 
     #[test]

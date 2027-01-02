@@ -3,6 +3,7 @@
 //! Toda função nova passa pela ponte segura da E007 (`ponte.rs`): permissão por módulo, registro e desfazer.
 
 mod acoes;
+mod acoes_agenda;
 mod admin;
 mod ajustes;
 mod analisador;
