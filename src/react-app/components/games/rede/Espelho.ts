@@ -16,7 +16,7 @@ type Enviar = (m: { t: string; [k: string]: unknown }) => void;
 const CONFIG_RTC: RTCConfiguration = { iceServers: [] };
 const temRtc = () => typeof RTCPeerConnection !== "undefined";
 
-interface Par { pc: RTCPeerConnection; canal: RTCDataChannel | null }
+interface Par { pc: RTCPeerConnection; canal: RTCDataChannel | null; idUsuario?: number }
 
 /** Lado da tela: uma conexão por celular. */
 export class TransmissorEspelho {
@@ -31,19 +31,19 @@ export class TransmissorEspelho {
   }
 
   /** Abre (ou reabre) a conexão direta com o celular da vaga. */
-  async conectar(vaga: number) {
+  async conectar(vaga: number, idUsuario?:number) {
     if (!temRtc()) return;
     this.desconectar(vaga);
     const pc = new RTCPeerConnection(CONFIG_RTC);
     const canal = pc.createDataChannel("quadros", { ordered: false, maxRetransmits: 0 });
-    const par: Par = { pc, canal };
+    const par: Par = { pc, canal, idUsuario };
     this.pares.set(vaga, par);
     canal.onmessage = m => {
-      if (!this.aoComando || typeof m.data !== "string" || m.data.length > 4096) return;
+      if (this.pares.get(vaga)!==par||!this.aoComando || typeof m.data !== "string" || m.data.length > 4096) return;
       try { this.aoComando(vaga, JSON.parse(m.data)); } catch { /* pacote quebrado: o próximo vem */ }
     };
     pc.onicecandidate = ev => {
-      if (ev.candidate) this.enviarSala({ t: "para", vaga, d: { k: "rtc", tipo: "ice", c: ev.candidate.toJSON() } });
+      if (ev.candidate&&this.pares.get(vaga)===par) this.enviarSala({ t: "para", vaga, destinoUsuario:idUsuario, d: { k: "rtc", tipo: "ice", c: ev.candidate.toJSON() } });
     };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "failed" || pc.connectionState === "closed") { canal.close(); par.canal = null; }
@@ -51,16 +51,16 @@ export class TransmissorEspelho {
     try {
       const oferta = await pc.createOffer();
       await pc.setLocalDescription(oferta);
-      this.enviarSala({ t: "para", vaga, d: { k: "rtc", tipo: "oferta", sdp: oferta.sdp } });
+      if(this.pares.get(vaga)===par)this.enviarSala({ t: "para", vaga, destinoUsuario:idUsuario, d: { k: "rtc", tipo: "oferta", sdp: oferta.sdp } });
     } catch {
-      this.desconectar(vaga);
+      if(this.pares.get(vaga)===par)this.desconectar(vaga);
     }
   }
 
   /** Resposta e candidatos que o celular mandou (mensagem "sinal" da sala). */
-  async receberSinal(vaga: number, d: unknown) {
+  async receberSinal(vaga: number, d: unknown, idUsuario?:number) {
     const par = this.pares.get(vaga);
-    if (!par || !d || typeof d !== "object") return;
+    if (!par || par.idUsuario!==idUsuario || !d || typeof d !== "object") return;
     const o = d as Record<string, unknown>;
     try {
       if (o.tipo === "resposta" && typeof o.sdp === "string") await par.pc.setRemoteDescription({ type: "answer", sdp: o.sdp });
@@ -78,23 +78,23 @@ export class TransmissorEspelho {
   }
 
   /** Início de partida: sempre pela sala (chega com certeza). */
-  partida(vaga: number, p: PartidaEspelho) {
-    this.enviarSala({ t: "para", vaga, d: { k: "partida", ...p } });
+  partida(vaga: number, p: PartidaEspelho, idUsuario?:number) {
+    this.enviarSala({ t: "para", vaga, destinoUsuario:idUsuario, d: { k: "partida", ...p } });
   }
 
   /**
    * Manda um quadro: direto se a conexão estiver aberta; senão pela sala, só 1 a cada {@code saltoSala} quadros e se
    * couber no limite da mensagem.
    */
-  quadro(vaga: number, q: QuadroEspelho, saltoSala = 3) {
+  quadro(vaga: number, q: QuadroEspelho, saltoSala = 3, idUsuario?:number) {
     const par = this.pares.get(vaga);
     const texto = JSON.stringify({ k: "quadro", ...q });
-    if (par?.canal?.readyState === "open" && par.canal.bufferedAmount < 512 * 1024) {
+    if (par?.idUsuario===idUsuario && par?.canal?.readyState === "open" && par.canal.bufferedAmount < 512 * 1024) {
       try { par.canal.send(texto); return; } catch { /* cai para a sala */ }
     }
     if (q.n % saltoSala !== 0 && q.m.fase === "jogando") return;
     if (texto.length > 46 * 1024) return;
-    this.enviarSala({ t: "para", vaga, d: { k: "quadro", ...q } });
+    this.enviarSala({ t: "para", vaga, destinoUsuario:idUsuario, d: { k: "quadro", ...q } });
   }
 
   fechar() {
