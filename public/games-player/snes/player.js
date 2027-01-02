@@ -79,12 +79,19 @@ function clearArray(a) {a.fill(0);}
         select:"ShiftLeft",start:"Enter",l1:"KeyD",r1:"KeyC"},
       emitir: (code, pressionado) => { if(mapa.has(code)) entradaDaFonte(mapa.get(code), pressionado, "gamepad"); },
       ativo: () => !!emu && !espectadorOnline && player.classList.contains("jogando") && !ajustes.open,
+      aoAbrirMenu:()=>{soltar();if(!ajustes.open)ajustes.showModal();},
+      aoAtividade:()=>{player.classList.add("gamepad-conectado");controleVirtual?.soltar();},
       aoReconhecer: conectado => {
         player.classList.toggle("gamepad-conectado", conectado);
         if (conectado && matchMedia("(any-pointer: coarse)").matches) controleVirtual?.soltar();
       },
     });
   }).catch(() => {});
+  player.addEventListener("pointerdown", e=>{
+    if(e.pointerType==="touch"&&player.classList.contains("gamepad-conectado")){
+      controleGamepad?.soltar();player.classList.remove("gamepad-conectado");
+    }
+  },true);
   window.addEventListener("pagehide", () => { controleVirtual?.soltar(); controleGamepad?.destruir(); });
   let controleVirtual;
   const fontes = Array.from({length:12},()=>new Set());
@@ -117,7 +124,7 @@ function clearArray(a) {a.fill(0);}
   }
   void import("./touch-controls.mjs").then(({ instalarControleVirtual }) => {
     controleVirtual = instalarControleVirtual({
-      caixa: el("controles"),
+      caixa: el("controles"), painel: ajustes.querySelector("[data-gamepad]")?.parentElement,
       ativo: () => !!emu && !espectadorOnline && player.classList.contains("mostrar-controle") && !el("controles").hidden && !ajustes.open
         && !(matchMedia("(any-pointer: coarse)").matches && player.classList.contains("gamepad-conectado")),
       emitir: (pos, ligado) => entradaDaFonte(pos, ligado, "toque"),
