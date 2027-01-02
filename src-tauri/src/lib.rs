@@ -3,6 +3,7 @@
 //! Toda função nova passa pela ponte segura da E007 (`ponte.rs`): permissão por módulo, registro e desfazer.
 
 mod admin;
+mod ajustes;
 mod analisador;
 mod arquivos;
 mod bandeja;
@@ -136,7 +137,10 @@ pub fn run() {
             desinstalador_residuos::desinstalador_limpar,
             inicializacao::inicializacao_listar,
             inicializacao::inicializacao_definir,
-            inicializacao::inicializacao_atrasar
+            inicializacao::inicializacao_atrasar,
+            ajustes::ajustes_listar,
+            ajustes::ajustes_aplicar,
+            ajustes::ajustes_desfazer
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

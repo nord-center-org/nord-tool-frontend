@@ -22,7 +22,8 @@
     "velocidade": { "etapa": "E054", "nome": "Teste de velocidade do disco", "permissoes": ["sistema.ler", "arq.escrever"] },
     "limpeza": { "etapa": "E029", "nome": "Limpeza de temporários", "permissoes": ["arq.ler", "arq.lixeira"] },
     "desinstalador": { "etapa": "E030", "nome": "Desinstalador", "permissoes": ["sistema.ler", "arq.lixeira", "admin"] },
-    "inicializacao": { "etapa": "E031", "nome": "Inicialização", "permissoes": ["sistema.ler", "sistema.alterar"] }
+    "inicializacao": { "etapa": "E031", "nome": "Inicialização", "permissoes": ["sistema.ler", "sistema.alterar"] },
+    "ajustes": { "etapa": "E033", "nome": "Ajustes do Windows", "permissoes": ["sistema.ler", "sistema.alterar"] }
   },
   "motores": []
 }

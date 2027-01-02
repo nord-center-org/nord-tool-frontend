@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-01-ajustes-windows",
+    data: "2027-01-01",
+    titulo: "Ajustes do Windows",
+    texto: "No NordTool para Windows, uma lista de ajustes da sua conta, como tirar anúncios do Iniciar e da tela de bloqueio, buscar só no computador e mostrar extensões, cada um com desfazer.",
+    onde: { rotulo: "Ajustes do Windows", caminho: "/ferramentas/ajustes-windows" },
+  },
+  {
     id: "2027-01-01-inicializacao",
     data: "2027-01-01",
     titulo: "Inicialização",
