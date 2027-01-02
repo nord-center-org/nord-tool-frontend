@@ -1,7 +1,7 @@
 import {
   Activity, AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, CirclePlay, ClipboardCheck, Clock, ClipboardList, Code2, Database, Dumbbell,
   FileCheck, FileSpreadsheet, FileStack, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LayoutGrid, ListChecks, LifeBuoy, Map, Megaphone,
-  BatteryCharging, BrushCleaning, Command, Keyboard, Repeat, Cpu, Disc3, Film, FolderKanban, FolderOpen, Gauge, HardDrive, HeartPulse, LayoutDashboard, Monitor, MonitorSmartphone, MousePointerClick, PackageMinus, Power, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, PlugZap, Ruler, Shapes, SlidersHorizontal, Timer, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
+  BatteryCharging, BrushCleaning, Command, Keyboard, Repeat, Cpu, Disc3, Film, FolderKanban, FolderOpen, Gauge, HardDrive, HeartPulse, LayoutDashboard, Monitor, MonitorSmartphone, Mouse, MousePointerClick, PackageMinus, Power, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, PlugZap, Ruler, Shapes, SlidersHorizontal, Timer, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -67,6 +67,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/atalhos-acoes", label: "Atalhos e ações", icon: Command, busca: "atalhos globais teclas de atalho hotkey autohotkey abrir programa pasta site digitar texto pronto modelo frase automação agendar horário agenda rotina exe" },
       { path: "/ferramentas/macros", label: "Macros", icon: Repeat, busca: "macro macros gravar repetir gravador tinytask macro recorder cliques atalhos automação mouse teclado exe" },
       { path: "/ferramentas/remapear-teclado", label: "Remapear o teclado", icon: Keyboard, busca: "remapear teclado trocar tecla caps lock ctrl desligar tecla insert sharpkeys powertoys keyboard manager scancode exe" },
+      { path: "/ferramentas/botoes-mouse", label: "Botões do mouse", icon: Mouse, busca: "botões do mouse botao lateral meio por programa atalho x-mouse button control logitech options camadas exe" },
       { path: "/ferramentas/auto-click", label: "Auto click", icon: MousePointerClick, busca: "auto click autoclick clicar tocar sozinho toque automático repetir deslizar gesto macro automação celular android apk autoclicker clicador mouse windows atalho ctrl alt k exe" },
       { path: "/ferramentas/wifi", label: "Analisador de Wi-Fi", icon: Wifi, busca: "wifi wi-fi rede sem fio sinal canal interferência roteador internet lenta windows exe" },
       { path: "/ferramentas/fixar-topo", label: "Fixar no topo", icon: Pin, busca: "fixar janela no topo sempre visível por cima atalho win ctrl t exe" },

@@ -87,6 +87,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/inicializacao": "Mostra o que abre junto com o Windows, em palavras simples, e liga ou desliga cada item.",
   "/ferramentas/ajustes-windows": "Ajustes da sua conta no Windows, como tirar anúncios e mostrar extensões, cada um com desfazer.",
   "/ferramentas/zonas-janela": "Arruma as janelas abertas em metades, colunas ou quartos do monitor que você escolher, e guarda áreas de trabalho que abrem tudo já arrumado.",
+  "/ferramentas/botoes-mouse": "Faz os botões laterais e o do meio do mouse mandarem atalhos, por programa.",
   "/ferramentas/remapear-teclado": "Troca teclas do teclado inteiro, como Caps Lock virar Ctrl, com backup e desfazer.",
   "/ferramentas/macros": "Grava cliques e atalhos e repete quantas vezes você quiser, sem gravar letras soltas.",
   "/ferramentas/atalhos-acoes": "Cria atalhos de teclado que valem em qualquer programa para abrir algo ou digitar um texto pronto.",
@@ -859,6 +860,14 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Arrumar", texto: "Arrumar põe cada janela na sua zona, sem a barra de tarefas. Janela maximizada volta ao normal antes." },
       { titulo: "Áreas de trabalho", texto: "Com as janelas escolhidas, dê um nome e salve como área. Depois, Abrir abre os programas que estiverem fechados e põe cada um na sua zona." },
       ajudaNoCanto("Zonas de janela"),
+    ],
+  },
+  "/ferramentas/botoes-mouse": {
+    titulo: "Botões do mouse",
+    passos: [
+      { titulo: "Regras", texto: "Em Nova regra, escolha o programa (ou todos), o botão e o atalho que ele manda, ou Nada para desligar o botão." },
+      { titulo: "Ligar", texto: "Marque Ligado e Salvar. A regra do programa da frente ganha da regra de todos." },
+      ajudaNoCanto("Botões do mouse"),
     ],
   },
   "/ferramentas/remapear-teclado": {
