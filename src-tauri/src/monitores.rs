@@ -1,8 +1,10 @@
 //! Painel de monitores, parte 1 (SPEC-40 E106). O exe pergunta ao Windows quais monitores estão ligados à área de
 //! trabalho: o nome, a placa de vídeo, qual é o principal, a posição, a resolução, a frequência, a escala e a lista
 //! das resoluções e frequências que cada um aceita. Só lê (`sistema.ler`): nada é trocado. O que vira texto e o que
-//! fica em destaque a tela decide (utils/monitores.ts). Parte 2: trocar com segurança, no submódulo `troca`.
+//! fica em destaque a tela decide (utils/monitores.ts). Parte 2: trocar com segurança, no submódulo `troca`;
+//! parte 3: perfis por monitor, em `perfis`.
 
+pub mod perfis;
 pub mod troca;
 
 use serde::{Deserialize, Serialize};

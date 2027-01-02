@@ -72,14 +72,33 @@ export function desenho(lista: Monitor[]): { x: number; y: number; w: number; h:
 }
 
 /** Parte 2: a troca que espera a confirmação, como o Exe devolve. */
-export interface Troca { dispositivo: string; antes: Modo; novo: Modo; segundos: number }
+export interface Troca { dispositivo: string; antes: Modo; novo: Modo; segundos: number; monitores: number; faltaram: number }
 
 export function lerTroca(v: unknown): Troca | null {
   const x = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const antes = modo(x.antes), novo = modo(x.novo), segundos = num(x.segundos);
-  return antes && novo && segundos > 0 && segundos <= 60 ? { dispositivo: texto(x.dispositivo), antes, novo, segundos } : null;
+  return antes && novo && segundos > 0 && segundos <= 60 ? { dispositivo: texto(x.dispositivo), antes, novo, segundos, monitores: Math.max(1, num(x.monitores)), faltaram: Math.max(0, num(x.faltaram)) } : null;
 }
 
 /** A chave de um modo na lista de escolha ("1920x1080@60") e o caminho de volta. */
 export const chaveModo = (m: Modo) => `${m.largura}x${m.altura}@${m.frequencia}`;
 export const modoDaChave = (lista: Modo[], chave: string) => lista.find(m => chaveModo(m) === chave) ?? null;
+
+/** Parte 3: os perfis guardados, com o modo de cada monitor. */
+export interface Perfil { nome: string; itens: { dispositivo: string; monitor: string; modo: Modo }[] }
+
+export function lerPerfis(v: unknown): Perfil[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap(p => {
+    const x = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
+    const itens = (Array.isArray(x.itens) ? x.itens : []).flatMap(i => {
+      const y = (i && typeof i === "object" ? i : {}) as Record<string, unknown>;
+      const m = modo(y.modo);
+      return m ? [{ dispositivo: texto(y.dispositivo), monitor: texto(y.monitor) || "Monitor", modo: m }] : [];
+    });
+    return texto(x.nome) && itens.length ? [{ nome: texto(x.nome), itens }] : [];
+  });
+}
+
+/** "Jogo: 1920 × 1080 a 144 Hz e 1280 × 720 a 60 Hz". */
+export const resumoPerfil = (p: Perfil) => `${p.nome}: ${p.itens.map(i => rotuloModo(i.modo)).join(" e ")}`;
