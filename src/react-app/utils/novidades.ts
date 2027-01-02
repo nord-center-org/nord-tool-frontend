@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-zonas-janela",
+    data: "2027-01-02",
+    titulo: "Zonas de janela",
+    texto: "No NordTool para Windows, escolha um desenho (metades, colunas ou quartos) e qual janela vai em cada zona, e ele arruma tudo no monitor escolhido.",
+    onde: { rotulo: "Zonas de janela", caminho: "/ferramentas/zonas-janela" },
+  },
+  {
     id: "2027-01-01-ajustes-windows",
     data: "2027-01-01",
     titulo: "Ajustes do Windows",

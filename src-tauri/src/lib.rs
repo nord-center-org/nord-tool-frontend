@@ -28,6 +28,7 @@ mod monitores;
 mod projetos;
 mod velocidade;
 mod wifi;
+mod zonas;
 mod topo;
 
 pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
@@ -140,7 +141,10 @@ pub fn run() {
             inicializacao::inicializacao_atrasar,
             ajustes::ajustes_listar,
             ajustes::ajustes_aplicar,
-            ajustes::ajustes_desfazer
+            ajustes::ajustes_desfazer,
+            zonas::zonas_janelas,
+            zonas::zonas_monitores,
+            zonas::zonas_aplicar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

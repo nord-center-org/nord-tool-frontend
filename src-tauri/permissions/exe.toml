@@ -209,3 +209,10 @@ commands.allow = ["inicializacao_listar", "inicializacao_definir", "inicializaca
 identifier = "allow-ajustes"
 description = "Lê e muda só os ajustes da lista fechada, todos da conta da pessoa (extensões, arquivos ocultos, anúncios, Bing na busca e privacidade), guardando o valor de antes para o desfazer."
 commands.allow = ["ajustes_listar", "ajustes_aplicar", "ajustes_desfazer"]
+
+# Zonas de janela, parte 1 (SPEC-40 E043): lista janelas e monitores e põe cada janela escolhida numa zona.
+
+[[permission]]
+identifier = "allow-zonas"
+description = "Lista as janelas abertas e as áreas úteis dos monitores e muda a posição e o tamanho só das janelas que a pessoa escolheu, conferindo antes que cada uma ainda é do mesmo programa."
+commands.allow = ["zonas_janelas", "zonas_monitores", "zonas_aplicar"]
