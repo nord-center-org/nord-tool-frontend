@@ -20,7 +20,7 @@ export default function GuiaBombas({ modo, solo, vagas, campanha = false }: { ca
   const objetivo = campanha ? "Restaure a energia das três regiões em 9 fases. Derrote os inimigos com bombas e entre no portal verde. Cada terceira fase tem um chefe. Todos jogam juntos; cuidado, as bombas atingem aliados." : solo
     ? modo === "moedas" ? "Encontre 10 moedas antes de 2 minutos. Você vence assim que completar a meta." : "Exploda todas as caixas antes do tempo, sem cair."
     : modo === "moedas" ? "Termine os 2 minutos com mais moedas. Ao cair, perde até 3 e volta em 3 segundos."
-      : modo === "times" ? "P1, P3, P5 e P7 contra P2, P4, P6 e P8. Deixe apenas seu time de pé. As explosões também atingem aliados."
+      : modo === "times" ? "O time das vagas ímpares enfrenta o das vagas pares. Deixe apenas seu time de pé. As explosões também atingem aliados."
         : "Seja o último de pé. Ganhe as rodadas necessárias para vencer a partida.";
   return (
     <div className="space-y-5">
