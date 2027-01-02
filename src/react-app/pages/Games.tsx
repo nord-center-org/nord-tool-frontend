@@ -16,6 +16,9 @@ import CapaJogo from "@/react-app/components/games/central/CapaJogo";
 import { CORES_JOGADORES, avatarDaVaga } from "@/react-app/components/games/central/sprites";
 import FichaJogo from "@/react-app/components/games/central/FichaJogo";
 import FeedbackJogo from "@/react-app/components/games/central/FeedbackJogo";
+import { ContextoMonitorLocal } from "@/react-app/components/games/comum/ContextoMonitorLocal";
+import { MonitorLocalJogo } from "@/react-app/utils/games/monitorLocalJogo";
+import { marcaConsentimento, tipoTela } from "@/react-app/utils/games/telemetriaGames";
 import { ConfigCopa, ProximaCopa, type OpcoesCopaMista } from "@/react-app/components/games/central/ConfigCopa";
 import { AberturaCopa, VinhetaCopa, type VagaAbertura } from "@/react-app/components/games/central/AberturaCopa";
 import { PodioCopa, TabelaCopa } from "@/react-app/components/games/central/CopaTelas";
@@ -222,6 +225,34 @@ export default function GamesPage() {
   const [aberto, setAberto] = useState<Jogo | null>(null);
   const [meuAvatar, setMeuAvatar] = useState<{ dsConfig: string | null; idUsuario: number } | null>(null);
   const [partida, setPartida] = useState<Partida | null>(null);
+  // Até uma prévia volátil por jogo na conta atual; nenhuma métrica em localStorage.
+  const relatorios = useMemo(() => ({ dono, jogos: new Map<string, MonitorLocalJogo>() }), [dono]);
+  const inicioMonitor = partida?.inicio;
+  const jogoMonitor = partida?.jogo;
+  const monitor = useMemo(() => {
+    const versao = import.meta.env.VITE_BUILD_REVISION?.trim() ?? "";
+    if (!dono || !jogoMonitor || !JOGOS.some(j => j.id === jogoMonitor) ||
+        inicioMonitor === undefined || !/^[a-f0-9]{40}$/.test(versao) || !marcaConsentimento(dono)) return null;
+    return new MonitorLocalJogo(jogoMonitor, versao, tipoTela(window.innerWidth, window.innerHeight),
+      inicioMonitor, () => marcaConsentimento(dono));
+  }, [dono, jogoMonitor, inicioMonitor]);
+  const monitorRef = useRef(monitor); monitorRef.current = monitor;
+  useEffect(() => {
+    if (monitor) relatorios.jogos.set(monitor.jogo, monitor);
+    else if (jogoMonitor) relatorios.jogos.delete(jogoMonitor);
+  }, [monitor, jogoMonitor, relatorios]);
+  const descartarRelatorios = useCallback(() => {
+    relatorios.jogos.forEach(r => r.descartar());
+    relatorios.jogos.clear();
+    monitorRef.current?.descartar();
+  }, [relatorios]);
+  useEffect(() => {
+    const ouvir = (e: StorageEvent) => {
+      if (e.key === null || e.key === "nordgames:telemetria:" + dono) descartarRelatorios();
+    };
+    window.addEventListener("storage", ouvir);
+    return () => window.removeEventListener("storage", ouvir);
+  }, [dono, descartarRelatorios]);
   // Jogo em preparação e a preparação de cada jogo (cada um guarda a sua).
   const [jogoSelecionado, setJogoAtual] = useState("bombas");
   const jogoAtual = menuDoJogo?.id ?? jogoSelecionado;
@@ -350,7 +381,8 @@ export default function GamesPage() {
       conectadosEspelho.current.clear();
       transmissor.current = new TransmissorEspelho(msg => clienteSala.current?.enviar(msg));
       setSala({ codigo: ingresso.codigo, jogo, estado: "conectando", aceita: false, jogadores: [] });
-      clienteSala.current = new ClienteSala(ingresso, m => {
+      let clienteCriado: ClienteSala | undefined;
+      clienteCriado = new ClienteSala(ingresso, m => {
         if (m.t === "entrada") remotas.receber(Number(m.vaga), m.d);
         else if (m.t === "sinal") void transmissor.current?.receberSinal(Number(m.vaga), m.d);
         else if (m.t === "sala" || m.t === "jogadores") {
@@ -363,10 +395,12 @@ export default function GamesPage() {
           conectadosEspelho.current = agora;
           setSala(atual => atual && { ...atual, aceita: atual.aceita || (m.t === "sala" && m.anfitriao === true), jogadores: lista });
         }
-      }, (estado, motivo) => {
+      }, (estado, motivo, falhaReconexao) => {
+        if (falhaReconexao && clienteCriado && clienteSala.current === clienteCriado && monitorRef.current?.jogo === jogo) monitorRef.current.finalizar(true);
         setSala(atual => atual && { ...atual, estado });
         if (estado === "fechada") setErroSala(motivo ?? "A sala foi fechada");
       });
+      clienteSala.current = clienteCriado;
     } catch (e) {
       if (!tentativa.signal.aborted) setErroSala((e as Error).message || "Não deu para abrir a sala");
     } finally {
@@ -723,7 +757,7 @@ export default function GamesPage() {
         : novosJogadores ? { rotulo: "Começar com quem entrou", aoClicar: () => comecar(partida.numero + 1) } : undefined,
     };
     return (
-      partida.jogo === "hexagonos" ? (
+      <ContextoMonitorLocal.Provider value={monitor}>{partida.jogo === "hexagonos" ? (
         <Suspense fallback={<div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950 text-white/70">Carregando a arena 3D…</div>}>
           <SumoHexagonos key={partida.numero} vagas={partida.vagas} modo={partida.modo as ModoHex} cenario={partida.cenario as CenarioHex} {...comuns} />
         </Suspense>
@@ -864,7 +898,7 @@ export default function GamesPage() {
             } else { vagasDaArenaBombas.current = [...lista]; if (partida.numero === 1) setCopa(cfg.formato === "unica" ? null : novaCopa(cfg.formato, lista.map((v, i) => `P${i + 1} · ${v.nome}`))); }
             setPartida(p => p ? { ...p, modo: m, cenario: cfg.cenario, vagas: lista, vitorias: m === "campanha" ? 1 : cfg.vitorias } : p);
           }} /></Suspense>
-      )
+      )}</ContextoMonitorLocal.Provider>
     );
   }
 
@@ -1065,7 +1099,7 @@ export default function GamesPage() {
         tema={aberto.id === "run" ? "aviacao" : undefined}
         aoJogar={ehJogavel(aberto.id) ? () => abrirMenuDoJogo(aberto) : undefined}>
         {!ehJogavel(aberto.id) && <p className="text-sm text-slate-400">Ainda não disponível.</p>}
-        {ehJogavel(aberto.id) && <FeedbackJogo jogo={aberto.id} />}
+        {ehJogavel(aberto.id) && <FeedbackJogo key={dono + ":" + aberto.id} jogo={aberto.id} conta={dono} descartarRelatorios={descartarRelatorios} lerResumo={() => relatorios.jogos.get(aberto.id)?.resumo() ?? null} />}
       </FichaJogo>}
       {podeEmular && <PlayerSnesNaSala sessao={sessaoSnes} />}
       {configuracoesGames}

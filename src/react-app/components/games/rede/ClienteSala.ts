@@ -21,9 +21,9 @@ export class ClienteSala {
   private encerrado = false;
   ingresso: GameSala;
   private readonly aoMensagem: (m: MensagemSala) => void;
-  private readonly aoEstado: (e: EstadoConexao, motivo?: string) => void;
+  private readonly aoEstado: (e: EstadoConexao, motivo?: string, falhaReconexao?: boolean) => void;
 
-  constructor(ingresso: GameSala, aoMensagem: (m: MensagemSala) => void, aoEstado: (e: EstadoConexao, motivo?: string) => void) {
+  constructor(ingresso: GameSala, aoMensagem: (m: MensagemSala) => void, aoEstado: (e: EstadoConexao, motivo?: string, falhaReconexao?: boolean) => void) {
     this.ingresso = ingresso;
     this.aoMensagem = aoMensagem;
     this.aoEstado = aoEstado;
@@ -65,7 +65,7 @@ export class ClienteSala {
   private reconectar() {
     if (this.tentativas >= MAX_TENTATIVAS) {
       this.encerrado = true;
-      this.aoEstado("fechada", "Não deu para reconectar");
+      this.aoEstado("fechada", "Não deu para reconectar", true);
       return;
     }
     this.aoEstado("reconectando");

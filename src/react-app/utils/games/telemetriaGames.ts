@@ -11,8 +11,8 @@
 const PREFIXO = "nordgames:telemetria:";
 /** Mesmo formato de id de jogo que o backend aceita. */
 const ID_JOGO = /^[a-z0-9-]{1,40}$/;
-/** Versão do jogo: só o número da versão publicada. */
-const VERSAO = /^\d{1,4}$/;
+/** Revisão pública do build (SHA completo) ou número legado. Não aceitar IDs de deployment ou conta. */
+export const versaoTelemetriaValida = (v: string) => /^(?:\d{1,4}|[a-f0-9]{40})$/.test(v);
 
 export type TipoTela = "celular" | "tablet" | "computador";
 const TELAS: readonly TipoTela[] = ["celular", "tablet", "computador"];
@@ -28,7 +28,6 @@ export interface ResumoJogo {
 }
 
 const chave = (conta: number | string) => `${PREFIXO}${conta}`;
-let contadorMarca = 0;
 
 /** Marca do consentimento vigente da conta, ou null sem consentimento. */
 export function marcaConsentimento(conta: number | string): string | null {
@@ -41,8 +40,11 @@ export function marcaConsentimento(conta: number | string): string | null {
 export function consentiu(conta: number | string): boolean { return marcaConsentimento(conta) !== null; }
 
 export function definirConsentimento(conta: number | string, sim: boolean) {
-  const valor = sim ? `sim:${Date.now()}-${++contadorMarca}` : "nao";
-  try { globalThis.localStorage?.setItem(chave(conta), valor); } catch { /* aba anônima: fica desligada */ }
+  try {
+    // Marca aleatória apenas local, única entre abas; sem entropia/armazenamento, falha fechada.
+    const valor = sim ? "sim:" + Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("") : "nao";
+    globalThis.localStorage?.setItem(chave(conta), valor);
+  } catch { /* aba anônima: não habilita coleta */ }
 }
 
 /** Pelo lado menor da tela, sem guardar a medida. */
@@ -75,7 +77,7 @@ export class TelemetriaJogo {
    */
   constructor(jogo: string, versao: string, tela: TipoTela, consentimento: () => string | null) {
     this.jogo = jogo; this.versao = versao; this.tela = tela; this.consentimento = consentimento;
-    this.valida = ID_JOGO.test(jogo) && VERSAO.test(versao) && TELAS.includes(tela);
+    this.valida = ID_JOGO.test(jogo) && versaoTelemetriaValida(versao) && TELAS.includes(tela);
   }
 
   /** Confere o consentimento antes de cada medida: sem ele, ou com outro "sim", descarta o que havia. */
@@ -94,17 +96,19 @@ export class TelemetriaJogo {
   /** Revogação ou troca de conta avisada pela tela: descarta na hora, sem esperar a próxima medida. */
   descartar() { this.zerar(); this.marca = null; }
 
-  /** Resumo para enviar, e zera. Null sem consentimento vigente ou sem nada medido. */
-  fechar(): ResumoJogo | null {
+  /** Prévia local, sem consumir os dados. Confere consentimento antes de devolvê-los. */
+  resumo(): ResumoJogo | null {
     if (!this.ligada() || (!this.fps.length && !this.cargas.length && !this.partidas)) { this.zerar(); return null; }
     const r: ResumoJogo = {
       jogo: this.jogo, versao: this.versao, tela: this.tela,
       fpsMediana: percentil(this.fps, 0.5), fpsPior5: percentil(this.fps, 0.05),
       cargaMsMediana: percentil(this.cargas, 0.5), partidas: this.partidas, quedas: this.quedas,
     };
-    this.zerar();
     return r;
   }
+
+  /** Resumo para enviar, e zera. Null sem consentimento vigente ou sem nada medido. */
+  fechar(): ResumoJogo | null { const r = this.resumo(); this.zerar(); return r; }
 
   private zerar() { this.fps = []; this.cargas = []; this.partidas = 0; this.quedas = 0; }
 }

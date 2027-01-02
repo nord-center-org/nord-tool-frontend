@@ -11,6 +11,7 @@ import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import type { EntradasRemotas, MaoPrivada } from "@/react-app/utils/games/sala";
 import type { MetaEspelho } from "@/react-app/utils/games/espelho";
 import { useAcessibilidadeMotor } from "./useAcessibilidadeMotor";
+import { ContextoMonitorLocal } from "./ContextoMonitorLocal";
 import { iniciarLaco } from "../motor2d/laco";
 import { som } from "../audio/sintetizador";
 import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../entrada/entrada";
@@ -146,6 +147,8 @@ export default function MolduraPartida({
   const [abaAjustes,setAbaAjustes]=useState<AbaEmulador>("sistema");
   const conta=useContext(AuthContext)?.usuario?.id;
   const acessibilidade = useAcessibilidadeMotor();
+  const monitor = useContext(ContextoMonitorLocal);
+  const monitorRef = useRef(monitor); monitorRef.current = monitor;
   const redeProtegida=slotsBloqueados??!!remotas;
   const retomadaDeSlot=useRef(false);
   const slotsMotivoRef=useRef(slotsMotivo);
@@ -321,6 +324,7 @@ export default function MolduraPartida({
       if (umaRodada || fim.definitiva || novo.some(n => n >= metaVitorias) || solo) {
         if (fim.vencedor !== null || (fim.time !== null && fim.time !== undefined)) som.vitoria(); else som.morte();
         mudarFase("fimPartida");
+        monitorRef.current?.finalizar(false);
         const campeao = novo.findIndex(n => n >= metaVitorias);
         onFimRef.current?.({ vencedor: campeao >= 0 ? campeao : null, vitorias: novo, rodadas: rodadaRef.current, pontos: pontosRef.current ?? undefined, retomadaDeSlot: retomadaDeSlot.current });
       } else {
@@ -333,17 +337,21 @@ export default function MolduraPartida({
       tempoTotal += dt;
       const suspenso = pausadoRef.current || guiaAbertoRef.current || suspensoPorAjustes();
       m.desenhar(faseRef.current === "jogando" && !suspenso ? alfa : 1, suspenso ? 0 : dt, faseRef.current, ultimoRef.current?.vencedor ?? null);
+      if (monitorRef.current) monitorRef.current.quadro(performance.now(), Date.now(), !document.hidden, faseRef.current === "jogando" && !suspenso);
       if (tempoTotal - ultimoPlacar > 0.15) {
         ultimoPlacar = tempoTotal;
         setPlacar(m.placar());
       }
     };
     const laco = iniciarLaco(atualizar, desenhar);
-    return () => { laco.parar(); controles.desligar(); };
+    const visibilidade = () => monitorRef.current?.pausar();
+    document.addEventListener("visibilitychange", visibilidade);
+    return () => { document.removeEventListener("visibilitychange", visibilidade); laco.parar(); controles.desligar(); };
   }, [controles, vagas, remotas, local, metaVitorias, bpm, solo, mudarFase, umaRodada, suspensoPorAjustes]);
 
   const proximaRodada = () => { rodadaRef.current += 1; setRodada(rodadaRef.current); novaRodada(); };
   const revanche = () => {
+    monitorRef.current?.revanche();
     retomadaDeSlot.current=false;
     vitoriasRef.current = vagas.map(() => 0);
     pontosRef.current = null;
