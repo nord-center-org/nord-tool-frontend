@@ -19,7 +19,10 @@ export interface NovaPartida {
   nrBots: number; cdDificuldade: string | null; nrDuracaoS: number; idCopa?: number | null;
 }
 
+export interface GameProgresso { xp: number; nivel: number; xpNoNivel: number; xpProximoNivel: number; totais: GameTotais; conquistas: GameConquista[] }
+
 export const gamesService = {
+  progresso: (signal?: AbortSignal) => apiFetch<GameProgresso>("/games/progresso", { signal, cache: "no-store" }),
   registrarPartida: (p: NovaPartida) => apiFetch<GameRegistro>("/games/partidas", { method: "POST", body: JSON.stringify(p) }),
   resumo: (jogo: string) => apiFetch<GameResumo>(`/games/resumo?jogo=${encodeURIComponent(jogo)}`),
   conquistas: async () => (await apiFetch<GameConquista[]>("/games/conquistas")) ?? [],
