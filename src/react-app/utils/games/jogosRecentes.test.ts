@@ -39,3 +39,13 @@ test("conteúdo inválido e armazenamento bloqueado não quebram o launcher", ()
   assert.deepEqual(lerJogosRecentes(s, "1"), []);
   assert.deepEqual(lerJogosRecentes(undefined, "1"), []);
 });
+
+test("um recente antigo mostra Wilddraw pelo ID estável sem gravar no armazenamento", () => {
+  const s = fixture();
+  registrarJogoRecente(s, "123", privado);
+  const chave = [...s.dados.keys()][0];
+  const antes = JSON.stringify([{ chave: "nativo-limiar", tipo: "nord", nome: "Arqueiros" }, privado]);
+  s.setItem(chave, antes);
+  assert.deepEqual(lerJogosRecentes(s, "123"), [{ chave: "nativo-limiar", tipo: "nord", nome: "Wilddraw" }, privado]);
+  assert.equal(s.getItem(chave), antes);
+});

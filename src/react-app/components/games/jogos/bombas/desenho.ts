@@ -1,3 +1,4 @@
+import { nomeExibicaoJogo } from "@/react-app/utils/games/nomesPartida";
 import type { Bioma, Estado, Jogador, PowerUp } from "@/react-app/utils/games/bombas";
 import { celula, PAVIO } from "@/react-app/utils/games/bombas";
 import { CORES_JOGADORES, desenharCorpo } from "../../central/sprites";
@@ -294,9 +295,9 @@ export function desenharJogador(ctx: CanvasRenderingContext2D, j: Jogador, pos: 
   ctx.textAlign = "center";
   ctx.lineWidth = Math.max(2, t * 0.06);
   ctx.strokeStyle = "rgba(0,0,0,.8)";
-  ctx.strokeText(`P${j.id + 1}`, cx, cy - t * 1.08 - pulo);
+  ctx.strokeText(nomeExibicaoJogo(j.nome), cx, cy - t * 1.08 - pulo,t*2.6);
   ctx.fillStyle = cor;
-  ctx.fillText(`P${j.id + 1}`, cx, cy - t * 1.08 - pulo);
+  ctx.fillText(nomeExibicaoJogo(j.nome), cx, cy - t * 1.08 - pulo,t*2.6);
 }
 
 /** Quem foi atingido cai de lado, gira e some (0,9 s). */

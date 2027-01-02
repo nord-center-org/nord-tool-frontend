@@ -1,11 +1,21 @@
 import { adaptadorCarregado, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
+import {AlternadorFonteEntrada,type FonteEntrada} from "@/react-app/utils/games/fonteEntrada";
 import { DIRECOES, type Direcao, type Entrada } from "@/react-app/utils/games/bombas";
-import { aoMudarConfig, carregarConfig, lerPad, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
+import { aoMudarConfig, carregarConfig, CONFIG_PADRAO, chaveConfigControles, lerPad, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad, type ModoControle } from "@/react-app/utils/games/configControles";
 
 /**
  * Entrada unificada dos jogos: teclado (teclas remapeáveis nas preferências), o controle virtual de toque e o controle
  * de videogame (gamepad). Tudo se soma no mesmo estado.
  */
+/**
+ * O Windows entrega o nome Bluetooth do controle com UTF-8 lido como Latin-1 ("GuimarÃ£es"). Desfaz isso quando
+ * o texto tem essa cara; se não for o caso (ou não decodificar), devolve como veio.
+ */
+export function consertarAcentos(t: string): string {
+  if (!/[ÃÂ][\u0080-\u00ff]/.test(t) || Array.from(t).some(c => c.charCodeAt(0) > 255)) return t;
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(t, c => c.charCodeAt(0))); } catch { return t; }
+}
+
 export interface EstadoControle { direcao: Direcao | null; a: boolean; b: boolean; pausa: boolean; eixoX?: number; eixoY?: number }
 
 const vazio = (): EstadoControle => ({ direcao: null, a: false, b: false, pausa: false });
@@ -15,10 +25,19 @@ export function gamepadsConectados(): { indice: number; nome: string }[] {
   try {
     return Array.from(navigator.getGamepads?.() ?? [])
       .filter((p): p is Gamepad => !!p && p.connected && (p.buttons.length > 0 || p.axes.length > 0))
-      .map(p => ({ indice: p.index, nome: p.id.replace(/\s*\(.*\)\s*$/, "").slice(0, 40) || `Controle ${p.index + 1}` }));
+      .map(p => ({ indice: p.index, nome: consertarAcentos(p.id.replace(/\s*\(.*\)\s*$/, "")).slice(0, 40) || `Controle ${p.index + 1}` }));
   } catch {
     return [];
   }
+}
+
+/**
+ * Quem é o P1 da tela: no Automático e no Gamepad, o 1º controle conectado; com Teclado, Toque ou Gamepad virtual
+ * escolhidos em "Jogar com", a pessoa joga assim e todo gamepad entra como jogador a mais.
+ */
+export function p1UsaGamepad(): boolean {
+  const modo = carregarConfigCache().modo;
+  return modo === "auto" || modo === "gamepad";
 }
 
 /** Lê um gamepad pelo índice (null se não estiver conectado). */
@@ -30,7 +49,9 @@ export function lerGamepad(indice: number, cfg: ConfigControles = carregarConfig
     if (!a) return lerPad(p, cfg);
     const perfil = a.perfilGamepad(p);
     const [x, y] = a.eixosDoPad(p, perfil);
-    return lerPad({ buttons: p.buttons, axes: [x,y] }, { ...cfg, zonaMorta: perfil.zona });
+    // A calibração do perfil vale até a pessoa escolher a própria zona morta nas preferências.
+    const zonaMorta = cfg.zonaMorta !== CONFIG_PADRAO.zonaMorta ? cfg.zonaMorta : perfil.zona;
+    return lerPad({ buttons: p.buttons, axes: [x,y] }, { ...cfg, zonaMorta });
   } catch {
     return null;
   }
@@ -49,6 +70,14 @@ export class Controles {
   private pararDeOuvir: (() => void) | null = null;
   /** Último estado do gamepad (para o toque rápido nos botões dele também contar). */
   private padAntes: LeituraGamepad | null = null;
+  private indicePadAntes:number|null=null;
+  private fonteRastreador=new AlternadorFonteEntrada(telaDeToque()?"toque":"teclado");
+  get fonteEntrada():FonteEntrada{return this.fonteRastreador.fonte;}
+  aoMudarFonte(f:(fonte:FonteEntrada)=>void){return this.fonteRastreador.observar(f);}
+  usarToque(){this.fonteRastreador.toque();}
+  private aoToqueGlobal=()=>this.usarToque();
+  private aoPonteiroGlobal=(e:PointerEvent)=>{if(e.pointerType==="touch")this.usarToque();};
+  private aoDesconectar=(e:GamepadEvent)=>this.fonteRastreador.desconectar(e.gamepad.index);
   /** Estado do controle virtual (toque), somado ao teclado. */
   virtual: EstadoControle = vazio();
   /**
@@ -64,6 +93,7 @@ export class Controles {
     if (!acao) return;
     if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [data-sem-atalho]")) return;
     e.preventDefault();
+    this.fonteRastreador.teclado();
     if ((acao === "a" || acao === "b" || acao === "pausa") && !e.repeat) this.tocados.add(acao);
     else if (!e.repeat && acao !== "a" && acao !== "b" && acao !== "pausa") this.direcaoTocada = acao;
     if (!this.apertadas.has(e.code)) this.apertadas.set(e.code, ++this.ordem);
@@ -88,6 +118,9 @@ export class Controles {
     window.addEventListener("keydown", this.aoApertar);
     window.addEventListener("keyup", this.aoSoltar);
     window.addEventListener("blur", this.aoSair);
+    window.addEventListener("touchstart",this.aoToqueGlobal,{passive:true,capture:true});
+    window.addEventListener("pointerdown",this.aoPonteiroGlobal,true);
+    window.addEventListener("gamepaddisconnected",this.aoDesconectar);
     this.pararDeOuvir = aoMudarConfig(c => { this.cfg = c; this.teclas = mapaDeTeclas(c); this.apertadas.clear(); });
   }
 
@@ -95,12 +128,17 @@ export class Controles {
     window.removeEventListener("keydown", this.aoApertar);
     window.removeEventListener("keyup", this.aoSoltar);
     window.removeEventListener("blur", this.aoSair);
+    window.removeEventListener("touchstart",this.aoToqueGlobal,true);
+    window.removeEventListener("pointerdown",this.aoPonteiroGlobal,true);
+    window.removeEventListener("gamepaddisconnected",this.aoDesconectar);
     this.pararDeOuvir?.();
     this.pararDeOuvir = null;
   }
 
   private indiceDoGamepad(): number | null {
     if (this.gamepad === null) return null;
+    // P1 no teclado, toque ou gamepad virtual (escolhido nas configurações): os gamepads ficam para os outros jogadores.
+    if (this.gamepad === "auto" && !p1UsaGamepad()) return null;
     if (typeof this.gamepad === "number") return this.gamepad;
     try {
       const pads = Array.from(navigator.getGamepads?.() ?? []).filter((p): p is Gamepad =>
@@ -132,8 +170,9 @@ export class Controles {
     const indice = this.indiceDoGamepad();
     const pad = indice === null ? null : lerGamepad(indice, this.cfg);
     // Pausa do gamepad conta só na borda (apertou agora), para não pausar e despausar sem parar.
-    const pausaPad = !!pad?.pausa && !this.padAntes?.pausa;
-    this.padAntes = pad;
+    const pausaPad = !!pad?.pausa && (!this.padAntes?.pausa||this.indicePadAntes!==indice);
+    this.fonteRastreador.pad(indice,pad,!!(this.virtual.direcao||this.virtual.a||this.virtual.b||this.virtual.pausa));
+    this.padAntes = pad;this.indicePadAntes=indice;
     const direcao = this.virtual.direcao ?? s.direcao ?? pad?.direcao ?? null;
     const v = this.virtual.direcao ? { eixoX: this.virtual.eixoX ?? DIRECOES[this.virtual.direcao][0], eixoY: this.virtual.eixoY ?? DIRECOES[this.virtual.direcao][1] }
       : maisRecente < 0 && this.vetorTocado ? this.vetorTocado
@@ -174,21 +213,42 @@ export const telaDeToque = () => typeof window !== "undefined" && (
 export const mostrarControleNaTela = (cfg: ConfigControles = carregarConfig()) =>
   cfg.naTela === "sempre" || (cfg.naTela === "auto" && telaDeToque());
 
-/** Vibração curta quando o aparelho permite (e a preferência deixa). */
+/**
+ * O que aparece na tela para quem joga aqui. Com modo fixo, vale a escolha da pessoa; no automático, segue a última
+ * entrada usada (toque → gamepad virtual desenhado, como antes).
+ */
+export function modoEfetivo(cfg: ConfigControles, fonte: FonteEntrada, toqueNaTela: boolean): Exclude<ModoControle, "auto"> {
+  if (cfg.modo !== "auto") return cfg.modo;
+  if (cfg.naTela === "sempre" || (cfg.naTela === "auto" && (toqueNaTela || fonte === "toque"))) return "virtual";
+  return fonte === "gamepad" ? "gamepad" : "teclado";
+}
+
+/** Vibração curta quando o aparelho permite (e a preferência deixa); também no gamepad que tiver motor. */
 export function vibrar(ms: number | number[]) {
+  const cfg = carregarConfigCache();
   try {
-    if (!carregarConfigCache().vibrar) return;
-    navigator.vibrate?.(ms);
+    if (cfg.vibrar) navigator.vibrate?.(ms);
   } catch {
     // sem vibração
   }
+  if (!cfg.vibrarGamepad) return;
+  const duracao = Array.isArray(ms) ? ms.reduce((t, v, i) => (i % 2 === 0 ? t + v : t), 0) : ms;
+  try {
+    for (const p of Array.from(navigator.getGamepads?.() ?? [])) {
+      const motor = (p as (Gamepad & { vibrationActuator?: { playEffect?: (tipo: string, opcoes: object) => Promise<unknown> } }) | null)?.vibrationActuator;
+      if (p?.connected && motor?.playEffect) void motor.playEffect("dual-rumble", { duration: Math.min(400, duracao), strongMagnitude: duracao > 30 ? 0.7 : 0.35, weakMagnitude: 0.5 }).catch(() => {});
+    }
+  } catch {
+    // navegador sem vibração de gamepad
+  }
 }
 
-let cache: ConfigControles | null = null;
-aoMudarConfig(c => { cache = c; });
-function carregarConfigCache(): ConfigControles {
-  if (!cache) cache = carregarConfig();
-  return cache;
+let cache: {chave:string;config:ConfigControles} | null = null;
+aoMudarConfig(c => { cache = {chave:chaveConfigControles(),config:c}; });
+export function carregarConfigCache(): ConfigControles {
+  const chave=chaveConfigControles();
+  if (!cache || cache.chave!==chave) cache = {chave,config:carregarConfig()};
+  return cache.config;
 }
 
 /** O mínimo de uma vaga para saber de onde vem a entrada dela. */

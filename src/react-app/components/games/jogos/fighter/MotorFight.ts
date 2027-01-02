@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type {Entrada} from "@/react-app/utils/games/bombas";
 import {criarEstadoFight,entradaFight,passoFight,type EstadoFight,type ArenaFight,type ModoFight} from "@/react-app/utils/games/arenaFighter";
@@ -29,7 +30,7 @@ if(pontos){
     ctx.fillStyle=p.hp>50?"#7ef4a8":"#ff8299";ctx.fillRect(x-tamanho/2+1,y-6,(tamanho-2)*Math.max(0,Math.min(1,p.hp/100)),4);
     ctx.fillStyle="#3fdcf4";ctx.fillRect(x-tamanho/2,y+1,tamanho*Math.max(0,Math.min(1,p.energia/100)),2);
     ctx.textAlign="center";ctx.font="700 10px system-ui";ctx.lineWidth=3;ctx.strokeStyle="#09111f";
-    const nome=w<600?"P"+(i+1):(vagas[i]?.nome||"P"+(i+1)).slice(0,14);
+    const nome=nomeDaVagaJogo(vagas,i);
     ctx.strokeText(nome,x,y-10);ctx.fillStyle="#fff";ctx.fillText(nome,x,y-10);
   });
 } else {
@@ -37,7 +38,7 @@ const t=TEMA[arena],bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,t.ceu
 ctx.fillStyle="#0f172a";ctx.fillRect(w*.08,h*.8,w*.84,h*.16);ctx.fillStyle=t.piso;ctx.fillRect(w*.1,h*.77,w*.8,h*.06);ctx.fillStyle=t.plataforma;ctx.fillRect(w*.2,h*.57,w*.22,h*.025);ctx.fillRect(w*.58,h*.57,w*.22,h*.025);ctx.fillRect(w*.39,h*.4,w*.22,h*.025);ctx.strokeStyle=t.perigo;ctx.lineWidth=3;ctx.strokeRect(w*.08,h*.75,w*.84,h*.22);
 for(const o of e.orbes){ctx.fillStyle="#facc15";ctx.shadowColor="#facc15";ctx.shadowBlur=16;ctx.beginPath();ctx.arc(w*(.5+o.x*.4),h*(.7+o.z*.18),8,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}
 for(const b of e.projeteis){ctx.fillStyle=t.perigo;ctx.shadowColor=t.perigo;ctx.shadowBlur=16;ctx.beginPath();ctx.arc(w*(.5+b.x*.4),h*(.7+b.z*.18-b.y*.5),7,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}
-e.jogadores.forEach((p,i)=>{if(p.fora)return;const x=w*(.5+p.x*.4),y=h*(.7+p.z*.17-p.y*.5),scale=Math.max(.6,Math.min(1.4,h/480));ctx.globalAlpha=p.invulneravel>e!.passo&&Math.floor(e!.passo/5)%2?.45:1;desenharCorpo(ctx,folhas[i],p.vx>=0?"direita":"esquerda",Math.abs(p.vx)>.001?"andando":"parado",e!.passo/60+i*.2,x,y,scale);ctx.globalAlpha=1;ctx.fillStyle="#111827";ctx.fillRect(x-22,y-38,44,5);ctx.fillStyle=p.hp>50?"#4ade80":"#fb7185";ctx.fillRect(x-22,y-38,44*Math.max(0,p.hp/100),5);ctx.fillStyle="#38bdf8";ctx.fillRect(x-22,y-31,44*(p.energia/100),3);ctx.fillStyle="#fff";ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.fillText((vagas[i]?.nome||"P"+(i+1))+" · "+Math.round(p.dano)+"%",x,y-43);if(p.transformAte>0){ctx.strokeStyle="#facc15";ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y-10,24+Math.sin(e!.passo/5)*3,0,Math.PI*2);ctx.stroke();}});
+e.jogadores.forEach((p,i)=>{if(p.fora)return;const x=w*(.5+p.x*.4),y=h*(.7+p.z*.17-p.y*.5),scale=Math.max(.6,Math.min(1.4,h/480));ctx.globalAlpha=p.invulneravel>e!.passo&&Math.floor(e!.passo/5)%2?.45:1;desenharCorpo(ctx,folhas[i],p.vx>=0?"direita":"esquerda",Math.abs(p.vx)>.001?"andando":"parado",e!.passo/60+i*.2,x,y,scale);ctx.globalAlpha=1;ctx.fillStyle="#111827";ctx.fillRect(x-22,y-38,44,5);ctx.fillStyle=p.hp>50?"#4ade80":"#fb7185";ctx.fillRect(x-22,y-38,44*Math.max(0,p.hp/100),5);ctx.fillStyle="#38bdf8";ctx.fillRect(x-22,y-31,44*(p.energia/100),3);ctx.fillStyle="#fff";ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.fillText(nomeDaVagaJogo(vagas,i)+" · "+Math.round(p.dano)+"%",x,y-43);if(p.transformAte>0){ctx.strokeStyle="#facc15";ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y-10,24+Math.sin(e!.passo/5)*3,0,Math.PI*2);ctx.stroke();}});
 }
 ctx.fillStyle="#fff";ctx.font="bold 14px system-ui";ctx.textAlign="right";ctx.fillText("TEMPO "+Math.ceil(e.restante/60)+"s",w-12,20);
 if(fase==="fimRodada"||fase==="fimPartida"){ctx.fillStyle="rgba(2,6,23,.65)";ctx.fillRect(0,0,w,h);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 26px system-ui";ctx.fillText(vencedor===null?"Empate":(vagas[vencedor]?.nome||"Lutador")+" venceu!",w/2,h/2);}

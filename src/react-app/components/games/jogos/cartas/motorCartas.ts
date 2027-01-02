@@ -42,7 +42,7 @@ export function desenharCarta(ctx: CanvasRenderingContext2D, c: Carta | null, x:
     ctx.fillStyle = "#facc15";
     ctx.font = `italic 950 ${w * .31}px system-ui, sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("UNO", x + w / 2, y + h / 2);
+    ctx.fillText("4C", x + w / 2, y + h / 2);
     ctx.restore();
     return;
   }
@@ -89,7 +89,7 @@ const temposCarta = { jogar: UNO_VOO_JOGADA, comprar: UNO_VOO_COMPRA };
  */
 export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCartas, mesa: MesaCartas, ganchos: GanchosMotor, toqueDireto = false): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mesa de UNO");
+  canvas.setAttribute("aria-label", "Mesa de Four Colors");
   canvas.className = "block";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
@@ -118,13 +118,16 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   }
   redimensionar();
 
-  const temMao = local >= 0;
+  /** Quem joga nesta tela (teclado, toque ou gamepad), sem bot nem celular. */
+  const humanoTela = (i: number) => !!vagas[i] && !vagas[i].bot && vagas[i].controle === undefined;
+  // Na TV com vários gamepads, a mão de quem está na vez aparece embaixo (esquema de sofá).
+  const temMao = local >= 0 || vagas.some((_v, i) => humanoTela(i));
   /** Lugar de cada jogador em volta da mesa (o jogador local fica embaixo). */
   function lugares(e: EstadoCartas) {
     const n = e.jogadores.length;
     const cx = w / 2, cy = temMao ? h * 0.4 : h * 0.5;
     const rx = w * 0.4, ry = (temMao ? h * 0.3 : h * 0.38);
-    const base = temMao ? local : 0;
+    const base = local >= 0 ? local : 0;
     return e.jogadores.map((_j, i) => {
       const k = (i - base + n) % n;
       const ang = Math.PI / 2 + (k / n) * Math.PI * 2;
@@ -166,7 +169,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   if (painelToque) {
     painelToque.className = "uno-toque";
     painelToque.setAttribute("role", "group");
-    painelToque.setAttribute("aria-label", "Comandos do UNO");
+    painelToque.setAttribute("aria-label", "Comandos do Four Colors");
     caixa.append(painelToque);
   }
   let alvosChave = "", acaoDireta: AcaoDiretaUno | undefined;
@@ -249,7 +252,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     if (ativa && j.mao.length > 0 && j.mao.length <= 2 && !j.avisou) {
       const { y0, mw } = mao(j.mao.length);
       alvos.push({ x: c.x - 34, y: Math.max(1, y0 - mw * .65 - 46), w: 68, h: 42,
-        nome: "Gritar UNO", texto: "UNO!", cor: "#d31f41", acao: { tipo: "uno", jogador: local } });
+        nome: "Avisar Última", texto: "Última!", cor: "#d31f41", acao: { tipo: "uno", jogador: local } });
     }
     const novaChave = JSON.stringify([w, h, alvos]);
     if (novaChave === alvosChave) return;
@@ -306,7 +309,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         : e.etapa === "cor" ? "Escolha a cor: ←/→ e Jogar"
         : e.etapa === "comprada" ? "Jogue a carta comprada ou Comprar para passar"
         : e.acumulado > 0 ? `+${e.acumulado} acumulado: jogue +2/+4 ou Comprar paga`
-        : "Sua vez! ←/→ escolhe, Jogar descarta, ↑ grita UNO!";
+        : "Sua vez! ←/→ escolhe, Jogar descarta, ↑ avisa Última!";
       const d = { c: j.mao, sel: j.sel, vez: e.vez === j.id, topo: topo(e), cor: e.corAtual, info: j.selecaoLote?.length ? `${j.selecaoLote.length} marcadas · A joga · B cancela` : info, escolhendoCor: escolhendo, marcadas: j.selecaoLote };
       const chave = JSON.stringify(d);
       if (enviados.get(j.id) !== chave) { enviados.set(j.id, chave); ganchos.privado(j.id, d); }
@@ -334,7 +337,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         som.clique();
       } else if (ev.tipo === "pulou") { baloes.push({ quem: ev.jogador, texto: "Pulou!", cor: "#fbbf24", t: 0 }); som.alerta(); }
       else if (ev.tipo === "inverteu") som.arremesso();
-      else if (ev.tipo === "virada") { baloes.push({ quem: ev.jogador, texto: "UNO!", cor: "#facc15", t: 0 }); som.powerup(); }
+      else if (ev.tipo === "virada") { baloes.push({ quem: ev.jogador, texto: "Última!", cor: "#facc15", t: 0 }); som.powerup(); }
       else if (ev.tipo === "esqueceu") {
         baloes.push({ quem: ev.jogador, texto: "Esqueceu! +2", cor: "#f87171", t: 0 });
         som.maldicao();
@@ -435,7 +438,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       const descarte: PontoCarta = { x: c.x + cw * .6, y: c.y, w: cw, ang: .06 };
       pintarAlvos(e, fase, c, monte);
       const embaralhando = distribuindo && abertura < UNO_EMBARALHA;
-      const estadoMesa = embaralhando ? "Mesa de UNO: embaralhando" : distribuindo ? "Mesa de UNO: distribuindo as cartas" : "Mesa de UNO";
+      const estadoMesa = embaralhando ? "Mesa de Four Colors: embaralhando" : distribuindo ? "Mesa de Four Colors: distribuindo as cartas" : "Mesa de Four Colors";
       if (canvas.getAttribute("aria-label") !== estadoMesa) canvas.setAttribute("aria-label", estadoMesa);
       if (embaralhando) {
         const faseMao = abertura / UNO_EMBARALHA;
@@ -468,6 +471,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       }
       // Jogadores.
       const pos = lugares(e);
+      const dono = privada < 0 && fase === "jogando" && !e.terminado && humanoTela(e.vez) ? e.vez : local;
       const lc = larguraCarta() * 0.7;
       e.jogadores.forEach((j, i) => {
         const p = pos[i];
@@ -493,7 +497,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         }
         const comemora = (fase === "fimRodada" || fase === "fimPartida") && (vencedor === i || e.vencedor === i);
         // Leque de cartas viradas (não mostra a mão de quem joga aqui embaixo).
-        if (i !== local) {
+        if (i !== dono) {
           const chegando = voos.filter(v => v.tipo === "comprar" && v.vaga === i).length;
           const n = Math.min(distribuindo ? agenda.pousadas(i) : Math.max(0, j.mao.length - chegando), 12);
           for (let k = 0; k < n; k++) {
@@ -516,28 +520,29 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         if (j.mao.length === 1 && j.avisou) {
           ctx.fillStyle = "#facc15";
           ctx.font = `900 ${Math.max(10, lc * 0.3)}px system-ui, sans-serif`;
-          ctx.fillText("UNO!", p.x, p.y + lc * 1.55);
+          ctx.fillText("Última!", p.x, p.y + lc * 1.55);
         } else if (j.avisoAte !== null) {
           ctx.fillStyle = "#f87171";
           ctx.fillRect(p.x - lc, p.y + lc * 1.5, lc * 2 * ((j.avisoAte - e.passo) / AVISO_PASSOS), 4);
         }
       });
       // A mão de quem joga aqui (teclado/toque), embaixo.
-      if (temMao) {
-        const j = e.jogadores[local];
+      if (temMao && dono >= 0) {
+        const j = e.jogadores[dono];
         const { mw, x0, y0 } = mao(j.mao.length);
-        const minhaVez = fase === "jogando" && e.vez === local && !e.terminado;
+        const minhaVez = fase === "jogando" && e.vez === dono && !e.terminado;
         j.mao.forEach((carta, k) => {
           if (distribuindo) {
-            if (k >= agenda.pousadas(local)) return;
-            const p = destinoMao(pos[local], local, j.mao.length, k);
+            if (k >= agenda.pousadas(dono)) return;
+            const p = destinoMao(pos[dono], dono, j.mao.length, k);
             cartaNoPonto(agenda.revelar >= .5 ? carta : null, p, agenda.revelar > 0 ? Math.max(.08, Math.abs(Math.cos(agenda.revelar * Math.PI))) : 1);
             return;
           }
           const sel = k === j.sel && minhaVez && e.etapa !== "cor";
-          const marcada = minhaVez && (marcadas.includes(k) || !!j.selecaoLote?.includes(k));
-          const combinacao = (marcadas.length ? marcadas : j.selecaoLote ?? []).map(i => j.mao[i]);
-          const serve = marcada || (combinacao.length ? podeJogarLote(e, local, [...combinacao, carta]) : podeJogar(e, j, carta) && (e.etapa !== "comprada" || carta === e.comprada));
+          const toques = dono === local ? marcadas : [];
+          const marcada = minhaVez && (toques.includes(k) || !!j.selecaoLote?.includes(k));
+          const combinacao = (toques.length ? toques : j.selecaoLote ?? []).map(i => j.mao[i]);
+          const serve = marcada || (combinacao.length ? podeJogarLote(e, dono, [...combinacao, carta]) : podeJogar(e, j, carta) && (e.etapa !== "comprada" || carta === e.comprada));
           desenharCarta(ctx, carta, x0 + k * mw * 0.62, y0 - (sel ? mw * 0.35 : 0), mw, minhaVez && !serve);
           if (sel) {
             ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3;
@@ -549,8 +554,11 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           const dica = e.etapa === "cor" ? "Escolha a cor: ←/→ e Espaço"
             : e.etapa === "comprada" ? "Espaço joga a carta comprada · X passa"
             : e.acumulado > 0 ? `+${e.acumulado}: jogue +2/+4 ou X para comprar tudo`
-            : "←/→ escolhe · Espaço joga · X compra · ↑ grita UNO!";
-          ctx.fillText(dica, w / 2, y0 - mw * 0.55);
+            : "←/→ escolhe · Espaço joga · X compra · ↑ avisa Última!";
+          const dicaPad = e.etapa === "cor" ? "Escolha a cor: ←/→ e A" : e.etapa === "comprada" ? "A joga a carta comprada · B passa"
+            : e.acumulado > 0 ? `+${e.acumulado}: jogue +2/+4 ou B para comprar tudo` : "←/→ escolhe · A joga · B compra · ↑ avisa Última!";
+          const naTv = dono !== local || vagas[dono]?.gamepad !== undefined;
+          ctx.fillText(naTv ? `${e.jogadores[dono].nome}: ${dicaPad}` : dica, w / 2, y0 - mw * 0.55);
         }
       }
       // Escolha da cor do coringa (para todos verem).

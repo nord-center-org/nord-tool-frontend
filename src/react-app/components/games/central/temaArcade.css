@@ -41,3 +41,4 @@
 }
 
 @media(hover:hover){.nord-tema__opcao:not([data-current=true]):hover{filter:brightness(1.2)}}
+

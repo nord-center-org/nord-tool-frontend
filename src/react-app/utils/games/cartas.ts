@@ -7,7 +7,7 @@
  * - Num único turno, descarte vários números iguais se a primeira carta casar com a mesa.
  *   No Caótico, 0 e 7 continuam individuais porque alteram as mãos.
  * - Sem jogada, compre uma; se a comprada servir, pode jogá-la na hora.
- * - Ficou com uma carta? Avise "UNO!" (seta para cima) a tempo, ou compra 2.
+ * - Ficou com uma carta? Avise "Última!" (seta para cima) a tempo, ou compra 2.
  * - Pular: o próximo perde a vez. Inverter: muda o sentido (com 2, vale como Pular). +2/+4: o próximo compra e perde a vez.
  * - Empilhamento Caótico: +2 e +4 acumulam (quem não tem +2/+4 compra tudo); o 7 troca a mão com quem tem menos
  *   cartas e o 0 passa todas as mãos no sentido do jogo.
@@ -60,7 +60,7 @@ export interface JogadorCartas {
   sel: number;
   /** Índices na própria mão, em ordem de escolha para descarte. Privado ao jogador. */
   selecaoLote?: number[];
-  /** Avisou "UNO!" nesta descida para 1 carta. */
+  /** Avisou "Última!" nesta descida para 1 carta. */
   avisou: boolean;
   /** Prazo para avisar (passo); passou sem avisar = compra 2. */
   avisoAte: number | null;
@@ -398,7 +398,7 @@ export function comprarNaVez(e: EstadoCartas, quem: number) {
   } else passarVez(e);
 }
 
-/** "UNO!": avisa a última carta (vale com 2 cartas na mão, antes de jogar, ou logo depois de ficar com 1). */
+/** "Última!": avisa a última carta (vale com 2 cartas na mão, antes de jogar, ou logo depois de ficar com 1). */
 export function avisar(e: EstadoCartas, quem: number) {
   if (e.terminado || terminouJogador(e, quem)) return;
   const j = e.jogadores[quem];
@@ -535,7 +535,7 @@ export function executarAcaoDiretaUno(e: EstadoCartas, acao: AcaoDiretaUno) {
     jogar(e, j.id, acao.carta);
   }
 }
-/** Um passo (1/60 s). Setas ←/→ escolhem a carta (ou a cor), ↑ avisa "UNO!", ↓ marca/desmarca uma carta, A confirma, B cancela marcas ou compra/passa. */
+/** Um passo (1/60 s). Setas ←/→ escolhem a carta (ou a cor), ↑ avisa "Última!", ↓ marca/desmarca uma carta, A confirma, B cancela marcas ou compra/passa. */
 export function passoCartas(e: EstadoCartas, entradas: Entrada[], acao?: AcaoDiretaUno) {
   e.eventos = [];
   if (e.terminado) return;

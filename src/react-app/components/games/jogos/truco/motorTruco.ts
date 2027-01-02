@@ -48,7 +48,8 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
   function botStep(i: number) {
     const m = estado.maos[i], d = vagas[i]?.bot ?? "medio";
     const delay = d === "facil" ? 78 : d === "dificil" ? 28 : 48;
-    if (!pensaEm[i]) pensaEm[i] = passo + delay;
+    // Tempo de pensar varia a cada jogada (e demora mais para responder a um truco), como uma pessoa.
+    if (!pensaEm[i]) pensaEm[i] = passo + Math.round(delay * (.6 + rand() * .9) + (estado.pendente ? 30 : 0));
     if (passo < pensaEm[i]) return;
     pensaEm[i] = 0;
     if (estado.pendente) {
@@ -117,7 +118,9 @@ export function criarMotorTruco(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     return null;
   }
   function desenhar(_alfa:number,dt:number){
-    visual.pintar(estado,selecionadas[local]??-1,dt);
+    // Na TV com vários gamepads, a mão de quem está na vez aparece embaixo (esquema de sofá).
+    const vez=estado.proximo, dono=privada<0&&!estado.encerrada&&vagas[vez]?.bot===null&&vagas[vez]?.controle===undefined?vez:local;
+    visual.pintar(estado,selecionadas[dono]??-1,dt,dono);
   }
   return {
     slot: criarSlotNativo("truco", [modo], vagas, () => ({ estado, passo, semente, rand, selecionadas, fimMaoEm, terminou, entradasAnt, pensaEm, ultimoPlacar }), novo => { estado = novo.estado; passo = novo.passo; semente = novo.semente; rand = novo.rand; selecionadas = novo.selecionadas; fimMaoEm = novo.fimMaoEm; terminou = novo.terminou; entradasAnt = novo.entradasAnt; pensaEm = novo.pensaEm; ultimoPlacar = novo.ultimoPlacar; privados.clear(); eventos = []; visual.reset(); }),

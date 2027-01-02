@@ -511,6 +511,7 @@ export function montarEscritorio3d(cena:T.Scene) {
   decorarEngenharia(cena,fundos,z-d/2,tabuaMapa,tabuas);
   montarCanteiro(cena);
   const turma=montarOperarios(cena);
+  cena.userData.liberarTurma3d=turma.dispose;
   const maquinas=montarMaquinas(cena,turma.canteiro);
   // Tapetes: redondo sob a mesa de reunião e um sob cada dupla de mesas.
   tapete(cena,-3.25,-4.15,2.9,2.9,"#3f6f7c","#2c4f59",true);
@@ -528,6 +529,7 @@ export function montarEscritorio3d(cena:T.Scene) {
 }
 
 export function liberarModelo3d(cena:T.Scene) {
+  cena.userData.liberarTurma3d?.();
   const vistos = new Set<T.Material>();
   cena.traverse(obj => {
     if (!(obj instanceof T.Mesh)) return;

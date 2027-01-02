@@ -1,0 +1,228 @@
+/* A moldura do jogo nunca rola: somente as áreas de conteúdo e listas. */
+.aq-hub.aq-unificado{overflow:hidden;overscroll-behavior:none}
+.aq-hub.aq-unificado .aq-shell{height:100dvh;max-height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.aq-hub.aq-unificado .aq-chapter-head{position:relative;flex:none;min-width:0;z-index:6}
+.aq-hub.aq-unificado .aq-dock{position:relative;bottom:auto;flex:none;z-index:6;margin-top:0}
+.aq-hub.aq-unificado .aq-content{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#88734f #251e19}
+.aq-hub.aq-unificado .aq-content>section{flex-shrink:0}
+.aq-hub.aq-unificado.aq-no-mapa .aq-content{overflow:hidden}
+.aq-hub.aq-unificado.aq-no-mapa .aq-content>.aq-capitulo{height:100%;min-height:0;max-height:100%;flex:1 1 auto;display:flex;justify-content:center;padding-bottom:clamp(4px,1.5dvh,16px);overflow:hidden}
+.aq-hub.aq-unificado.aq-no-mapa .aq-capitulo .aq-world-main{height:auto;min-height:0;max-height:none;flex:1 1 auto;margin:0 auto}
+.aq-hub.aq-unificado.aq-no-mapa .aq-capitulo :is(.aq-world-label,.aq-actions,.aq-bioma-previa){flex:0 0 auto}
+.aq-hub.aq-unificado.aq-em-mostruario .aq-content{overflow:hidden}
+.aq-hub.aq-unificado.aq-em-mostruario .aq-mostruario-sessoes{flex:none}
+.aq-hub.aq-unificado.aq-em-mostruario .aq-content>section{flex:1 1 0;min-height:0;max-height:100%;margin-bottom:6px}
+.aq-hub.aq-em-mostruario[data-secao="cenarios"] .aq-amostra-campo{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);overflow:hidden}
+.aq-hub.aq-em-mostruario .aq-amostra-campo .wd-colecao-mapa{container-type:size;height:100%;min-height:0;max-height:100%}
+.aq-hub.aq-em-mostruario .aq-amostra-campo .wd-colecao-mapa .wd-mapa-inteiro{height:auto;width:min(100cqw,calc(100cqh * 28 / 18));max-width:100%;aspect-ratio:28/18}
+.aq-hub.aq-em-mostruario .aq-amostra-campo .aq-amostra-legenda{margin:0;min-width:0;overflow-wrap:anywhere}
+.aq-hub.aq-em-mostruario .wd-best{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);grid-template-rows:auto auto minmax(0,1fr);gap:clamp(5px,1vw,12px);overflow:hidden}
+.aq-hub.aq-em-mostruario .wd-best-cabeca{grid-column:1;grid-row:1;margin:0;min-width:0}
+.aq-hub.aq-em-mostruario .wd-best-escolher{display:flex;align-items:center;grid-column:1;grid-row:2;gap:7px;min-width:0;margin:0}
+.aq-hub.aq-em-mostruario .wd-best-escolher select{flex:1;min-width:0;width:100%;min-height:40px;font:inherit;color:#fae8bd;background:#272e22;border:1px solid #7c704b;border-radius:8px;padding:5px}
+.aq-hub.aq-em-mostruario .wd-best-corpo{grid-column:1;grid-row:3;display:block;overflow:auto;min-width:0;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
+.aq-hub.aq-em-mostruario .wd-best-lista{display:none}
+.aq-hub.aq-em-mostruario .wd-best .wd-best-visual{height:clamp(160px,33dvh,440px)}
+.aq-hub.aq-em-mostruario .wd-cat{grid-column:2;grid-row:1/4;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;margin:0;padding:0 0 0 8px;border-top:0;border-left:1px solid #6b6545}
+.aq-hub.aq-em-mostruario .wd-cat-header{flex:none;gap:4px}
+.aq-hub.aq-em-mostruario .wd-cat-grade{flex:1 1 auto;min-height:0;align-content:start;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:3px 4px 5px 2px}
+.aq-hub.aq-em-mostruario .aq-mostruario-poderes{display:flex;flex-direction:column;overflow:hidden}
+.aq-hub.aq-em-mostruario .aq-poderes-cabeca{flex:0 0 auto;margin-bottom:6px}
+.aq-hub.aq-em-mostruario .aq-poderes-corpo{flex:1 1 auto;min-height:0;align-items:stretch;overflow:hidden}
+.aq-hub.aq-em-mostruario .aq-poderes-visor{position:relative;top:auto;min-height:0;align-content:start;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.aq-hub.aq-em-mostruario .aq-poderes-catalogo{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.aq-hub.aq-em-mostruario .aq-poderes-catalogo h3{flex:none;margin:0 0 5px}
+.aq-hub.aq-em-mostruario .aq-poderes-catalogo .aq-cards{flex:1 1 auto;min-height:0;overflow:auto;align-content:start;overscroll-behavior:contain;scrollbar-width:thin;padding:3px 4px 5px 2px}
+.aq-hub.aq-em-equipamento .aq-content{overflow:hidden}
+.aq-hub.aq-em-equipamento .aq-painel-equipamentos{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin-bottom:5px}
+.aq-hub.aq-em-equipamento .aq-section-title{flex:none}
+.aq-hub.aq-em-equipamento .aq-equipamento-corpo{flex:1 1 auto;min-height:0;align-items:stretch;overflow:hidden}
+.aq-hub.aq-em-equipamento :is(.aq-equipamento-visor,.aq-equipamento-detalhes){min-height:0;align-content:start;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.aq-hub.aq-em-equipamento .wd-avatar-palco{height:clamp(140px,35dvh,420px)}
+@media(max-width:710px) and (orientation:portrait){
+ .aq-hub.aq-em-mostruario .wd-best{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1.15fr) minmax(100px,.85fr);gap:5px;padding:6px}
+ .aq-hub.aq-em-mostruario .wd-cat{grid-column:1;grid-row:4;border-left:0;border-top:1px solid #6b6545;padding:4px 0 0}
+ .aq-hub.aq-em-mostruario .wd-cat-header{flex-wrap:nowrap;align-items:center}
+ .aq-hub.aq-em-mostruario .wd-cat-header p,.aq-hub.aq-em-mostruario .wd-cat-filtros label,.aq-hub.aq-em-mostruario .wd-cat-total{display:none}
+ .aq-hub.aq-em-mostruario .wd-cat-header h3{font-size:1rem}
+ .aq-hub.aq-em-mostruario .wd-cat-filtros{width:auto;min-width:0;max-width:49%;flex:none}
+ .aq-hub.aq-em-mostruario .wd-cat-filtros select{min-height:36px;max-width:100%}
+ .aq-hub.aq-em-mostruario .wd-best-cabeca :is(h2,p){font-size:1rem;letter-spacing:normal}
+ .aq-hub.aq-em-mostruario .wd-best-bioma label,.aq-hub.aq-em-mostruario .wd-best-bioma span{display:none}
+ .aq-hub.aq-em-mostruario .wd-best-head{padding:6px 8px 2px}
+ .aq-hub.aq-em-mostruario .wd-best-head h3{font-size:1.1rem}
+ .aq-hub.aq-em-mostruario .wd-best .wd-best-visual{height:clamp(145px,25dvh,260px)}
+ .aq-hub.aq-em-mostruario .wd-best-detalhe{min-height:0;padding:6px;font-size:.78rem}
+ .aq-hub.aq-em-mostruario .wd-best-detalhe p{font-size:.78rem}
+ .aq-hub.aq-em-mostruario .aq-poderes-corpo{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.2fr) minmax(100px,.8fr);gap:6px}
+ .aq-hub.aq-em-mostruario .aq-poderes-visor{gap:5px;padding:6px}
+ .aq-hub.aq-em-mostruario .aq-poderes-cabeca{gap:3px}
+ .aq-hub.aq-em-mostruario .aq-poderes-cabeca h2{font-size:1.12rem}
+ .aq-hub.aq-em-mostruario .aq-poderes-cabeca small{display:none}
+ .aq-hub.aq-em-mostruario .aq-poderes-cabeca .aq-raridades{font-size:.78rem;gap:4px}
+ .aq-hub.aq-em-mostruario .aq-poderes-cabeca .aq-raridades select{min-height:36px}
+ .aq-hub.aq-em-equipamento .aq-equipamento-corpo{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.6fr) minmax(70px,.4fr)}
+ .aq-hub.aq-em-equipamento .wd-avatar-palco{height:clamp(145px,29dvh,360px)}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .aq-hub.aq-unificado .aq-chapter-head{min-height:42px;padding-block:3px}
+ .aq-hub.aq-unificado .aq-dock{margin-bottom:2px;padding-block:2px}
+ .aq-hub.aq-unificado .aq-dock button{min-height:39px;gap:0}
+ .aq-hub.aq-unificado .aq-dock button>span{height:20px;width:20px}
+ .aq-hub.aq-unificado .aq-mostruario-sessoes{padding-block:1px}
+ .aq-hub.aq-unificado .aq-mostruario-sessoes button{min-height:36px}
+ .aq-hub.aq-em-mostruario[data-secao="cenarios"] .aq-amostra-campo{grid-template-columns:minmax(10rem,23%) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+ .aq-hub.aq-em-mostruario .aq-amostra-campo .wd-colecao-mapa{grid-column:2;grid-row:1/4}
+ .aq-hub.aq-em-mostruario .aq-amostra-campo .aq-amostra-legenda{grid-column:1;grid-row:3;overflow:auto}
+ .aq-hub.aq-em-mostruario .wd-best .wd-best-visual{height:175px}
+ .aq-hub.aq-em-equipamento .wd-avatar-palco{height:150px}
+ .aq-hub.aq-em-mostruario .wd-best-cabeca h2{font-size:1.12rem}
+ .aq-hub.aq-em-mostruario .wd-best-cabeca p{font-size:.66rem}
+ .aq-hub.aq-em-mostruario .wd-best-bioma label,.aq-hub.aq-em-mostruario .wd-best-bioma span{display:none}
+}
+
+/* Compacta a ficha duplicada da demonstração para o palco e comandos aparecerem logo. */
+.aq-hub.aq-em-mostruario .aq-poderes-visor{gap:5px}
+.aq-hub.aq-em-mostruario .aq-poderes-ficha .wilddraw-arte-colecao{width:42px;height:42px}
+.aq-hub.aq-em-mostruario .aq-poderes-ficha p{margin:2px 0 0}
+.aq-hub.aq-em-mostruario .wd-colecao-previa-poder>.wd-descoberta-selo{margin:2px auto;padding:3px 7px}
+.aq-hub.aq-em-mostruario .wd-previa-poder{padding:7px}
+.aq-hub.aq-em-mostruario .wd-previa-cab{margin-bottom:4px}
+.aq-hub.aq-em-mostruario .wd-previa-cab strong{display:none}
+.aq-hub.aq-em-mostruario .wd-previa-contexto{margin-bottom:4px}
+.aq-hub.aq-em-mostruario .wd-previa-tela{height:clamp(115px,calc(100dvh - 560px),220px);min-height:0;max-height:none;aspect-ratio:auto}
+.aq-hub.aq-em-mostruario .wd-previa-controles{margin:5px 0;gap:4px}
+.aq-hub.aq-em-mostruario .wd-previa-controles button{min-height:34px;padding:5px}
+.aq-hub.aq-em-mostruario .wd-previa-medidas span{padding:3px}
+@media(max-width:710px) and (orientation:portrait){
+ .aq-hub.aq-em-mostruario .aq-poderes-corpo{grid-template-rows:minmax(0,1.45fr) minmax(105px,.55fr)}
+ .aq-hub.aq-em-mostruario .wd-previa-tela{height:clamp(86px,17dvh,155px)}
+ .aq-hub.aq-em-mostruario .wd-previa-cab{display:none}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .aq-hub.aq-em-mostruario .wd-previa-tela{height:110px}
+ .aq-hub.aq-em-mostruario .wd-previa-cab{display:none}
+}
+/* Moldura compacta: botões acima/abaixo ocupam menos tela, sem encolher a área de toque. */
+.aq-hub.aq-unificado .aq-chapter-head{min-height:48px;padding-block:4px}
+.aq-hub.aq-unificado .aq-chapter-head .aq-iconbutton{width:40px;height:40px}
+.aq-hub.aq-unificado .aq-dock{padding-block:3px;margin-bottom:max(4px,env(safe-area-inset-bottom))}
+.aq-hub.aq-unificado .aq-dock button{min-height:44px;gap:1px;padding-block:2px}
+.aq-hub.aq-unificado .aq-dock button>span{width:20px;height:20px}
+.aq-hub.aq-unificado .aq-dock button strong{font-size:clamp(.64rem,1.65vw,.8rem);line-height:1.1}
+.aq-hub.aq-em-mostruario .aq-mostruario-sessoes{padding-block:2px;gap:5px}
+.aq-hub.aq-em-mostruario .aq-mostruario-sessoes button{min-height:46px;padding:4px 8px;gap:6px;flex-direction:row;justify-content:center}
+.aq-hub.aq-em-mostruario .aq-mostruario-emblema{width:30px}
+.aq-hub.aq-em-mostruario .aq-mostruario-nome strong{font-size:clamp(.88rem,1.6vw,1.12rem)}
+.aq-hub.aq-em-mostruario .aq-mostruario-nome small{font-size:clamp(.61rem,1.1vw,.75rem)}
+.aq-hub.aq-em-mostruario .aq-mostruario-poderes{padding:clamp(6px,1vw,12px)}
+.aq-hub.aq-em-mostruario .aq-poderes-cabeca{margin-bottom:5px;align-items:center;gap:4px}
+.aq-hub.aq-em-mostruario .aq-poderes-cabeca h2{font-size:clamp(1.12rem,2.3vw,1.7rem)}
+.aq-hub.aq-em-mostruario .aq-raridades select{min-height:36px}
+.aq-hub.aq-em-mostruario .aq-poderes-visor{display:grid;grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;overflow:hidden;gap:3px;padding:6px}
+.aq-hub.aq-em-mostruario .aq-poderes-ficha{gap:6px}
+.aq-hub.aq-em-mostruario .aq-poderes-ficha h3{font-size:clamp(1rem,2vw,1.35rem);margin:1px 0}
+.aq-hub.aq-em-mostruario .aq-poderes-ficha p{font-size:.79rem;line-height:1.13}
+.aq-hub.aq-em-mostruario .aq-poderes-setas{grid-template-columns:40px minmax(0,1fr) 40px;gap:4px}
+.aq-hub.aq-em-mostruario .aq-poderes-setas button{height:40px;min-height:40px}
+.aq-hub.aq-em-mostruario .aq-poderes-setas span{font-size:.74rem}
+.aq-hub.aq-em-mostruario .wd-colecao-previa-poder{min-height:0;display:flex;flex-direction:column}
+.aq-hub.aq-em-mostruario .wd-colecao-previa-poder>.wd-descoberta-selo{position:absolute;top:3px;left:50%;transform:translateX(-50%);padding:2px 6px;font-size:.61rem;margin:0;line-height:1.1}
+.aq-hub.aq-em-mostruario .wd-previa-poder{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;gap:3px;padding:5px;overflow:hidden}
+.aq-hub.aq-em-mostruario .wd-previa-cab{display:flex;flex:0 0 auto;margin:0;min-height:17px;gap:2px;align-items:center}
+.aq-hub.aq-em-mostruario .wd-previa-cab div small{font-size:9px;letter-spacing:0}
+.aq-hub.aq-em-mostruario .wd-previa-ao-vivo{font-size:9px;padding:2px 4px}
+.aq-hub.aq-em-mostruario .wd-previa-contexto{flex:none;margin:0;font-size:11px;line-height:1.15}
+.aq-hub.aq-em-mostruario .wd-previa-contexto strong{font-size:12px;line-height:1.12}
+.aq-hub.aq-em-mostruario .wd-previa-contexto small{font-size:10px;line-height:1.12}
+.aq-hub.aq-em-mostruario .wd-previa-tela{flex:1 1 0;min-height:0;height:auto;max-height:none;aspect-ratio:auto}
+.aq-hub.aq-em-mostruario .wd-previa-comparativo{flex:none;min-width:0;margin:0;padding:3px 5px;gap:4px;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) auto minmax(0,.8fr)}
+.aq-hub.aq-em-mostruario .wd-previa-comparativo>span{font-size:10px}
+.aq-hub.aq-em-mostruario .wd-previa-comparativo>div{padding:2px;gap:0}
+.aq-hub.aq-em-mostruario .wd-previa-comparativo b{font-size:15px}
+.aq-hub.aq-em-mostruario .wd-previa-controles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr);flex:none;margin:0;gap:3px}
+.aq-hub.aq-em-mostruario .wd-previa-controles button{min-width:0;min-height:40px;padding:3px;font-size:11px}
+.aq-hub.aq-em-mostruario .wd-previa-medidas{flex:none;gap:3px}
+.aq-hub.aq-em-mostruario .wd-previa-medidas span{padding:2px}
+.aq-hub.aq-em-mostruario .wd-previa-medidas small{font-size:10px}
+.aq-hub.aq-em-mostruario .wd-previa-medidas b{font-size:13px}
+.aq-hub.aq-em-mostruario .wd-previa-poder p{flex:none;margin:0;font-size:0;line-height:1}
+.aq-hub.aq-em-mostruario .wd-previa-poder p small{font-size:9px;line-height:1.13}
+@media(max-width:710px) and (orientation:portrait){
+ .aq-hub.aq-em-mostruario .aq-mostruario-sessoes button{flex-direction:column;gap:1px;padding:2px;min-height:46px}
+ .aq-hub.aq-em-mostruario .aq-mostruario-emblema{width:19px}
+ .aq-hub.aq-em-mostruario .aq-mostruario-nome{gap:0}
+ .aq-hub.aq-em-mostruario .aq-mostruario-nome strong{font-size:.8rem}
+ .aq-hub.aq-em-mostruario .aq-mostruario-nome small{font-size:.59rem}
+ .aq-hub.aq-em-mostruario .aq-poderes-corpo{grid-template-rows:minmax(0,1fr) minmax(105px,23%);gap:4px}
+ .aq-hub.aq-em-mostruario .aq-poderes-ficha p{font-size:.73rem}
+ .aq-hub.aq-em-mostruario .wd-previa-cab div small{font-size:8px}
+ .aq-hub.aq-em-mostruario .wd-previa-cab .wd-previa-ao-vivo{font-size:8px}
+ .aq-hub.aq-em-mostruario .aq-poderes-setas{grid-template-columns:40px minmax(0,1fr) 40px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .aq-hub.aq-unificado .aq-chapter-head{min-height:42px;padding-block:2px}
+ .aq-hub.aq-unificado .aq-dock button{min-height:40px}
+ .aq-hub.aq-em-mostruario .aq-mostruario-sessoes button{min-height:40px;padding:2px 5px}
+ .aq-hub.aq-em-mostruario .aq-mostruario-emblema{width:24px}
+ .aq-hub.aq-em-mostruario .aq-poderes-corpo{grid-template-columns:minmax(0,1.75fr) minmax(0,.65fr);gap:5px}
+ .aq-hub.aq-em-mostruario .aq-poderes-visor{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);padding:3px;gap:3px}
+ .aq-hub.aq-em-mostruario .aq-poderes-ficha{grid-row:1;grid-column:1}
+ .aq-hub.aq-em-mostruario .aq-poderes-ficha .wilddraw-arte-colecao{width:28px;height:28px}
+ .aq-hub.aq-em-mostruario .aq-poderes-ficha h3{font-size:.88rem}
+ .aq-hub.aq-em-mostruario .aq-poderes-ficha p{font-size:.68rem}
+ .aq-hub.aq-em-mostruario .aq-poderes-ficha small,.aq-hub.aq-em-mostruario .aq-poderes-indice{font-size:.61rem}
+ .aq-hub.aq-em-mostruario .aq-poderes-setas{grid-row:1;grid-column:2;grid-template-columns:36px 36px;gap:2px}
+ .aq-hub.aq-em-mostruario .aq-poderes-setas span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .aq-hub.aq-em-mostruario .aq-poderes-setas button{height:36px;min-height:36px}
+ .aq-hub.aq-em-mostruario .wd-colecao-previa-poder{grid-row:2;grid-column:1/3}
+ .aq-hub.aq-em-mostruario .wd-colecao-previa-poder>.wd-descoberta-selo{top:2px;left:3px;transform:none;font-size:.58rem}
+ .aq-hub.aq-em-mostruario .wd-previa-poder{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;gap:2px;padding:3px}
+ .aq-hub.aq-em-mostruario .wd-previa-cab{grid-column:1;grid-row:1;min-height:13px;justify-content:flex-end}
+ .aq-hub.aq-em-mostruario .wd-previa-cab div{display:none}
+ .aq-hub.aq-em-mostruario .wd-previa-contexto{grid-column:2;grid-row:1;font-size:10px}
+ .aq-hub.aq-em-mostruario .wd-previa-contexto strong{font-size:11px}
+ .aq-hub.aq-em-mostruario .wd-previa-contexto small{font-size:9px}
+ .aq-hub.aq-em-mostruario .wd-previa-tela{grid-row:2/4;grid-column:1;height:100%}
+ .aq-hub.aq-em-mostruario .wd-previa-comparativo{grid-row:2;grid-column:2;align-self:start;padding:2px;gap:2px}
+ .aq-hub.aq-em-mostruario .wd-previa-controles{grid-row:3;grid-column:2;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+ .aq-hub.aq-em-mostruario .wd-previa-controles button{min-height:32px;font-size:9px;padding:2px}
+ .aq-hub.aq-em-mostruario .wd-previa-medidas{grid-row:4;grid-column:2;gap:2px}
+ .aq-hub.aq-em-mostruario .wd-previa-medidas small{font-size:8px}
+ .aq-hub.aq-em-mostruario .wd-previa-medidas b{font-size:10px}
+ .aq-hub.aq-em-mostruario .wd-previa-poder p{grid-row:4;grid-column:1;align-self:center}
+ .aq-hub.aq-em-mostruario .wd-previa-poder p small{font-size:8px}
+}
+/* A posição do título acompanha a nova altura real da barra. */
+.aq-hub.aq-unificado .aq-chapter-head .aq-chapter-index{top:50%;transform:translate(-50%,-50%);margin:0;max-height:100%;padding-block:3px}
+@media(max-width:899px) and (orientation:portrait){
+ .aq-hub.aq-em-mostruario .aq-poderes-corpo{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(105px,23%)}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .aq-hub.aq-em-mostruario .aq-poderes-cabeca small{display:none}
+ .aq-hub.aq-em-mostruario .aq-poderes-cabeca h2{font-size:1rem}
+ .aq-hub.aq-em-mostruario .aq-raridades select{min-height:30px;padding-block:2px}
+ .aq-hub.aq-em-mostruario .wd-previa-poder{grid-template-rows:auto minmax(22px,1fr) auto auto}
+ .aq-hub.aq-em-mostruario .wd-previa-comparativo{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto minmax(0,1fr);padding:2px;min-height:20px}
+ .aq-hub.aq-em-mostruario .wd-previa-comparativo>span{font-size:8px;line-height:1}
+ .aq-hub.aq-em-mostruario .wd-previa-comparativo>div{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:2px;padding:1px}
+ .aq-hub.aq-em-mostruario .wd-previa-comparativo small{font-size:8px;line-height:1.1}
+ .aq-hub.aq-em-mostruario .wd-previa-comparativo b{font-size:11px}
+ .aq-hub.aq-em-mostruario .wd-previa-medidas span{padding:1px}
+ .aq-hub.aq-em-mostruario .wd-previa-medidas small{line-height:1}
+ .aq-hub.aq-em-mostruario .wd-previa-medidas b{line-height:1.15}
+}/* Todas as abas ocupam a viewport inteira, sem a antiga caixa de 960/1200 px.
+   O palco da campanha conserva a proporção e enquadramento da maquete. */
+.aq-hub.aq-unificado .aq-shell{width:100%;max-width:none;margin:0;min-height:0}
+.aq-hub.aq-unificado .aq-content{width:100%;min-height:0;overflow:hidden}
+.aq-hub.aq-unificado:not(.aq-em-mostruario):not(.aq-em-equipamento):not(.aq-no-mapa) .aq-content>.aq-panel{flex:1 1 0;min-height:0;height:auto;width:auto;max-width:none;margin:4px clamp(6px,1.4vw,20px) 6px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+.aq-hub.aq-unificado .aq-dock{margin-inline:clamp(6px,1.4vw,20px);min-width:0}
+.aq-hub.aq-unificado .aq-chapter-head{min-width:0}
+.aq-hub.aq-em-mostruario .aq-mostruario-sessoes{grid-template-columns:repeat(4,minmax(0,1fr))}
+.aq-mostruario-sessoes button[data-secao="diario"]{--wd-selo:#e1c58c}
+.aq-mostruario-sessoes button[data-novidades=true]::before{content:"";position:absolute;top:4px;right:5px;width:8px;height:8px;border-radius:50%;background:#e2c477;box-shadow:0 0 6px #e2c477}
+.aq-card-jogador small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.aq-hub.aq-em-mostruario[data-secao="diario"] .wd-missoes{flex:1 1 0;min-height:0;height:auto;margin-bottom:6px}
+.aq-hub.aq-unificado[data-aba="eventos"] .aq-posters{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+@media(max-width:520px){.aq-hub.aq-em-mostruario .aq-mostruario-nome small{font-size:.57rem}.aq-hub.aq-em-mostruario .aq-mostruario-nome strong{font-size:.76rem;overflow-wrap:normal}.aq-hub.aq-em-mostruario .aq-mostruario-sessoes{gap:3px}}
+.aq-hub.aq-unificado.aq-em-equipamento .aq-content>.aq-painel-equipamentos{height:auto;flex:1 1 0;min-height:0;max-height:none;margin:4px clamp(6px,1.4vw,20px) 6px}

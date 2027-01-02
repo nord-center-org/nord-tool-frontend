@@ -1,9 +1,10 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import type { EstadoTycoon } from "@/react-app/utils/games/tycoon";
 import { criarCidadeTycoon, type PeaoTy } from "./CidadeTycoon";
 import { animarTrajetoTy, BAIRROS_TY, centroTy, CORES_TY, plantaTy } from "./MapaTycoon";
 
-export function criarVisualTycoon(box:HTMLDivElement,canvas:HTMLCanvasElement){
-  canvas.setAttribute("aria-label","Tabuleiro de Banco imobiliário");
+export function criarVisualTycoon(box:HTMLDivElement,canvas:HTMLCanvasElement,vagas:readonly {nome:string}[]){
+  canvas.setAttribute("aria-label","Tabuleiro de New Business");
   canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:12px";
   box.appendChild(canvas);
   const ctx=canvas.getContext("2d")!;
@@ -79,21 +80,21 @@ export function criarVisualTycoon(box:HTMLDivElement,canvas:HTMLCanvasElement){
       texto(String(l.id+1),q.x,q.y-s*.084,Math.max(5.7,Math.min(11,s*.255)),"#112d3a",s*.65);
     }
     const label=Math.max(7,Math.min(14,s*.30)), mini=Math.max(6,Math.min(11,s*.226));
-    texto("BANCO IMOBILIÁRIO",p.cx,p.cy-s*.62,label,"#f5ecda",s*4.4);
+    texto("NEW BUSINESS",p.cx,p.cy-s*.62,label,"#f5ecda",s*4.4);
     const detalhe=e.lotes[atual];
-    const status=detalhe.hipotecado?"Hipotecada":detalhe.dono===null?"$ "+detalhe.preco:"P"+(detalhe.dono+1)+" · "+detalhe.casas+" casas";
+    const status=detalhe.hipotecado?"Hipotecada":detalhe.dono===null?"$ "+detalhe.preco:nomeDaVagaJogo(vagas,detalhe.dono)+" · "+detalhe.casas+" casas";
     texto("Casa "+(atual+1)+" · "+status,p.cx,p.cy+s*.33,mini,"#a6d9d3",s*4.42);
     if(dados){
       const s0=Math.min(17,s*.30),v=dados.t<.23?(Math.floor(1+dados.t*68)%6)+1:dados.a;
       ficha(p.cx-s0*.70,p.cy-s*.055,v,s0);ficha(p.cx+s0*.70,p.cy-s*.055,dados.t<.23?7-v:dados.b,s0);
-    }else texto("Vez de P"+(turno.id+1)+(turno.preso?" · preso":""),p.cx,p.cy-s*.105,mini,"#f8ca7e",s*3.2);
+    }else texto("Vez de "+nomeDaVagaJogo(vagas,turno.id)+(turno.preso?" · preso":""),p.cx,p.cy-s*.105,mini,"#f8ca7e",s*3.2);
     const lista=e.jogadores,compacto=w<510||h<350;
     const nCols=w<460?4:8,boxW=Math.min(662,w-14)/Math.min(nCols,lista.length),rowH=h<350?13:18,cols=Math.min(nCols,lista.length);
     const comeco=(w-boxW*cols)/2;
     for(const [i,j]of lista.entries()){
       const x=comeco+(i%cols)*boxW,y=5+Math.floor(i/cols)*(rowH+3);
       tarja(x+2,y,boxW-4,rowH,i===e.turno?"#243e4a":"#10212e",i===e.turno?CORES_TY[i%8]:undefined);
-      texto("P"+(i+1)+(j.falido?" · saiu":" · $"+j.saldo),x+boxW/2,y+rowH/2,compacto?8:10,CORES_TY[i%8],boxW-9);
+      texto(nomeDaVagaJogo(vagas,i)+(j.falido?" · saiu":" · $"+j.saldo),x+boxW/2,y+rowH/2,compacto?8:10,CORES_TY[i%8],boxW-9);
     }
     texto(compacto?"A: dados · B: investir":"A: rolar dados · A+B: investir · ↓+B: hipotecar · ←+B: trocar",w/2,h-9,compacto?8:10,"#b3c5d5",w-12);
   }

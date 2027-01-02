@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarCenaFpsHorda } from "./CenaFpsHorda";
 import { controlesFpsHorda } from "./controlesFpsHorda";
 import { desenharHudHorda } from "./hudFpsHorda";
@@ -30,12 +31,12 @@ interface Particula { x: number; y: number; vx: number; vy: number; t: number; v
  */
 export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoHorda, cenario: CenarioHorda, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Mapa da Call of zombie");
+  canvas.setAttribute("aria-label", "Mapa da Last Horde");
   canvas.className = "rounded-lg";
   const palco = document.createElement("div");
   palco.style.cssText = "position:relative;display:grid;place-items:center;overflow:hidden;background:#0b1521;touch-action:none";
   palco.tabIndex = 0;
-  palco.setAttribute("aria-label", "Arena Call of zombie. M alterna o mapa tático.");
+  palco.setAttribute("aria-label", "Arena Last Horde. M alterna o mapa tático.");
   const hud = document.createElement("canvas");
   hud.setAttribute("aria-hidden", "true");
   hud.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
@@ -310,7 +311,7 @@ export function criarMotorHorda(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
         desenharHudHorda(hc,e,olhando,fw,fh,impacto[principal]??0,faixa,controle.foco,controle.humana>=0&&!receber,controle.virtual);
         if(olhando.id!==principal) {
           hc.fillStyle="#d1f9ed";hc.font="700 12px system-ui";hc.textAlign="center";
-          hc.fillText("Espectador · vaga P"+(olhando.id+1),fw/2,Math.min(95,fh*.26));
+          hc.fillText("Espectador · "+nomeDaVagaJogo(vagas,olhando.id),fw/2,Math.min(95,fh*.26));
         }
         parts.length=0; textos.length=0; flashes.length=0;
         return;

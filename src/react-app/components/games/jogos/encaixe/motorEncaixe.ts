@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarCenaTetris, distribuirTetris, type PainelTetris } from "./CenaTetris";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
@@ -49,7 +50,7 @@ function miniPeca(pintar: PintarPeca, tipo: TipoPeca, cx: number, cy: number, t:
  */
 export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoEncaixe, tema: TemaEncaixe, ganchos: GanchosMotor, segundos?: number): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Tabuleiros do Tetris");
+  canvas.setAttribute("aria-label", "Tabuleiros do Blockline");
   canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
@@ -114,13 +115,12 @@ export function criarMotorEncaixe(caixa: HTMLDivElement, vagas: VagaJogo[], modo
     ctx.font = `900 ${Math.round(t * 0.85)}px system-ui`;
     ctx.textAlign = "left";
     ctx.fillStyle = cor;
-    ctx.fillText(`P${i + 1}`, tx, ty - t * 1.6);
-    ctx.fillStyle = "rgba(255,255,255,.85)";
+    // Nome numa linha, números na de baixo (antes o nome saía duas vezes, um por cima do outro).
+    ctx.fillText(nomeDaVagaJogo(vagas,i), tx + t * 1.9, ty - t * 1.6, t * 8.2);
+    ctx.fillStyle = "rgba(255,255,255,.8)";
     ctx.font = `700 ${Math.round(t * 0.62)}px system-ui`;
     const meta = e.modo === "sprint" ? `${tab.linhas}/${META_SPRINT}` : e.modo === "maratona" ? `${tab.linhas}/${META_MARATONA} · nv ${nivelDe(tab)}` : `${tab.linhas} linhas`;
-    ctx.fillText(`${vagas[i].nome} · ${meta}`, tx + t * 1.9, ty - t * 1.6, t * 8.2);
-    ctx.fillStyle = "rgba(255,255,255,.55)";
-    ctx.fillText(`${tab.pontos.toLocaleString("pt-BR")} pts`, tx, ty - t * 0.5);
+    ctx.fillText(`${meta} · ${tab.pontos.toLocaleString("pt-BR")} pts`, tx + t * 1.9, ty - t * 0.5, t * 8.2);
     // A grade do fallback usa as mesmas coordenadas do palco 3D.
     if (!visual) {
     ctx.fillStyle = cores.fundo;

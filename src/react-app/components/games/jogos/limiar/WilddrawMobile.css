@@ -1,0 +1,70 @@
+.wilddraw-palco{position:relative;overflow:hidden;background:#101f23;flex:none;width:100%;height:100%;font-family:"Alegreya Wilddraw",Georgia,serif;touch-action:none;isolation:isolate}
+.wilddraw-palco *{box-sizing:border-box}
+.wilddraw-palco>canvas{width:100%;height:100%;display:block}
+.wilddraw-palco .wilddraw-hud{
+  --wd-ink:#f9edce;--wd-bg:#111c1bdc;--wd-line:#d2b77a75;
+  position:absolute;z-index:2;inset:max(8px,env(safe-area-inset-top)) max(64px,calc(env(safe-area-inset-right) + 64px)) auto max(8px,env(safe-area-inset-left));
+  display:grid;grid-template-columns:minmax(100px,1fr) minmax(105px,1fr) auto;grid-template-areas:"hero chapter stats" ". status status" "boss boss boss";
+  align-items:start;gap:5px 9px;color:var(--wd-ink);font:700 clamp(12px,1.4vw,16px)/1.15 "Alegreya Wilddraw",Georgia,serif;pointer-events:none
+}
+.wilddraw-palco .wilddraw-ficha{
+  grid-area:hero;justify-self:start;display:grid;justify-items:start;gap:3px;width:min(180px,100%);max-width:100%;
+  background:linear-gradient(155deg,#1d302ded,var(--wd-bg));border:1px solid var(--wd-line);border-radius:12px;
+  padding:7px 10px;box-shadow:0 3px 9px #0a141877
+}
+.wilddraw-palco .wilddraw-ficha>strong{display:block;max-width:100%;width:100%;white-space:nowrap;overflow:hidden;color:#fff1cf}
+.wilddraw-palco .wilddraw-ficha>small{font-size:.8em;white-space:nowrap;text-overflow:clip;overflow:visible;max-width:100%;color:#dce7c9}
+.wilddraw-palco .wilddraw-ficha>progress,.wilddraw-boss progress{display:block;width:100%;border:0;border-radius:999px;overflow:hidden;background:#0c1918;margin:0;color:#ecd094}
+.wilddraw-palco .wilddraw-ficha>progress::-webkit-progress-bar,.wilddraw-boss progress::-webkit-progress-bar{background:#0c1918}
+.wilddraw-palco .wilddraw-vida{height:5px;accent-color:#ef8b7b}
+.wilddraw-palco .wilddraw-vida::-webkit-progress-value{background:linear-gradient(90deg,#a13d37,#ef9783)}
+.wilddraw-palco .wilddraw-xp{height:3px;accent-color:#e4c383}
+.wilddraw-palco .wilddraw-xp::-webkit-progress-value{background:linear-gradient(90deg,#be8e4c,#f3dc9a)}
+.wilddraw-palco .wilddraw-capitulos{grid-area:chapter;display:grid;gap:3px;justify-items:center;text-align:center;min-width:0}
+.wilddraw-palco .wilddraw-capitulo-numero{display:flex;align-items:center;gap:5px;border:1px solid var(--wd-line);border-radius:20px;padding:3px 10px;background:var(--wd-bg);color:#f8deb2;font-size:1.1em}
+.wilddraw-palco .wilddraw-capitulo-nome{font-size:.9em;text-shadow:0 2px 3px #091615,0 0 5px #091615;white-space:normal;line-height:1.1}
+.wilddraw-stats{grid-area:stats;justify-self:end;display:flex;gap:4px;align-items:stretch}
+.wilddraw-indicador{min-width:50px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 3px;padding:4px 6px;border:1px solid var(--wd-line);border-radius:9px;background:var(--wd-bg);box-shadow:0 2px 6px #0915147d;color:#e2ead8;text-align:center}
+.wilddraw-indicador>div:first-child{font:800 15px/1 system-ui;color:#d7c797}
+.wilddraw-indicador-valor{font:800 1em/1.1 system-ui;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.wilddraw-indicador-rotulo{grid-column:1/-1;font:600 10px/1.2 system-ui;opacity:.82}
+.wilddraw-indicador.wd-moedas{color:#f9d479}.wilddraw-indicador.wd-moedas>div:first-child{color:#ffd16f;text-shadow:0 0 5px #edaf4d}
+.wilddraw-indicador.wd-diamantes{color:#a5f1f1}.wilddraw-indicador.wd-diamantes>div:first-child{color:#a8f5ff;text-shadow:0 0 5px #7cf4fa}
+.wilddraw-palco .wilddraw-meta{grid-area:status;justify-self:end;background:var(--wd-bg);border:1px solid var(--wd-line);padding:4px 9px;border-radius:9px;color:#d8e1c0;font-size:.8em;white-space:normal;text-align:right}
+.wilddraw-palco .wilddraw-meta[data-modificador="buff"]{color:#c0f7ca;border-color:#68c686;background:#183d29ee}
+.wilddraw-palco .wilddraw-meta[data-modificador="debuff"]{color:#ffc4ad;border-color:#d67a68;background:#542d2aee}
+.wilddraw-boss{grid-area:boss;justify-self:center;display:grid;gap:3px;width:min(85%,350px);padding:5px 10px;border:1px solid #e57c6b85;border-radius:10px;background:#301c19df;color:#ffd6c6;text-align:center;font-size:12px}
+.wilddraw-boss[hidden]{display:none}
+.wilddraw-boss progress{height:7px;accent-color:#ed7b8d}
+.wilddraw-boss progress::-webkit-progress-value{background:linear-gradient(90deg,#c24359,#fba99e)}
+@media(max-width:650px) and (orientation:portrait){
+  .wilddraw-palco .wilddraw-hud{grid-template-columns:1fr 1fr;grid-template-areas:"hero chapter" "stats stats" "status status" "boss boss";gap:5px}
+  .wilddraw-palco .wilddraw-capitulos{justify-self:end}
+  .wilddraw-palco .wilddraw-ficha{padding:6px 7px;max-width:145px}
+  .wilddraw-stats{justify-self:stretch;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin-right:calc(-1 * min(56px,12vw))}
+  .wilddraw-indicador{min-width:0;gap:0 2px;padding:4px 2px;grid-template-columns:auto auto;justify-content:center}
+  .wilddraw-indicador-rotulo{font-size:9px}
+  .wilddraw-indicador>div:first-child{font-size:12px}
+  .wilddraw-palco .wilddraw-meta{justify-self:end;margin-right:calc(-1 * min(56px,12vw))}
+}
+@media(orientation:landscape) and (max-height:480px){
+  .wilddraw-palco .wilddraw-hud{gap:2px 5px;font-size:11px;grid-template-columns:minmax(85px,1fr) minmax(80px,1fr) auto}
+  .wilddraw-palco .wilddraw-ficha{width:min(140px,100%);padding:4px 6px;gap:2px}
+  .wilddraw-indicador{min-width:42px;padding:2px 4px}
+  .wilddraw-indicador-rotulo{font-size:8px}
+  .wilddraw-palco .wilddraw-meta{padding:3px 7px;font-size:10px}
+}
+[data-controle-sobreposto="sim"]>div.relative.flex.min-h-0.flex-1{padding:0}
+[data-controle-sobreposto="sim"] .ng-touch-shell[data-sobreposto="sim"]{padding-bottom:12px}
+
+/* A frente climatica avisa sem substituir buff, perigo ou objetivo. */
+.wilddraw-palco .wilddraw-meta[data-clima=aviso]{box-shadow:inset 0 0 0 1px #f3cf7c,0 0 12px #dfb96866;border-color:#e4bc71;text-shadow:0 1px 2px #241c0e;animation:wd-clima-aviso 1.8s ease-in-out infinite alternate}.wilddraw-palco .wilddraw-meta[data-clima=frente]{box-shadow:inset 0 0 0 1px #a5d5df,0 0 10px #90c9df55;border-color:#9dcbd4}@keyframes wd-clima-aviso{to{box-shadow:inset 0 0 0 1px #efcc8b,0 0 4px #dfb96844}}@media(prefers-reduced-motion:reduce){.wilddraw-palco .wilddraw-meta[data-clima=aviso]{animation:none}}
+
+.wilddraw-palco .wilddraw-meta[data-clima=aviso],.wilddraw-palco .wilddraw-meta[data-clima=frente]{font-size:clamp(11px,1.35vw,14px);line-height:1.22;text-wrap:pretty}
+
+/* Duas armas: cartão compacto, apenas quando os dois slots estão equipados. */
+.wilddraw-armas-hud{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px;margin-top:3px;font-size:clamp(8px,1vw,11px);font-weight:600;line-height:1.15;font-family:inherit;color:#c6c3b1;min-width:0}
+.wilddraw-armas-hud[hidden],.wilddraw-armas-hud progress[hidden]{display:none!important}
+.wilddraw-armas-hud span{padding:2px 4px;border:1px solid #626453;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#161d19b8}
+.wilddraw-armas-hud span[data-ativa="true"]{background:#344b35;border-color:#c8c28a;color:#fff5c9}
+.wilddraw-armas-hud progress{grid-column:1/-1;width:100%;height:4px;accent-color:#d5bb76}

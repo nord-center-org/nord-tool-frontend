@@ -1,3 +1,4 @@
+import { nomeExibicaoJogo } from "@/react-app/utils/games/nomesPartida";
 import BotaoConfigGames from "../entrada/BotaoConfigGames";
 import { Gamepad2, LogOut, Play, Wifi, WifiOff } from "lucide-react";
 import { linkDoControle, MAX_JOGADORES_SALA, type JogadorSala } from "@/react-app/utils/games/sala";
@@ -70,7 +71,7 @@ export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCf
                 return (
                   <li key={i} className={`flex flex-col items-center rounded-2xl px-1 pb-2 pt-1 ring-2 transition ${v ? "bg-white/5" : "bg-white/[.02] ring-white/5"}`} style={v ? { ["--tw-ring-color" as string]: CORES_JOGADORES[i], boxShadow: `0 0 18px ${CORES_JOGADORES[i]}55` } : undefined}>
                     <div className="flex h-[72px] items-end">{v ? <AvatarCorpo config={v.avatar} altura={68} acao={v.bot ? "parado" : "andando"} atraso={i * 0.21} /> : <span className="pb-6 text-2xl font-black text-white/10">?</span>}</div>
-                    <p className="w-full truncate text-center text-[11px] font-black" style={{ color: v ? CORES_JOGADORES[i] : "rgba(255,255,255,.2)" }}>P{i + 1}</p>
+                    <p className="w-full truncate text-center text-[11px] font-black" style={{ color: v ? CORES_JOGADORES[i] : "rgba(255,255,255,.2)" }} title={v?nomeExibicaoJogo(v.nome):"Vaga livre"}>{v?nomeExibicaoJogo(v.nome):"Vaga livre"}</p>
                     <p className="w-full truncate text-center text-[11px] text-white/70">{v ? `${v.nome}${v.bot ? " 🤖" : v.controle !== undefined ? " 📱" : " ⌨️"}` : "livre"}</p>
                   </li>
                 );

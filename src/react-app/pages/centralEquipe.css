@@ -120,3 +120,7 @@
 .ce-link:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px;border-radius:4px}
 .ce-girando{animation:ce-girar 1.2s linear infinite}
 @keyframes ce-girar{to{transform:rotate(360deg)}}
+
+.ce-avatar-estudio > span { width:100%; height:100%; }
+.ce-avatar-estudio .ce-boneco { display:block; transform-origin:50% 80%; transition:transform .3s ease; }
+.ce-avatar-estudio[data-anima=true] .ce-boneco { transform:translateY(-3px) rotate(-2deg) scale(1.04); }

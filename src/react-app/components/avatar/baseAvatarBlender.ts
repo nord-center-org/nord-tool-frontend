@@ -104,23 +104,22 @@ export function geometriaBaseAvatarBlender(m:ConfigBaseAvatar["medidas"]={}, apa
   return g;
 }
 
-export function montarBaseAvatarBlender(c:ConfigBaseAvatar=CONFIG_BASE_AVATAR,bracosLevantados=false){
+export function montarBaseAvatarBlender(c:ConfigBaseAvatar=CONFIG_BASE_AVATAR,bracosLevantados=false,cenaLeve=false){
   const raiz=new T.Group();
   const g=geometriaBaseAvatarBlender(c.medidas,c.aparencia,bracosLevantados);
   const pele=superficieEstudio(new T.MeshStandardMaterial({
     color:CORES_PELE_BASE[c.pele],roughness:.64,vertexColors:true,envMapIntensity:.2,
   }),"pele","lisa",undefined,{tatuagens:listaTatuagens(c.aparencia.tatuagens),tinta:c.aparencia.corTinta});
-  const materiais=[pele,pele];
-  const corpo=new T.Mesh(g,materiais);
+  const corpo=new T.Mesh(g,cenaLeve?pele:[pele,pele]);
   corpo.name="NordTool | anatomia humana";
   corpo.userData.malhaCaminhada=true;
   corpo.userData.bracosLevantados=bracosLevantados;
   raiz.add(corpo);
   const camadas=montarRoupasBaseAvatarBlender(corpo,{...c.aparencia,corRoupa:c.roupa==="original"?undefined:c.roupa});
   if(camadas.raiz.children.length)raiz.add(camadas.raiz);
-  const detalhes=detalhesBaseAvatarBlender(corpo,{...c.aparencia,acessorio:c.aparencia.acessorio==="radio"?undefined:c.aparencia.acessorio});
+  const detalhes=detalhesBaseAvatarBlender(corpo,{...c.aparencia,acessorio:c.aparencia.acessorio==="radio"?undefined:c.aparencia.acessorio},cenaLeve);
   if(detalhes.raiz.children.length){detalhes.raiz.userData.acompanhaCabeca=true;raiz.add(detalhes.raiz);}
-  const cabelo=c.aparencia.capacete?null:encaixarCabeloAvatarBlender(corpo,c.cabelo,c.corCabelo,CORES_PELE_BASE[c.pele]);
+  const cabelo=c.aparencia.capacete?null:encaixarCabeloAvatarBlender(corpo,c.cabelo,c.corCabelo,CORES_PELE_BASE[c.pele],cenaLeve);
   if(cabelo){cabelo.raiz.userData.acompanhaCabeca=true;raiz.add(cabelo.raiz);}
   const objeto=objetoNaMao(corpo,c.aparencia.objeto,esqueletoCorpoHumano()?.ossos);
   if(objeto)raiz.add(objeto);

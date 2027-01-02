@@ -1,0 +1,45 @@
+.wd-tutorial{position:fixed;inset:0;margin:auto;width:min(94vw,810px);max-height:92dvh;overflow:auto;overscroll-behavior:contain;padding:15px;box-sizing:border-box;border:2px solid #b8995e;border-radius:16px;background:radial-gradient(ellipse at top,#493923,#231d18 65%);color:#f6e5c4;font:inherit;box-shadow:0 14px 60px #0008;scrollbar-width:thin;scrollbar-color:#997d4c #241d17}
+.wd-tutorial::backdrop{background:#100e0ad9;backdrop-filter:blur(3px)}
+.wd-tutorial h2,.wd-tutorial p{margin:0}.wd-tutorial button{font:inherit;min-height:36px;box-sizing:border-box;padding:5px 10px;color:#f8e6be;border:1px solid #967840;border-radius:7px;background:#34291e;cursor:pointer;line-height:1.1}
+.wd-tutorial button:focus-visible{outline:2px solid #ffdb8d;outline-offset:2px}.wd-tutorial button:disabled{opacity:.52;cursor:not-allowed}
+.wd-tutorial-cabeca{display:flex;align-items:center;gap:10px;border-bottom:1px solid #997c4b;padding-bottom:9px}
+.wd-tutorial-cabeca>svg{width:36px;height:36px;color:#d1b476;flex-shrink:0}.wd-tutorial-cabeca small{font-size:11px;color:#d4b980;letter-spacing:.04em}.wd-tutorial-cabeca h2{font-size:clamp(1.05rem,2.8vw,1.5rem)}
+.wd-tutorial .wd-tutorial-fechar{margin-left:auto;display:grid;place-items:center;width:34px;padding:4px;min-height:34px}.wd-tutorial-fechar svg{width:20px;height:20px}
+.wd-tutorial-conta{padding:9px 0;font-size:.86rem;line-height:1.35;color:#e7d4b1}
+.wd-tutorial-corpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:10px}
+.wd-tutorial-pratica{min-width:0;display:grid;align-content:start;gap:5px}
+.wd-tutorial-mapa{position:relative;isolation:isolate;height:clamp(100px,22dvh,180px);border:1px solid #af9b65;border-radius:9px;overflow:hidden;background:radial-gradient(ellipse,#536b3f,#253720 72%);box-shadow:inset 0 0 16px #0005}
+.wd-tutorial-runas{position:absolute;inset:0;width:100%;height:100%;opacity:.65}
+.wd-tutorial-marca{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:36px;height:36px;border:2px solid #ead08a;border-radius:50%;background:radial-gradient(circle,#45682b,#1d3318);color:#ffdfa0;box-shadow:0 2px 8px #0008;transition:left .045s linear,top .045s linear}
+.wd-tutorial-marca svg{width:23px;height:23px}.wd-tutorial-marca[data-esquiva=true]{border-color:#fff1c4;box-shadow:0 0 0 7px #d5dda34d,0 0 15px #f9d981}
+.wd-tutorial-mapa-legenda{position:absolute;left:5px;bottom:5px;font-size:10px;color:#e8dfbe;background:#1a251bbb;border-radius:4px;padding:2px 4px}
+.wd-tutorial-virtual{position:relative;overflow:hidden;min-width:0}.wd-tutorial-virtual .ng-touch-shell{max-width:100%;--ng-opacity:.88!important;gap:0!important}
+.wd-tutorial-etapas{display:grid;gap:6px;list-style:none;margin:0;padding:0;align-content:start}
+.wd-tutorial-etapas li{display:grid;grid-template-columns:29px minmax(0,1fr);gap:6px;padding:6px;border:1px solid #7d6840;border-radius:7px;background:#2b241b}
+.wd-tutorial-emblema{display:grid;place-items:center;width:29px;height:29px;background:#423322;border-radius:6px;color:#e9bc75}
+.wd-tutorial-emblema svg{width:19px;height:19px}
+.wd-tutorial-etapas strong{font-size:.87rem;display:block;color:#f4d591}.wd-tutorial-etapas p{font-size:.75rem;line-height:1.25;color:#dbc9a6}.wd-tutorial-etapas small{font-size:.67rem;color:#a9997f}
+.wd-tutorial-etapas [data-pronto=true]{border-color:#8da365;background:#263421}.wd-tutorial-etapas [data-pronto=true] .wd-tutorial-emblema{background:#415634;color:#c8ef9c}.wd-tutorial-etapas [data-pronto=true] small{color:#b9d99c}
+.wd-tutorial-consultas,.wd-tutorial-rodape{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.wd-tutorial-consultas button{flex:1;font-size:.77rem;min-height:30px}.wd-tutorial-rodape button{display:inline-flex;gap:5px;justify-content:center;align-items:center;flex:1;font-size:.83rem}.wd-tutorial-rodape button svg{width:15px;height:15px;flex-shrink:0}
+.wd-tutorial .wd-tutorial-principal{background:linear-gradient(135deg,#705023,#3f2d18);border-color:#d3ae64;color:#ffefba}
+.wd-tutorial-status{display:block;font-size:10px;line-height:1.2;text-align:right;margin-top:4px;color:#dacba8}
+.wd-tutorial-atalho{position:absolute;z-index:5;right:10px;top:10px;display:inline-flex;gap:4px;align-items:center;min-height:30px;padding:4px 8px;border:1px solid #b69a60;border-radius:7px;background:#211b15e6;color:#ffe5b3;font:inherit;font-size:.75rem;cursor:pointer}.wd-tutorial-atalho svg{width:14px;height:14px}
+@media(max-width:700px) and (orientation:portrait){.wd-tutorial{padding:10px}.wd-tutorial-corpo{grid-template-columns:1fr;gap:6px}.wd-tutorial-mapa{height:clamp(86px,14dvh,120px)}.wd-tutorial-etapas{gap:3px}.wd-tutorial-etapas li{padding:4px;gap:4px}.wd-tutorial-etapas p{font-size:.72rem}.wd-tutorial-virtual .ng-touch-shell{--ng-pad:88px!important}.wd-tutorial-rodape{margin-top:5px}.wd-tutorial-rodape button{font-size:.72rem}.wd-tutorial-atalho{right:5px;top:5px;font-size:.69rem}}
+@media(orientation:landscape) and (max-height:520px){.wd-tutorial{max-height:96dvh;padding:7px}.wd-tutorial-cabeca{padding-bottom:3px}.wd-tutorial-cabeca>svg{width:25px;height:25px}.wd-tutorial-conta{padding:4px 0;font-size:.72rem}.wd-tutorial-etapas li{padding:3px}.wd-tutorial-etapas p{font-size:.69rem}.wd-tutorial-mapa{height:90px}.wd-tutorial-virtual .ng-touch-shell{--ng-pad:76px!important}.wd-tutorial-consultas,.wd-tutorial-rodape{margin-top:4px}.wd-tutorial button{min-height:27px}.wd-tutorial-status{margin-top:2px}}@media(orientation:landscape) and (max-height:520px){
+ .wd-tutorial{padding:6px}
+ .wd-tutorial-cabeca{gap:5px;padding-bottom:2px}
+ .wd-tutorial-cabeca h2{font-size:1rem}
+ .wd-tutorial-cabeca small{font-size:9px}
+ .wd-tutorial .wd-tutorial-fechar{min-height:27px;width:27px;padding:2px}
+ .wd-tutorial-conta{font-size:11px;line-height:1.12;padding:3px 0}
+ .wd-tutorial-corpo{gap:6px}
+ .wd-tutorial-etapas{gap:3px}
+ .wd-tutorial-etapas li{grid-template-columns:23px minmax(0,1fr);padding:3px;gap:4px}
+ .wd-tutorial-emblema{width:23px;height:23px}
+ .wd-tutorial-emblema svg{width:15px;height:15px}
+ .wd-tutorial-etapas strong{font-size:12px;line-height:1.06}
+ .wd-tutorial-etapas p{font-size:10.5px;line-height:1.1}
+ .wd-tutorial-etapas small{font-size:9px;line-height:1.05}
+ .wd-tutorial-mapa{height:80px}
+ .wd-tutorial-consultas button,.wd-tutorial-rodape button{font-size:11px;min-height:25px;padding:3px 5px}
+}

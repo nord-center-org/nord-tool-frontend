@@ -125,6 +125,8 @@ public class MainActivity extends Activity {
         ajustes.setUserAgentString(ajustes.getUserAgentString() + " NordToolAndroid/" + BuildConfig.VERSION_NAME);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         webView.addJavascriptInterface(new Ponte(), "NordAndroid");
+        // Até a página pintar, a WebView fica na cor da abertura (não pisca branco antes da montagem).
+        webView.setBackgroundColor(0xFF12273C);
         webView.setWebViewClient(new Navegacao());
         webView.setWebChromeClient(new Janela());
         webView.setDownloadListener((url, agente, disposicao, tipo, tamanho) -> baixar(url, agente, disposicao, tipo));
@@ -806,6 +808,8 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView vista, String url) {
             vista.evaluateJavascript(SCRIPT_DOWNLOADS, null);
+            // A página já pintou (e a abertura cobre a tela): o fundo volta ao branco de sempre.
+            vista.setBackgroundColor(0xFFFFFFFF);
         }
     }
 

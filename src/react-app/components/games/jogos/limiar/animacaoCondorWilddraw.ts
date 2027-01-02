@@ -1,0 +1,8 @@
+import {Box3,MathUtils,type Group} from "three";import type {MovimentoMob} from "./animacoesMobWilddraw.ts";
+export const TEMPOS_CONDOR={Caminhada:1.44,Ataque:2.1,Morte:2.32} as const;
+export function controlarCondor(g:Group){const p=(n:string)=>g.getObjectByName("cobre:condor:"+n)!,c=p("corpo"),pes=p("pescoco"),h=p("cabeca"),ca=p("cauda"),ls=[-1,1].map(s=>({s,a:p("asa:"+s),cx:p("coxa:"+s),j:p("joelho:"+s),pe:p("pe:"+s),penas:Array.from({length:22},(_,i)=>p("pena:"+s+":"+i))}));if(!c||!pes||!h||!ca||!ls.every(o=>o.a&&o.cx&&o.j&&o.pe&&o.penas.every(Boolean)))return;const b=new Box3(),base=c.position.clone(),piso=b.setFromObject(g,true).min.y;
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_CONDOR.Caminhada,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.19,1.99):0,arm=a?MathUtils.smoothstep(t,0,.67)*(1-MathUtils.smoothstep(t,.67,.96)):0,bat=a?MathUtils.smoothstep(t,.67,.95)*(1-MathUtils.smoothstep(t,1.2,2.1)):0;
+ c.position.copy(base);c.position.z+=.29*bat;c.rotation.set(-.12*arm+.22*bat+.13*q,0,.14*q+(m?.05*Math.sin(f):0));pes.rotation.x=(m?.11*Math.sin(f-.4):0)-.24*arm+.66*bat+.24*q;h.rotation.x=.12*arm+.31*bat+.21*q;ca.rotation.x=.18*arm-.16*bat+.13*q;
+ ls.forEach(({s,a,cx,j,pe,penas})=>{const fase=f+(s>0?Math.PI:0),passo=m?Math.sin(fase):0,flex=m?Math.max(0,Math.sin(fase-.4)):0;cx.rotation.x=.44*passo-.21*arm+.37*bat-.65*q;j.rotation.x=-.72*flex-.38*arm-.34*q;pe.rotation.x=-cx.rotation.x-j.rotation.x;a.rotation.z=s*((m?.07*Math.sin(f):0)+.52*arm-.25*bat-.13*q);a.rotation.y=s*(.22*arm+.36*bat+1.04*q);penas.forEach((o,i)=>o.rotation.x=(m?.06*Math.sin(f-i*.25):0)+.15*arm*Math.sin(t*8-i*.25)+.19*bat+.14*q);});c.position.y+=piso-b.setFromObject(g,true).min.y;
+ };
+}

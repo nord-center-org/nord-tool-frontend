@@ -130,3 +130,15 @@ test("somente acoes e identificadores validos sao aceitos no domino", () => {
   assert.equal(lerEntrada({ domino: { peca: "7-1", ponta: "esquerda" } }).domino, undefined);
   assert.equal(lerEntrada({ domino: { peca: "0-1", ponta: "meio" } }).domino, undefined);
 });
+
+test("entrada mais velha que chega depois (direto + sala) não desfaz a nova", () => {
+  const r = new EntradasRemotas();
+  r.receber(1, { r: "x", s: 2, x: "esquerda", a: true, b: false, p: false });
+  r.receber(1, { r: "x", s: 1, x: null, a: false, b: false, p: false });
+  assert.equal(r.ler(1).x, "esquerda");
+  r.receber(1, { r: "x", s: 3, x: null, a: false, b: false, p: false });
+  assert.equal(r.ler(1).x, null);
+  // Celular recarregou: sessão nova recomeça a contagem.
+  r.receber(1, { r: "y", s: 1, x: "cima", a: false, b: false, p: false });
+  assert.equal(r.ler(1).x, "cima");
+});

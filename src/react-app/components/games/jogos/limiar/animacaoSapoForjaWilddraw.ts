@@ -1,0 +1,9 @@
+import {Box3,MathUtils,Mesh,MeshStandardMaterial,type Group} from "three";import type {MovimentoMob} from "./animacoesMobWilddraw.ts";
+export const TEMPOS_SAPO_FORJA={Caminhada:1.25,Ataque:2.0,Morte:2.15} as const;
+export function controlarSapoForja(g:Group){const p=(n:string)=>g.getObjectByName("forja:sapo:"+n)!,c=p("corpo"),h=p("cabeca"),ls=[-1,1].map(s=>({s,cx:p("coxa:"+s),j:p("joelho:"+s),pist:p("pistao:"+s),b:p("braco:"+s),pe:p("pe:"+s)}));if(!c||!h||!ls.every(l=>l.cx&&l.j&&l.pist&&l.b&&l.pe))return;const b=new Box3(),piso=b.setFromObject(g,true).min.y,base=c.position.clone(),luzes:MeshStandardMaterial[]=[];h.traverse(o=>{if(o instanceof Mesh&&o.material instanceof MeshStandardMaterial&&o.material.emissiveIntensity>0){o.material=o.material.clone();luzes.push(o.material);}});const ints=luzes.map(o=>o.emissiveIntensity);
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=(t%TEMPOS_SAPO_FORJA.Caminhada)/TEMPOS_SAPO_FORJA.Caminhada,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.18,1.75):0,arm=a?MathUtils.smoothstep(t,0,.64)*(1-MathUtils.smoothstep(t,.64,.83)):0;
+ const salto=m?Math.sin(Math.PI*MathUtils.clamp((f-.25)/.48,0,1)):a?Math.sin(Math.PI*MathUtils.clamp((t-.65)/.69,0,1)):0,ag=m?Math.sin(Math.PI*MathUtils.clamp(f/.27,0,1)):arm;
+ c.position.copy(base);c.position.z+=(a?.44:0)*salto;c.rotation.set(.11*ag-.32*salto+.08*q,0,.16*q);h.rotation.x=-.17*salto+.10*ag-.24*q;
+ ls.forEach(({s,cx,j,pist,b,pe})=>{cx.rotation.set(.32*ag-.46*salto+.35*q,0,s*(.10*ag+.46*q));j.rotation.x=-.58*ag+.70*salto-.65*q;pist.scale.y=1-.18*ag+.28*salto-.10*q;b.rotation.x=.31*ag-.67*salto-.85*q;b.rotation.z=s*.44*q;pe.rotation.x=-b.rotation.x+.15*salto;});luzes.forEach((o,i)=>o.emissiveIntensity=(ints[i]+1.2*arm)*(1-q));c.position.y+=piso+(a?.36:.20)*salto-b.setFromObject(g,true).min.y;
+ };
+}

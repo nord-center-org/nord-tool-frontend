@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ENDERECO_APK, abertoComoApp, apiAbsoluta, ehAparelhoApple, mostrarBotaoAppAndroid, mostrarGuiaIphone, pedirSessaoAoApp, ponteAndroid, type PonteAndroid } from "./appAndroid.ts";
+import { ENDERECO_APK, abertoComoApp, deveTocarAberturaApp, apiAbsoluta, ehAparelhoApple, mostrarBotaoAppAndroid, mostrarGuiaIphone, pedirSessaoAoApp, ponteAndroid, type PonteAndroid } from "./appAndroid.ts";
 
 test("mostra o botão no Android e no computador", () => {
   assert.equal(mostrarBotaoAppAndroid("Mozilla/5.0 (Linux; Android 14; SM-S911B) Chrome/130 Mobile"), true);
@@ -118,4 +118,13 @@ test("o guia do iPhone some depois de instalado", () => {
   assert.equal(mostrarGuiaIphone(iphone, 5, false), true);
   assert.equal(mostrarGuiaIphone(iphone, 5, true), false);
   assert.equal(mostrarGuiaIphone("Mozilla/5.0 (Linux; Android 14) Chrome/130", 5, false), false);
+});
+
+test("abertura do app: só dentro do app, uma vez por abertura, sem câmera e sem movimento reduzido", () => {
+  const app = "Mozilla/5.0 (Linux; Android 14; wv) Chrome/130 NordToolAndroid/15.0";
+  assert.equal(deveTocarAberturaApp(app, false, false), true);
+  assert.equal(deveTocarAberturaApp("Mozilla/5.0 Chrome/130", false, false), false, "navegador comum não toca");
+  assert.equal(deveTocarAberturaApp(app, true, false), false, "já tocou nesta abertura");
+  assert.equal(deveTocarAberturaApp(app, false, true), false, "pediu menos movimento");
+  assert.equal(deveTocarAberturaApp(app, false, false, "/camera-servico"), false, "serviço da câmera em segundo plano");
 });

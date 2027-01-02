@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import { quadroArk, aplicarQuadroArk, visaoArk } from "@/react-app/utils/games/visaoArk";
 import type { Entrada } from "@/react-app/utils/games/bombas";
@@ -9,9 +10,11 @@ import { bolaVisualArk, CORES_ARK, corBlocoArk, criarCenaArkanoid, distribuirArk
 export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoArkanoid,ganchos:GanchosMotor,telaPrincipal=false):MotorJogo {
   const privada=vagas.findIndex(v=>v.privada);
   const eu=vagas.findIndex(v=>!v.bot&&v.controle===undefined&&v.gamepad===undefined);
-  const local=privada>=0?privada:telaPrincipal?-1:Math.max(0,eu);
+  // Só um campo quando há exatamente um humano nesta tela; com gamepads extras (ou P1 no gamepad) todos precisam ver o próprio campo.
+  const humanosAqui=vagas.filter(v=>!v.bot&&v.controle===undefined).length;
+  const local=privada>=0?privada:telaPrincipal||eu<0||humanosAqui>1?-1:eu;
   const canvas=document.createElement("canvas");
-  canvas.setAttribute("aria-label","Arena Arkanoid");
+  canvas.setAttribute("aria-label","Arena Arka-Nord");
   canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx=canvas.getContext("2d")!;
@@ -107,7 +110,7 @@ export function criarMotorArkanoid(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mo
             ctx.arc(q.x*bw,q.y*bh,Math.max(2.2,Math.min(8.5,Math.min(bw,bh)*.018)),0,Math.PI*2);ctx.fill();
           });
         }
-        const etiqueta=pequena?"P"+(id+1):(vagas[id]?.nome||"P"+(id+1));
+        const etiqueta=nomeDaVagaJogo(vagas,id);
         const yy=Math.max(8,bh*.047);
         ctx.font="700 "+texto+"px system-ui";ctx.textBaseline="middle";
         ctx.fillStyle="#091525e0";ctx.fillRect(2,2,bw-4,yy*1.55);

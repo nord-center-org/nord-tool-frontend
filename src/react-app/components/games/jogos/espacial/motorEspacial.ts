@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { H, SETORES, VOLTAS, W, novaPartidaEspacial, passoEspacial, pontosEspacial, type EstadoEspacial, type EventoEspacial, type ModoEspacial, type Setor } from "@/react-app/utils/games/espacial";
@@ -149,8 +150,8 @@ export function criarMotorEspacial(caixa: HTMLDivElement, vagas: VagaJogo[], mod
           ctx.font = "800 "+Math.max(10,t*.43)+"px system-ui";
           ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.lineWidth=3; ctx.strokeStyle="#0a162a";
-          ctx.strokeText("P"+(i+1),pxNome,pyNome);
-          ctx.fillStyle=CORES_JOGADORES[i%8]; ctx.fillText("P"+(i+1),pxNome,pyNome);
+          ctx.strokeText(nomeDaVagaJogo(vagas,i),pxNome,pyNome,58);
+          ctx.fillStyle=CORES_JOGADORES[i%8]; ctx.fillText(nomeDaVagaJogo(vagas,i),pxNome,pyNome,58);
         }
       });
       for (let k = rastro.length - 1; k >= 0; k--) {

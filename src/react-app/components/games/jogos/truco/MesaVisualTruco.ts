@@ -54,7 +54,7 @@ export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome
     ctx.restore();
   }
   function marca(c:CartaTruco|null,e:EstadoTruco){return !!c&&forcaCartaTruco(c,e.variante,e.manilha)>=100;}
-  function pintar(e:EstadoTruco,sel:number,dt:number){
+  function pintar(e:EstadoTruco,sel:number,dt:number,dono=vagaLocal){
     if(w<30||h<68)return;
     const d=Math.min(.05,Math.max(0,dt)),previa=maoAnterior===e.mao;
     tempo+=d;if(!previa){entradas.clear();maoAnterior=e.mao;}
@@ -64,7 +64,7 @@ export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome
     const n=e.jogadores,cols=Math.min(n,w<530?4:8),rows=Math.ceil(n/cols),seatW=largura/cols;
     const topo=badgeY+rows*(badgeH+4);
     const rx=Math.min(w*.46,630),ry=Math.max(18,h*.398),cx=w/2,cy=h*.486;
-    const mao=e.maos[vagaLocal]??[],tamanho=Math.min(curto?46:66,w*.14,h*.168),atlas:VisualCartaTruco[]=[];
+    const mao=e.maos[dono]??[],tamanho=Math.min(curto?46:66,w*.14,h*.168),atlas:VisualCartaTruco[]=[];
     const vaza=e.vazas.at(-1),jogadas=vaza?.jogadas??[];
     const bandaW=largura*.72, cardW=Math.min(curto?28:52,bandaW/(Math.min(4,n)+.3)*.69),cardH=cardW*1.42;
     const dispersao=cardW*1.28,maxMesa=w<530?4:8;
@@ -111,7 +111,7 @@ export function criarMesaVisualTruco(caixa:HTMLDivElement,vagaLocal:number, nome
       const x=xx+(i%cols)*seatW,y=badgeY+Math.floor(i/cols)*(badgeH+4),vez=e.proximo===i;
       tarja(x+1,y,seatW-3,badgeH,vez?"#1b4340":"#142c35",vez?"#cba260":undefined);
       const numero=contagemRemota?.[i]??e.maos[i]?.length??0;
-      texto("P"+(i+1)+" "+nome(i)+(bot(i)?" · CPU":""),x+seatW*.42,y+badgeH/2,compacto?8:11,TIMES[i%2],seatW*.68);
+      texto(nome(i)+(bot(i)?" · CPU":""),x+seatW*.42,y+badgeH/2,compacto?8:11,TIMES[i%2],seatW*.68);
       texto(String(numero),x+seatW*.86,y+badgeH/2,compacto?8:11,"#e3f0e2",seatW*.18);
     }
     if(!jogadas.length)texto("Aguardando a primeira carta",cardBaseX,campoY+compactH/2,compacto?10:15,"#d4e4d6",largura*.57);

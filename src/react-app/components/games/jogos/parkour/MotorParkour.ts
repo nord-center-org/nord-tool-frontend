@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { criarEstadoParkour, entradaParkour, passoParkour, PARKOUR_TPS, type EstadoParkour, type CursoParkour, type ModoParkour } from "@/react-app/utils/games/parkour";
@@ -51,7 +52,7 @@ export function criarMotorParkour(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
     },
     placar(){
       return{tempo:e?Math.ceil(e.restante/PARKOUR_TPS):120,
-        jogadores:vagas.map((_,i)=>({vivo:!e?.jogadores[i]?.terminou,texto:e?Math.floor(e.jogadores[i].x*100)+"%":"—"}))};
+        jogadores:vagas.map((_,i)=>({vivo:!e?.jogadores[i]?.terminou,texto:e?(modo==="copa"?"V"+Math.min(3,(e.jogadores[i].volta??0)+1)+" · ":"")+Math.floor(e.jogadores[i].x*100)+"%":"—"}))};
     },
     redimensionar,
     desenhar(alfa:number,dt:number,fase:FasePartida,vencedor:number|null){
@@ -106,7 +107,7 @@ export function criarMotorParkour(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
         const prog=y0+faixa*.926;
         ctx.fillStyle="#a6c1d140";ctx.fillRect(esq,prog,percurso,3);
         ctx.fillStyle=cor;ctx.fillRect(esq,prog,percurso*pos.x,3);
-        const rotulo="P"+(i+1)+"  ·  "+Math.floor(p.x*100)+"%";
+        const rotulo=nomeDaVagaJogo(vagas,i)+"  ·  "+(modo==="copa"?"volta "+Math.min(3,(p.volta??0)+1)+"/3  ·  ":"")+Math.floor(p.x*100)+"%";
         selo(rotulo,esq,y0+Math.max(9,faixa*.113),p.terminou?"#94f4bb":"#eff9fd");
         if(p.penalidade && faixa>=55)selo("RETOMADA",esq+77,y0+Math.max(9,faixa*.113),"#ffd299","left",10);
         if(p.terminou && (coop&&vivos || fase==="jogando") && faixa>=56)selo("CHEGOU",esq+percurso-14,floor-faixa*.29,"#8df2bd","right",10);

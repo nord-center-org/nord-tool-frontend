@@ -1,4 +1,6 @@
-import { useId, useMemo } from "react";
+import { lazy, Suspense, useId, useMemo } from "react";
+import { useExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
+import { lerPerfilAvatarNaHome } from "./apresentarAvatar3d";
 
 import type { AvatarConfig, DataComemorativa } from "@/react-app/utils/avatar";
 import { LADO, diferenca, emRetangulos, montarGrade, type Segurando } from "@/react-app/utils/avatarPixel";
@@ -9,6 +11,7 @@ interface AvatarProps {
   /** Tema da data comemorativa a vestir (null = roupa normal). */
   tema?: DataComemorativa | null;
   tamanho?: number;
+  idUsuario?: number;
   /** Nome para leitores de tela; sem nome o desenho é decorativo. */
   rotulo?: string;
   className?: string;
@@ -23,7 +26,7 @@ interface AvatarProps {
 }
 
 /** Avatar em pixel art 32×32 desenhado em SVG (nítido em qualquer tamanho). */
-export default function Avatar({ config, tema = null, tamanho = 64, rotulo, className, animado = false, atraso = 0, semFundo = false, segurando = null }: AvatarProps) {
+export function AvatarClassico({ config, tema = null, tamanho = 64, rotulo, className, animado = false, atraso = 0, semFundo = false, segurando = null }: AvatarProps) {
   const id = useId().replace(/:/g, "");
   const { corpo, piscada } = useMemo(() => {
     const aberto = montarGrade(config, tema, false, semFundo, segurando);
@@ -49,5 +52,26 @@ export default function Avatar({ config, tema = null, tamanho = 64, rotulo, clas
         )}
       </g>
     </svg>
+  );
+}
+
+const MiniaturaOficial = lazy(() => import("./AvatarMiniatura3D"));
+
+/** Respeita o modo global apenas ao exibir; o editor clássico continua editando seu próprio desenho. */
+export default function Avatar(props: AvatarProps) {
+  const modo = useExibicaoAvatar();
+  if (modo === "2d") return <AvatarClassico {...props} />;
+  const { config, idUsuario, tamanho = 64, rotulo, className, semFundo = false } = props;
+  const temMedida = /(^|\s)(sm:|md:)?h-/.test(className ?? "");
+  const classe = className?.split("[image-rendering:pixelated]").join("") ?? "";
+  const vazio = <span className="block aspect-square w-full" aria-hidden="true" />;
+  return (
+    <span className={`inline-block shrink-0 overflow-hidden ${semFundo ? "" : "rounded-[20%] bg-slate-100"} ${classe}`}
+      style={temMedida ? { aspectRatio: "1" } : { width: tamanho, height: tamanho }} role={rotulo ? "img" : undefined}
+      aria-label={rotulo} aria-hidden={rotulo ? undefined : true}>
+      <Suspense fallback={vazio}>
+        <MiniaturaOficial estudio={lerPerfilAvatarNaHome(config, idUsuario)} vista="rosto" className="block w-full" fallback={vazio} quandoIndisponivel={<AvatarClassico {...props} rotulo={undefined} />} />
+      </Suspense>
+    </span>
   );
 }

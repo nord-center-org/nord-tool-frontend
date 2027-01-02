@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { classificacaoMicro, criarEstadoMicro, diferencaAngularMicro, entradaMicro, passoMicro, pontoPistaMicro, trechoMicro, PISTAS_MICRO,
@@ -15,7 +16,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoMicro, pista: PistaMicro, ganchos: GanchosMotor, mostrarHud = true, melhorias?: MelhoriasMicro, aoResultado?: (ordem: number[]) => void): MotorJogo {
   const canvas = document.createElement("canvas");
   canvas.className = "relative rounded-xl";
-  canvas.setAttribute("aria-label", "Pista de Fórmula 1");
+  canvas.setAttribute("aria-label", "Pista de Nord Grand Prix");
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
   const fundo = document.createElement("canvas"), terreno = fundo.getContext("2d")!;
@@ -146,8 +147,8 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     if (c.id === eu) { ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = .065; ctx.strokeRect(-.95, -.6, 1.98, 1.20); }
     ctx.restore();
     ctx.font = "bold " + Math.max(10, lado * .64) + "px monospace"; ctx.textAlign = "center";
-    ctx.lineWidth = 3; ctx.strokeStyle = "#111827"; ctx.strokeText("P" + (c.id + 1), x, y - lado);
-    ctx.fillStyle = "#f8fafc"; ctx.fillText("P" + (c.id + 1), x, y - lado);
+    ctx.lineWidth = 3; ctx.strokeStyle = "#111827"; ctx.strokeText(nomeDaVagaJogo(vagas,c.id), x, y - lado,Math.max(60,lado*4));
+    ctx.fillStyle = "#f8fafc"; ctx.fillText(nomeDaVagaJogo(vagas,c.id), x, y - lado,Math.max(60,lado*4));
   }
 
   function hud(c: CarroMicro) {
@@ -158,7 +159,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     const volta = modo === "copa" ? String(c.voltas) : Math.min(c.voltas + 1, MICRO_VOLTAS) + "/" + MICRO_VOLTAS;
     const velocidade = Math.round(Math.hypot(c.vx, c.vy) * 23000);
     ctx.textAlign = "center"; ctx.font = "bold " + (w < 390 ? 10 : 12) + "px monospace"; ctx.fillStyle = "#f8fafc";
-    ctx.fillText("P" + pos + "/" + estado.carros.length + "   VOLTA " + volta + "   " + Math.ceil(estado.restante / MICRO_TPS) + "s   " + velocidade + " km/h", w / 2, 24);
+    ctx.fillText(pos + "º/" + estado.carros.length + "   VOLTA " + volta + "   " + Math.ceil(estado.restante / MICRO_TPS) + "s   " + velocidade + " km/h", w / 2, 24);
     ctx.textAlign = "left"; ctx.fillText("TURBO", x + 10, 41);
     const barW = largura - 64;
     ctx.fillStyle = "#334155"; ctx.fillRect(x + 55, 33, barW, 7);
@@ -184,7 +185,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     },
     placar() {
       return { tempo: Math.ceil(estado.restante / MICRO_TPS), alerta: estado.restante < 10 * MICRO_TPS,
-        jogadores: estado.carros.map(c => ({ vivo: true, texto: "P" + (posicoes.findIndex(v => v.id === c.id) + 1)
+        jogadores: estado.carros.map(c => ({ vivo: true, texto: (posicoes.findIndex(v => v.id === c.id) + 1) + "º"
           + " · " + c.voltas + (c.voltas === 1 ? " volta" : " voltas") + (c.melhorVolta == null ? "" : " · " + tempoVolta(c.melhorVolta)) })),
       };
     },
@@ -205,7 +206,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
           const deslocamento = Math.max(11, escala * .021);
           ctx.textAlign = "center"; ctx.font = "bold 11px monospace";
           ctx.strokeStyle = "#0a1321"; ctx.lineWidth = 3;
-          const rotulo = i === eu ? "P" + (i + 1) + " ▼" : "P" + (i + 1);
+          const rotulo = i === eu ? nomeDaVagaJogo(vagas,i) + " ▼" : nomeDaVagaJogo(vagas,i);
           ctx.strokeText(rotulo, pt.x, pt.y - deslocamento);
           ctx.fillStyle = i === eu ? "#fef3c7" : "#f8fafc";
           ctx.fillText(rotulo, pt.x, pt.y - deslocamento);
@@ -225,7 +226,7 @@ export function criarMotorMicro(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
       if (fase === "fimRodada" || fase === "fimPartida") {
         ctx.fillStyle = "#020617be"; ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = "#f8fafc"; ctx.textAlign = "center"; ctx.font = "bold 22px monospace";
-        ctx.fillText(vencedor === null ? "Bandeirada final" : "P" + (vencedor + 1) + " venceu!", w / 2, h / 2);
+        ctx.fillText(vencedor === null ? "Bandeirada final" : nomeDaVagaJogo(vagas,vencedor) + " venceu!", w / 2, h / 2);
         ctx.font = "bold 13px monospace"; ctx.fillStyle = "#bae6fd";
         if (c.melhorVolta != null) ctx.fillText("Melhor volta: " + tempoVolta(c.melhorVolta), w / 2, h / 2 + 25);
       }

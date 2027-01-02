@@ -1,4 +1,10 @@
+import { lerExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
+import { montarAvatarPlano } from "../avatar/avatarPlanoMaquete";
 import * as T from "three";
+import { montarBaseAvatarBlender } from "../avatar/baseAvatarBlender.ts";
+import { ligarAnimacaoAvatar, poseAnimacaoAvatar, type PoseAvatar } from "../avatar/animacaoAvatar.ts";
+import { converterAvatarEmBase } from "../avatar/apresentarAvatar3d.ts";
+import { avatarPadrao } from "../../utils/avatar.ts";
 import { ESCALA_PESSOA_CANTEIRO } from "./escalaCanteiro.ts";
 
 export const KIT_PESSOA_CANTEIRO = {
@@ -12,8 +18,10 @@ const TAU = Math.PI * 2;
 const unit = (n: number) => Math.min(1, Math.max(0, n));
 
 export function montarAtoresCanteiro() {
+  const em2d=lerExibicaoAvatar()==="2d";
   const box = new T.BoxGeometry(), bola = new T.SphereGeometry(1,9,7);
   const mats = new Map<string,T.MeshStandardMaterial>();
+  const modelos = new Set<() => void>();
   function material(cor: string) {
     let m = mats.get(cor);
     if (!m) { m = new T.MeshStandardMaterial({ color:cor, roughness:.79 }); mats.set(cor,m); }
@@ -84,10 +92,64 @@ export function montarAtoresCanteiro() {
       });
       cubo(acessorio,"#edb441",0,.64,0,.21,.085,.18);
     }
-    return (t:number,andando:boolean,acao:string|null,marca:string|null,v:number) => {
+    // Public backgrounds use fictional actor presets, never a user's saved model.
+    const preset=avatarPadrao((id % 17 + 17) % 17 + 1,tipo);
+    const plano=em2d?montarAvatarPlano(root,{...preset,capacete:!civil},1.41):undefined;
+    if(plano){corpo.visible=false;for(const {coxa,perna,bota,braco,ante} of limbs)coxa.visible=perna.visible=bota.visible=braco.visible=ante.visible=false;}
+    const config = converterAvatarEmBase(preset);
+    config.aparencia = { ...config.aparencia, capacete: !civil, estiloRoupa: civil ? "casual" : "obra",
+      corCapacete: tipo === "engenheiro" || tipo === "engenharia" ? "branco" : "amarelo",
+      calcado: civil ? "tenis" : "botina" };
+    config.roupa = civil ? (["azul","vinho","verde","areia"] as const)[(id % 4 + 4) % 4] : "original";
+    let modelo: ReturnType<typeof montarBaseAvatarBlender> | undefined;
+    let caminhar: ReturnType<typeof ligarAnimacaoAvatar>;
+    if(!plano)try {
+      modelo = montarBaseAvatarBlender(config,false,true);
+      const avatar = modelo.raiz;
+      avatar.name = "avatar-nordtool-estudio";
+      caminhar = ligarAnimacaoAvatar(avatar,true);
+      if(!caminhar)throw new Error("Esqueleto do NordTool não carregado");
+      avatar.scale.setScalar(.84);
+      avatar.rotation.y = Math.PI / 2;
+      root.add(avatar);
+      corpo.visible = false;
+      for (const { coxa, perna, bota, braco, ante } of limbs) {
+        coxa.visible = perna.visible = bota.visible = braco.visible = ante.visible = false;
+      }
+    } catch {
+      caminhar?.dispose();
+      modelo?.dispose();
+      modelo = undefined;
+    }
+    let quadroAnterior=-Infinity, tempoAnterior=0, fase=id*.079, intensidade=0;
+    const dispose = () => {
+      if (modelos.delete(dispose)) {caminhar?.dispose();modelo?.dispose();plano?.dispose();}
+    };
+    modelos.add(dispose);
+    const atualizar = (t:number,andando:boolean,acao:string|null,marca:string|null,v:number) => {
       const a = t*TAU/ .78 + id*.19;
       const abaixa = acao==="abaixar" ? .28 : acao==="medir" ? .105 : 0;
       const f = andando ? Math.sin(a)*.022 : Math.sin(t*3+id)*.008;
+      if(plano){plano.atualizar(t,andando);acessorio.rotation.z=acao==="varrer"?Math.sin(t*4)*.45:0;return;}
+      if (modelo && caminhar) {
+        const dt=Math.min(.10,Math.max(0,t-tempoAnterior));
+        tempoAnterior=t;
+        const anterior=intensidade;
+        intensidade=T.MathUtils.damp(intensidade,andando?Math.min(.9,.45+v*.18):0,8,dt);
+        if(!andando && intensidade<.012) intensidade=0;
+        if(intensidade>0)fase+=dt*Math.min(1.34, Math.max(.7, v/1.63));
+        // Around 30 samples/sec, blending back to the neutral mesh at stops.
+        if((intensidade>0||anterior>0) && Math.abs(t-quadroAnterior)>=.031 || intensidade===0&&anterior>0) {
+          quadroAnterior=t;
+          const oficial=poseAnimacaoAvatar("caminhada",1.08+fase);
+          const ossos=Object.fromEntries(Object.entries(oficial.ossos).map(([nome,[x,y,z]])=>[nome,[x*intensidade,y*intensidade,z*intensidade]])) as PoseAvatar["ossos"];
+          if(intensidade===0)caminhar.repousar();else caminhar.aplicarPose({ossos});
+        }
+        modelo.raiz.position.y = T.MathUtils.damp(modelo.raiz.position.y,-abaixa+(.004*Math.sin(t*3+id))*(1-intensidade),10,dt);
+        modelo.raiz.rotation.z = T.MathUtils.damp(modelo.raiz.rotation.z,acao==="abaixar" ? -.12 : 0,10,dt);
+        acessorio.rotation.z = acao==="varrer" ? Math.sin(t*4)*.45 : andando ? Math.sin(a)*.035 : 0;
+        return;
+      }
       corpo.position.y = f - abaixa;
       corpo.rotation.z=andando ? Math.sin(a)*.028 : acao==="abaixar" ? -.19 : 0;
       cabeca.rotation.z = acao ? .07*Math.sin(t*4) : .018*Math.sin(t*1.92+id*2);
@@ -118,6 +180,7 @@ export function montarAtoresCanteiro() {
       });
       acessorio.rotation.z = acao==="varrer" ? Math.sin(t*4)*.45 : andando ? Math.sin(a)*.035 : 0;
     };
+    return Object.assign(atualizar, { dispose });
   }
-  return { criarPessoa, dispose() { box.dispose(); bola.dispose(); mats.forEach(m => m.dispose()); } };
+  return { criarPessoa, dispose() { modelos.forEach(liberar => liberar()); box.dispose(); bola.dispose(); mats.forEach(m => m.dispose()); } };
 }

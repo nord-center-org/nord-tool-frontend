@@ -1,26 +1,25 @@
-import { useEffect, useRef, useState } from "react";
+import { useExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
+import Avatar from "@/react-app/components/avatar/Avatar";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import "@fontsource/press-start-2p/latin-400.css";
 import "./LugiaNexus.css";
 
-import imgAnunciando from "@/react-app/assets/lugia-nexus/anunciando.webp";
-import imgNotebook from "@/react-app/assets/lugia-nexus/notebook.webp";
-import imgParado from "@/react-app/assets/lugia-nexus/parado.webp";
-import Avatar from "@/react-app/components/avatar/Avatar";
+import { lerPerfilAvatarNaHome } from "@/react-app/components/avatar/apresentarAvatar3d";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { avatarService, type AvatarUsuario } from "@/react-app/services/AvatarService";
-import { lerAvatar, temaDoAvatar } from "@/react-app/utils/avatar";
-import { hojeSaoPaulo } from "@/react-app/utils/caixinha";
+import { avatarPadrao, lerAvatar } from "@/react-app/utils/avatar";
 import { dataCurta, lerUltimaVista, marcarVista, naoVistas, NOVIDADES, type Novidade } from "@/react-app/utils/novidades";
 import { podeAbrirRota } from "@/react-app/utils/sessao";
 import { jaViuTutorial } from "@/react-app/utils/tutorial";
-import { ESPIADA_MS, VISITA_MS, falaDaEspiada, intervaloEspiada, ladoDaEspiada, nomeDoPortaVoz, oQueSegura, type LadoEspiada } from "@/react-app/utils/nexus";
+import { ESPIADA_MS, VISITA_MS, falaDaEspiada, intervaloEspiada, ladoDaEspiada, nomeDoPortaVoz, type LadoEspiada } from "@/react-app/utils/nexus";
 
 const armazenamento = () => (typeof window === "undefined" ? undefined : window.localStorage);
+const AvatarMiniatura3D=lazy(()=>import("@/react-app/components/avatar/AvatarMiniatura3D"));
 const PIXEL = "font-['Press_Start_2P'] leading-[1.6]";
 
 
-/** Texto surgindo letra a letra, como diálogo de jogo. */
+/** Texto surgindo letra a letra, como diálogo de jogo; com movimento reduzido aparece inteiro. */
 function useDigitacao(texto: string, ativo: boolean): string {
   const [n, setN] = useState(ativo ? 0 : texto.length);
   useEffect(() => {
@@ -48,6 +47,7 @@ type Fase = "fora" | "presente" | "espiando";
  * enquanto isso fica um botãozinho no canto para chamá-lo.
  */
 export default function LugiaNexus() {
+  const exibicao=useExibicaoAvatar();
   const { usuario } = useAuth();
   const [pendentes, setPendentes] = useState<Novidade[]>([]);
   const [aberto, setAberto] = useState(false);
@@ -117,10 +117,15 @@ export default function LugiaNexus() {
 
   const nome = voz ? nomeDoPortaVoz(voz.nmNome) : "Lugia Nexus";
   const configVoz = voz ? lerAvatar(voz.dsConfig, voz.idUsuario, voz.nmCargo) : null;
-  const segura = oQueSegura(new Date().getHours());
-  const figura = (className: string) => (configVoz
-    ? <Avatar config={configVoz} tema={temaDoAvatar(configVoz, hojeSaoPaulo())} segurando={segura} semFundo animado className={className} />
-    : null);
+  const configNexus = configVoz ?? { ...avatarPadrao(4), corRoupa:"violeta" as const, capacete:false, estiloRoupa:"casual" as const };
+  const figura = (className: string) => {
+    if(exibicao==="2d")return <Avatar config={configNexus} tamanho={136} semFundo animado className={className}/>;
+    const reserva=<span className={className} aria-hidden="true" />;
+    return <Suspense fallback={reserva}>
+      <AvatarMiniatura3D estudio={lerPerfilAvatarNaHome(configNexus,voz?.idUsuario===usuario.id?usuario.id:undefined)}
+        vista="busto" className={className} fallback={reserva} />
+    </Suspense>;
+  };
 
   const fechar = () => {
     marcarVista(armazenamento(), usuario.id, NOVIDADES[0].id);
@@ -136,7 +141,6 @@ export default function LugiaNexus() {
     window.setTimeout(() => refMascote.current?.focus({ preventScroll: true }), 50);
   };
 
-  const imagem = anunciando ? imgAnunciando : aberto && historico ? imgNotebook : imgParado;
   const terminou = digitado.length >= principal.texto.length;
 
   const onde = (n: Novidade) =>
@@ -211,11 +215,8 @@ export default function LugiaNexus() {
         onMouseLeave={() => { setMouseEmCima(false); setAnunciando(false); }}
         aria-label={aberto ? `Fechar novidades de ${nome}` : `Ver as últimas atualizações com ${nome}`} aria-expanded={aberto}
         aria-hidden={fase === "fora"} tabIndex={fase === "fora" ? -1 : 0}
-        className={`nt-nexus-mascote relative p-1 ${fase === "fora" ? "nt-nexus-fora" : fase === "espiando" ? `nt-nexus-espiando nt-nexus-espiando-${lado} pointer-events-auto` : "pointer-events-auto"}`}>
-        {figura("h-[76px] w-[76px] select-none animate-flutuar drop-shadow-[0_6px_10px_rgba(37,99,235,0.35)] sm:h-[92px] sm:w-[92px]") ?? (
-          <img src={imagem} alt="" width={75} height={88} draggable={false}
-            className="h-[72px] w-auto select-none animate-flutuar drop-shadow-[0_6px_10px_rgba(37,99,235,0.35)] sm:h-[88px]" />
-        )}
+        className={`nt-nexus-mascote relative p-1 ${anunciando ? "nt-nexus-anunciando" : ""} ${fase === "fora" ? "nt-nexus-fora" : fase === "espiando" ? `nt-nexus-espiando nt-nexus-espiando-${lado} pointer-events-auto` : "pointer-events-auto"}`}>
+        {figura("h-[76px] w-[76px] select-none animate-flutuar drop-shadow-[0_6px_10px_rgba(37,99,235,0.35)] sm:h-[92px] sm:w-[92px]")}
         {fase === "espiando" && (
           <span aria-hidden="true" className={`nt-nexus-psiu nt-nexus-rotulo absolute px-1.5 py-1 text-[8px] ${PIXEL}`}>{fala}</span>
         )}
@@ -223,10 +224,8 @@ export default function LugiaNexus() {
     </div>
     {fase !== "presente" && (
       <button type="button" onClick={chamar} data-sem-print aria-label={`Chamar ${nome} (últimas atualizações)`} title={nome}
-        className={`nt-nexus-mini fixed bottom-3 right-3 z-30 flex h-10 w-10 items-center justify-center overflow-hidden bg-[#f4f8ff] sm:bottom-5 sm:right-5 ${fase === "espiando" ? "pointer-events-none opacity-0" : "opacity-100"}`}>
-        {figura("h-[50px] w-[50px] max-w-none translate-y-[8px] select-none") ?? (
-          <img src={imgParado} alt="" width={73} height={88} draggable={false} className="h-[54px] w-auto max-w-none translate-y-[9px] select-none" />
-        )}
+        className={`nt-nexus-mini nt-nexus-posicao-livre fixed bottom-3 z-30 flex h-14 w-14 items-center justify-center overflow-hidden bg-transparent !border-0 !shadow-none sm:bottom-5 ${fase === "espiando" ? "pointer-events-none opacity-0" : "opacity-100"}`}>
+        {figura("h-14 w-14 max-w-none select-none drop-shadow-sm")}
         {pendentes.length > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 h-2.5 w-2.5 bg-red-500 shadow-[0_0_0_2px_#1e2963]" />}
       </button>
     )}

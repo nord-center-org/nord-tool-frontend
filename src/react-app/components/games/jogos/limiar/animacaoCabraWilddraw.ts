@@ -1,0 +1,9 @@
+import {Box3,MathUtils,type Group} from "three";import type {MovimentoMob} from "./animacoesMobWilddraw.ts";
+export const TEMPOS_CABRA={Caminhada:1.19,Ataque:1.85,Morte:2.08} as const;
+export function controlarCabra(g:Group){const p=(n:string)=>g.getObjectByName("cobre:cabra:"+n)!,c=p("corpo"),pes=p("pescoco"),h=p("cabeca"),barba=p("barba"),cauda=p("cauda"),ls=[-1,1].flatMap(s=>["f","t"].map(z=>({s,z,b:p("coxa:"+s+":"+z),j:p("joelho:"+s+":"+z),pe:p("casco:"+s+":"+z)}))),ears=[p("orelha:-1"),p("orelha:1")];if(!c||!pes||!h||!barba||!cauda||!ears.every(Boolean)||!ls.every(o=>o.b&&o.j&&o.pe))return;
+ const b=new Box3(),base=c.position.clone(),piso=b.setFromObject(g,true).min.y;
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_CABRA.Caminhada,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.24,1.81):0,k=d?MathUtils.smoothstep(t,0,.69):0,arm=a?MathUtils.smoothstep(t,0,.62)*(1-MathUtils.smoothstep(t,.62,.89)):0,bote=a?MathUtils.smoothstep(t,.62,.88)*(1-MathUtils.smoothstep(t,1.02,1.85)):0;
+ c.position.copy(base);c.position.z+=.36*bote;c.rotation.set(.10*arm+.12*bote,0,1.48*q+(m?.041*Math.sin(f):0));pes.rotation.x=.43*arm+.28*bote+.17*q;h.rotation.x=.26*arm+.31*bote+.24*q;barba.rotation.x=(m?.11*Math.sin(f-.6):0)-.26*bote+.38*q;cauda.rotation.y=(m?.24*Math.sin(f-.8):0)+.24*q;ears.forEach((o,i)=>o.rotation.z=(i?1:-1)*(.23*arm+.28*q+(m?.07*Math.sin(f+i):0)));
+ ls.forEach(({s,z,b,j,pe})=>{const fase=f+((s===1)===(z==="f")?Math.PI:0),passo=m?Math.sin(fase):0,flex=m?Math.max(0,Math.sin(fase-.3)):0,raspa=a&&s===1&&z==="f"?arm*Math.sin(t*17):0;b.rotation.x=.38*passo+.23*raspa-.34*k-.11*bote;j.rotation.x=(z==="f"?-.65:.55)*flex-.56*k-.26*raspa;pe.rotation.x=-b.rotation.x-j.rotation.x;});c.position.y+=piso-b.setFromObject(g,true).min.y;
+ };
+}

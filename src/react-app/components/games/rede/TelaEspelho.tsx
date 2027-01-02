@@ -1,3 +1,9 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
+import {avatarComEquipamentosWilddraw,equipamentosDeAvatarSerializadoWilddraw} from "../jogos/limiar/equipamentoVisualAvatarWilddraw";
+import {som} from "../audio/sintetizador";
+import {lerPreferenciasSomWilddraw,observarPreferenciasSomWilddraw,escalarVibracaoWilddraw,criarLimitadorSomWilddraw} from "../jogos/limiar/preferenciasSomWilddraw";
+import {lerMudoArena} from "../audio/preferenciaAudioArena";
+import {avatarComBiotipoWilddraw,biotipoDeAvatarSerializadoWilddraw} from "../jogos/limiar/perfilAvatarWilddraw";
 import { useEffect, useRef, useState } from "react";
 import type { Dificuldade } from "@/react-app/utils/games/bombas";
 import type { MetaEspelho, PartidaEspelho, QuadroEspelho } from "@/react-app/utils/games/espelho";
@@ -11,7 +17,7 @@ import { CORES_JOGADORES } from "../central/sprites";
  * O jogo inteiro no celular: monta o mesmo motor da tela e desenha cada quadro que chega (com os sons e efeitos dos
  * eventos). Entre dois quadros, o motor interpola o movimento. Mostra o placar, a contagem e as telas de fim.
  */
-export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false }: { partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
+export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false, idUsuarioDescobertas }: { idUsuarioDescobertas?:number; partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [meta, setMeta] = useState<MetaEspelho | null>(null);
   const [falhou, setFalhou] = useState(false);
@@ -31,14 +37,18 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
     // A vaga deste celular é "privada": pode mostrar o que é segredo dela (mão, frota). As outras pessoas aparecem
     // como celulares (controle), para o motor não achar que alguém joga no teclado daqui.
     const vagas: VagaJogo[] = partida.vagas.map((v, i) => ({
-      nome: v.nome, bot: v.bot as Dificuldade | null, avatar: lerAvatar(JSON.stringify(v.avatar ?? {}), 9000 + i),
+      nome: v.nome, bot: v.bot as Dificuldade | null, avatar: partida.jogo==="limiar"?avatarComEquipamentosWilddraw(avatarComBiotipoWilddraw(lerAvatar(JSON.stringify(v.avatar ?? {}),9000+i),biotipoDeAvatarSerializadoWilddraw(v.avatar)),equipamentosDeAvatarSerializadoWilddraw(v.avatar)):lerAvatar(JSON.stringify(v.avatar ?? {}), 9000 + i),
       controle: i === eu || v.bot ? undefined : 1, privada: i === eu,
     }));
+    const ehWilddraw=partida.jogo==="limiar",limite=criarLimitadorSomWilddraw();
+    const pararSom=ehWilddraw?observarPreferenciasSomWilddraw(p=>{som.definirMudo(!p.efeitosAtivos);som.definirVolume(p.volumeEfeitos/100);},idUsuarioDescobertas):()=>{};
+    const vibrarPartida=(p:number|number[])=>{if(!ehWilddraw){vibrar(p);return;}if(!limite.permitir("vibracao"))return;const q=escalarVibracaoWilddraw(p,lerPreferenciasSomWilddraw(idUsuarioDescobertas).vibracao);if(q!==null)vibrar(q);};
     const ganchos = {
-      morte: (i: number) => { if (i === eu) vibrar([60, 40, 120]); },
-      vibrarLocal: (i: number, p: number | number[]) => { if (i === eu) vibrar(p); },
+      morte: (i: number) => { if (i === eu) vibrarPartida([60, 40, 120]); },
+      vibrarLocal: (i: number, p: number | number[]) => { if (i === eu) vibrarPartida(p); },
       privado: () => undefined,
       jogarDomino,
+      idUsuarioDescobertas,
       entradaAtiva: () => metaAtual?.fase === "jogando" && !metaAtual.pausado,
     };
     const desassinar = assinar(q => {
@@ -78,23 +88,23 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
       vivo = false;
       cancelAnimationFrame(quadro);
       obs.disconnect();
-      desassinar();
+      desassinar();pararSom();if(ehWilddraw){som.definirMudo(lerMudoArena());try{som.definirVolume(Number(localStorage.getItem("@NordGames:arena:volume")??"100")/100);}catch{som.definirVolume(1);}}
       motor?.destruir();
     };
-  }, [partida, assinar, jogarDomino]);
+  }, [partida, assinar, jogarDomino,idUsuarioDescobertas]);
 
   const placar = meta?.placar;
   const vencedor = meta?.ultimo?.vencedor ?? null;
   const time = meta?.ultimo?.time ?? null;
   return (
     <div className="relative flex h-full w-full flex-col">
-      {(!telaCheia || !["run", "domino", "cartas", "micro"].includes(partida.jogo)) && <ul className={`flex shrink-0 gap-1 overflow-x-auto px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`} aria-label="Placar">
+      {(!telaCheia || !["run", "domino", "cartas", "micro", "limiar"].includes(partida.jogo)) && <ul className={`flex shrink-0 gap-1 overflow-x-auto px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`} aria-label="Placar">
         {partida.vagas.map((v, i) => {
           const j = placar?.jogadores[i];
           return (
             <li key={i} className={`flex shrink-0 flex-col rounded-lg px-1.5 py-0.5 text-[10px] leading-tight ${j && !j.vivo ? "opacity-40" : ""}`}
               style={{ boxShadow: `inset 0 0 0 2px ${CORES_JOGADORES[i]}`, background: i === partida.eu ? `${CORES_JOGADORES[i]}40` : "rgba(255,255,255,.05)" }}>
-              <span className="font-black" style={{ color: CORES_JOGADORES[i] }}>P{i + 1}{i === partida.eu ? " (você)" : v.bot ? " 🤖" : ""}</span>
+              <span className="font-black" style={{ color: CORES_JOGADORES[i] }} title={nomeDaVagaJogo(partida.vagas,i)}>{nomeDaVagaJogo(partida.vagas,i)}{i === partida.eu ? " (você)" : v.bot ? " 🤖" : ""}</span>
               <span className="tabular-nums text-white/80">{j?.texto ?? ""}{partida.vagas.length > 1 ? ` ★${meta?.vitorias[i] ?? 0}` : ""}</span>
             </li>
           );
@@ -112,7 +122,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
           <div className="absolute inset-x-4 z-10 rounded-2xl bg-black/75 p-4 text-center">
             <p className="text-xs font-black uppercase tracking-widest text-white/60">{meta.fase === "fimPartida" ? "Fim da partida" : `Fim da rodada ${meta.rodada}`}</p>
             <p className="mt-1 text-xl font-black">
-              {time !== null ? `Time ${time === 0 ? "Ímpar" : "Par"} venceu` : vencedor === null ? "Empate!" : vencedor === partida.eu ? "🏆 Você venceu!" : `P${vencedor + 1} · ${partida.vagas[vencedor]?.nome ?? ""} venceu`}
+              {time !== null ? `Time ${time === 0 ? "Ímpar" : "Par"} venceu` : vencedor === null ? "Empate!" : vencedor === partida.eu ? "🏆 Você venceu!" : `${nomeDaVagaJogo(partida.vagas,vencedor)} venceu`}
             </p>
             {meta.fase === "fimRodada" && <p className="mt-1 text-xs text-white/60">A próxima rodada começa pela tela de quem hospeda.</p>}
           </div>

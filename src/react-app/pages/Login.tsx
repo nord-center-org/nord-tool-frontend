@@ -1,8 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { Eye, EyeOff, KeyRound, Loader2, LogIn } from "lucide-react";
 import TelaPublica, { classeBotaoPublico, classeCampoPublico, classeRotuloPublico } from "@/react-app/components/auth/TelaPublica";
-import type { Humor } from "@/react-app/components/auth/Mascote";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { destinoSeguro } from "@/react-app/utils/sessao";
 import { ApiError } from "@/react-app/services/apiClient";
@@ -22,9 +21,8 @@ export default function LoginPage() {
   const [semConfirmar, setSemConfirmar] = useState(false);
   const [reenvio, setReenvio] = useState<"enviando" | string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [focoSenha, setFocoSenha] = useState(false);
+  const [abrindo, setAbrindo] = useState(false);
   const [mostrarSenha, setMostrarSenha] = useState(false);
-  const [reacao, setReacao] = useState<"triste" | "feliz" | null>(null);
   const [tremor, setTremor] = useState(0);
   // Senha resetada pelo admin: a senha digitada era a provisória e agora a pessoa cria a dela.
   const [provisoria, setProvisoria] = useState<string | null>(null);
@@ -33,25 +31,24 @@ export default function LoginPage() {
   const [confirmacao, setConfirmacao] = useState("");
   const destino = destinoSeguro(params.get("voltar"));
 
-  // Logo depois de entrar, a tela fica um instante para o mascote comemorar.
-  if (autenticado && reacao !== "feliz") return <Navigate to={destino} replace />;
+  const irAoDestino = useCallback(() => { void navigate(destino, { replace: true }); }, [destino, navigate]);
+  if (autenticado && !enviando && !abrindo) return <Navigate to={destino} replace />;
 
-  const comemorar = () => {
-    // O mascote comemora um instante antes de abrir o sistema.
-    setReacao("feliz");
-    window.setTimeout(() => navigate(destino, { replace: true }), 650);
+  const abrirNordTool = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setAbrindo(true);
   };
 
   const criarSenha = async (evento: FormEvent) => {
     evento.preventDefault();
-    if (enviando || provisoria === null) return;
+    if (enviando || abrindo || provisoria === null) return;
     const problema = problemaNaSenha(nova, confirmacao);
     if (problema) return setErro(problema);
     setErro(null);
     setEnviando(true);
     try {
       await definirSenha(email.trim(), provisoria, nova);
-      comemorar();
+      abrirNordTool();
     } catch (e) {
       setErro(e instanceof ApiError ? e.message : "Não foi possível conectar ao servidor. Tente novamente.");
       // Provisória vencida ou errada: volta para o login normal.
@@ -73,14 +70,14 @@ export default function LoginPage() {
 
   const enviar = async (evento: FormEvent) => {
     evento.preventDefault();
-    if (enviando) return;
+    if (enviando || abrindo) return;
     setErro(null);
     setSemConfirmar(false);
     setReenvio(null);
     setEnviando(true);
     try {
       await entrar(email.trim(), senha);
-      comemorar();
+      abrirNordTool();
     } catch (e) {
       if (e instanceof ApiError && e.cdErro === "TROCAR_SENHA") {
         setProvisoria(senha);
@@ -88,9 +85,7 @@ export default function LoginPage() {
         setSenha("");
         return;
       }
-      setReacao("triste");
       setTremor(t => t + 1);
-      window.setTimeout(() => setReacao(r => (r === "triste" ? null : r)), 1400);
       // Erro da API traz a mensagem do backend; falha de rede (TypeError do fetch) vira um aviso legível.
       setErro(e instanceof ApiError ? e.message : "Não foi possível conectar ao servidor. Tente novamente.");
       setSemConfirmar(e instanceof ApiError && e.cdErro === "EMAIL_NAO_CONFIRMADO");
@@ -100,12 +95,10 @@ export default function LoginPage() {
     }
   };
 
-  const humor: Humor = reacao ?? (focoSenha ? (mostrarSenha ? "espiando" : "tapando") : "normal");
-
   if (provisoria !== null) {
     const forca = forcaSenha(nova);
     return (
-      <TelaPublica subtitulo="Crie a sua senha nova" humor={humor} tremor={tremor}>
+      <TelaPublica subtitulo="Crie a sua senha nova" semAvatar tremor={tremor} aoEncerrarAbertura={abrindo && autenticado ? irAoDestino : undefined}>
         <form onSubmit={criarSenha} className="space-y-5" noValidate>
           <p role="status" className="flex gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
             <KeyRound className="mt-0.5 h-4 w-4 shrink-0" /> {aviso}
@@ -116,7 +109,7 @@ export default function LoginPage() {
             <label className="block">
               <span className={classeRotuloPublico}>Senha nova</span>
               <input type="password" autoComplete="new-password" autoFocus maxLength={200} value={nova}
-                onChange={e => setNova(e.target.value)} onFocus={() => setFocoSenha(true)} onBlur={() => setFocoSenha(false)}
+                onChange={e => setNova(e.target.value)}
                 aria-describedby="forca-nova" className={classeCampoPublico} />
             </label>
             <span id="forca-nova" className="mt-1 flex items-center gap-2 text-xs text-slate-400">
@@ -129,7 +122,7 @@ export default function LoginPage() {
           <label className="block">
             <span className={classeRotuloPublico}>Confirme a senha nova</span>
             <input type="password" autoComplete="new-password" maxLength={200} value={confirmacao}
-              onChange={e => setConfirmacao(e.target.value)} onFocus={() => setFocoSenha(true)} onBlur={() => setFocoSenha(false)}
+              onChange={e => setConfirmacao(e.target.value)}
               className={classeCampoPublico} />
           </label>
           <button type="submit" disabled={enviando || !nova || !confirmacao} className={classeBotaoPublico}>
@@ -144,7 +137,7 @@ export default function LoginPage() {
   }
 
   return (
-    <TelaPublica subtitulo="Entre com seu e-mail e senha" humor={humor} tremor={tremor}>
+    <TelaPublica subtitulo="Entre com seu e-mail e senha" semAvatar tremor={tremor} aoEncerrarAbertura={abrindo && autenticado ? irAoDestino : undefined}>
       <form onSubmit={enviar} className="space-y-6" noValidate>
         {sessaoEncerrada && !erro && (
           <p role="status" className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
@@ -180,7 +173,6 @@ export default function LoginPage() {
               <input
                 type={mostrarSenha ? "text" : "password"} autoComplete="current-password" required maxLength={200}
                 value={senha} onChange={e => setSenha(e.target.value)}
-                onFocus={() => setFocoSenha(true)} onBlur={() => setFocoSenha(false)}
                 className={`${classeCampoPublico} pr-11`}
               />
               <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => setMostrarSenha(v => !v)}

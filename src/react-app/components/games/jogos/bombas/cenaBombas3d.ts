@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { NOME_BOMBAS } from "@/react-app/utils/games/nomeBombas";
 import { criarMontariaBombas3d } from "./montariaBombas3d";
 import { posicaoRevanche } from "@/react-app/utils/games/bombas";
@@ -53,18 +54,18 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
     const avatar = criarAvatarBombas3d(v.avatar, CORES_JOGADORES[i % 8]); cena.add(avatar.grupo); return avatar;
   });
   function etiqueta(texto: string, cor: string) {
-    const c = document.createElement("canvas"); c.width = 128; c.height = 64;
+    const c = document.createElement("canvas"); c.width = 256; c.height = 64;
     const ctx = c.getContext("2d")!;
-    ctx.fillStyle = "#122334"; ctx.beginPath(); ctx.roundRect(4, 3, 120, 56, 18); ctx.fill();
+    ctx.fillStyle = "#122334"; ctx.beginPath(); ctx.roundRect(4, 3, 248, 56, 18); ctx.fill();
     ctx.strokeStyle = cor; ctx.lineWidth = 4; ctx.stroke();
-    ctx.fillStyle = "#ffffff"; ctx.font = "900 37px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(texto, 64, 31);
+    ctx.fillStyle = "#ffffff"; ctx.font = "900 37px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(texto, 128, 31,238);
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; texturas.push(tx);
     const mat = new THREE.SpriteMaterial({ map: tx, depthTest: false }); materiais.push(mat);
-    const sp = new THREE.Sprite(mat); sp.scale.set(0.5, 0.25, 1); return sp;
+    const sp = new THREE.Sprite(mat); sp.scale.set(1, 0.25, 1); return sp;
   }
-  personagens.forEach((p, i) => { const sp = etiqueta(`P${i + 1}`, CORES_JOGADORES[i % 8]); sp.position.y = 1.72; p.grupo.add(sp); });
+  personagens.forEach((p, i) => { const sp = etiqueta(nomeDaVagaJogo(vagas,i), CORES_JOGADORES[i % 8]); sp.position.y = 1.72; p.grupo.add(sp); });
   const montarias = vagas.map(() => { const m = criarMontariaBombas3d(); cena.add(m.grupo); return m; });
-  const configuracoes = vagas.map(v => JSON.stringify(v.avatar));
+  const configuracoes = vagas.map(v => JSON.stringify([v.avatar,v.nome]));
   type MovimentoRevanche = { x: number; y: number; angulo: number; curva: number; fase: number; bomba?: number };
   const movimentoRevanche: (MovimentoRevanche | undefined)[] = vagas.map(() => undefined);
   const geoRoda = geo(new THREE.CylinderGeometry(0.127, 0.127, 0.062, 12));
@@ -193,11 +194,11 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
       if (chave !== chaveMapa) { montarMapa(e); chaveMapa = chave; }
       personagens.forEach((p, i) => {
         const j = e.jogadores[i]; if (!j) return;
-        const configuracao = JSON.stringify(vagas[i].avatar);
+        const configuracao = JSON.stringify([vagas[i].avatar,vagas[i].nome]);
         if (configuracao !== configuracoes[i]) {
           cena.remove(p.grupo); p.destruir();
           p = criarAvatarBombas3d(vagas[i].avatar, CORES_JOGADORES[i % 8]); personagens[i] = p;
-          const sp = etiqueta(`P${i + 1}`, CORES_JOGADORES[i % 8]); sp.position.y = 1.72; p.grupo.add(sp); cena.add(p.grupo); configuracoes[i] = configuracao;
+          const sp = etiqueta(nomeDaVagaJogo(vagas,i), CORES_JOGADORES[i % 8]); sp.position.y = 1.72; p.grupo.add(sp); cena.add(p.grupo); configuracoes[i] = configuracao;
         }
         const ant = anteriores[i] ?? j, a = fase === "jogando" ? alfa : 1;
         const venceu = fase !== "jogando" && fase !== "contagem" && (e.timeVencedor !== null ? e.timeVencedor === j.time : vencedor === i);

@@ -1,3 +1,4 @@
+import { NOMES_ARQUEIROS } from "./nomesArqueiros.ts";
 import { MICRO_PISTAS, PISTAS_MICRO } from "./microCorrida.ts";
 /**
  * Jogos já jogáveis e o que a preparação precisa saber de cada um: modos (com o nome do modo quando se joga
@@ -32,10 +33,11 @@ export const JOGAVEIS: Record<string, DefJogo> = {
   limiar: {
     id: "limiar",
     modos: [
-      { valor: "expedicao", rotulo: "Expedição", rotuloSolo: "Expedição", regraSolo: "atravesse 12 fases e supere os guardiões." },
-      { valor: "surto", rotulo: "Surto", rotuloSolo: "Surto", regraSolo: "sobreviva às ondas no tempo marcado." },
-      { valor: "selo", rotulo: "Selo", rotuloSolo: "Selo", regraSolo: "preencha os selos com ecos das criaturas." },
-      { valor: "arena", rotulo: "Arena", regraSolo: "modo competitivo em três rodadas, com trio de cartas automáticas." },
+      { valor: "expedicao", rotulo: NOMES_ARQUEIROS.expedicao, rotuloSolo: NOMES_ARQUEIROS.expedicao, regraSolo: "avance sem limite fixo e derrote um guardião a cada cinco capítulos." },
+      { valor: "surto", rotulo: NOMES_ARQUEIROS.surto, rotuloSolo: NOMES_ARQUEIROS.surto, regraSolo: "sobreviva às ondas no tempo marcado." },
+      { valor: "selo", rotulo: NOMES_ARQUEIROS.selo, rotuloSolo: NOMES_ARQUEIROS.selo, regraSolo: "preencha os selos com ecos das criaturas." },
+      { valor: "arena", rotulo: NOMES_ARQUEIROS.arena, regraSolo: "disputa PvE por pontos em três rodadas; precisa de duas vagas." },
+      { valor: "objetivos", rotulo: NOMES_ARQUEIROS.objetivos, rotuloSolo: NOMES_ARQUEIROS.objetivos, regraSolo: "cumpra quatro missões; a cada avanço muda a arena e o bioma." },
     ],
     cenarios: [{ valor: "jardim", rotulo: "Jardim das Ruínas" }, { valor: "geada", rotulo: "Estufas de Geada" }, { valor: "eclipse", rotulo: "Ruínas do Eclipse" }],
     rotuloCenario: "Bioma",
@@ -166,7 +168,7 @@ export const JOGAVEIS: Record<string, DefJogo> = {
       { valor: "gp", rotulo: "Grande Prêmio (3 voltas)", rotuloSolo: "Contra o relógio", regraSolo: "complete 3 voltas antes do tempo da pista." },
       { valor: "baloes", rotulo: "Arena de Balões", rotuloSolo: "Arena de Balões", regraSolo: "estoure os 10 balões-alvo em 90 segundos." },
     ],
-    cenarios: [{ valor: "verde", rotulo: "Circuito Verde" }, { valor: "deserto", rotulo: "Cânion do Deserto" }, { valor: "neon", rotulo: "Cidade Neon" }],
+    cenarios: [{ valor: "aleatoria", rotulo: "Aleatória" }, { valor: "verde", rotulo: "Circuito do Lago" }, { valor: "deserto", rotulo: "Cânion do Deserto" }, { valor: "neon", rotulo: "Cidade Neon" }, { valor: "praia", rotulo: "Praia Tropical" }, { valor: "neve", rotulo: "Pico Nevado" }, { valor: "vulcao", rotulo: "Vulcão" }, { valor: "doces", rotulo: "Vale dos Doces" }, { valor: "espaco", rotulo: "Anel Orbital" }],
     rotuloCenario: "Pista",
     botoes: { a: "Drift", b: "Item" },
   },
@@ -315,7 +317,7 @@ export const JOGAVEIS: Record<string, DefJogo> = {
     id: "parkour",
     modos: [
       { valor: "corrida", rotulo: "Corrida", rotuloSolo: "Contra bots", regraSolo: "chegue ao final antes dos rivais e do tempo." },
-      { valor: "copa", rotulo: "Copa (120 segundos)", rotuloSolo: "Contra bots", regraSolo: "complete o percurso no menor tempo em até 120 segundos." },
+      { valor: "copa", rotulo: "Copa (120 segundos)", rotuloSolo: "Contra bots", regraSolo: "dê 3 voltas no percurso antes dos rivais, em até 120 segundos." },
       { valor: "coop", rotulo: "Coop", rotuloSolo: "Percurso Solo", regraSolo: "atravesse todos os obstáculos antes do tempo." },
     ],
     cenarios: [{ valor: "templo", rotulo: "Templo Suspenso" }, { valor: "canyon", rotulo: "Cânion dos Ventos" }, { valor: "fabrica", rotulo: "Fábrica Vertical" }],
@@ -380,6 +382,8 @@ export function rotuloDoModo(id: string, modo: string, total: number): string {
 export const MODOS_COPA_RAPIDA: Readonly<Partial<Record<string, string>>> = {
   bombas: "sobrevivencia", hexagonos: "queda", encaixe: "versus", cartas: "rapido",
   coroa: "coroa", truco: "rapido", domino: "rapido", batata: "copa", arkanoid: "copa",
-  micro: "copa", parkour: "copa", futebol: "copa", fighter: "copa", kart: "baloes",
+  micro: "copa", parkour: "copa", futebol: "copa", fighter: "copa", kart: "gp",
   ritmo: "duelo", espacial: "corrida", tanques: "matamata", caos: "corrida",
+  run: "copa", reliquia: "copa", duelo: "duelo", fps: "matamata", torres: "batalha",
+  mineracao: "corrida", naval: "classico", chefao: "competitivo", tycoon: "speed",
 };

@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { BATATA_DASH_RECARGA, BATATA_TPS, direcaoBotBatata, passoBatata, criarEstadoBatata, type EstadoBatata, type EntradaBatata } from "@/react-app/utils/games/batataQuente";
@@ -130,7 +131,7 @@ export function criarMotorBatata(caixa: HTMLDivElement, vagas: VagaJogo[], ganch
         ctx.fillStyle = "#081420"; ctx.fillRect(x-largura/2, py, largura, 4);
         ctx.fillStyle = carga === 1 ? "#9adbe8" : cor;
         ctx.fillRect(x-largura/2, py, largura*carga, 4);
-        const rotulo = e.portador === i ? "P"+(i+1)+"  •  "+(e.pavio/BATATA_TPS).toFixed(1)+" s" : "P"+(i+1);
+        const rotulo = e.portador === i ? nomeDaVagaJogo(vagas,i)+"  •  "+(e.pavio/BATATA_TPS).toFixed(1)+" s" : nomeDaVagaJogo(vagas,i);
         const aviso = e.portador === i ? (e.pavio < 3*BATATA_TPS ? "#ff8980" : "#ffd885") : "#ecf8fc";
         pill(rotulo,x,py+12,aviso);
       });

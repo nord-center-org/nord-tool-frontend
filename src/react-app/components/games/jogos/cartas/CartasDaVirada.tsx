@@ -22,7 +22,7 @@ export default function CartasDaVirada({ vagas, modo, mesa, ...resto }: Comum & 
       titulo={nomeJogo("cartas")} contagemNoMotor telaLimpa controlesNaMesa modoRotulo={vagas.length === 1 ? `${ROTULOS[modo]} contra 1 bot` : ROTULOS[modo]}
       detalhe={`${MESAS_CARTAS[mesa].nome} · ${REGRA[modo]}`}
       botoes={{ a: "Jogar", b: "Comprar" }}
-      ajudaTeclado="Setas escolhem a carta; para baixo marca ou desmarca; Espaco joga; X compra ou cancela; para cima grita UNO!"
+      ajudaTeclado="Setas escolhem a carta; para baixo marca ou desmarca; Espaco joga; X compra ou cancela; para cima avisa Última!"
       textosSolo={{ venceu: "🃏 Mão zerada! Você venceu a mesa", perdeu: "Um bot zerou primeiro…" }} />
   );
 }

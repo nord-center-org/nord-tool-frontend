@@ -1,0 +1,10 @@
+import {Box3,MathUtils,Mesh,MeshStandardMaterial,type Group} from "three";import type {MovimentoMob} from "./animacoesMobWilddraw.ts";
+export const TEMPOS_JACARE_FORJA={Caminhada:1.28,Ataque:1.62,Morte:2.0} as const;
+export function controlarJacareForja(g:Group){const p=(n:string)=>g.getObjectByName("forja:jacare:"+n)!,c=p("corpo"),h=p("cabeca"),mand=p("mandibula"),cauda=p("cauda"),portas=Array.from({length:6},(_,i)=>p("comporta:"+i)),ls=[-1,1].flatMap(s=>[-.50,.35].map(z=>({s,z,perna:p("perna:"+s+":"+z),j:p("joelho:"+s+":"+z),pe:p("pe:"+s+":"+z)})));
+ if(!c||!h||!mand||!cauda||!portas.every(Boolean)||!ls.every(l=>l.perna&&l.j&&l.pe))return;const b=new Box3(),piso=b.setFromObject(g,true).min.y,base=c.position.clone(),luzes:MeshStandardMaterial[]=[];h.traverse(o=>{if(o instanceof Mesh&&o.material instanceof MeshStandardMaterial&&o.material.emissiveIntensity>0){o.material=o.material.clone();luzes.push(o.material);}});const ints=luzes.map(o=>o.emissiveIntensity);
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_JACARE_FORJA.Caminhada,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.15,1.8):0,arm=a?MathUtils.smoothstep(t,0,.52)*(1-MathUtils.smoothstep(t,.61,.72)):0,bote=a?MathUtils.smoothstep(t,.52,.72)*(1-MathUtils.smoothstep(t,.9,1.62)):0;
+ c.position.copy(base);c.position.z+=.32*bote;c.rotation.set(-.09*arm+.08*bote,0,2.85*q+(m?.035*Math.sin(f):0));h.rotation.x=-.17*arm+.12*bote;mand.rotation.x=.64*arm+.16*q;cauda.rotation.y=(m?.28*Math.sin(f-.45):0)-.36*arm+.32*bote+.18*q;cauda.rotation.x=.22*q;
+ portas.forEach((o,i)=>o.rotation.x=-.55*arm*(.6+.4*Math.sin(t*14-i*.7))-.13*q+(m?.05*Math.sin(f-i*.5):0));
+ ls.forEach(({s,z,perna,j,pe})=>{const fase=f+(s*z>0?Math.PI:0),passo=m?Math.sin(fase):0,flex=m?Math.max(0,Math.sin(fase-.3)):0;perna.rotation.y=s*(.32*passo+.23*q);perna.rotation.z=s*(-.24*flex+.25*q);j.rotation.x=.4*flex+.28*q;pe.rotation.x=-j.rotation.x;});luzes.forEach((o,i)=>o.emissiveIntensity=(ints[i]+.9*arm)*(1-q));c.position.y+=piso-b.setFromObject(g,true).min.y;
+ };
+}

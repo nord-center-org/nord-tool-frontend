@@ -23,7 +23,7 @@ test("bot prevê retorno com rebote e reage sem seguir cada frame", async () => 
  assert.notEqual(m.alvo, alvoAntes);
 });
 
-test("Arkanoid: celular recebe somente sua pista e preserva a vaga original",()=>{
+test("Arka-Nord: celular recebe somente sua pista e preserva a vaga original",()=>{
   const e=criarEstadoArk({jogadores:8,modo:"duelo"});
   e.jogadores[3].paddle=.6821;e.jogadores[3].blocos[1].hp=0;e.jogadores[0].pontos=9798;
   const pacote=quadroArk(e,3);

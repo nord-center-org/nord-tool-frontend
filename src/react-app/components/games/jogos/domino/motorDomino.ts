@@ -61,10 +61,19 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       if (privados.get(i) !== chave) { privados.set(i, chave); ganchos.privado(i, dados); }
     });
   }
-  function sortear(i: number) { const m = estado.maos[i]; return m.map((p, k) => ({ k, pontos: p.a + p.b, bucha: p.a === p.b ? 1 : 0 })).sort((a, b) => b.bucha - a.bucha || b.pontos - a.pontos)[0]?.k ?? 0; }
+  // Só entre as peças que encaixam numa ponta (ou todas na saída): antes o bot insistia na maior bucha que não cabia e travava a mesa.
+  function sortear(i: number) {
+    const m = estado.maos[i], pontas = estado.pontas;
+    const cabe = (p: { a: number; b: number }) => !pontas || p.a === pontas[0] || p.b === pontas[0] || p.a === pontas[1] || p.b === pontas[1];
+    return m.map((p, k) => ({ k, cabe: cabe(p), pontos: p.a + p.b, bucha: p.a === p.b ? 1 : 0 })).filter(x => x.cabe)
+      .sort((a, b) => b.bucha - a.bucha || b.pontos - a.pontos)[0]?.k ?? 0;
+  }
   function botStep(i: number) {
     const delay = vagas[i]?.bot === "dificil" ? 24 : vagas[i]?.bot === "facil" ? 72 : 45;
-    if (!pensaEm[i]) pensaEm[i] = passo + delay;
+    // Tempo de pensar varia a cada jogada e cresce com o número de peças que cabem, como uma pessoa.
+    const opcoes = estado.maos[i].filter(p => !estado.pontas || [p.a, p.b].some(v => v === estado.pontas![0] || v === estado.pontas![1])).length;
+    const ruido = ((Math.imul(passo + i * 7919, 2654435761) >>> 0) % 1000) / 1000;
+    if (!pensaEm[i]) pensaEm[i] = passo + Math.round(delay * (.65 + ruido * .8) + Math.min(4, opcoes) * 6);
     if (passo < pensaEm[i]) return;
     pensaEm[i] = 0;
     const mao = estado.maos[i];
@@ -233,6 +242,9 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     const badgeY=topoBarra+alturaBarra+(baixo?5:12), badgeH=badgeRows*linhaBase+(baixo?5:12), badge=painelW/badgeCols;
     const mao=estado.maos[vagaVisivel]??[],sel=Math.min(selecionadas[vagaVisivel]??0,Math.max(0,mao.length-1));
     desenharComandos(mao, sel);
+    // Na TV com vários gamepads, a mão de quem está na vez aparece embaixo (esquema de sofá).
+    const vezI=estado.proximo, vezNaTela=local<0&&!estado.rodadaFechada&&vagas[vezI]?.bot===null&&vagas[vezI]?.controle===undefined;
+    const dono=vezNaTela?vezI:vagaVisivel, maoDono=estado.maos[dono]??[], selDono=Math.min(selecionadas[dono]??0,Math.max(0,maoDono.length-1));
     const base=!comandos.hidden?108:baixo?Math.max(48,Math.min(h*.25,82)):Math.max(84,Math.min(h*.27,142));
     const mesaFim=h-base-(baixo?22:32),mesaInicio=badgeY+badgeH+(baixo?12:22);
     const centro={x:x0+13,y:mesaInicio,w:Math.max(1,painelW-26),h:Math.max(1,mesaFim-mesaInicio)};
@@ -245,8 +257,8 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     for(const p of pecas)if(p.id===ultimoId&&idade<.30){
       const z=1-idade/.30;p.y-=z*z*Math.min(5,p.h*.18);p.salto=6*z*z;
     }
-    maoTela=arranjarDomino(comandos.hidden ? mao : [],{x:x0+8,y:h-base+(baixo?6:9),w:Math.max(1,painelW-16),h:Math.max(1,base-(baixo?23:34))},86,false);
-    maoTela.forEach((p,i)=>{p.sel=i===sel;if(p.sel){p.y-=3+Math.sin(anim*5)*.65;p.salto=2.2;}});
+    maoTela=arranjarDomino(comandos.hidden ? maoDono : [],{x:x0+8,y:h-base+(baixo?6:9),w:Math.max(1,painelW-16),h:Math.max(1,base-(baixo?23:34))},86,false);
+    maoTela.forEach((p,i)=>{p.sel=i===selDono;if(p.sel){p.y-=3+Math.sin(anim*5)*.65;p.salto=2.2;}});
     pontasTela=[];
     if(estado.pontas&&pecas.length){
       const esq=pecas[0],dir=pecas[pecas.length-1];
@@ -277,16 +289,16 @@ export function criarMotorDomino(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       const x=x0+(i%badgeCols)*badge,y=badgeY+Math.floor(i/badgeCols)*linhaBase;
       const vez=estado.proximo===i,cor=COR_TIME[i%2],quantidade=contagemRemota?.[i]??estado.maos[i]?.length??0;
       tarja({x:x+2,y,w:Math.max(1,badge-4),h:linhaBase-3},vez?"#153b37":"#0a292b86",vez?"#e0ba75":undefined);
-      texto("P"+(i+1)+" "+nome(i),x+badge*.42,y+(linhaBase-3)/2,compacto?8:10,vez?"#ffe2a9":cor,badge*.67);
+      texto(nome(i),x+badge*.42,y+(linhaBase-3)/2,compacto?8:10,vez?"#ffe2a9":cor,badge*.67);
       texto(String(quantidade),x+badge*.85,y+(linhaBase-3)/2,compacto?9:11,"#e1f8ef",badge*.2);
     }
     if(!pecas.length)texto("Maior bucha: "+nome(estado.inicial)+" começa",w/2,(mesaInicio+mesaFim)/2,compacto?12:15,"#f5e1ad",painelW-10);
     for(const [i,p]of pontasTela.entries()){
-      const ativa=lados[vagaVisivel]===p.ponta,valor=estado.pontas?.[i];
+      const ativa=lados[dono]===p.ponta,valor=estado.pontas?.[i];
       tarja(p.alvo,ativa?"#135450":"#102c31",ativa?"#5dfff0":"#94b6a1");
       texto((i===0?"E":"D")+" · "+valor,p.alvo.x+p.alvo.w/2,p.alvo.y+p.alvo.h/2,9,ativa?"#fff4cc":"#d4ebdf");
     }
-    texto(vagaVisivel<0?"Mesa compartilhada":"Sua mão",w/2,h-base+2,compacto?9:11,"#e2c38d");
+    texto(dono<0?"Mesa compartilhada":dono!==vagaVisivel||vezNaTela&&vagas.filter(v=>v.bot===null&&v.controle===undefined).length>1?"Mão de "+nome(dono):"Sua mão",w/2,h-base+2,compacto?9:11,"#e2c38d");
     texto(compacto?"↑/↓ ponta · A joga · B compra/passa":"←/→ peça · ↑/↓ ponta · A encaixa · B compra/passa ou troca ponta",w/2,h-(baixo?10:15),(baixo||compacto)?9:12,"#d1ece5",painelW);
   }
   redimensionar();

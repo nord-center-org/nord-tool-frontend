@@ -57,8 +57,19 @@ export class EntradasRemotas {
   /** Direção tocada desde a última leitura: um toque rápido na seta do celular também conta. */
   private vetorTocado = new Map<number, { eixoX: number; eixoY: number }>();
   private direcaoTocada = new Map<number, Direcao>();
+  /**
+   * Ordem das entradas por vaga. O celular manda pelo caminho direto (WebRTC, sem ordem garantida) e repete pela sala:
+   * uma entrada mais velha que chegue depois não desfaz a nova. {@code r} é a sessão do celular (recarregou → zera).
+   */
+  private ordem = new Map<number, { r: string; s: number }>();
 
   receber(vaga: number, d: unknown) {
+    const o = (d && typeof d === "object" ? d : {}) as Record<string, unknown>;
+    if (typeof o.s === "number" && Number.isFinite(o.s) && typeof o.r === "string") {
+      const antes = this.ordem.get(vaga);
+      if (antes && antes.r === o.r && o.s <= antes.s) return;
+      this.ordem.set(vaga, { r: o.r, s: o.s });
+    }
     const nova = lerEntrada(d);
     const antes = this.atual.get(vaga) ?? CONTROLE_SOLTO;
     const trinco = this.apertados.get(vaga) ?? new Set<"a" | "b" | "p">();
@@ -86,6 +97,7 @@ export class EntradasRemotas {
 
   /** Quem caiu solta tudo (não fica andando sozinho). */
   soltar(vaga: number) {
+    this.ordem.delete(vaga);
     this.comandosDomino.delete(vaga);
     this.atual.delete(vaga);
     this.apertados.delete(vaga);

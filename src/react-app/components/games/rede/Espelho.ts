@@ -16,13 +16,19 @@ type Enviar = (m: { t: string; [k: string]: unknown }) => void;
 const CONFIG_RTC: RTCConfiguration = { iceServers: [] };
 const temRtc = () => typeof RTCPeerConnection !== "undefined";
 
-interface Par { pc: RTCPeerConnection; canal: RTCDataChannel | null }
+interface Par { pc: RTCPeerConnection; canal: RTCDataChannel | null; entradas: RTCDataChannel | null; ver: boolean }
+
+/**
+ * Canal dos toques (celular → tela) na mesma conexão direta: sem ordem e com poucas repetições, porque cada entrada
+ * leva o estado inteiro e um número de sequência (a tela descarta a velha). Não passa pelo servidor.
+ */
+const CANAL_ENTRADAS: RTCDataChannelInit = { ordered: false, maxRetransmits: 2 };
 
 /** Lado da tela: uma conexão por celular. */
 export class TransmissorEspelho {
   private pares = new Map<number, Par>();
 
-  constructor(private enviarSala: Enviar) {}
+  constructor(private enviarSala: Enviar, private aoEntrada?: (vaga: number, d: unknown) => void) {}
 
   /** O celular desta vaga está recebendo pelo caminho direto? */
   direto(vaga: number): boolean {
@@ -35,13 +41,24 @@ export class TransmissorEspelho {
     this.desconectar(vaga);
     const pc = new RTCPeerConnection(CONFIG_RTC);
     const canal = pc.createDataChannel("quadros", { ordered: false, maxRetransmits: 0 });
-    const par: Par = { pc, canal };
+    const entradas = pc.createDataChannel("entradas", CANAL_ENTRADAS);
+    const par: Par = { pc, canal, entradas, ver: true };
+    const aoDireto = (m: MessageEvent) => {
+      let o: unknown;
+      try { o = JSON.parse(String(m.data)); } catch { return; }
+      if (!o || typeof o !== "object") return;
+      const r = o as Record<string, unknown>;
+      if (r.k === "entrada") this.aoEntrada?.(vaga, r.d);
+      else if (r.k === "vista") par.ver = r.ver !== false;
+    };
+    entradas.onmessage = aoDireto;
+    canal.onmessage = aoDireto;
     this.pares.set(vaga, par);
     pc.onicecandidate = ev => {
       if (ev.candidate) this.enviarSala({ t: "para", vaga, d: { k: "rtc", tipo: "ice", c: ev.candidate.toJSON() } });
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "failed" || pc.connectionState === "closed") { canal.close(); par.canal = null; }
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") { canal.close(); entradas.close(); par.canal = null; par.entradas = null; par.ver = true; }
     };
     try {
       const oferta = await pc.createOffer();
@@ -68,7 +85,7 @@ export class TransmissorEspelho {
   desconectar(vaga: number) {
     const par = this.pares.get(vaga);
     if (!par) return;
-    try { par.canal?.close(); par.pc.close(); } catch { /* já fechada */ }
+    try { par.canal?.close(); par.entradas?.close(); par.pc.close(); } catch { /* já fechada */ }
     this.pares.delete(vaga);
   }
 
@@ -83,6 +100,8 @@ export class TransmissorEspelho {
    */
   quadro(vaga: number, q: QuadroEspelho, saltoSala = 3) {
     const par = this.pares.get(vaga);
+    // Quem está olhando só a TV (celular só controle) não recebe o jogo: sobra Wi-Fi e processador para os toques.
+    if (par && !par.ver && q.m.fase === "jogando") return;
     const texto = JSON.stringify({ k: "quadro", ...q });
     if (par?.canal?.readyState === "open" && par.canal.bufferedAmount < 512 * 1024) {
       try { par.canal.send(texto); return; } catch { /* cai para a sala */ }
@@ -101,6 +120,8 @@ export class TransmissorEspelho {
 export class ReceptorEspelho {
   private pc: RTCPeerConnection | null = null;
   private pendentes: RTCIceCandidateInit[] = [];
+  private entradas: RTCDataChannel | null = null;
+  private ver = true;
   /** Caminho atual dos quadros: "direto" (Wi-Fi) ou "sala" (servidor). */
   caminho: "direto" | "sala" = "sala";
 
@@ -116,6 +137,11 @@ export class ReceptorEspelho {
         pc.onicecandidate = ev => { if (ev.candidate) this.enviarSala({ t: "sinal", d: { tipo: "ice", c: ev.candidate.toJSON() } }); };
         pc.ondatachannel = ev => {
           const canal = ev.channel;
+          if (canal.label === "entradas") {
+            canal.onopen = () => { this.entradas = canal; this.avisarVista(); };
+            canal.onclose = () => { if (this.entradas === canal) this.entradas = null; };
+            return;
+          }
           canal.onopen = () => this.mudarCaminho("direto");
           canal.onclose = () => this.mudarCaminho("sala");
           canal.onmessage = m => {
@@ -137,6 +163,24 @@ export class ReceptorEspelho {
     }
   }
 
+  /** Manda a entrada pelo caminho direto. Falso se ele não está aberto (aí vai só pela sala). */
+  enviarEntrada(d: unknown): boolean {
+    const c = this.entradas;
+    if (c?.readyState !== "open" || c.bufferedAmount > 16 * 1024) return false;
+    try { c.send(JSON.stringify({ k: "entrada", d })); return true; } catch { return false; }
+  }
+
+  /** O celular está mostrando o jogo? Se não, a tela para de mandar os quadros durante a partida. */
+  definirVista(ver: boolean) {
+    this.ver = ver;
+    this.avisarVista();
+  }
+
+  private avisarVista() {
+    const c = this.entradas;
+    if (c?.readyState === "open") try { c.send(JSON.stringify({ k: "vista", ver: this.ver })); } catch { /* reenvia ao reabrir */ }
+  }
+
   private mudarCaminho(c: "direto" | "sala") {
     if (this.caminho === c) return;
     this.caminho = c;
@@ -146,5 +190,6 @@ export class ReceptorEspelho {
   fechar() {
     try { this.pc?.close(); } catch { /* já fechada */ }
     this.pc = null;
+    this.entradas = null;
   }
 }

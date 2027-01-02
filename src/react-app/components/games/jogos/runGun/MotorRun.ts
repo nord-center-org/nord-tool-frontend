@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { criarEstadoRun, entradaRun, passoRun, ROTULOS_RUN, RUN_VERSAO, NAVES_RUN, pressaoRun, multiplicadorRun, estrelasRun, type NaveTipoRun, type EstadoRun, type FaseRun, type ModoRun } from "@/react-app/utils/games/runGun";
 import { aplicarQuadroRun, quadroRun } from "@/react-app/utils/games/espelhoRun";
@@ -135,7 +136,7 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
       if(p.protecao){ctx.strokeStyle=cor;ctx.globalAlpha=.26+Math.sin(e.passo*.14)*.14;ctx.beginPath();ctx.arc(x,y,w*.049,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
       const ly=Math.min(h-9,y+w*.059+9);
       ctx.font="700 10px system-ui";ctx.textAlign="center";ctx.lineWidth=3;ctx.strokeStyle="#071328";ctx.fillStyle="#fff";
-      ctx.strokeText("P"+(i+1),x,ly);ctx.fillText("P"+(i+1),x,ly);
+      ctx.strokeText(nomeDaVagaJogo(vagas,i),x,ly,60);ctx.fillText(nomeDaVagaJogo(vagas,i),x,ly,60);
       ctx.fillStyle="#061220";ctx.fillRect(x-11,ly+3,22,3); ctx.fillStyle=cor;ctx.fillRect(x-11,ly+3,22*p.hp/100,3);
     }
     ctx.fillStyle="#081322e8";ctx.fillRect(0,0,w,57);
@@ -188,7 +189,7 @@ export function criarMotorRun(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
         if(vencedor!==null){
           const pontos=estado.jogadores[vencedor].pontos, estrelas=estrelasRun(pontos);
           ctx.fillStyle="#fff";ctx.font="700 13px system-ui";
-          ctx.fillText("Destaque: "+(vagas[vencedor]?.nome??"P"+(vencedor+1)),w/2,h*.51,w-22);
+          ctx.fillText("Destaque: "+nomeDaVagaJogo(vagas,vencedor),w/2,h*.51,w-22);
           ctx.fillStyle="#ffe5a7";ctx.font="800 20px system-ui";
           ctx.fillText("★".repeat(estrelas)+"☆".repeat(3-estrelas)+"  "+pontos.toLocaleString("pt-BR"),w/2,h*.56,w-22);
         }

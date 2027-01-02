@@ -1,0 +1,116 @@
+.wd-livro{
+ width:min(1040px,calc(100vw - 28px));max-width:none;max-height:min(790px,calc(100dvh - 28px));
+ padding:0;border:2px solid #9c7648;border-radius:16px;color:#f3e4bf;
+ background:linear-gradient(145deg,#38291e,#211b16 65%,#35261b);box-shadow:0 24px 90px #000b,inset 0 1px #ecc28c55;
+ overflow:hidden;font-family:"Alegreya Wilddraw",Georgia,serif;box-sizing:border-box;
+}
+.wd-livro[open]{display:flex;flex-direction:column}
+.wd-livro::backdrop{background:#111911c9;backdrop-filter:blur(8px)}
+.wd-livro *{box-sizing:border-box}
+.wd-livro button{cursor:pointer;touch-action:manipulation;font-family:inherit}
+.wd-livro button:focus-visible{outline:2px solid #f2d27b;outline-offset:2px}
+.wd-livro button:disabled{cursor:default;opacity:.46}
+.wd-livro-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid #b78c5354;background:linear-gradient(90deg,#201916,#3a2b21,#201916);flex-shrink:0}
+.wd-livro-marca{display:flex;align-items:center;gap:12px}
+.wd-livro-marca>svg{height:39px;width:39px;flex:none;color:#d9b77b;filter:drop-shadow(0 2px 2px #0008)}
+.wd-livro-marca span{display:block;color:#c7a96e;font-size:11px;letter-spacing:.13em;text-transform:uppercase}
+.wd-livro-marca strong{display:block;font-size:clamp(19px,3.5vw,30px);line-height:1.05;font-weight:800}
+.wd-livro-cab-direita{display:flex;align-items:center;gap:12px;font-size:12px;color:#d2bc91}
+.wd-livro-cab-direita>span{white-space:nowrap}
+.wd-livro-fechar,.wd-livro-navegar button{display:grid;place-items:center;border:1px solid #bc9a654d;background:#241e17;color:#f3ddad;width:38px;height:38px;border-radius:8px}
+.wd-livro-abas{display:grid;grid-template-columns:repeat(4,1fr);padding:8px 14px 4px;gap:6px;background:#251e19;flex-shrink:0}
+.wd-livro-abas button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:39px;background:#34291e;color:#c5ad82;border:1px solid #9a704b69;border-bottom:0;border-radius:8px 8px 0 0;font-size:14px}
+.wd-livro-abas button svg{width:17px;height:17px;flex:none}
+.wd-livro-abas button[aria-current]{background:linear-gradient(#6a4d2e,#403022);color:#fff1c2;border-color:#c79d60;box-shadow:inset 0 -2px #dcb46f}
+.wd-livro-paginas{position:relative;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.08fr);gap:4px;flex:1 1 auto;min-height:0;overflow:auto;margin:5px 14px 0;border:1px solid #ae8a52;border-radius:8px;
+ background:radial-gradient(ellipse at 50% 0,#f5e3b9,#e2c99e 60%,#c8a477 100%);color:#352719;
+ box-shadow:inset 0 0 35px #59331845;animation:wd-livro-pagina .22s ease-out both;
+}
+.wd-livro-paginas::before{content:"";position:absolute;top:0;bottom:0;left:47%;width:21px;pointer-events:none;background:linear-gradient(90deg,transparent,#6d40282c,transparent);z-index:1}
+.wd-livro-iluminura{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-width:0;padding:18px 13px 10px;border-right:1px solid #91694059}
+.wd-livro-iluminura svg{width:100%;max-height:440px;max-width:460px;height:auto;display:block;filter:drop-shadow(0 5px 5px #694b355c)}
+.wd-livro-iluminura figcaption{margin:6px 0 0;font-size:12px;font-style:italic;color:#674a31;text-align:center}
+.wd-livro-texto{padding:18px 24px 20px 16px;min-width:0;overflow-wrap:anywhere}
+.wd-livro-texto h2{margin:2px 0 3px;font-size:clamp(23px,3vw,32px);line-height:1.05;color:#40251b}
+.wd-livro-texto h3{font-size:19px;line-height:1.15;color:#76502e;margin:2px 0 10px}
+.wd-livro-texto p{font-size:15px;line-height:1.38;margin:8px 0 12px;color:#423021}
+.wd-livro-sobretitulo{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:#7a5533}
+.wd-livro-inicial:first-letter{float:left;line-height:.9;font-size:38px;font-weight:800;color:#923f2d;padding-right:4px}
+.wd-livro-origens,.wd-livro-dialogos,.wd-livro-decisao{display:grid;gap:7px}
+.wd-livro-origens button,.wd-livro-decisao button{display:flex;align-items:center;gap:10px;text-align:left;padding:9px 10px;background:#e8d1a8;border:1px solid #b28a5b;border-radius:8px;color:#422d1d;min-width:0}
+.wd-livro-origens button>svg,.wd-livro-decisao button>svg{flex:none;width:23px;height:23px;color:#855830}
+.wd-livro-origens button b,.wd-livro-decisao button b{display:block;font-size:16px;line-height:1.15;color:#542f20}
+.wd-livro-origens button small,.wd-livro-decisao button small{display:block;font-size:12px;line-height:1.25;color:#59432c}
+.wd-livro-origens button[aria-pressed="true"]{background:#d8bc86;border:2px solid #8d6337}
+.wd-livro-selo{margin-left:auto;border-radius:50%;border:1px solid #9d513a;color:#833828;font-size:9px;line-height:1.1;padding:5px;flex:none;text-transform:uppercase;transform:rotate(-7deg)}
+.wd-livro-fala{border-left:3px solid #b18b58;padding:4px 8px;background:#98704013}
+.wd-livro-fala b{font-size:13px;color:#763b29}.wd-livro-fala b small{font-weight:400;color:#765a3c}
+.wd-livro-fala p{font-size:14px;margin:2px 0 0;line-height:1.32}
+.wd-livro-jogador{border-color:#586746;background:#64734913}.wd-livro-jogador b{color:#405b38}
+.wd-livro-objetivo,.wd-livro-consequencia{display:flex;gap:9px;align-items:flex-start;background:#d4bb8d88;border:1px solid #c09a64;border-radius:7px;margin-top:10px;padding:9px}
+.wd-livro-objetivo svg,.wd-livro-consequencia svg{color:#866035;width:20px;height:20px;flex:none}
+.wd-livro-objetivo b{color:#744726;font-size:13px}.wd-livro-objetivo p{margin:2px 0 0;font-size:13px}
+.wd-livro-texto .wd-livro-consequencia{font-size:13px;color:#684e2c}
+.wd-livro-investigar{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 13px;min-height:44px;border:1px solid #9b7242;border-radius:7px;color:#f7e5b7;background:linear-gradient(#805635,#503820);font-size:15px;font-weight:800}
+.wd-livro-investigar svg,.wd-livro-oculta svg{width:18px;height:18px;flex:none}
+.wd-livro-pista,.wd-livro-oculta{margin:14px 0;padding:15px 14px;border:1px dashed #a57c4c;background:#f1dcb6;color:#57402b;font-size:16px;font-style:italic;line-height:1.45;border-radius:8px}
+.wd-livro-oculta{display:flex;align-items:center;gap:8px;font-size:13px;color:#876746}
+.wd-livro-texto .wd-livro-nota{font-size:12px;line-height:1.3;color:#795f43;margin-top:12px}
+.wd-livro-arco-progresso{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.wd-livro-arco-progresso span{display:grid;place-items:center;min-width:30px;height:30px;padding:0 7px;border:1px solid #d1ab77;border-radius:50%;background:#dbc59a;color:#8a6c49;font-weight:800;font-size:13px}
+.wd-livro-arco-progresso span[data-estado="concluido"]{background:#45664a;color:#f1deb1;border-color:#d2b173}
+.wd-livro-arco-progresso span[data-estado="atual"]{background:#984f31;color:#fff0c6;border-color:#ae7841;outline:2px solid #b58a52}
+.wd-livro-decisao h3{margin:5px 0 0}.wd-livro-decisao p{margin:0 0 4px;font-size:14px}
+.wd-livro-rodape{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 16px;flex-shrink:0}
+.wd-livro-navegar,.wd-livro-final{display:flex;align-items:center;gap:8px}
+.wd-livro-navegar span{font-size:12px;color:#ceb48a;min-width:24px;text-align:center}
+.wd-livro-final button{min-height:42px;display:flex;align-items:center;justify-content:center;gap:6px;color:#e4cda1;background:#30251c;border:1px solid #a47c4b;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:700}
+.wd-livro-final button.wd-livro-jogar{background:linear-gradient(#f0d292,#b47e3a);color:#412916;border-color:#e6c380}
+.wd-livro-jogar svg{width:17px;height:17px}
+.wd-livro-runa{animation:wd-livro-pulso 3.2s ease-in-out infinite}
+.wd-livro-halo{animation:wd-livro-pulso 4.7s ease-in-out infinite}
+.wd-livro-fragmentos{animation:wd-livro-fragmentos 3.3s ease-in-out infinite}
+.wd-livro-brasas{animation:wd-livro-fragmentos 4.1s ease-in-out infinite}
+@keyframes wd-livro-pulso{0%,100%{opacity:.52}50%{opacity:1}}
+@keyframes wd-livro-fragmentos{0%,100%{transform:translateY(1px);opacity:.42}50%{transform:translateY(-5px);opacity:1}}
+@keyframes wd-livro-pagina{from{opacity:.3;transform:translateX(5px)}to{opacity:1;transform:none}}
+/* A entrada é discreta: o botão Jogar continua primário. */
+.aq-livro-atalho{display:inline-flex;align-items:center;gap:6px;min-height:32px;color:#f3d59d;background:#211b14cb;border:1px solid #b18a535c;border-radius:999px;padding:4px 11px;font:700 12px/1.2 "Alegreya Wilddraw",Georgia,serif;cursor:pointer;white-space:nowrap}
+.aq-livro-atalho svg{width:15px;height:15px;flex:none}
+@media(max-width:650px){
+ .wd-livro{width:calc(100vw - 14px);max-height:calc(100dvh - 14px);border-radius:11px}
+ .wd-livro-cab{padding:10px 12px;gap:6px}.wd-livro-marca{gap:6px}.wd-livro-marca>svg{width:28px;height:28px}
+ .wd-livro-marca span{font-size:9px;letter-spacing:.06em}.wd-livro-cab-direita{gap:6px;font-size:10px}
+ .wd-livro-abas{padding:6px 8px 3px;gap:3px}.wd-livro-abas button{font-size:12px;gap:4px;min-height:36px}.wd-livro-abas svg{width:15px}
+ .wd-livro-paginas{display:block;margin:3px 8px;overflow:auto}.wd-livro-paginas::before{display:none}
+ .wd-livro-iluminura{padding:9px 12px 5px;border:none;border-bottom:1px solid #9c70454d}
+ .wd-livro-iluminura svg{max-height:220px;width:auto;max-width:100%}
+ .wd-livro-iluminura figcaption{font-size:10px;margin:3px 0}
+ .wd-livro-texto{padding:12px 14px 16px}.wd-livro-texto p{font-size:14px}
+ .wd-livro-rodape{padding:7px 9px;gap:6px}.wd-livro-final{gap:5px}.wd-livro-final button{padding:6px 8px;font-size:12px;min-height:39px}
+ .wd-livro-navegar{gap:4px}.wd-livro-navegar button{width:32px;height:34px}
+ .aq-livro-atalho{min-height:29px;font-size:11px;padding:4px 8px}
+}
+@media(max-height:510px) and (min-width:651px){
+ .wd-livro-cab{padding:6px 12px}.wd-livro-marca>svg{width:25px;height:25px}.wd-livro-marca strong{font-size:20px}.wd-livro-marca span{font-size:9px}
+ .wd-livro-abas{padding:3px 9px 0}.wd-livro-abas button{min-height:27px;font-size:12px}
+ .wd-livro-paginas{margin:3px 8px 0;grid-template-columns: minmax(0,.75fr) minmax(0,1.25fr)}
+ .wd-livro-iluminura{padding:7px}.wd-livro-iluminura svg{max-height:230px}.wd-livro-iluminura figcaption{font-size:10px}
+ .wd-livro-texto{padding:8px 11px}.wd-livro-texto h2{font-size:23px}.wd-livro-texto p{font-size:13px}
+ .wd-livro-rodape{padding:5px 9px}.wd-livro-final button{min-height:33px;padding:5px 10px}.wd-livro-navegar button{height:32px;width:32px}
+}
+
+.aq-carrossel-capitulos>.aq-livro-atalho{position:absolute;z-index:3;top:4px;left:50%;transform:translateX(-50%);box-shadow:0 3px 14px #0005}
+.aq-livro-atalho:disabled{opacity:.55}
+
+/* A crônica acompanha cada capítulo real. Rodapé com saída e avanço distintos. */
+.wd-livro-abas{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}
+.wd-livro-abas button{min-width:0;white-space:normal;text-align:center;line-height:1.1}
+.wd-livro-pular{opacity:.8}
+.wd-campanha-arco{font-size:clamp(.62rem,1.4vw,.82rem)!important;color:#f0d8a5!important;line-height:1.18;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.wd-diario-cronicas{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;background:#231b13bd;border:1px solid #a88a525c;border-radius:8px;flex:0 0 auto;min-width:0}
+.wd-diario-cronicas label{display:flex;align-items:center;gap:5px;font-size:.74rem;color:#e7cc96;min-width:0}
+.wd-diario-cronicas :is(select,button){font:inherit;font-size:.74rem;min-width:0;padding:3px 6px;color:#f4e2be;border:1px solid #a78a53;border-radius:5px;background:#34281d}
+.wd-diario-cronicas button{white-space:nowrap;cursor:pointer}
+@media(max-width:650px){.wd-livro-abas{grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:2px}.wd-livro-abas button{font-size:10px;gap:2px;min-height:32px}.wd-livro-abas button svg{width:12px}.wd-livro-final{flex:1 1 auto;justify-content:flex-end;gap:3px}.wd-livro-final button{font-size:10px;padding:4px 5px;min-height:36px}.wd-livro-final button svg{width:12px}.wd-livro-rodape{flex-wrap:wrap}}
+.wd-livro .wd-livro-texto h2{color:#40251b!important}.wd-livro .wd-livro-texto h3{color:#76502e!important}

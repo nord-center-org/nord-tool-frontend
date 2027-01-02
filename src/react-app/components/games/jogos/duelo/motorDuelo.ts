@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -260,9 +261,9 @@ export function criarMotorDuelo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
         ctx.textAlign = "center";
         ctx.lineWidth = 4;
         ctx.strokeStyle = "rgba(0,0,0,.7)";
-        ctx.strokeText(`P${i + 1}`, p.x, p.y - p.esc * 1.05);
+        ctx.strokeText(nomeDaVagaJogo(vagas,i), p.x, p.y - p.esc * 1.05,Math.max(38,p.esc*2.2));
         ctx.fillStyle = CORES_JOGADORES[i];
-        ctx.fillText(`P${i + 1}`, p.x, p.y - p.esc * 1.05);
+        ctx.fillText(nomeDaVagaJogo(vagas,i), p.x, p.y - p.esc * 1.05,Math.max(38,p.esc*2.2));
       });
       for (let k = cacos.length - 1; k >= 0; k--) {
         const c = cacos[k];

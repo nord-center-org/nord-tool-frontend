@@ -1,0 +1,4 @@
+import type {PecaLua} from "./poderLuasFerrugemWilddraw.ts";
+export const ESTILO_SALVIA=7;
+export function poseLuaSalvia(t:number):PecaLua[]{const a=t*.9,b=.1+.025*Math.sin(t*4);return [{x:0,y:0,z:0,sx:.095,sy:.095,sz:.16,cor:"#b6e7a0",giro:a,forma:"rocha"},...[-1,1].flatMap(l=>[{x:Math.cos(a)*b*l,y:Math.sin(a)*b*l,z:.03,sx:.16,sy:.078,sz:.06,cor:"#699b56",giro:a+l*.37,forma:"cristal" as const},{x:Math.cos(a)*b*l,y:Math.sin(a)*b*l,z:.095,sx:.13,sy:.016,sz:.016,cor:"#c7eea3",giro:a+l*.37,forma:"cristal" as const}])];}
+export function impactoLuaSalvia(t:number,r:number):PecaLua[]{const u=Math.min(1,t/.42),op=1-u;return Array.from({length:7},(_,i)=>{const a=i*Math.PI*2/7-u;return{x:Math.cos(a)*r*u,y:Math.sin(a)*r*u,z:.10+.35*u,sx:.095*op,sy:.04*op,sz:.05*op,cor:i%2?"#d1f1a4":"#70bf76",giro:a,forma:"cristal" as const};});}

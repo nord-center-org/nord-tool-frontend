@@ -1,6 +1,9 @@
+import { nomeExibicaoJogo } from "@/react-app/utils/games/nomesPartida";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Gamepad2, LogOut, Monitor, MonitorOff, Pause, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import { useAuth } from "@/react-app/hooks/useAuth";
+import { creditarQuadroSaldoWilddraw } from "@/react-app/components/games/jogos/limiar/saldoWilddraw";
 import TelaEspelho from "@/react-app/components/games/rede/TelaEspelho";
 import { ReceptorEspelho } from "@/react-app/components/games/rede/Espelho";
 import { lerPartida, lerQuadro, type PartidaEspelho, type QuadroEspelho } from "@/react-app/utils/games/espelho";
@@ -22,10 +25,13 @@ import { gamesService, salasService, type GameRegistro } from "@/react-app/servi
 
 const ENVIO_MS = 33;
 const REENVIO_MS = 400;
+/** Pelo caminho direto o estado se repete mais vezes: é barato na rede local e mantém o Wi-Fi do celular acordado. */
+const REENVIO_DIRETO_MS = 100;
 const FASE: Record<string, string> = { lobby: "Esperando a tela grande começar", contagem: "Prepare-se…", jogando: "Valendo!", fimRodada: "Fim da rodada", fimPartida: "Fim da partida" };
 
 /** Individual → Games → Controle: o celular vira o controle de uma sala aberta na tela grande. */
 export default function GamesControlePage() {
+  const { usuario }=useAuth();
   const [params] = useSearchParams();
   const navegar = useNavigate();
   const [codigo, setCodigo] = useState(() => normalizarCodigo(params.get("sala") ?? ""));
@@ -55,7 +61,19 @@ export default function GamesControlePage() {
   const receptor = useRef<ReceptorEspelho | null>(null);
   const ouvintes = useRef(new Set<(q: QuadroEspelho) => void>());
   const assinar = useCallback((f: (q: QuadroEspelho) => void) => { ouvintes.current.add(f); return () => { ouvintes.current.delete(f); }; }, []);
-  const entregarQuadro = useCallback((d: unknown) => { const q = lerQuadro(d); if (q) ouvintes.current.forEach(f => f(q)); }, []);
+  const partidaSaldoRef=useRef<PartidaEspelho|null>(null);
+  const creditoAnterior=useRef("");
+  const entregarQuadro = useCallback((d: unknown) => {
+    const q=lerQuadro(d);if(!q)return;
+    const p=partidaSaldoRef.current;
+    if(p?.jogo==="limiar"&&usuario?.id&&p.eu>=0&&p.vagas[p.eu]&&!p.vagas[p.eu].bot&&q.s&&typeof q.s==="object"){
+      const s=q.s as {idPartidaSaldo?:unknown;jogadores?:unknown};
+      const j=Array.isArray(s.jogadores)?s.jogadores[p.eu]:undefined;
+      const chave=[usuario.id,s.idPartidaSaldo,p.eu,j?.moedas??0,j?.diamantes??0].join(":");
+      if(chave!==creditoAnterior.current&&creditarQuadroSaldoWilddraw(usuario.id,p.eu,q.s))creditoAnterior.current=chave;
+    }
+    ouvintes.current.forEach(f=>f(q));
+  },[usuario?.id]);
   const [resultado, setResultado] = useState<{ pontos: number; venceu: boolean; colocacao: number; registro: GameRegistro | null } | null>(null);
   const cliente = useRef<ClienteSala | null>(null);
   const controles = useMemo(() => new Controles(), []);
@@ -72,14 +90,14 @@ export default function GamesControlePage() {
       const d = (m.d && typeof m.d === "object" ? m.d : {}) as Record<string, unknown>;
       if (d.k === "rtc") { void receptor.current?.receberSinal(d); return; }
       if (d.k === "quadro") { entregarQuadro(d); return; }
-      if (d.k === "partida") { const p = lerPartida(d); if (p) { setRodadaEmCurso(false); setPartidaEsp(p); if (p.jogo === "arkanoid") setVerJogo(true); else if (p.soControle) setVerJogo(false); } return; }
+      if (d.k === "partida") { const p = lerPartida(d); if (p) { partidaSaldoRef.current=p; setRodadaEmCurso(false); setPartidaEsp(p); if (p.jogo === "arkanoid") setVerJogo(true); else if (p.soControle) setVerJogo(false); } return; }
       const a = lerAviso(m.d);
       if (!a) return;
       if (a.k === "lugar") setLugar({ indice: a.indice, cor: a.cor, jogo: a.jogo, modo: a.modo });
       else if (a.k === "fase") {
         setFase(a.fase);
         if (a.fase === "contagem" || a.fase === "lobby") { setResultado(null); setMao(null); }
-        if (a.fase === "lobby") { setPartidaEsp(null); setRodadaEmCurso(false); }
+        if (a.fase === "lobby") { partidaSaldoRef.current=null; setPartidaEsp(null); setRodadaEmCurso(false); }
       } else if (a.k === "mao") {
         const { k: _k, ...resto } = a;
         void _k;
@@ -109,6 +127,7 @@ export default function GamesControlePage() {
     try {
       const ingresso = await salasService.entrar(cod);
       if (!ingresso) throw new Error("Sala não encontrada");
+      partidaSaldoRef.current=null;creditoAnterior.current="";
       cliente.current?.fechar();
       receptor.current?.fechar();
       receptor.current = new ReceptorEspelho(msg => cliente.current?.enviar(msg), entregarQuadro, setCaminho);
@@ -128,30 +147,50 @@ export default function GamesControlePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Lê o controle 60 vezes por segundo e manda assim que muda; repete o estado de tempos em tempos (se uma mensagem
-  // se perder numa reconexão, a tela não fica com a direção "presa").
+  // Lê o controle a cada quadro e também na hora do toque, e manda assim que muda: pelo caminho direto (Wi-Fi, sem
+  // servidor) quando ele está aberto, senão pela sala. A sala recebe o estado de tempos em tempos como reserva (se
+  // uma mensagem se perder, a tela não fica com a direção "presa"); a sequência faz a tela descartar a mais velha.
   useEffect(() => {
     controles.ligar();
+    const sessao = Math.random().toString(36).slice(2, 10);
+    let seq = 0;
     let anterior: EntradaControle = CONTROLE_SOLTO;
-    let ultimoEnvio = 0;
+    let ultimoDireto = 0;
+    let ultimaSala = 0;
     let quadro = 0;
     const ler = () => {
       const c = controles.ler();
       const agora: EntradaControle = { x: c.direcao, eixoX: c.eixoX, eixoY: c.eixoY, a: c.a, b: c.b, p: c.pausa };
       const instante = performance.now();
-      if (!mesmaEntrada(agora, anterior) || instante - ultimoEnvio > REENVIO_MS) {
-        cliente.current?.enviar({ t: "entrada", d: agora });
-        anterior = agora;
-        ultimoEnvio = instante;
-        setSinal(agora);
+      const mudou = !mesmaEntrada(agora, anterior);
+      if (!mudou && instante - ultimoDireto < REENVIO_DIRETO_MS && instante - ultimaSala < REENVIO_MS) return;
+      const d = { ...agora, r: sessao, s: ++seq };
+      const direto = (mudou || instante - ultimoDireto >= REENVIO_DIRETO_MS) && !!receptor.current?.enviarEntrada(d);
+      if (direto) ultimoDireto = instante;
+      if (!direto ? mudou || instante - ultimaSala >= REENVIO_MS : instante - ultimaSala >= REENVIO_MS) {
+        cliente.current?.enviar({ t: "entrada", d });
+        ultimaSala = instante;
       }
-      quadro = requestAnimationFrame(ler);
+      if (mudou) { anterior = agora; setSinal(agora); }
     };
-    quadro = requestAnimationFrame(ler);
+    const laco = () => { ler(); quadro = requestAnimationFrame(laco); };
+    quadro = requestAnimationFrame(laco);
+    // Toque: manda já, sem esperar o próximo quadro (os botões da tela tratam o evento antes de chegar aqui).
+    const naHora = () => ler();
+    const eventos = ["pointerdown", "pointerup", "pointercancel", "pointermove", "touchstart", "touchend", "touchcancel", "touchmove"] as const;
+    eventos.forEach(ev => window.addEventListener(ev, naHora, { passive: true }));
     // Com a aba em segundo plano o requestAnimationFrame para: um intervalo de reserva mantém o envio.
-    const reserva = window.setInterval(() => { if (document.hidden) { cancelAnimationFrame(quadro); ler(); } }, ENVIO_MS);
-    return () => { cancelAnimationFrame(quadro); window.clearInterval(reserva); controles.desligar(); };
+    const reserva = window.setInterval(() => { if (document.hidden) ler(); }, ENVIO_MS);
+    return () => {
+      cancelAnimationFrame(quadro);
+      window.clearInterval(reserva);
+      eventos.forEach(ev => window.removeEventListener(ev, naHora));
+      controles.desligar();
+    };
   }, [controles]);
+
+  // A tela só manda o jogo para quem está olhando para ele.
+  useEffect(() => { receptor.current?.definirVista(verJogo); }, [verJogo, caminho]);
 
   // Tela acesa enquanto joga (quando o navegador deixa).
   useEffect(() => {
@@ -163,6 +202,7 @@ export default function GamesControlePage() {
   }, [conexao]);
 
   const sair = () => {
+    partidaSaldoRef.current=null;creditoAnterior.current="";
     cliente.current?.fechar({ t: "sair" });
     cliente.current = null;
     navegar("/gestao/games");
@@ -213,7 +253,7 @@ export default function GamesControlePage() {
       {!vistaCheia && <header className="flex items-center gap-3 px-4 py-3" style={{ boxShadow: `inset 0 -3px 0 ${cor}` }}>
         {eu && <AvatarCorpo config={lerAvatar(eu.avatar, eu.idUsuario)} altura={48} acao={resultado?.venceu ? "vitoria" : "parado"} />}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-black" style={{ color: cor }}>{lugar ? `P${lugar.indice + 1}` : `Vaga ${minhaVaga ?? "-"}`} · {eu?.nome.split(" ")[0] ?? ""}</p>
+          <p className="truncate text-lg font-black" style={{ color: cor }} title={nomeExibicaoJogo(eu?.nome,"Jogador")}>{nomeExibicaoJogo(eu?.nome,"Jogador")}</p>
           <p className="truncate text-xs text-white/60">{nomeDoJogo} · sala {cliente.current?.ingresso.codigo}</p>
         </div>
         <span className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold ${conexao === "conectado" ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}`} aria-live="polite">
@@ -236,7 +276,7 @@ export default function GamesControlePage() {
       <main className={`flex min-h-0 flex-1 flex-col items-center justify-center text-center ${vistaCheia ? "" : "gap-3 px-4"}`}>
         {conexao !== "fechada" && !resultado && verJogo && partidaEsp && fase !== "lobby" ? (
           <div className="flex h-full w-full flex-col">
-            <TelaEspelho key={partidaEsp.numero} partida={partidaEsp} assinar={assinar} jogarDomino={jogarDomino} telaCheia />
+            <TelaEspelho key={partidaEsp.numero} partida={partidaEsp} assinar={assinar} jogarDomino={jogarDomino} idUsuarioDescobertas={usuario?.id} telaCheia />
           </div>
         ) : conexao === "fechada" ? (
           <>
@@ -276,7 +316,7 @@ export default function GamesControlePage() {
             <span className={`rounded px-1.5 ${sinal.a ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>A</span>
             <span className={`rounded px-1.5 ${sinal.b ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>B</span>
           </p>}
-          <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
+          <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto={vistaCheia && partidaEsp?.jogo === "limiar"} />
         </div>
       )}
       {painel && <PainelControles soToque onFechar={() => setPainel(false)} acoesGerais={vistaCheia ? <section className="space-y-3">

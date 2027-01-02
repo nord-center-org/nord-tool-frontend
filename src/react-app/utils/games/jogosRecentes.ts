@@ -1,3 +1,5 @@
+import { NOME_WILDDRAW } from "./nomesArqueiros.ts";
+
 export type JogoRecente = {
   chave: string;
   tipo: "nord" | "snes" | "ps2";
@@ -20,7 +22,7 @@ function validar(jogo: unknown): JogoRecente | null {
   if (typeof chave !== "string" || typeof nome !== "string" || !nome.trim()) return null;
   if (tipo !== "nord" && tipo !== "snes" && tipo !== "ps2") return null;
   if (!(tipo === "nord" ? NATIVO : IMPORTADO).test(chave)) return null;
-  return { chave, tipo, nome: nome.trim().slice(0, 120) };
+  return { chave, tipo, nome: tipo === "nord" && chave === "nativo-limiar" ? NOME_WILDDRAW : nome.trim().slice(0, 120) };
 }
 
 export function lerJogosRecentes(armazenamento: Armazenamento | undefined, dono: string): JogoRecente[] {

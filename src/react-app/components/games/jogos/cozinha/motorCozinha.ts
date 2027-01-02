@@ -28,7 +28,7 @@ export function criarMotorCozinha(caixa: HTMLDivElement, vagas: VagaJogo[], modo
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Overcooked");
+  renderer.domElement.setAttribute("aria-label", "Chaotic Kitchen");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);
   if (getComputedStyle(caixa).position === "static") caixa.style.position = "relative";

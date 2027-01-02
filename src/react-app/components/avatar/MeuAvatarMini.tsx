@@ -7,5 +7,5 @@ import { hojeSaoPaulo } from "@/react-app/utils/caixinha";
 export default function MeuAvatarMini({ idUsuario, tamanho = 40, className }: { idUsuario: number; tamanho?: number; className?: string }) {
   const salvo = useMeuAvatar(idUsuario);
   const config = lerAvatar(salvo?.dsConfig, idUsuario, salvo?.nmCargo);
-  return <Avatar config={config} tema={temaDoAvatar(config, hojeSaoPaulo())} tamanho={tamanho} className={className} />;
+  return <Avatar idUsuario={idUsuario} config={config} tema={temaDoAvatar(config, hojeSaoPaulo())} tamanho={tamanho} className={className} />;
 }

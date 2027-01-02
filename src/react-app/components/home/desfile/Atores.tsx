@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import type { TipoAtor } from "@/react-app/utils/desfile";
 import Pessoa, { CapaceteNaMao } from "./Pessoa";
+import { ESCALA_CACHORRO_CANTEIRO } from "../escalaCanteiro";
 
 /**
  * Desenho de cada ator do desfile, em coordenadas locais: pés/rodas em y=0, centrado em x=0, virado para a direita.
@@ -227,24 +228,35 @@ function Topografo() {
 }
 
 function Cachorro() {
+  const cor = "pet-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const pelo = `url(#${cor})`;
   return (
-    <g shapeRendering="geometricPrecision">
-      <ellipse cx="0" cy="0" rx="7" ry="1" fill="#000" opacity="0.15" />
+    <g shapeRendering="geometricPrecision" data-pet-canteiro="2d" transform={`scale(${ESCALA_CACHORRO_CANTEIRO})`}>
+      <defs>
+        <linearGradient id={cor} x1="0%" x2="20%" y1="0%" y2="100%">
+          <stop offset="0%" stopColor="#efb77a" />
+          <stop offset="100%" stopColor="#bc713d" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="0.5" cy="0" rx="8" ry="1.1" fill="#3d2516" opacity=".18" />
       <g className="nt-cao-corpo">
-        <g className="nt-cao-pata nt-cao-pata-a"><rect x="-5" y="-5" width="1.6" height="5" rx="0.6" fill="#b45309" /></g>
-        <g className="nt-cao-pata nt-cao-pata-b"><rect x="3" y="-5" width="1.6" height="5" rx="0.6" fill="#b45309" /></g>
-        <g className="nt-cao-rabo"><path d="M-6 -7 C-9 -9 -9.4 -12 -8 -13" stroke="#d97706" strokeWidth="1.4" fill="none" strokeLinecap="round" /></g>
-        <ellipse cx="0" cy="-6.6" rx="6.6" ry="3.2" fill="#d97706" />
-        <ellipse cx="0.6" cy="-5.4" rx="4" ry="1.6" fill="#fcd9a8" opacity="0.7" />
-        <g className="nt-cao-pata nt-cao-pata-b"><rect x="-3.6" y="-5" width="1.6" height="5" rx="0.6" fill="#d97706" /></g>
-        <g className="nt-cao-pata nt-cao-pata-a"><rect x="4.4" y="-5" width="1.6" height="5" rx="0.6" fill="#d97706" /></g>
+        <g className="nt-cao-pata nt-cao-pata-a"><rect x="-5.1" y="-5.3" width="2" height="5" rx="1" fill="#99542f" /></g>
+        <g className="nt-cao-pata nt-cao-pata-b"><rect x="3.2" y="-5.3" width="2" height="5" rx="1" fill="#99542f" /></g>
+        <g className="nt-cao-rabo"><path d="M-6 -7.4Q-9.3 -8.8 -9.4 -12.4" stroke="#bf7945" strokeWidth="1.65" fill="none" strokeLinecap="round" /></g>
+        <path d="M-6.9 -6.7Q-6.9 -10.5 -2 -10.5L3.9 -10.3Q7.3 -9.9 7.1 -6.8Q6.9 -3.7 2.6 -3.8L-4.1 -3.9Q-6.9 -4.1 -6.9 -6.7Z" fill={pelo} />
+        <ellipse cx="1.4" cy="-5.25" rx="4.15" ry="1.28" fill="#f4d2a8" opacity=".75" />
+        <g className="nt-cao-pata nt-cao-pata-b"><path d="M-4.5 -5.9H-2.35L-2.5 -.95Q-2.6 -.15 -3.45 -.15H-4Q-4.82 -.15 -4.76 -1Z" fill={pelo} /><rect x="-4.7" y="-1.8" width="2.3" height="1.4" rx=".7" fill="#f4d2a8" /></g>
+        <g className="nt-cao-pata nt-cao-pata-a"><path d="M4.4 -5.9H6.35L6.7 -.95Q6.75 -.15 5.75 -.15H5.15Q4.4 -.15 4.4 -1Z" fill={pelo} /><rect x="4.5" y="-1.8" width="2.2" height="1.4" rx=".7" fill="#f4d2a8" /></g>
         <g className="nt-cao-cabeca">
-          <circle cx="7" cy="-9.4" r="3" fill="#d97706" />
-          <ellipse cx="9.6" cy="-8.6" rx="2" ry="1.3" fill="#fcd9a8" />
-          <circle cx="11.3" cy="-8.9" r="0.6" fill="#111827" />
-          <circle cx="7.8" cy="-10.2" r="0.5" fill="#111827" />
-          <path d="M5.4 -11.6 C4.6 -10.6 4.6 -8.6 5.4 -7.8 C6 -9 6.2 -10.6 5.4 -11.6 Z" fill="#92400e" />
-          <rect x="4.6" y="-8" width="3.6" height="0.9" rx="0.4" fill="#ef4444" />
+          <ellipse cx="7.2" cy="-10.15" rx="3.35" ry="3.65" fill={pelo} />
+          <path d="M5.52 -12.6C4.28 -12.4 4.02 -11.15 4.27 -9.85C4.43 -8.9 4.93 -8.1 5.72 -8.18C6.5 -8.26 6.56 -9.43 6.65 -10.33C6.78 -11.62 6.4 -12.64 5.52 -12.6Z" fill="#894c33" />
+          <ellipse cx="9.72" cy="-9.15" rx="2.22" ry="1.42" fill="#f4d2a8" />
+          <path d="M10.15 -8.65Q10.67 -8.02 11.14 -8.46" fill="none" stroke="#754433" strokeWidth=".31" strokeLinecap="round" />
+          <ellipse cx="11.51" cy="-9.52" rx=".76" ry=".55" fill="#342321" />
+          <ellipse cx="8.63" cy="-11.06" rx=".68" ry=".81" fill="#362625" />
+          <circle cx="8.81" cy="-11.3" r=".21" fill="#fff6e7" />
+          <path d="M4.95 -7.45Q6.38 -7 8.1 -7.36" fill="none" stroke="#29646f" strokeWidth=".78" strokeLinecap="round" />
+          <circle cx="7.28" cy="-6.88" r=".53" fill="#eac25d" />
         </g>
       </g>
     </g>

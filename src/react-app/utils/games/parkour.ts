@@ -1,10 +1,10 @@
 /** Parkour 2.5D de corrida: simulação determinística, checkpoints, buffer de salto e dash aéreo. */
 import type {Dificuldade,Direcao} from "./bombas.ts";
-export const PARKOUR_TPS=60,PARKOUR_TEMPO=120*PARKOUR_TPS;
+export const PARKOUR_TPS=60,PARKOUR_TEMPO=120*PARKOUR_TPS,PARKOUR_VOLTAS_COPA=3;
 export type ModoParkour="corrida"|"copa"|"coop";
 export type CursoParkour="templo"|"canyon"|"fabrica";
 export interface ObstaculoParkour{x:number;tipo:"muro"|"fosso"|"serra"}
-export interface CorredorParkour{id:number;bot:Dificuldade|null;x:number;altura:number;vy:number;velocidade:number;checkpoint:number;ultimaTerra:number;bufferSalto:number;dashAte:number;dashRecarga:number;penalidade:number;terminou:boolean;tempoChegada:number|null;pontos:number}
+export interface CorredorParkour{id:number;bot:Dificuldade|null;x:number;altura:number;vy:number;velocidade:number;checkpoint:number;ultimaTerra:number;bufferSalto:number;dashAte:number;dashRecarga:number;penalidade:number;terminou:boolean;tempoChegada:number|null;pontos:number;/** Voltas completas (na Copa o percurso vale 3 voltas). */volta?:number}
 export interface EstadoParkour{passo:number;restante:number;modo:ModoParkour;curso:CursoParkour;jogadores:CorredorParkour[];obstaculos:ObstaculoParkour[];terminou:boolean;vencedor:number|null}
 export interface EntradaParkour{x:number;jump:boolean;dash:boolean}
 const CHECKS=[.3,.62,.88],OBSTACULOS:ObstaculoParkour[]=[{x:.18,tipo:"fosso"},{x:.36,tipo:"muro"},{x:.52,tipo:"serra"},{x:.69,tipo:"fosso"},{x:.84,tipo:"muro"}];
@@ -53,10 +53,11 @@ p.vy-=.00065;p.altura=Math.max(0,p.altura+p.vy);
 const speed=input.x===0?.0012:Math.max(-.0008,Math.min(.0035,input.x*.0022));p.velocidade=speed*(p.dashAte>e.passo?2.5:1);const antes=p.x;p.x=Math.max(0,p.x+p.velocidade);
 for(const o of e.obstaculos){if(antes<=o.x&&p.x>=o.x&&p.altura<alturaObstaculo(o)){p.x=Math.max(p.checkpoint,o.x-.07);p.altura=0;p.vy=0;p.penalidade=120;p.pontos=Math.max(0,p.pontos-50);break;}}
 for(const c of CHECKS)if(antes<c&&p.x>=c)p.checkpoint=c;
-p.pontos+=Math.round(Math.max(0,p.velocidade)*10000);if(p.x>=1){p.x=1;p.terminou=true;p.tempoChegada=e.passo;p.pontos+=500;}
+p.pontos+=Math.round(Math.max(0,p.velocidade)*10000);if(p.x>=1&&e.modo==="copa"&&(p.volta??0)<PARKOUR_VOLTAS_COPA-1){p.volta=(p.volta??0)+1;p.x=0;p.checkpoint=0;p.pontos+=200;}
+if(p.x>=1){p.x=1;p.terminou=true;p.volta=e.modo==="copa"?PARKOUR_VOLTAS_COPA:p.volta;p.tempoChegada=e.passo;p.pontos+=500;}
 }
 const fin=e.jogadores.filter(p=>p.terminou).sort((a,b)=>(a.tempoChegada??Infinity)-(b.tempoChegada??Infinity));
 if(e.modo==="coop"&&e.jogadores.every(p=>p.terminou)){e.terminou=true;e.vencedor=0;}
 else if(e.modo!=="coop"&&fin.length){e.terminou=true;e.vencedor=fin[0].id;}
-else if(e.restante<=0){e.terminou=true;e.vencedor=[...e.jogadores].sort((a,b)=>b.x-a.x||b.pontos-a.pontos)[0]?.id??null;}
+else if(e.restante<=0){e.terminou=true;e.vencedor=[...e.jogadores].sort((a,b)=>(b.volta??0)-(a.volta??0)||b.x-a.x||b.pontos-a.pontos)[0]?.id??null;}
 return e;}

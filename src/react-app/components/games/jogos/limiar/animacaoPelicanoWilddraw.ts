@@ -1,0 +1,9 @@
+import {Box3,MathUtils,Mesh,MeshStandardMaterial,type Group} from "three";import type {MovimentoMob} from "./animacoesMobWilddraw.ts";
+export const TEMPOS_PELICANO={Caminhada:1.24,Ataque:1.82,Morte:2.05} as const;
+export function controlarPelicano(g:Group){const p=(n:string)=>g.getObjectByName("forja:pelicano:"+n)!,c=p("corpo"),pes=p("pescoco"),h=p("cabeca"),fole=p("fole"),ls=[-1,1].map(s=>({s,cx:p("coxa:"+s),j:p("joelho:"+s),pe:p("pe:"+s),asa:p("asa:"+s)}));
+ if(!c||!pes||!h||!fole||!ls.every(l=>l.cx&&l.j&&l.pe&&l.asa))return;const b=new Box3(),piso=b.setFromObject(g,true).min.y,base=c.position.clone(),luzes:MeshStandardMaterial[]=[];h.traverse(o=>{if(o instanceof Mesh&&o.material instanceof MeshStandardMaterial&&o.material.emissiveIntensity>0){o.material=o.material.clone();luzes.push(o.material);}});const ints=luzes.map(o=>o.emissiveIntensity);
+ return(mov:MovimentoMob|undefined,t=0)=>{const f=t*2*Math.PI/TEMPOS_PELICANO.Caminhada,m=mov==="Caminhada",a=mov==="Ataque",d=mov==="Morte",q=d?MathUtils.smoothstep(t,.18,1.7):0,arm=a?MathUtils.smoothstep(t,0,.66)*(1-MathUtils.smoothstep(t,.66,.88)):0,jato=a?MathUtils.smoothstep(t,.66,.88)*(1-MathUtils.smoothstep(t,1.03,1.82)):0;
+ c.position.copy(base);c.rotation.set(.08*jato,0,1.51*q+(m?.043*Math.sin(f):0));pes.rotation.x=(m?.12*Math.sin(f+.6):0)-.29*arm+.64*jato+.28*q;h.rotation.x=-.12*arm-.23*jato+.33*q;fole.scale.set(1+.26*arm,1+.31*arm-.28*jato-.14*q,1+.13*arm-.15*jato);
+ ls.forEach(({s,cx,j,pe,asa})=>{const fase=f+(s>0?Math.PI:0),passo=m?Math.sin(fase):0,flex=m?Math.max(0,Math.sin(fase-.24)):0;cx.rotation.x=.46*passo-.27*q;j.rotation.x=-.80*flex-.51*q;pe.rotation.x=-cx.rotation.x-j.rotation.x-.26*flex;asa.rotation.z=s*(.12*arm+.35*jato-.28*q);asa.rotation.y=s*(m?.10*Math.sin(fase):0)+s*.65*q;});luzes.forEach((o,i)=>o.emissiveIntensity=(ints[i]+.9*arm)*(1-q));c.position.y+=piso-b.setFromObject(g,true).min.y;
+ };
+}

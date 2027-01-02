@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { CAPAS_JOGOS } from "./capasJogos.ts";
 import { FILTROS_CENTRAL, JOGOS, JOGOS_DA_VITRINE, destaquesDaCentral, filtrarJogos, nomeJogo } from "./catalogo.ts";
@@ -19,13 +20,13 @@ test("33 jogos, ids únicos, 1 a 8 jogadores", () => {
 
 test("os 31 jogos públicos usam exclusivamente os nomes escolhidos, sem sufixo Nord-Edition", () => {
   const aprovados = {
-    fighter: "Metal Slug", fps: "Krunker", ritmo: "Guitar hero", batata: "Hot Potato",
-    bombas: "Bomberman", caos: "Fast and Furious", cartas: "UNO", chefao: "Big Boss",
-    coroa: "Usurper", mineracao: "Dynamike Rush", espacial: "Space Run", cozinha: "Overcooked",
-    defesa: "Tower Defense", encaixe: "Tetris", masmorra: "Dungeon Knight", futebol: "Fifa Street",
-    naval: "Naval war", horda: "Call of zombie", tycoon: "Banco imobiliário", kart: "Nord Kart Deluxe",
-    domino: "Dominó", micro: "Fórmula 1", run: "1945", parkour: "Parkour", pescaria: "Deep fishing",
-    arkanoid: "Arkanoid", hexagonos: "Splef", tanques: "Tank war", torres: "Worms", limiar: "Arqueiros", truco: "Truco",
+    fighter: "Stray Bullet", fps: "Pixel Shot", ritmo: "Fire Pick", batata: "Hot Potato",
+    bombas: "Bombardeio", caos: "Apex Run", cartas: "Four Colors", chefao: "Great Colossus",
+    coroa: "Usurper", mineracao: "Dinamite Rush", espacial: "Space Run", cozinha: "Chaotic Kitchen",
+    defesa: "Tower Defense", encaixe: "Blockline", masmorra: "Dungeon Knight", futebol: "Street Soccer",
+    naval: "Naval war", horda: "Last Horde", tycoon: "New Business", kart: "Nord Kart",
+    domino: "Dominó", micro: "Nord Grand Prix", run: "1945", parkour: "Parkour", pescaria: "Deep fishing",
+    arkanoid: "Arka-Nord", hexagonos: "Splef Paf", tanques: "Tank war", torres: "Trench", limiar: "Wilddraw", truco: "Truco",
   };
   assert.deepEqual(Object.fromEntries(JOGOS_DA_VITRINE.map(j => [j.id, j.nome])), aprovados);
   const proibidos = /krunker|gta|overcooked|uno\b|bomberman|mario|tetris|fall guys|battleship/i;
@@ -44,7 +45,7 @@ test("filtros da Central: busca sem acento, jogadores, 2D/3D, favoritos e dispon
   assert.equal(filtrarJogos(JOGOS, FILTROS_CENTRAL, new Set())[0].disponivel, true);
 });
 
-test("nada de arquivo de imagem ou som nos jogos: tudo é gerado por código", () => {
+test("assets de jogos são procedurais salvo o atlas original aprovado do kit Wilddraw", () => {
   const raizes = [fileURLToPath(new URL("../../components/games", import.meta.url)), fileURLToPath(new URL(".", import.meta.url))];
   const proibido = /\.(png|jpe?g|gif|webp|svg|bmp|ico|mp3|wav|ogg|m4a|aac|flac|mp4|webm|glb|gltf|obj|fbx|ttf|woff2?)$/i;
   const achados: string[] = [];
@@ -56,7 +57,13 @@ test("nada de arquivo de imagem ou som nos jogos: tudo é gerado por código", (
     }
   };
   raizes.forEach(andar);
-  assert.deepEqual(achados, []);
+  // Exceção deliberada: Nicolas pediu arte e textura própria dos sete itens iniciais.
+  // Um atlas original e compacto é permitido; nenhum outro raster, áudio ou modelo é liberado.
+  const atlas=fileURLToPath(new URL("../../components/games/jogos/limiar/kitInicialWilddraw.webp",import.meta.url));
+  assert.deepEqual(achados,[atlas]);
+  const bytes=readFileSync(atlas);
+  assert.ok(bytes.length<=150_000,"orçamento do atlas do kit");
+  assert.equal(createHash("sha256").update(bytes).digest("hex"),"c6d3785ebb503989c4641bea2b5f2c109d7272cf630fcf94db5073c202a8d3a3");
 });
 
 test("a biblioteca oculta apenas os dois títulos retirados da vitrine sem apagar seus IDs", () => {
@@ -89,6 +96,14 @@ test("todos os jogos da vitrine têm capa local presente no bundle", () => {
     assert.equal(bytes.readUInt16BE(0), 0xffd8, j.id);
     assert.equal(bytes.readUInt16BE(bytes.length - 2), 0xffd9, j.id);
   }
+});
+
+test("Wilddraw usa a capa nova e o selo Recomp sem mudar os nomes", () => {
+  assert.equal(CAPAS_JOGOS.limiar, "/games-player/capas/wilddraw-portal.jpg");
+  assert.equal(JOGOS.find(j => j.id === "limiar")?.recomp, true);
+  assert.equal(nomeJogo("limiar"), "Wilddraw");
+  const selo = readFileSync(new URL("../../../../public/games-player/recomp-gold.jpg", import.meta.url));
+  assert.equal(selo.readUInt16BE(0), 0xffd8);
 });
 
 test("nome oficial é o mesmo no catálogo e no título da partida", () => {

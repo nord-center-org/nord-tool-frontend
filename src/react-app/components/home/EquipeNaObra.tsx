@@ -1,11 +1,15 @@
-import { useState, type CSSProperties } from "react";
-
+import { useExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
 import Avatar from "@/react-app/components/avatar/Avatar";
+import { lazy, Suspense, useState, type CSSProperties } from "react";
+
 import type { AvatarUsuario } from "@/react-app/services/AvatarService";
 import { lerAvatar, type DataComemorativa } from "@/react-app/utils/avatar";
 import { centralizar, fraseDoToque } from "@/react-app/utils/cena";
 
+import { lerPerfilAvatarNaHome } from "@/react-app/components/avatar/apresentarAvatar3d";
+
 const MAX_NA_CENA = 12;
+const AvatarMiniatura3D = lazy(() => import("@/react-app/components/avatar/AvatarMiniatura3D"));
 
 interface EquipeNaObraProps {
   equipe: AvatarUsuario[];
@@ -15,6 +19,7 @@ interface EquipeNaObraProps {
 
 /** A equipe em pé no canteiro: cada um passeia, respira e pisca; tocar faz pular e falar. */
 export default function EquipeNaObra({ equipe, tema }: EquipeNaObraProps) {
+  const exibicao=useExibicaoAvatar();
   const [falando, setFalando] = useState<{ id: number; toque: number } | null>(null);
   const [toques, setToques] = useState<Record<number, number>>({});
 
@@ -30,11 +35,14 @@ export default function EquipeNaObra({ equipe, tema }: EquipeNaObraProps) {
   };
 
   return (
-    <ul className="absolute inset-x-0 bottom-1 flex items-end justify-center gap-0.5 overflow-x-auto px-3 pb-1 pt-16 sm:gap-2" aria-label="Equipe">
+    <ul className="nt-equipe-obra absolute inset-x-0 bottom-1 flex items-end justify-center gap-0.5 overflow-x-auto px-3 pb-1 pt-16 sm:gap-2" aria-label="Equipe">
       {fila.map((p, i) => {
         const config = lerAvatar(p.dsConfig, p.idUsuario, p.nmCargo);
+        const estudo = lerPerfilAvatarNaHome(config,p.flProprio?p.idUsuario:undefined);
         const primeiro = p.nmNome.trim().split(/\s+/)[0];
         const fala = falando?.id === p.idUsuario ? falando : null;
+        const classe = "block h-[5.75rem] w-[5.75rem] origin-bottom object-contain drop-shadow-md transition-transform duration-300 group-hover:-translate-y-1 sm:h-[7rem] sm:w-[7rem]";
+        const fallback = <span aria-hidden="true" className={classe} />;
         return (
           <li key={p.idUsuario} className="nt-pessoa relative shrink-0" style={{ animationDelay: `${200 + i * 90}ms` }}>
             <div className="nt-passeio" style={{ "--passeio": `${7 + (p.idUsuario % 5)}s`, "--amplitude": `${4 + (p.idUsuario % 4) * 2}px`, animationDelay: `${-(p.idUsuario % 7)}s` } as CSSProperties}>
@@ -47,10 +55,11 @@ export default function EquipeNaObra({ equipe, tema }: EquipeNaObraProps) {
               )}
               <button type="button" onClick={() => tocar(p.idUsuario)} title={p.nmCargo ? `${p.nmNome} · ${p.nmCargo}` : p.nmNome}
                 aria-label={`${p.flProprio ? "Você" : p.nmNome}${p.nmCargo ? `, ${p.nmCargo}` : ""}`}
-                className="group flex flex-col items-center focus-visible:outline-none">
-                <span key={fala?.toque ?? 0} className={`block ${fala ? "nt-pulo" : ""}`}>
-                  <Avatar config={config} tema={config.datas ? tema : null} tamanho={64} animado atraso={(p.idUsuario % 9) * 0.37}
-                    className={`h-12 w-12 sm:h-16 sm:w-16 transition-transform group-hover:-translate-y-1 group-focus-visible:ring-4 group-focus-visible:ring-blue-400 rounded-[22%] ${p.flProprio ? "ring-2 ring-white" : ""}`} />
+                className="group flex flex-col items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400">
+                <span className={`block ${fala ? "nt-pulo" : ""}`}>
+                  {exibicao==="2d"?<Avatar config={config} tema={tema} tamanho={112} semFundo animado className={classe} />:<Suspense fallback={fallback}>
+                    <AvatarMiniatura3D estudio={estudo} vista="busto" className={classe} fallback={fallback} />
+                  </Suspense>}
                 </span>
                 <span className="nt-sombra -mt-1 block h-1.5 w-10 rounded-full bg-black sm:w-12" aria-hidden="true" />
                 <span className={`mt-0.5 max-w-[4.5rem] truncate rounded-full px-1.5 text-[10px] font-black leading-4 shadow-sm ${p.flProprio ? "bg-blue-600 text-white" : "bg-white/85 text-slate-700"}`}>

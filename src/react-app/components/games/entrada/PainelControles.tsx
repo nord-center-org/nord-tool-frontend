@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Gamepad2, Keyboard, RotateCcw, Smartphone, X } from "lucide-react";
+import { Gamepad2, Hand, Keyboard, RotateCcw, Smartphone, X } from "lucide-react";
 import {
-  ACOES, CONFIG_PADRAO, NOME_ACAO, nomeDaTecla, salvarConfig, trocarTecla, type AcaoControle, type ConfigControles,
+  ACOES, CONFIG_PADRAO, NOME_ACAO, nomeDaTecla, salvarConfig, trocarTecla, type AcaoControle, type ConfigControles, type ModoControle,
 } from "@/react-app/utils/games/configControles";
+
+const MODOS: { v: ModoControle; r: string; ajuda: string }[] = [
+  { v: "auto", r: "Automático", ajuda: "O 1º gamepad conectado é o P1 e os celulares entram depois dele. Sem gamepad, segue o que você usou por último: teclado ou toque." },
+  { v: "teclado", r: "Teclado", ajuda: "O P1 joga no teclado e mouse; os gamepads entram como outros jogadores. Troque as teclas logo abaixo." },
+  { v: "gamepad", r: "Gamepad", ajuda: "Controle Bluetooth ou USB. Ajuste a zona morta do analógico e a vibração logo abaixo." },
+  { v: "toque", r: "Toque", ajuda: "Jogue direto na tela: arraste de um lado para andar; do outro, A fica embaixo e B em cima. Sensibilidade, tamanho e lado na aba Toque." },
+  { v: "virtual", r: "Gamepad virtual", ajuda: "O controle desenhado na tela, com analógico ou setas. Posição, tamanho e opacidade na aba Toque." },
+];
 import { carregarAdaptadorGamepad, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
 import { AbasEmulador, type AbaEmulador } from "./AbasEmulador";
 import { som } from "../audio/sintetizador";
 import { useConfigControles } from "./useConfigControles";
+import EditorLayoutToque from "./EditorLayoutToque";
 
 function Opcoes<T extends string>({ rotulo, valor, opcoes, aoMudar }: { rotulo: string; valor: T; opcoes: { v: T; r: string }[]; aoMudar: (v: T) => void }) {
   return (
@@ -114,16 +123,33 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
             opcoes={[{ v: "analogico", r: "Analógico (arrastar)" }, { v: "setas", r: "Setas (tocar)" }]} />
           {cfg.estilo === "analogico" && <>
             <Opcoes rotulo="Posição do analógico" valor={cfg.baseAnalogico} aoMudar={v => mudar({ baseAnalogico: v })}
-              opcoes={[{ v: "fixa", r: "Fixo" }, { v: "dinamica", r: "Dinâmico (infinito)" }]} />
-            {cfg.baseAnalogico === "dinamica" && <p className="text-xs text-slate-300">Toque na área de movimento para posicionar o analógico. A base acompanha arrastos longos.</p>}
+              opcoes={[{ v: "fixa", r: "Fixo" }, { v: "dinamica", r: "Dinâmico" }, { v: "infinita", r: "Infinito" }]} />
+            <p className="text-xs text-slate-300">{cfg.baseAnalogico==="fixa"?"O centro fica na posição escolhida.":cfg.baseAnalogico==="dinamica"?"A base nasce onde você toca na área de movimento e permanece ali até soltar.":"A base nasce onde você toca e acompanha arrastos longos, sem perder o movimento."}</p>
+            <label className="grid gap-1 text-xs font-bold text-white/80">Sensibilidade do toque · {Math.round(cfg.sensibilidadeToque*100)}%
+              <input type="range" min={.5} max={2} step={.05} value={cfg.sensibilidadeToque} onChange={e=>mudar({sensibilidadeToque:Number(e.target.value)})} className="w-full accent-cyan-300"/>
+            </label>
+            <label className="grid gap-1 text-xs font-bold text-white/80">Zona morta do toque · {Math.round(cfg.zonaMortaToque*100)}%
+              <input type="range" min={.02} max={.45} step={.01} value={cfg.zonaMortaToque} onChange={e=>mudar({zonaMortaToque:Number(e.target.value)})} className="w-full accent-cyan-300"/>
+            </label>
           </>}
           <Opcoes rotulo="Tamanho" valor={cfg.tamanho} aoMudar={v => mudar({ tamanho: v })}
             opcoes={[{ v: "p", r: "Pequeno" }, { v: "m", r: "Médio" }, { v: "g", r: "Grande" }]} />
+          <label className="grid gap-1 text-xs font-bold text-white/80">Opacidade do controle sobreposto · {cfg.opacidade}%
+            <input type="range" min={20} max={100} step={5} value={cfg.opacidade} onChange={e => mudar({ opacidade: Number(e.target.value) })} className="w-full accent-cyan-300" />
+          </label>
           <div className="flex flex-wrap gap-4 pt-1">
             <Chave rotulo="Canhoto (direcional à direita)" valor={cfg.canhoto} aoMudar={v => mudar({ canhoto: v })} />
             <Chave rotulo="Vibrar" valor={cfg.vibrar} aoMudar={v => mudar({ vibrar: v })} />
           </div>
+          <EditorLayoutToque cfg={cfg} mudar={mudar}/>
         </Secao>}
+
+        {selecionada==="controles" && !soToque && (
+          <Secao icone={<Hand className="h-4 w-4" />} titulo="Modo de controle">
+            <Opcoes rotulo="Jogar com" valor={cfg.modo} aoMudar={v => mudar({ modo: v })} opcoes={MODOS.map(({ v, r }) => ({ v, r }))} />
+            <p className="text-xs text-slate-300">{MODOS.find(m => m.v === cfg.modo)?.ajuda}</p>
+          </Secao>
+        )}
 
         {selecionada==="controles" && !soToque && (
           <Secao icone={<Keyboard className="h-4 w-4" />} titulo="Teclado">
@@ -151,8 +177,13 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
         <Secao icone={<Gamepad2 className="h-4 w-4" />} titulo="Controle de videogame">
           <p className="text-xs text-white/60">Conecte por Bluetooth ou USB e aperte qualquer botão para ele aparecer. Cruz ou analógico andam, A/X é o botão A, B/Y é o B e Start pausa.{soToque ? "" : " O 1º controle joga junto com o teclado; os outros podem entrar como novos jogadores na preparação da partida."}</p>
           <TesteGamepad />
+          <label className="grid gap-1 text-xs font-bold text-white/80">Zona morta do analógico · {Math.round(cfg.zonaMorta*100)}%
+            <input type="range" min={.2} max={.8} step={.01} value={cfg.zonaMorta} onChange={e=>mudar({zonaMorta:Number(e.target.value)})} className="w-full accent-cyan-300"/>
+            <span className="font-normal text-white/50">Menor responde ao menor toque no analógico; maior evita o personagem andar sozinho com controle gasto.</span>
+          </label>
           <div className="flex flex-wrap items-center gap-4">
             <Chave rotulo="Trocar A e B" valor={cfg.gamepadTrocarAB} aoMudar={v => mudar({ gamepadTrocarAB: v })} />
+            <Chave rotulo="Vibrar o controle" valor={cfg.vibrarGamepad} aoMudar={v => mudar({ vibrarGamepad: v })} />
           </div>
         </Secao>}
   </>;
@@ -167,7 +198,7 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
         <button type="button" data-voltar-fechar onClick={onFechar} aria-label="Fechar controles" className="grid h-10 w-10 place-items-center rounded-lg bg-white/10 text-white hover:bg-white/20"><X size={19} aria-hidden /></button>
       </div>
       <AbasEmulador abas={abas} ativa={aba} mudar={setAba}>{conteudo}</AbasEmulador>
-      <p className="text-xs text-slate-400">As preferências são salvas neste aparelho.</p>
+      <p className="text-xs text-slate-400">As preferências são salvas nesta conta e aparelho; visitantes usam as preferências do dispositivo.</p>
     </div>
   </div>;
 }

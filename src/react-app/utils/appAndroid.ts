@@ -4,6 +4,18 @@ export const ENDERECO_APK = "/app/nordtool.apk";
 /** Marca que o app Android acrescenta ao user agent da WebView. */
 export const MARCA_APP_ANDROID = "NordToolAndroid";
 
+/**
+ * Abertura do app Android: a mesma montagem do login toca uma vez a cada vez que o app é aberto (o app entra
+ * direto, sem passar pelo login). Não toca fora do app, numa segunda navegação da mesma abertura, na página de
+ * serviço da câmera nem para quem pediu menos movimento no aparelho.
+ */
+export function deveTocarAberturaApp(agente: string | undefined, jaTocou: boolean, reduzirMovimento: boolean, caminho = "/"): boolean {
+  return (agente ?? "").includes(MARCA_APP_ANDROID) && !jaTocou && !reduzirMovimento && !caminho.startsWith("/camera-servico");
+}
+
+/** Chave da sessão da WebView: vale enquanto o app está aberto e some quando ele é fechado. */
+export const CHAVE_ABERTURA_APP = "nt-abertura-app";
+
 /** Mostra o botão de baixar o app, exceto dentro do próprio app e no iPhone/iPad (onde o APK não instala). */
 export function mostrarBotaoAppAndroid(agente: string | undefined): boolean {
   const texto = agente ?? "";

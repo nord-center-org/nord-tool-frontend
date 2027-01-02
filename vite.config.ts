@@ -90,7 +90,21 @@ export default defineConfig(({ command, mode }) => {
         '/api': {
           target: 'http://localhost:8081',
           changeOrigin: true,
+          // No acesso privado do Nexus, a API continua na mesma origem do navegador.
+          // Preserve apenas o Host exato da rota autorizada; nunca reescreva Origin.
+          configure(proxy) {
+            const hostPrivadoNexus = '100.84.218.57:5173';
+            const preservarHost = (saida: import('node:http').ClientRequest, entrada: import('node:http').IncomingMessage) => {
+              if (entrada.headers.host === hostPrivadoNexus && entrada.headers.origin === `http://${hostPrivadoNexus}`) {
+                saida.setHeader('Host', hostPrivadoNexus);
+              }
+            };
+            proxy.on('proxyReq', preservarHost);
+            proxy.on('proxyReqWs', preservarHost);
+          },
           secure: false,
+          // As salas usam WebSocket pelo mesmo /api no localhost.
+          ws: true,
         },
       },
     },

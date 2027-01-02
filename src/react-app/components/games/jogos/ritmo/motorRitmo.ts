@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { arranjarPistasRitmo, criarPalcoRitmo, posicaoTrilha, type PistaVisual } from "./PalcoRitmo";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
@@ -22,7 +23,7 @@ const RAIZ = 110;
 /** Guitar hero (3D com HUD e fallback 2D): uma pista de 4 trilhas por pessoa, a música tocada no compasso das notas. */
 export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoRitmo, andamento: Andamento, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Palco da Guitar hero");
+  canvas.setAttribute("aria-label", "Palco da Fire Pick");
   canvas.style.cssText = "position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
@@ -110,9 +111,11 @@ export function criarMotorRitmo(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
     ctx.fillStyle = CORES_JOGADORES[j % 8];
     ctx.font = `800 ${font}px system-ui,sans-serif`;
     ctx.textAlign = "left";
-    ctx.fillText(`P${j + 1}`, x0 + lado + 8, y0 + cab * 0.32);
+    const nomeMax=Math.max(38,cab*2.5);
+    ctx.fillText(nomeDaVagaJogo(vagas,j), x0 + lado + 8, y0 + cab * 0.32,nomeMax);
     ctx.fillStyle = "#fff";
-    const sx=x0+lado+8+font*1.75;
+    // Pontos depois do nome medido (antes ficavam por cima do nome).
+    const sx=x0+lado+8+Math.min(nomeMax,ctx.measureText(nomeDaVagaJogo(vagas,j)).width)+font*.6;
     ctx.fillText(`${m.pontos.toLocaleString("pt-BR")}`,sx,y0+cab*.32,Math.max(6,x0+w-sx-3));
     ctx.fillStyle = m.show ? "#38bdf8" : "#fde047";
     ctx.fillText(`×${multiplicador(m)}${m.combo >= 10 ? ` · ${m.combo}` : ""}`, x0 + lado + 8, y0 + cab * 0.6);

@@ -26,7 +26,7 @@ export function criarMotorFps(caixa: HTMLDivElement, vagas: VagaJogo[], modo: Mo
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Krunker");
+  renderer.domElement.setAttribute("aria-label", "Pixel Shot");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);
   const cena = new THREE.Scene();

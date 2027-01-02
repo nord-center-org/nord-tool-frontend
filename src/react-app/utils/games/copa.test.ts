@@ -59,7 +59,7 @@ test("na Copa mista, o sorteio usa todos os jogos antes de repetir", () => {
   assert.deepEqual(sortearCopa(["cartas"], 3), ["cartas", "cartas", "cartas"]);
   assert.deepEqual(sortearCopa([], 5), []);
 });
-test("a Copa só oferece modos registrados e o Tetris rápido não muda o modo comum", () => {
+test("a Copa só oferece modos registrados e o Blockline rápido não muda o modo comum", () => {
   for (const [id, modo] of Object.entries(MODOS_COPA_RAPIDA)) {
     assert.ok(JOGAVEIS[id]?.modos.some(m => m.valor === modo && !m.par), id);
   }

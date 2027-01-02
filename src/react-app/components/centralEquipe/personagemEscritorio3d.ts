@@ -408,7 +408,7 @@ function montarPessoa3d(cena:T.Object3D,estilo:Estilo,posto:Readonly<{x:number;z
 
   return {
     grupo, tronco, cabeca, juntas,
-    atualizar(pose:PosePessoa|undefined, agora:number, delta:number, indice:number, camera:Readonly<T.Vector3>) {
+    atualizar(pose:PosePessoa|undefined, agora:number, delta:number, indice:number, camera:Readonly<T.Vector3>, soTronco=false) {
       const t=agora/1000 + indice*1.7;
       const andar=pose?.momento==="andando";
       const sentado = !pose ? 1 : ["levantando","sentando"].includes(pose.momento) ? 1-suavizar(pose.transicao ?? 1) : 0;
@@ -438,6 +438,7 @@ function montarPessoa3d(cena:T.Object3D,estilo:Estilo,posto:Readonly<{x:number;z
         ciclo.ombros*movimento+olhar*.42, .019*Math.sin(t*2)+ciclo.peso*movimento);
       cabeca.rotation.set(.033 + .045*Math.sin(t*1.72) + .10*sentado - .18*sentado*verSala,
         .093*Math.sin(t*1.15)+olhar*.74, .052*Math.sin(t*1.64));
+      if(soTronco)return;
       const cicloPiscar=(t+indice*.23)%3.37;
       const piscada=cicloPiscar<.16?Math.sin(Math.PI*cicloPiscar/.16)**2:0;
       for(const olho of olhos) {

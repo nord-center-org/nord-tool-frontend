@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "react-router";
 import { Monitor, Moon, Palette, Sun, X } from "lucide-react";
 
+import { definirExibicaoAvatar, useExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
 import { useTema } from "@/react-app/hooks/useTema";
 import { tutorialDaTela } from "@/react-app/utils/tutorial";
 import { ROTULO_TEMA, type TemaGeral } from "@/react-app/utils/tema";
@@ -28,6 +29,7 @@ function Miniatura({ tema }: { tema: TemaGeral }) {
 /** Configurações → Aparência: tema geral e as telas com tema próprio. */
 export default function AparenciaConfig() {
   const { preferencia, definirGeral, definirDaTela } = useTema();
+  const exibicaoAvatar = useExibicaoAvatar();
   const { hash } = useLocation();
   const ref = useRef<HTMLElement>(null);
   useEffect(() => { if (hash === "#aparencia") ref.current?.scrollIntoView({ block: "start", behavior: "smooth" }); }, [hash]);
@@ -53,6 +55,22 @@ export default function AparenciaConfig() {
                 </button>
               );
             })}
+          </div>
+
+          <div id="exibicao-avatar" className="mt-5 scroll-mt-24 border-t border-slate-200 pt-4">
+            <h4 className="text-sm font-bold text-slate-800">Visualização dos avatares</h4>
+            <p className="mt-0.5 text-xs font-medium text-slate-500">
+              Vale para todo o NordTool neste aparelho, incluindo o login. O modo 2D é mais leve e não altera o avatar salvo.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Visualização dos avatares">
+              {(["2d", "3d"] as const).map(modo => (
+                <button key={modo} type="button" aria-pressed={exibicaoAvatar === modo}
+                  onClick={() => definirExibicaoAvatar(modo)}
+                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${exibicaoAvatar === modo ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                  Avatar {modo.toUpperCase()}
+                </button>
+              ))}
+            </div>
           </div>
 
           <p className="mt-5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Telas com tema próprio</p>

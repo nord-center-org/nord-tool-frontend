@@ -1,0 +1,197 @@
+.wd-inv{min-width:0;display:grid;gap:10px;padding:12px;border:1px solid #a88b54;border-radius:12px;background:radial-gradient(ellipse at 50% 0,#51402b,#231d18 60%);color:#f6e5c2;font-family:inherit}
+.wd-inv h3,.wd-inv h4,.wd-inv p{margin:0}.wd-inv header{display:flex;align-items:center;justify-content:space-between;gap:10px}.wd-inv header small,.wd-inv header>span,.wd-inv-detalhe small{color:#dcbe80;font-size:12px;letter-spacing:.06em}.wd-inv header h3{font-size:1.3rem}.wd-inv-note{font-size:13px;line-height:1.4;color:#ead7af!important}.wd-inv-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.wd-inv button,.wd-inv input,.wd-inv select{font:inherit;border:1px solid #886b42;border-radius:7px;background:#292119;color:#fae6b9;min-height:36px;padding:6px;cursor:pointer;max-width:100%;box-sizing:border-box}
+.wd-inv :focus-visible{outline:2px solid #f7cb79;outline-offset:2px}.wd-inv button[aria-pressed=true]{border-color:#eccc83;background:#59422b;box-shadow:inset 0 0 9px #eac68144}.wd-inv-slot{display:grid;justify-items:center;align-content:center;text-align:center;gap:3px;min-width:0;line-height:1.15}.wd-inv-slot:disabled{border-style:dashed;opacity:.65;cursor:default;color:#bea984}.wd-inv-slot small{font-size:12px;font-weight:bold}.wd-inv-slot>span:not(.wd-inv-vazio){font-size:10px;overflow-wrap:anywhere}.wd-inv-vazio{font-size:29px;color:#b19b73}.wd-inv-arte{width:40px;height:40px;max-width:100%;filter:drop-shadow(0 3px 2px #0009)}.wd-inv-atributos{padding:8px;border:1px solid #866d49;border-radius:8px;background:#211b17}.wd-inv-atributos h4{font-size:13px;color:#dfc181}.wd-inv-atributos dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 0}.wd-inv-atributos dl div{display:flex;flex-direction:column;gap:2px}.wd-inv-atributos dt{font-size:11px;color:#bfae92}.wd-inv-atributos dd{margin:0;color:#d9e9b2;font-weight:700;font-size:14px}
+.wd-inv-tabs{display:flex;gap:5px}.wd-inv-tabs>button{flex:1}.wd-inv-tabs span{font-size:12px;color:#d4be94;margin-inline-start:4px}.wd-inv-filtros{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr) auto;gap:5px;align-items:end}.wd-inv-filtros label{display:grid;gap:2px;font-size:11px;color:#e4ca92;min-width:0}.wd-inv-filtros input,.wd-inv-filtros select{width:100%;min-width:0;font-size:12px}.wd-inv-filtros button{font-size:12px}.wd-inv-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px}.wd-inv-item{display:grid;gap:2px;justify-items:center;text-align:center;line-height:1.15;min-width:0}.wd-inv-item small{font-size:12px;overflow-wrap:anywhere}.wd-inv-item span{font-size:10px;color:#caba93}.wd-inv-item svg{height:52px;width:52px}.wd-inv-grade>p{grid-column:1/-1;padding:10px;text-align:center;color:#caba93}.wd-inv-detalhe{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;border:1px solid #a98a54;border-radius:8px;background:linear-gradient(135deg,#463626,#251e19);padding:10px;align-items:center}.wd-inv-detalhe>.wd-inv-arte{height:64px;width:64px}.wd-inv-detalhe h4{font-size:16px}.wd-inv-detalhe p{font-size:12px;line-height:1.4}.wd-inv-detalhe ul{margin:5px 0;padding:0;display:flex;gap:5px;flex-wrap:wrap;list-style:none}.wd-inv-detalhe li{color:#d3e3a8;font-size:12px}.wd-inv-acoes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px}.wd-inv-acoes button{font-size:13px;flex:1}.wd-inv-status{font-size:12px;min-height:1em;color:#e5d6b5}.wd-inv .wd-inv-slot,.wd-inv .wd-inv-item{margin:0}
+@media(max-width:400px){.wd-inv{padding:8px}.wd-inv-slots{grid-template-columns:repeat(3,minmax(0,1fr))}.wd-inv-filtros{grid-template-columns:1fr 1fr}.wd-inv-filtros>button{grid-column:1/-1}.wd-inv-atributos dl{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Arsenal: o personagem não rola junto da mochila. */
+.aq-hub.aq-em-equipamento .aq-equipamento-corpo{display:flex;min-height:0;overflow:hidden;grid-template:none}
+.wd-inv.wd-inv-painel{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:5px;gap:7px;overflow:hidden;background:linear-gradient(145deg,#332719,#201c18)}
+.wd-inv-personagem{min-height:0;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:5px;overflow:hidden}
+.wd-inv-hero{min-height:0;min-width:0;display:grid;grid-template-columns:minmax(54px,15%) minmax(0,1fr) minmax(54px,15%);gap:4px;overflow:hidden}
+.wd-inv-lateral{min-height:0;display:grid;grid-template-rows:repeat(6,minmax(0,1fr));gap:4px}
+.wd-inv-lateral .wd-inv-slot{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;min-height:0;padding:2px;overflow:hidden}
+.wd-inv-lateral .wd-inv-slot:not(.cheio){border-style:dashed;color:#cbb990;background:#271f19}
+.wd-inv-lateral .wd-inv-slot .wd-inv-arte{height:clamp(20px,4dvh,42px);width:auto;max-width:86%}
+.wd-inv-lateral .wd-inv-slot small{font-size:clamp(9px,1vw,12px);line-height:1.03;overflow-wrap:anywhere}
+.wd-inv-lateral .wd-inv-vazio{font-size:clamp(17px,3dvh,28px);line-height:.9}
+.wd-inv-avatar{min-height:0;min-width:0;display:flex;overflow:hidden}
+.aq-hub.aq-em-equipamento .wd-inv-avatar .aq-equipamento-visor{flex:1;min-height:0;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr);padding:4px;gap:3px;overflow:hidden;align-content:stretch}
+.wd-inv-avatar .aq-equipamento-visor-cabeca{padding:2px;gap:4px}
+.wd-inv-avatar .aq-equipamento-visor-cabeca>svg{width:20px;height:20px}
+.wd-inv-avatar .aq-equipamento-visor-cabeca h3{font-size:clamp(.85rem,1.5vw,1.15rem)}
+.wd-inv-avatar .aq-equipamento-visor-cabeca small{font-size:.62rem}
+.wd-inv-avatar .wd-avatar-visor{display:grid;grid-template-rows:minmax(0,1fr) auto auto;min-height:0;gap:3px}
+.aq-hub.aq-em-equipamento .wd-inv-avatar .wd-avatar-palco{height:100%;min-height:0;border-radius:7px}
+.wd-inv-avatar .wd-avatar-legenda{display:none}
+.wd-inv-avatar .wd-avatar-acoes,.wd-inv-avatar .wd-avatar-movimentos{gap:2px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.wd-inv-avatar .wd-avatar-visor button{min-height:32px;font-size:10px;line-height:1;padding:2px}
+.wd-inv-avatar .wd-avatar-visor button svg{height:18px;width:18px}
+.wd-inv-avatar .aq-equipamento-carregando{min-height:0;height:100%}
+.wd-inv-personagem .wd-inv-atributos{padding:4px 6px}
+.wd-inv-personagem .wd-inv-atributos h4{font-size:11px}
+.wd-inv-personagem .wd-inv-atributos dl{grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;margin:3px 0 0}
+.wd-inv-personagem .wd-inv-atributos dt{font-size:9px;overflow-wrap:anywhere}
+.wd-inv-personagem .wd-inv-atributos dd{font-size:14px;line-height:1.1}
+.wd-inv-mochila{min-width:0;min-height:0;display:flex;flex-direction:column;gap:5px;overflow:hidden;padding:4px;background:#211b16;border:1px solid #695638;border-radius:8px}
+.wd-inv-mochila .wd-inv-tabs,.wd-inv-mochila .wd-inv-filtros,.wd-inv-mochila .wd-inv-detalhe,.wd-inv-status{flex:0 0 auto}
+.wd-inv-mochila .wd-inv-tabs{gap:3px}
+.wd-inv-mochila .wd-inv-tabs button{font-size:12px;min-height:32px;line-height:1.2}
+.wd-inv-mochila .wd-inv-filtros label{font-size:10px}
+.wd-inv-mochila .wd-inv-filtros :is(input,select,button){min-height:31px;font-size:11px;padding:3px}
+.wd-inv-mochila .wd-inv-grade{flex:1 1 auto;min-height:0;align-content:start;overflow:auto;overscroll-behavior:contain;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:4px}
+.wd-inv-mochila .wd-inv-item{padding:4px;min-height:60px}
+.wd-inv-mochila .wd-inv-item svg{width:46px;height:46px}
+.wd-inv-mochila .wd-inv-detalhe{gap:5px;padding:5px;grid-template-columns:42px minmax(0,1fr)}
+.wd-inv-mochila .wd-inv-detalhe>.wd-inv-arte{width:42px;height:42px}
+.wd-inv-mochila .wd-inv-detalhe small{font-size:10px}
+.wd-inv-mochila .wd-inv-detalhe h4{font-size:14px}
+.wd-inv-mochila .wd-inv-detalhe p{font-size:11px}
+.wd-inv-mochila .wd-inv-detalhe ul{margin:3px 0 0}
+.wd-inv-mochila .wd-inv-acoes{gap:3px}
+.wd-inv-mochila .wd-inv-acoes button{min-height:32px;padding:3px;font-size:12px}
+.wd-inv-mochila .wd-inv-status{min-height:1em;font-size:10px;line-height:1;overflow-wrap:anywhere}
+.wd-inv-reliquias{min-width:0;min-height:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;display:grid;gap:6px;align-content:start}
+.wd-inv-reliquias .aq-equipa{padding:7px;min-width:0;max-width:100%}
+.wd-inv-reliquias .aq-equipa>svg{width:24px;flex-shrink:0}.wd-inv-reliquias .aq-equipa p{font-size:12px}
+.wd-inv-sem-avatar .wd-inv-hero{grid-template-columns:1fr 1fr}.wd-inv-sem-avatar{min-height:530px}
+@media(max-width:700px) and (orientation:portrait){
+ .wd-inv.wd-inv-painel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.12fr) minmax(0,1fr);gap:4px;padding:3px}
+ .wd-inv-hero{grid-template-columns:minmax(49px,16%) minmax(0,1fr) minmax(49px,16%)}
+ .wd-inv-lateral{gap:2px}
+ .wd-inv-lateral .wd-inv-slot{flex-direction:row;gap:1px;padding:1px}
+ .wd-inv-lateral .wd-inv-slot small{font-size:9px}
+ .wd-inv-lateral .wd-inv-slot .wd-inv-arte{width:22px;height:22px;flex-shrink:0}
+ .wd-inv-avatar .wd-avatar-movimentos{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .wd-inv-avatar .wd-avatar-visor button{min-height:27px;font-size:9px}
+ .wd-inv-personagem .wd-inv-atributos dl{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .wd-inv-personagem .wd-inv-atributos dl div{flex-direction:row;align-items:center;gap:2px}
+ .wd-inv-personagem .wd-inv-atributos dd{font-size:11px}
+ .wd-inv-mochila .wd-inv-filtros{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) auto}
+ .wd-inv-mochila .wd-inv-filtros>button{grid-column:auto}
+ .wd-inv-mochila .wd-inv-grade{grid-template-columns:repeat(auto-fill,minmax(61px,1fr))}
+ .wd-inv-mochila .wd-inv-item svg{width:34px;height:34px}
+ .wd-inv-mochila .wd-inv-item small{font-size:10px}
+ .wd-inv-mochila .wd-inv-detalhe p{display:none}
+ .wd-inv-mochila .wd-inv-detalhe ul{margin:2px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .wd-inv.wd-inv-painel{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);padding:3px;gap:4px}
+ .wd-inv-hero{grid-template-columns:minmax(44px,15%) minmax(0,1fr) minmax(44px,15%);gap:2px}
+ .wd-inv-lateral{gap:2px}
+ .wd-inv-lateral .wd-inv-slot{flex-direction:row;padding:1px}
+ .wd-inv-lateral .wd-inv-slot small{font-size:8px}
+ .wd-inv-lateral .wd-inv-slot .wd-inv-arte{width:20px;height:20px;flex-shrink:0}
+ .wd-inv-avatar .aq-equipamento-visor-cabeca small{display:none}
+ .wd-inv-avatar .wd-avatar-visor button{min-height:25px;font-size:8px}
+ .wd-inv-avatar .wd-avatar-visor button svg{height:14px;width:14px}
+ .wd-inv-personagem .wd-inv-atributos dl{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .wd-inv-personagem .wd-inv-atributos dl div{flex-direction:row;gap:2px;align-items:center}
+ .wd-inv-personagem .wd-inv-atributos dd{font-size:10px}
+ .wd-inv-mochila{gap:3px;padding:3px}
+ .wd-inv-mochila .wd-inv-filtros :is(input,select,button){min-height:25px}
+ .wd-inv-mochila .wd-inv-tabs button{min-height:27px;padding:2px;font-size:11px}
+ .wd-inv-mochila .wd-inv-item{min-height:43px;padding:2px;gap:1px}
+ .wd-inv-mochila .wd-inv-item svg{height:28px;width:28px}
+ .wd-inv-mochila .wd-inv-item small{font-size:10px}
+ .wd-inv-mochila .wd-inv-detalhe p{display:none}
+ .wd-inv-mochila .wd-inv-detalhe{padding:3px;gap:2px;grid-template-columns:28px minmax(0,1fr)}
+ .wd-inv-mochila .wd-inv-detalhe>.wd-inv-arte{width:28px;height:28px}
+ .wd-inv-mochila .wd-inv-detalhe h4{font-size:12px}
+ .wd-inv-mochila .wd-inv-detalhe ul{margin:1px 0}
+ .wd-inv-mochila .wd-inv-detalhe li{font-size:10px}
+ .wd-inv-mochila .wd-inv-acoes button{min-height:26px;font-size:10px}
+}
+@media(min-width:701px) and (max-width:900px) and (orientation:portrait){
+ .wd-inv.wd-inv-painel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}
+ .wd-inv-hero{grid-template-columns:minmax(66px,16%) minmax(0,1fr) minmax(66px,16%)}
+ .wd-inv-lateral .wd-inv-slot{flex-direction:row;gap:4px}
+ .wd-inv-lateral .wd-inv-slot small{font-size:11px}
+ .wd-inv-lateral .wd-inv-slot .wd-inv-arte{width:28px;height:28px;flex-shrink:0}
+ .wd-inv-avatar .wd-avatar-movimentos button{font-size:11px}
+ .wd-inv-personagem .wd-inv-atributos dl{grid-template-columns:repeat(8,minmax(0,1fr))}
+ .wd-inv-personagem .wd-inv-atributos dt{font-size:11px}
+}
+@media(max-width:700px) and (orientation:portrait){
+ .wd-inv-lateral .wd-inv-slot{flex-direction:column;gap:0;line-height:1}
+ .wd-inv-lateral .wd-inv-slot small{font-size:9px;line-height:1.03}
+ .wd-inv-lateral .wd-inv-slot .wd-inv-arte{width:22px;height:22px}
+ .wd-inv-lateral .wd-inv-vazio{font-size:17px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .aq-hub.aq-em-equipamento .aq-painel-equipamentos>.aq-section-title{display:none}
+ .aq-hub.aq-em-equipamento .aq-painel-equipamentos{padding:4px;margin-block:2px}
+ .wd-inv-avatar .aq-equipamento-visor-cabeca{display:none}
+ .aq-hub.aq-em-equipamento .wd-inv-avatar .aq-equipamento-visor{grid-template-rows:minmax(0,1fr)}
+ .wd-inv-lateral .wd-inv-slot small{font-size:9px}
+ .wd-inv-mochila .wd-inv-filtros label{font-size:9px}
+ .wd-inv-mochila .wd-inv-grade{grid-template-columns:repeat(auto-fill,minmax(65px,1fr))}
+ .wd-inv-personagem .wd-inv-atributos h4{font-size:10px}
+ .wd-inv-personagem .wd-inv-atributos dl{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.wd-inv-mochila .wd-inv-grade{grid-auto-rows:max-content}
+.wd-inv-mochila .wd-inv-item{height:auto;grid-template-rows:auto auto auto;align-content:start;min-height:82px;overflow:hidden}
+.wd-inv-mochila .wd-inv-item small,.wd-inv-mochila .wd-inv-item span{max-width:100%;line-height:1.15;overflow-wrap:anywhere}
+@media(max-width:700px) and (orientation:portrait){.wd-inv-mochila .wd-inv-item{min-height:72px}}
+@media(orientation:landscape) and (max-height:520px){.wd-inv-mochila .wd-inv-item{min-height:65px}}
+
+/* Raridade identificada por texto e borda; não depende somente de cor. */
+.wd-inv [data-raridade="comum"]{--raridade:#b9aa8f}
+.wd-inv [data-raridade="incomum"]{--raridade:#a8d38e}
+.wd-inv [data-raridade="rara"]{--raridade:#91c6ea}
+.wd-inv [data-raridade="epica"]{--raridade:#d4a5ed}
+.wd-inv .wd-inv-slot[data-raridade],.wd-inv .wd-inv-item[data-raridade],.wd-inv .wd-inv-detalhe[data-raridade]{border-color:var(--raridade)}
+.wd-inv .wd-inv-item[data-raridade]>span,.wd-inv .wd-inv-proveniencia strong{color:var(--raridade);font-weight:700}
+.wd-inv .wd-inv-proveniencia{display:flex;gap:4px 7px;align-items:baseline;flex-wrap:wrap;letter-spacing:0}
+.wd-inv .wd-inv-proveniencia>strong{border:1px solid var(--raridade);border-radius:3px;padding:1px 4px}
+.wd-inv .wd-inv-proveniencia>span{color:#e8d9bb;overflow-wrap:anywhere}
+.wd-inv-comparacoes{grid-column:1/-1;display:grid;gap:3px;min-width:0}
+.wd-inv-comparacoes:empty{display:none}
+.wd-inv-comparacao{border-top:1px solid #796349;padding-top:4px;display:grid;gap:3px}
+.wd-inv-comparacao>small{line-height:1.2;font-size:11px;color:#f5dbac}
+.wd-inv-comparacao>div{display:flex;flex-wrap:wrap;gap:3px}
+.wd-inv-comparacao span{padding:2px 5px;background:#211e18;border-radius:4px;color:#dfd2bb;font-size:11px;white-space:nowrap}
+.wd-inv-comparacao [data-delta="ganho"] strong{color:#b8eda4}
+.wd-inv-comparacao [data-delta="perda"] strong{color:#f6a39c}
+.wd-inv-comparacao [data-delta="igual"] strong{color:#c3b79d}
+.wd-inv-previa{font-size:10px!important;line-height:1.2;letter-spacing:0!important;color:#d5c2a0!important}
+.wd-inv-mochila .wd-inv-detalhe{max-height:70%;overflow:auto;overscroll-behavior:contain;align-content:start}
+@media(max-width:700px) and (orientation:portrait),(orientation:landscape) and (max-height:520px){.wd-inv-mochila .wd-inv-detalhe{max-height:64%;}.wd-inv-comparacao span{font-size:10px;padding:1px 3px}.wd-inv-previa{font-size:9px!important}}
+/* Mantém pelo menos um cartão legível na mochila compacta. Os detalhes têm
+ * rolagem independente para que comparações longas nunca escondam o catálogo. */
+@media(max-width:700px) and (orientation:portrait),(orientation:landscape) and (max-height:520px){
+ .wd-inv-mochila .wd-inv-grade{min-height:64px;flex:1 0 64px}
+ .wd-inv-mochila .wd-inv-detalhe{flex:0 1 auto;min-height:54px;max-height:56%;scrollbar-color:#9d8052 #211b16;scrollbar-width:thin}
+}
+.wd-inv-acoes-fixas{flex:0 0 auto;min-width:0}
+.wd-inv-acoes-fixas button{white-space:normal;min-width:0;line-height:1.15}
+@media(max-width:700px) and (orientation:portrait),(orientation:landscape) and (max-height:520px){
+ .wd-inv-mochila .wd-inv-detalhe{max-height:50%;min-height:44px}
+}
+.wd-inv-regras{display:block;color:#d5c2a0;font-size:10px;line-height:1.16;margin-top:2px}
+@media(max-width:700px) and (orientation:portrait),(orientation:landscape) and (max-height:520px){.wd-inv-regras{font-size:9px;line-height:1.05}}
+
+/* Forja permanente: leitura do nível e moedas, prévia de atributos e ação fixa. */
+.wd-inv-nivel{font-size:.73em;display:inline-block;color:#e7c78b;border:1px solid #987846;border-radius:5px;padding:1px 5px;white-space:nowrap;vertical-align:middle}
+.wd-inv-nivel-slot{color:#f1c972;font-size:.92em;white-space:nowrap}
+.wd-inv-forja{grid-column:1/-1;display:grid;gap:4px;min-width:0;padding:5px 7px;border:1px solid #866b3e;border-radius:6px;background:linear-gradient(120deg,#342819,#211b15)}
+.wd-inv-forja-cabeca{display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px;color:#e8cc8f}
+.wd-inv-forja-cabeca span{font-size:11px;color:#dac4a2;white-space:nowrap}
+.wd-inv-forja-cabeca span b{color:#f3cf78}
+.wd-inv-forja-previa{display:flex;flex-wrap:wrap;gap:4px}
+.wd-inv-forja-previa span{font-size:11px;padding:2px 4px;border-radius:3px;background:#1b2118;color:#ddd5bd;white-space:nowrap}
+.wd-inv-forja-previa b{color:#c9eaa4}
+.wd-inv-forja-aviso{color:#ffceb7!important;letter-spacing:0!important;line-height:1.2;font-size:10px!important}
+.wd-inv .wd-inv-reforcar{flex:1.45;border-color:#d2a762;background:linear-gradient(145deg,#674923,#413019);color:#fff0c9;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px}
+.wd-inv .wd-inv-reforcar b{color:#f8d58a;white-space:nowrap}
+.wd-inv .wd-inv-reforcar:disabled{cursor:not-allowed;opacity:.60;border-color:#8a7558;background:#342a21;box-shadow:none}
+@media(max-width:700px) and (orientation:portrait),(orientation:landscape) and (max-height:520px){
+ .wd-inv-forja{padding:3px 4px;gap:2px}
+ .wd-inv-forja-cabeca,.wd-inv-forja-cabeca span{font-size:10px}
+ .wd-inv-forja-previa span{font-size:10px;padding:1px 3px}
+ .wd-inv .wd-inv-reforcar{flex:1.5;gap:2px}
+ .wd-inv-reforcar b{font-size:10px}
+}
+
+/* As peças do kit têm material pintado no atlas; o contorno leve mantém o recorte legível. */
+.wd-inv-arte-kit{border-radius:5px;filter:brightness(1.15) contrast(1.04) drop-shadow(0 2px 2px #0006);overflow:hidden}

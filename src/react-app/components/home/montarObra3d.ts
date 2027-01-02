@@ -14,7 +14,7 @@ const PALETA = {
   noite: { ceu: "#13253b", nevoa: "#182d46", ambiente: "#739fdb", sol: "#a1c7ff", luz: 1.25, piso: "#344e57", noite: true },
 } as const;
 
-export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boolean, tema: DataComemorativa | null, cenario: CenarioCanteiro) {
+export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boolean, tema: DataComemorativa | null, cenario: CenarioCanteiro, semAtores = false, piso?: HTMLElement | null) {
   const cores = PALETA[periodo];
   const renderer = new T.WebGLRenderer({ alpha: false, antialias: true, powerPreference: "low-power" });
   renderer.setClearColor(cores.ceu);
@@ -246,7 +246,7 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
   const soldaMat = new T.PointsMaterial({color:"#ffd980",size:.115,transparent:true,depthWrite:false});
   const solda = new T.Points(soldaGeo,soldaMat); solda.position.set(2.05,5.72,1.05); scene.add(solda);
   const atmosfera=montarAtmosferaCanteiro3d(scene,periodo,tema);
-  const desfile=montarDesfile3d(scene,host,cenario);
+  const desfile=semAtores ? null : montarDesfile3d(scene,host,cenario);
   caixa(carga,0,-.12,0,1.27,.23,.7,"#a57d57");
   for(let i=0;i<5;i++) caixa(carga,0,.015,-.28+i*.14,1.23,.09,.11,"#d2a474");
 
@@ -255,8 +255,8 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
   scene.add(bairroRoot,faseRoot);
   const bairro = montarBairroCanteiro3d(bairroRoot,periodo,cenario.variante);
   const fase = cenario.fase === "estrutura" ? null : cenario.fase === "entrega"
-    ? montarEntregaCanteiro3d(faseRoot,cenario.variante,cores.noite)
-    : montarFaseCanteiro3d(faseRoot,cenario.fase,cenario.variante,cores.noite);
+    ? montarEntregaCanteiro3d(faseRoot,cenario.variante,cores.noite,!semAtores)
+    : montarFaseCanteiro3d(faseRoot,cenario.fase,cenario.variante,cores.noite,!semAtores);
   // Repetições estáticas usam lotes por material, sem tirar o movimento das peças.
   function agruparEstatico(root:T.Object3D) {
     const lotes = new Map<T.Material, T.Mesh[]>();
@@ -295,10 +295,42 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
     camera.lookAt(centroX, centroY, 0);
     camera.updateMatrixWorld();
   }
+  let dimensoesPiso: { w: number; h: number; dx: number; dy: number; largura: number } | null = null;
+  let recorteAnterior = "";
+  const bordaEsquerda = new T.Vector3(), bordaDireita = new T.Vector3();
+  function recortarPiso() {
+    if (!piso || !dimensoesPiso || renderer.getContext().isContextLost()) return;
+    const { w, h, dx, dy, largura } = dimensoesPiso;
+    // A linha projetada acompanha a câmera e fica além do meio-fio e da calçada.
+    bordaEsquerda.set(-12, 0, 8.45).project(camera);
+    bordaDireita.set(12, 0, 8.45).project(camera);
+    const x = dx + (bordaEsquerda.x + 1) * w / 2;
+    const y = dy + (1 - bordaEsquerda.y) * h / 2;
+    const inclinacao = (bordaEsquerda.y - bordaDireita.y) * h / ((bordaDireita.x - bordaEsquerda.x) * w);
+    if (!Number.isFinite(inclinacao)) return;
+    const esq = Math.ceil(y - x * inclinacao + 16);
+    const dir = Math.ceil(y + (largura - x) * inclinacao + 16);
+    const chave = esq + ":" + dir;
+    if (chave === recorteAnterior) return;
+    recorteAnterior = chave;
+    piso.style.setProperty("--nt-via-esq", esq + "px");
+    piso.style.setProperty("--nt-via-dir", dir + "px");
+  }
+  function limparRecorte() {
+    recorteAnterior = "";
+    piso?.style.removeProperty("--nt-via-esq");
+    piso?.style.removeProperty("--nt-via-dir");
+  }
+  if (piso) canvas.addEventListener("webglcontextlost", limparRecorte);
   function resize() {
     const { clientWidth:w, clientHeight:h } = host;
     if (!w || !h || encerrado) return;
     ratio = w / h;
+    if (piso) {
+      const recorte = piso.getBoundingClientRect();
+      const cena = host.getBoundingClientRect();
+      dimensoesPiso = { w, h, dx: cena.left - recorte.left, dy: cena.top - recorte.top, largura: recorte.width };
+    }
     // Aproxima em monitores largos. Em recortes estreitos, o canteiro inteiro
     // determina o campo de visao, com margem para o movimento da grua e da camera.
     let meiaAbertura = (publico ? 6.75 : 5.55) / 32.7;
@@ -338,7 +370,8 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
     soldaGeo.attributes.position.needsUpdate=true;
     atmosfera.atualizar(t,reduzir);
     fase?.atualizar(t,reduzir);
-    desfile.atualizar(t,reduzir,camera);
+    desfile?.atualizar(t,reduzir,camera);
+    recortarPiso();
     renderer.render(scene,camera);
     if (import.meta.env.DEV && Math.floor(t * 4) !== ultimoPulso) {
       ultimoPulso = Math.floor(t * 4); canvas.dataset.quadroObra = String(ultimoPulso);
@@ -365,11 +398,13 @@ export function montarObra3d(host: HTMLElement, periodo: Periodo, publico: boole
   resize(); atualizarLoop();
   return {
     canvas,
-    passar(numero: number){ desfile.passar(numero,t); desenhar(); },
+    passar(numero: number){ desfile?.passar(numero,t); desenhar(); },
     dispose(){
       encerrado=true; cancelAnimationFrame(raf); obs.disconnect(); inter.disconnect();
       document.removeEventListener("visibilitychange",atualizarLoop);
-      desfile.dispose(); atmosfera.dispose(); fase?.dispose(); bairro.dispose(); soldaGeo.dispose(); soldaMat.dispose(); scene.traverse(n=>{if(n instanceof T.InstancedMesh) n.dispose();}); geo.dispose(); geoCopa.dispose(); geoGalho.dispose(); mats.forEach(m=>m.dispose()); renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
+      canvas.removeEventListener("webglcontextlost", limparRecorte);
+      limparRecorte();
+      desfile?.dispose(); atmosfera.dispose(); fase?.dispose(); bairro.dispose(); soldaGeo.dispose(); soldaMat.dispose(); scene.traverse(n=>{if(n instanceof T.InstancedMesh) n.dispose();}); geo.dispose(); geoCopa.dispose(); geoGalho.dispose(); mats.forEach(m=>m.dispose()); renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
     },
   };
 }

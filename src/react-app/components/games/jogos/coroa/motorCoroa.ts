@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { ALT, ARENAS, LARG, META_MOEDAS, novaPartidaCoroa, passoCoroa, pontosCoroa, type Arena, type EstadoCoroa, type EventoCoroa, type ModoCoroa } from "@/react-app/utils/games/coroa";
@@ -157,7 +158,7 @@ export function criarMotorCoroa(caixa: HTMLDivElement, vagas: VagaJogo[], modo: 
           }
         }
         ctx.font = `800 ${Math.max(9, t * 0.32)}px system-ui`; ctx.textAlign = "center";
-        const etiqueta = "P" + (i + 1);
+        const etiqueta = nomeDaVagaJogo(vagas,i);
         const ly = Math.max(13, py - t * (e.dono === i ? 2.4 : 1.68));
         ctx.strokeStyle = "#101523";
         ctx.lineWidth = 3;

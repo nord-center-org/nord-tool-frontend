@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import type { Entrada } from "@/react-app/utils/games/bombas";
 import { criarEstadoFut, entradaFut, passoFut, type EstadoFut, type CampoFut, type ModoFut } from "@/react-app/utils/games/futebolArcade";
@@ -6,7 +7,7 @@ import { CAMPOS_FUT, criarCenaFutebol, posFut, TIMES_FUT } from "./CenaFutebol";
 
 export function criarMotorFutebol(caixa:HTMLDivElement,vagas:VagaJogo[],modo:ModoFut,campo:CampoFut,g:GanchosMotor):MotorJogo{
   const canvas=document.createElement("canvas");
-  canvas.setAttribute("aria-label","Campo de Fifa Street");
+  canvas.setAttribute("aria-label","Campo de Street Soccer");
   canvas.style.cssText="position:absolute;inset:0;margin:auto;display:block;pointer-events:none;border-radius:10px";
   caixa.appendChild(canvas);
   const ctx=canvas.getContext("2d")!;
@@ -111,13 +112,13 @@ export function criarMotorFutebol(caixa:HTMLDivElement,vagas:VagaJogo[],modo:Mod
         if(!p.vivo||i>=vagas.length)continue;
         const pos=posFut(p,antes?.jogadores[i],alfa),q=projetar(pos.x,pos.y,1.98);
         if(p.bot&&prioridade===0)continue;
-        const yy=visual?q.y-3:q.y-12,xx=Math.max(12,Math.min(w-12,q.x));
-        const topo=[yy,yy-15,yy+16].find(y=>y>59&&y<h-4&&!etiquetas.some(e=>Math.abs(e.x-xx)<21&&Math.abs(e.y-y)<14));
+        const yy=visual?q.y-3:q.y-12,xx=Math.max(25,Math.min(w-25,q.x));
+        const topo=[yy,yy-15,yy+16].find(y=>y>59&&y<h-4&&!etiquetas.some(e=>Math.abs(e.x-xx)<48&&Math.abs(e.y-y)<14));
         if(topo===undefined)continue;
         etiquetas.push({x:xx,y:topo});
         // Identificação da vaga junto ao atleta, sem alterar o placar lógico.
-        ctx.fillStyle="#0b1221e9";ctx.beginPath();ctx.roundRect(xx-10,topo-10,20,13,4);ctx.fill();
-        ctx.fillStyle=TIMES_FUT[p.time];ctx.font="800 9px system-ui";ctx.textAlign="center";ctx.fillText("P"+(i+1),xx,topo);
+        ctx.fillStyle="#0b1221e9";ctx.beginPath();ctx.roundRect(xx-24,topo-10,48,13,4);ctx.fill();
+        ctx.fillStyle=TIMES_FUT[p.time];ctx.font="800 9px system-ui";ctx.textAlign="center";ctx.fillText(nomeDaVagaJogo(vagas,i),xx,topo,44);
         if(p.carga>0){
           ctx.fillStyle="#fde68a";ctx.fillRect(xx-9,topo+2,18*Math.min(p.carga/50,1),2);
         }

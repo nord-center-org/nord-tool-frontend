@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import * as THREE from "three";
 import { desserializar, serializar } from "@/react-app/utils/games/espelho";
@@ -30,7 +31,7 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Arena do Splef");
+  renderer.domElement.setAttribute("aria-label", "Arena do Splef Paf");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);
 
@@ -98,14 +99,14 @@ export function criarMotorHexagonos(caixa: HTMLDivElement, vagas: VagaJogo[], mo
     anel.rotation.x = -Math.PI / 2;
     // Etiqueta "P1" acima da cabeça.
     const etiqueta = document.createElement("canvas");
-    etiqueta.width = 64; etiqueta.height = 32;
+    etiqueta.width = 192; etiqueta.height = 48;
     const g = etiqueta.getContext("2d");
     if (g) {
       g.font = "900 22px system-ui"; g.textAlign = "center"; g.lineWidth = 5; g.strokeStyle = "rgba(0,0,0,.85)";
-      g.strokeText(`P${i + 1}`, 32, 24); g.fillStyle = CORES_JOGADORES[i]; g.fillText(`P${i + 1}`, 32, 24);
+      g.strokeText(nomeDaVagaJogo(vagas,i),96,34,182); g.fillStyle = CORES_JOGADORES[i]; g.fillText(nomeDaVagaJogo(vagas,i),96,34,182);
     }
     const nome = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(etiqueta), depthTest: false }));
-    nome.scale.set(0.8, 0.4, 1);
+    nome.scale.set(1.6, 0.4, 1);
     cena.add(corpo, sombra, anel, nome);
     jogadores.push({ corpo, textura, sombra, anel, nome });
   });

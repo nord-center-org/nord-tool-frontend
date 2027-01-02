@@ -97,3 +97,23 @@ test("Arena de Balões: perde balão quando atingido e o último com balão venc
   assert.ok(solo.alvos.length <= 9);
   assert.equal(k.estouros, 10 - solo.alvos.length);
 });
+
+test("poderes novos: turbo triplo tem 3 cargas, bomba explode em área, raio encolhe os outros, fantasma é intocável", () => {
+  const nada = { direcao: null, a: false, b: false };
+  const usar = (e: ReturnType<typeof novaPartidaKart>, quem: number) => { passoKart(e, e.karts.map((_k, i) => (i === quem ? { ...nada, b: true } : nada))); passoKart(e, e.karts.map(() => nada)); };
+  const e = novaPartidaKart({ modo: "gp", pista: "verde", semente: 9, jogadores: [{ bot: null }, { bot: null }, { bot: null }] });
+  e.karts[0].item = "turboTriplo";
+  usar(e, 0); assert.equal(e.karts[0].item, "turboTriplo"); assert.equal(e.karts[0].cargas, 2);
+  usar(e, 0); usar(e, 0); assert.equal(e.karts[0].item, null);
+  e.karts[1].item = "raio";
+  usar(e, 1);
+  assert.ok(e.karts[0].encolhidoAte > e.passo && e.karts[2].encolhidoAte > e.passo && e.karts[1].encolhidoAte === 0);
+  const f = novaPartidaKart({ modo: "baloes", pista: "verde", semente: 10, jogadores: [{ bot: null }, { bot: null }] });
+  f.karts[1].item = "fantasma"; usar(f, 1);
+  f.karts[0].item = "bomba";
+  f.karts[0].x = 0; f.karts[0].z = 0; f.karts[0].ang = 0; f.karts[1].x = 4; f.karts[1].z = 0;
+  usar(f, 0);
+  for (let i = 0; i < 120; i++) passoKart(f, [nada, nada]);
+  assert.equal(f.karts[1].baloes, 3, "o fantasma não perde balão");
+  assert.equal(f.bombas.length, 0, "a bomba explodiu");
+});

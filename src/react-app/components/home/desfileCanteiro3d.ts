@@ -1,4 +1,6 @@
 import * as T from "three";
+import { lerExibicaoAvatar } from "@/react-app/hooks/useExibicaoAvatar";
+import { criarCachorroCanteiro2d, criarCachorroCanteiro3d } from "./cachorroCanteiro3d";
 import { CENAS, ALTURA, duracaoCena, estadoNoTempo, MEMORIA_CENAS, sortearCena, type TipoAtor } from "@/react-app/utils/desfile";
 import type { CenarioCanteiro } from "./cenariosCanteiro";
 import { opcoesPassagem, posicaoEntrada } from "./passagensCanteiro";
@@ -9,7 +11,8 @@ import { KIT_PESSOA_CANTEIRO as kit, montarAtoresCanteiro } from "./pessoasCante
 
 export function montarDesfile3d(cena3d:T.Scene, host:HTMLElement, cenario: CenarioCanteiro) {
   const atores = montarAtoresCanteiro();
-  const box = new T.BoxGeometry(), bola = new T.SphereGeometry(1,9,7), cone=new T.ConeGeometry(1,1,7);
+  const modo = lerExibicaoAvatar();
+  const cone=new T.ConeGeometry(1,1,7);
   const mats = new Map<string,T.MeshStandardMaterial>();
   const material = (cor:string) => {
     let m=mats.get(cor); if(!m){m=new T.MeshStandardMaterial({color:cor,roughness:.79});mats.set(cor,m);}
@@ -18,8 +21,6 @@ export function montarDesfile3d(cena3d:T.Scene, host:HTMLElement, cenario: Cenar
   function mesh(p:T.Object3D,g:T.BufferGeometry,cor:string,x:number,y:number,z:number,sx:number,sy:number,sz:number) {
     const m=new T.Mesh(g,material(cor));m.position.set(x,y,z);m.scale.set(sx,sy,sz);p.add(m);return m;
   }
-  function cubo(p:T.Object3D,cor:string,x:number,y:number,z:number,sx:number,sy:number,sz:number) {return mesh(p,box,cor,x,y,z,sx,sy,sz);}
-  function elipse(p:T.Object3D,cor:string,x:number,y:number,z:number,sx:number,sy:number,sz:number) {return mesh(p,bola,cor,x,y,z,sx,sy,sz);}
   type Modelo = {objeto:T.Group; atualizar:(t:number,andando:boolean,acao:string|null,marca:string|null,vel:number)=>void; escalaFala?:number; dispose?:()=>void};
   function criar(tipo:TipoAtor, id:number, civil: boolean):Modelo {
     const maquina=criarMaquinaCanteiro3d(tipo);
@@ -29,21 +30,11 @@ export function montarDesfile3d(cena3d:T.Scene, host:HTMLElement, cenario: Cenar
       const m=mesh(objeto,cone,"#a57a49",0,.12,0,.68,.28,.55);
       return {objeto,atualizar:(_t,_a,_c,marca)=>{m.visible=marca!=="oculto";m.scale.y=marca==="vazio"?.06:.28;}};
     }
-    if(tipo==="cachorro"){
-      elipse(objeto,"#b77944",0,.37,0,.31,.14,.127);
-      const cab=new T.Group();cab.position.set(.28,.415,0);objeto.add(cab);
-      elipse(cab,"#ca9058",.029,.044,0,.136,.125,.113);
-      elipse(cab,"#3d2920",.134,.008,0,.041,.032,.039);
-      for(const z of [-.087,.087]) elipse(cab,"#734d34",-.026,-.004,z,.054,.098,.037);
-      const rabo=cubo(objeto,"#b47a43",-.31,.43,0,.044,.19,.042);
-      const pernas=[-.19,.18].flatMap(x=>[-.091,.091].map(z=>{const p=new T.Group();p.position.set(x,.32,z);objeto.add(p);cubo(p,"#916036",0,-.13,0,.044,.27,.046);return p;}));
-      return {objeto,atualizar:(t,andando,acao)=>{rabo.rotation.z=-.91+Math.sin(t*9)*.35;cab.rotation.z=acao==="farejar"?-.71:.05+Math.sin(t*5)*.047;
-        pernas.forEach((p,i)=>{p.rotation.z=andando?Math.sin(t*12+(i===0||i===3?0:Math.PI))*.52:0;});}};
-    }
+    if(tipo==="cachorro")return modo==="2d" ? criarCachorroCanteiro2d() : criarCachorroCanteiro3d();
     const variantes=tipo in kit ? tipo as keyof typeof kit : "servente";
     const quantos=tipo==="engenharia"?3:tipo==="encanadores"||tipo==="eletricistas"?2:1;
     const pessoas=Array.from({length:quantos},(_,i)=>atores.criarPessoa(objeto, variacoes(variantes,i),id+i,-.72*i,civil));
-    return {objeto,escalaFala:ESCALA_PESSOA_CANTEIRO,atualizar:(t,andando,acao,marca,vel)=>pessoas.forEach((p,i)=>p(t-.12*i,andando,acao,marca,vel/ESCALA_PESSOA_CANTEIRO))};
+    return {objeto,escalaFala:ESCALA_PESSOA_CANTEIRO,atualizar:(t,andando,acao,marca,vel)=>pessoas.forEach((p,i)=>p(t-.12*i,andando,acao,marca,vel/ESCALA_PESSOA_CANTEIRO)),dispose:()=>pessoas.forEach(p=>p.dispose())};
   }
   function variacoes(tipo:keyof typeof kit, i:number):keyof typeof kit {
     return tipo==="engenharia" ? (["engenheiro","mestre","engenharia"] as const)[i] : tipo;
@@ -97,6 +88,6 @@ export function montarDesfile3d(cena3d:T.Scene, host:HTMLElement, cenario: Cenar
         }else fala.hidden=true;
       });
     },
-    dispose(){modelos.forEach(m=>{m.objeto.removeFromParent();m.dispose?.();});baloes.remove();atores.dispose();box.dispose();bola.dispose();cone.dispose();mats.forEach(m=>m.dispose());},
+    dispose(){modelos.forEach(m=>{m.objeto.removeFromParent();m.dispose?.();});baloes.remove();atores.dispose();cone.dispose();mats.forEach(m=>m.dispose());},
   };
 }

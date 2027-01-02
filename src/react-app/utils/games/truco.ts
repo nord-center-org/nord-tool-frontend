@@ -162,7 +162,9 @@ export function aplicarAcaoTruco(estado: EstadoTruco, acao: AcaoTruco): EstadoTr
     return e;
   }
   if (acao.tipo !== "jogar" || !Number.isInteger(acao.indice)
-    || acao.indice < 0 || acao.indice >= e.maos[acao.jogador].length || e.vazas.length >= 3) return estado;
+    || acao.indice < 0 || acao.indice >= e.maos[acao.jogador].length
+    // A 3ª vaza ainda aceita cartas até todos jogarem; antes, qualquer jogada nela era recusada e a mão travava.
+    || (e.vazas.length >= 3 && e.vazas[2].jogadas.length === e.jogadores)) return estado;
   const carta = e.maos[acao.jogador].splice(acao.indice, 1)[0];
   let vaza = e.vazas[e.vazas.length - 1];
   if (!vaza || vaza.jogadas.length === e.jogadores) {

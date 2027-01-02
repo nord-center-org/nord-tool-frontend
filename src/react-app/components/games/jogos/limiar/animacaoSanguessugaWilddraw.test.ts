@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {Box3,Mesh,Vector3} from "three";
+import {montarMobBrejo} from "./modeloBestiarioBrejo.ts";
+import {animacoesMob,controlarAnimacaoMob} from "./animacoesMobWilddraw.ts";
+test("Sanguessuga rasteja em ondas contínuas, abre ventosa e murcha sem flutuar",()=>{
+  const g=montarMobBrejo("sanguessuga"),tocar=controlarAnimacaoMob(g,"brejo-sinos"),dur=animacoesMob(g.name,"brejo-sinos");assert.ok(tocar&&dur);
+  const p=(n:string)=>{const o=g.getObjectByName("sanguessuga:"+n);assert.ok(o,n);return o;};
+  const corpo=p("corpo"),h=p("cabeca"),b=p("boca"),anel=p("anel:3");assert.ok(corpo instanceof Mesh);
+  const geo=corpo.geometry.getAttribute("position"),base=Float32Array.from(geo.array);
+  const box=()=>{g.updateWorldMatrix(true,true);return new Box3().setFromObject(g,true);};
+  const piso=box().min.y,altura=box().max.y,head=h.position.clone();
+  tocar("Caminhada",.37);const a=anel.getWorldPosition(new Vector3());
+  assert.ok(base.some((v,i)=>Math.abs(v-geo.array[i])>.03));
+  tocar("Caminhada",.37+dur.Caminhada);assert.ok(a.distanceTo(anel.getWorldPosition(new Vector3()))<.001);
+  tocar("Ataque",.42);const recuo=h.position.z;
+  tocar("Ataque",.83);assert.ok(h.position.z-recuo>.34&&b.scale.x>1.3);
+  tocar("Morte",dur.Morte);assert.ok(box().max.y<altura*.7&&Math.abs(box().min.y-piso)<.003);
+  tocar(undefined);assert.ok(base.every((v,i)=>Math.abs(v-geo.array[i])<.001)&&h.position.distanceTo(head)<.002);
+});

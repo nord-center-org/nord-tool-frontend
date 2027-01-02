@@ -1,3 +1,4 @@
+import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import { NOME_BOMBAS } from "@/react-app/utils/games/nomeBombas";
 import { novaCampanha, passoCampanha, entrarCampanha, ETAPAS_CAMPANHA } from "@/react-app/utils/games/campanhaBombas";
@@ -67,8 +68,8 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       : e.modo === "moedas" ? "COLETE · Mais moedas até o fim do tempo" : `${e.modo === "times" ? "TIMES · Proteja seus aliados" : "ARENA · Último de pé"} · ${vivos}/${e.jogadores.length} em jogo`;
     const j = e.jogadores[indiceHud];
     equipamento.textContent = !j ? "A cor e o número identificam cada jogador" : !j.vivo
-      ? e.modo === "moedas" ? `P${j.id + 1} · Retorno em ${Math.max(0, Math.ceil((j.respawnEm - e.passo) / PASSOS_POR_SEGUNDO))}s` : `P${j.id + 1} · Acompanhe a rodada`
-      : `P${j.id + 1} · ${Math.max(0, j.bombas - e.bombas.filter(b => b.dono === j.id).length)}/${j.bombas} bombas · alcance ${j.fogo}${j.chute ? " · Chute" : ""}${j.detonador ? " · B: detonar" : j.luva ? " · B: arremessar" : ""}${j.escudo ? " · Escudo" : ""}${j.maldicao ? ` · Maldição ${Math.ceil((j.maldicaoAte - e.passo) / PASSOS_POR_SEGUNDO)}s` : ""}`;
+      ? e.modo === "moedas" ? `${nomeDaVagaJogo(vagas,j.id)} · Retorno em ${Math.max(0, Math.ceil((j.respawnEm - e.passo) / PASSOS_POR_SEGUNDO))}s` : `${nomeDaVagaJogo(vagas,j.id)} · Acompanhe a rodada`
+      : `${nomeDaVagaJogo(vagas,j.id)} · ${Math.max(0, j.bombas - e.bombas.filter(b => b.dono === j.id).length)}/${j.bombas} bombas · alcance ${j.fogo}${j.chute ? " · Chute" : ""}${j.detonador ? " · B: detonar" : j.luva ? " · B: arremessar" : ""}${j.escudo ? " · Escudo" : ""}${j.maldicao ? ` · Maldição ${Math.ceil((j.maldicaoAte - e.passo) / PASSOS_POR_SEGUNDO)}s` : ""}`;
     if (e.campanha) {
       const c = e.campanha, def = ETAPAS_CAMPANHA[c.etapa], vivos = c.inimigos.filter(o => o.vida > 0);
       objetivo.textContent = `${c.etapa + 1}/9 · ${def.mundo} · ${def.nome} · ${c.vidas} vidas extras · ${c.pontos} pts`;
@@ -121,7 +122,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           tocar(() => som.morte());
           tremor.adicionar(0.5);
           particulas.emitir(30, { x: ev.x + 0.5, y: ev.y + 0.5, cor: CORES_JOGADORES[ev.jogador % 8], tamanho: 0.16, gravidade: 7, total: 1.2, atrito: 0.96 }, 6);
-          textos.mostrar(ev.x + 0.5, ev.y, `P${ev.jogador + 1} caiu!`, "#fff", 1.4);
+          textos.mostrar(ev.x + 0.5, ev.y, `${nomeDaVagaJogo(vagas,ev.jogador)} caiu!`, "#fff", 1.4);
           caidos.push({ jogador: ev.jogador, x: ev.x, y: ev.y, t: 0 });
           ganchos.morte(ev.jogador);
           break;
