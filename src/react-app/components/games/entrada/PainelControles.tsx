@@ -165,7 +165,7 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
   if(embutido)return conteudo;
   const abas: readonly AbaEmulador[]=acoesGerais?["sistema","video","audio","controles","toque","slots"]:["controles","toque"];
   return <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={e=>{if(e.target===e.currentTarget)onFechar();}}>
-    <div ref={caixa} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Configurações do emulador" data-sem-atalho
+    <div ref={caixa} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Configurações do emulador" data-nord-gamepad-modal data-sem-atalho
       onKeyDown={e=>{if(e.key==="Escape"&&!ouvindo)onFechar();}}
       className="flex max-h-[92dvh] w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-t-3xl bg-slate-950 p-4 text-white shadow-xl ring-1 ring-cyan-400/30 outline-none sm:rounded-2xl">
       <div className="flex items-center justify-between gap-2">

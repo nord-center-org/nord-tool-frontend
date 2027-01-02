@@ -11,7 +11,6 @@ import LauncherGames from "@/react-app/components/games/central/LauncherGames";
 import EmulacaoNaoLiberada from "@/react-app/components/games/central/EmulacaoNaoLiberada";
 import BibliotecaImportada from "@/react-app/components/games/central/BibliotecaImportada";
 import ControlesConectados from "@/react-app/components/games/central/ControlesConectados";
-import NavegacaoGamepadCentral from "@/react-app/components/games/entrada/NavegacaoGamepadCentral";
 import CapaJogo from "@/react-app/components/games/central/CapaJogo";
 import { CORES_JOGADORES, avatarDaVaga } from "@/react-app/components/games/central/sprites";
 import FichaJogo from "@/react-app/components/games/central/FichaJogo";
@@ -949,8 +948,7 @@ export default function GamesPage() {
   const classeFiltro = (ativo: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold focus-visible:outline-cyan-300 ${ativo ? "bg-cyan-300 text-slate-950" : "bg-white/5 text-white/80 ring-1 ring-white/10 hover:bg-white/10"}`;
 
   return (
-    <div className="ng-central-fixa relative isolate text-white">
-      <NavegacaoGamepadCentral outros={padsJogando} onVoltar={() => { if (aba !== "inicio") navegar(abaUrl("inicio")); }} />
+    <div className="ng-central-fixa relative isolate text-white" data-nord-p1={gamepadDoP1(padsJogando) ?? undefined}>
       <FundoGamer />
       <div className="ng-central-moldura relative">
         <header className="ng-central-cabeca flex flex-wrap items-center gap-4">

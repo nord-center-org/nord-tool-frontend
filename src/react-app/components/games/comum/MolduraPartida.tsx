@@ -17,6 +17,7 @@ import { Controles, LeitorDaPartida, mostrarControleNaTela, vibrar } from "../en
 import PainelControles from "../entrada/PainelControles";
 import ControleVirtual from "../entrada/ControleVirtual";
 import { useConfigControles } from "../entrada/useConfigControles";
+import { useEntradaAtiva } from "@/react-app/hooks/useEntradaAtiva";
 import { CORES_JOGADORES } from "../central/sprites";
 
 /** Uma vaga da partida: bot, quem está na tela (teclado/toque) ou um celular da sala ({@code controle} = vaga na sala). */
@@ -142,9 +143,9 @@ export default function MolduraPartida({
   const rodadaRef = useRef(1);
   const [ultimo, setUltimo] = useState<FimRodada | null>(null);
   const ultimoRef = useRef<FimRodada | null>(null);
-  const [toque, setToque] = useState(() => mostrarControleNaTela());
   const cfgToque = useConfigControles();
-  useEffect(() => setToque(mostrarControleNaTela(cfgToque)), [cfgToque]);
+  const entradaAtiva = useEntradaAtiva();
+  const toque = cfgToque.naTela === "sempre" || (cfgToque.naTela === "auto" && (entradaAtiva ? entradaAtiva === "touch" : mostrarControleNaTela(cfgToque)));
   const ajustes = useRef<HTMLDialogElement>(null);
   const [abaAjustes,setAbaAjustes]=useState<AbaEmulador>("sistema");
   const conta=useContext(AuthContext)?.usuario?.id;
@@ -295,7 +296,7 @@ export default function MolduraPartida({
     const atualizar = () => {
       const m = motor.current;
       if (!m) return;
-      const leitura = leitor.ler(remotas);
+      const leitura = leitor.ler(remotas, !!ajustes.current?.open || guiaAbertoRef.current);
       const { entradas } = leitura;
       if(suspensoPorAjustes())return;
       const consumiuStart = leitura.inicios.map(i => m.start?.(i) ?? false).some(Boolean);
@@ -445,15 +446,15 @@ export default function MolduraPartida({
           </div>
         )}
         {pausado && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/60">
+          <div data-nord-menu-pausa className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/60">
             <p className="text-3xl font-black">Pausado</p>
-            <button type="button" onClick={alternarPausa} className="rounded-xl bg-white px-5 py-2 font-black text-slate-900">Continuar</button>
+            <button type="button" data-voltar-fechar onClick={alternarPausa} className="rounded-xl bg-white px-5 py-2 font-black text-slate-900">Continuar</button>
             {onCoopLocal && <button type="button" onClick={onCoopLocal} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-2 font-bold text-slate-950"><Smartphone className="h-4 w-4" />Coop local · celulares como joystick</button>}
             {!telaLimpa && <button type="button" onClick={onSair} className="rounded-xl bg-white/15 px-5 py-2 font-bold">Sair para a Central</button>}
           </div>
         )}
         {(fase === "fimRodada" || fase === "fimPartida") && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/55 p-4">
+          <div data-nord-menu-pausa className="absolute inset-0 z-10 flex items-center justify-center bg-black/55 p-4">
             <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center text-slate-900 shadow-2xl">
               <p className="text-xs font-black uppercase tracking-widest text-slate-500">{fase === "fimPartida" ? "Fim da partida" : `Fim da rodada ${rodada}`}</p>
               {fase === "fimPartida" && campeao >= 0 ? (
@@ -492,7 +493,7 @@ export default function MolduraPartida({
                 ) : (
                   <button type="button" autoFocus onClick={revanche} className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 font-black text-white hover:bg-orange-600"><RotateCcw className="h-4 w-4" />Revanche</button>
                 )}
-                <button type="button" onClick={onSair} className="rounded-xl bg-slate-100 px-5 py-2.5 font-bold text-slate-700 hover:bg-slate-200">Central</button>
+                <button type="button" data-voltar-fechar onClick={onSair} className="rounded-xl bg-slate-100 px-5 py-2.5 font-bold text-slate-700 hover:bg-slate-200">Central</button>
                 {onCoopLocal && <button type="button" onClick={onCoopLocal} className="inline-flex items-center gap-2 rounded-xl bg-cyan-100 px-4 py-2.5 text-sm font-bold text-cyan-950"><Smartphone className="h-4 w-4" />Coop local</button>}
               </div>
             </div>
@@ -509,7 +510,7 @@ export default function MolduraPartida({
       ) : (
         <p className="px-4 py-2 text-center text-xs text-white/50">{ajudaTeclado}</p>
       )}
-      <dialog ref={ajustes} data-sem-atalho aria-labelledby="tit-ajustes-arena" style={{ colorScheme: "dark" }} onClose={()=>setToque(mostrarControleNaTela())}
+      <dialog ref={ajustes} data-sem-atalho aria-labelledby="tit-ajustes-arena" style={{ colorScheme: "dark" }}
         className="m-auto max-h-[90dvh] w-[min(94vw,670px)] overflow-y-auto rounded-2xl border border-white/20 bg-slate-950 p-0 text-white backdrop:bg-slate-950/80">
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-slate-950 p-4">
           <div><p className="text-[10px] font-black uppercase tracking-[.25em] text-cyan-300">Nord Games</p><h2 id="tit-ajustes-arena" className="text-xl font-black">Configurações do emulador</h2></div>

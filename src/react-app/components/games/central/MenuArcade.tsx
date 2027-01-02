@@ -89,20 +89,6 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
     if (kart && identidade) return;
     if (tela !== "titulo") { painel.current?.focus({ preventScroll: true }); return; }
     botoes.current[atual.current]?.focus({ preventScroll: true });
-    let anterior: number | null = null;
-    const timer = window.setInterval(() => {
-      const controle = Array.from(navigator.getGamepads?.() ?? []).find(p => p?.connected && p.mapping === "standard");
-      if (!controle || !document.hasFocus()) { anterior = null; return; }
-      const tecla = controle.buttons[12]?.pressed || (controle.axes[1] ?? 0) < -0.6 ? 1
-        : controle.buttons[13]?.pressed || (controle.axes[1] ?? 0) > 0.6 ? 2
-        : controle.buttons[0]?.pressed || controle.buttons[9]?.pressed ? 3 : 0;
-      if (anterior !== null && tecla !== anterior && tecla) {
-        if (tecla === 3) botoes.current[atual.current]?.click();
-        else botoes.current[(atual.current + (tecla === 1 ? -1 : 1) + opcoesMenu.length) % opcoesMenu.length]?.focus();
-      }
-      anterior = tecla;
-    }, 70);
-    return () => window.clearInterval(timer);
   }, [tela, opcoesMenu.length, kart, identidade]);
 
   const abrirTela = (id: Tela | "online" | "voltar") => {
@@ -125,7 +111,7 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
   );
 
   if (identidade) return (
-    <section className="nord-tema fixed inset-0 z-[80] isolate overflow-y-auto" data-composicao={identidade.composicao}
+    <section data-nord-menu className="nord-tema fixed inset-0 z-[80] isolate overflow-y-auto" data-composicao={identidade.composicao}
       style={{ "--tema-fundo": identidade.corFundo, "--tema-painel": identidade.corPainel, "--tema-acento": identidade.corDestaque, "--tema-luz": identidade.corLuz } as CSSProperties}
       aria-label={`Menu de ${nome}`} onKeyDown={e => {
         if (e.key !== "Escape" || e.target instanceof HTMLSelectElement) return;
@@ -165,7 +151,7 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
   );
 
   if (aviacao) return (
-    <section className="aviacao-arcade fixed inset-0 z-[80] isolate overflow-y-auto" aria-label={`Menu de ${nome}`} onKeyDown={e => {
+    <section data-nord-menu className="aviacao-arcade fixed inset-0 z-[80] isolate overflow-y-auto" aria-label={`Menu de ${nome}`} onKeyDown={e => {
       if (e.key !== "Escape" || e.target instanceof HTMLSelectElement) return;
       e.preventDefault(); e.stopPropagation();
       if (tela === "titulo") voltar(); else retornar();
@@ -206,7 +192,7 @@ export default function MenuArcade({ nome, arte, opcoes, online, salas, voltar, 
   );
 
   return (
-    <section className={`fixed inset-0 z-[80] isolate overflow-y-auto bg-black text-white ${bombas ? "arcade-bombas" : ""}`}
+    <section data-nord-menu className={`fixed inset-0 z-[80] isolate overflow-y-auto bg-black text-white ${bombas ? "arcade-bombas" : ""}`}
       aria-label={`Menu de ${nome}`} onKeyDown={e => {
         if (e.key === "Escape" && e.target instanceof Node && e.currentTarget.contains(e.target) && !(e.target instanceof HTMLSelectElement)) {
           e.preventDefault(); e.stopPropagation();
