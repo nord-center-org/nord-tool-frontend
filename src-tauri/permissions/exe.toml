@@ -201,7 +201,7 @@ commands.allow = ["desinstalador_listar", "desinstalador_abrir", "desinstalador_
 [[permission]]
 identifier = "allow-inicializacao"
 description = "Lista os programas que abrem com o Windows e liga ou desliga os da conta da pessoa do mesmo jeito que o Gerenciador de Tarefas (o valor em StartupApproved), sem apagar o comando nem o atalho. Atrasar deixa o item desligado no Windows e o NordTool, aberto pelo Windows na entrada, abre o item de 1 a 30 minutos depois."
-commands.allow = ["inicializacao_listar", "inicializacao_definir", "inicializacao_atrasar"]
+commands.allow = ["inicializacao_listar", "inicializacao_definir", "inicializacao_atrasar", "inicializacao_definir_todos"]
 
 # Ajustes do Windows, parte 1 (SPEC-40 E033): uma lista fechada de ajustes da conta, do modo Seguro, com desfazer.
 

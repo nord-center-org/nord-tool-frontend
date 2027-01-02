@@ -1,8 +1,9 @@
 //! Inicialização, parte 1 (SPEC-40 E031): lista o que abre junto com o Windows, com o comando de cada item, e liga
 //! ou desliga os itens da conta da pessoa do mesmo jeito que o Gerenciador de Tarefas (o valor em StartupApproved).
-//! O comando e o atalho ficam onde estão, então religar volta tudo como era. Os itens de todos os usuários pedem
-//! administrador e ficam para a parte 2. Parte 3: atrasar em vez de desligar. O item fica desligado no Windows e o
-//! NordTool, quando é aberto pelo próprio Windows na entrada, abre o item alguns minutos depois.
+//! O comando e o atalho ficam onde estão, então religar volta tudo como era. Parte 2: os itens de todos os usuários,
+//! pelo auxiliar de administrador (E008), com a confirmação do Windows a cada mudança. Parte 3: atrasar em vez de
+//! desligar. O item fica desligado no Windows e o NordTool, quando é aberto pelo próprio Windows na entrada, abre o
+//! item alguns minutos depois.
 
 use std::path::Path;
 
@@ -18,15 +19,18 @@ const APROVADO: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Star
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Item {
-    /// "run|<nome>" ou "pasta|<arquivo>" (só da conta) ou "maquina|<nome>" (só leitura).
+    /// "run|<nome>" ou "pasta|<arquivo>" (da conta) ou "maquina-run|<nome>", "maquina-run32|<nome>" e
+    /// "maquina-pasta|<arquivo>" (de todos os usuários, pelo administrador).
     id: String,
     nome: String,
     origem: String,
     /// O comando da chave Run, ou o nome do atalho na pasta Inicializar.
     comando: String,
     ligado: bool,
-    /// Da conta da pessoa: dá para ligar e desligar sem administrador.
+    /// Dá para ligar e desligar pelo NordTool.
     pode_mudar: bool,
+    /// Parte 2: de todos os usuários, muda só com a confirmação de administrador do Windows.
+    admin: bool,
     /// Parte 3: minutos depois da entrada em que o NordTool abre o item (0 = não atrasado).
     atraso_min: u32,
 }
@@ -78,30 +82,54 @@ fn ligado(f: &dyn Fonte, aprovado: &str, nome: &str) -> bool {
 
 pub fn listar(f: &dyn Fonte, pasta_conta: &[String], pasta_todos: &[String], atrasados: &[Atrasado]) -> Vec<Item> {
     let mut v = Vec::new();
-    let maquina = [(RUN.to_string(), format!(r"{APROVADO}\Run")), (RUN.replace("SOFTWARE\\", r"SOFTWARE\WOW6432Node\"), format!(r"{APROVADO}\Run32"))];
     let conta_run = format!(r"HKCU\{RUN}");
     for nome in f.valores(&conta_run).into_iter().filter(|n| !n.is_empty()) {
         let comando = f.texto(&conta_run, &nome).unwrap_or_default();
-        v.push(Item { id: format!("run|{nome}"), ligado: ligado(f, &format!(r"HKCU\{APROVADO}\Run"), &nome), origem: "sua conta".into(), comando, nome, pode_mudar: true, atraso_min: 0 });
+        v.push(Item { id: format!("run|{nome}"), ligado: ligado(f, &format!(r"HKCU\{APROVADO}\Run"), &nome), origem: "sua conta".into(), comando, nome, pode_mudar: true, admin: false, atraso_min: 0 });
     }
     for arquivo in pasta_conta.iter().filter(|n| !n.eq_ignore_ascii_case("desktop.ini")) {
         let nome = arquivo.rsplit_once('.').map_or(arquivo.as_str(), |(a, _)| a).to_string();
-        v.push(Item { id: format!("pasta|{arquivo}"), ligado: ligado(f, &format!(r"HKCU\{APROVADO}\StartupFolder"), arquivo), origem: "pasta Inicializar da sua conta".into(), comando: arquivo.clone(), nome, pode_mudar: true, atraso_min: 0 });
+        v.push(Item { id: format!("pasta|{arquivo}"), ligado: ligado(f, &format!(r"HKCU\{APROVADO}\StartupFolder"), arquivo), origem: "pasta Inicializar da sua conta".into(), comando: arquivo.clone(), nome, pode_mudar: true, admin: false, atraso_min: 0 });
     }
-    for (chave, aprovado) in &maquina {
-        for nome in f.valores(chave).into_iter().filter(|n| !n.is_empty()) {
-            let comando = f.texto(chave, &nome).unwrap_or_default();
-            v.push(Item { id: format!("maquina|{nome}"), ligado: ligado(f, aprovado, &nome), origem: "todos os usuários".into(), comando, nome, pode_mudar: false, atraso_min: 0 });
+    for (grupo, chave, aprovado) in maquina() {
+        for nome in f.valores(&chave).into_iter().filter(|n| !n.is_empty()) {
+            let comando = f.texto(&chave, &nome).unwrap_or_default();
+            v.push(Item { id: format!("maquina-{grupo}|{nome}"), ligado: ligado(f, &aprovado, &nome), origem: "todos os usuários".into(), comando, nome, pode_mudar: true, admin: true, atraso_min: 0 });
         }
     }
     for arquivo in pasta_todos.iter().filter(|n| !n.eq_ignore_ascii_case("desktop.ini")) {
         let nome = arquivo.rsplit_once('.').map_or(arquivo.as_str(), |(a, _)| a).to_string();
-        v.push(Item { id: format!("maquina|{arquivo}"), ligado: ligado(f, &format!(r"{APROVADO}\StartupFolder"), arquivo), origem: "pasta Inicializar de todos".into(), comando: arquivo.clone(), nome, pode_mudar: false, atraso_min: 0 });
+        v.push(Item { id: format!("maquina-pasta|{arquivo}"), ligado: ligado(f, &format!(r"{APROVADO}\StartupFolder"), arquivo), origem: "pasta Inicializar de todos".into(), comando: arquivo.clone(), nome, pode_mudar: true, admin: true, atraso_min: 0 });
     }
-    for i in v.iter_mut().filter(|i| i.pode_mudar && !i.ligado) {
+    for i in v.iter_mut().filter(|i| i.pode_mudar && !i.admin && !i.ligado) {
         i.atraso_min = atrasados.iter().find(|a| a.id == i.id).map_or(0, |a| a.minutos);
     }
     v
+}
+
+/// As chaves Run da máquina (64 e 32 bits), com a chave StartupApproved de cada uma.
+fn maquina() -> [(&'static str, String, String); 2] {
+    [("run", RUN.to_string(), format!(r"{APROVADO}\Run")), ("run32", RUN.replace("SOFTWARE\\", r"SOFTWARE\WOW6432Node\"), format!(r"{APROVADO}\Run32"))]
+}
+
+fn nome_ok(nome: &str) -> bool {
+    !nome.is_empty() && nome.len() <= 260 && !nome.contains('\\') && !nome.contains('/')
+}
+
+/// Parte 2: o id de um item de todos os usuários tem a forma certa (conferido também no lado elevado).
+pub fn id_maquina_ok(id: &str) -> bool {
+    id.split_once('|').is_some_and(|(g, n)| ["maquina-run", "maquina-run32", "maquina-pasta"].contains(&g) && nome_ok(n))
+}
+
+/// Parte 2: a chave StartupApproved (da máquina) e o nome do valor de um item de todos os usuários, conferindo que
+/// ele existe agora. Usado antes de pedir o administrador e de novo no lado elevado.
+pub fn alvo_maquina(f: &dyn Fonte, id: &str, pasta_todos: &[String]) -> Result<(String, String), String> {
+    let (grupo, nome) = id.split_once('|').filter(|_| id_maquina_ok(id)).ok_or("item inválido")?;
+    let existe = match grupo {
+        "maquina-pasta" => pasta_todos.iter().any(|n| n == nome).then(|| format!(r"{APROVADO}\StartupFolder")),
+        g => maquina().into_iter().find(|(x, _, _)| g == format!("maquina-{x}")).filter(|(_, chave, _)| f.valores(chave).iter().any(|n| n == nome)).map(|(_, _, a)| a),
+    };
+    existe.map(|a| (a, nome.to_string())).ok_or_else(|| "esse item não está mais na inicialização".into())
 }
 
 /// O valor que o Gerenciador de Tarefas grava: 02 ligado; 03 desligado, com a hora (FILETIME) em que desligou.
@@ -117,13 +145,13 @@ pub fn valor_aprovado(ligar: bool, agora_filetime: u64) -> [u8; 12] {
 /// A chave StartupApproved e o nome do valor de um item da conta, conferindo que ele existe agora.
 fn alvo(f: &dyn Fonte, id: &str, pasta_conta: &[String]) -> Result<(String, String), String> {
     let (tipo, nome) = id.split_once('|').ok_or("item inválido")?;
-    if nome.is_empty() || nome.len() > 260 || nome.contains('\\') || nome.contains('/') {
+    if !nome_ok(nome) {
         return Err("item inválido".into());
     }
     match tipo {
         "run" if f.valores(&format!(r"HKCU\{RUN}")).iter().any(|n| n == nome) => Ok((format!(r"{APROVADO}\Run"), nome.into())),
         "pasta" if pasta_conta.iter().any(|n| n == nome) => Ok((format!(r"{APROVADO}\StartupFolder"), nome.into())),
-        "maquina" => Err("esse item é de todos os usuários e pede administrador".into()),
+        t if t.starts_with("maquina") => Err("esse item é de todos os usuários e pede administrador".into()),
         _ => Err("esse item não está mais na inicialização".into()),
     }
 }
@@ -162,9 +190,7 @@ pub fn inicializacao_definir(app: AppHandle, id: String, ligar: bool) -> Result<
     {
         let (conta, _) = pastas();
         let (chave, nome) = alvo(&crate::hardware::sistema::Windows, &id, &conta)?;
-        let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?;
-        let filetime = (agora.as_secs() + 11_644_473_600) * 10_000_000 + u64::from(agora.subsec_nanos() / 100);
-        sistema::gravar(&chave, &nome, &valor_aprovado(ligar, filetime))?;
+        sistema::gravar(&chave, &nome, &valor_aprovado(ligar, filetime_agora()?), false)?;
         gravar_atrasados(&pasta, &com_atraso(ler_atrasados(&pasta), &id, None))?;
         let acao = if ligar { "Religou" } else { "Desligou" };
         ponte::registrar(&pasta, MODULO, "sistema.alterar", format!("{acao} {nome} na inicialização do Windows"), None)?;
@@ -175,6 +201,34 @@ pub fn inicializacao_definir(app: AppHandle, id: String, ligar: bool) -> Result<
         let _ = (id, ligar);
         Err("a inicialização só existe no Windows".into())
     }
+}
+
+fn filetime_agora() -> Result<u64, String> {
+    let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?;
+    Ok((agora.as_secs() + 11_644_473_600) * 10_000_000 + u64::from(agora.subsec_nanos() / 100))
+}
+
+/// Parte 2: liga ou desliga um item de todos os usuários (permissões `sistema.alterar` e `admin`): confere que ele
+/// existe, pede ao Windows a confirmação de administrador e registra.
+#[tauri::command]
+pub async fn inicializacao_definir_todos(app: AppHandle, id: String, ligar: bool) -> Result<(), String> {
+    let pasta = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "sistema.alterar")?;
+    ponte::exigir(&ponte::CATALOGO, &pasta, MODULO, "admin")?;
+    #[cfg(windows)]
+    alvo_maquina(&crate::hardware::sistema::Windows, &id, &pastas().1)?;
+    let acao = crate::admin::Acao::InicioTodos { id, ligar };
+    acao.validar()?;
+    let pedido = acao.clone();
+    tauri::async_runtime::spawn_blocking(move || crate::admin::pedir(&pedido)).await.map_err(|e| e.to_string())??;
+    ponte::registrar(&pasta, MODULO, "admin", acao.resumo(), None).map(|_| ())
+}
+
+/// Parte 2, lado elevado: grava o valor do item de todos os usuários, conferindo de novo que ele existe.
+#[cfg(windows)]
+pub fn gravar_todos(id: &str, ligar: bool) -> Result<(), String> {
+    let (chave, nome) = alvo_maquina(&crate::hardware::sistema::Windows, id, &pastas().1)?;
+    sistema::gravar(&chave, &nome, &valor_aprovado(ligar, filetime_agora()?), true)
 }
 
 /// Parte 3: desliga o item no Windows e deixa o NordTool abrir ele `minutos` depois da entrada (permissão
@@ -190,9 +244,7 @@ pub fn inicializacao_atrasar(app: AppHandle, id: String, minutos: u32) -> Result
     {
         let (conta, _) = pastas();
         let (chave, nome) = alvo(&crate::hardware::sistema::Windows, &id, &conta)?;
-        let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?;
-        let filetime = (agora.as_secs() + 11_644_473_600) * 10_000_000 + u64::from(agora.subsec_nanos() / 100);
-        sistema::gravar(&chave, &nome, &valor_aprovado(false, filetime))?;
+        sistema::gravar(&chave, &nome, &valor_aprovado(false, filetime_agora()?), false)?;
         gravar_atrasados(&pasta, &com_atraso(ler_atrasados(&pasta), &id, Some(minutos)))?;
         ponte::registrar(&pasta, MODULO, "sistema.alterar", format!("Atrasou {nome} em {minutos} minutos na entrada do Windows"), None)?;
         Ok(())
@@ -243,7 +295,7 @@ pub fn rodar_atrasados(app: &AppHandle) {
 #[cfg(windows)]
 mod sistema {
     use std::{ffi::OsStr, os::windows::ffi::OsStrExt};
-    use windows_sys::Win32::System::Registry::{RegSetKeyValueW, HKEY_CURRENT_USER, REG_BINARY};
+    use windows_sys::Win32::System::Registry::{RegSetKeyValueW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_BINARY};
     use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
 
     fn largo(s: &str) -> Vec<u16> {
@@ -258,12 +310,14 @@ mod sistema {
         if r as usize > 32 { Ok(()) } else { Err("o Windows não abriu o item".into()) }
     }
 
-    /// Grava o valor binário na chave da conta (cria a chave se o Windows ainda não tiver).
-    pub fn gravar(chave: &str, nome: &str, dados: &[u8; 12]) -> Result<(), String> {
+    /// Grava o valor binário na chave da conta, ou da máquina com `maquina` (só no lado elevado); cria a chave se o
+    /// Windows ainda não tiver.
+    pub fn gravar(chave: &str, nome: &str, dados: &[u8; 12], maquina: bool) -> Result<(), String> {
+        let raiz = if maquina { HKEY_LOCAL_MACHINE } else { HKEY_CURRENT_USER };
         let c: Vec<u16> = OsStr::new(chave).encode_wide().chain(Some(0)).collect();
         let n: Vec<u16> = OsStr::new(nome).encode_wide().chain(Some(0)).collect();
         // SAFETY: cadeias terminadas em zero e dados de 12 bytes que vivem até o fim da chamada.
-        let r = unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, c.as_ptr(), n.as_ptr(), REG_BINARY, dados.as_ptr().cast(), dados.len() as u32) };
+        let r = unsafe { RegSetKeyValueW(raiz, c.as_ptr(), n.as_ptr(), REG_BINARY, dados.as_ptr().cast(), dados.len() as u32) };
         if r == 0 { Ok(()) } else { Err("o Windows não deixou mudar esse item".into()) }
     }
 }
@@ -296,10 +350,11 @@ mod testes {
     }
 
     #[test]
-    fn lista_a_conta_primeiro_e_a_maquina_so_para_ler() {
+    fn lista_a_conta_primeiro_e_a_maquina_pelo_administrador() {
         let v = listar(&falsa(), &["Notas.lnk".into(), "desktop.ini".into()], &["Geral.lnk".into()], &[Atrasado { id: "run|Nuvem".into(), minutos: 5 }, Atrasado { id: "run|Chat".into(), minutos: 3 }]);
         let r: Vec<_> = v.iter().map(|i| (i.id.as_str(), i.ligado, i.pode_mudar)).collect();
-        assert_eq!(r, [("run|Chat", true, true), ("run|Nuvem", false, true), ("pasta|Notas.lnk", true, true), ("maquina|Driver", true, false), ("maquina|Geral.lnk", true, false)]);
+        assert_eq!(r, [("run|Chat", true, true), ("run|Nuvem", false, true), ("pasta|Notas.lnk", true, true), ("maquina-run|Driver", true, true), ("maquina-pasta|Geral.lnk", true, true)]);
+        assert_eq!(v.iter().map(|i| i.admin).collect::<Vec<_>>(), [false, false, false, true, true]);
         assert_eq!(v[0].comando, r#""C:\Chat\chat.exe" --min"#);
         assert_eq!(v[2].nome, "Notas");
         // Só conta como atrasado o que está desligado no Windows.
@@ -324,7 +379,14 @@ mod testes {
         let pasta = ["Notas.lnk".to_string()];
         assert_eq!(alvo(&f, "run|Chat", &pasta).unwrap(), (format!(r"{APROVADO}\Run"), "Chat".into()));
         assert_eq!(alvo(&f, "pasta|Notas.lnk", &pasta).unwrap().0, format!(r"{APROVADO}\StartupFolder"));
-        assert!(alvo(&f, "maquina|Driver", &pasta).unwrap_err().contains("administrador"));
+        assert!(alvo(&f, "maquina-run|Driver", &pasta).unwrap_err().contains("administrador"));
+        // Parte 2: os itens de todos os usuários.
+        let todos = ["Geral.lnk".to_string()];
+        assert_eq!(alvo_maquina(&f, "maquina-run|Driver", &todos).unwrap(), (format!(r"{APROVADO}\Run"), "Driver".into()));
+        assert_eq!(alvo_maquina(&f, "maquina-pasta|Geral.lnk", &todos).unwrap().0, format!(r"{APROVADO}\StartupFolder"));
+        assert!(alvo_maquina(&f, "maquina-run32|Driver", &todos).is_err());
+        assert!(alvo_maquina(&f, "run|Chat", &todos).is_err() && alvo_maquina(&f, r"maquina-run|..\x", &todos).is_err());
+        assert!(id_maquina_ok("maquina-run32|A") && !id_maquina_ok("maquina|A") && !id_maquina_ok("maquina-run|"));
         assert!(alvo(&f, "run|Sumiu", &pasta).is_err());
         assert!(alvo(&f, r"run|a\b", &pasta).is_err());
         assert!(alvo(&f, "outro|Chat", &pasta).is_err());
@@ -340,6 +402,6 @@ mod testes {
     #[test]
     fn inicializacao_tem_as_permissoes_da_e031() {
         let m = ponte::CATALOGO.modulos.get(MODULO).expect("módulo inicializacao no ponte.json");
-        assert_eq!((m.etapa.as_str(), m.permissoes.clone()), ("E031", vec!["sistema.ler".to_string(), "sistema.alterar".to_string()]));
+        assert_eq!((m.etapa.as_str(), m.permissoes.clone()), ("E031", vec!["sistema.ler".to_string(), "sistema.alterar".to_string(), "admin".to_string()]));
     }
 }

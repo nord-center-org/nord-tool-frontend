@@ -154,6 +154,7 @@ pub fn run() {
             inicializacao::inicializacao_listar,
             inicializacao::inicializacao_definir,
             inicializacao::inicializacao_atrasar,
+            inicializacao::inicializacao_definir_todos,
             ajustes::ajustes_listar,
             ajustes::ajustes_aplicar,
             ajustes::ajustes_desfazer,
