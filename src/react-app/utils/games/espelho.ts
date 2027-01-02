@@ -64,6 +64,15 @@ export interface VagaEspelho { nome: string; bot: string | null; avatar: unknown
 /** Início de partida: o que o celular precisa para montar o mesmo motor. */
 export interface PartidaEspelho { jogo: string; modo: string; cenario: string; vagas: VagaEspelho[]; eu: number; vitoriasParaVencer: number; numero: number; /** Tela compartilhada que inicia mostrando apenas o joystick. */ soControle?: boolean }
 
+/** A escolha explícita do aparelho não é substituída por um novo anúncio do host ao reconectar. */
+export function vistaInicialEspelho(partida: Pick<PartidaEspelho, "jogo" | "soControle">, escolha: boolean | null): boolean {
+  return partida.jogo === "arkanoid" || (escolha ?? !partida.soControle);
+}
+
+export function lerPreferenciaEspelho(valor: string | null): boolean | null {
+  return valor === "1" ? true : valor === "0" ? false : null;
+}
+
 /** Um quadro do jogo: número (para descartar quadros velhos fora de ordem), estado, eventos desde o último e meta. */
 export interface QuadroEspelho { n: number; s: unknown; ev: unknown[]; m: MetaEspelho }
 

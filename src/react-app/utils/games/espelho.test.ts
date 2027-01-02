@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { desserializar, lerPartida, lerQuadro, serializar } from "./espelho.ts";
+import { desserializar, lerPartida, lerQuadro, serializar, lerPreferenciaEspelho, vistaInicialEspelho } from "./espelho.ts";
 import { novaPartida, passo, type Estado } from "./bombas.ts";
 
 test("serializar/desserializar: Map, Set, funções e números estranhos", () => {
@@ -44,4 +44,14 @@ test("coop local pede joystick; partidas antigas continuam com espelho disponív
   assert.equal(lerPartida({ ...partida, soControle: true })?.soControle, true);
   assert.equal(lerPartida(partida)?.soControle, false);
   assert.equal(lerPartida({ ...partida, soControle: "true" })?.soControle, false);
+});
+
+test("reingresso respeita a escolha explícita de espelho, sem confundir padrão do host", () => {
+  const coop = { jogo: "bombas", soControle: true };
+  assert.equal(vistaInicialEspelho(coop, null), false);
+  assert.equal(vistaInicialEspelho(coop, lerPreferenciaEspelho("1")), true);
+  assert.equal(vistaInicialEspelho({ ...coop, soControle: false }, lerPreferenciaEspelho("0")), false);
+  assert.equal(vistaInicialEspelho({ ...coop, soControle: false }, null), true);
+  assert.equal(vistaInicialEspelho({ jogo: "arkanoid", soControle: true }, false), true);
+  assert.equal(lerPreferenciaEspelho("inválido"), null);
 });
