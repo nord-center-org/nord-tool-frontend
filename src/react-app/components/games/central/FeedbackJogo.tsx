@@ -73,7 +73,7 @@ export default function FeedbackJogo({ jogo, conta, lerResumo, descartarRelatori
         <div><dt>Fins observados / falhas</dt><dd>{relato.metricas.partidas} / {relato.metricas.quedas}</dd></div>
       </dl> : <p className="text-xs text-slate-400">Sem métricas disponíveis nesta sessão. As medições exigem uma versão identificada e o motor compatível.</p>}
       {relato.metricas && monitor && <div className="space-y-2 rounded-lg border border-white/10 p-2">
-        <p className="text-xs text-slate-300">Se desejar, envie apenas as métricas acima, sem a versão do build. O servidor usa sua sessão para limitar repetições e publica somente agregados de pelo menos cinco contas por lote, por até 24 horas.</p>
+        <p className="text-xs text-slate-300">Se desejar, envie apenas as métricas acima, sem a versão do build. Finalidade: melhorar o desempenho e a estabilidade. A sessão autenticada limita repetições com uma marca temporária; cada métrica opcional só aparece quando pelo menos cinco contas a mediram no lote. A janela do servidor dura até 24 horas; reinícios descartam tudo.</p>
         <button type="button" disabled={estadoEnvio === "enviando" || estadoEnvio === "enviado"}
           onClick={() => void enviarManual()} className="min-h-11 w-full rounded-lg bg-cyan-800 px-3 py-2 font-semibold text-white disabled:opacity-50">
           {estadoEnvio === "enviado" ? "Métricas enviadas" : estadoEnvio === "enviando" ? "Enviando…" : estadoEnvio === "falhou" ? "Tentar enviar novamente" : "Consentir e enviar métricas"}

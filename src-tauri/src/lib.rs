@@ -6,10 +6,12 @@ mod admin;
 mod ajustes;
 mod analisador;
 mod arquivos;
+mod autoclique;
 mod bandeja;
 mod cofre;
 mod desinstalador;
 mod desinstalador_residuos;
+mod energia;
 mod compactados;
 mod explorador;
 mod explorador_acoes;
@@ -28,6 +30,7 @@ mod monitores;
 mod projetos;
 mod velocidade;
 mod wifi;
+mod zonas;
 mod topo;
 
 pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
@@ -51,6 +54,8 @@ pub fn run() {
                             paleta::abrir(app);
                         } else if topo::e_do_topo(app, atalho) {
                             topo::alternar(app);
+                        } else if autoclique::e_do_autoclique(atalho) {
+                            autoclique::alternar(app);
                         } else {
                             bandeja::alternar(app);
                         }
@@ -140,7 +145,17 @@ pub fn run() {
             inicializacao::inicializacao_atrasar,
             ajustes::ajustes_listar,
             ajustes::ajustes_aplicar,
-            ajustes::ajustes_desfazer
+            ajustes::ajustes_desfazer,
+            zonas::zonas_janelas,
+            zonas::zonas_monitores,
+            zonas::zonas_aplicar,
+            energia::energia_ler,
+            energia::energia_plano,
+            energia::energia_nao_dormir,
+            autoclique::autoclique_estado,
+            autoclique::autoclique_configurar,
+            autoclique::autoclique_rodar,
+            autoclique::autoclique_atalho
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

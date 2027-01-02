@@ -209,3 +209,24 @@ commands.allow = ["inicializacao_listar", "inicializacao_definir", "inicializaca
 identifier = "allow-ajustes"
 description = "Lê e muda só os ajustes da lista fechada, todos da conta da pessoa (extensões, arquivos ocultos, anúncios, Bing na busca e privacidade), guardando o valor de antes para o desfazer."
 commands.allow = ["ajustes_listar", "ajustes_aplicar", "ajustes_desfazer"]
+
+# Zonas de janela, parte 1 (SPEC-40 E043): lista janelas e monitores e põe cada janela escolhida numa zona.
+
+[[permission]]
+identifier = "allow-zonas"
+description = "Lista as janelas abertas e as áreas úteis dos monitores e muda a posição e o tamanho só das janelas que a pessoa escolheu, conferindo antes que cada uma ainda é do mesmo programa."
+commands.allow = ["zonas_janelas", "zonas_monitores", "zonas_aplicar"]
+
+# Energia, parte 1 (SPEC-40 E057): planos de energia e "não dormir".
+
+[[permission]]
+identifier = "allow-energia"
+description = "Lista os planos de energia do Windows, troca o plano ativo por um da lista e liga ou desliga o pedido para o PC (e, se escolhido, a tela) não dormir, até desligar ou até o tempo escolhido."
+commands.allow = ["energia_ler", "energia_plano", "energia_nao_dormir"]
+
+# Auto-clique, parte 1 (SPEC-40 E061): clica onde o mouse está e liga e desliga pelo Ctrl+Alt+K.
+
+[[permission]]
+identifier = "allow-autoclique"
+description = "Guarda a configuração do auto-clique, liga e desliga os cliques no lugar do mouse e liga ou solta o atalho Ctrl+Alt+K."
+commands.allow = ["autoclique_estado", "autoclique_configurar", "autoclique_rodar", "autoclique_atalho"]

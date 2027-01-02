@@ -20,7 +20,7 @@ export default function PainelTelemetriaGames() {
   }
   return <section className="rounded-xl border border-white/10 bg-slate-900 p-4 text-slate-200">
     <h2 className="text-lg font-semibold">Desempenho dos jogos</h2>
-    <p className="text-xs text-slate-400">Relatos voluntários, médias das medianas enviadas e fins de partida observados. Lotes de ao menos cinco contas, janela volátil de até 24h e sem uso no ranking.</p>
+    <p className="text-xs text-slate-400">Relatos voluntários, médias das medianas enviadas e fins de partida observados. Lotes de ao menos cinco contas (por métrica opcional também), janela volátil de até 24h e sem uso no ranking.</p>
     <button type="button" onClick={() => void consultar()} disabled={estado === "carregando"} className="mt-3 min-h-11 rounded-xl bg-slate-700 px-4 text-sm font-semibold disabled:opacity-50">
       {estado === "carregando" ? "Consultando…" : "Consultar métricas"}
     </button>

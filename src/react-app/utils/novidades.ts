@@ -17,6 +17,27 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-auto-clique-windows",
+    data: "2027-01-02",
+    titulo: "Auto click no Windows",
+    texto: "No NordTool para Windows, o auto click clica sozinho onde o mouse estiver, com intervalo, botão e limite de cliques. O Ctrl+Alt+K começa e para de qualquer programa, e o canto de cima à esquerda da tela para na hora.",
+    onde: { rotulo: "Auto click", caminho: "/ferramentas/auto-click" },
+  },
+  {
+    id: "2027-01-02-energia",
+    data: "2027-01-02",
+    titulo: "Energia e não dormir",
+    texto: "No NordTool para Windows, troque o plano de energia e deixe o PC sem dormir por 30 minutos, algumas horas ou até desligar, com ou sem a tela acesa.",
+    onde: { rotulo: "Energia", caminho: "/ferramentas/energia" },
+  },
+  {
+    id: "2027-01-02-zonas-janela",
+    data: "2027-01-02",
+    titulo: "Zonas de janela",
+    texto: "No NordTool para Windows, escolha um desenho (metades, colunas ou quartos) e qual janela vai em cada zona, e ele arruma tudo no monitor escolhido.",
+    onde: { rotulo: "Zonas de janela", caminho: "/ferramentas/zonas-janela" },
+  },
+  {
     id: "2027-01-01-ajustes-windows",
     data: "2027-01-01",
     titulo: "Ajustes do Windows",
