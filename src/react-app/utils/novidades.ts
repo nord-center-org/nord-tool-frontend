@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-macros",
+    data: "2027-01-02",
+    titulo: "Gravador de macros",
+    texto: "No NordTool para Windows, grave cliques e atalhos, ajuste as esperas e repita quantas vezes quiser. Letras e números soltos não são gravados, e mexer no mouse para a repetição.",
+    onde: { rotulo: "Macros", caminho: "/ferramentas/macros" },
+  },
+  {
     id: "2027-01-02-auto-clique-pontos",
     data: "2027-01-02",
     titulo: "Auto click em pontos marcados",
