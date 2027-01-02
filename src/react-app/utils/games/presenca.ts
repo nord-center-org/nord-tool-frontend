@@ -24,3 +24,8 @@ export function mapaElenco(vagas:readonly VagaComIdentidade[]){
 export function pacoteParaVaga(v:VagaComIdentidade,conectados:ReadonlyMap<number,number>,d:unknown){
   return pertenceAVaga(v,conectados)?{t:"para",vaga:v.controle!,destinoUsuario:v.idRemoto!,d}:null;
 }
+
+/** Só o titular congelado numa partida pode receber a substituição temporária. */
+export function botTemporarioDaVaga(v:VagaComIdentidade,elenco:ReadonlyMap<number,number>|null,conectados:ReadonlyMap<number,number>){
+  return !!elenco&&pertenceAVaga(v,elenco)&&!pertenceAVaga(v,conectados);
+}

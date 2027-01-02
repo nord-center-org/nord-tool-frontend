@@ -1,4 +1,4 @@
-import { pertenceAVaga, entradaDaIdentidade, mapaElenco, pacoteParaVaga, vagaRedeValida, identidadeValida } from "@/react-app/utils/games/presenca";
+import { pertenceAVaga, entradaDaIdentidade, mapaElenco, pacoteParaVaga, vagaRedeValida, identidadeValida, botTemporarioDaVaga } from "@/react-app/utils/games/presenca";
 import "@/react-app/components/games/central/CentralGamesFixa.css";
 import { armazenamentoJogos, lerPreferenciasJogos, salvarPreferenciasJogos } from "@/react-app/utils/games/preferenciasJogos";
 import { sortearSerieFormula } from "@/react-app/utils/games/microSerie";
@@ -799,6 +799,7 @@ export default function GamesPage() {
     const proximaPistaFormula = serieFormula?.ordem[partida.numero];
     const proximoId = copaMista?.ordem[partida.numero];
     const proximoNome = proximoId ? jogosCopa.find(j => j.id === proximoId)?.nome : undefined;
+    const bombasComRemotos=partida.jogo==="bombas"&&partida.modo!=="campanha"&&partida.vagas.some(v=>!v.reserva&&vagaRedeValida(v.controle)&&identidadeValida(v.idRemoto));
     // O que todo jogo recebe: fim, celulares, Copa e o aviso de recorde/conquistas.
     const comuns = {
       vitoriasParaVencer: partida.vitorias,
@@ -810,8 +811,9 @@ export default function GamesPage() {
       onFim: aoTerminar,
       remotas: sala ? remotas : undefined,
       latencias,
-      slotsMotivo: (["cartas","naval","truco"].includes(partida.jogo) && partida.vagas.some(v => v.bot === null && !v.reserva && Number.isInteger(v.controle) && v.controle! >= 1 && v.controle! <= 7)) ? "Uma partida privada online não gera slot local, mesmo após a saída dos convidados." : copa || serieFormula ? "Os slots salvam uma partida avulsa, não a sequência da Copa." : undefined,
-      slotsBloqueados: sala ? sala.estado !== "conectado" || sala.jogadores.some(j=>j.vaga>0&&j.conectado) : undefined,
+      slotsMotivo: bombasComRemotos ? "O Bombardeio mantém as vagas remotas mesmo desconectadas; não salva esse estado em slot local." : (["cartas","naval","truco"].includes(partida.jogo) && partida.vagas.some(v => v.bot === null && !v.reserva && Number.isInteger(v.controle) && v.controle! >= 1 && v.controle! <= 7)) ? "Uma partida privada online não gera slot local, mesmo após a saída dos convidados." : copa || serieFormula ? "Os slots salvam uma partida avulsa, não a sequência da Copa." : undefined,
+      botTemporario: (i:number) => { const v=partida.vagas[i];return partida.jogo==="bombas"&&partida.modo!=="campanha"&&!!v&&botTemporarioDaVaga(v,elencoRede.current,conectadosEspelho.current); },
+      slotsBloqueados: bombasComRemotos ? true : sala ? sala.estado !== "conectado" || sala.jogadores.some(j=>j.vaga>0&&j.conectado) : undefined,
       onFase: (f: FaseBombas) => paraTodos({ k: "fase", fase: f }),
       onQuadros: sala ? (q: { n: number; eventos: unknown[]; meta: MetaEspelho; quadro: (i: number) => unknown }) => {
         partida.vagas.forEach((v, i) => { if (v.controle !== undefined&&pertenceAVaga(v,conectadosEspelho.current)) transmissor.current?.quadro(v.controle, { n: q.n, s: q.quadro(i), ev: q.eventos, m: q.meta },3,v.idRemoto); });

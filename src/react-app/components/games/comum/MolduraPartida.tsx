@@ -69,6 +69,8 @@ export interface GanchosMotor {
   morte(indice: number): void;
   jogarDomino?(acao: import("@/react-app/utils/games/sala").ComandoDomino): void;
   entradaAtiva?(): boolean;
+  /** Presença autenticada de vaga remota congelada; motores aderem individualmente. */
+  botTemporario?(indice: number): boolean;
   direcaoVisual?(): import("@/react-app/utils/games/bombas").Direcao | null | undefined;
   acessibilidade?(): { movimento: boolean; flash: boolean };
   /** Vibração curta para quem está na tela (ex.: pegou item). */
@@ -96,6 +98,7 @@ interface Props {
   acaoFim?: { rotulo: string; aoClicar: () => void };
   subtitulo?: string;
   remotas?: EntradasRemotas;
+  botTemporario?: (indice: number) => boolean;
   latencias?: readonly LeituraLatencia[];
   /** O host pode retomar um slot somente antes de outros jogadores conectarem. */
   slotsBloqueados?: boolean;
@@ -130,7 +133,7 @@ interface Props {
 /** Moldura comum das partidas: placar, contagem, rodadas, pausa, fim e controles (teclado, toque e celulares). */
 export default function MolduraPartida({
   titulo, modoRotulo, detalhe, vagas, vitoriasParaVencer, botoes, ajudaTeclado, bpm = 128, criarMotor, onSair, onFim, avisoFim, acaoFim,
-  subtitulo, remotas, slotsBloqueados, slotsMotivo, latencias = [], onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
+  subtitulo, remotas, botTemporario, slotsBloqueados, slotsMotivo, latencias = [], onFase, onMorte, onPrivado, onQuadros, textosSolo = { venceu: "🏆 Desafio cumprido!", perdeu: "Não foi dessa vez!" },
   guia, guiaInicial = false, onGuiaFechado, onCoopLocal, cooperativoContinuo = false, umaRodada = false, telaLimpa = false, placarSobreposto = false, contagemNoMotor = false, controlesNaMesa = false, ajusteVideoExtra,
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
@@ -191,6 +194,7 @@ export default function MolduraPartida({
   const onQuadrosRef = useRef(onQuadros);
   onQuadrosRef.current = onQuadros;
   const contagemRef = useRef(3);
+  const botTemporarioRef=useRef(botTemporario);botTemporarioRef.current=botTemporario;
   const criarRef = useRef(criarMotor);
   criarRef.current = criarMotor;
   const local = useMemo(() => vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined), [vagas]);
@@ -237,6 +241,7 @@ export default function MolduraPartida({
       morte: i => { if (vibracaoConta.current) vibrarVagaLocal(vagasVibracao.current[i], i === local, [60, 40, 120]); onMorteRef.current?.(i); },
       vibrarLocal: (i, p) => { if (vibracaoConta.current) vibrarVagaLocal(vagasVibracao.current[i], i === local, p); },
       privado: (i, d) => onPrivadoRef.current?.(i, d),
+      botTemporario: i => botTemporarioRef.current?.(i) === true,
       acessibilidade,
       entradaAtiva: () => faseRef.current === "jogando" && !pausadoRef.current && !guiaAbertoRef.current && !suspensoPorAjustes(),
     });

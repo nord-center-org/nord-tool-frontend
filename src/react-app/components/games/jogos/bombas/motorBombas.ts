@@ -1,3 +1,4 @@
+import { aplicarBotTemporarioBombas } from "@/react-app/utils/games/botTemporarioBombas";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import { nomeDaVagaJogo, nomeCompactoVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { NOME_BOMBAS } from "@/react-app/utils/games/nomeBombas";
@@ -196,7 +197,10 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         const etapa = e.campanha.etapa;
         passoCampanha(e, entradas);
         if (e.campanha.etapa !== etapa) { try { localStorage.setItem("nord-bombas-checkpoint-v1", String(e.campanha.etapa)); } catch { /* sem armazenamento */ } anteriores = e.jogadores.map(j => ({ x: j.x, y: j.y })); }
-      } else passo(e, entradas);
+      } else {
+        aplicarBotTemporarioBombas(e.jogadores,vagas,entradas,ganchos.botTemporario);
+        passo(e, entradas);
+      }
       tratarEventos(e, e.eventos);
       if (!demonstracao && pendentes.length < 400) pendentes.push(...e.eventos);
       if (e.duracao - e.passo === 10 * PASSOS_POR_SEGUNDO && e.modo === "moedas") tocar(() => som.acelerarMusica(175));
