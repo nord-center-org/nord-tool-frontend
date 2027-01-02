@@ -224,7 +224,7 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
       }
     },
     reiniciar() { limparFlashes(); faiscas = []; chaveMapa = ""; movimentoRevanche.fill(undefined); bombas.forEach(b => { b.grupo.visible = false; bombasLivres.push(b); }); bombas.clear(); },
-    desenhar(e: Estado, anteriores: { x: number; y: number }[], alfa: number, dt: number, fase: FasePartida, vencedor: number | null, reduzir: boolean) {
+    desenhar(e: Estado, anteriores: { x: number; y: number }[], alfa: number, dt: number, fase: FasePartida, vencedor: number | null, reduzir: boolean, reduzirFlash = false) {
       if (desmontado || nord.contextoPerdido()) { tela.style.display="none"; return false; }
       tempo += dt; qualidade.registrar(dt*1000,!document.hidden);
       const box = caixa.getBoundingClientRect();
@@ -358,7 +358,7 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
       faiscas.forEach((p, i) => { const s = 0.065 * p.vida / p.total; instanciar(particulas, i, p.x, p.y, p.z, s, s, s); });
       particulas.instanceMatrix.needsUpdate = true;
       let ativos=0;
-      for(const f of flashes){f.restante=Math.max(0,f.restante-Math.max(0,Math.min(dt,.25)));f.luz.intensity=reduzir||nivel==="baixa"?0:luzExplosaoBombardeio(f.restante,f.tamanho);if(f.luz.intensity>0)ativos++;}
+      for(const f of flashes){f.restante=Math.max(0,f.restante-Math.max(0,Math.min(dt,.25)));f.luz.intensity=reduzirFlash||reduzir||nivel==="baixa"?0:luzExplosaoBombardeio(f.restante,f.tamanho);if(f.luz.intensity>0)ativos++;}
       tela.dataset.flashes=String(ativos);
       const ok=!renderer.getContext().isContextLost()&&pos.desenhar();
       tela.style.display=ok?"block":"none";return ok;

@@ -8,9 +8,12 @@ import HudVagasNord from "./HudVagasNord";
 import Avatar from "@/react-app/components/avatar/Avatar";
 import type { AvatarConfig } from "@/react-app/utils/avatar";
 import type { Dificuldade, Entrada } from "@/react-app/utils/games/bombas";
+import { corDaVaga, simboloDaVaga } from "@/react-app/utils/games/preferenciasGames";
 import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import type { EntradasRemotas, MaoPrivada } from "@/react-app/utils/games/sala";
 import type { MetaEspelho } from "@/react-app/utils/games/espelho";
+import { usePerfilJogo, useAplicarAudioJogo } from "../entrada/usePerfilJogo";
+import { AjustesAudioJogo, AjustesAcessibilidadeJogo } from "../entrada/AjustesPerfilJogo";
 import { useAcessibilidadeMotor } from "./useAcessibilidadeMotor";
 import { ContextoMonitorLocal } from "./ContextoMonitorLocal";
 import { iniciarLaco } from "../motor2d/laco";
@@ -135,11 +138,15 @@ export default function MolduraPartida({
   const [contagem, setContagem] = useState(3);
   const [pausado, setPausado] = useState(false);
   const pausadoRef = useRef(false);
-  const [mudo, setMudo] = useState(() => {
-    try { return localStorage.getItem("@NordGames:arena:mudo") === "true"; }
-    catch { return som.mudo; }
-  });
-  useEffect(() => { som.definirMudo(mudo); }, [mudo]);
+  const { perfil, mudar } = usePerfilJogo();
+  const { mudo, escala: tamanho } = perfil.medidas;
+  useAplicarAudioJogo(perfil);
+  const vibracaoConta = useRef(perfil.preferencias.vibracao); vibracaoConta.current = perfil.preferencias.vibracao;
+  const setMudo = (valor: boolean) => {
+    mudar({ medidas: { mudo: valor } });
+    som.definirMudo(valor);
+    if (!valor && faseRef.current === "jogando" && !pausadoRef.current && bpm > 0) som.tocarMusica(bpm);
+  };
   const [placar, setPlacar] = useState<InfoPlacar | null>(null);
   const [vitorias, setVitorias] = useState<number[]>(() => vagas.map(() => 0));
   const vitoriasRef = useRef<number[]>(vagas.map(() => 0));
@@ -165,22 +172,8 @@ export default function MolduraPartida({
   redeProtegidaRef.current=redeProtegida;
   const suspensoPorAjustes=useCallback(()=>!redeProtegidaRef.current&&!!ajustes.current?.open,[]);
   const abrirAjustes=()=>{setAbaAjustes("sistema");ajustes.current?.showModal();};
-  const [tamanho, setTamanho] = useState(() => {
-    try {
-      const valor = Number(localStorage.getItem("@NordGames:arena:tamanho") ?? "100");
-      return [65, 85, 100].includes(valor) ? valor : 100;
-    } catch { return 100; }
-  });
-  const [volume, setVolume] = useState(() => {
-    try {
-      const valor = Number(localStorage.getItem("@NordGames:arena:volume") ?? "100");
-      return Number.isFinite(valor) && valor >= 0 && valor <= 100 ? valor : 100;
-    } catch { return 100; }
-  });
-  useEffect(() => { som.definirVolume(volume / 100); }, [volume]);
   const mudarMedida = (tipo: "tamanho" | "volume", valor: number) => {
-    if (tipo === "tamanho") setTamanho(valor); else setVolume(valor);
-    try { localStorage.setItem(`@NordGames:arena:${tipo}`, String(valor)); } catch { /* vale nesta sessão */ }
+    mudar({ medidas: tipo === "tamanho" ? { escala: valor === 65 || valor === 85 ? valor : 100 } : { volume: valor } });
   };
   const onFimRef = useRef(onFim);
   onFimRef.current = onFim;
@@ -236,8 +229,8 @@ export default function MolduraPartida({
     if (!el) return;
     retomadaDeSlot.current=false;
     const m = criarRef.current(el, {
-      morte: i => { if (i === local) vibrar([60, 40, 120]); onMorteRef.current?.(i); },
-      vibrarLocal: (i, p) => { if (i === local) vibrar(p); },
+      morte: i => { if (i === local && vibracaoConta.current) vibrar([60, 40, 120]); onMorteRef.current?.(i); },
+      vibrarLocal: (i, p) => { if (i === local && vibracaoConta.current) vibrar(p); },
       privado: (i, d) => onPrivadoRef.current?.(i, d),
       acessibilidade,
       entradaAtiva: () => faseRef.current === "jogando" && !pausadoRef.current && !guiaAbertoRef.current && !suspensoPorAjustes(),
@@ -417,7 +410,7 @@ export default function MolduraPartida({
         <span className={`rounded-xl px-3 py-1.5 font-mono text-lg font-black tabular-nums ${placar?.alerta ? "animate-pulse bg-red-600" : "bg-white/10"}`} aria-label="Tempo restante">{tempo}</span>
         <div className="col-span-3 flex justify-end gap-1 sm:col-span-1 sm:gap-2">
         {guia && <button type="button" onClick={() => setGuiaAberto(true)} aria-label="Como jogar" className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-xl bg-white/10 p-2 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300"><BookOpen className="h-5 w-5" /></button>}
-        <button type="button" onClick={() => { som.definirMudo(!mudo); setMudo(!mudo); try { localStorage.setItem("@NordGames:arena:mudo", String(!mudo)); } catch { /* vale nesta visita */ } if (mudo && fase === "jogando" && bpm > 0) som.tocarMusica(bpm); }} aria-label={mudo ? "Ligar som" : "Desligar som"} className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-xl bg-white/10 p-2 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300">
+        <button type="button" onClick={() => setMudo(!mudo)} aria-label={mudo ? "Ligar som" : "Desligar som"} className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-xl bg-white/10 p-2 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-cyan-300">
           {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
         <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog" title="Configurações do jogo"
@@ -430,17 +423,17 @@ export default function MolduraPartida({
       </header>
 
       <div className="flex shrink-0 px-2 pb-1 sm:px-3">
-        <HudVagasNord vagas={vagas} placar={placar?.jogadores} vitorias={vitorias} mostrarVitorias={!solo && !cooperativoContinuo} avatares />
+        <HudVagasNord vagas={vagas} placar={placar?.jogadores} vitorias={vitorias} mostrarVitorias={!solo && !cooperativoContinuo} preferencias={perfil.preferencias} avatares />
       </div></>}
       {telaLimpa && <button type="button" aria-label="Configurações do jogo" aria-haspopup="dialog"
         onClick={abrirAjustes}
         className="absolute right-3 top-[max(.75rem,env(safe-area-inset-top))] z-20 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-slate-950/55 text-white hover:bg-slate-900 focus-visible:ring-2 focus-visible:ring-rose-300">
         <Settings className="h-5 w-5" aria-hidden />
       </button>}
-      {telaLimpa && placarSobreposto && <div data-games-placar className="pointer-events-none absolute left-2 right-16 top-[max(.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-1 text-xs">
+      {telaLimpa && placarSobreposto && <div data-games-placar className={`pointer-events-none absolute left-2 right-16 top-[max(.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-1 ${perfil.preferencias.textoGrande ? "text-sm" : "text-xs"}`}>
         <span className="rounded-md bg-slate-950/80 px-2 py-1 font-mono font-bold tabular-nums" aria-label="Tempo restante">{tempo}</span>
-        {placar?.jogadores.map((j, i) => j?.texto && <span key={i} className="rounded-md bg-slate-950/80 px-2 py-1 font-semibold" style={{ borderBottom: "2px solid " + CORES_JOGADORES[i] }}>
-          {nomeDaVagaJogo(vagas,i)}: {j.texto}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}
+        {placar?.jogadores.map((j, i) => j?.texto && <span key={i} className="rounded-md bg-slate-950/80 px-2 py-1 font-semibold" style={{ borderBottom: "2px solid " + (perfil.preferencias.daltonismo === "nenhum" ? CORES_JOGADORES[i] : corDaVaga(i, perfil.preferencias)) }}>
+          {perfil.preferencias.daltonismo !== "nenhum" && <span aria-hidden>{simboloDaVaga(i)} </span>}{nomeDaVagaJogo(vagas,i)}: {j.texto}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}
         </span>)}
       </div>}
       <div data-joystick-campo tabIndex={0} aria-label="Campo do jogo" role="region"
@@ -448,7 +441,7 @@ export default function MolduraPartida({
         className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-300 ${telaLimpa ? "" : "px-2"}`}>
         <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: `${tamanho}%`, height: `${tamanho}%` }} />
         <VinculosLocais vagas={vagas} />
-        {flutuante && !pausado && !guiaAberto && (fase === "contagem" || fase === "jogando") && <div className="pointer-events-none absolute inset-0 z-[9]"><ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto dormindo={!toque} /></div>}
+        {flutuante && !pausado && !guiaAberto && (fase === "contagem" || fase === "jogando") && <div className="pointer-events-none absolute inset-0 z-[9]"><ControleVirtual vibracaoConta={perfil.preferencias.vibracao} controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto dormindo={!toque} /></div>}
         {fase === "contagem" && !contagemNoMotor && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <span key={contagem} className="animate-[ping_0.7s_ease-out] text-8xl font-black drop-shadow-[0_6px_0_rgba(0,0,0,.6)]">{contagem > 0 ? contagem : "JÁ!"}</span>
@@ -516,11 +509,11 @@ export default function MolduraPartida({
       </div>
 
       {controlesNaMesa || flutuante ? null : telaLimpa ? (local >= 0 && toque && <div className="pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-[9]">
-        <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
+        <ControleVirtual vibracaoConta={perfil.preferencias.vibracao} controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
       </div>) : local < 0 ? (
         <p className="px-4 py-2 text-center text-xs text-white/50">Todos jogam pelos celulares · Esc pausa</p>
       ) : toque ? (
-        <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
+        <ControleVirtual vibracaoConta={perfil.preferencias.vibracao} controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
       ) : (
         <p className="px-4 py-2 text-center text-xs text-white/50">{ajudaTeclado}</p>
       )}
@@ -546,14 +539,12 @@ export default function MolduraPartida({
               <p className="text-white/70">{remotas?"Sala ativa. As preferências valem só nesta tela.":"Esta partida está no modo local."}</p>
               {!remotas&&onCoopLocal&&<button type="button" onClick={()=>{ajustes.current?.close();onCoopLocal();}} className="rounded-lg bg-white/15 px-3 py-2">Configurar celulares como controle</button>}
             </section>}
-            {abaAjustes==="audio"&&<section className="space-y-3 rounded-xl bg-white/5 p-3">
-              <label className="block">Volume · {volume}%<input className="block w-full accent-cyan-300" type="range" min="0" max="100" step="5" value={volume} onChange={e=>mudarMedida("volume",Number(e.target.value))}/></label>
-              <label className="flex gap-2"><input type="checkbox" checked={mudo} onChange={e=>{setMudo(e.target.checked);try{localStorage.setItem("@NordGames:arena:mudo",String(e.target.checked));}catch{/* só nesta sessão */}}}/>Silenciar</label>
-            </section>}
+            {abaAjustes==="audio"&&<AjustesAudioJogo perfil={perfil} mudar={parte => { if (parte.medidas?.mudo !== undefined) setMudo(parte.medidas.mudo); else mudar(parte); }} />}
             {abaAjustes==="video"&&<label className="grid gap-2">Escala da tela<select className="rounded-lg bg-slate-900 p-2 ring-1 ring-white/15" value={tamanho} onChange={e=>mudarMedida("tamanho",Number(e.target.value))}>
               <option value={100}>Preencher área disponível</option><option value={85}>85%</option><option value={65}>65%</option>
             </select></label>}
             {abaAjustes==="video"&&<SeletorQualidadeNordRender/>}
+            {abaAjustes==="video"&&<AjustesAcessibilidadeJogo perfil={perfil} mudar={mudar}/>}
             {abaAjustes==="video"&&ajusteVideoExtra}
             {(abaAjustes==="controles"||abaAjustes==="toque")&&<>
               {abaAjustes==="controles"&&<p className="text-xs text-white/70">{ajudaTeclado}</p>}

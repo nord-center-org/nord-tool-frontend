@@ -5,7 +5,8 @@ import {
 } from "@/react-app/utils/games/configControles";
 import { carregarAdaptadorGamepad, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
 import { AbasEmulador, type AbaEmulador } from "./AbasEmulador";
-import { som } from "../audio/sintetizador";
+import { usePerfilJogo, useAplicarAudioJogo } from "./usePerfilJogo";
+import { AjustesAudioJogo, AjustesAcessibilidadeJogo } from "./AjustesPerfilJogo";
 import { useConfigControles } from "./useConfigControles";
 import SeletorQualidadeNordRender from "../render/SeletorQualidadeNordRender";
 
@@ -70,11 +71,9 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
 }) {
   const [aba,setAba]=useState<AbaEmulador>(acoesGerais?"sistema":soToque?"toque":"controles");
   const selecionada=abaEmbutida??aba;
-  const ler=(chave:string)=>{try{return localStorage.getItem("@NordGames:arena:"+chave);}catch{return null;}};
-  const salvar=(chave:string,valor:number|boolean)=>{try{localStorage.setItem("@NordGames:arena:"+chave,String(valor));}catch{/* preferências só nesta sessão */}};
-  const [volume,setVolume]=useState(()=>Math.max(0,Math.min(100,Number(ler("volume")??100)||0)));
-  const [mudo,setMudo]=useState(()=>ler("mudo")==="true");
-  const [tamanho,setTamanho]=useState(()=>Number(ler("tamanho")??100));
+  const { perfil, mudar: mudarPerfil } = usePerfilJogo();
+  useAplicarAudioJogo(perfil);
+  const tamanho = perfil.medidas.escala;
   const cfg = useConfigControles();
   const [ouvindo, setOuvindo] = useState<AcaoControle | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
@@ -99,14 +98,12 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
     {selecionada==="sistema" && <section className="space-y-3"><p className="text-sm text-slate-400">Preferências gerais do Nord Games neste aparelho.</p>{acoesGerais}</section>}
     {selecionada==="video" && <SeletorQualidadeNordRender/>}
     {selecionada==="video" && <label className="grid gap-2 text-sm">Escala dos jogos Nord Games
-      <select className="rounded-xl border border-white/10 bg-slate-900 p-3" value={tamanho} onChange={e=>{const v=Number(e.target.value);setTamanho(v);salvar("tamanho",v);}}>
+      <select className="rounded-xl border border-white/10 bg-slate-900 p-3" value={tamanho} onChange={e=>{const v=Number(e.target.value);mudarPerfil({medidas:{escala:v===65||v===85?v:100}});}}>
         <option value={100}>Preencher tela</option><option value={85}>85%</option><option value={65}>65%</option>
       </select>
     </label>}
-    {selecionada==="audio" && <section className="space-y-3">
-      <label className="block text-sm">Volume · {volume}%<input type="range" className="block w-full accent-cyan-300" min="0" max="100" value={volume} onChange={e=>{const v=Number(e.target.value);setVolume(v);salvar("volume",v);som.definirVolume(v/100);}} /></label>
-      <Chave rotulo="Silenciar" valor={mudo} aoMudar={v=>{setMudo(v);salvar("mudo",v);som.definirMudo(v);}} />
-    </section>}
+    {selecionada==="audio" && <AjustesAudioJogo perfil={perfil} mudar={mudarPerfil}/>}
+    {selecionada==="video" && <AjustesAcessibilidadeJogo perfil={perfil} mudar={mudarPerfil}/>}
     {selecionada==="slots" && <p className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">Abra um jogo e escolha <strong>Saves</strong> na engrenagem para ver os slots disponíveis.</p>}
     {selecionada==="toque" &&
         <Secao icone={<Smartphone className="h-4 w-4" />} titulo="Controle na tela (toque)">
@@ -129,7 +126,7 @@ export default function PainelControles({ onFechar, soToque = false, acoesGerais
             opcoes={[{ v: "p", r: "Pequeno" }, { v: "m", r: "Médio" }, { v: "g", r: "Grande" }]} />
           <div className="flex flex-wrap gap-4 pt-1">
             <Chave rotulo="Canhoto (direcional à direita)" valor={cfg.canhoto} aoMudar={v => mudar({ canhoto: v })} />
-            <Chave rotulo="Vibrar" valor={cfg.vibrar} aoMudar={v => mudar({ vibrar: v })} />
+            <Chave rotulo="Vibração do aparelho" valor={cfg.vibrar} aoMudar={v => mudar({ vibrar: v })} />
           </div>
         </Secao>}
 
