@@ -1,3 +1,4 @@
+import { entradaAtual } from "@/react-app/utils/games/entradaAtiva";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import "./toqueUno.css";
 import type { Entrada } from "@/react-app/utils/games/bombas";
@@ -553,12 +554,22 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           }
         });
         if (minhaVez && fase === "jogando") {
-          ctx.fillStyle = "#fef3c7"; ctx.font = "800 15px system-ui, sans-serif"; ctx.textAlign = "center";
-          const dica = e.etapa === "cor" ? "Escolha a cor: ←/→ e Espaço"
-            : e.etapa === "comprada" ? "Espaço joga a carta comprada · X passa"
-            : e.acumulado > 0 ? `+${e.acumulado}: jogue +2/+4 ou X para comprar tudo`
-            : "←/→ escolhe · Espaço joga · X compra · ↑ avisa a última carta";
-          ctx.fillText(dica, w / 2, y0 - mw * 0.55);
+          ctx.fillStyle = "#fef3c7"; ctx.font = w < 500 ? "800 13px system-ui, sans-serif" : "800 15px system-ui, sans-serif"; ctx.textAlign = "center";
+          const entrada = entradaAtual() ?? (navigator.maxTouchPoints > 0 ? "touch" : "desktop");
+          const toque = entrada === "touch" && toqueDireto;
+          const jogar = entrada === "gamepad" ? "A" : w < 500 ? "Z" : "Espaço";
+          const comprar = entrada === "gamepad" ? "B" : "X";
+          const dica = toque
+            ? e.etapa === "cor" ? "Toque na cor"
+              : e.etapa === "comprada" ? "Toque na carta comprada ou Passar"
+              : e.acumulado > 0 ? `+${e.acumulado}: jogue +2/+4 ou toque em Comprar`
+              : "Toque na carta · Jogar · Comprar · Última!"
+            : e.etapa === "cor" ? `Escolha a cor: ←/→ e ${jogar}`
+              : e.etapa === "comprada" ? `${jogar} joga a carta comprada · ${comprar} passa`
+              : e.acumulado > 0 ? `+${e.acumulado}: jogue +2/+4 ou ${comprar} para comprar tudo`
+              : w < 500 ? `←/→ escolhe · ${jogar} joga · ${comprar} compra · ↑ avisa`
+              : `←/→ escolhe · ${jogar} joga · ${comprar} compra · ↑ avisa a última carta`;
+          ctx.fillText(dica, w / 2, y0 - mw * 0.55, Math.max(1, w - 24));
         }
       }
       // Escolha da cor do coringa (para todos verem).

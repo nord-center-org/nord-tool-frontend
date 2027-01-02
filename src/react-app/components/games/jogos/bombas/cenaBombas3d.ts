@@ -2,6 +2,7 @@ import { criarNordRender } from "../../render/nordRender";
 import { ControleQualidade, chaveAparelho, PERFIS, type NivelQualidade } from "../../render/qualidadeNordRender";
 import { criarPosNordRender } from "../../render/posNordRender";
 import { CLIMAS_BOMBARDEIO, FLASH_BOMBARDEIO_DURACAO, FUNDO_BOMBARDEIO_TAM, luzExplosaoBombardeio, pixelsClimaBombardeio } from "./luzBombardeio";
+import { nomeCompactoVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { NOME_BOMBAS } from "@/react-app/utils/games/nomeBombas";
 import { criarMontariaBombas3d } from "./montariaBombas3d";
 import { posicaoRevanche } from "@/react-app/utils/games/bombas";
@@ -68,17 +69,26 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
   const personagens = vagas.map((v, i) => {
     const avatar = criarAvatarBombas3d(v.avatar, CORES_JOGADORES[i % 8]); cena.add(avatar.grupo); return avatar;
   });
-  function etiqueta(texto: string, cor: string) {
-    const c = document.createElement("canvas"); c.width = 128; c.height = 64;
+  function pintarEtiqueta(c: HTMLCanvasElement, texto: string, cor: string) {
     const ctx = c.getContext("2d")!;
+    ctx.clearRect(0, 0, c.width, c.height);
     ctx.fillStyle = "#122334"; ctx.beginPath(); ctx.roundRect(4, 3, 120, 56, 18); ctx.fill();
     ctx.strokeStyle = cor; ctx.lineWidth = 4; ctx.stroke();
-    ctx.fillStyle = "#ffffff"; ctx.font = "900 37px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(texto, 64, 31);
+    ctx.fillStyle = "#ffffff"; ctx.font = "900 37px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; const tamanho = Math.max(17, Math.min(37, Math.floor(37 * 112 / Math.max(1, ctx.measureText(texto).width))));
+    ctx.font = `900 ${tamanho}px system-ui`; ctx.fillText(texto, 64, 31, 112);
+  }
+  function etiqueta(texto: string, cor: string) {
+    const c = document.createElement("canvas"); c.width = 128; c.height = 64;
+    pintarEtiqueta(c, texto, cor);
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; texturas.push(tx);
     const mat = new THREE.SpriteMaterial({ map: tx, depthTest: false }); materiais.push(mat);
     const sp = new THREE.Sprite(mat); sp.scale.set(0.5, 0.25, 1); return sp;
   }
-  personagens.forEach((p, i) => { const sp = etiqueta(`P${i + 1}`, CORES_JOGADORES[i % 8]); sp.position.y = 1.72; p.grupo.add(sp); });
+  const nomes = vagas.map((_, i) => nomeCompactoVagaJogo(vagas, i));
+  const etiquetasJogadores = personagens.map((p, i) => {
+    const sp = etiqueta(nomes[i], CORES_JOGADORES[i % 8]);
+    sp.position.y = 1.92; sp.scale.set(0.92, 0.46, 1); p.grupo.add(sp); return sp;
+  });
   const montarias = vagas.map(() => { const m = criarMontariaBombas3d(); cena.add(m.grupo); return m; });
   const configuracoes = vagas.map(v => JSON.stringify(v.avatar));
   type MovimentoRevanche = { x: number; y: number; angulo: number; curva: number; fase: number; bomba?: number };
@@ -230,9 +240,16 @@ export function criarCenaBombas3d(caixa: HTMLDivElement, vagas: VagaJogo[]) {
         const j = e.jogadores[i]; if (!j) return;
         const configuracao = JSON.stringify(vagas[i].avatar);
         if (configuracao !== configuracoes[i]) {
+          p.grupo.remove(etiquetasJogadores[i]);
           cena.remove(p.grupo); p.destruir();
           p = criarAvatarBombas3d(vagas[i].avatar, CORES_JOGADORES[i % 8]); personagens[i] = p;
-          const sp = etiqueta(`P${i + 1}`, CORES_JOGADORES[i % 8]); sp.position.y = 1.72; p.grupo.add(sp); cena.add(p.grupo); configuracoes[i] = configuracao;
+          p.grupo.add(etiquetasJogadores[i]); cena.add(p.grupo); configuracoes[i] = configuracao;
+        }
+        const nome = nomeCompactoVagaJogo(vagas, i);
+        if (nome !== nomes[i]) {
+          const mapa = etiquetasJogadores[i].material.map;
+          if (mapa) { pintarEtiqueta(mapa.image as HTMLCanvasElement, nome, CORES_JOGADORES[i % 8]); mapa.needsUpdate = true; }
+          nomes[i] = nome;
         }
         const ant = anteriores[i] ?? j, a = fase === "jogando" ? alfa : 1;
         const venceu = fase !== "jogando" && fase !== "contagem" && (e.timeVencedor !== null ? e.timeVencedor === j.time : vencedor === i);

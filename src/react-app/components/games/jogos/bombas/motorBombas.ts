@@ -1,4 +1,5 @@
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
+import { nomeDaVagaJogo, nomeCompactoVagaJogo } from "@/react-app/utils/games/nomesPartida";
 import { NOME_BOMBAS } from "@/react-app/utils/games/nomeBombas";
 import { novaCampanha, passoCampanha, entrarCampanha, ETAPAS_CAMPANHA } from "@/react-app/utils/games/campanhaBombas";
 import { posicaoRevanche, type ModoBombas } from "@/react-app/utils/games/bombas";
@@ -33,7 +34,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   hud.className = "pointer-events-none absolute inset-x-3 top-1 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-white/10 bg-slate-900/95 px-3 py-2 text-[11px] text-slate-200 sm:inset-x-6 sm:text-xs";
   const objetivo = document.createElement("span"), equipamento = document.createElement("span"), relogio = document.createElement("span");
   objetivo.className = "font-bold text-amber-200";
-  equipamento.className = "font-mono text-cyan-100";
+  equipamento.className = "min-w-0 max-w-full break-words font-mono text-cyan-100";
   hud.className += " max-w-[calc(100%-4.5rem)]";
   relogio.className = "font-mono tabular-nums text-white/90";
   relogio.setAttribute("aria-label", "Tempo restante");
@@ -67,9 +68,9 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
       ? e.modo === "moedas" ? `MISSÃO · ${e.jogadores[0].moedas}/${META_MOEDAS_SOLO} moedas` : `MISSÃO · ${caixas} caixas restantes`
       : e.modo === "moedas" ? "COLETE · Mais moedas até o fim do tempo" : `${e.modo === "times" ? "TIMES · Proteja seus aliados" : "ARENA · Último de pé"} · ${vivos}/${e.jogadores.length} em jogo`;
     const j = e.jogadores[indiceHud];
-    equipamento.textContent = !j ? "A cor e o número identificam cada jogador" : !j.vivo
-      ? e.modo === "moedas" ? `P${j.id + 1} · Retorno em ${Math.max(0, Math.ceil((j.respawnEm - e.passo) / PASSOS_POR_SEGUNDO))}s` : `P${j.id + 1} · Acompanhe a rodada`
-      : `P${j.id + 1} · ${Math.max(0, j.bombas - e.bombas.filter(b => b.dono === j.id).length)}/${j.bombas} bombas · alcance ${j.fogo}${j.chute ? " · Chute" : ""}${j.detonador ? " · B: detonar" : j.luva ? " · B: arremessar" : ""}${j.escudo ? " · Escudo" : ""}${j.maldicao ? ` · Maldição ${Math.ceil((j.maldicaoAte - e.passo) / PASSOS_POR_SEGUNDO)}s` : ""}`;
+    equipamento.textContent = !j ? "A cor e o nome identificam cada jogador" : !j.vivo
+      ? e.modo === "moedas" ? `${nomeDaVagaJogo(vagas, j.id)} · Retorno em ${Math.max(0, Math.ceil((j.respawnEm - e.passo) / PASSOS_POR_SEGUNDO))}s` : `${nomeDaVagaJogo(vagas, j.id)} · Acompanhe a rodada`
+      : `${nomeDaVagaJogo(vagas, j.id)} · ${Math.max(0, j.bombas - e.bombas.filter(b => b.dono === j.id).length)}/${j.bombas} bombas · alcance ${j.fogo}${j.chute ? " · Chute" : ""}${j.detonador ? " · B: detonar" : j.luva ? " · B: arremessar" : ""}${j.escudo ? " · Escudo" : ""}${j.maldicao ? ` · Maldição ${Math.ceil((j.maldicaoAte - e.passo) / PASSOS_POR_SEGUNDO)}s` : ""}`;
     if (e.campanha) {
       const c = e.campanha, def = ETAPAS_CAMPANHA[c.etapa], vivos = c.inimigos.filter(o => o.vida > 0);
       objetivo.textContent = `${c.etapa + 1}/9 · ${def.mundo} · ${def.nome} · ${c.vidas} vidas extras · ${c.pontos} pts`;
@@ -122,7 +123,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
           tocar(() => som.morte());
           tremor.adicionar(0.5);
           particulas.emitir(30, { x: ev.x + 0.5, y: ev.y + 0.5, cor: CORES_JOGADORES[ev.jogador % 8], tamanho: 0.16, gravidade: 7, total: 1.2, atrito: 0.96 }, 6);
-          textos.mostrar(ev.x + 0.5, ev.y, `P${ev.jogador + 1} caiu!`, "#fff", 1.4);
+          textos.mostrar(ev.x + 0.5, ev.y, `${nomeCompactoVagaJogo(vagas, ev.jogador)} caiu!`, "#fff", 1.4);
           caidos.push({ jogador: ev.jogador, x: ev.x, y: ev.y, t: 0 });
           ganchos.morte(ev.jogador);
           break;
@@ -300,7 +301,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         const p = posicaoRevanche(e, j); if (!p) continue;
         ctx.fillStyle = CORES_JOGADORES[j.id % 8]; ctx.fillRect(p.x * t + t * 0.1, p.y * t + t * 0.3, t * 0.8, t * 0.5);
         passadas[j.id].atualizar(p.x, p.y, dt, true);
-        desenharJogador(ctx, { ...j, vivo: true, direcao: p.direcao }, p, t, sprites[j.id], animacao, e.passo, false, reduzirMovimento, passadas[j.id].intensidade > 0.05);
+        desenharJogador(ctx, { ...j, vivo: true, direcao: p.direcao }, p, t, sprites[j.id], animacao, e.passo, false, reduzirMovimento, passadas[j.id].intensidade > 0.05, nomeCompactoVagaJogo(vagas, j.id));
       }
       const vivos = e.jogadores.filter(j => j.vivo).sort((a, b) => a.y - b.y);
       for (const j of vivos) {
@@ -308,7 +309,7 @@ export function criarMotorBombas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
         const pos = ativo ? { x: lerp(ant.x, j.x, alfa), y: lerp(ant.y, j.y, alfa) } : { x: j.x, y: j.y };
         const venceu = fase !== "jogando" && fase !== "contagem" && (e.timeVencedor !== null ? j.time === e.timeVencedor : j.id === vencedor);
         passadas[j.id].atualizar(pos.x, pos.y, dt, j.vivo);
-        desenharJogador(ctx, j, pos, t, sprites[j.id], animacao, e.passo, venceu && !reduzirMovimento, reduzirMovimento, passadas[j.id].intensidade > 0.05);
+        desenharJogador(ctx, j, pos, t, sprites[j.id], animacao, e.passo, venceu && !reduzirMovimento, reduzirMovimento, passadas[j.id].intensidade > 0.05, nomeCompactoVagaJogo(vagas, j.id));
       }
       caidos = caidos.filter(c => c.t < 0.9);
       for (const c of caidos) {
