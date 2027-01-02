@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { HardDrive, Download, Upload } from "lucide-react";
-import { gravarSlot, listarSlots, QUANTIDADE_SLOTS, type SaveSlot } from "@/react-app/utils/games/slotsPartida";
+import { gravarSlot, listarSlots, QUANTIDADE_SLOTS, slotDeVersaoMaisNova, AVISO_SLOT_MAIS_NOVO, type SaveSlot } from "@/react-app/utils/games/slotsPartida";
 
 interface Props {
   conta?:number;
@@ -45,6 +45,7 @@ function PainelSlotsSessao({conta,jogo,config,bloqueio,capturar,restaurar}:Props
   const executar=async(slot:number,acao:"salvar"|"carregar")=>{
     if(!ativa.current||executando.current||ocupado||bloqueio||!slots)return;
     const salva=slots[slot-1];
+    if(slotDeVersaoMaisNova(salva)){setPendente(null);setAviso(AVISO_SLOT_MAIS_NOVO);return;}
     if((salva||acao==="carregar") && (pendente?.slot!==slot||pendente.acao!==acao)){setPendente({slot,acao});return;}
     executando.current=true;setPendente(null);setOcupado(true);setAviso("");
     try{
@@ -60,6 +61,7 @@ function PainelSlotsSessao({conta,jogo,config,bloqueio,capturar,restaurar}:Props
         const registro=(await listarSlots({conta,jogo}))[slot-1];
         // Uma leitura que termina após sair, trocar conta/modo ou fechar o painel não pode restaurar um motor novo.
         if(!ativa.current)return;
+        if(slotDeVersaoMaisNova(registro))throw new Error(AVISO_SLOT_MAIS_NOVO);
         if(!registro||registro.salvoEm!==salva?.salvoEm||registro.config!==config||!restaurar(registro.dados))throw new Error("Não deu para carregar esse save. A partida não foi substituída.");
         setAviso("Slot "+slot+" carregado. Feche as configurações para jogar.");
       }
@@ -76,16 +78,16 @@ function PainelSlotsSessao({conta,jogo,config,bloqueio,capturar,restaurar}:Props
     {bloqueio&&<p role="status" className="rounded-lg bg-amber-300/10 p-2 text-xs text-amber-100">{bloqueio}</p>}
     <ol className="grid gap-2" aria-describedby={id}>
       {Array.from({length:QUANTIDADE_SLOTS},(_,i)=>i+1).map(i=>{
-        const salvo=slots?.[i-1], incomp=!!salvo&&salvo.config!==config, confirmar=pendente?.slot===i;
+        const salvo=slots?.[i-1], futuro=slotDeVersaoMaisNova(salvo), incomp=!!salvo&&salvo.config!==config, confirmar=pendente?.slot===i;
         return <li key={i} className="rounded-xl border border-white/10 bg-white/5 p-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2"><HardDrive aria-hidden size={16} className={salvo?"text-cyan-300":"text-slate-500"}/><div>
               <p className="text-sm font-bold">Slot {i}</p>
-              <p className="text-xs text-slate-400">{salvo?(incomp?"Outro modo ou configuração":new Date(salvo.salvoEm).toLocaleString("pt-BR")):slots?"Vazio":"—"}</p>
+              <p className="text-xs text-slate-400">{salvo?(futuro?"Versão mais nova · preservado":incomp?"Outro modo ou configuração":new Date(salvo.salvoEm).toLocaleString("pt-BR")):slots?"Vazio":"—"}</p>
             </div></div>
             {!confirmar&&<div className="flex gap-1">
-              <button type="button" aria-label={"Salvar no Slot "+i} disabled={!slots||ocupado||!!bloqueio} onClick={()=>void executar(i,"salvar")} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white/10 px-2 text-xs font-bold hover:bg-white/20 disabled:opacity-40"><Download size={14} aria-hidden/>Salvar</button>
-              <button type="button" aria-label={"Carregar Slot "+i} disabled={!salvo||incomp||ocupado||!!bloqueio} onClick={()=>void executar(i,"carregar")} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-cyan-300 px-2 text-xs font-black text-slate-950 disabled:opacity-35"><Upload size={14} aria-hidden/>Carregar</button>
+              <button type="button" aria-label={"Salvar no Slot "+i} disabled={!slots||futuro||ocupado||!!bloqueio} onClick={()=>void executar(i,"salvar")} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white/10 px-2 text-xs font-bold hover:bg-white/20 disabled:opacity-40"><Download size={14} aria-hidden/>Salvar</button>
+              <button type="button" aria-label={"Carregar Slot "+i} disabled={!salvo||futuro||incomp||ocupado||!!bloqueio} onClick={()=>void executar(i,"carregar")} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-cyan-300 px-2 text-xs font-black text-slate-950 disabled:opacity-35"><Upload size={14} aria-hidden/>Carregar</button>
             </div>}
           </div>
           {confirmar&&<div className="mt-2 flex flex-wrap items-center gap-2 border-t border-white/10 pt-2 text-xs">
