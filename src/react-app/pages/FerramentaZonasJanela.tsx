@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { LayoutDashboard, Loader2, RefreshCw } from "lucide-react";
 
+import AreasTrabalho from "@/react-app/components/AreasTrabalho";
 import { invocadorExe } from "@/react-app/utils/appExe";
 import { DESENHOS, lerAreas, lerJanelas, montarPedidos, nomeDoMonitor, type AreaMonitor, type JanelaAberta } from "@/react-app/utils/zonasJanela";
 
@@ -84,6 +85,7 @@ export default function FerramentaZonasJanela() {
         </button>
         {aviso && <span className="text-sm text-slate-700">{aviso}</span>}
       </div>
+      <AreasTrabalho exe={exe} desenho={d} monitor={monitor} escolhas={escolhas} janelas={janelas} />
     </div>
   );
 }

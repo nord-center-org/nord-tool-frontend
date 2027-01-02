@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-areas-trabalho",
+    data: "2027-01-02",
+    titulo: "Áreas de trabalho",
+    texto: "Em Zonas de janela, salve o desenho com os programas de cada zona como uma área de trabalho. Um toque abre o que estiver fechado e arruma tudo no lugar.",
+    onde: { rotulo: "Zonas de janela", caminho: "/ferramentas/zonas-janela" },
+  },
+  {
     id: "2027-01-02-atalhos-acoes",
     data: "2027-01-02",
     titulo: "Atalhos e ações",
