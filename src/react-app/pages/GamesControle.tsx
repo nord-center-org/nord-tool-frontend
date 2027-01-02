@@ -274,9 +274,9 @@ export default function GamesControlePage() {
   return (
     <div data-joystick-campo data-gamepad-proprio className="fixed inset-0 z-[80] flex flex-col bg-slate-950 text-white" data-denso style={{ touchAction: "none" }} onPointerDown={() => som.destravar()} onTouchStart={() => som.destravar()}>
       {espectador&&<div className="flex shrink-0 items-center justify-between gap-2 bg-slate-900 px-3 py-2 text-xs font-bold"><span role="status" className="min-w-0">Espectador · {nomeDoJogo}<br/>{conexao==="reconectando"?"Reconectando…":permiteEspelhoEspectador(jogo)?"Aguardando vaga":"Aguardando vaga (sem espelho)"}</span><BotaoConfigGames onClick={()=>setPainel(true)}/><button type="button" onClick={sair} aria-label="Sair do modo espectador" className="rounded-lg bg-rose-900 px-3 py-2">Sair</button></div>}
-      {!espectador&&!vistaCheia && <header className="flex items-center gap-3 px-4 py-3" style={{ boxShadow: `inset 0 -3px 0 ${cor}` }}>
+      {!espectador&&!vistaCheia && <header className="flex flex-wrap items-center gap-2 px-3 py-2 sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3" style={{ boxShadow: `inset 0 -3px 0 ${cor}` }}>
         {eu && <AvatarCorpo config={lerAvatar(eu.avatar, eu.idUsuario)} altura={48} acao={resultado?.venceu ? "vitoria" : "parado"} />}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[8rem] flex-1">
           <p className="truncate text-lg font-black" style={{ color: cor }}>{lugar ? `P${lugar.indice + 1}` : `Vaga ${minhaVaga ?? "-"}`} · {eu?.nome.split(" ")[0] ?? ""}</p>
           <p className="truncate text-xs text-white/60">{nomeDoJogo} · sala {cliente.current?.ingresso.codigo}</p>
         </div>
