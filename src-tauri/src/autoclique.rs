@@ -16,6 +16,8 @@ pub const MODULO: &str = "autoclique";
 pub const MIN_MS: u64 = 20;
 pub const MAX_MS: u64 = 60 * 60 * 1000;
 pub const MAX_CLIQUES: u64 = 1_000_000;
+/// Pela tela, o primeiro clique espera 3 segundos: dá tempo de levar o mouse até onde clicar (e não clica no próprio botão).
+pub const ESPERA_TELA_MS: u64 = 3000;
 
 static RODANDO: AtomicBool = AtomicBool::new(false);
 static FEITOS: AtomicU64 = AtomicU64::new(0);
@@ -81,13 +83,19 @@ fn estado() -> Estado {
     Estado { config, rodando: RODANDO.load(Ordering::SeqCst), feitos: FEITOS.load(Ordering::SeqCst), atalho: ATALHO.load(Ordering::SeqCst) }
 }
 
-fn ligar(p: &std::path::Path, origem: &str) -> Result<(), String> {
+fn ligar(p: &std::path::Path, origem: &str, espera_ms: u64) -> Result<(), String> {
     let c = *CONFIG.lock().map_err(|_| "estado travado")?;
     validar(&c)?;
     let minha = GERACAO.fetch_add(1, Ordering::SeqCst) + 1;
     FEITOS.store(0, Ordering::SeqCst);
     RODANDO.store(true, Ordering::SeqCst);
     std::thread::spawn(move || {
+        for _ in 0..espera_ms / 100 {
+            if GERACAO.load(Ordering::SeqCst) != minha {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
         while GERACAO.load(Ordering::SeqCst) == minha {
             if sistema::cursor().is_some_and(|(x, y)| no_canto(x, y)) {
                 break;
@@ -121,7 +129,7 @@ pub fn alternar(app: &AppHandle) {
     if ponte::exigir(&ponte::CATALOGO, &p, MODULO, "atalho").is_err() || ponte::exigir(&ponte::CATALOGO, &p, MODULO, "entrada").is_err() {
         return;
     }
-    let _ = if RODANDO.load(Ordering::SeqCst) { desligar(&p, "pelo atalho") } else { ligar(&p, "pelo atalho") };
+    let _ = if RODANDO.load(Ordering::SeqCst) { desligar(&p, "pelo atalho") } else { ligar(&p, "pelo atalho", 0) };
 }
 
 /// O estado e a configuração. Com a permissão `atalho` desligada, o atalho que estava valendo é solto aqui.
@@ -150,7 +158,7 @@ pub fn autoclique_configurar(app: AppHandle, config: Config) -> Result<Estado, S
 pub fn autoclique_rodar(app: AppHandle, ligado: bool) -> Result<Estado, String> {
     let p = pasta(&app)?;
     ponte::exigir(&ponte::CATALOGO, &p, MODULO, "entrada")?;
-    if ligado { ligar(&p, "pela tela")? } else { desligar(&p, "pela tela")? }
+    if ligado { ligar(&p, "pela tela", ESPERA_TELA_MS)? } else { desligar(&p, "pela tela")? }
     Ok(estado())
 }
 

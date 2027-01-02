@@ -38,7 +38,7 @@ export default function AutoCliqueWindows() {
       <h1 className="flex items-center gap-2 text-lg font-bold text-slate-800"><MousePointerClick className="h-5 w-5 text-blue-600" />Auto click</h1>
       {erro && <p className="text-sm text-red-600">{erro}</p>}
       <section className={`${cartao} flex flex-col gap-3`}>
-        <p className="text-sm text-slate-600">Clica sozinho onde o mouse estiver, em qualquer programa. Para parar a qualquer hora, leve o mouse ao canto de cima à esquerda da tela.</p>
+        <p className="text-sm text-slate-600">Clica sozinho onde o mouse estiver, em qualquer programa. Pelo botão Iniciar, o primeiro clique vem 3 segundos depois, para dar tempo de levar o mouse ao lugar. Para parar a qualquer hora, leve o mouse ao canto de cima à esquerda da tela.</p>
         {c && (
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">Intervalo (ms)
