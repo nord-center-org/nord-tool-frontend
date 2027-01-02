@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { BatteryCharging, Coffee, Loader2 } from "lucide-react";
+import { BatteryCharging, Coffee, Loader2, Sun } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
-import { DURACOES, fraseNaoDormir, lerEnergia, type EstadoEnergia } from "@/react-app/utils/energiaWindows";
+import { DURACOES, fraseNaoDormir, lerBrilhos, lerEnergia, type BrilhoMonitor, type EstadoEnergia } from "@/react-app/utils/energiaWindows";
 
 const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40";
 const cartao = "rounded-2xl border border-slate-200 p-4 shadow-sm";
@@ -16,6 +16,7 @@ export default function FerramentaEnergia() {
   const [tela, setTela] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [brilhos, setBrilhos] = useState<BrilhoMonitor[] | null>(null);
 
   const chamar = useCallback((comando: string, args?: Record<string, unknown>) => {
     if (!exe) return;
@@ -24,6 +25,11 @@ export default function FerramentaEnergia() {
     exe(comando, args).then(v => setEstado(lerEnergia(v)), e => setErro(mensagem(e))).finally(() => setOcupado(false));
   }, [exe]);
   useEffect(() => { chamar("energia_ler"); }, [chamar]);
+  useEffect(() => { exe?.("energia_brilho_ler").then(v => setBrilhos(lerBrilhos(v)), e => setErro(mensagem(e))); }, [exe]);
+  const definirBrilho = (b: BrilhoMonitor, porcento: number) => {
+    setErro(null);
+    exe?.("energia_brilho_definir", { monitor: b.monitor, fisico: b.fisico, porcento }).then(v => setBrilhos(lerBrilhos(v)), e => setErro(mensagem(e)));
+  };
   useEffect(() => {
     if (!estado?.naoDormir || !estado.ate) return;
     const t = window.setInterval(() => chamar("energia_ler"), 60_000);
@@ -72,7 +78,23 @@ export default function FerramentaEnergia() {
           ))}
         </ul>
         {ocupado && <Loader2 className="mt-2 h-4 w-4 animate-spin text-slate-400" />}
-        <p className="mt-2 text-[11px] text-slate-400">Brilho por monitor vem numa próxima versão. O limite de carga da bateria depende do programa do fabricante do notebook.</p>
+        <p className="mt-2 text-[11px] text-slate-400">O limite de carga da bateria depende do programa do fabricante do notebook.</p>
+      </section>
+      <section className={`${cartao} flex flex-col gap-2`}>
+        <h2 className="flex items-center gap-2 text-sm font-bold text-slate-800"><Sun className="h-4 w-4" />Brilho por monitor</h2>
+        {brilhos === null ? <p className="text-sm text-slate-500">Lendo os monitores…</p> : brilhos.map(b => (
+          <label key={`${b.monitor}-${b.fisico}`} className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+            <span className="w-48 truncate">{b.nome}</span>
+            {b.atual === null ? <span className="text-xs text-slate-400">Sem controle pelo Windows</span> : (
+              <>
+                <input type="range" min={0} max={100} step={5} defaultValue={b.atual} aria-label={`Brilho de ${b.nome}`}
+                  onPointerUp={e => definirBrilho(b, Number(e.currentTarget.value))} onKeyUp={e => definirBrilho(b, Number(e.currentTarget.value))} />
+                <span className="w-10 text-xs text-slate-500">{b.atual}%</span>
+              </>
+            )}
+          </label>
+        ))}
+        <p className="text-[11px] text-slate-400">Funciona nos monitores externos com DDC/CI ligado no menu do próprio monitor. A tela do notebook continua pelo brilho do Windows.</p>
       </section>
     </div>
   );

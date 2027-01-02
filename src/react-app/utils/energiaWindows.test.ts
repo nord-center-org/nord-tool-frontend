@@ -10,3 +10,10 @@ test("lê os planos com GUID válido e o não dormir", () => {
   assert.equal(fraseNaoDormir({ ...e, ate: Date.UTC(2027, 0, 2, 17, 30) / 1000 }, "America/Sao_Paulo"), "Ligado até 14:30.");
   assert.match(fraseNaoDormir(lerEnergia(null)), /Desligado/);
 });
+
+test("lê o brilho dos monitores", async () => {
+  const { lerBrilhos } = await import("./energiaWindows.ts");
+  const l = lerBrilhos([{ monitor: 0, fisico: 0, nome: "Dell (monitor 1)", atual: 70 }, { monitor: 1, fisico: 0, nome: "Monitor 2", atual: null }, { monitor: -1, nome: "x" }]);
+  assert.deepEqual(l.map(b => [b.nome, b.atual]), [["Dell (monitor 1)", 70], ["Monitor 2", null]]);
+  assert.deepEqual(lerBrilhos("x"), []);
+});

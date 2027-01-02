@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-brilho-monitor",
+    data: "2027-01-02",
+    titulo: "Brilho por monitor",
+    texto: "Em Energia, cada monitor externo com DDC/CI ganha uma barra de brilho própria, sem precisar dos botões do monitor.",
+    onde: { rotulo: "Energia", caminho: "/ferramentas/energia" },
+  },
+  {
     id: "2027-01-02-areas-trabalho",
     data: "2027-01-02",
     titulo: "Áreas de trabalho",

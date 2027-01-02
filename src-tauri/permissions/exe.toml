@@ -222,7 +222,7 @@ commands.allow = ["zonas_janelas", "zonas_monitores", "zonas_aplicar", "zonas_ar
 [[permission]]
 identifier = "allow-energia"
 description = "Lista os planos de energia do Windows, troca o plano ativo por um da lista e liga ou desliga o pedido para o PC (e, se escolhido, a tela) não dormir, até desligar ou até o tempo escolhido."
-commands.allow = ["energia_ler", "energia_plano", "energia_nao_dormir"]
+commands.allow = ["energia_ler", "energia_plano", "energia_nao_dormir", "energia_brilho_ler", "energia_brilho_definir"]
 
 # Auto-clique, parte 1 (SPEC-40 E061): clica onde o mouse está e liga e desliga pelo Ctrl+Alt+K.
 
@@ -240,3 +240,5 @@ commands.allow = ["acoes_listar", "acoes_salvar", "acoes_testar"]
 
 # Zonas de janela, parte 2 (E043): a allow-zonas ganhou as áreas de trabalho, que guardam os programas de cada zona
 # e abrem o que falta já arrumado (módulo zonas com a permissão processos).
+
+# Energia, parte 2 (E057): a allow-energia ganhou o brilho por monitor (DDC/CI), ler e mudar.
