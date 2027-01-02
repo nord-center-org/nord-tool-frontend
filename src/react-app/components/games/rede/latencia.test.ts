@@ -95,3 +95,9 @@ test("eco fora de ordem: o eco antigo que chega depois do novo não apaga a perd
   m.receber(b.seq, 80, 0); m.receber(a.seq, 90, 0);
   assert.equal(m.leitura(0, 650)!.estado, "sem-resposta", "o pedido de 100 é mais novo que os dois ecos e venceu");
 });
+
+
+ test("p95 de performance.now é apresentado em milissegundos inteiros", () => {
+  const m = new MedidorLatencia(); const p = m.criar(1, 0); m.receber(p.seq, 172.4000000037253, 1);
+  assert.match(textoLatencia(m.leitura(1)!, "QA"), /p95 172\)/);
+});
