@@ -195,3 +195,10 @@ commands.allow = ["limpeza_listar", "limpeza_limpar"]
 identifier = "allow-desinstalador"
 description = "Lê as listas de desinstalação do Windows e abre, um por vez, o desinstalador gravado pelo próprio programa que a pessoa escolheu. O comando é lido de novo do registro; a tela só manda o id. Depois, procura as pastas que sobraram pelo nome do programa e manda para a Lixeira só as marcadas, das pastas da conta."
 commands.allow = ["desinstalador_listar", "desinstalador_abrir", "desinstalador_residuos", "desinstalador_limpar"]
+
+# Inicialização, parte 1 (SPEC-40 E031): lista o que abre com o Windows e liga ou desliga os itens da conta.
+
+[[permission]]
+identifier = "allow-inicializacao"
+description = "Lista os programas que abrem com o Windows e liga ou desliga os da conta da pessoa do mesmo jeito que o Gerenciador de Tarefas (o valor em StartupApproved), sem apagar o comando nem o atalho."
+commands.allow = ["inicializacao_listar", "inicializacao_definir"]

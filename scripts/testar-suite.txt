@@ -365,6 +365,7 @@ src/react-app/utils/velocidadeDisco.test.ts
 src/react-app/utils/autoClick.test.ts
 src/react-app/utils/limpezaTemporarios.test.ts
 src/react-app/utils/desinstalador.test.ts
+src/react-app/utils/inicializacaoWindows.test.ts
 src/react-app/utils/textoLimpo.test.ts
 src/react-app/utils/editorCodigo.test.ts
 src/react-app/utils/csvSql.test.ts

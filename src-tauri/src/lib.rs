@@ -13,6 +13,7 @@ mod compactados;
 mod explorador;
 mod explorador_acoes;
 mod hardware;
+mod inicializacao;
 mod inventario;
 mod limpeza;
 mod paleta;
@@ -127,7 +128,9 @@ pub fn run() {
             desinstalador::desinstalador_listar,
             desinstalador::desinstalador_abrir,
             desinstalador_residuos::desinstalador_residuos,
-            desinstalador_residuos::desinstalador_limpar
+            desinstalador_residuos::desinstalador_limpar,
+            inicializacao::inicializacao_listar,
+            inicializacao::inicializacao_definir
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");
