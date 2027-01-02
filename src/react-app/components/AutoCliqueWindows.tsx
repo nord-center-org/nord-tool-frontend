@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Crosshair, Keyboard, MousePointerClick, Trash2 } from "lucide-react";
 
 import { invocadorExe } from "@/react-app/utils/appExe";
+import { MODIFICADORES, TECLAS, descreverAtalho, montarAtalho, nomeTecla, partesAtalho, type Modificador } from "@/react-app/utils/atalhosAcoes";
 import { BOTOES, MAX_CLIQUES, MAX_MS, MAX_PONTOS, MIN_MS, lerConfig, lerEstado, ritmo, type ConfigAutoClique, type EstadoAutoClique } from "@/react-app/utils/autoCliqueWindows";
 
 const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40";
@@ -9,13 +10,14 @@ const cartao = "rounded-2xl border border-slate-200 p-4 shadow-sm";
 const campo = "w-28 rounded-xl border border-slate-200 px-2 py-1 text-sm";
 const mensagem = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : "Não deu certo agora.");
 
-/** Auto-clique no Windows, parte 1 (SPEC-40 E061): clica onde o mouse está; Ctrl+Alt+K liga e desliga. */
+/** Auto-clique no Windows (SPEC-40 E061): clica onde o mouse está; um atalho escolhido (Ctrl+Alt+K de início) liga e desliga. */
 export default function AutoCliqueWindows() {
   const exe = invocadorExe();
   const [estado, setEstado] = useState<EstadoAutoClique | null>(null);
   const [rascunho, setRascunho] = useState<ConfigAutoClique | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [marcando, setMarcando] = useState(false);
+  const [escolha, setEscolha] = useState<{ mods: Modificador[]; tecla: string } | null>(null);
 
   const chamar = useCallback((comando: string, args?: Record<string, unknown>, limpar = true) => {
     if (!exe) return Promise.resolve(false);
@@ -44,6 +46,8 @@ export default function AutoCliqueWindows() {
       }, e => setErro(mensagem(e))).finally(() => setMarcando(false));
     }, 3000);
   };
+  const tecla = estado?.tecla ?? "Control+Alt+KeyK";
+  const proposta = escolha ?? partesAtalho(tecla);
   const iniciar = () => void guardar().then(ok => ok && chamar("autoclique_rodar", { ligado: true }));
 
   return (
@@ -94,12 +98,24 @@ export default function AutoCliqueWindows() {
         </div>
       </section>
       <section className={`${cartao} flex flex-col gap-2`}>
-        <h2 className="flex items-center gap-2 text-sm font-bold text-slate-800"><Keyboard className="h-4 w-4" />Atalho Ctrl+Alt+K</h2>
-        <p className="text-sm text-slate-600">Ligado, o Ctrl+Alt+K começa e para os cliques de qualquer programa, sem voltar ao NordTool. Vale enquanto ele estiver aberto.</p>
+        <h2 className="flex items-center gap-2 text-sm font-bold text-slate-800"><Keyboard className="h-4 w-4" />Atalho {descreverAtalho(tecla)}</h2>
+        <p className="text-sm text-slate-600">Ligado, o {descreverAtalho(tecla)} começa e para os cliques de qualquer programa, sem voltar ao NordTool. Vale enquanto ele estiver aberto.</p>
         <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={estado?.atalho ?? false} disabled={!estado} onChange={e => void chamar("autoclique_atalho", { ligar: e.target.checked })} />Usar o Ctrl+Alt+K
+          <input type="checkbox" checked={estado?.atalho ?? false} disabled={!estado} onChange={e => void chamar("autoclique_atalho", { ligar: e.target.checked })} />Usar o {descreverAtalho(tecla)}
         </label>
-        <p className="text-[11px] text-slate-400">Programas abertos como administrador não recebem os cliques, a não ser que o NordTool também esteja como administrador. Gravar roteiros e macros vem nas próximas versões.</p>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+          <span className="text-xs font-bold text-slate-600">Trocar por</span>
+          {MODIFICADORES.map(m => (
+            <label key={m.id} className="flex items-center gap-1 text-xs"><input type="checkbox" checked={proposta.mods.includes(m.id)} onChange={e => setEscolha({ ...proposta, mods: e.target.checked ? [...proposta.mods, m.id] : proposta.mods.filter(x => x !== m.id) })} />{m.nome}</label>
+          ))}
+          <select aria-label="Tecla do atalho" className="rounded-xl border border-slate-200 px-2 py-1 text-sm" value={proposta.tecla} onChange={e => setEscolha({ ...proposta, tecla: e.target.value })}>
+            {TECLAS.map(k => <option key={k} value={k}>{nomeTecla(k)}</option>)}
+          </select>
+          <button type="button" className={botao} disabled={!estado || proposta.mods.length === 0 || montarAtalho(proposta.mods, proposta.tecla) === tecla}
+            onClick={() => void chamar("autoclique_tecla", { tecla: montarAtalho(proposta.mods, proposta.tecla) }).then(ok => ok && setEscolha(null))}>Trocar</button>
+          {proposta.mods.length === 0 && <span className="text-xs text-amber-700">Marque Ctrl, Alt, Shift ou Win.</span>}
+        </div>
+        <p className="text-[11px] text-slate-400">Programas abertos como administrador não recebem os cliques, a não ser que o NordTool também esteja como administrador. Para gravar cliques e atalhos, use a tela Macros.</p>
       </section>
     </div>
   );

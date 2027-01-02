@@ -2,7 +2,7 @@
 
 export type BotaoMouse = "esquerdo" | "direito" | "meio";
 export interface ConfigAutoClique { intervalo_ms: number; botao: BotaoMouse; duplo: boolean; limite: number }
-export interface EstadoAutoClique { config: ConfigAutoClique; rodando: boolean; feitos: number; atalho: boolean; pontos: [number, number][] }
+export interface EstadoAutoClique { config: ConfigAutoClique; rodando: boolean; feitos: number; atalho: boolean; tecla: string; pontos: [number, number][] }
 
 export const MAX_PONTOS = 20;
 
@@ -23,7 +23,7 @@ export function lerConfig(v: unknown): ConfigAutoClique {
 
 export function lerEstado(v: unknown): EstadoAutoClique {
   const x = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  return { config: lerConfig(x.config), rodando: x.rodando === true, feitos: inteiro(x.feitos, 0, Number.MAX_SAFE_INTEGER, 0), atalho: x.atalho === true, pontos: lerPontos(x.pontos) };
+  return { config: lerConfig(x.config), rodando: x.rodando === true, feitos: inteiro(x.feitos, 0, Number.MAX_SAFE_INTEGER, 0), atalho: x.atalho === true, tecla: typeof x.tecla === "string" && x.tecla ? x.tecla : "Control+Alt+KeyK", pontos: lerPontos(x.pontos) };
 }
 
 /** "10 cliques por segundo" ou "1 clique a cada 5 segundos", para a pessoa ver o ritmo. */
