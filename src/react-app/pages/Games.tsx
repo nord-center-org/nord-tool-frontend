@@ -1,3 +1,4 @@
+import {destinosEspectadores,permiteEspelhoEspectador,pacoteEspectador,type DestinoEspectador} from "@/react-app/utils/games/espectador";
 import { pertenceAVaga, entradaDaIdentidade, mapaElenco, pacoteParaVaga, vagaRedeValida, identidadeValida, botTemporarioDaVaga } from "@/react-app/utils/games/presenca";
 import "@/react-app/components/games/central/CentralGamesFixa.css";
 import { armazenamentoJogos, lerPreferenciasJogos, salvarPreferenciasJogos } from "@/react-app/utils/games/preferenciasJogos";
@@ -320,6 +321,8 @@ export default function GamesPage() {
   const transmissor = useRef<TransmissorEspelho | null>(null);
   const conectadosEspelho = useRef(new Map<number,number>());
   const elencoRede = useRef<Map<number,number>|null>(null);
+  const espectadoresAtuais = useRef<DestinoEspectador[]>([]);
+  const espelhosPublicos = useRef(new Set<string>());
   const remotas = useMemo(() => new EntradasRemotas(), []);
   const vagasDaCopa = useRef<VagaBombas[]>([]);
   const vagasDaArenaBombas = useRef<VagaBombas[]>([]);
@@ -410,7 +413,7 @@ export default function GamesPage() {
       clienteSala.current?.fechar();
       transmissor.current?.fechar();
       conectadosEspelho.current.forEach((_id,v)=>remotas.soltar(v));
-      conectadosEspelho.current.clear();elencoRede.current=null;
+      conectadosEspelho.current.clear();elencoRede.current=null;espectadoresAtuais.current=[];espelhosPublicos.current.clear();
       transmissor.current = new TransmissorEspelho(msg => {
         if(vagaRedeValida(msg.vaga)&&identidadeValida(msg.destinoUsuario)&&pertenceAVaga({controle:msg.vaga,idRemoto:msg.destinoUsuario},conectadosEspelho.current))clienteSala.current?.enviar(msg);
       });
@@ -433,6 +436,7 @@ export default function GamesPage() {
         }
         else if (m.t === "sala" || m.t === "jogadores") {
           const lista = (m.jogadores as JogadorSala[]) ?? [];
+          espectadoresAtuais.current=permiteEspelhoEspectador(jogo)?destinosEspectadores(m.espectadoresVagas):[];
           if (jogo !== "limiar") {
             diagnosticoSala.current.atualizarVagas(lista.filter(j => j.conectado));
             setLatencias(diagnosticoSala.current.leituras(performance.now()));
@@ -452,7 +456,7 @@ export default function GamesPage() {
         if (estado !== "conectado" && estado !== "conectando") {
           diagnosticoSala.current.atualizarVagas([]); setLatencias([]);
           conectadosEspelho.current.forEach((_id,v)=>{remotas.soltar(v);transmissor.current?.desconectar(v);});
-          conectadosEspelho.current.clear();
+          conectadosEspelho.current.clear();espectadoresAtuais.current=[];espelhosPublicos.current.clear();
         }
         if (falhaReconexao && clienteSala.current === clienteCriado && monitorRef.current?.jogo === jogo) monitorRef.current.finalizar(true);
         setSala(atual => atual && { ...atual, estado });
@@ -471,7 +475,7 @@ export default function GamesPage() {
     abrindoSala.current = null;
     transmissor.current?.fechar();
     transmissor.current = null;
-    conectadosEspelho.current.forEach((_id,v)=>remotas.soltar(v));conectadosEspelho.current.clear();elencoRede.current=null;
+    conectadosEspelho.current.forEach((_id,v)=>remotas.soltar(v));conectadosEspelho.current.clear();elencoRede.current=null;espectadoresAtuais.current=[];espelhosPublicos.current.clear();
     clienteSala.current?.fechar({ t: "fechar" });
     clienteSala.current = null;
     diagnosticoSala.current = new DiagnosticoSala(); setLatencias([]);
@@ -817,6 +821,21 @@ export default function GamesPage() {
       onFase: (f: FaseBombas) => paraTodos({ k: "fase", fase: f }),
       onQuadros: sala ? (q: { n: number; eventos: unknown[]; meta: MetaEspelho; quadro: (i: number) => unknown }) => {
         partida.vagas.forEach((v, i) => { if (v.controle !== undefined&&pertenceAVaga(v,conectadosEspelho.current)) transmissor.current?.quadro(v.controle, { n: q.n, s: q.quadro(i), ev: q.eventos, m: q.meta },3,v.idRemoto); });
+        const cliente=clienteSala.current;
+        if(!cliente||cliente.ingresso.jogo!==partida.jogo||!permiteEspelhoEspectador(partida.jogo))return;
+        const destinos=espectadoresAtuais.current;
+        const chave=(v:DestinoEspectador)=>`${partida.inicio}:${partida.numero}:${partida.jogo}:${v.vaga}:${v.ordem}:${v.conexao}`;
+        const ativos=new Set(destinos.map(chave));
+        for(const k of espelhosPublicos.current)if(!ativos.has(k))espelhosPublicos.current.delete(k);
+        const publico=destinos.length&&(q.n%6===0||q.meta.fase!=="jogando")?q.quadro(-1):undefined;
+        for(const v of destinos){
+          const k=chave(v);
+          if(!espelhosPublicos.current.has(k)){
+            cliente.enviar(pacoteEspectador(v,{k:"partida",jogo:partida.jogo,modo:partida.modo,cenario:partida.cenario,vagas:partida.vagas.map(o=>({nome:o.nome,bot:o.bot,avatar:o.avatar})),eu:-1,vitoriasParaVencer:partida.vitorias,numero:partida.numero,soControle:false}));
+            espelhosPublicos.current.add(k);
+          }
+          if(publico!==undefined)cliente.enviar(pacoteEspectador(v,{k:"quadro",n:q.n,s:publico,ev:q.eventos,m:q.meta}));
+        }
       } : undefined,
       onPrivado: (i: number, d: MaoPrivada) => { const v = partida.vagas[i]; if (v?.controle !== undefined) paraVaga(v, { k: "mao", ...d }); },
       onMorte: (i: number) => { const v = partida.vagas[i]; if (v?.controle !== undefined) paraVaga(v, { k: "vibrar", ms: 300, texto: "Você caiu!" }); },

@@ -48,7 +48,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
       jogarDomino,
       acessibilidade,
       direcaoVisual: () => performance.now() - chegou < 400 ? direcaoRef.current : undefined,
-      entradaAtiva: () => metaAtual?.fase === "jogando" && !metaAtual.pausado,
+      entradaAtiva: () => eu>=0 && metaAtual?.fase === "jogando" && !metaAtual.pausado,
     };
     const desassinar = assinar(q => {
       // Quadro velho (chegou fora de ordem) é descartado; um número bem menor indica que a tela recomeçou a contagem.
@@ -92,14 +92,16 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
     };
   }, [partida, assinar, jogarDomino, acessibilidade]);
 
+  const espectador = partida.eu < 0;
+  const sobreposto = telaCheia && !espectador;
   const placar = meta?.placar;
   const vencedor = meta?.ultimo?.vencedor ?? null;
   const time = meta?.ultimo?.time ?? null;
   return (
     <div data-games-arena className="relative flex h-full w-full flex-col">
-      {(!telaCheia || !["run", "domino", "cartas", "micro"].includes(partida.jogo)) && <div className={`flex shrink-0 gap-1 px-2 pb-1 ${telaCheia ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`}>
-        <HudVagasNord vagas={partida.vagas} placar={placar?.jogadores} vitorias={meta?.vitorias} mostrarVitorias={partida.vagas.length > 1} sobreposto={telaCheia} eu={partida.eu} preferencias={perfil.preferencias} />
-        {placar && <span className="shrink-0 self-center rounded-lg bg-slate-950/80 px-2 py-1 font-mono text-xs font-black tabular-nums" aria-label="Tempo restante">{Math.floor(placar.tempo / 60)}:{String(placar.tempo % 60).padStart(2, "0")}</span>}
+      {(!telaCheia || !["run", "domino", "cartas", "micro"].includes(partida.jogo)) && <div className={`flex shrink-0 gap-1 px-2 pb-1 ${sobreposto ? "pointer-events-none absolute left-0 right-16 top-3 z-10" : ""}`}>
+        <HudVagasNord vagas={partida.vagas} placar={placar?.jogadores} vitorias={meta?.vitorias} mostrarVitorias={partida.vagas.length > 1} sobreposto={sobreposto} eu={partida.eu} preferencias={perfil.preferencias} />
+        {placar && !(espectador && partida.jogo==="bombas") && <span className="shrink-0 self-center rounded-lg bg-slate-950/80 px-2 py-1 font-mono text-xs font-black tabular-nums" aria-label="Tempo restante">{Math.floor(placar.tempo / 60)}:{String(placar.tempo % 60).padStart(2, "0")}</span>}
       </div>}
       <div ref={caixa} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden" aria-label="O jogo neste celular">
         {falhou && <p className="text-sm text-white/60">Este jogo ainda não aparece no celular: olhe a tela grande.</p>}

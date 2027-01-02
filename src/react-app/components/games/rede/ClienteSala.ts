@@ -1,3 +1,4 @@
+import {promocaoValida,vagaEspectadora} from "@/react-app/utils/games/espectador";
 import {contratoConfere,mesmaIdentidadeSala,ERRO_CONTRATO,type ContratoSala} from "@/react-app/utils/games/contratoSala";
 import { API_BASE } from "@/react-app/config/api";
 import { salasService, type GameSala } from "@/react-app/services/GamesService";
@@ -35,7 +36,7 @@ export class ClienteSala {
   }
 
   private abrir() {
-    if (!mesmaIdentidadeSala(this.ingresso, this.ingresso) || !contratoConfere(this.contratoConhecido, this.ingresso.contrato, this.ingresso.jogo)) {
+    if (this.ingresso.vaga >= (this.ingresso.jogo.startsWith("sn-") ? 17 : 20) || !mesmaIdentidadeSala(this.ingresso, this.ingresso) || !contratoConfere(this.contratoConhecido, this.ingresso.contrato, this.ingresso.jogo)) {
       this.fechar();
       // O chamador registra a instância logo após o construtor retornar.
       queueMicrotask(() => this.aoEstado("fechada", ERRO_CONTRATO));
@@ -66,6 +67,9 @@ export class ClienteSala {
         this.fechar();
         this.aoEstado("fechada", typeof m.motivo === "string" ? m.motivo : undefined);
       }
+      if(!this.ingresso.jogo.startsWith("sn-") && vagaEspectadora(this.ingresso.vaga) && promocaoValida(m)){
+        this.ingresso={...this.ingresso,vaga:Number(m.vaga),espectador:false};
+      }
       this.aoMensagem(m);
     };
     ws.onclose = ev => {
@@ -90,7 +94,7 @@ export class ClienteSala {
     this.espera = window.setTimeout(async () => {
       this.tentativas++;
       try {
-        const novo = await salasService.entrar(this.ingresso.codigo);
+        const novo = await salasService.entrar(this.ingresso.codigo,this.ingresso.espectador===true||vagaEspectadora(this.ingresso.vaga));
         if (!novo) throw new Error("sem ingresso");
         if(this.encerrado)return;
         if(!mesmaIdentidadeSala(this.ingresso,novo)||!contratoConfere(this.contratoConhecido,novo.contrato,novo.jogo)){this.fechar();this.aoEstado("fechada",ERRO_CONTRATO);return;}
@@ -109,6 +113,7 @@ export class ClienteSala {
   }
 
   enviar(m: MensagemSala) {
+    if((this.ingresso.espectador===true||vagaEspectadora(this.ingresso.vaga))&&(m.t==="entrada"||m.t==="sinal"))return;
     if (!this.encerrado&&this.pronto&&this.ws?.readyState===WebSocket.OPEN) this.ws.send(JSON.stringify(m));
   }
 
