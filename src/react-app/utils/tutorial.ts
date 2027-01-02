@@ -87,6 +87,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/inicializacao": "Mostra o que abre junto com o Windows, em palavras simples, e liga ou desliga cada item.",
   "/ferramentas/ajustes-windows": "Ajustes da sua conta no Windows, como tirar anúncios e mostrar extensões, cada um com desfazer.",
   "/ferramentas/zonas-janela": "Arruma as janelas abertas em metades, colunas ou quartos do monitor que você escolher, e guarda áreas de trabalho que abrem tudo já arrumado.",
+  "/ferramentas/macros": "Grava cliques e atalhos e repete quantas vezes você quiser, sem gravar letras soltas.",
   "/ferramentas/atalhos-acoes": "Cria atalhos de teclado que valem em qualquer programa para abrir algo ou digitar um texto pronto.",
   "/ferramentas/energia": "Troca o plano de energia do Windows, deixa o PC sem dormir pelo tempo que você escolher e muda o brilho de cada monitor.",
   "/ferramentas/auto-click": "No app Android, toca e desliza na tela sozinho seguindo o seu roteiro, com um botão Parar sempre visível. No Windows, clica onde o mouse está, com o atalho Ctrl+Alt+K.",
@@ -857,6 +858,15 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Arrumar", texto: "Arrumar põe cada janela na sua zona, sem a barra de tarefas. Janela maximizada volta ao normal antes." },
       { titulo: "Áreas de trabalho", texto: "Com as janelas escolhidas, dê um nome e salve como área. Depois, Abrir abre os programas que estiverem fechados e põe cada um na sua zona." },
       ajudaNoCanto("Zonas de janela"),
+    ],
+  },
+  "/ferramentas/macros": {
+    titulo: "Macros",
+    passos: [
+      { titulo: "Gravar", texto: "Aperte Gravar, faça os cliques e atalhos no programa e aperte Ctrl+Alt+M para terminar. Letras e números soltos não entram, para nenhuma senha ficar guardada." },
+      { titulo: "Editar", texto: "Toque no nome da macro para ver os passos, mudar as esperas, tirar um passo ou acrescentar um texto para digitar." },
+      { titulo: "Repetir", texto: "Escolha quantas vezes e a velocidade e toque em Repetir. Levar o mouse ao canto de cima à esquerda, ou mexer nele, para na hora." },
+      ajudaNoCanto("Macros"),
     ],
   },
   "/ferramentas/atalhos-acoes": {
