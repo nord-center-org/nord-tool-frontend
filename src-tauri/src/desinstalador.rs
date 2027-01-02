@@ -260,6 +260,6 @@ mod testes {
     #[test]
     fn desinstalador_tem_as_permissoes_da_e030() {
         let m = ponte::CATALOGO.modulos.get(MODULO).expect("módulo desinstalador no ponte.json");
-        assert_eq!((m.etapa.as_str(), m.permissoes.clone()), ("E030", vec!["sistema.ler".to_string(), "admin".to_string()]));
+        assert_eq!((m.etapa.as_str(), m.permissoes.clone()), ("E030", vec!["sistema.ler".to_string(), "arq.lixeira".to_string(), "admin".to_string()]));
     }
 }

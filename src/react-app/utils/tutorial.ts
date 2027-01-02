@@ -821,6 +821,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Achar", texto: "Busque pelo nome ou pelo fabricante e ordene por nome, pelos maiores ou pelos instalados por último." },
       { titulo: "Marcar", texto: "Marque um ou vários programas. Os que não têm desinstalador aparecem em cinza e não podem ser marcados." },
       { titulo: "Desinstalar", texto: "O NordTool abre o desinstalador de cada um, um por vez, e espera fechar. Se você cancelar a confirmação do Windows, a fila para." },
+      { titulo: "Restos", texto: "Depois, aparecem as pastas que sobraram, achadas pelo nome do programa. Desmarque o que quiser guardar; o resto vai para a Lixeira." },
       ajudaNoCanto("Desinstalador"),
     ],
   },
