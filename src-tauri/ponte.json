@@ -32,7 +32,8 @@
     "teclado": { "etapa": "E064", "nome": "Remapear o teclado", "permissoes": ["sistema.alterar", "admin"] },
     "botoes": { "etapa": "E065", "nome": "Botões do mouse por programa", "permissoes": ["entrada", "processos"] },
     "vscode": { "etapa": "E099", "nome": "Abrir no VS Code", "permissoes": ["processos"] },
-    "clipvigia": { "etapa": "E036", "nome": "Captura do clipboard", "permissoes": ["clip"] }
+    "clipvigia": { "etapa": "E036", "nome": "Captura do clipboard", "permissoes": ["clip"] },
+    "colarlimpo": { "etapa": "E037", "nome": "Colar limpo por atalho", "permissoes": ["clip", "entrada", "atalho"] }
   },
   "motores": []
 }

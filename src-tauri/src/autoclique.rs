@@ -97,7 +97,7 @@ fn atual() -> Shortcut {
 /// Confere a combinação escolhida: precisa de Ctrl, Alt, Shift ou Win e não pode ser de outra função do NordTool.
 pub fn validar_tecla(texto: &str) -> Result<Shortcut, String> {
     let s = crate::bandeja::validar_atalho(texto)?;
-    let internos = [crate::topo::atalho(), crate::paleta::atalho(), "Control+Alt+KeyM".parse().map_err(|_| "atalho interno inválido")?];
+    let internos = [crate::topo::atalho(), crate::paleta::atalho(), crate::colarlimpo::atalho(), "Control+Alt+KeyM".parse().map_err(|_| "atalho interno inválido")?];
     if internos.contains(&s) {
         return Err("essa combinação já é de outra função do NordTool".into());
     }
