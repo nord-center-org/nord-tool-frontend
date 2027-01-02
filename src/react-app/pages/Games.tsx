@@ -88,7 +88,8 @@ import type { ArenaFight, ModoFight } from "@/react-app/utils/games/arenaFighter
 
 // O 3D (three.js) só carrega quando alguém abre um jogo 3D.
 const SumoHexagonos = lazy(() => import("@/react-app/components/games/jogos/hexagonos/SumoHexagonos"));
-const BombasTaticas = lazy(() => import("@/react-app/components/games/jogos/bombas/BombasTaticas"));
+const carregarBombardeio = () => import("@/react-app/components/games/jogos/bombas/BombasTaticas");
+const BombasTaticas = lazy(carregarBombardeio);
 const EncaixeVersus = lazy(() => import("@/react-app/components/games/jogos/encaixe/EncaixeVersus"));
 const DueloMeioDia = lazy(() => import("@/react-app/components/games/jogos/duelo/DueloMeioDia"));
 const AberturaUno = lazy(() => import("@/react-app/components/games/jogos/cartas/AberturaUno"));
@@ -200,6 +201,13 @@ export default function GamesPage() {
   const parametroAba = buscaUrl.get("aba");
   const menuId = buscaUrl.get("jogo");
   const menuDoJogo = JOGOS_DA_VITRINE.find(j => j.id === menuId && ehJogavel(j.id));
+  // Piloto E340: só aquece o módulo depois da escolha explícita do jogo.
+  // Sem economia de dados, sem iniciar partida, motor, sala ou outros jogos.
+  const podeAquecerBombardeio = menuDoJogo?.id === "bombas";
+  useEffect(() => {
+    if (!podeAquecerBombardeio || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    void carregarBombardeio().catch(() => { /* lazy conserva o fluxo normal de erro ao jogar */ });
+  }, [podeAquecerBombardeio]);
   const aba = parametroAba === "salas" || parametroAba === "biblioteca" ? parametroAba : "inicio";
   const dono = usuario?.id ? String(usuario.id) : "";
   const [historico, setHistorico] = useState(() => ({ dono, jogos: lerJogosRecentes(armazenamentoJogos(), dono) }));
