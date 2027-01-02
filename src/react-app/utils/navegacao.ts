@@ -1,7 +1,7 @@
 import {
   Activity, AlertTriangle, AudioLines, BarChart3, Book, BookOpen, Box, Boxes, Briefcase, CalendarDays, Camera, CirclePlay, ClipboardCheck, Clock, ClipboardList, Code2, Database, Dumbbell,
   FileCheck, FileSpreadsheet, FileStack, FileText, Gamepad2, GitMerge, GraduationCap, HardHat, Heart, Home as HomeIcon, ImagePlus, Key, Layers, LayoutGrid, ListChecks, LifeBuoy, Map, Megaphone,
-  BatteryCharging, BrushCleaning, Cpu, Disc3, Film, FolderKanban, FolderOpen, Gauge, HardDrive, HeartPulse, LayoutDashboard, Monitor, MonitorSmartphone, MousePointerClick, PackageMinus, Power, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, PlugZap, Ruler, Shapes, SlidersHorizontal, Timer, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
+  BatteryCharging, BrushCleaning, Command, Cpu, Disc3, Film, FolderKanban, FolderOpen, Gauge, HardDrive, HeartPulse, LayoutDashboard, Monitor, MonitorSmartphone, MousePointerClick, PackageMinus, Power, Music, Network, NotebookPen, Package, PenTool, PiggyBank, Pin, PlugZap, Ruler, Shapes, SlidersHorizontal, Timer, Signpost, Sparkles, TrendingUp, Usb, UserCircle, Video, Wallet, Wifi, Wrench, type LucideIcon,
 } from "lucide-react";
 
 /** Uma tela do NordTool, como aparece no menu lateral e nos cards do início. */
@@ -64,6 +64,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
       { path: "/ferramentas/ajustes-windows", label: "Ajustes do Windows", icon: SlidersHorizontal, busca: "ajustes windows configurar extensões arquivos ocultos anúncios propaganda sugestões iniciar bing busca privacidade id de publicidade debloat tirar excessos modo seguro desfazer exe" },
       { path: "/ferramentas/zonas-janela", label: "Zonas de janela", icon: LayoutDashboard, busca: "zonas janela arrumar lado a lado metade tela dividir colunas quartos fancyzones winsplit organizar janelas monitor exe" },
       { path: "/ferramentas/energia", label: "Energia", icon: BatteryCharging, busca: "energia plano de energia desempenho economia bateria não dormir suspender tela apagar cafeína caffeine insomnia manter acordado notebook exe" },
+      { path: "/ferramentas/atalhos-acoes", label: "Atalhos e ações", icon: Command, busca: "atalhos globais teclas de atalho hotkey autohotkey abrir programa pasta site digitar texto pronto modelo frase automação exe" },
       { path: "/ferramentas/auto-click", label: "Auto click", icon: MousePointerClick, busca: "auto click autoclick clicar tocar sozinho toque automático repetir deslizar gesto macro automação celular android apk autoclicker clicador mouse windows atalho ctrl alt k exe" },
       { path: "/ferramentas/wifi", label: "Analisador de Wi-Fi", icon: Wifi, busca: "wifi wi-fi rede sem fio sinal canal interferência roteador internet lenta windows exe" },
       { path: "/ferramentas/fixar-topo", label: "Fixar no topo", icon: Pin, busca: "fixar janela no topo sempre visível por cima atalho win ctrl t exe" },
