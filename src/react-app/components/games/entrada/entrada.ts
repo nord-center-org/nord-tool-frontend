@@ -1,4 +1,5 @@
 import { adaptadorCarregado, CHAVE_GAMEPAD_NORD } from "./clienteGamepad";
+import { teclaDaInterface } from "./tecladoInterface";
 import { atualizarHubLocal,hubLocal,indiceVinculado } from "./distribuicaoLocal";
 import { DIRECOES, type Direcao, type Entrada } from "@/react-app/utils/games/bombas";
 import { aoMudarConfig, carregarConfig, lerPad, mapaDeTeclas, type AcaoControle, type ConfigControles, type LeituraGamepad } from "@/react-app/utils/games/configControles";
@@ -50,6 +51,7 @@ export function lerGamepad(indice: number, cfg: ConfigControles = carregarConfig
 
 export class Controles {
   private apertadas = new Map<string, number>();
+  private teclasDaInterface = new Set<string>();
   /** Botões tocados desde a última leitura: um toque rápido (apertar e soltar entre dois passos) não se perde. */
   private tocados = new Set<"a" | "b" | "pausa">();
   /** Direção tocada desde a última leitura (puzzles contam cada toque na seta, mesmo se soltar antes do passo). */
@@ -77,14 +79,24 @@ export class Controles {
   private aoApertar = (e: KeyboardEvent) => {
     const acao = this.teclas.get(e.code);
     if (!acao) return;
-    if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [data-sem-atalho]")) return;
+    if (teclaDaInterface(e)) {
+      this.apertadas.delete(e.code);
+      this.teclasDaInterface.add(e.code);
+      return;
+    }
+    // Uma ativação de UI mantida ao mudar o foco não se converte em ação de jogo.
+    if (this.teclasDaInterface.has(e.code)) {
+      if (e.repeat) return;
+      // Um keyup pode ser consumido por um controle filho; nova pressão genuína é livre.
+      this.teclasDaInterface.delete(e.code);
+    }
     e.preventDefault();
     if ((acao === "a" || acao === "b" || acao === "pausa") && !e.repeat) this.tocados.add(acao);
     else if (!e.repeat && acao !== "a" && acao !== "b" && acao !== "pausa") this.direcaoTocada = acao;
     if (!this.apertadas.has(e.code)) this.apertadas.set(e.code, ++this.ordem);
   };
-  private aoSoltar = (e: KeyboardEvent) => this.apertadas.delete(e.code);
-  private aoSair = () => { this.apertadas.clear(); this.virtual = vazio(); this.tocados.clear(); this.direcaoTocada = null; this.direcaoToqueTocada = null; this.vetorTocado = null; };
+  private aoSoltar = (e: KeyboardEvent) => { this.teclasDaInterface.delete(e.code); this.apertadas.delete(e.code); };
+  private aoSair = () => { this.teclasDaInterface.clear(); this.apertadas.clear(); this.virtual = vazio(); this.tocados.clear(); this.direcaoTocada = null; this.direcaoToqueTocada = null; this.vetorTocado = null; };
 
   get config(): ConfigControles { return this.cfg; }
 

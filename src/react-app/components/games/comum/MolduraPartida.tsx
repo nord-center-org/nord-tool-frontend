@@ -447,7 +447,9 @@ export default function MolduraPartida({
           {nomeDaVagaJogo(vagas,i)}: {j.texto}{solo || cooperativoContinuo ? "" : ` · ★${vitorias[i]}`}
         </span>)}
       </div>}
-      <div data-joystick-campo className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${telaLimpa ? "" : "px-2"}`}>
+      <div data-joystick-campo tabIndex={0} aria-label="Campo do jogo" role="region"
+        onPointerDown={e => { if (e.pointerType === "mouse" && !(e.target as Element).closest("button, a, input, select, textarea, [role=button], [data-sem-atalho], [data-nord-menu-pausa]")) e.currentTarget.focus({preventScroll:true}); }}
+        className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-300 ${telaLimpa ? "" : "px-2"}`}>
         <div ref={caixa} className="relative flex shrink-0 items-center justify-center overflow-hidden" style={{ width: `${tamanho}%`, height: `${tamanho}%` }} />
         <VinculosLocais vagas={vagas} />
         {flutuante && !pausado && !guiaAberto && (fase === "contagem" || fase === "jogando") && <div className="pointer-events-none absolute inset-0 z-[9]"><ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto dormindo={!toque} /></div>}
