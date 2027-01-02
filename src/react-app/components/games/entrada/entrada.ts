@@ -85,7 +85,11 @@ export class Controles {
       return;
     }
     // Uma ativação de UI mantida ao mudar o foco não se converte em ação de jogo.
-    if (this.teclasDaInterface.has(e.code)) return;
+    if (this.teclasDaInterface.has(e.code)) {
+      if (e.repeat) return;
+      // Um keyup pode ser consumido por um controle filho; nova pressão genuína é livre.
+      this.teclasDaInterface.delete(e.code);
+    }
     e.preventDefault();
     if ((acao === "a" || acao === "b" || acao === "pausa") && !e.repeat) this.tocados.add(acao);
     else if (!e.repeat && acao !== "a" && acao !== "b" && acao !== "pausa") this.direcaoTocada = acao;
