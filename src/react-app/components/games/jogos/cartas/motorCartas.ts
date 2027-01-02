@@ -1,3 +1,4 @@
+import { quadroCartasPrivado, sorteioCartasSeguro } from "@/react-app/utils/games/cartasPrivacidade";
 import { entradaAtual } from "@/react-app/utils/games/entradaAtiva";
 import { criarSlotNativo } from "../../comum/estadoSlotNativo";
 import "./toqueUno.css";
@@ -106,6 +107,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   fundoMesa.width = 0;
   const tema = MESAS_CARTAS[mesa] ?? MESAS_CARTAS.feltro;
   const privada = vagas.findIndex(v => v.privada);
+  const remoto = vagas.some(v => v.bot === null && !v.reserva && Number.isInteger(v.controle) && v.controle! >= 1 && v.controle! <= 7);
   const local = privada >= 0 ? privada : vagas.findIndex(v => !v.bot && v.controle === undefined && v.gamepad === undefined);
   let folhas: HTMLCanvasElement[] = [];
   let estado: EstadoCartas | null = null;
@@ -363,11 +365,11 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
   };
 
   return {
-    slot: criarSlotNativo("cartas", [modo, mesa], vagas, () => ({ estado, abertura, finalTicks, tempo, giro, marcadas, chaveSelecao }), novo => { estado = novo.estado; abertura = novo.abertura; finalTicks = novo.finalTicks; tempo = novo.tempo; giro = novo.giro; marcadas = novo.marcadas; chaveSelecao = novo.chaveSelecao; acaoDireta = undefined; cliqueAnterior = undefined; alvosChave = ""; voos.length = 0; baloes.length = 0; enviados.clear(); pendentes = []; }),
+    slot: remoto || privada >= 0 ? undefined : criarSlotNativo("cartas", [modo, mesa], vagas, () => ({ estado, abertura, finalTicks, tempo, giro, marcadas, chaveSelecao }), novo => { estado = novo.estado; abertura = novo.abertura; finalTicks = novo.finalTicks; tempo = novo.tempo; giro = novo.giro; marcadas = novo.marcadas; chaveSelecao = novo.chaveSelecao; acaoDireta = undefined; cliqueAnterior = undefined; alvosChave = ""; voos.length = 0; baloes.length = 0; enviados.clear(); pendentes = []; }),
     iniciarRodada() {
       estado = novaPartidaCartas({
         modo, semente: (Math.random() * 1e9) | 0, jogadores: vagas.map(v => ({ bot: v.bot, nome: v.nome })),
-        botsSozinho: "medio",
+        botsSozinho: "medio", sorteioPrivado: remoto && privada < 0 ? sorteioCartasSeguro() : undefined,
       });
       folhas = estado.jogadores.map((_j, i) => {
         const av = vagas[i]?.avatar ?? avatarPadrao(9000 + i);
@@ -383,7 +385,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     prontoParaJogar() { return menosMovimento || abertura >= UNO_ABERTURA; },
     passo(entradas: Entrada[]) {
       const e = estado;
-      if (!e) return null;
+      if (!e || privada >= 0) return null;
       if (e.terminado) {
         if (!menosMovimento && finalTicks++ < UNO_ULTIMO_VOO_TICKS) return null;
         return { vencedor: passoParaVencedor(e), pontos: pontosCartas(e), classificacao: e.ordemChegada.map(id => e.jogadores[id].nome) };
@@ -651,16 +653,7 @@ export function criarMotorCartas(caixa: HTMLDivElement, vagas: VagaJogo[], modo:
     quadro(para: number) {
       const e = estado;
       if (!e) return null;
-      // Cada um recebe só a própria mão; das outras, só quantas cartas têm. O monte vai só com o tamanho.
-      const esconder = (n: number) => Array.from({ length: n }, () => "x");
-      return serializar({
-        ...e,
-        pontosPrimeiro: e.terminado ? e.pontosPrimeiro : 0,
-        jogadores: e.jogadores.map(j => (j.id === para || e.terminado ? j : { ...j, mao: esconder(j.mao.length), selecaoLote: undefined })),
-        monte: esconder(e.monte.length),
-        comprada: e.vez === para ? e.comprada : null,
-        eventos: [],
-      });
+      return serializar(quadroCartasPrivado(e, para));
     },
     tirarEventos() {
       const l = pendentes.map(x => serializar(x));
