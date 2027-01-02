@@ -53,6 +53,7 @@ export class Controles {
   private tocados = new Set<"a" | "b" | "pausa">();
   /** Direção tocada desde a última leitura (puzzles contam cada toque na seta, mesmo se soltar antes do passo). */
   private direcaoTocada: Direcao | null = null;
+  private direcaoToqueTocada: Direcao | null = null;
   private vetorTocado: { eixoX: number; eixoY: number } | null = null;
   private ordem = 0;
   private cfg: ConfigControles = carregarConfig();
@@ -80,7 +81,7 @@ export class Controles {
     if (!this.apertadas.has(e.code)) this.apertadas.set(e.code, ++this.ordem);
   };
   private aoSoltar = (e: KeyboardEvent) => this.apertadas.delete(e.code);
-  private aoSair = () => { this.apertadas.clear(); this.virtual = vazio(); this.tocados.clear(); this.direcaoTocada = null; this.vetorTocado = null; };
+  private aoSair = () => { this.apertadas.clear(); this.virtual = vazio(); this.tocados.clear(); this.direcaoTocada = null; this.direcaoToqueTocada = null; this.vetorTocado = null; };
 
   get config(): ConfigControles { return this.cfg; }
 
@@ -91,9 +92,11 @@ export class Controles {
 
   /** Toque no direcional do controle virtual. */
   tocarDirecao(d: Direcao) {
-    this.direcaoTocada = d;
+    this.direcaoToqueTocada = d;
   }
   tocarVetor(eixoX: number, eixoY: number) { this.vetorTocado = { eixoX, eixoY }; }
+  /** Analógico solto é neutro imediatamente; setas digitais preservam toque rápido. */
+  soltarAnalogico() { this.direcaoToqueTocada = null; this.vetorTocado = null; this.virtual.direcao = null; this.virtual.eixoX = this.virtual.eixoY = 0; }
 
   ligar() {
     window.addEventListener("keydown", this.aoApertar);
@@ -132,8 +135,8 @@ export class Controles {
     }
     for (const t of this.tocados) s[t] = true;
     this.tocados.clear();
-    if (!s.direcao && !this.virtual.direcao && this.direcaoTocada) s.direcao = this.direcaoTocada;
-    this.direcaoTocada = null;
+    if (!s.direcao && !this.virtual.direcao) s.direcao = this.direcaoTocada ?? this.direcaoToqueTocada;
+    this.direcaoTocada = null; this.direcaoToqueTocada = null;
     const indice = this.indiceDoGamepad();
     const pad = indice === null ? null : lerGamepad(indice, this.cfg);
     // Pausa do gamepad conta só na borda (apertou agora), para não pausar e despausar sem parar.

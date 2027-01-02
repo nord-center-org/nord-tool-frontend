@@ -10,6 +10,7 @@ import PainelControles from "@/react-app/components/games/entrada/PainelControle
 import Avatar from "@/react-app/components/avatar/Avatar";
 import AvatarCorpo from "@/react-app/components/games/central/AvatarCorpo";
 import ControleVirtual from "@/react-app/components/games/entrada/ControleVirtual";
+import { useConfigControles } from "@/react-app/components/games/entrada/useConfigControles";
 import { Controles, vibrar } from "@/react-app/components/games/entrada/entrada";
 import { ClienteSala, type EstadoConexao, type MensagemSala } from "@/react-app/components/games/rede/ClienteSala";
 import { CORES_JOGADORES } from "@/react-app/components/games/central/sprites";
@@ -26,6 +27,7 @@ const FASE: Record<string, string> = { lobby: "Esperando a tela grande começar"
 
 /** Individual → Games → Controle: o celular vira o controle de uma sala aberta na tela grande. */
 export default function GamesControlePage() {
+  const cfgToque = useConfigControles();
   const [params] = useSearchParams();
   const navegar = useNavigate();
   const [codigo, setCodigo] = useState(() => normalizarCodigo(params.get("sala") ?? ""));
@@ -176,6 +178,7 @@ export default function GamesControlePage() {
   const botoes = def?.modos.find(m => m.valor === lugar?.modo)?.botoes ?? def?.botoes ?? { a: "A", b: "B" };
 
   const vistaCheia = conexao !== "fechada" && !resultado && verJogo && !!partidaEsp && fase !== "lobby";
+  const flutuante = cfgToque.estilo === "analogico" && cfgToque.baseAnalogico === "dinamica" && (vistaCheia || (!mao && fase === "jogando" && !resultado));
   const mudarVista = () => {
     const v = !verJogo;
     setVerJogo(v);
@@ -267,8 +270,8 @@ export default function GamesControlePage() {
       </main>
 
       {conexao !== "fechada" && !(partidaEsp?.jogo === "domino" && verJogo && fase !== "lobby") && (
-        <div className={vistaCheia ? "pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-10" : undefined}>
-          {!vistaCheia && <p className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-white/50" aria-label="O que o controle está mandando">
+        <div className={flutuante ? "pointer-events-none absolute inset-0 z-10" : vistaCheia ? "pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] z-10" : undefined}>
+          {!vistaCheia && !flutuante && <p className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-white/50" aria-label="O que o controle está mandando">
             Mandando:
             {(["cima", "baixo", "esquerda", "direita"] as const).map(d => (
               <span key={d} className={`rounded px-1.5 ${sinal.x === d ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>{{ cima: "↑", baixo: "↓", esquerda: "←", direita: "→" }[d]}</span>
@@ -276,7 +279,7 @@ export default function GamesControlePage() {
             <span className={`rounded px-1.5 ${sinal.a ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>A</span>
             <span className={`rounded px-1.5 ${sinal.b ? "bg-emerald-400 text-slate-950" : "bg-white/10"}`}>B</span>
           </p>}
-          <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} />
+          <ControleVirtual controles={controles} rotuloA={botoes.a} rotuloB={botoes.b} sobreposto={flutuante} />
         </div>
       )}
       {painel && <PainelControles soToque onFechar={() => setPainel(false)} acoesGerais={vistaCheia ? <section className="space-y-3">
