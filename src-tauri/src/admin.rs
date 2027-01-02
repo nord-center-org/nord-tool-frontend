@@ -17,6 +17,9 @@ pub const MODULO: &str = "auxiliar";
 pub enum Acao {
     /// Ponto de restauração do Windows antes de uma mudança grande (E033, E064, E107).
     PontoRestauracao { descricao: String },
+    /// Remapear o teclado (E064): grava o "Scancode Map" do Windows com os pares de teclas (de, para), ou apaga o
+    /// valor quando a lista vem vazia. Só teclas da lista fechada de `crate::teclado`; vale depois de reiniciar.
+    MapaTeclado { pares: Vec<[u16; 2]> },
 }
 
 impl Acao {
@@ -28,12 +31,15 @@ impl Acao {
                     && descricao.chars().all(|c| c.is_alphanumeric() || " -_.,()".contains(c));
                 if ok { Ok(()) } else { Err("a descrição do ponto de restauração tem que ter até 60 letras, números e pontuação simples".into()) }
             }
+            Acao::MapaTeclado { pares } => crate::teclado::validar(pares),
         }
     }
 
     pub fn resumo(&self) -> String {
         match self {
             Acao::PontoRestauracao { descricao } => format!("Criou o ponto de restauração \"{descricao}\""),
+            Acao::MapaTeclado { pares } if pares.is_empty() => "Voltou o teclado ao normal (vale depois de reiniciar)".into(),
+            Acao::MapaTeclado { pares } => format!("Remapeou {} teclas do teclado (vale depois de reiniciar)", pares.len()),
         }
     }
 }
@@ -84,6 +90,7 @@ fn executar(acao: &Acao) -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             if s.success() { Ok(()) } else { Err("o Windows não criou o ponto de restauração".into()) }
         }
+        Acao::MapaTeclado { pares } => crate::teclado::gravar_mapa(pares),
     }
 }
 
