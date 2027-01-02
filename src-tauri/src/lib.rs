@@ -45,7 +45,7 @@ mod teclado;
 mod topo;
 
 pub use admin::{rodar_auxiliar, ARG_AUXILIAR};
-use tauri::WindowEvent;
+use tauri::{Manager, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
 
 pub fn run() {
