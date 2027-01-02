@@ -49,7 +49,7 @@ export function perfilGamepad(pad) {
   if (!perfis.has(pad.id)) {
     let cfg;
     try { cfg = JSON.parse(localStorage.getItem(chaveCalibracao + pad.id) ?? "null"); } catch {}
-    const eixo = k => Number.isInteger(cfg?.[k]) && cfg[k] >= -1 && cfg[k] < 32 ? cfg[k] : padrao[k];
+    const eixo = k => Number.isInteger(cfg?.[k]) && cfg[k] >= -1 && cfg[k] < 32 ? cfg[k] : ((k==="rx"||k==="ry")&&pad.mapping===""?-1:padrao[k]);
     perfis.set(pad.id, { lx: eixo("lx"), ly: eixo("ly"), rx: eixo("rx"), ry: eixo("ry"),
       inverterLy: cfg?.inverterLy === true, inverterRy: cfg?.inverterRy === true,
       zona: Number.isFinite(cfg?.zona) ? Math.max(0.1, Math.min(0.85, cfg.zona)) : padrao.zona });
@@ -200,7 +200,7 @@ function criarVisual(painel) {
   return atualizar;
 }
 
-export function instalarGamepads({painel, mapa, emitir, ativo, aoReconhecer, chave = "NordGames:controle"}) {
+export function instalarGamepads({painel, mapa, emitir, ativo, aoReconhecer, aoAtividade, aoAbrirMenu, chave = "NordGames:controle"}) {
   painel.classList.add("gp-field");
   const legenda = document.createElement("legend");
   legenda.textContent = "Controle físico";
@@ -227,6 +227,24 @@ export function instalarGamepads({painel, mapa, emitir, ativo, aoReconhecer, cha
   let aguardarNeutro = false;
   let frame = 0;
   let emFoco = true;
+  let menuAntes=new Set(),emMenu=false,homeAntes=false;
+  function navegarMenu(pad,dialogo){
+    const comandos=codigosPressionados(pad,{up:"up",down:"down",left:"left",right:"right",south:"a",east:"b"});
+    if(!emMenu){menuAntes=comandos;emMenu=true;return;}
+    const antes=menuAntes;const borda=k=>comandos.has(k)&&!antes.has(k);
+    menuAntes=comandos;
+    const lista=Array.from(dialogo.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary")).filter(el=>el.getClientRects().length&&!el.closest("[hidden],[inert],[aria-hidden=true]")&&getComputedStyle(el).visibility==="visible");
+    const atual=document.activeElement,i=lista.indexOf(atual);
+    if(borda("b")){if(typeof dialogo.requestClose==="function")dialogo.requestClose();else if(dialogo.dispatchEvent(new Event("cancel",{cancelable:true})))dialogo.close();return;}
+    if(borda("a")){if(i<0)lista[0]?.focus();else if(atual.matches("button,a,summary,input[type=checkbox],input[type=radio]"))atual.click();return;}
+    const passo=borda("up")||borda("left")?-1:borda("down")||borda("right")?1:0;
+    if(!passo)return;
+    if(borda("left")||borda("right")){
+      if(atual instanceof HTMLInputElement&&atual.type==="range"){try{passo>0?atual.stepUp():atual.stepDown();atual.dispatchEvent(new Event("input",{bubbles:true}));atual.dispatchEvent(new Event("change",{bubbles:true}));}catch{}return;}
+      if(atual instanceof HTMLSelectElement){let n=atual.selectedIndex+passo;while(n>=0&&n<atual.options.length&&atual.options[n].disabled)n+=passo;if(n>=0&&n<atual.options.length){atual.selectedIndex=n;atual.dispatchEvent(new Event("change",{bubbles:true}));}return;}
+    }
+    const alvo=lista[i<0?0:(i+passo+lista.length)%lista.length];alvo?.focus({preventScroll:true});alvo?.scrollIntoView({block:"nearest"});
+  }
 
   function soltar() {
     for (const codigo of pressionadas) emitir(codigo, false);
@@ -270,15 +288,20 @@ export function instalarGamepads({painel, mapa, emitir, ativo, aoReconhecer, cha
       soltar();
       dispositivo = id;
     }
-    if (!pad || document.hidden || !emFoco || !ativo()) {
-      soltar();
-      return;
-    }
+    if(!pad||document.hidden||!emFoco){soltar();emMenu=false;homeAntes=false;return;}
+    const dialogo=painel.closest("dialog");
+    const home=pad.mapping==="standard"&&Boolean(pad.buttons[16]?.pressed);
+    if(home&&!homeAntes&&!dialogo?.open&&ativo()){soltar();aoAbrirMenu?.();}
+    homeAntes=home;
+    if(dialogo?.open){soltar();navegarMenu(pad,dialogo);return;}
+    emMenu=false;menuAntes.clear();
+    if(!ativo()){soltar();return;}
     const novas = codigosPressionados(pad, mapa);
     if (aguardarNeutro) {
       if (!novas.size) aguardarNeutro = false;
       return;
     }
+    if([...novas].some(codigo=>!pressionadas.has(codigo)))aoAtividade?.();
     for (const codigo of pressionadas) if (!novas.has(codigo)) emitir(codigo, false);
     for (const codigo of novas) if (!pressionadas.has(codigo)) emitir(codigo, true);
     pressionadas = novas;
