@@ -112,12 +112,12 @@ pub fn run() {
                     }
                     _ => {}
                 }
-            } else if janela.label() == dock::JANELA {
+            } else if dock::de_quem(janela.label()).is_some() {
                 match ev {
-                    WindowEvent::Moved(pos) => dock::moveu(janela.app_handle(), pos.x, pos.y),
+                    WindowEvent::Moved(pos) => dock::moveu(janela.app_handle(), janela.label(), pos.x, pos.y),
                     WindowEvent::CloseRequested { api, .. } => {
                         api.prevent_close();
-                        dock::fechou(janela.app_handle());
+                        dock::fechou(janela.app_handle(), janela.label());
                     }
                     _ => {}
                 }
