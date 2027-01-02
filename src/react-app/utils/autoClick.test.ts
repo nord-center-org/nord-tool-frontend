@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { ROTEIRO_PADRAO, descreverPasso, iniciarAutoClick, lerPontosMarcados, lerRoteiro, marcarNaTela, sabeMarcar, passoNovo, problemaDoRoteiro, roteiroParaApp, situacaoAutoClick, type Roteiro } from "./autoClick.ts";
+import { ROTEIRO_PADRAO, avisoDoApp, base64DeDataUrl, descreverPasso, imagemNova, sabeImagem, iniciarAutoClick, lerPontosMarcados, lerRoteiro, marcarNaTela, sabeMarcar, passoNovo, problemaDoRoteiro, roteiroParaApp, situacaoAutoClick, type Roteiro } from "./autoClick.ts";
 
 const roteiro = (mudar: Partial<Roteiro> = {}): Roteiro => ({ ...ROTEIRO_PADRAO, ...mudar });
 
@@ -59,4 +59,23 @@ test("os pontos marcados na tela voltam em porcentagem, uma vez, e o que não ca
   assert.equal(lerPontosMarcados({ NordAndroid: { autoClickPontos: () => "" } }), "cancelado");
   assert.equal(sabeMarcar({ NordAndroid: {} }), false);
   assert.equal(marcarNaTela(false, {}), false);
+});
+
+test("o passo de imagem vai com o modelo e as escolhas, e precisa da imagem escolhida", () => {
+  const imagem = { ...passoNovo("imagem"), ms: 60 };
+  assert.match(problemaDoRoteiro(roteiro({ passos: [imagem] }))!, /Escolha a imagem do passo 1/);
+  const pronto = { ...imagem, imagem: { ...imagemNova(), modelo: "iVBORw0K" } };
+  assert.equal(problemaDoRoteiro(roteiro({ passos: [pronto] })), null);
+  assert.match(problemaDoRoteiro(roteiro({ passos: [{ ...pronto, imagem: { ...pronto.imagem, seAchar: "seguir" } }] }))!, /pelo menos um/);
+  assert.match(problemaDoRoteiro(roteiro({ passos: [{ ...pronto, imagem: { ...pronto.imagem, semelhanca: 1 } }] }))!, /semelhança/);
+  assert.deepEqual(JSON.parse(roteiroParaApp(roteiro({ passos: [pronto] }))).passos, [
+    { tipo: "imagem", ms: 60, modelo: "iVBORw0K", semelhanca: 0.85, limiteMs: 10000, seAchar: "tocar", seNaoAchar: "seguir" },
+  ]);
+  assert.match(descreverPasso(pronto), /até 10 s; se achar, tocar nela; se não, seguir/);
+  assert.equal(base64DeDataUrl("data:image/png;base64,AAAA"), "AAAA");
+  assert.equal(base64DeDataUrl("data:image/gif;base64,AAAA"), "");
+  const app = { NordAndroid: { autoClickAviso: () => "recusado" } };
+  assert.equal(sabeImagem(app), true);
+  assert.equal(avisoDoApp(app), "recusado");
+  assert.equal(sabeImagem({ NordAndroid: {} }), false);
 });

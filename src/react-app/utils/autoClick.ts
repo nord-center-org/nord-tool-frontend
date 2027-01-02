@@ -1,9 +1,11 @@
 import { MARCA_APP_ANDROID } from "./appAndroid.ts";
 
 /** Auto click do Apk (SPEC-40 E114, parte 1): o roteiro que a página monta e o serviço do app roda. */
-export type TipoPasso = "toque" | "deslizar" | "espera";
+export type TipoPasso = "toque" | "deslizar" | "espera" | "imagem";
+/** Parte 4: procurar uma imagem na tela (recorte de um print deste celular, em base64 sem o prefixo data:). */
+export type Imagem = { modelo: string; semelhanca: number; limiteMs: number; seAchar: "tocar" | "seguir"; seNaoAchar: "seguir" | "parar" };
 /** Posições em porcentagem da tela (0 = esquerda ou topo, 100 = direita ou base); ms é a duração do gesto ou da espera. */
-export type Passo = { tipo: TipoPasso; x: number; y: number; x2: number; y2: number; ms: number };
+export type Passo = { tipo: TipoPasso; x: number; y: number; x2: number; y2: number; ms: number; imagem?: Imagem };
 export type Roteiro = {
   passos: Passo[];
   /** 0 repete até tocar em Parar. */
@@ -16,7 +18,12 @@ export type Roteiro = {
 };
 
 export const MAX_PASSOS = 200;
-export const passoNovo = (tipo: TipoPasso = "toque"): Passo => ({ tipo, x: 50, y: 50, x2: 50, y2: 20, ms: tipo === "espera" ? 1000 : tipo === "deslizar" ? 300 : 50 });
+export const MAX_IMAGENS = 20;
+export const MAX_MODELO = 600_000;
+export const imagemNova = (): Imagem => ({ modelo: "", semelhanca: 0.85, limiteMs: 10_000, seAchar: "tocar", seNaoAchar: "seguir" });
+export const passoNovo = (tipo: TipoPasso = "toque"): Passo => ({
+  tipo, x: 50, y: 50, x2: 50, y2: 20, ms: tipo === "espera" ? 1000 : tipo === "deslizar" ? 300 : 50, ...(tipo === "imagem" ? { imagem: imagemNova() } : {}),
+});
 export const ROTEIRO_PADRAO: Roteiro = { passos: [passoNovo()], repeticoes: 10, intervaloMs: 500, esperaInicialMs: 3000, variacaoPx: 0, variacaoMs: 0, parar: "topo" };
 
 const inteiro = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max;
@@ -25,9 +32,19 @@ const inteiro = (v: number, min: number, max: number) => Number.isInteger(v) && 
 export function problemaDoRoteiro(r: Roteiro): string | null {
   if (r.passos.length === 0) return "Acrescente pelo menos um toque ou um deslize.";
   if (r.passos.length > MAX_PASSOS) return `O roteiro pode ter até ${MAX_PASSOS} passos.`;
-  if (!r.passos.some(p => p.tipo !== "espera")) return "Acrescente pelo menos um toque ou um deslize.";
+  if (!r.passos.some(p => p.tipo === "toque" || p.tipo === "deslizar" || (p.tipo === "imagem" && p.imagem?.seAchar === "tocar"))) return "Acrescente pelo menos um toque ou um deslize.";
+  if (r.passos.filter(p => p.tipo === "imagem").length > MAX_IMAGENS) return `O roteiro pode ter até ${MAX_IMAGENS} imagens.`;
   for (const [i, p] of r.passos.entries()) {
     const n = i + 1;
+    if (p.tipo === "imagem") {
+      const im = p.imagem;
+      if (!im?.modelo) return `Escolha a imagem do passo ${n}.`;
+      if (im.modelo.length > MAX_MODELO) return `A imagem do passo ${n} é grande demais: recorte só o pedaço que o auto click vai procurar.`;
+      if (!(im.semelhanca >= 0.5 && im.semelhanca <= 0.99)) return `A semelhança do passo ${n} vai de 50% a 99%.`;
+      if (!inteiro(im.limiteMs, 250, 600_000)) return `O tempo de procura do passo ${n} vai de 0,25 a 600 segundos.`;
+      if (!inteiro(p.ms, 1, 60_000)) return `A duração do toque do passo ${n} vai de 1 ms a 60 segundos.`;
+      continue;
+    }
     if (p.tipo === "espera") {
       if (!inteiro(p.ms, 1, 3_600_000)) return `A espera do passo ${n} vai de 1 ms a 1 hora.`;
       continue;
@@ -48,7 +65,8 @@ export function problemaDoRoteiro(r: Roteiro): string | null {
 export function roteiroParaApp(r: Roteiro): string {
   const f = (v: number) => Math.round(v * 100) / 10_000;
   return JSON.stringify({
-    passos: r.passos.map(p => (p.tipo === "espera" ? { tipo: p.tipo, ms: p.ms }
+    passos: r.passos.map(p => (p.tipo === "imagem" ? { tipo: p.tipo, ms: p.ms, ...p.imagem }
+      : p.tipo === "espera" ? { tipo: p.tipo, ms: p.ms }
       : p.tipo === "toque" ? { tipo: p.tipo, x: f(p.x), y: f(p.y), ms: p.ms }
         : { tipo: p.tipo, x: f(p.x), y: f(p.y), x2: f(p.x2), y2: f(p.y2), ms: p.ms })),
     repeticoes: r.repeticoes, intervaloMs: r.intervaloMs, esperaInicialMs: r.esperaInicialMs,
@@ -57,6 +75,10 @@ export function roteiroParaApp(r: Roteiro): string {
 }
 
 export function descreverPasso(p: Passo): string {
+  if (p.tipo === "imagem") {
+    const im = p.imagem ?? imagemNova();
+    return `Procurar a imagem por até ${im.limiteMs / 1000} s; se achar, ${im.seAchar === "tocar" ? "tocar nela" : "seguir"}; se não, ${im.seNaoAchar === "parar" ? "parar" : "seguir"}`;
+  }
   if (p.tipo === "espera") return `Esperar ${p.ms} ms`;
   if (p.tipo === "toque") return `Tocar em ${p.x}% da largura e ${p.y}% da altura`;
   return `Deslizar de ${p.x}%, ${p.y}% até ${p.x2}%, ${p.y2}%`;
@@ -71,7 +93,16 @@ export interface PonteAutoClick {
   /** Parte 3 (app 1.9.2.8+): marcar os pontos tocando na tela. */
   autoClickMarcar?(comTempos: boolean): boolean;
   autoClickPontos?(): string | null;
+  /** Parte 4 (app 1.9.3.0+): o último aviso, como a captura de tela recusada. */
+  autoClickAviso?(): string | null;
 }
+
+/** O app sabe procurar imagens na tela? (app 1.9.3.0 em diante) */
+export const sabeImagem = (janela: unknown = janelaAtual()) => typeof ponte(janela)?.autoClickAviso === "function";
+export const avisoDoApp = (janela: unknown = janelaAtual()) => ponte(janela)?.autoClickAviso?.() ?? null;
+
+/** Lê o arquivo escolhido como base64 sem o prefixo data:, que é o que o app decodifica. */
+export const base64DeDataUrl = (url: string) => (/^data:image\/(png|jpeg);base64,/.test(url) ? url.slice(url.indexOf(",") + 1) : "");
 
 /** "fora": navegador ou Exe; "atualizar": app Android sem o auto click; "desligado": falta ligar nos Ajustes. */
 export type SituacaoAutoClick = "fora" | "atualizar" | "desligado" | "pronto" | "rodando";
