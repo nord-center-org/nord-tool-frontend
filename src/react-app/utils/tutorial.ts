@@ -989,6 +989,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Cada monitor", texto: "A tela mostra o nome, qual é o principal, a resolução, a frequência e a escala de cada monitor, e um desenho da posição quando há mais de um. Funciona só no NordTool para Windows." },
       { titulo: "Avisos", texto: "Quando o monitor aceita mais do que está usando, a tela avisa: resolução abaixo da do próprio monitor deixa a imagem borrada, e mais Hz deixa o movimento mais suave." },
       { titulo: "Trocar", texto: "Escolha o modo e aperte Trocar. O novo modo vale até você apertar Manter; sem isso, volta sozinho em 15 segundos, por exemplo se a tela ficar preta." },
+      { titulo: "Perfis", texto: "Salve o modo de todos os monitores com um nome, como Jogo, e aplique depois com um toque. A volta sozinha vale também para os perfis." },
       ajudaNoCanto("Monitores"),
     ],
   },

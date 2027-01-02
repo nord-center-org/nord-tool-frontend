@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { avisos, chaveModo, desenho, frequenciasNaAtual, lerMonitores, lerTroca, maiorResolucao, modoDaChave, proporcao, rotuloModo, type Monitor } from "./monitores.ts";
+import { avisos, chaveModo, desenho, frequenciasNaAtual, lerMonitores, lerPerfis, lerTroca, maiorResolucao, modoDaChave, proporcao, resumoPerfil, rotuloModo, type Monitor } from "./monitores.ts";
 
 const base = (extra: Partial<Monitor> = {}): Monitor => ({
   dispositivo: "\\\\.\\DISPLAY1", nome: "Monitor", placa: "", principal: true, x: 0, y: 0, atual: { largura: 1920, altura: 1080, frequencia: 60 },
@@ -54,4 +54,11 @@ test("lê a troca pendente e a chave de cada modo", () => {
   assert.equal(chaveModo(modos[1]), "1280x720@60");
   assert.deepEqual(modoDaChave(modos, "1920x1080@144"), modos[0]);
   assert.equal(modoDaChave(modos, "1x1@1"), null);
+});
+
+test("lê os perfis e resume cada um", () => {
+  const p = lerPerfis([{ nome: "Jogo", itens: [{ dispositivo: "A", monitor: "Dell", modo: { largura: 1920, altura: 1080, frequencia: 144 } }, { dispositivo: "B", modo: null }] }, { nome: "", itens: [] }]);
+  assert.equal(p.length, 1);
+  assert.equal(resumoPerfil(p[0]), "Jogo: 1920 × 1080 a 144 Hz");
+  assert.equal(lerTroca({ antes: { largura: 1, altura: 1, frequencia: 60 }, novo: { largura: 2, altura: 2, frequencia: 60 }, segundos: 15, monitores: 2, faltaram: 1 })?.faltaram, 1);
 });

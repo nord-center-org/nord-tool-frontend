@@ -15,15 +15,21 @@ use crate::ponte;
 pub const SEGUNDOS_PARA_CONFIRMAR: u64 = 15;
 
 static GERACAO: AtomicU64 = AtomicU64::new(0);
-/// A troca que espera a confirmação: (geração, dispositivo, modo de antes, modo novo).
-static PENDENTE: Mutex<Option<(u64, String, Modo, Modo)>> = Mutex::new(None);
+/// Cada monitor trocado: (dispositivo, modo de antes, modo novo).
+pub type Item = (String, Modo, Modo);
+/// A troca que espera a confirmação: a geração e os monitores trocados (um, ou vários num perfil da parte 3).
+static PENDENTE: Mutex<Option<(u64, Vec<Item>)>> = Mutex::new(None);
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Troca {
+    /// O primeiro monitor trocado.
     dispositivo: String,
     antes: Modo,
     novo: Modo,
     segundos: u64,
+    /// Parte 3: quantos monitores mudaram e quantos do perfil não estavam ligados.
+    monitores: usize,
+    faltaram: usize,
 }
 
 /// Confere o pedido contra o que o Windows contou: o monitor tem que estar ligado e o modo tem que estar na lista dele.
@@ -38,7 +44,7 @@ pub fn conferir(lista: &[Monitor], dispositivo: &str, modo: &Modo) -> Result<Mod
     Ok(m.atual.clone())
 }
 
-fn pasta(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+pub(super) fn pasta(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     app.path().app_config_dir().map_err(|e| e.to_string())
 }
 
@@ -46,18 +52,50 @@ fn rotulo(m: &Modo) -> String {
     format!("{} × {} a {} Hz", m.largura, m.altura, m.frequencia)
 }
 
-/// Volta o monitor ao modo gravado no registro (o de antes da troca), se a troca ainda está pendente.
-fn voltar_pendente(p: &std::path::Path, so_geracao: Option<u64>, como: &str) -> Result<bool, String> {
+/// Volta os monitores ao modo gravado no registro (o de antes da troca), se a troca ainda está pendente.
+pub(super) fn voltar_pendente(p: &std::path::Path, so_geracao: Option<u64>, como: &str) -> Result<bool, String> {
     let mut g = PENDENTE.lock().map_err(|_| "estado travado")?;
-    let Some((geracao, dispositivo, antes, _)) = g.clone() else { return Ok(false) };
+    let Some((geracao, itens)) = g.clone() else { return Ok(false) };
     if so_geracao.is_some_and(|s| s != geracao) {
         return Ok(false);
     }
     *g = None;
     drop(g);
-    sistema::restaurar(&dispositivo)?;
-    ponte::registrar(p, MODULO, "sistema.alterar", format!("{como} {dispositivo} para {}", rotulo(&antes)), None)?;
-    Ok(true)
+    let mut falhou = None;
+    for (dispositivo, antes, _) in &itens {
+        match sistema::restaurar(dispositivo) {
+            Ok(()) => { ponte::registrar(p, MODULO, "sistema.alterar", format!("{como} {dispositivo} para {}", rotulo(antes)), None)?; }
+            Err(e) => falhou = Some(e),
+        }
+    }
+    falhou.map_or(Ok(true), Err)
+}
+
+/// Aplica os modos só até reiniciar e começa a contagem para voltar sozinho. Se um monitor recusar, os que já
+/// trocaram voltam na hora.
+pub(super) fn comecar(p: &std::path::Path, itens: Vec<Item>, faltaram: usize) -> Result<Troca, String> {
+    let primeiro = itens.first().cloned().ok_or("nada para trocar")?;
+    for (i, (dispositivo, _, novo)) in itens.iter().enumerate() {
+        if let Err(e) = sistema::aplicar(dispositivo, novo, false) {
+            for (d, _, _) in &itens[..i] {
+                let _ = sistema::restaurar(d);
+            }
+            return Err(e);
+        }
+    }
+    let geracao = GERACAO.fetch_add(1, Ordering::SeqCst) + 1;
+    let monitores = itens.len();
+    for (dispositivo, _, novo) in &itens {
+        ponte::registrar(p, MODULO, "sistema.alterar", format!("Trocou {dispositivo} para {} até confirmar", rotulo(novo)), None)?;
+    }
+    *PENDENTE.lock().map_err(|_| "estado travado")? = Some((geracao, itens));
+    let pasta_volta = p.to_path_buf();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(SEGUNDOS_PARA_CONFIRMAR));
+        let _ = voltar_pendente(&pasta_volta, Some(geracao), "Voltou sozinho, sem confirmação,");
+    });
+    let (dispositivo, antes, novo) = primeiro;
+    Ok(Troca { dispositivo, antes, novo, segundos: SEGUNDOS_PARA_CONFIRMAR, monitores, faltaram })
 }
 
 /// Troca o modo do monitor só até reiniciar e começa a contagem para voltar sozinho (permissão `sistema.alterar`).
@@ -68,16 +106,7 @@ pub async fn monitores_trocar(app: AppHandle, dispositivo: String, modo: Modo) -
     voltar_pendente(&p, None, "Voltou")?;
     let lista = tauri::async_runtime::spawn_blocking(sistema::ler).await.map_err(|e| e.to_string())?;
     let antes = conferir(&lista, &dispositivo, &modo)?;
-    sistema::aplicar(&dispositivo, &modo, false)?;
-    let geracao = GERACAO.fetch_add(1, Ordering::SeqCst) + 1;
-    *PENDENTE.lock().map_err(|_| "estado travado")? = Some((geracao, dispositivo.clone(), antes.clone(), modo.clone()));
-    ponte::registrar(&p, MODULO, "sistema.alterar", format!("Trocou {dispositivo} para {} até confirmar", rotulo(&modo)), None)?;
-    let pasta_volta = p.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(SEGUNDOS_PARA_CONFIRMAR));
-        let _ = voltar_pendente(&pasta_volta, Some(geracao), "Voltou sozinho, sem confirmação,");
-    });
-    Ok(Troca { dispositivo, antes, novo: modo, segundos: SEGUNDOS_PARA_CONFIRMAR })
+    comecar(&p, vec![(dispositivo, antes, modo)], 0)
 }
 
 /// Mantém a troca pendente: grava o modo novo no registro do Windows (permissão `sistema.alterar`).
@@ -85,11 +114,14 @@ pub async fn monitores_trocar(app: AppHandle, dispositivo: String, modo: Modo) -
 pub fn monitores_confirmar(app: AppHandle) -> Result<(), String> {
     let p = pasta(&app)?;
     ponte::exigir(&ponte::CATALOGO, &p, MODULO, "sistema.alterar")?;
-    let Some((_, dispositivo, _, novo)) = PENDENTE.lock().map_err(|_| "estado travado")?.take() else {
+    let Some((_, itens)) = PENDENTE.lock().map_err(|_| "estado travado")?.take() else {
         return Err("não há troca esperando confirmação; ela pode ter voltado sozinha".into());
     };
-    sistema::aplicar(&dispositivo, &novo, true)?;
-    ponte::registrar(&p, MODULO, "sistema.alterar", format!("Confirmou {dispositivo} em {}", rotulo(&novo)), None).map(|_| ())
+    for (dispositivo, _, novo) in &itens {
+        sistema::aplicar(dispositivo, novo, true)?;
+        ponte::registrar(&p, MODULO, "sistema.alterar", format!("Confirmou {dispositivo} em {}", rotulo(novo)), None)?;
+    }
+    Ok(())
 }
 
 /// Volta agora a troca pendente (permissão `sistema.alterar`).
@@ -101,7 +133,7 @@ pub fn monitores_voltar(app: AppHandle) -> Result<bool, String> {
 }
 
 #[cfg(windows)]
-mod sistema {
+pub(super) mod sistema {
     use std::{ffi::OsStr, os::windows::ffi::OsStrExt};
     use windows_sys::Win32::Graphics::Gdi::{
         ChangeDisplaySettingsExW, CDS_TEST, CDS_UPDATEREGISTRY, DEVMODEW, DISP_CHANGE_SUCCESSFUL, DM_DISPLAYFREQUENCY, DM_PELSHEIGHT, DM_PELSWIDTH,
@@ -109,6 +141,7 @@ mod sistema {
 
     use super::Modo;
     pub use crate::monitores::sistema::ler;
+
 
     fn largo(s: &str) -> Vec<u16> {
         OsStr::new(s).encode_wide().chain(Some(0)).collect()
@@ -146,7 +179,7 @@ mod sistema {
 }
 
 #[cfg(not(windows))]
-mod sistema {
+pub(super) mod sistema {
     use super::{Modo, Monitor};
     pub fn ler() -> Vec<Monitor> { Vec::new() }
     pub fn aplicar(_: &str, _: &Modo, _: bool) -> Result<(), String> { Err("trocar o modo só funciona no Windows".into()) }
