@@ -44,7 +44,7 @@ export default function VinculosLocais({vagas,lobby=false}:{vagas:VagaJogo[];lob
   const principal=vagas.find(v=>!v.bot&&v.controle===undefined&&v.gamepad===undefined);
   const principalIndex=principal?.gamepadPrincipal?pads.find(p=>p.token===principal.gamepadPrincipal)?.index:undefined;
   // Marcador invisível para navegação do menu/pausa, nunca aponta para uma vaga de outro jogador.
-  return <div data-nord-p1={principal?.gamepadPrincipal?(principalIndex??"none"):undefined} className={lobby?"text-xs":"pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 max-w-[min(20rem,75vw)] text-xs"}>
+  return <div data-nord-p1={principal?.gamepadPrincipal?(principalIndex??"none"):undefined} className={lobby?"ng-central-vinculos text-xs":"pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 max-w-[min(20rem,75vw)] text-xs"}>
     {(ausentes.length>0||!lobby&&novos.length>0)&&<div role="status" className="rounded-lg bg-slate-950/85 p-2 text-white shadow">
       {ausentes.map(v=><div key={v.token} className="flex flex-wrap items-center gap-1"><Gamepad2 size={14} aria-hidden/><span>{v.nome}: controle desconectado.</span>
         {pendentes.length>0&&ausentes.length>1&&<button type="button" className="pointer-events-auto rounded bg-cyan-300 px-2 py-1 font-bold text-slate-950" onClick={()=>setAlvo(v.token)} aria-pressed={alvo===v.token}>Recuperar vaga {v.indice+1}</button>}</div>)}
