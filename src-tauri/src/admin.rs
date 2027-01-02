@@ -23,6 +23,9 @@ pub enum Acao {
     /// Inicialização (E031, parte 2): liga ou desliga um item de todos os usuários no StartupApproved da máquina, como
     /// o Gerenciador de Tarefas. O item tem que existir agora; o comando e o atalho não mudam.
     InicioTodos { id: String, ligar: bool },
+    /// Ajustes do Windows, modo Avançado (E033, parte 2): grava ou apaga políticas da lista fechada de
+    /// `crate::ajustes::maquina`, com o ponto de restauração antes quando `ponto`.
+    AjustesMaquina { itens: Vec<(String, Option<u32>)>, ponto: bool },
 }
 
 impl Acao {
@@ -36,6 +39,7 @@ impl Acao {
             }
             Acao::MapaTeclado { pares } => crate::teclado::validar(pares),
             Acao::InicioTodos { id, .. } => if crate::inicializacao::id_maquina_ok(id) { Ok(()) } else { Err("item de inicialização inválido".into()) },
+            Acao::AjustesMaquina { itens, .. } => crate::ajustes::maquina::validar(itens),
         }
     }
 
@@ -47,6 +51,10 @@ impl Acao {
             Acao::InicioTodos { id, ligar } => {
                 let nome = id.split_once('|').map_or(id.as_str(), |(_, n)| n);
                 format!("{} {nome} na inicialização de todos os usuários", if *ligar { "Religou" } else { "Desligou" })
+            }
+            Acao::AjustesMaquina { itens, .. } => {
+                let ids: Vec<&str> = itens.iter().map(|(i, _)| i.as_str()).collect();
+                format!("Mudou ajustes do modo Avançado, com ponto de restauração antes: {}", ids.join(", "))
             }
         }
     }
@@ -85,22 +93,32 @@ pub fn rodar_auxiliar(arg: Option<&str>) -> i32 {
 
 #[cfg(windows)]
 fn executar(acao: &Acao) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-    const SEM_JANELA: u32 = 0x0800_0000;
     match acao {
-        Acao::PontoRestauracao { descricao } => {
-            // A descrição já foi conferida (só letras, números e pontuação simples), então não quebra o comando.
-            let comando = format!("Checkpoint-Computer -Description '{descricao}' -RestorePointType MODIFY_SETTINGS");
-            let s = std::process::Command::new("powershell.exe")
-                .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &comando])
-                .creation_flags(SEM_JANELA)
-                .status()
-                .map_err(|e| e.to_string())?;
-            if s.success() { Ok(()) } else { Err("o Windows não criou o ponto de restauração".into()) }
-        }
+        Acao::PontoRestauracao { descricao } => ponto_restauracao(descricao),
         Acao::MapaTeclado { pares } => crate::teclado::gravar_mapa(pares),
         Acao::InicioTodos { id, ligar } => crate::inicializacao::gravar_todos(id, *ligar),
+        Acao::AjustesMaquina { itens, ponto } => {
+            crate::ajustes::maquina::validar(itens)?;
+            if *ponto {
+                ponto_restauracao("Antes dos ajustes do NordTool (E033)")?;
+            }
+            crate::ajustes::maquina::gravar(itens)
+        }
     }
+}
+
+/// Cria o ponto de restauração; a descrição já foi conferida (só letras, números e pontuação simples).
+#[cfg(windows)]
+fn ponto_restauracao(descricao: &str) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const SEM_JANELA: u32 = 0x0800_0000;
+    let comando = format!("Checkpoint-Computer -Description '{descricao}' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop");
+    let s = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &comando])
+        .creation_flags(SEM_JANELA)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if s.success() { Ok(()) } else { Err("o Windows não criou o ponto de restauração".into()) }
 }
 
 #[cfg(not(windows))]

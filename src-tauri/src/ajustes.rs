@@ -1,7 +1,9 @@
 //! Ajustes do Windows, parte 1 (SPEC-40 E033): uma lista fechada de ajustes da conta da pessoa (HKCU), todos do modo
 //! Seguro: nada de sistema, nada que peça administrador, e cada um com desfazer. Antes de mudar, o NordTool guarda o
-//! valor de antes (ou que não havia valor) e o desfazer põe de volta exatamente aquilo. Os ajustes que pedem
-//! administrador e o ponto de restauração vêm na parte 2.
+//! valor de antes (ou que não havia valor) e o desfazer põe de volta exatamente aquilo. Parte 2: o modo Avançado,
+//! com administrador e ponto de restauração, no submódulo `maquina`.
+
+pub mod maquina;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -44,7 +46,7 @@ pub struct Ajuste {
 }
 
 /// O valor de antes de cada ajuste feito pelo NordTool (None = o valor não existia).
-type Anteriores = BTreeMap<String, Option<u32>>;
+pub(crate) type Anteriores = BTreeMap<String, Option<u32>>;
 
 fn ler_anteriores(pasta: &Path) -> Anteriores {
     std::fs::read_to_string(pasta.join(ARQUIVO)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
@@ -232,6 +234,6 @@ mod testes {
     #[test]
     fn ajustes_tem_as_permissoes_da_e033() {
         let m = ponte::CATALOGO.modulos.get(MODULO).expect("módulo ajustes no ponte.json");
-        assert_eq!((m.etapa.as_str(), m.permissoes.clone()), ("E033", vec!["sistema.ler".to_string(), "sistema.alterar".to_string()]));
+        assert_eq!((m.etapa.as_str(), m.permissoes.clone()), ("E033", vec!["sistema.ler".to_string(), "sistema.alterar".to_string(), "admin".to_string()]));
     }
 }

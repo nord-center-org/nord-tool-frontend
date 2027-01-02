@@ -8,7 +8,7 @@ const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-2
 const cartao = "rounded-2xl border border-slate-200 p-4 shadow-sm";
 const mensagem = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : "Não deu certo agora.");
 
-/** Ajustes do Windows, parte 1 (SPEC-40 E033): só ajustes da conta, do modo Seguro, cada um com desfazer. */
+/** Ajustes do Windows (SPEC-40 E033): os da conta, do modo Seguro, e os de todos os usuários, do modo Avançado, cada um com desfazer. */
 export default function FerramentaAjustesWindows() {
   const exe = invocadorExe();
   const [lista, setLista] = useState<AjusteWindows[]>([]);
@@ -16,10 +16,13 @@ export default function FerramentaAjustesWindows() {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [feito, setFeito] = useState<string | null>(null);
+  const [avancados, setAvancados] = useState<AjusteWindows[]>([]);
+  const [marcadosAv, setMarcadosAv] = useState<Set<string>>(new Set());
 
   const ler = useCallback(() => {
     if (!exe) return;
     exe("ajustes_listar").then(v => { setLista(lerAjustes(v)); setMarcados(new Set()); }, e => setErro(mensagem(e)));
+    exe("ajustes_avancados_listar").then(v => { setAvancados(lerAjustes(v)); setMarcadosAv(new Set()); }, () => setAvancados([]));
   }, [exe]);
   useEffect(() => { ler(); }, [ler]);
 
@@ -39,6 +42,12 @@ export default function FerramentaAjustesWindows() {
     exe(comando, { ids }).then(() => { setFeito(frase); ler(); }, e => setErro(mensagem(e))).finally(() => setOcupado(false));
   };
   const seguros = pendentesDoModoSeguro(lista);
+  const avancado = (ids: string[], desfazer: boolean, frase: string) => {
+    if (ids.length === 0) return;
+    setOcupado(true);
+    setErro(null);
+    exe("ajustes_avancados", { ids, desfazer }).then(() => { setFeito(frase); ler(); }, e => setErro(mensagem(e))).finally(() => setOcupado(false));
+  };
 
   return (
     <div className="flex flex-col gap-3 py-4">
@@ -81,6 +90,38 @@ export default function FerramentaAjustesWindows() {
           </ul>
         </section>
       ))}
+      {avancados.length > 0 && (
+        <section className={`${cartao} border-amber-200`}>
+          <h2 className="text-sm font-bold text-slate-800">Modo Avançado: todos os usuários</h2>
+          <p className="mb-2 text-xs text-slate-600">Estes mudam políticas do Windows para todos os usuários do PC. Cada vez pede a confirmação de administrador, e o NordTool cria antes um ponto de restauração do Windows e guarda como estava para o desfazer. Alguns valem depois de reiniciar.</p>
+          <ul className="flex flex-col gap-2">
+            {avancados.map(a => (
+              <li key={a.id} className="flex flex-wrap items-center gap-2">
+                <label className="flex min-w-0 flex-1 items-start gap-2 text-xs">
+                  <input type="checkbox" className="mt-0.5" disabled={a.ativo || ocupado} checked={a.ativo || marcadosAv.has(a.id)} onChange={e => setMarcadosAv(m => {
+                    const n = new Set(m);
+                    if (e.target.checked) n.add(a.id); else n.delete(a.id);
+                    return n;
+                  })} />
+                  <span>
+                    <span className={`font-bold ${a.ativo ? "text-emerald-700" : "text-slate-800"}`}>{a.nome}{a.ativo ? " · aplicado" : ""}</span>
+                    <span className="block text-slate-500">{a.explicacao}</span>
+                  </span>
+                </label>
+                {a.podeDesfazer && (
+                  <button type="button" className={botao} disabled={ocupado} onClick={() => avancado([a.id], true, `${a.nome}: voltou a ser como era.`)}>
+                    <Undo2 className="h-3.5 w-3.5" />Desfazer
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className={`${botao} mt-2 border-amber-200 text-amber-800`} disabled={ocupado || marcadosAv.size === 0}
+            onClick={() => avancado([...marcadosAv], false, `${marcadosAv.size} ajustes do modo Avançado aplicados, com ponto de restauração antes.`)}>
+            <ShieldCheck className="h-3.5 w-3.5" />Aplicar os marcados com administrador ({marcadosAv.size})
+          </button>
+        </section>
+      )}
     </div>
   );
 }
