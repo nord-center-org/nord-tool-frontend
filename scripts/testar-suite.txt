@@ -283,6 +283,7 @@ src/react-app/utils/games/convite.test.ts
 src/react-app/components/games/rede/tempoReal.test.ts
 src/react-app/components/games/rede/simuladorRede.test.ts
 src/react-app/utils/games/telemetriaGames.test.ts
+src/react-app/utils/games/diagnosticoOperacao.test.ts
 scripts/orcamento-games.test.mjs
 scripts/ativos-games.test.mjs
 scripts/ativos-games-build.test.mjs
