@@ -22,6 +22,7 @@ mod hardware;
 mod inicializacao;
 mod inventario;
 mod limpeza;
+mod macros;
 mod paleta;
 mod ponte;
 mod rede;
@@ -172,7 +173,14 @@ pub fn run() {
             autoclique::autoclique_posicao,
             acoes::acoes_listar,
             acoes::acoes_salvar,
-            acoes::acoes_testar
+            acoes::acoes_testar,
+            macros::macros_listar,
+            macros::macros_estado,
+            macros::macros_gravar,
+            macros::macros_parar_gravacao,
+            macros::macros_salvar,
+            macros::macros_repetir,
+            macros::macros_parar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");
