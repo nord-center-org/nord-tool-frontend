@@ -8,6 +8,7 @@ import BotaoConfigGames from "@/react-app/components/games/entrada/BotaoConfigGa
 import PainelControles from "@/react-app/components/games/entrada/PainelControles";
 import { useDistribuicaoLocal } from "@/react-app/hooks/useDistribuicaoLocal";
 import VinculosLocais from "@/react-app/components/games/entrada/VinculosLocais";
+import ProgressoPerfil from "@/react-app/components/games/central/ProgressoPerfil";
 import LauncherGames from "@/react-app/components/games/central/LauncherGames";
 import EmulacaoNaoLiberada from "@/react-app/components/games/central/EmulacaoNaoLiberada";
 import BibliotecaImportada from "@/react-app/components/games/central/BibliotecaImportada";
@@ -1064,6 +1065,7 @@ export default function GamesPage() {
           tabIndex={aba === "biblioteca" ? undefined : 0}>
         {aba === "salas" ? <div className="space-y-8"><SalasNativas catalogo={vitrine} />{podeEmular ? <SalasDisponiveisSnes sessao={sessaoSnes} /> : <EmulacaoNaoLiberada />}</div> : aba === "inicio" ? (
           <div className="space-y-4"><LauncherGames catalogo={vitrine} dono={dono} recentes={podeEmular ? recentes : recentes.filter(jogo => jogo.tipo === "nord")} onAbrirRecente={abrirRecente} destaques={destaques} totalJogos={vitrine.length} bibliotecaUrl={abaUrl("biblioteca")} onAbrir={abrirFicha} copa={<ConfigCopa jogos={jogosCopa} pads={pads} padsJogando={padsJogando} padPrincipal={padPrincipal} alternarPad={alternarPadCopa} iniciar={iniciarCopaMista} />} />
+          {dono && <ProgressoPerfil key={dono} />}
           {podeAcessar(usuario?.permissoes, "GAMES", "ADMIN") && <PainelTelemetriaGames key={dono} />}
           </div>
         ) : (
