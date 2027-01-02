@@ -58,6 +58,25 @@ function ajustarCampo(el:HTMLElement,passo:number,circular=false){
   }
   return false;
 }
+function listaCombo(el:HTMLElement){
+  if(el.getAttribute("role")!=="combobox"||el.getAttribute("aria-expanded")!=="true")return null;
+  const lista=document.getElementById(el.getAttribute("aria-controls")??"");
+  return lista?.getAttribute("role")==="listbox"&&visivel(lista)?lista:null;
+}
+function teclaDoCombo(el:HTMLElement,tecla:"ArrowUp"|"ArrowDown"|"Escape"){
+  el.dispatchEvent(new KeyboardEvent("keydown",{key:tecla,code:tecla,bubbles:true,cancelable:true}));
+}
+function trocarAba(el:HTMLElement,direcao:DirecaoMenu){
+  if(el.getAttribute("role")!=="tab"||(direcao!=="direita"&&direcao!=="esquerda"))return false;
+  const grupo=el.closest("[role=tablist]");
+  if(!grupo)return false;
+  const abas=Array.from(grupo.querySelectorAll<HTMLElement>("[role=tab]")).filter(t=>visivel(t)&&!t.matches(":disabled"));
+  // O tablist de foco móvel tem uma única parada de Tab; as setas alternam suas abas reais.
+  if(!abas.some(t=>t.tabIndex<0)||abas.length<2)return false;
+  const i=abas.indexOf(el);if(i<0)return false;
+  const alvo=abas[(i+(direcao==="direita"?1:-1)+abas.length)%abas.length];
+  alvo.click();focar(alvo);return true;
+}
 function mover(raiz:HTMLElement,direcao:DirecaoMenu){
   const lista=Array.from(raiz.querySelectorAll<HTMLElement>(FOCAVEIS)).filter(el=>el.tabIndex>=0&&visivel(el));
   const atual=document.activeElement instanceof HTMLElement&&lista.includes(document.activeElement)?document.activeElement:null;
@@ -65,6 +84,8 @@ function mover(raiz:HTMLElement,direcao:DirecaoMenu){
     const primeiro=lista.find(el=>{const r=el.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;})??lista[0];
     if(primeiro)focar(primeiro);return;
   }
+  if(trocarAba(atual,direcao))return;
+  if((direcao==="cima"||direcao==="baixo")&&listaCombo(atual)){teclaDoCombo(atual,direcao==="cima"?"ArrowUp":"ArrowDown");return;}
   if((direcao==="esquerda"||direcao==="direita")&&ajustarCampo(atual,direcao==="esquerda"?-1:1))return;
   let melhor:HTMLElement|null=null,menor=Infinity;
   for(const el of lista){if(el===atual||el.contains(atual)||atual.contains(el))continue;
@@ -75,12 +96,22 @@ function mover(raiz:HTMLElement,direcao:DirecaoMenu){
 function confirmar(raiz:HTMLElement){
   const el=document.activeElement;
   if(!(el instanceof HTMLElement)||!raiz.contains(el)||!visivel(el)){mover(raiz,"baixo");return;}
+  const combo=listaCombo(el);
+  if(combo){
+    const opt=document.getElementById(el.getAttribute("aria-activedescendant")??"");
+    if(opt?.getAttribute("role")==="option"&&combo.contains(opt)&&visivel(opt)){
+      const controle=opt.querySelector<HTMLElement>("button:not([disabled])")??opt;
+      if(visivel(controle))controle.click();
+    }
+    return;
+  }
   // Campos editáveis conservam seu comportamento nativo. Nunca sintetizar Enter/submit.
   if(el instanceof HTMLSelectElement){ajustarCampo(el,1,true);
   }else if(el.matches("button,a[href],summary,input[type=checkbox],input[type=radio],[role=button][tabindex]")&&!el.matches(":disabled"))el.click();
   else el.focus();
 }
 function voltar(raiz:HTMLElement,onVoltar:()=>void){
+  const atual=document.activeElement;if(atual instanceof HTMLElement&&raiz.contains(atual)&&listaCombo(atual)){teclaDoCombo(atual,"Escape");return;}
   if(raiz instanceof HTMLDialogElement&&raiz.open){
     const dialog=raiz as HTMLDialogElement&{requestClose?:()=>void};
     if(typeof dialog.requestClose==="function")dialog.requestClose();
