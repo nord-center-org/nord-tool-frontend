@@ -10,6 +10,7 @@ mod bandeja;
 mod cofre;
 mod desinstalador;
 mod desinstalador_residuos;
+mod energia;
 mod compactados;
 mod explorador;
 mod explorador_acoes;
@@ -144,7 +145,10 @@ pub fn run() {
             ajustes::ajustes_desfazer,
             zonas::zonas_janelas,
             zonas::zonas_monitores,
-            zonas::zonas_aplicar
+            zonas::zonas_aplicar,
+            energia::energia_ler,
+            energia::energia_plano,
+            energia::energia_nao_dormir
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

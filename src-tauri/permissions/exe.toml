@@ -216,3 +216,10 @@ commands.allow = ["ajustes_listar", "ajustes_aplicar", "ajustes_desfazer"]
 identifier = "allow-zonas"
 description = "Lista as janelas abertas e as áreas úteis dos monitores e muda a posição e o tamanho só das janelas que a pessoa escolheu, conferindo antes que cada uma ainda é do mesmo programa."
 commands.allow = ["zonas_janelas", "zonas_monitores", "zonas_aplicar"]
+
+# Energia, parte 1 (SPEC-40 E057): planos de energia e "não dormir".
+
+[[permission]]
+identifier = "allow-energia"
+description = "Lista os planos de energia do Windows, troca o plano ativo por um da lista e liga ou desliga o pedido para o PC (e, se escolhido, a tela) não dormir, até desligar ou até o tempo escolhido."
+commands.allow = ["energia_ler", "energia_plano", "energia_nao_dormir"]
