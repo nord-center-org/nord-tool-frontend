@@ -8,6 +8,7 @@ mod arquivos;
 mod bandeja;
 mod cofre;
 mod desinstalador;
+mod desinstalador_residuos;
 mod compactados;
 mod explorador;
 mod explorador_acoes;
@@ -124,7 +125,9 @@ pub fn run() {
             limpeza::limpeza_listar,
             limpeza::limpeza_limpar,
             desinstalador::desinstalador_listar,
-            desinstalador::desinstalador_abrir
+            desinstalador::desinstalador_abrir,
+            desinstalador_residuos::desinstalador_residuos,
+            desinstalador_residuos::desinstalador_limpar
         ])
         .run(tauri::generate_context!())
         .expect("não deu para abrir o NordTool");

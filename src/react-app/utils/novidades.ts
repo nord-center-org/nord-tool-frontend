@@ -20,7 +20,7 @@ export const NOVIDADES: Novidade[] = [
     id: "2027-01-01-desinstalador",
     data: "2027-01-01",
     titulo: "Desinstalador",
-    texto: "No NordTool para Windows, uma tela lista os programas instalados com tamanho e data e abre, um por vez, o desinstalador de cada um que você marcar.",
+    texto: "No NordTool para Windows, uma tela lista os programas instalados com tamanho e data e abre, um por vez, o desinstalador de cada um que você marcar. Depois, mostra as pastas que sobraram para você revisar e mandar para a Lixeira.",
     onde: { rotulo: "Desinstalador", caminho: "/ferramentas/desinstalador" },
   },
   {
