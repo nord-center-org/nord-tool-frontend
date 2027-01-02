@@ -9,6 +9,7 @@ import type { Jogo } from "@/react-app/utils/games/catalogo";
 
 type Props = {
   destaques: readonly Jogo[];
+  catalogo: readonly Jogo[];
   totalJogos: number;
   bibliotecaUrl: string;
   onAbrir: (jogo: Jogo) => void;
@@ -19,7 +20,7 @@ type Props = {
 };
 
 /** Rotação manual: funciona sem hover e não rouba o foco nem muda o jogo durante a leitura. */
-export default function LauncherGames({ destaques, totalJogos, bibliotecaUrl, onAbrir, dono, recentes, onAbrirRecente, copa }: Props) {
+export default function LauncherGames({ destaques, catalogo, totalJogos, bibliotecaUrl, onAbrir, dono, recentes, onAbrirRecente, copa }: Props) {
   const [id, setId] = useState<string | null>(null);
   const indice = Math.max(0, destaques.findIndex(j => j.id === id));
   const destaque = destaques[indice];
@@ -79,7 +80,7 @@ export default function LauncherGames({ destaques, totalJogos, bibliotecaUrl, on
           </div>
         )}
       </section>
-      <PrateleiraGames bibliotecaUrl={bibliotecaUrl} onJogar={jogo => onAbrir(jogo)} />
+      <PrateleiraGames bibliotecaUrl={bibliotecaUrl} catalogo={catalogo} onJogar={jogo => onAbrir(jogo)} />
     </div>
   );
 }

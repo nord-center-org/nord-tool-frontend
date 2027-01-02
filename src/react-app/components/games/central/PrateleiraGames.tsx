@@ -3,7 +3,7 @@ import { ArrowRight, Flag, Gamepad2, Play, Puzzle, Spade, Swords, Users } from "
 import { Link } from "react-router";
 import { motion } from "framer-motion";
 import CapaJogo from "./CapaJogo";
-import { JOGOS_DA_VITRINE, type Categoria, type Jogo } from "@/react-app/utils/games/catalogo";
+import { type Categoria, type Jogo } from "@/react-app/utils/games/catalogo";
 
 const COLECOES: readonly { id: string; titulo: string; icone: typeof Gamepad2; generos: readonly Categoria[]; cor: string; texto: string }[] = [
   { id: "arena", titulo: "Ação e arena", icone: Swords, generos: ["Ação", "Arena"], cor: "text-rose-200", texto: "Reflexo rápido, duelos e partidas intensas." },
@@ -13,16 +13,16 @@ const COLECOES: readonly { id: string; titulo: string; icone: typeof Gamepad2; g
   { id: "descobrir", titulo: "Aventura e desafios", icone: Puzzle, generos: ["Aventura", "Puzzle", "Ritmo"], cor: "text-cyan-200", texto: "Explore, resolva quebra-cabeças ou entre no ritmo." },
 ];
 
-const PRATELEIRAS = COLECOES.map(colecao => ({
-  ...colecao,
-  jogos: JOGOS_DA_VITRINE.filter(jogo => jogo.disponivel && colecao.generos.includes(jogo.categoria)),
-})).filter(colecao => colecao.jogos.length > 0);
+export default function PrateleiraGames({ bibliotecaUrl, catalogo, onJogar }: { bibliotecaUrl: string; catalogo: readonly Jogo[]; onJogar: (jogo: Jogo) => void }) {
+  const PRATELEIRAS = COLECOES.map(colecao => ({
+    ...colecao,
+    jogos: catalogo.filter(jogo => jogo.disponivel && colecao.generos.includes(jogo.categoria)),
+  })).filter(colecao => colecao.jogos.length > 0);
 
-const ATALHOS = ["truco", "bombas"].map(id => JOGOS_DA_VITRINE.find(jogo => jogo.id === id && jogo.disponivel)).filter((jogo): jogo is Jogo => Boolean(jogo));
-const corrida = PRATELEIRAS.find(colecao => colecao.id === "corrida")?.jogos[0];
-if (corrida) ATALHOS.push(corrida);
+  const ATALHOS = ["truco", "bombas"].map(id => catalogo.find(jogo => jogo.id === id && jogo.disponivel)).filter((jogo): jogo is Jogo => Boolean(jogo));
+  const corrida = PRATELEIRAS.find(colecao => colecao.id === "corrida")?.jogos[0];
+  if (corrida) ATALHOS.push(corrida);
 
-export default function PrateleiraGames({ bibliotecaUrl, onJogar }: { bibliotecaUrl: string; onJogar: (jogo: Jogo) => void }) {
   const [ativa, setAtiva] = useState("arena");
   const selecao = PRATELEIRAS.find(colecao => colecao.id === ativa) ?? PRATELEIRAS[0];
   if (!selecao) return null;

@@ -17,8 +17,8 @@ import { CORES_JOGADORES } from "./sprites";
  * Modo Tela: o tablet, a TV ou o computador vira o "servidor" da jogatina. Mostra o QR Code e o código bem grandes,
  * quem já entrou pelo celular (com o avatar de corpo inteiro) e a preparação da partida. Ninguém precisa jogar na tela.
  */
-export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCfg, euJogo, onEuJogo, onComecar, onSair, onControles, onTentarNovamente, padPrincipal }: {
-  jogo: string; onJogo: (id: string) => void;
+export default function ModoTela({ jogo, jogosLiberados, onJogo, sala, erro, vagas, cfg, mudarCfg, euJogo, onEuJogo, onComecar, onSair, onControles, onTentarNovamente, padPrincipal }: {
+  jogo: string; jogosLiberados: ReadonlySet<string>; onJogo: (id: string) => void;
   sala: { codigo: string; estado: EstadoConexao; jogadores: JogadorSala[] } | null; erro: string | null; vagas: VagaBombas[];
   cfg: ConfigJogo; mudarCfg: (c: ConfigJogo) => void; euJogo: boolean; onEuJogo: (v: boolean) => void; onComecar: () => void; onSair: () => void; onControles?: () => void;
   onTentarNovamente?: () => void; padPrincipal?:number|"none";
@@ -65,7 +65,7 @@ export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCf
               <h2 className="text-lg font-black uppercase tracking-widest text-fuchsia-200">Na arena · {JOGOS.find(j => j.id === jogo)?.nome}</h2>
               <span className="text-sm font-bold text-white/60">{celulares.filter(j => j.conectado).length} {celulares.length === 1 ? "celular" : "celulares"} · até {MAX_JOGADORES_SALA}</span>
             </div>
-            <Pilulas rotulo="Jogo" valor={jogo} aoMudar={onJogo} cor="fuchsia" opcoes={Object.keys(JOGAVEIS).map(id => ({ valor: id, rotulo: JOGOS.find(j => j.id === id)?.nome ?? id }))} />
+            <Pilulas rotulo="Jogo" valor={jogo} aoMudar={onJogo} cor="fuchsia" opcoes={Object.keys(JOGAVEIS).filter(id => jogosLiberados.has(id)).map(id => ({ valor: id, rotulo: JOGOS.find(j => j.id === id)?.nome ?? id }))} />
             <ul className="grid grid-cols-4 gap-2 sm:grid-cols-8" aria-label="Vagas da partida">
               {Array.from({ length: 8 }, (_, i) => {
                 const v = vagas[i];
@@ -85,7 +85,7 @@ export default function ModoTela({ jogo, onJogo, sala, erro, vagas, cfg, mudarCf
             <ConfigPartida jogo={jogo} cfg={cfg} mudar={mudarCfg} humanos={humanos} />
             <p className="rounded-xl bg-cyan-300/10 p-3 text-xs leading-relaxed text-cyan-100">1. Abra o QR Code e entre na sua conta NordTool. 2. Use o celular como joystick. 3. Comece pela tela principal. No Bombas, escolha Times para disputar em equipes; Sobrevivência é cada um por si. O mesmo Wi-Fi permite conexão direta entre os aparelhos.</p>
             {erro && sala && <p role="alert" className="text-sm text-amber-200">{erro}</p>}
-            <button type="button" onClick={onComecar} disabled={humanos === 0 || !sala || sala.estado !== "conectado"}
+            <button type="button" onClick={onComecar} disabled={!jogosLiberados.has(jogo) || humanos === 0 || !sala || sala.estado !== "conectado"}
               className="mt-auto inline-flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-orange-400 px-6 py-4 text-xl font-black uppercase italic tracking-wider text-white shadow-[0_0_40px_rgba(236,72,153,.55)] transition hover:scale-[1.02] disabled:opacity-40">
               <Play className="h-7 w-7" fill="currentColor" />{humanos === 0 ? "Aguardando jogadores…" : "Começar"}
             </button>
