@@ -3,7 +3,7 @@ import { AlertTriangle, Download, Loader2, MonitorSmartphone, RefreshCw } from "
 
 import { ENDERECO_EXE } from "@/react-app/utils/appAndroid";
 import { invocadorExe } from "@/react-app/utils/appExe";
-import { ORIENTACOES, avisos, chaveModo, desenho, frequenciasNaAtual, lerMonitores, lerTroca, maiorResolucao, modoDaChave, proporcao, rotuloModo, type Monitor, type Troca } from "@/react-app/utils/monitores";
+import { ORIENTACOES, avisos, chaveModo, desenho, frequenciasNaAtual, lerMonitores, lerPerfis, lerTroca, maiorResolucao, modoDaChave, proporcao, resumoPerfil, rotuloModo, type Monitor, type Perfil, type Troca } from "@/react-app/utils/monitores";
 
 function Mapa({ lista }: { lista: Monitor[] }) {
   const caixas = desenho(lista);
@@ -31,11 +31,14 @@ export default function FerramentaMonitores() {
   const [escolha, setEscolha] = useState<Record<string, string>>({});
   const [troca, setTroca] = useState<Troca | null>(null);
   const [falta, setFalta] = useState(0);
+  const [perfis, setPerfis] = useState<Perfil[]>([]);
+  const [nomePerfil, setNomePerfil] = useState("");
 
   const ler = useCallback(() => {
     if (!exe) return;
     const n = ++vez.current;
     setLendo(true); setErro(null);
+    exe("monitores_perfis").then(v => setPerfis(lerPerfis(v)), () => undefined);
     exe("monitores_ler")
       .then(v => { if (n !== vez.current) return; const l = lerMonitores(v); if (l) setLista(l); else setErro("A resposta do Exe veio num formato estranho."); })
       .catch(e => { if (n === vez.current) setErro(typeof e === "string" ? e : "Não deu para ler os monitores."); })
@@ -69,9 +72,15 @@ export default function FerramentaMonitores() {
     const novo = modoDaChave(m.modos, escolha[m.dispositivo] ?? "");
     if (!novo) return;
     setErro(null);
-    exe("monitores_trocar", { dispositivo: m.dispositivo, modo: novo })
-      .then(v => { const t = lerTroca(v); setTroca(t); setFalta(t?.segundos ?? 0); if (!t) ler(); }, e => setErro(typeof e === "string" ? e : "Não deu para trocar o modo."));
+    exe("monitores_trocar", { dispositivo: m.dispositivo, modo: novo }).then(comecar, falhou);
   };
+  const comecar = (v: unknown) => { const t = lerTroca(v); setTroca(t); setFalta(t?.segundos ?? 0); if (!t) ler(); };
+  const falhou = (e: unknown) => setErro(typeof e === "string" ? e : "Não deu certo agora.");
+  const salvarPerfil = (nome: string, apagar: boolean) => {
+    setErro(null);
+    exe("monitores_perfil_salvar", { nome, apagar }).then(v => { setPerfis(lerPerfis(v)); if (!apagar) setNomePerfil(""); }, falhou);
+  };
+  const aplicarPerfil = (nome: string) => { setErro(null); exe("monitores_perfil_aplicar", { nome }).then(comecar, falhou); };
   const decidir = (manter: boolean) => {
     exe(manter ? "monitores_confirmar" : "monitores_voltar").catch(e => setErro(typeof e === "string" ? e : "Não deu certo agora.")).finally(() => { setTroca(null); ler(); });
   };
@@ -80,7 +89,7 @@ export default function FerramentaMonitores() {
     <div className="flex flex-col gap-3 py-4">
       {troca && (
         <div role="alertdialog" aria-label="Manter o novo modo?" className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 shadow">
-          <p className="mr-auto">Manter {rotuloModo(troca.novo)}? Volta sozinho para {rotuloModo(troca.antes)} em {falta} s.</p>
+          <p className="mr-auto">{troca.monitores > 1 ? `Manter o modo novo dos ${troca.monitores} monitores? Volta sozinho em ${falta} s.` : `Manter ${rotuloModo(troca.novo)}? Volta sozinho para ${rotuloModo(troca.antes)} em ${falta} s.`}{troca.faltaram > 0 ? ` ${troca.faltaram} monitor do perfil não está ligado e ficou de fora.` : ""}</p>
           <button type="button" onClick={() => decidir(true)} className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white">Manter</button>
           <button type="button" onClick={() => decidir(false)} className="rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-blue-700">Voltar agora</button>
         </div>
@@ -132,6 +141,26 @@ export default function FerramentaMonitores() {
           </section>
         );
       })}
+      {lista && lista.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
+          <h2 className="font-bold text-slate-800">Perfis</h2>
+          <p className="text-xs text-slate-500">Um perfil guarda o modo de cada monitor como está agora. Aplicar usa a mesma troca segura, que volta sozinha se você não confirmar.</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <input aria-label="Nome do perfil" maxLength={40} placeholder="Nome, como Jogo ou Trabalho" value={nomePerfil} onChange={e => setNomePerfil(e.target.value)} className="rounded-xl border border-slate-200 px-2 py-1" />
+            <button type="button" disabled={!nomePerfil.trim() || !!troca} onClick={() => salvarPerfil(nomePerfil, false)} className="rounded-xl border border-slate-200 px-3 py-1 font-bold text-slate-700 disabled:opacity-40">Salvar como está agora</button>
+          </div>
+          <ul className="mt-2 flex flex-col gap-1 text-xs">
+            {perfis.map(pf => (
+              <li key={pf.nome} className="flex flex-wrap items-center gap-2">
+                <span className="mr-auto text-slate-700">{resumoPerfil(pf)}</span>
+                <button type="button" disabled={!!troca} onClick={() => aplicarPerfil(pf.nome)} className="rounded-xl border border-slate-200 px-3 py-1 font-bold text-slate-700 disabled:opacity-40">Aplicar</button>
+                <button type="button" disabled={!!troca} onClick={() => salvarPerfil(pf.nome, true)} className="rounded-xl px-2 py-1 text-slate-500 disabled:opacity-40">Apagar</button>
+              </li>
+            ))}
+            {perfis.length === 0 && <li className="text-slate-400">Nenhum perfil ainda.</li>}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
