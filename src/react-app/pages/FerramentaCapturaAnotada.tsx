@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as EventoPonteiro } from "react";
-import { ArrowDownToLine, ArrowUpRight, ClipboardPaste, Copy, Crop, Download, FolderOpen, Hash, Highlighter, ImagePlus, Monitor, Redo2, Square, Type, Undo2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, ClipboardPaste, Copy, Crop, Download, FolderOpen, Hash, Highlighter, ImagePlus, Monitor, MousePointer2, Redo2, Square, Type, Undo2 } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import PainelCapturas from "@/react-app/components/captura/PainelCapturas";
@@ -7,9 +7,12 @@ import { enviarCapturaAoDiario } from "@/react-app/components/captura/enviarCapt
 import { abrirPendenciaComCaptura } from "@/react-app/components/captura/enviarCapturaPendencia";
 import { juntarEmbaixo } from "@/react-app/components/captura/juntarCaptura";
 import { guardarCaptura } from "@/react-app/components/captura/guardarCaptura";
+import { rolarECapturar } from "@/react-app/components/captura/rolagemAutomatica";
 import { useAuth } from "@/react-app/hooks/useAuth";
 import { useObra } from "@/react-app/hooks/useObra";
+import { invocadorExe } from "@/react-app/utils/appExe";
 import { baixarArquivo } from "@/react-app/utils/baixarArquivo";
+import { fraseDoFim } from "@/react-app/utils/capturaRolagem";
 import { historicoCapturasLocais } from "@/react-app/utils/historicoCapturas";
 import { podeAcessar } from "@/react-app/utils/sessao";
 import {
@@ -106,6 +109,38 @@ export default function FerramentaCapturaAnotada() {
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "NotAllowedError")) setAviso("A captura não funcionou. Tente de novo ou use Colar imagem.");
     } finally { fluxo?.getTracks().forEach(t => t.stop()); }
+  };
+
+  // Parte 3: no Exe, a roda do mouse desce na janela sob o cursor entre uma captura e outra. Mexer o mouse, Parar ou Esc
+  // interrompe (a janela do NordTool pode ficar por trás da que rola, então mexer o mouse é o Parar que sempre funciona).
+  const exe = useMemo(() => invocadorExe(), []);
+  const [rolando, setRolando] = useState(false);
+  const pararRolagem = useRef(false);
+  useEffect(() => {
+    if (!rolando) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") pararRolagem.current = true; };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [rolando]);
+  const capturarRolando = async () => {
+    if (!exe || !navigator.mediaDevices?.getDisplayMedia) return;
+    let fluxo: MediaStream | null = null;
+    pararRolagem.current = false;
+    try {
+      fluxo = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const v = document.createElement("video");
+      v.srcObject = fluxo; v.muted = true;
+      await v.play();
+      setRolando(true);
+      setAviso("Ponha o mouse sobre a parte da janela que rola e solte. Começa em 3 segundos; mexer o mouse, Parar ou Esc interrompe.");
+      await new Promise(r => setTimeout(r, 3000));
+      const r = await rolarECapturar(v, primeiro => exe("rolagem_rolar", { primeiro }), () => pararRolagem.current);
+      setBase(r.canvas); setAnotacoes([]); historico.current = new Historico(); setCriadoEm(Date.now());
+      setAviso(fraseDoFim(r.fim, r.passos));
+      void exe("rolagem_registrar", { passos: r.passos }).catch(() => undefined);
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "NotAllowedError")) setAviso("A captura com rolagem não funcionou. Tente de novo ou use Juntar a próxima embaixo.");
+    } finally { setRolando(false); fluxo?.getTracks().forEach(t => t.stop()); }
   };
 
   const colar = async () => {
@@ -228,6 +263,9 @@ export default function FerramentaCapturaAnotada() {
         <button type="button" onClick={() => void capturar()} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-700">
           <Monitor className="h-4 w-4" />Capturar tela ou janela
         </button>
+        {exe && (rolando
+          ? <button type="button" onClick={() => { pararRolagem.current = true; }} className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-bold text-white"><Square className="h-4 w-4" />Parar a rolagem</button>
+          : <button type="button" onClick={() => void capturarRolando()} title="Escolha a janela; o NordTool rola sozinho e junta as partes" className={botao}><MousePointer2 className="h-4 w-4" />Capturar com rolagem</button>)}
       </div>
       <p className="text-xs text-slate-500">Escolha a tela ou a janela, recorte a região e anote. A imagem fica no aparelho até você baixar, copiar ou enviar ao diário. Ctrl+V cola um print, Ctrl+Z desfaz.</p>
       {aviso && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{aviso}</p>}

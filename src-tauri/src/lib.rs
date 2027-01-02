@@ -31,6 +31,7 @@ mod mesa;
 mod paleta;
 mod ponte;
 mod rede;
+mod rolagem;
 mod saude;
 mod smart;
 mod perifericos;
@@ -190,6 +191,8 @@ pub fn run() {
             mesa::mesa_mostrar,
             dock::dock_ler,
             dock::dock_mostrar,
+            rolagem::rolagem_rolar,
+            rolagem::rolagem_registrar,
             projetos::projetos_listar,
             velocidade::velocidade_testar,
             limpeza::limpeza_listar,

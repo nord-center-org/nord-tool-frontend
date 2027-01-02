@@ -767,6 +767,7 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Guardar", texto: "Baixe em PNG, copie para colar em outro programa ou abra no editor de imagem para ajustes maiores." },
       { titulo: "Histórico e diário", texto: "Cada captura que você baixa, copia ou envia fica no histórico, só neste aparelho e só na sua conta (as 30 últimas). Com uma obra escolhida e permissão no diário, Enviar ao diário de hoje põe a captura como foto do dia, com a legenda que você escrever." },
       { titulo: "Rolagem e pendência", texto: "Para uma página comprida, ligue Juntar a próxima embaixo, role e capture de novo: a nova parte entra embaixo sem repetir o trecho igual. Com permissão nos mapeamentos, a captura também abre uma pendência do canteiro, com local e descrição." },
+      { titulo: "Rolagem automática", texto: "No NordTool para Windows, Capturar com rolagem rola a janela sozinho e junta as partes. Deixe o mouse parado sobre a parte que rola; mexer o mouse, Parar ou Esc interrompe." },
       ajudaNoCanto("Captura anotada"),
     ],
   },
