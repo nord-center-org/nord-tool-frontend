@@ -73,7 +73,7 @@ export const JOGOS: Jogo[] = [
     controles: ["Espaço/Z: atirar", "←/→: compensar o vento (segure contra o vento)", "Esc/P: pausa"], cores: ["#451a03", "#d97706", "#fef3c7"], motivo: "sol",
   },
   {
-    id: "encaixe", nome: "Tetris", resumo: "Puzzle de queda: combos mandam lixo para os rivais.",
+    id: "encaixe", nome: "Gridlock", resumo: "Puzzle de queda: combos mandam lixo para os rivais.",
     categoria: "Puzzle", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 5, disponivel: true, modos: ["Versus", "Maratona", "Sprint"],
     regras: ["Complete linhas para limpar; as 7 peças vêm em sacos de 7, iguais para todos.", "Versus: 2 linhas mandam 1 de lixo, 3 mandam 2, 4 mandam 4 (mais combo e seguida); limpar linha cancela o lixo que vinha.", "Sprint: 40 linhas, quem chegar primeiro. Maratona (sozinho): chegue a 50 linhas.", "Topo cheio: fim de jogo."],
     controles: ["←/→: mover · ↓: descer · ↑: cair de vez", "Espaço/Z: girar", "X/Shift: guardar peça", "Esc/P: pausa"], cores: ["#082f49", "#06b6d4", "#a3e635"], motivo: "blocos",
@@ -109,7 +109,7 @@ export const JOGOS: Jogo[] = [
     controles: ["←/→: girar", "Espaço/Z ou ↑: acelerar", "↓: frear", "X: laser"], cores: ["#020617", "#6366f1", "#f0abfc"], motivo: "estrelas",
   },
   {
-    id: "torres", nome: "Worms", resumo: "Construa e derrube: balística com vento e materiais.",
+    id: "torres", nome: "Trench: Artillery Tactics", resumo: "Construa e derrube: balística com vento e materiais.",
     categoria: "Estratégia", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true, modos: ["Duelo", "Desafio"],
     regras: ["Cada um tem uma torre de blocos (madeira, pedra e aço) com o rei no topo.", "Na sua vez: ajuste ângulo e força e atire; o vento muda a cada vez.", "A explosão enfraquece os blocos; bloco sem apoio cai e a torre desaba.", "Rei atingido (ou esmagado por bloco) está fora; o último rei de pé vence.", "Bomba pesada: raio maior, uma por partida. Sozinho: 5 alvos em 12 tiros."],
     controles: ["←/→: ângulo", "↑/↓: força", "Espaço/Z: atirar", "X: bomba pesada"], cores: ["#422006", "#ca8a04", "#fef9c3"], motivo: "torre",
@@ -145,7 +145,7 @@ export const JOGOS: Jogo[] = [
     cores: ["#1a2e05", "#65a30d", "#ecfccb"], motivo: "tanque",
   },
   {
-    id: "caos", nome: "Fast and Furious", resumo: "Cidade 3D procedural: fuga, entregas, derby e corrida de rua.",
+    id: "caos", nome: "Redline", resumo: "Cidade 3D procedural: fuga, entregas, derby e corrida de rua.",
     categoria: "Corrida", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 8, disponivel: true,
     modos: ["Fuga Policial", "Entrega Expressa", "Derby de Demolição", "Corrida de Rua"],
     regras: ["Drift com marcas e fumaça.", "Nitro.", "Níveis de procurado.", "Física de colisão."], controles: CONTROLES_PADRAO,
@@ -207,7 +207,7 @@ export const JOGOS: Jogo[] = [
     cores: ["#082f49", "#06b6d4", "#facc15"], motivo: "grade",
   },
   {
-    id: "arkanoid", nome: "Arkanoid", resumo: "Rebata esferas, vença o duelo de formações e sobreviva às ondas de blocos.",
+    id: "arkanoid", nome: "Quebra-Tijolos", resumo: "Rebata esferas, vença o duelo de formações e sobreviva às ondas de blocos.",
     categoria: "Puzzle", dimensao: "3D", minJogadores: 1, maxJogadores: 8, fase: 7, disponivel: true,
     modos: ["Duelo", "Muralha Coop", "Copa (120 s)"],
     regras: ["Cada participante rebate uma esfera para destruir a sua formação de blocos.", "O ângulo do rebote muda conforme o ponto em que a esfera atinge a barra.", "Blocos reforçados exigem impactos repetidos; blocos metálicos são obstáculos de ricochete.", "Cada jogador começa com três esferas; ficar sem vidas elimina a vaga.", "A Copa dura 120 segundos; vence a maior pontuação, com vidas como desempate."],

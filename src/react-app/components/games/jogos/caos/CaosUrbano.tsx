@@ -8,7 +8,7 @@ type Comum = Omit<ComponentProps<typeof MolduraPartida>, "titulo" | "modoRotulo"
 
 const ROTULO: Record<ModoCaos, string> = { fuga: "Fuga Policial", entregas: "Entrega Expressa", derby: "Derby de Demolição", corrida: "Corrida de Rua" };
 
-/** Fast and Furious (3D): fuga da polícia, entregas, derby e corrida de rua numa cidade em grade, de 1 a 8. */
+/** Redline (3D): fuga da polícia, entregas, derby e corrida de rua numa cidade em grade, de 1 a 8. */
 export default function CaosUrbano({ vagas, modo, cidade, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoCaos; cidade: CidadeCaos }) {
   const solo = vagas.length === 1;
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(

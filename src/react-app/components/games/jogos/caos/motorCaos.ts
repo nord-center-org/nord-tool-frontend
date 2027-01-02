@@ -27,14 +27,14 @@ export const CIDADES_CAOS: Record<CidadeCaos, { nome: string; ceu: string; chao:
 const LARGURA_FOLHA = 128;
 const ALTURA_FOLHA = 48 * 7;
 
-/** Motor do Fast and Furious (three.js): cidade em grade com prédios, praças, carros, viaturas, encomendas e postos. */
+/** Motor do Redline (three.js): cidade em grade com prédios, praças, carros, viaturas, encomendas e postos. */
 export function criarMotorCaos(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoCaos, cidade: CidadeCaos, ganchos: GanchosMotor): MotorJogo {
   const tema = CIDADES_CAOS[cidade], luz = LUZ_CAOS[cidade];
   const criado = criarNordRender({ sombras: true, exposicao: 1.0, antialias: true });
   if(!criado)return criarMotorCaos2D(caixa,vagas,modo,cidade,ganchos);
   const nord = criado;
   const renderer = nord.renderer;
-  renderer.domElement.setAttribute("aria-label", "Cidade do Fast and Furious");
+  renderer.domElement.setAttribute("aria-label", "Cidade do Redline");
   renderer.domElement.setAttribute("data-caos-render","3d");
   renderer.domElement.className = "rounded-lg shadow-2xl ring-1 ring-white/10";
   caixa.appendChild(renderer.domElement);

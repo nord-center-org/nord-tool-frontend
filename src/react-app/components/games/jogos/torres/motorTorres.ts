@@ -14,10 +14,10 @@ export const PAISAGENS: Record<Paisagem, { nome: string; ceu: [string, string]; 
 };
 const COR_MATERIAL = ["", "#a16207", "#78716c", "#475569"];
 
-/** Motor das Worms (canvas 2D, vista de lado): terreno, torres de blocos, reis, mira, vento e explosões. */
+/** Motor de Trench: Artillery Tactics (canvas 2D, vista de lado): terreno, torres de blocos, reis, mira, vento e explosões. */
 export function criarMotorTorres(caixa: HTMLDivElement, vagas: VagaJogo[], modo: ModoTorres, paisagem: Paisagem, ganchos: GanchosMotor): MotorJogo {
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-label", "Campo das Worms");
+  canvas.setAttribute("aria-label", "Campo de Trench: Artillery Tactics");
   canvas.className = "rounded-lg";
   const palco = document.createElement("div");
   palco.style.cssText = "position:relative;overflow:hidden;border-radius:.5rem;background:#172333";

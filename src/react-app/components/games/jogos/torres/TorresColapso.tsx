@@ -6,7 +6,7 @@ import { PAISAGENS, criarMotorTorres } from "./motorTorres";
 
 type Comum = Omit<ComponentProps<typeof MolduraPartida>, "titulo" | "modoRotulo" | "detalhe" | "botoes" | "ajudaTeclado" | "criarMotor" | "vagas" | "textosSolo" | "bpm">;
 
-/** Worms: artilharia por turnos com vento e torres que desabam, de 1 a 8. */
+/** Trench: Artillery Tactics: artilharia por turnos com vento e torres que desabam, de 1 a 8. */
 export default function TorresColapso({ vagas, modo, paisagem, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoTorres; paisagem: Paisagem }) {
   const solo = vagas.length === 1;
   const criarMotor = useCallback<ComponentProps<typeof MolduraPartida>["criarMotor"]>(

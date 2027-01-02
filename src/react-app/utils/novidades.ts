@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-games-nomes-p4",
+    data: "2027-01-02",
+    titulo: "Quatro jogos com nomes próprios",
+    texto: "Redline, Gridlock, Trench: Artillery Tactics e Quebra-Tijolos usam os nomes aprovados para o catálogo. Salas, saves, histórico e favoritos mantêm os mesmos identificadores.",
+    onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
+  },
+  {
     id: "2027-01-02-remapear-teclado",
     data: "2027-01-02",
     titulo: "Remapear o teclado",
@@ -783,7 +790,7 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-12-16-games-worms-3d",
     data: "2026-12-16",
-    titulo: "Worms em 3D",
+    titulo: "Trench: Artillery Tactics em 3D",
     texto: "Três paisagens em camadas, torres com materiais em relevo, reis animados e orbes de fantasia.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
@@ -860,14 +867,14 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-12-15-games-tetris-3d",
     data: "2026-12-15",
-    titulo: "Tetris em 3D",
+    titulo: "Gridlock em 3D",
     texto: "Peças chanfradas, tabuleiros em neon e uma grade que se adapta à tela sem mudar as regras do jogo.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
     id: "2026-12-15-games-arkanoid-3d",
     data: "2026-12-15",
-    titulo: "Arkanoid em 3D",
+    titulo: "Quebra-Tijolos em 3D",
     texto: "Quebre blocos em tabuleiros com visual de fliperama. As pistas se organizam em uma grade para manter a bola e a raquete visíveis com até oito jogadores.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
@@ -931,7 +938,7 @@ export const NOVIDADES: Novidade[] = [
     id: "2026-12-08-games-capas-biblioteca",
     data: "2026-12-08",
     titulo: "Nord Games: nomes e capas da biblioteca",
-    texto: "A biblioteca mostra os nomes escolhidos para os jogos e as capas novas de Truco e Tetris.",
+    texto: "A biblioteca mostra os nomes escolhidos para os jogos e as capas novas de Truco e Gridlock.",
     onde: { rotulo: "Nord Games", caminho: "/gestao/games?aba=biblioteca" },
   },
   {
@@ -1409,7 +1416,7 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-11-23-games-v22",
     data: "2026-11-23",
-    titulo: "Games: Fast and Furious em 3D",
+    titulo: "Games: Redline em 3D",
     texto: "Uma cidade inteira para quatro modos: fuja da polícia (com estrelas de procurado), faça entregas contra o relógio, destrua tudo no Derby ou corra pelos postos. Nitro, freio de mão com derrapagem e fumaça. De 1 a 8.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
@@ -1451,7 +1458,7 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-11-22-games-v16",
     data: "2026-11-22",
-    titulo: "Games: Worms, artilharia com vento",
+    titulo: "Games: Trench: Artillery Tactics, artilharia com vento",
     texto: "Cada um com sua torre e seu rei no topo: ajuste ângulo e força, preste atenção no vento e derrube as torres rivais — blocos sem apoio desabam. Bomba pesada uma vez por partida. De 1 a 8; sozinho, tiro ao alvo.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },
@@ -1521,7 +1528,7 @@ export const NOVIDADES: Novidade[] = [
   {
     id: "2026-11-21-games-v6",
     data: "2026-11-21",
-    titulo: "Games: Tetris, o puzzle de peças que caem",
+    titulo: "Games: Gridlock, o puzzle de peças que caem",
     texto: "Até 8 tabuleiros lado a lado: linhas limpas mandam lixo para os rivais (Versus), corrida de 40 linhas (Sprint) e, sozinho, Maratona até 50 linhas. Segurar peça, fantasma, combos e bots que jogam de verdade. No celular: setas, Girar e Guardar.",
     onde: { rotulo: "Individual → Games", caminho: "/gestao/games" },
   },

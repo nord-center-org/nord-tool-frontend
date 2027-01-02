@@ -13,7 +13,7 @@ const DETALHE: Record<ModoEncaixe, string> = {
   maratona: `chegue a ${META_MARATONA} linhas; a velocidade sobe a cada 10`,
 };
 
-/** Tetris: puzzle de peças caindo, com lixo para os rivais (Versus), corrida de linhas (Sprint) e Maratona. */
+/** Gridlock: puzzle de peças caindo, com lixo para os rivais (Versus), corrida de linhas (Sprint) e Maratona. */
 export default function EncaixeVersus({ vagas, modo, tema, segundos, ...resto }: Comum & { vagas: VagaJogo[]; modo: ModoEncaixe; tema: TemaEncaixe; segundos?: number }) {
   const solo = vagas.length === 1;
   const efetivo: ModoEncaixe = solo ? (modo === "versus" ? "maratona" : modo) : modo === "maratona" ? "versus" : modo;
