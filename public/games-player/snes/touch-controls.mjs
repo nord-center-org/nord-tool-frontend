@@ -1,9 +1,10 @@
+import { instalarJoystickFlutuante, configurarJoystick } from "../joystick-flutuante.mjs";
 // Posições dos bits dos joypads SNES; iguais às do adaptador do núcleo.
 const CIMA = 4, BAIXO = 5, ESQUERDA = 6, DIREITA = 7;
 const zonaMorta = 0.17;
 
-export function direcoesDoToque(x, y) {
-  if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) < zonaMorta) return [];
+export function direcoesDoToque(x, y, zona=zonaMorta) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) <= zona) return [];
   // Oito setores de 45°: o dedo troca de direção sem precisar levantar.
   const setor = ((Math.round(Math.atan2(y, x) / (Math.PI / 4)) % 8) + 8) % 8;
   return [[DIREITA], [BAIXO, DIREITA], [BAIXO], [BAIXO, ESQUERDA],
@@ -33,7 +34,7 @@ export function criarEntradaToque(emitir) {
   };
 }
 
-export function instalarControleVirtual({ caixa, ativo, emitir }) {
+export function instalarControleVirtual({ caixa, ativo, emitir, painel }) {
   const elementos = new Map();
   const dedos = new Map();
   const teclado = new Set();
@@ -69,8 +70,8 @@ export function instalarControleVirtual({ caixa, ativo, emitir }) {
     dedos.delete(e.pointerId);
     entrada.atualizar(e.pointerId, []);
   };
-  const capturar = (alvo, ler) => {
-    alvo.addEventListener("pointerdown", e => iniciar(e, alvo, ler));
+  const capturar = (alvo, ler, permitido=()=>true) => {
+    alvo.addEventListener("pointerdown", e => {if(permitido())iniciar(e, alvo, ler);});
     alvo.addEventListener("pointermove", e => {
       const dedo = dedos.get(e.pointerId);
       if (dedo?.alvo !== alvo) return;
@@ -114,12 +115,15 @@ export function instalarControleVirtual({ caixa, ativo, emitir }) {
   botao(pad, ESQUERDA, "\u25c0", "direcional-esquerda", "Esquerda");
   botao(pad, DIREITA, "\u25b6", "direcional-direita", "Direita");
   criar("span", "direcional-centro", pad).setAttribute("aria-hidden", "true");
+  let joystick;
+  const config=configurarJoystick({painel,area:caixa,chave:"@NordGames:snes:joystick-flutuante-v1",aoMudar:()=>{joystick?.soltar();for(const [id,{alvo}] of dedos){if(alvo.hasPointerCapture(id))alvo.releasePointerCapture(id);}dedos.clear();teclado.clear();entrada.soltar();}});
+  joystick=instalarJoystickFlutuante({area:pad,ativo:()=>ativo()&&config().dinamico,config,emitir:(id,x,y)=>entrada.atualizar("joy-"+id,direcoesDoToque(x,y,0))});
   capturar(pad, e => {
     const caixa = pad.getBoundingClientRect();
     if (!caixa.width || !caixa.height) return [];
     return direcoesDoToque((e.clientX - caixa.left) / caixa.width * 2 - 1,
       (e.clientY - caixa.top) / caixa.height * 2 - 1);
-  });
+  },()=>!config().dinamico);
   botao(menu, 2, "Select", "controle-select");
   botao(menu, 3, "Start", "controle-start");
   botao(face, 9, "X", "face-x");
@@ -129,6 +133,7 @@ export function instalarControleVirtual({ caixa, ativo, emitir }) {
 
   return {
     soltar() {
+      joystick.soltar();
       for (const [id, { alvo }] of dedos) {
         if (alvo.hasPointerCapture(id)) alvo.releasePointerCapture(id);
       }
