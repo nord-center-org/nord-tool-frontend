@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { Gamepad2, LogOut, Monitor, MonitorOff, Pause, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
 import TelaEspelho from "@/react-app/components/games/rede/TelaEspelho";
 import { ReceptorEspelho } from "@/react-app/components/games/rede/Espelho";
-import { lerPartida, lerQuadro, type PartidaEspelho, type QuadroEspelho } from "@/react-app/utils/games/espelho";
+import { lerPartida, lerQuadro, lerPreferenciaEspelho, vistaInicialEspelho, type PartidaEspelho, type QuadroEspelho } from "@/react-app/utils/games/espelho";
 import { usePerfilJogo, useAplicarAudioJogo } from "@/react-app/components/games/entrada/usePerfilJogo";
 import { som } from "@/react-app/components/games/audio/sintetizador";
 import BotaoConfigGames from "@/react-app/components/games/entrada/BotaoConfigGames";
@@ -57,7 +57,10 @@ export default function GamesControlePage() {
   const [painel, setPainel] = useState(false);
   const painelRef = useRef(painel); painelRef.current = painel;
   // Espelho: o jogo inteiro neste celular.
-  const [verJogo, setVerJogo] = useState(() => { try { return localStorage.getItem("nord-games-ver-jogo") !== "0"; } catch { return true; } });
+  const [preferenciaVista] = useState(() => { try { return lerPreferenciaEspelho(localStorage.getItem("nord-games-ver-jogo")); } catch { return null; } });
+  const escolhaVista = useRef(preferenciaVista);
+  const ultimaPartidaVista = useRef<{ jogo: string; numero: number } | null>(null);
+  const [verJogo, setVerJogo] = useState(preferenciaVista ?? true);
   const [partidaEsp, setPartidaEsp] = useState<PartidaEspelho | null>(null);
   const [caminho, setCaminho] = useState<"direto" | "sala">("sala");
   const { perfil, mudar } = usePerfilJogo();
@@ -93,14 +96,24 @@ export default function GamesControlePage() {
       }
       if (d.k === "rtc") { void receptor.current?.receberSinal(d); return; }
       if (d.k === "quadro") { entregarQuadro(d); return; }
-      if (d.k === "partida") { const p = lerPartida(d); if (p) { setRodadaEmCurso(false); setPartidaEsp(p); if (p.jogo === "arkanoid") setVerJogo(true); else if (p.soControle) setVerJogo(false); } return; }
+      if (d.k === "partida") {
+        const p = lerPartida(d);
+        if (p) {
+          setRodadaEmCurso(false); setPartidaEsp(p);
+          if (ultimaPartidaVista.current?.jogo !== p.jogo || ultimaPartidaVista.current.numero !== p.numero) {
+            ultimaPartidaVista.current = { jogo: p.jogo, numero: p.numero };
+            setVerJogo(vistaInicialEspelho(p, escolhaVista.current));
+          }
+        }
+        return;
+      }
       const a = lerAviso(m.d);
       if (!a) return;
       if (a.k === "lugar") setLugar({ indice: a.indice, cor: a.cor, jogo: a.jogo, modo: a.modo });
       else if (a.k === "fase") {
         setFase(a.fase);
         if (a.fase === "contagem" || a.fase === "lobby") { setResultado(null); setMao(null); }
-        if (a.fase === "lobby") { setPartidaEsp(null); setRodadaEmCurso(false); }
+        if (a.fase === "lobby") { setPartidaEsp(null); setRodadaEmCurso(false); ultimaPartidaVista.current = null; }
       } else if (a.k === "mao") {
         const { k: _k, ...resto } = a;
         void _k;
@@ -132,6 +145,7 @@ export default function GamesControlePage() {
       if (!ingresso) throw new Error("Sala não encontrada");
       cliente.current?.fechar();
       receptor.current?.fechar();
+      ultimaPartidaVista.current = null;
       receptor.current = new ReceptorEspelho(msg => cliente.current?.enviar(msg), entregarQuadro, setCaminho);
       jogoConfirmado.current = "";
       const novaConexao = new ClienteSala(ingresso, m => { if (cliente.current === novaConexao) aoMensagem(m); }, (e, mot) => {
@@ -210,6 +224,7 @@ export default function GamesControlePage() {
   const flutuante = cfgToque.estilo === "analogico" && cfgToque.baseAnalogico === "dinamica" && (vistaCheia || (!mao && fase === "jogando" && !resultado));
   const mudarVista = () => {
     const v = !verJogo;
+    escolhaVista.current = v;
     setVerJogo(v);
     try { localStorage.setItem("nord-games-ver-jogo", v ? "1" : "0"); } catch { /* sem armazenamento */ }
   };
