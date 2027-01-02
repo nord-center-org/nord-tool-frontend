@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Dificuldade } from "@/react-app/utils/games/bombas";
+import type { Dificuldade, Direcao } from "@/react-app/utils/games/bombas";
 import type { MetaEspelho, PartidaEspelho, QuadroEspelho } from "@/react-app/utils/games/espelho";
 import { lerAvatar } from "@/react-app/utils/avatar";
 import type { MotorJogo, VagaJogo } from "../comum/MolduraPartida";
@@ -14,8 +14,9 @@ import { nomeDaVagaJogo } from "@/react-app/utils/games/nomesPartida";
  * O jogo inteiro no celular: monta o mesmo motor da tela e desenha cada quadro que chega (com os sons e efeitos dos
  * eventos). Entre dois quadros, o motor interpola o movimento. Mostra o placar, a contagem e as telas de fim.
  */
-export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false }: { partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
+export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia = false, direcaoLocal }: { partida: PartidaEspelho; assinar: (f: (q: QuadroEspelho) => void) => () => void; telaCheia?: boolean; direcaoLocal?: Direcao | null; jogarDomino?: (acao: import("@/react-app/utils/games/sala").ComandoDomino) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
+  const direcaoRef = useRef(direcaoLocal); direcaoRef.current = direcaoLocal;
   const acessibilidade = useAcessibilidadeMotor();
   const { perfil } = usePerfilJogo();
   const vibra = useRef(perfil.preferencias.vibracao); vibra.current = perfil.preferencias.vibracao;
@@ -46,6 +47,7 @@ export default function TelaEspelho({ partida, assinar, jogarDomino, telaCheia =
       privado: () => undefined,
       jogarDomino,
       acessibilidade,
+      direcaoVisual: () => performance.now() - chegou < 400 ? direcaoRef.current : undefined,
       entradaAtiva: () => metaAtual?.fase === "jogando" && !metaAtual.pausado,
     };
     const desassinar = assinar(q => {
