@@ -1,0 +1,123 @@
+import { useEffect, useState } from "react";
+import { MousePointerClick, Play, Plus, Settings, Square, Trash2 } from "lucide-react";
+
+import {
+  MAX_PASSOS, abrirAjustesAutoClick, descreverPasso, guardarRoteiro, iniciarAutoClick, lerRoteiro, passoNovo, pararAutoClick,
+  problemaDoRoteiro, situacaoAutoClick, type Passo, type Roteiro, type SituacaoAutoClick, type TipoPasso,
+} from "@/react-app/utils/autoClick";
+
+const botao = "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40";
+const cartao = "rounded-2xl border border-slate-200 p-4 shadow-sm";
+const campo = "w-20 rounded-lg border border-slate-200 px-2 py-1 text-sm";
+
+function Numero({ rotulo, valor, mudar, passo = 1 }: { rotulo: string; valor: number; mudar: (v: number) => void; passo?: number }) {
+  return (
+    <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-500">
+      {rotulo}
+      <input type="number" inputMode="decimal" step={passo} className={campo} value={valor} onChange={e => mudar(Number(e.target.value))} />
+    </label>
+  );
+}
+
+/** Auto click do Apk, parte 1 (SPEC-40 E114): roteiro de toques, deslizes e esperas, com o Parar sempre na tela. */
+export default function FerramentaAutoClick() {
+  const [situacao, setSituacao] = useState<SituacaoAutoClick>(() => situacaoAutoClick());
+  const [roteiro, setRoteiro] = useState<Roteiro>(() => lerRoteiro());
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  useEffect(() => {
+    const ler = () => setSituacao(situacaoAutoClick());
+    const t = window.setInterval(ler, 2000);
+    document.addEventListener("visibilitychange", ler);
+    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", ler); };
+  }, []);
+
+  useEffect(() => { guardarRoteiro(roteiro); }, [roteiro]);
+
+  const mudar = (m: Partial<Roteiro>) => setRoteiro(r => ({ ...r, ...m }));
+  const mudarPasso = (i: number, m: Partial<Passo>) => mudar({ passos: roteiro.passos.map((p, j) => (j === i ? { ...p, ...m } : p)) });
+  const problema = problemaDoRoteiro(roteiro);
+
+  const iniciar = () => {
+    setAviso(null);
+    if (!iniciarAutoClick(roteiro)) setAviso(problema ?? "O app não aceitou o roteiro. Confira se o auto click está ligado nos Ajustes.");
+  };
+
+  if (situacao === "fora" || situacao === "atualizar") {
+    return (
+      <div className="flex flex-col gap-3 py-4">
+        <h1 className="flex items-center gap-2 text-lg font-bold text-slate-800"><MousePointerClick className="h-5 w-5 text-blue-600" />Auto click</h1>
+        <p className={`${cartao} text-sm text-slate-600`}>
+          {situacao === "atualizar"
+            ? "Seu app Android é de uma versão sem o auto click. Atualize o app pelo aviso de versão nova ou pelo botão de download."
+            : "O auto click toca na tela do celular, por isso só funciona no app Android do NordTool."}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 py-4">
+      <h1 className="flex items-center gap-2 text-lg font-bold text-slate-800"><MousePointerClick className="h-5 w-5 text-blue-600" />Auto click</h1>
+
+      {situacao === "desligado" && (
+        <div className={`${cartao} flex flex-col gap-2 text-sm text-slate-600`}>
+          <p>Para tocar na tela, ligue o <b>NordTool Auto click</b> em Ajustes, Acessibilidade. Ele só faz os gestos do seu roteiro, não lê o que aparece na tela e não usa a internet.</p>
+          <button type="button" className={`${botao} self-start`} onClick={() => abrirAjustesAutoClick()}><Settings className="h-3.5 w-3.5" />Abrir os Ajustes</button>
+        </div>
+      )}
+
+      <div className={`${cartao} flex flex-col gap-2`}>
+        <p className="text-xs text-slate-500">Posições em porcentagem da tela: 0% é a esquerda ou o topo e 100% é a direita ou a base.</p>
+        {roteiro.passos.map((p, i) => (
+          <div key={i} className="flex flex-wrap items-end gap-2 border-b border-slate-100 pb-2">
+            <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-500">
+              Passo {i + 1}
+              <select className="rounded-lg border border-slate-200 px-2 py-1 text-sm" value={p.tipo} onChange={e => mudarPasso(i, { ...passoNovo(e.target.value as TipoPasso), x: p.x, y: p.y })}>
+                <option value="toque">Tocar</option>
+                <option value="deslizar">Deslizar</option>
+                <option value="espera">Esperar</option>
+              </select>
+            </label>
+            {p.tipo !== "espera" && <Numero rotulo="Largura %" valor={p.x} mudar={v => mudarPasso(i, { x: v })} passo={0.5} />}
+            {p.tipo !== "espera" && <Numero rotulo="Altura %" valor={p.y} mudar={v => mudarPasso(i, { y: v })} passo={0.5} />}
+            {p.tipo === "deslizar" && <Numero rotulo="Até largura %" valor={p.x2} mudar={v => mudarPasso(i, { x2: v })} passo={0.5} />}
+            {p.tipo === "deslizar" && <Numero rotulo="Até altura %" valor={p.y2} mudar={v => mudarPasso(i, { y2: v })} passo={0.5} />}
+            <Numero rotulo={p.tipo === "espera" ? "Esperar ms" : "Duração ms"} valor={p.ms} mudar={v => mudarPasso(i, { ms: v })} />
+            <button type="button" aria-label={`Tirar o passo ${i + 1}`} className={botao} onClick={() => mudar({ passos: roteiro.passos.filter((_, j) => j !== i) })}><Trash2 className="h-3.5 w-3.5" /></button>
+            <span className="w-full text-[11px] text-slate-400">{descreverPasso(p)}</span>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          {(["toque", "deslizar", "espera"] as TipoPasso[]).map(t => (
+            <button key={t} type="button" className={botao} disabled={roteiro.passos.length >= MAX_PASSOS} onClick={() => mudar({ passos: [...roteiro.passos, passoNovo(t)] })}>
+              <Plus className="h-3.5 w-3.5" />{t === "toque" ? "Toque" : t === "deslizar" ? "Deslize" : "Espera"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className={`${cartao} flex flex-wrap items-end gap-3`}>
+        <Numero rotulo="Repetições (0 = sem fim)" valor={roteiro.repeticoes} mudar={v => mudar({ repeticoes: v })} />
+        <Numero rotulo="Intervalo ms" valor={roteiro.intervaloMs} mudar={v => mudar({ intervaloMs: v })} />
+        <Numero rotulo="Começar depois de ms" valor={roteiro.esperaInicialMs} mudar={v => mudar({ esperaInicialMs: v })} />
+        <Numero rotulo="Variar posição px" valor={roteiro.variacaoPx} mudar={v => mudar({ variacaoPx: v })} />
+        <Numero rotulo="Variar tempo ms" valor={roteiro.variacaoMs} mudar={v => mudar({ variacaoMs: v })} />
+        <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-500">
+          Botão Parar
+          <select className="rounded-lg border border-slate-200 px-2 py-1 text-sm" value={roteiro.parar} onChange={e => mudar({ parar: e.target.value as Roteiro["parar"] })}>
+            <option value="topo">No topo</option>
+            <option value="base">Embaixo</option>
+          </select>
+        </label>
+      </div>
+
+      {(aviso ?? problema) && <p className="text-sm text-red-600">{aviso ?? problema}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={`${botao} border-blue-200 text-blue-700`} disabled={situacao !== "pronto" || problema !== null} onClick={iniciar}><Play className="h-3.5 w-3.5" />Iniciar</button>
+        <button type="button" className={`${botao} border-red-200 text-red-700`} disabled={situacao !== "rodando"} onClick={() => pararAutoClick()}><Square className="h-3.5 w-3.5" />Parar</button>
+        <span className="text-xs text-slate-500">Ao iniciar, o NordTool sai da frente e o roteiro começa depois da espera. O botão vermelho Parar fica na tela o tempo todo.</span>
+      </div>
+    </div>
+  );
+}
