@@ -17,6 +17,13 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    id: "2027-01-02-energia",
+    data: "2027-01-02",
+    titulo: "Energia e não dormir",
+    texto: "No NordTool para Windows, troque o plano de energia e deixe o PC sem dormir por 30 minutos, algumas horas ou até desligar, com ou sem a tela acesa.",
+    onde: { rotulo: "Energia", caminho: "/ferramentas/energia" },
+  },
+  {
     id: "2027-01-02-zonas-janela",
     data: "2027-01-02",
     titulo: "Zonas de janela",

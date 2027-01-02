@@ -24,7 +24,8 @@
     "desinstalador": { "etapa": "E030", "nome": "Desinstalador", "permissoes": ["sistema.ler", "arq.lixeira", "admin"] },
     "inicializacao": { "etapa": "E031", "nome": "Inicialização", "permissoes": ["sistema.ler", "sistema.alterar"] },
     "ajustes": { "etapa": "E033", "nome": "Ajustes do Windows", "permissoes": ["sistema.ler", "sistema.alterar"] },
-    "zonas": { "etapa": "E043", "nome": "Zonas de janela", "permissoes": ["janelas"] }
+    "zonas": { "etapa": "E043", "nome": "Zonas de janela", "permissoes": ["janelas"] },
+    "energia": { "etapa": "E057", "nome": "Energia", "permissoes": ["sistema.ler", "sistema.alterar"] }
   },
   "motores": []
 }

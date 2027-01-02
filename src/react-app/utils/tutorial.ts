@@ -87,6 +87,7 @@ export const DESCRICAO_DAS_TELAS: Record<string, string> = {
   "/ferramentas/inicializacao": "Mostra o que abre junto com o Windows, em palavras simples, e liga ou desliga cada item.",
   "/ferramentas/ajustes-windows": "Ajustes da sua conta no Windows, como tirar anúncios e mostrar extensões, cada um com desfazer.",
   "/ferramentas/zonas-janela": "Arruma as janelas abertas em metades, colunas ou quartos do monitor que você escolher.",
+  "/ferramentas/energia": "Troca o plano de energia do Windows e deixa o PC sem dormir pelo tempo que você escolher.",
   "/ferramentas/auto-click": "No app Android, toca e desliza na tela sozinho seguindo o seu roteiro, com um botão Parar sempre visível.",
   "/ferramentas/so-nordtool": "Os programas do seu PC e o que o NordTool já faz no lugar deles, com o porquê de cada um.",
   "/ferramentas/projetos": "Os desenhos e modelos do AutoCAD, Revit, SketchUp e outros que estão nas suas pastas, juntos por projeto.",
@@ -854,6 +855,14 @@ export const TUTORIAIS_DAS_TELAS: Record<string, Tutorial> = {
       { titulo: "Janelas", texto: "Em cada zona, escolha uma das janelas abertas. Ler as janelas de novo atualiza a lista." },
       { titulo: "Arrumar", texto: "Arrumar põe cada janela na sua zona, sem a barra de tarefas. Janela maximizada volta ao normal antes." },
       ajudaNoCanto("Zonas de janela"),
+    ],
+  },
+  "/ferramentas/energia": {
+    titulo: "Energia",
+    passos: [
+      { titulo: "Não dormir", texto: "Ligue para o PC não dormir por um tempo ou até desligar, com ou sem a tela acesa. Vale enquanto o NordTool está aberto." },
+      { titulo: "Plano", texto: "Escolha o plano de energia do Windows, como Equilibrado ou Alto desempenho. A troca fica no registro, em Configurações." },
+      ajudaNoCanto("Energia"),
     ],
   },
   "/ferramentas/auto-click": {
