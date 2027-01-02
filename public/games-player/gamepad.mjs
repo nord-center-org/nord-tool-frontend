@@ -49,7 +49,7 @@ export function perfilGamepad(pad) {
   if (!perfis.has(pad.id)) {
     let cfg;
     try { cfg = JSON.parse(localStorage.getItem(chaveCalibracao + pad.id) ?? "null"); } catch {}
-    const eixo = k => Number.isInteger(cfg?.[k]) && cfg[k] >= -1 && cfg[k] < 32 ? cfg[k] : ((k==="rx"||k==="ry")&&pad.mapping!=="standard"?-1:padrao[k]);
+    const eixo = k => Number.isInteger(cfg?.[k]) && cfg[k] >= -1 && cfg[k] < 32 ? cfg[k] : ((k==="rx"||k==="ry")&&pad.mapping===""?-1:padrao[k]);
     perfis.set(pad.id, { lx: eixo("lx"), ly: eixo("ly"), rx: eixo("rx"), ry: eixo("ry"),
       inverterLy: cfg?.inverterLy === true, inverterRy: cfg?.inverterRy === true,
       zona: Number.isFinite(cfg?.zona) ? Math.max(0.1, Math.min(0.85, cfg.zona)) : padrao.zona });
