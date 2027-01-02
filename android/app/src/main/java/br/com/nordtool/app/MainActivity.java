@@ -760,9 +760,21 @@ public class MainActivity extends Activity {
         /** Começa o roteiro (JSON da página) e volta para o app de antes; falso se o serviço está desligado ou o roteiro é inválido. */
         @JavascriptInterface
         public boolean autoClickIniciar(String roteiro) {
-            if (!tela().noNordTool() || !br.com.nordtool.app.autoclick.ServicoAutoClick.iniciar(roteiro)) return false;
-            tela().runOnUiThread(() -> tela().moveTaskToBack(true));
+            if (!tela().noNordTool()) return false;
+            int r = br.com.nordtool.app.autoclick.ServicoAutoClick.iniciar(roteiro);
+            if (r == br.com.nordtool.app.autoclick.ServicoAutoClick.RECUSADO) return false;
+            tela().runOnUiThread(() -> {
+                // Parte 4: com imagem, o Android pergunta se o NordTool pode ver a tela, a cada roteiro.
+                if (r == br.com.nordtool.app.autoclick.ServicoAutoClick.PEDIR_CAPTURA) tela().startActivity(new Intent(tela(), br.com.nordtool.app.autoclick.PedirCaptura.class));
+                else tela().moveTaskToBack(true);
+            });
             return true;
+        }
+
+        /** O último aviso do auto click, uma vez (por exemplo, a captura de tela recusada), ou null. */
+        @JavascriptInterface
+        public String autoClickAviso() {
+            return tela().noNordTool() ? br.com.nordtool.app.autoclick.ServicoAutoClick.aviso() : null;
         }
 
         /** Parte 3: sai da frente e deixa a pessoa marcar os pontos tocando na tela; volta sozinho ao concluir. */

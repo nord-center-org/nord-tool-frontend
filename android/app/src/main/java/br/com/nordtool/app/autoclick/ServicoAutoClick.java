@@ -10,6 +10,8 @@ import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.SystemClock;
 import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -38,6 +40,11 @@ public final class ServicoAutoClick extends AccessibilityService {
     private Marcacao marcacao;
     /** O que a última marcação guardou, até a página ler (null: nada novo; "": cancelada). */
     private static volatile String marcados;
+    /** Parte 4: o roteiro com imagem espera a permissão de ver a tela. */
+    private static volatile Roteiro pendente;
+    private static volatile String aviso;
+    private HandlerThread busca;
+    private Handler filaBusca;
 
     public static boolean ligado() {
         return ativo != null;
@@ -48,18 +55,54 @@ public final class ServicoAutoClick extends AccessibilityService {
         return s != null && s.rodando;
     }
 
-    /** Confere o roteiro na hora (falso se o serviço está desligado ou o roteiro é inválido) e começa na fila da tela. */
-    public static boolean iniciar(String json) {
+    public static final int RECUSADO = 0, COMECOU = 1, PEDIR_CAPTURA = 2;
+
+    /** Confere o roteiro na hora. Sem imagem, começa na fila da tela; com imagem, espera a permissão de ver a tela. */
+    public static int iniciar(String json) {
         ServicoAutoClick s = ativo;
-        if (s == null) return false;
+        if (s == null) return RECUSADO;
         Roteiro r;
         try {
             r = Roteiro.ler(json);
         } catch (JSONException | IllegalArgumentException e) {
-            return false;
+            return RECUSADO;
+        }
+        aviso = null;
+        if (r.precisaCaptura) {
+            // Para o roteiro da vez (e a captura dele) antes de o Android perguntar de novo.
+            s.fila.post(s::terminar);
+            pendente = r;
+            return PEDIR_CAPTURA;
         }
         s.fila.post(() -> s.comecar(r));
-        return true;
+        return COMECOU;
+    }
+
+    static void capturaPronta() {
+        ServicoAutoClick s = ativo;
+        Roteiro r = pendente;
+        pendente = null;
+        if (s != null && r != null) s.fila.post(() -> s.comecar(r));
+    }
+
+    static void capturaRecusada() {
+        pendente = null;
+        aviso = "O Android não deixou ver a tela, e o roteiro com imagem não começou.";
+    }
+
+    /** A captura parou (pela pessoa ou pelo Android): para o roteiro que dependia dela. */
+    static void capturaEncerrada() {
+        ServicoAutoClick s = ativo;
+        if (s != null) s.fila.post(() -> {
+            if (s.rodando && s.roteiro != null && s.roteiro.precisaCaptura) s.terminar();
+        });
+    }
+
+    /** O último aviso para a página, uma vez. */
+    public static String aviso() {
+        String a = aviso;
+        aviso = null;
+        return a;
     }
 
     /** Parte 3: deixa a pessoa marcar os pontos tocando na tela do app da vez. */
@@ -86,6 +129,9 @@ public final class ServicoAutoClick extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         ativo = this;
+        busca = new HandlerThread("nordtool-autoclick-busca");
+        busca.start();
+        filaBusca = new Handler(busca.getLooper());
     }
 
     @Override
@@ -110,6 +156,7 @@ public final class ServicoAutoClick extends AccessibilityService {
     public void onDestroy() {
         terminar();
         fecharMarcacao();
+        if (busca != null) busca.quitSafely();
         ativo = null;
         super.onDestroy();
     }
@@ -159,6 +206,8 @@ public final class ServicoAutoClick extends AccessibilityService {
     }
 
     private void comecar(Roteiro r) {
+        // A captura de um roteiro com imagem acabou de ser ligada para este: a parada abaixo não a desliga.
+        if (r.precisaCaptura) roteiro = null;
         terminar();
         fecharMarcacao();
         roteiro = r;
@@ -185,7 +234,56 @@ public final class ServicoAutoClick extends AccessibilityService {
             fila.postDelayed(() -> proximo(esta), comVariacao(p.ms));
             return;
         }
-        GestureResultCallback depois = new GestureResultCallback() {
+        if (p.tipo == Roteiro.IMAGEM) {
+            procurar(esta, p, SystemClock.uptimeMillis() + p.limiteMs);
+            return;
+        }
+        if (!dispatchGesture(gesto(p), continuar(esta), fila)) terminar();
+    }
+
+    /** Parte 4: procura a imagem nos quadros da captura até achar ou o limite passar. */
+    private void procurar(int esta, Roteiro.Passo p, long prazo) {
+        if (!rodando || esta != rodada) return;
+        Busca.Cinza q = ServicoCaptura.quadro;
+        double escala = ServicoCaptura.escala;
+        if (q == null || filaBusca == null) {
+            semAchar(esta, p, prazo);
+            return;
+        }
+        filaBusca.post(() -> {
+            Busca.Achado a = Busca.procurar(q, p.modeloNa(escala));
+            fila.post(() -> {
+                if (!rodando || esta != rodada) return;
+                if (a == null || a.semelhanca < p.semelhanca) semAchar(esta, p, prazo);
+                else if (!p.tocar) fila.postDelayed(() -> proximo(esta), comVariacao(roteiro.intervaloMs));
+                else tocarEm(esta, a.x / escala, a.y / escala, p.ms);
+            });
+        });
+    }
+
+    private void semAchar(int esta, Roteiro.Passo p, long prazo) {
+        if (SystemClock.uptimeMillis() < prazo) fila.postDelayed(() -> procurar(esta, p, prazo), 250);
+        else if (p.pararSeNao) terminar();
+        else fila.postDelayed(() -> proximo(esta), comVariacao(roteiro.intervaloMs));
+    }
+
+    private void tocarEm(int esta, double x, double y, long ms) {
+        int[] tela = tamanho();
+        int v = roteiro.variacaoPx;
+        Path caminho = new Path();
+        caminho.moveTo(limitar(x + (v > 0 ? sorte.nextInt(2 * v + 1) - v : 0), tela[0]), limitar(y + (v > 0 ? sorte.nextInt(2 * v + 1) - v : 0), tela[1]));
+        GestureDescription g = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(caminho, 0, Math.max(1, Math.min(ms, GestureDescription.getMaxGestureDuration()))))
+                .build();
+        if (!dispatchGesture(g, continuar(esta), fila)) terminar();
+    }
+
+    private static float limitar(double v, int lado) {
+        return (float) Math.max(0, Math.min(lado - 1, v));
+    }
+
+    private GestureResultCallback continuar(int esta) {
+        return new GestureResultCallback() {
             @Override
             public void onCompleted(GestureDescription gesto) {
                 fila.postDelayed(() -> proximo(esta), comVariacao(roteiro.intervaloMs));
@@ -197,7 +295,6 @@ public final class ServicoAutoClick extends AccessibilityService {
                 fila.postDelayed(() -> proximo(esta), comVariacao(roteiro.intervaloMs));
             }
         };
-        if (!dispatchGesture(gesto(p), depois, fila)) terminar();
     }
 
     private GestureDescription gesto(Roteiro.Passo p) {
@@ -265,6 +362,7 @@ public final class ServicoAutoClick extends AccessibilityService {
     }
 
     private void terminar() {
+        if (roteiro != null && roteiro.precisaCaptura) ServicoCaptura.desligar(this);
         rodando = false;
         rodada++;
         fila.removeCallbacksAndMessages(null);
