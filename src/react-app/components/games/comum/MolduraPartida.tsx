@@ -21,6 +21,7 @@ import VinculosLocais from "../entrada/VinculosLocais";
 import { useConfigControles } from "../entrada/useConfigControles";
 import { useEntradaAtiva } from "@/react-app/hooks/useEntradaAtiva";
 import { CORES_JOGADORES } from "../central/sprites";
+import { campeaoDaPartida } from "./resultadoFinal";
 
 /** Uma vaga da partida: bot, quem está na tela (teclado/toque) ou um celular da sala ({@code controle} = vaga na sala). */
 export interface VagaJogo { nome: string; bot: Dificuldade | null; avatar: AvatarConfig; controle?: number; /** Gamepad próprio nesta tela (2º, 3º… controle). */ gamepad?: number; /** Vínculos locais efêmeros, não enviados à sala. */ gamepadToken?: string; gamepadPrincipal?: string; /** Esta tela é só desta vaga (o celular dela): pode mostrar o que é segredo dela. */ privada?: boolean; /** Vaga disponível para entrar com Start (apenas jogos que oferecem isso). */ reserva?: boolean }
@@ -330,7 +331,7 @@ export default function MolduraPartida({
         if (fim.vencedor !== null || (fim.time !== null && fim.time !== undefined)) som.vitoria(); else som.morte();
         mudarFase("fimPartida");
         monitorRef.current?.finalizar(false);
-        const campeao = novo.findIndex(n => n >= metaVitorias);
+        const campeao = campeaoDaPartida(novo, metaVitorias, fim, umaRodada);
         onFimRef.current?.({ vencedor: campeao >= 0 ? campeao : null, vitorias: novo, rodadas: rodadaRef.current, pontos: pontosRef.current ?? undefined, retomadaDeSlot: retomadaDeSlot.current });
       } else {
         mudarFase("fimRodada");
@@ -356,6 +357,7 @@ export default function MolduraPartida({
 
   const proximaRodada = () => { rodadaRef.current += 1; setRodada(rodadaRef.current); novaRodada(); };
   const revanche = () => {
+    if (faseRef.current !== "fimPartida") return;
     monitorRef.current?.revanche();
     retomadaDeSlot.current=false;
     vitoriasRef.current = vagas.map(() => 0);
@@ -371,8 +373,9 @@ export default function MolduraPartida({
     if (pausadoRef.current) som.pararMusica(); else if (bpm > 0) som.tocarMusica(bpm);
   };
   const tempo = placar ? `${Math.floor(placar.tempo / 60)}:${String(placar.tempo % 60).padStart(2, "0")}` : "--:--";
-  const nomeVencedor = ultimo ? (ultimo.time !== null && ultimo.time !== undefined ? `Time ${ultimo.time === 0 ? "Ímpar (P1, P3…)" : "Par (P2, P4…)"}` : ultimo.vencedor !== null ? `P${ultimo.vencedor + 1} · ${vagas[ultimo.vencedor].nome}` : "Empate") : "";
-  const campeao = vitorias.findIndex(v => v >= metaVitorias);
+  const timeVencedor = ultimo?.time === 0 || ultimo?.time === 1 ? `Time ${ultimo.time + 1}` : null;
+  const nomeVencedor = ultimo ? (timeVencedor ?? (ultimo.vencedor !== null ? nomeDaVagaJogo(vagas, ultimo.vencedor) : "Empate")) : "";
+  const campeao = campeaoDaPartida(vitorias, metaVitorias, ultimo, umaRodada);
 
   const adaptador = motor.current?.slot;
   const configSlot=adaptador?JSON.stringify([1,adaptador.config,metaVitorias]):undefined;
@@ -468,18 +471,18 @@ export default function MolduraPartida({
         )}
         {(fase === "fimRodada" || fase === "fimPartida") && (
           <div data-nord-menu-pausa className="absolute inset-0 z-10 flex items-center justify-center bg-black/55 p-4">
-            <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center text-slate-900 shadow-2xl">
+            <div className="max-h-full w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-4 text-center text-slate-900 shadow-2xl sm:p-6">
               <p className="text-xs font-black uppercase tracking-widest text-slate-500">{fase === "fimPartida" ? "Fim da partida" : `Fim da rodada ${rodada}`}</p>
               {fase === "fimPartida" && campeao >= 0 ? (
                 <>
                   <div className="mx-auto mt-3 w-24 rounded-2xl p-1" style={{ background: CORES_JOGADORES[campeao] }}>
                     <Avatar config={vagas[campeao].avatar} tamanho={88} />
                   </div>
-                  <p className="mt-3 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.venceu : `🏆 P${campeao + 1} venceu!`}</p>
-                  <p className="text-sm text-slate-500">{vagas[campeao].nome}</p>
+                  <p className="mt-3 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.venceu : `🏆 ${timeVencedor ?? nomeDaVagaJogo(vagas, campeao)} venceu!`}</p>
+                  <p className="text-sm text-slate-500">{timeVencedor ? vagas.map((_, i) => i).filter(i => i % 2 === ultimo?.time).map(i => nomeDaVagaJogo(vagas, i)).join(" · ") : nomeDaVagaJogo(vagas, campeao)}</p>
                 </>
               ) : (
-                <p className="mt-2 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.perdeu : nomeVencedor === "Empate" ? "Empate!" : `${nomeVencedor} venceu a rodada`}</p>
+                <p className="mt-2 text-2xl font-black">{solo || cooperativoContinuo ? textosSolo.perdeu : fase === "fimPartida" || nomeVencedor === "Empate" ? "Empate!" : `${nomeVencedor} venceu a rodada`}</p>
               )}
               {!!ultimo?.classificacao?.length && (
                 <ol aria-label="Classificação da rodada" className="mt-3 grid max-h-[28dvh] grid-cols-2 gap-1 overflow-y-auto text-left text-xs">
@@ -488,13 +491,18 @@ export default function MolduraPartida({
               )}
               {!ultimo?.classificacao?.length && !solo && !cooperativoContinuo && (
                 <ol className="mt-4 space-y-1 text-left text-sm">
-                  {vagas.map((v, i) => ({ v, i })).sort((a, b) => vitorias[b.i] - vitorias[a.i]).map(({ v, i }) => (
+                  {vagas.map((_v, i) => ({ i })).sort((a, b) => vitorias[b.i] - vitorias[a.i]).map(({ i }) => (
                     <li key={i} className="flex items-center gap-2">
                       <span className="h-3 w-3 rounded-full" style={{ background: CORES_JOGADORES[i] }} />
-                      <span className="font-bold">P{i + 1}</span><span className="truncate text-slate-500">{v.nome}</span>
-                      <span className="ml-auto font-black tabular-nums">{"★".repeat(vitorias[i]) || "–"}</span>
+                      <span className="truncate font-bold" title={nomeDaVagaJogo(vagas, i)}>{nomeDaVagaJogo(vagas, i)}</span>
+                      <span className="ml-auto font-black tabular-nums">{vitorias[i]} vit.</span>
                     </li>
                   ))}
+                </ol>
+              )}
+              {pontosRef.current && (
+                <ol aria-label="Pontos acumulados" className="mt-3 grid grid-cols-2 gap-1 text-left text-xs">
+                  {vagas.map((_v, i) => <li key={i} className="flex min-w-0 justify-between gap-1 rounded-lg bg-slate-100 px-2 py-1.5"><span className="truncate" title={nomeDaVagaJogo(vagas, i)}>{nomeDaVagaJogo(vagas, i)}</span><strong className="tabular-nums">{pontosRef.current?.[i] ?? 0}</strong></li>)}
                 </ol>
               )}
               {fase === "fimPartida" && avisoFim}
